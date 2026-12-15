@@ -169,7 +169,7 @@ describe('ArquivosController', () => {
       const result = await controller.create(makeHttpRequest(), makeJwtPayload(), dto);
 
       expect(result.id).toBe('arquivo-1');
-      expect(arquivosService.create).toHaveBeenCalledWith(dto);
+      expect(arquivosService.create).toHaveBeenCalledWith(dto, expect.objectContaining({ sub: expect.any(String) }));
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           usuarioId: 'admin-uuid',

@@ -166,7 +166,7 @@ describe('ArquivosService', () => {
     it('should throw ConflictException when arquivo is FECHADO', async () => {
       mockRepository.findById.mockResolvedValue(makeArquivo({ status: ARQUIVO_STATUS.FECHADO }));
 
-      await expect(service.update('arquivo-1', { nome: 'x' })).rejects.toThrow(ConflictException);
+      await expect(service.update('arquivo-1', { nome: 'x' }, makeJwtPayload())).rejects.toThrow(ConflictException);
       expect(mockRepository.update).not.toHaveBeenCalled();
     });
 
@@ -175,7 +175,7 @@ describe('ArquivosService', () => {
       mockRepository.findById.mockResolvedValue(makeArquivo());
       mockRepository.update.mockResolvedValue(updated);
 
-      const result = await service.update('arquivo-1', { nome: 'Novo nome' });
+      const result = await service.update('arquivo-1', { nome: 'Novo nome' }, makeJwtPayload());
 
       expect(result).toEqual({ arquivo: updated, alteracoesEmCascata: [] });
       expect(mockRepository.update).toHaveBeenCalledWith('arquivo-1', { nome: 'Novo nome' });
@@ -186,7 +186,7 @@ describe('ArquivosService', () => {
       mockDepartmentRepository.find.mockResolvedValue([]);
 
       await expect(
-        service.update('arquivo-1', { departamentoIds: ['dept-9'] }),
+        service.update('arquivo-1', { departamentoIds: ['dept-9'] }, makeJwtPayload()),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.syncDepartamentos).not.toHaveBeenCalled();
     });
@@ -196,7 +196,7 @@ describe('ArquivosService', () => {
       mockDepartmentRepository.find.mockResolvedValue([{ id: 'dept-2' }]);
       mockRepository.update.mockResolvedValue(makeArquivo());
 
-      await service.update('arquivo-1', { departamentoIds: ['dept-1', 'dept-2'] });
+      await service.update('arquivo-1', { departamentoIds: ['dept-1', 'dept-2'] }, makeJwtPayload());
 
       expect(mockRepository.syncDepartamentos).toHaveBeenCalledWith('arquivo-1', ['dept-2']);
     });

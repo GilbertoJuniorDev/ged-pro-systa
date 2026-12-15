@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import type { Arquivo, NivelAcesso, Role } from '@ged/database';
-import { ARQUIVO_STATUS, Department, ROLE } from '@ged/database';
+import { ARQUIVO_STATUS, Department, NIVEL_ACESSO, ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
@@ -116,14 +116,22 @@ export class ArquivosService {
     return this.arquivoRepository.countDossiesByArquivo(ids);
   }
 
-  create(data: CreateArquivoData): Promise<Arquivo> {
+  async create(data: CreateArquivoData, user: JwtPayload): Promise<Arquivo> {
+    if (data.nivelAcesso !== undefined && data.nivelAcesso !== NIVEL_ACESSO.RESTRITO) {
+      await this.nivelAcessoCascata.assertPodeGerenciar(user);
+    }
     return this.createArquivoUseCase.execute(data);
   }
 
-  async update(id: string, data: UpdateArquivoInput): Promise<ArquivoAtualizado> {
+  async update(id: string, data: UpdateArquivoInput, user: JwtPayload): Promise<ArquivoAtualizado> {
     const current = await this.findOne(id);
     if (current.status === ARQUIVO_STATUS.FECHADO) {
       throw new ConflictException('Arquivo encerrado: reabra o arquivo para alterá-lo');
+    }
+    const mudaNivel = data.nivelAcesso !== undefined && data.nivelAcesso !== current.nivelAcesso;
+    if (mudaNivel) {
+      // Antes de qualquer escrita: sem permissão, nada do pedido é aplicado.
+      await this.nivelAcessoCascata.assertPodeGerenciar(user);
     }
 
     const { departamentoIds, nivelAcesso, ...scalar } = data;
@@ -146,10 +154,14 @@ export class ArquivosService {
       ? await this.arquivoRepository.update(id, scalar)
       : await this.findOne(id);
 
-    if (nivelAcesso === undefined || nivelAcesso === current.nivelAcesso) {
+    if (nivelAcesso === undefined || !mudaNivel) {
       return { arquivo, alteracoesEmCascata: [] };
     }
-    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoArquivo(id, nivelAcesso);
+    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoArquivo(
+      id,
+      nivelAcesso,
+      user,
+    );
     return { arquivo: await this.findOne(id), alteracoesEmCascata };
   }
 

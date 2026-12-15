@@ -105,7 +105,7 @@ export class ArquivosController {
     @CurrentUser() currentUser: JwtPayload,
     @Body() dto: CreateArquivoDto,
   ): Promise<ArquivoResponseDto> {
-    const arquivo = await this.arquivosService.create(dto);
+    const arquivo = await this.arquivosService.create(dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'CRIAR_ARQUIVO',
@@ -138,7 +138,7 @@ export class ArquivosController {
     @Body() dto: UpdateArquivoDto,
   ): Promise<ArquivoResponseDto> {
     const before = await this.arquivosService.findOne(id);
-    const { arquivo, alteracoesEmCascata } = await this.arquivosService.update(id, dto);
+    const { arquivo, alteracoesEmCascata } = await this.arquivosService.update(id, dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'ATUALIZAR_ARQUIVO',

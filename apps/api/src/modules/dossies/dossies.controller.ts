@@ -93,7 +93,7 @@ export class DossiesController {
     @CurrentUser() currentUser: JwtPayload,
     @Body() dto: CreateDossieDto,
   ): Promise<DossieResponseDto> {
-    const dossie = await this.dossiesService.create(dto);
+    const dossie = await this.dossiesService.create(dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'CRIAR_DOSSIE',
@@ -126,7 +126,7 @@ export class DossiesController {
     @Body() dto: UpdateDossieDto,
   ): Promise<DossieResponseDto> {
     const before = await this.dossiesService.findOne(id);
-    const { dossie, alteracoesEmCascata } = await this.dossiesService.update(id, dto);
+    const { dossie, alteracoesEmCascata } = await this.dossiesService.update(id, dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'ATUALIZAR_DOSSIE',

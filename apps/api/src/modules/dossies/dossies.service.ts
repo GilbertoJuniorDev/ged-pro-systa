@@ -130,7 +130,10 @@ export class DossiesService {
     return dossie;
   }
 
-  async create(data: CreateDossieData): Promise<Dossie> {
+  async create(data: CreateDossieData, user: JwtPayload): Promise<Dossie> {
+    if (data.nivelAcesso !== undefined && data.nivelAcesso !== NIVEL_ACESSO.RESTRITO) {
+      await this.nivelAcessoCascata.assertPodeGerenciar(user);
+    }
     const department = await this.departmentRepository.findOne({
       where: { id: data.departamentoId },
     });
@@ -149,10 +152,14 @@ export class DossiesService {
     return this.dossieRepository.create({ ...data, nivelAcesso });
   }
 
-  async update(id: string, data: UpdateDossieInput): Promise<DossieAtualizado> {
+  async update(id: string, data: UpdateDossieInput, user: JwtPayload): Promise<DossieAtualizado> {
     const current = await this.findOne(id);
     const { nivelAcesso, ...dados } = data;
     const nivelAlvo = nivelAcesso ?? current.nivelAcesso;
+    if (nivelAlvo !== current.nivelAcesso) {
+      // Antes de qualquer escrita: sem permissão, nada do pedido é aplicado.
+      await this.nivelAcessoCascata.assertPodeGerenciar(user);
+    }
 
     const arquivoAlvoId = data.arquivoId !== undefined ? data.arquivoId : current.arquivoId;
     if (arquivoAlvoId) {
@@ -171,7 +178,7 @@ export class DossiesService {
     if (nivelAlvo === current.nivelAcesso) {
       return { dossie, alteracoesEmCascata: [] };
     }
-    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoDossie(id, nivelAlvo);
+    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoDossie(id, nivelAlvo, user);
     return { dossie: await this.findOne(id), alteracoesEmCascata };
   }
 

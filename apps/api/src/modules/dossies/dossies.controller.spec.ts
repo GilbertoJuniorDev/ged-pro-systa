@@ -154,7 +154,7 @@ describe('DossiesController', () => {
       const result = await controller.create(makeHttpRequest(), makeJwtPayload(), dto);
 
       expect(result.id).toBe('dossie-1');
-      expect(dossiesService.create).toHaveBeenCalledWith(dto);
+      expect(dossiesService.create).toHaveBeenCalledWith(dto, makeJwtPayload());
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           usuarioId: 'admin-uuid',
@@ -189,7 +189,7 @@ describe('DossiesController', () => {
       const result = await controller.update(makeHttpRequest(), makeJwtPayload(), 'dossie-1', dto);
 
       expect(result.nome).toBe('Contratos 2026 v2');
-      expect(dossiesService.update).toHaveBeenCalledWith('dossie-1', dto);
+      expect(dossiesService.update).toHaveBeenCalledWith('dossie-1', dto, makeJwtPayload());
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           acao: 'ATUALIZAR_DOSSIE',

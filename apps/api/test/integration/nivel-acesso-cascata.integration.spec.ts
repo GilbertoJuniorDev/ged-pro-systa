@@ -108,8 +108,18 @@ describe('Nível de acesso em cascata (integration)', () => {
   const banco = new BancoEmMemoria();
   const auditLogs = { log: jest.fn().mockResolvedValue({}) };
 
+  const permissoesDoViewer = new Set(['ARQUIVOS_MANAGE', 'DOSSIES_MANAGE']);
+  const permissionChecker = {
+    hasPermission: jest.fn((_userId: string, nome: string) => Promise.resolve(permissoesDoViewer.has(nome))),
+  };
+
   function makeToken(): string {
     return jwtService.sign({ sub: 'admin-1', email: 'admin@ged.local', role: 'ADMIN' });
+  }
+
+  /** Gestor de arquivos/dossiês sem a permissão de gerenciar nível de acesso. */
+  function makeViewerToken(): string {
+    return jwtService.sign({ sub: 'viewer-1', email: 'viewer@ged.local', role: 'VIEWER' });
   }
 
   function criarArquivo(nivelAcesso: NivelAcesso, id = ARQUIVO_1): void {
@@ -237,7 +247,7 @@ describe('Nível de acesso em cascata (integration)', () => {
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn().mockResolvedValue([]) } },
         { provide: AuditLogsService, useValue: auditLogs },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
+        { provide: USER_PERMISSIONS_SERVICE, useValue: permissionChecker },
         RolesGuard,
         PermissionsGuard,
         JwtStrategy,
@@ -324,6 +334,69 @@ describe('Nível de acesso em cascata (integration)', () => {
         'O nível de acesso do dossiê não pode ser menos restrito que o do arquivo que o contém (Sigiloso)',
       );
       expect(banco.buscar('Dossie', { id: 'dossie-1' })[0]?.arquivoId).toBe(ARQUIVO_1);
+    });
+  });
+
+  describe('permissão de gerenciar nível de acesso', () => {
+    const MENSAGEM = 'Você não tem permissão para gerenciar o nível de acesso';
+
+    it('should refuse raising an arquivo level without the permission and change nothing', async () => {
+      criarArquivo('PUBLICO');
+      criarDossie('dossie-1', 'PUBLICO', ARQUIVO_1);
+      criarDocumento('doc-1', 'PUBLICO', 'dossie-1');
+
+      const { body } = await request(app.getHttpServer())
+        .patch(`/arquivos/${ARQUIVO_1}`)
+        .set('Authorization', `Bearer ${makeViewerToken()}`)
+        .send({ nome: 'Novo nome', nivelAcesso: 'SIGILOSO' })
+        .expect(403);
+
+      expect(body.error.message).toBe(MENSAGEM);
+      expect(banco.buscar('Arquivo', { id: ARQUIVO_1 })[0]).toEqual(
+        expect.objectContaining({ nome: 'Arquivo de contratos', nivelAcesso: 'PUBLICO' }),
+      );
+      expect(nivelDe('Dossie', 'dossie-1')).toBe('PUBLICO');
+      expect(nivelDe('Document', 'doc-1')).toBe('PUBLICO');
+    });
+
+    it('should refuse changing a dossiê level without the permission and change nothing', async () => {
+      criarDossie('dossie-1', 'RESTRITO', null);
+      criarDocumento('doc-1', 'RESTRITO', 'dossie-1');
+
+      const { body } = await request(app.getHttpServer())
+        .patch('/dossies/dossie-1')
+        .set('Authorization', `Bearer ${makeViewerToken()}`)
+        .send({ nome: 'Outro nome', nivelAcesso: 'SIGILOSO' })
+        .expect(403);
+
+      expect(body.error.message).toBe(MENSAGEM);
+      expect(banco.buscar('Dossie', { id: 'dossie-1' })[0]).toEqual(
+        expect.objectContaining({ nome: 'Dossiê dossie-1', nivelAcesso: 'RESTRITO' }),
+      );
+      expect(nivelDe('Document', 'doc-1')).toBe('RESTRITO');
+    });
+
+    it('should refuse creating a dossiê with a non-default level without the permission', async () => {
+      const { body } = await request(app.getHttpServer())
+        .post('/dossies')
+        .set('Authorization', `Bearer ${makeViewerToken()}`)
+        .send({ nome: 'Contratos', departamentoId: DEPT_ID, nivelAcesso: 'SIGILOSO' })
+        .expect(403);
+
+      expect(body.error.message).toBe(MENSAGEM);
+      expect(banco.tabelas.Dossie).toHaveLength(0);
+    });
+
+    it('should allow editing other fields without the permission', async () => {
+      criarDossie('dossie-1', 'RESTRITO', null);
+
+      const { body } = await request(app.getHttpServer())
+        .patch('/dossies/dossie-1')
+        .set('Authorization', `Bearer ${makeViewerToken()}`)
+        .send({ nome: 'Outro nome', nivelAcesso: 'RESTRITO' })
+        .expect(200);
+
+      expect(body.data.nome).toBe('Outro nome');
     });
   });
 

@@ -208,8 +208,12 @@ export class DocumentsService {
         );
       }
       dossieAlvo = dossie;
-    } else if (data.dossieId === undefined && data.nivelAcesso !== undefined && current.dossieId) {
-      dossieAlvo = await this.dossieRepo.findOne({ where: { id: current.dossieId } });
+    } else {
+      // Mesmo dossiê (omitido ou reenviado igual): a invariante vale se o nível mudar.
+      const dossieAtualId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
+      if (dossieAtualId && (data.nivelAcesso !== undefined || data.dossieId !== undefined)) {
+        dossieAlvo = await this.dossieRepo.findOne({ where: { id: dossieAtualId } });
+      }
     }
     if (dossieAlvo) {
       assertNaoMenosRestritoQueOPai(

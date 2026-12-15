@@ -239,7 +239,7 @@ describe('DossiesService', () => {
       mockDepartmentRepository.findOne.mockResolvedValue(makeDepartment());
       mockRepository.create.mockResolvedValue(dossie);
 
-      const result = await service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1' });
+      const result = await service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1' }, makeJwtPayload());
 
       expect(result).toEqual(dossie);
       expect(mockDepartmentRepository.findOne).toHaveBeenCalledWith({
@@ -256,7 +256,7 @@ describe('DossiesService', () => {
       mockDepartmentRepository.findOne.mockResolvedValue(null);
 
       await expect(
-        service.create({ nome: 'Contratos 2026', departamentoId: 'non-existent' }),
+        service.create({ nome: 'Contratos 2026', departamentoId: 'non-existent' }, makeJwtPayload()),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.create).not.toHaveBeenCalled();
     });
@@ -275,7 +275,7 @@ describe('DossiesService', () => {
         nome: 'Contratos 2026',
         departamentoId: 'dept-1',
         arquivoId: 'arquivo-1',
-      });
+      }, makeJwtPayload());
 
       expect(result).toEqual(dossie);
     });
@@ -285,7 +285,7 @@ describe('DossiesService', () => {
       mockArquivoRepository.findOne.mockResolvedValue(null);
 
       await expect(
-        service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'non-existent' }),
+        service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'non-existent' }, makeJwtPayload()),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.create).not.toHaveBeenCalled();
     });
@@ -299,7 +299,7 @@ describe('DossiesService', () => {
       });
 
       await expect(
-        service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'arquivo-1' }),
+        service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'arquivo-1' }, makeJwtPayload()),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.create).not.toHaveBeenCalled();
     });
@@ -313,7 +313,7 @@ describe('DossiesService', () => {
       });
 
       await expect(
-        service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'arquivo-1' }),
+        service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'arquivo-1' }, makeJwtPayload()),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.create).not.toHaveBeenCalled();
     });
@@ -326,7 +326,7 @@ describe('DossiesService', () => {
       mockRepository.findById.mockResolvedValue(dossie);
       mockRepository.update.mockResolvedValue(updated);
 
-      const result = await service.update('dossie-1', { nome: 'Contratos 2026 v2' });
+      const result = await service.update('dossie-1', { nome: 'Contratos 2026 v2' }, makeJwtPayload());
 
       expect(result).toEqual({ dossie: updated, alteracoesEmCascata: [] });
       expect(mockRepository.update).toHaveBeenCalledWith('dossie-1', {
@@ -337,7 +337,7 @@ describe('DossiesService', () => {
     it('should throw NotFoundException when dossiê does not exist', async () => {
       mockRepository.findById.mockResolvedValue(null);
 
-      await expect(service.update('non-existent', { nome: 'x' })).rejects.toThrow(
+      await expect(service.update('non-existent', { nome: 'x' }, makeJwtPayload())).rejects.toThrow(
         NotFoundException,
       );
       expect(mockRepository.update).not.toHaveBeenCalled();
@@ -352,7 +352,7 @@ describe('DossiesService', () => {
       });
 
       await expect(
-        service.update('dossie-1', { arquivoId: 'arquivo-1' }),
+        service.update('dossie-1', { arquivoId: 'arquivo-1' }, makeJwtPayload()),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.update).not.toHaveBeenCalled();
     });

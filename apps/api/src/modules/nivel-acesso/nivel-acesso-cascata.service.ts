@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
 import type { EntityManager } from 'typeorm';
@@ -11,6 +11,10 @@ import {
   NIVEL_ACESSO,
 } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
+import type { JwtPayload } from '@ged/types';
+import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
+import type { IPermissionChecker } from '../../common/guards/permissions.guard';
+import { canManageConfidentiality } from '../documents/authorization/can-manage-confidentiality';
 import { ehMenosRestrito } from './nivel-acesso';
 
 export interface AlteracaoNivelAcesso {
@@ -25,15 +29,31 @@ export interface AlteracaoNivelAcesso {
  * mesma transação: os itens contidos abaixo do novo nível sobem até ele; os que já estão
  * no nível ou acima não mudam. Rebaixar o contêiner, portanto, nunca altera os filhos.
  * Devolve cada item alterado em cascata, para a auditoria.
+ *
+ * Alterar o nível de um contêiner pode alterar o nível e as liberações de documentos, por
+ * isso exige a mesma permissão de gerenciar o nível de acesso de documentos.
  */
 @Injectable()
 export class NivelAcessoCascataService {
   constructor(
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    @Inject(USER_PERMISSIONS_SERVICE)
+    private readonly permissionChecker: IPermissionChecker,
   ) {}
 
-  aplicarAoArquivo(arquivoId: string, nivel: NivelAcesso): Promise<AlteracaoNivelAcesso[]> {
+  async assertPodeGerenciar(user: JwtPayload): Promise<void> {
+    if (!(await canManageConfidentiality(user, this.permissionChecker))) {
+      throw new ForbiddenException('Você não tem permissão para gerenciar o nível de acesso');
+    }
+  }
+
+  async aplicarAoArquivo(
+    arquivoId: string,
+    nivel: NivelAcesso,
+    user: JwtPayload,
+  ): Promise<AlteracaoNivelAcesso[]> {
+    await this.assertPodeGerenciar(user);
     return this.dataSource.transaction(async (manager) => {
       await manager.update(Arquivo, { id: arquivoId }, { nivelAcesso: nivel });
       const dossies = await manager.find(Dossie, { where: { arquivoId } });
@@ -47,7 +67,12 @@ export class NivelAcessoCascataService {
     });
   }
 
-  aplicarAoDossie(dossieId: string, nivel: NivelAcesso): Promise<AlteracaoNivelAcesso[]> {
+  async aplicarAoDossie(
+    dossieId: string,
+    nivel: NivelAcesso,
+    user: JwtPayload,
+  ): Promise<AlteracaoNivelAcesso[]> {
+    await this.assertPodeGerenciar(user);
     return this.dataSource.transaction(async (manager) => {
       await manager.update(Dossie, { id: dossieId }, { nivelAcesso: nivel });
       const documentos = await manager.find(Document, { where: { dossieId } });
