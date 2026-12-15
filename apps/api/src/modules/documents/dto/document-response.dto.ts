@@ -2,7 +2,7 @@ import type { Confidencialidade, DocumentFase } from '@ged/database';
 
 // Input shape for the DTO. Postgres `date` columns (validade, faseCorrenteDesde,
 // faseIntermediarioDesde) arrive from TypeORM as 'YYYY-MM-DD' strings, but are Date objects
-// when just set in memory; the derived vencimento* fields come in as Date from addMonths.
+// when just set in memory; the derived vencimento* fields come in as Date from calcularCicloDeVida.
 // Accept both and normalize to 'YYYY-MM-DD' in the constructor. `timestamp` columns
 // (createdAt/updatedAt) stay as Date and serialize to full ISO — the correct shape for them.
 interface DocumentResponseInput {

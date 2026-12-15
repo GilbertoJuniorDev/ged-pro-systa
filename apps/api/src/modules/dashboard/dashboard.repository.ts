@@ -12,6 +12,7 @@ import {
 import type { Confidencialidade, DestinacaoFinal, DocumentFase } from '@ged/database';
 import { accessScopeSqlFragment } from '../documents/access-scope';
 import type { AccessScope } from '../documents/access-scope';
+import { FASE_APTA_TRANSFERENCIA } from '../documents/ciclo-de-vida';
 import type {
   DashboardConfidencialidadeCounts,
   DashboardDepartamentoCountRow,
@@ -153,11 +154,14 @@ export class DashboardRepository implements IDashboardRepository {
     };
   }
 
+  // Consulta equivalente a `calcularCicloDeVida(...).aptoTransferencia` (módulo de ciclo de
+  // vida), feita em SQL para não carregar os documentos: com série (inner join), na
+  // FASE_APTA_TRANSFERENCIA e com faseCorrenteDesde + prazo corrente <= agora.
   async countElegiveisTransferencia(scope: AccessScope | null): Promise<number> {
     const qb = this.documentRepo
       .createQueryBuilder('document')
       .innerJoin('document.serie', 'serie')
-      .where('document.fase = :fase', { fase: DOCUMENT_FASE.CORRENTE })
+      .where('document.fase = :fase', { fase: FASE_APTA_TRANSFERENCIA })
       .andWhere(
         "document.fase_corrente_desde + (serie.prazo_corrente_meses || ' months')::interval <= NOW()",
       );
