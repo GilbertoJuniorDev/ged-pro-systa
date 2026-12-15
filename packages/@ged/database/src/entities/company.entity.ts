@@ -8,6 +8,18 @@ import {
 } from 'typeorm';
 
 /**
+ * Modo de uso da instância (ver GLOSSARY.md).
+ * - RED: Repositório Eletrônico de Documentos — guardar, organizar, encontrar.
+ * - GED: Gerenciador Eletrônico de Documentos — ciclo de vida arquivístico.
+ */
+export const MODO_USO = {
+  RED: 'RED',
+  GED: 'GED',
+} as const;
+
+export type ModoUso = (typeof MODO_USO)[keyof typeof MODO_USO];
+
+/**
  * Company (Pessoa Jurídica) — singleton entity.
  *
  * Cada instância (container) do GED Pro pertence a um único cliente.
@@ -54,6 +66,18 @@ export class Company {
 
   @Column({ name: 'situacao_cadastral_data', type: 'date', nullable: true })
   situacaoCadastralData!: Date | null;
+
+  @Column({
+    name: 'modo_uso',
+    type: 'enum',
+    enum: ['RED', 'GED'],
+    default: MODO_USO.GED,
+  })
+  modoUso!: ModoUso;
+
+  /** Última troca de Modo de uso; null enquanto nunca foi trocado. */
+  @Column({ name: 'modo_alterado_em', type: 'timestamptz', nullable: true })
+  modoAlteradoEm!: Date | null;
 
   /**
    * Coluna sentinel para garantir singleton.

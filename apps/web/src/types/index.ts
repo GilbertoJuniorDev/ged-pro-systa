@@ -1,4 +1,4 @@
-import type { AuthTokensResponse, JwtPayload } from '@ged/types';
+import type { AuthTokensResponse, JwtPayload, ModoUso } from '@ged/types';
 import type { SessionError } from '@/lib/session-expiry';
 
 export type {
@@ -10,6 +10,8 @@ export type {
   PermissionDto,
   ModuloDto,
   ModuleDto,
+  ModoUso,
+  ModoUsoDto,
   DepartmentDto,
   UpsertDepartmentInput,
   PessoaFisicaDto,
@@ -155,6 +157,7 @@ export interface AuthUser {
   permissoes: string[];
   modulos: string[];
   departamentos: { id: string; nome: string }[];
+  modoUso: ModoUso;
 }
 
 // next-auth module augmentation — expõe campos customizados em session.user
@@ -174,6 +177,7 @@ declare module 'next-auth' {
       permissoes?: string[];
       modulos?: string[];
       departamentos?: { id: string; nome: string }[];
+      modoUso?: ModoUso;
       selectedDepartmentId?: string | null;
       viewMode?: 'department' | 'admin' | null;
     };

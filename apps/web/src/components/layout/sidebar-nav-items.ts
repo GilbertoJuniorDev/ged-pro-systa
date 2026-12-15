@@ -1,4 +1,4 @@
-import type { Role } from '@ged/types';
+import type { ModoUso, Role } from '@ged/types';
 
 export interface NavItem {
   readonly label: string;
@@ -8,6 +8,8 @@ export interface NavItem {
   readonly moduloSlug?: string | null;
   readonly children?: readonly NavItem[];
   readonly requiredRole?: Role | readonly Role[];
+  /** Modos de uso em que o item aparece; ausente = todos (ver `useModoUso`). */
+  readonly requiredModo?: ModoUso | readonly ModoUso[];
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -58,6 +60,17 @@ export const NAV_ITEMS: readonly NavItem[] = [
           'M4 6h16M4 10h10M4 14h16M4 18h10',
         ],
       },
+    ],
+  },
+  {
+    // Ciclo de vida arquivístico: não se aplica ao modo RED.
+    label: 'Gestão documental',
+    moduloSlug: 'documentos',
+    requiredModo: 'GED',
+    iconPaths: [
+      'M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4',
+    ],
+    children: [
       {
         label: 'Temporalidade',
         href: '/documents/temporalidade',

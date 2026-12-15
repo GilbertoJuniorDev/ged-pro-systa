@@ -26,6 +26,8 @@ import { ArquivosModule } from './modules/arquivos/arquivos.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { PublicModule } from './modules/public/public.module';
+import { ModoUsoModule } from './modules/modo-uso/modo-uso.module';
+import { ModoUsoGuard } from './modules/modo-uso/modo-uso.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
@@ -61,6 +63,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     AuditLogsModule,
     ErrorLogsModule,
     CompanyModule,
+    ModoUsoModule,
     SubscriptionModule,
     SystemModule,
     SystemSettingsModule,
@@ -81,6 +84,11 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    // Depois do JwtAuthGuard: recusa rotas @SomenteGed() no modo RED.
+    {
+      provide: APP_GUARD,
+      useClass: ModoUsoGuard,
     },
     {
       provide: APP_FILTER,
