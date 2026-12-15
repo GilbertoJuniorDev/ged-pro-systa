@@ -10,6 +10,8 @@ import {
 import { Department } from './department.entity';
 import { DocumentSeries } from './document-series.entity';
 import { Dossie } from './dossie.entity';
+import { Classe } from './classe.entity';
+import { Temporalidade } from './temporalidade.entity';
 
 export const NIVEL_ACESSO = {
   PUBLICO: 'PUBLICO',
@@ -61,6 +63,22 @@ export class Document {
   @ManyToOne(() => DocumentSeries, { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'serie_id' })
   serie!: DocumentSeries | null;
+
+  // Classe própria só para Documento avulso; em Dossiê vale a Classe do Dossiê.
+  @Column({ name: 'classe_id', type: 'uuid', nullable: true })
+  classeId!: string | null;
+
+  @ManyToOne(() => Classe, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'classe_id' })
+  classe!: Classe | null;
+
+  // Versão da Temporalidade aplicada ao Documento.
+  @Column({ name: 'temporalidade_id', type: 'uuid', nullable: true })
+  temporalidadeId!: string | null;
+
+  @ManyToOne(() => Temporalidade, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'temporalidade_id' })
+  temporalidade!: Temporalidade | null;
 
   @Column({ name: 'dossie_id', type: 'uuid', nullable: true })
   dossieId!: string | null;
