@@ -6,7 +6,8 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { Department, Document, DOCUMENT_FASE, DocumentSeries, Dossie } from '@ged/database';
+import { Department, Document, DOCUMENT_FASE, DocumentSeries, Dossie, NIVEL_ACESSO } from '@ged/database';
+import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../../nivel-acesso/nivel-acesso';
 import type { JwtPayload } from '@ged/types';
 import { STORAGE_SERVICE } from '../../storage/interfaces/storage.interface';
 import type { IStorageService, SavedFile } from '../../storage/interfaces/storage.interface';
@@ -111,6 +112,11 @@ export class UploadDocumentUseCase {
           'O dossiê deve pertencer ao mesmo departamento do documento',
         );
       }
+      assertNaoMenosRestritoQueOPai(
+        data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO,
+        dossie.nivelAcesso,
+        DOCUMENTO_NO_DOSSIE,
+      );
     }
 
     const saved = await this.saveToStorage(file);

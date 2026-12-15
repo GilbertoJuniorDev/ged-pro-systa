@@ -4,18 +4,20 @@ import { useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import type { DossieDto } from '@/types';
+import { NIVEL_ACESSO, type DossieDto } from '@/types';
 import { useUpdateDossie } from '@/hooks/use-dossies';
 import { useArquivos } from '@/hooks/use-arquivos';
 import { useDepartments } from '@/hooks/use-departments';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Combobox } from '@/components/ui/combobox';
+import { NivelAcessoField } from './nivel-acesso-field';
 
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
   descricao: z.string().max(500).optional().or(z.literal('')),
   isActive: z.boolean().optional(),
   arquivoId: z.string().uuid().optional().or(z.literal('')),
+  nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -42,6 +44,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
       descricao: dossie.descricao ?? '',
       isActive: dossie.isActive,
       arquivoId: dossie.arquivoId ?? '',
+      nivelAcesso: dossie.nivelAcesso,
     });
   }, [dossie, reset]);
 
@@ -65,6 +68,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
           descricao: data.descricao ?? null,
           isActive: data.isActive,
           arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
+          nivelAcesso: data.nivelAcesso,
         },
       },
       { onSuccess: onClose },
@@ -123,6 +127,18 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
               )}
             />
           </div>
+          <Controller
+            name="nivelAcesso"
+            control={control}
+            render={({ field }) => (
+              <NivelAcessoField
+                id="edit-nivelAcesso"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder="Selecionar…"
+              />
+            )}
+          />
           <div className="flex items-center gap-3">
             <Checkbox
               id="edit-isActive"

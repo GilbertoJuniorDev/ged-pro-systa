@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
-import { Arquivo, ArquivoDepartment, Department } from '@ged/database';
+import { Arquivo, ArquivoDepartment, Department, NIVEL_ACESSO } from '@ged/database';
+import type { NivelAcesso } from '@ged/database';
 import { formatArquivoCodigo } from '../arquivo-codigo';
 
 export interface CreateArquivoData {
@@ -14,6 +15,7 @@ export interface CreateArquivoData {
   readonly caixa?: string | null;
   readonly departamentoId: string;
   readonly departamentoIds?: readonly string[];
+  readonly nivelAcesso?: NivelAcesso;
 }
 
 // A alocação de sequência corre dentro da transação, atrás de um advisory lock por
@@ -80,6 +82,7 @@ export class CreateArquivoUseCase {
             prateleira: data.prateleira ?? null,
             caixa: data.caixa ?? null,
             departamentoId: data.departamentoId,
+            nivelAcesso: data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO,
           });
           const saved = await manager.save(Arquivo, arquivo);
 

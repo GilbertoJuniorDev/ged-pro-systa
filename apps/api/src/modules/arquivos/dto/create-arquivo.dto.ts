@@ -1,4 +1,5 @@
-import { IsArray, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 
 export class CreateArquivoDto {
   @IsString()
@@ -43,4 +44,8 @@ export class CreateArquivoDto {
   @IsArray()
   @IsUUID('4', { each: true })
   readonly departamentoIds?: string[];
+
+  @IsOptional()
+  @IsIn(Object.values(NIVEL_ACESSO))
+  readonly nivelAcesso?: NivelAcesso;
 }

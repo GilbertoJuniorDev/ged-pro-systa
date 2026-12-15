@@ -13,13 +13,9 @@ import { Dossie } from './dossie.entity';
 import { Classe } from './classe.entity';
 import { Temporalidade } from './temporalidade.entity';
 
-export const NIVEL_ACESSO = {
-  PUBLICO: 'PUBLICO',
-  RESTRITO: 'RESTRITO',
-  SIGILOSO: 'SIGILOSO',
-} as const;
+import { NIVEL_ACESSO, type NivelAcesso } from './nivel-acesso';
 
-export type NivelAcesso = (typeof NIVEL_ACESSO)[keyof typeof NIVEL_ACESSO];
+export { NIVEL_ACESSO, type NivelAcesso };
 
 export const DOCUMENT_FASE = {
   CORRENTE: 'CORRENTE',

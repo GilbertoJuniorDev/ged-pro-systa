@@ -4,10 +4,11 @@ import { useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import type { ArquivoDto } from '@/types';
+import { NIVEL_ACESSO, type ArquivoDto } from '@/types';
 import { useUpdateArquivo } from '@/hooks/use-arquivos';
 import { useDepartments } from '@/hooks/use-departments';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
+import { NivelAcessoField } from './nivel-acesso-field';
 
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
@@ -18,6 +19,7 @@ const schema = z.object({
   prateleira: z.string().max(150).optional().or(z.literal('')),
   caixa: z.string().max(150).optional().or(z.literal('')),
   departamentoIds: z.array(z.string().uuid()).optional(),
+  nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -48,6 +50,7 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
       prateleira: arquivo.prateleira ?? '',
       caixa: arquivo.caixa ?? '',
       departamentoIds: [...arquivo.departamentoIds],
+      nivelAcesso: arquivo.nivelAcesso,
     });
   }, [arquivo, reset]);
 
@@ -70,6 +73,7 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
           prateleira: data.prateleira ?? null,
           caixa: data.caixa ?? null,
           departamentoIds: data.departamentoIds ?? [],
+          nivelAcesso: data.nivelAcesso,
         },
       },
       { onSuccess: onClose },
@@ -155,6 +159,18 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
             </div>
           </fieldset>
 
+          <Controller
+            name="nivelAcesso"
+            control={control}
+            render={({ field }) => (
+              <NivelAcessoField
+                id="edit-nivelAcesso"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder="Selecionar…"
+              />
+            )}
+          />
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
