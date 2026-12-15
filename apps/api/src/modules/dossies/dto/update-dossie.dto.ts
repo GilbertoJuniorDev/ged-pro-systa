@@ -19,4 +19,9 @@ export class UpdateDossieDto {
   @IsOptional()
   @IsUUID()
   readonly arquivoId?: string | null;
+
+  // Classe folha do Plano de Classificação, disponível ao departamento do Dossiê.
+  @IsOptional()
+  @IsUUID()
+  readonly classeId?: string;
 }

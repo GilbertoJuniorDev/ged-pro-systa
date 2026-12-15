@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Document } from '@ged/database';
 import { accessScopeSqlFragment } from './access-scope';
+import { DOCUMENT_RELATIONS } from './interfaces/document-repository.interface';
 import type {
   IDocumentRepository,
   CreateDocumentData,
@@ -25,7 +26,8 @@ export class DocumentsRepository implements IDocumentRepository {
 
     const qb = this.repo
       .createQueryBuilder('document')
-      .leftJoinAndSelect('document.serie', 'serie')
+      .leftJoinAndSelect('document.classe', 'classe')
+      .leftJoinAndSelect('document.temporalidade', 'temporalidade')
       .orderBy('document.createdAt', 'DESC')
       .addOrderBy('document.id', 'DESC')
       .skip(skip)
@@ -42,8 +44,12 @@ export class DocumentsRepository implements IDocumentRepository {
     if (filter.semDossie) {
       qb.andWhere('document.dossie_id IS NULL');
     }
-    if (filter.serieId) {
-      qb.andWhere('document.serie_id = :serieId', { serieId: filter.serieId });
+    if (filter.classeId) {
+      // Documento avulso tem Classe própria; em Dossiê, vale a Classe do Dossiê.
+      qb.leftJoin('document.dossie', 'dossie').andWhere(
+        '(document.classe_id = :classeId OR dossie.classe_id = :classeId)',
+        { classeId: filter.classeId },
+      );
     }
     if (filter.fase) {
       qb.andWhere('document.fase = :fase', { fase: filter.fase });
@@ -68,18 +74,18 @@ export class DocumentsRepository implements IDocumentRepository {
   }
 
   findById(id: string): Promise<Document | null> {
-    return this.repo.findOne({ where: { id }, relations: ['serie'] });
+    return this.repo.findOne({ where: { id }, relations: DOCUMENT_RELATIONS });
   }
 
   async create(data: CreateDocumentData): Promise<Document> {
     const document = this.repo.create(data);
     const saved = await this.repo.save(document);
-    return this.repo.findOneOrFail({ where: { id: saved.id }, relations: ['serie'] });
+    return this.repo.findOneOrFail({ where: { id: saved.id }, relations: DOCUMENT_RELATIONS });
   }
 
   async update(id: string, data: UpdateDocumentData): Promise<Document> {
     await this.repo.update(id, data);
-    return this.repo.findOneOrFail({ where: { id }, relations: ['serie'] });
+    return this.repo.findOneOrFail({ where: { id }, relations: DOCUMENT_RELATIONS });
   }
 
   async delete(id: string): Promise<void> {

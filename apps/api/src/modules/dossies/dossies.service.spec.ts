@@ -5,6 +5,7 @@ import { Arquivo, Department, ROLE } from '@ged/database';
 import type { Dossie, UserDepartment } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { ClassesService } from '../classes/classes.service';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { IDossieRepository } from './interfaces/dossie-repository.interface';
 
@@ -26,6 +27,8 @@ const makeDossie = (overrides: Partial<Dossie> = {}): Dossie =>
     isActive: true,
     departamentoId: 'dept-1',
     arquivoId: null,
+    classeId: null,
+    temporalidadeId: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     departamento: {} as Department,
@@ -51,6 +54,7 @@ describe('DossiesService', () => {
   let mockDepartmentRepository: { findOne: jest.Mock };
   let mockArquivoRepository: { findOne: jest.Mock };
   let mockUserDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
+  let mockClassesService: jest.Mocked<Pick<ClassesService, 'resolverClassificacao'>>;
 
   beforeEach(async () => {
     mockRepository = {
@@ -60,7 +64,9 @@ describe('DossiesService', () => {
       update: jest.fn(),
       delete: jest.fn(),
       countDocumentsByDossie: jest.fn().mockResolvedValue(new Map()),
+      reclassificar: jest.fn(),
     };
+    mockClassesService = { resolverClassificacao: jest.fn() };
 
     mockDepartmentRepository = {
       findOne: jest.fn(),
@@ -79,6 +85,7 @@ describe('DossiesService', () => {
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         { provide: getRepositoryToken(Arquivo), useValue: mockArquivoRepository },
         { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },
+        { provide: ClassesService, useValue: mockClassesService },
       ],
     }).compile();
 
@@ -352,6 +359,66 @@ describe('DossiesService', () => {
         service.update('dossie-1', { arquivoId: 'arquivo-1' }),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Classe', () => {
+    it('should create a dossiê with a Classe validated for its departamento', async () => {
+      mockDepartmentRepository.findOne.mockResolvedValue(makeDepartment());
+      mockClassesService.resolverClassificacao.mockResolvedValue({
+        classeId: 'classe-1',
+        temporalidadeId: 't-1',
+      });
+      mockRepository.create.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
+
+      const result = await service.create({
+        nome: 'Contratos 2026',
+        departamentoId: 'dept-1',
+        classeId: 'classe-1',
+      });
+
+      expect(mockClassesService.resolverClassificacao).toHaveBeenCalledWith('classe-1', 'dept-1');
+      expect(mockRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ classeId: 'classe-1' }),
+      );
+      expect(result.classeId).toBe('classe-1');
+    });
+
+    it('should not create a dossiê when the Classe is not classificável', async () => {
+      mockDepartmentRepository.findOne.mockResolvedValue(makeDepartment());
+      mockClassesService.resolverClassificacao.mockRejectedValue(
+        new BadRequestException('Só Classe folha recebe Dossiês e Documentos'),
+      );
+
+      await expect(
+        service.create({ nome: 'Contratos', departamentoId: 'dept-1', classeId: 'classe-mae' }),
+      ).rejects.toThrow(new BadRequestException('Só Classe folha recebe Dossiês e Documentos'));
+      expect(mockRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('should reclassify the dossiê and its documents with the vigente Temporalidade when the Classe changes', async () => {
+      mockRepository.findById.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
+      mockClassesService.resolverClassificacao.mockResolvedValue({
+        classeId: 'classe-2',
+        temporalidadeId: 't-2-v3',
+      });
+      mockRepository.update.mockResolvedValue(makeDossie({ classeId: 'classe-2' }));
+
+      await service.update('dossie-1', { classeId: 'classe-2' });
+
+      expect(mockClassesService.resolverClassificacao).toHaveBeenCalledWith('classe-2', 'dept-1');
+      expect(mockRepository.reclassificar).toHaveBeenCalledWith('dossie-1', 'classe-2', 't-2-v3');
+    });
+
+    it('should not reclassify when the Classe is unchanged', async () => {
+      mockRepository.findById.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
+      mockRepository.update.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
+
+      await service.update('dossie-1', { classeId: 'classe-1', nome: 'Novo' });
+
+      expect(mockClassesService.resolverClassificacao).not.toHaveBeenCalled();
+      expect(mockRepository.reclassificar).not.toHaveBeenCalled();
+      expect(mockRepository.update).toHaveBeenCalledWith('dossie-1', { nome: 'Novo' });
     });
   });
 

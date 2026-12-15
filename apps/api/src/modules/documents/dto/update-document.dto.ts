@@ -30,9 +30,14 @@ export class UpdateDocumentDto {
   @IsIn(Object.values(NIVEL_ACESSO))
   readonly nivelAcesso?: NivelAcesso;
 
+  // Só para documento ainda sem departamento (não classificado).
   @IsOptional()
   @IsUUID()
-  readonly serieId?: string;
+  readonly departamentoId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  readonly classeId?: string;
 
   @IsOptional()
   @IsUUID()

@@ -1,5 +1,5 @@
-import { DOCUMENT_FASE } from '@ged/database';
-import type { DocumentFase } from '@ged/database';
+import { DOCUMENT_FASE, EVENTO_INICIO, UNIDADE_PRAZO } from '@ged/database';
+import type { DocumentFase, EventoInicio, UnidadePrazo } from '@ged/database';
 
 // Módulo de ciclo de vida (seam S1 da spec #30): funções puras, sem acesso a banco nem a
 // relógio. Recebe os dados do documento e devolve vencimentos e estado derivado.
@@ -18,18 +18,27 @@ export const FASE_APTA_TRANSFERENCIA = DOCUMENT_FASE.CORRENTE;
 
 export type EstadoCicloDeVida = (typeof ESTADO_CICLO_DE_VIDA)[keyof typeof ESTADO_CICLO_DE_VIDA];
 
-export interface PrazosGuarda {
-  readonly correnteMeses: number;
-  readonly intermediarioMeses: number;
+// Versão da Temporalidade aplicada ao Documento (a fixada nele, não necessariamente a
+// vigente da Classe: adotar a versão nova é ato explícito).
+export interface TemporalidadeAplicada {
+  readonly prazoCorrente: number;
+  readonly prazoIntermediario: number;
+  readonly unidade: UnidadePrazo;
+  readonly eventoInicio: EventoInicio;
 }
+
+// Colunas `date` chegam do TypeORM como 'YYYY-MM-DD'; recém-atribuídas em memória, como Date.
+type DataCalendario = Date | string;
 
 export interface CicloDeVidaInput {
   readonly fase: DocumentFase;
-  // Colunas `date` chegam do TypeORM como 'YYYY-MM-DD'; recém-atribuídas em memória, como Date.
-  readonly faseCorrenteDesde: Date | string;
-  readonly faseIntermediarioDesde: Date | string | null;
-  // `null` = documento sem série/Classe: na fila, sem contagem de prazo.
-  readonly prazos: PrazosGuarda | null;
+  readonly dataDocumento: DataCalendario;
+  // Encerramento do Dossiê; `null` enquanto aberto (ou depois de reaberto): a contagem por
+  // ENCERRAMENTO_DOSSIE ainda não começou.
+  readonly dataEncerramento: DataCalendario | null;
+  readonly faseIntermediarioDesde: DataCalendario | null;
+  // `null` = documento sem Classe/Temporalidade: na fila, sem contagem de prazo.
+  readonly temporalidade: TemporalidadeAplicada | null;
 }
 
 export interface CicloDeVida {
@@ -40,7 +49,8 @@ export interface CicloDeVida {
 }
 
 export function calcularCicloDeVida(input: CicloDeVidaInput, agora: Date): CicloDeVida {
-  if (input.prazos === null) {
+  const { temporalidade } = input;
+  if (temporalidade === null) {
     return {
       estado: ESTADO_CICLO_DE_VIDA.NA_FILA,
       vencimentoCorrente: null,
@@ -49,12 +59,23 @@ export function calcularCicloDeVida(input: CicloDeVidaInput, agora: Date): Ciclo
     };
   }
 
-  const vencimentoCorrente = adicionarMeses(input.faseCorrenteDesde, input.prazos.correnteMeses);
+  const inicioCorrente =
+    temporalidade.eventoInicio === EVENTO_INICIO.ENCERRAMENTO_DOSSIE
+      ? input.dataEncerramento
+      : input.dataDocumento;
+  const vencimentoCorrente =
+    inicioCorrente === null
+      ? null
+      : adicionarPrazo(inicioCorrente, temporalidade.prazoCorrente, temporalidade.unidade);
   // O prazo intermediário conta a partir da transferência (ato humano), não do fim do corrente.
   const vencimentoIntermediario =
     input.faseIntermediarioDesde === null
       ? null
-      : adicionarMeses(input.faseIntermediarioDesde, input.prazos.intermediarioMeses);
+      : adicionarPrazo(
+          input.faseIntermediarioDesde,
+          temporalidade.prazoIntermediario,
+          temporalidade.unidade,
+        );
 
   if (input.fase === DOCUMENT_FASE.INTERMEDIARIO) {
     const aguardandoDestinacao =
@@ -70,7 +91,9 @@ export function calcularCicloDeVida(input: CicloDeVidaInput, agora: Date): Ciclo
   }
 
   const aptoTransferencia =
-    input.fase === FASE_APTA_TRANSFERENCIA && agora.getTime() >= vencimentoCorrente.getTime();
+    input.fase === FASE_APTA_TRANSFERENCIA &&
+    vencimentoCorrente !== null &&
+    agora.getTime() >= vencimentoCorrente.getTime();
   return {
     estado: aptoTransferencia
       ? ESTADO_CICLO_DE_VIDA.APTO_TRANSFERENCIA
@@ -81,7 +104,11 @@ export function calcularCicloDeVida(input: CicloDeVidaInput, agora: Date): Ciclo
   };
 }
 
-function adicionarMeses(date: Date | string, meses: number): Date {
+function adicionarPrazo(date: DataCalendario, prazo: number, unidade: UnidadePrazo): Date {
+  return adicionarMeses(date, unidade === UNIDADE_PRAZO.ANOS ? prazo * 12 : prazo);
+}
+
+function adicionarMeses(date: DataCalendario, meses: number): Date {
   // Colunas `date` chegam do TypeORM/pg como 'YYYY-MM-DD' (só quando o valor acabou de ser
   // atribuído em memória é que ainda é um Date). `new Date('2026-01-01')` e um Date à
   // meia-noite UTC dão o mesmo dia-calendário UTC, então normaliza para Date primeiro.

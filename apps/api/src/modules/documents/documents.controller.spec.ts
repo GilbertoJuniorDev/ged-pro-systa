@@ -21,7 +21,8 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
     validade: null,
     nivelAcesso: NIVEL_ACESSO.RESTRITO,
     departamentoId: 'dept-1',
-    serieId: 'serie-1',
+    classeId: 'classe-1',
+    temporalidadeId: 'temporalidade-1',
     dossieId: null,
     fase: DOCUMENT_FASE.CORRENTE,
     faseCorrenteDesde: new Date('2026-01-01'),
@@ -46,7 +47,10 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
     validade: null,
     nivelAcesso: NIVEL_ACESSO.RESTRITO,
     departamentoId: 'dept-1',
-    serieId: 'serie-1',
+    classeId: 'classe-1',
+    classe: { id: 'classe-1', codigo: '010.1', nome: 'Contratos' },
+    temporalidadeId: 'temporalidade-1',
+    temporalidadeVersao: 1,
     dossieId: null,
     fase: DOCUMENT_FASE.CORRENTE,
     faseCorrenteDesde: new Date('2026-01-01'),
@@ -181,7 +185,7 @@ describe('DocumentsController', () => {
       nome: 'Contrato',
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
       departamentoId: 'dept-1',
-      serieId: 'serie-1',
+      classeId: 'classe-1',
     };
     const file = { originalname: 'contrato.pdf' } as Express.Multer.File;
 
@@ -230,11 +234,11 @@ describe('DocumentsController', () => {
       expect(result.exigeCadastro).toBe(true);
     });
 
-    it('uploads without nome/serieId/departamentoId (upload só repositório) and logs null classification', async () => {
-      const created = makeDocument({ departamentoId: null, serieId: null });
+    it('uploads without nome/classeId/departamentoId (upload só repositório) and logs null classification', async () => {
+      const created = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
       documentsService.upload.mockResolvedValue(created);
       documentsService.toResponseDto.mockReturnValue(
-        makeResponseDto({ departamentoId: null, serieId: null }),
+        makeResponseDto({ departamentoId: null, classeId: null, classe: null, temporalidadeId: null }),
       );
       const emptyDto = {} as CreateDocumentDto;
 
@@ -247,7 +251,7 @@ describe('DocumentsController', () => {
       );
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
-          dadosNovos: expect.objectContaining({ departamentoId: null, serieId: null }),
+          dadosNovos: expect.objectContaining({ departamentoId: null, classeId: null }),
         }),
       );
     });

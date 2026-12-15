@@ -6,6 +6,7 @@ import { ARQUIVO_STATUS, Arquivo, Department, ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { resolveAccessScope } from '../documents/access-scope';
+import { ClassesService } from '../classes/classes.service';
 import type {
   IDossieRepository,
   DossieQueryFilter,
@@ -15,6 +16,11 @@ import type {
 } from './interfaces/dossie-repository.interface';
 
 export const DOSSIE_REPOSITORY = 'DOSSIE_REPOSITORY';
+
+// Classe é tratada à parte do update simples: trocar a Classe reclassifica os documentos.
+export interface UpdateDossieInput extends UpdateDossieData {
+  readonly classeId?: string;
+}
 
 // Papéis que enxergam todos os dossiês, sem restrição por departamento.
 const PRIVILEGED_ROLES: readonly Role[] = [ROLE.SUPER_ADMIN, ROLE.ADMIN];
@@ -29,6 +35,7 @@ export class DossiesService {
     @InjectRepository(Arquivo)
     private readonly arquivoRepository: Repository<Arquivo>,
     private readonly userDepartmentsService: UserDepartmentsService,
+    private readonly classesService: ClassesService,
   ) {}
 
   private async assertArquivoValido(arquivoId: string, departamentoId: string): Promise<void> {
@@ -117,16 +124,28 @@ export class DossiesService {
     if (data.arquivoId) {
       await this.assertArquivoValido(data.arquivoId, data.departamentoId);
     }
+    if (data.classeId) {
+      // A versão da Temporalidade só é fixada no Dossiê no encerramento.
+      await this.classesService.resolverClassificacao(data.classeId, data.departamentoId);
+    }
 
     return this.dossieRepository.create(data);
   }
 
-  async update(id: string, data: UpdateDossieData): Promise<Dossie> {
+  async update(id: string, data: UpdateDossieInput): Promise<Dossie> {
     const current = await this.findOne(id);
-    if (data.arquivoId) {
-      await this.assertArquivoValido(data.arquivoId, current.departamentoId);
+    const { classeId, ...rest } = data;
+    if (rest.arquivoId) {
+      await this.assertArquivoValido(rest.arquivoId, current.departamentoId);
     }
-    return this.dossieRepository.update(id, data);
+    if (classeId !== undefined && classeId !== current.classeId) {
+      const { temporalidadeId } = await this.classesService.resolverClassificacao(
+        classeId,
+        current.departamentoId,
+      );
+      await this.dossieRepository.reclassificar(id, classeId, temporalidadeId);
+    }
+    return this.dossieRepository.update(id, rest);
   }
 
   async remove(id: string): Promise<void> {

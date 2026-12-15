@@ -9,6 +9,7 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
+import { ClassesModule } from '../classes/classes.module';
 
 @NestModule({
   imports: [
@@ -16,6 +17,7 @@ import { UserPermissionsModule } from '../user-permissions/user-permissions.modu
     AuditLogsModule,
     UserDepartmentsModule,
     UserPermissionsModule,
+    ClassesModule,
   ],
   controllers: [DossiesController],
   providers: [

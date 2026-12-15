@@ -15,7 +15,6 @@ import {
   DOCUMENT_FASE,
   DocumentAccessDepartment,
   DocumentAccessUser,
-  DocumentSeries,
   Dossie,
 } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
@@ -23,6 +22,7 @@ import type { JwtPayload } from '@ged/types';
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { ClassesService } from '../classes/classes.service';
 import { resolveAccessScope } from './access-scope';
 import type { AccessScope } from './access-scope';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
@@ -30,7 +30,11 @@ import type { UploadDocumentData } from './use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './use-cases/apply-document-confidentiality.use-case';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import { calcularCicloDeVida } from './ciclo-de-vida';
-import { DOCUMENT_REPOSITORY } from './interfaces/document-repository.interface';
+import { temporalidadeDoDossie } from './temporalidade-do-dossie';
+import {
+  DOCUMENT_RELATIONS,
+  DOCUMENT_REPOSITORY,
+} from './interfaces/document-repository.interface';
 import type {
   IDocumentRepository,
   DocumentQueryFilter,
@@ -38,7 +42,7 @@ import type {
   UpdateDocumentData,
 } from './interfaces/document-repository.interface';
 
-export { DOCUMENT_REPOSITORY };
+export { DOCUMENT_REPOSITORY, DOCUMENT_RELATIONS };
 
 // Shape of the data coming from UpdateDocumentDto (a plain, structurally-compatible
 // object satisfies this — no need to import the DTO class itself into the service
@@ -49,7 +53,10 @@ export interface UpdateDocumentInputData {
   readonly descricao?: string | null;
   readonly validade?: string | null;
   readonly nivelAcesso?: NivelAcesso;
-  readonly serieId?: string;
+  // Só para documento sem departamento (não classificado): o departamento é adotado.
+  readonly departamentoId?: string;
+  // Classe própria — só para documento avulso; em Dossiê vale a Classe do Dossiê.
+  readonly classeId?: string;
   readonly dossieId?: string | null;
   readonly isActive?: boolean;
   readonly destaque?: boolean;
@@ -68,8 +75,7 @@ export class DocumentsService {
     @Inject(STORAGE_SERVICE)
     private readonly storageService: IStorageService,
     private readonly uploadDocumentUseCase: UploadDocumentUseCase,
-    @InjectRepository(DocumentSeries)
-    private readonly documentSeriesRepo: Repository<DocumentSeries>,
+    private readonly classesService: ClassesService,
     @InjectRepository(Dossie)
     private readonly dossieRepo: Repository<Dossie>,
     @InjectRepository(DocumentAccessDepartment)
@@ -169,43 +175,13 @@ export class DocumentsService {
     actingUser: JwtPayload,
   ): Promise<Document> {
     const current = await this.findOne(id);
-
-    // Documento sem classificação (departamento_id NULL): a primeira série informada
-    // define o departamento — não há o que comparar antes disso.
-    let departamentoAdotado: string | undefined;
-
-    if (data.serieId && data.serieId !== current.serieId) {
-      const serie = await this.documentSeriesRepo.findOne({ where: { id: data.serieId } });
-      if (!serie) {
-        throw new BadRequestException('Série não encontrada');
-      }
-      if (current.departamentoId === null) {
-        departamentoAdotado = serie.departamentoId;
-      } else if (serie.departamentoId !== current.departamentoId) {
-        throw new BadRequestException(
-          'A série deve pertencer ao mesmo departamento do documento',
-        );
-      }
-    }
-
+    const departamentoAdotado = await this.resolverDepartamentoAdotado(
+      current,
+      data.departamentoId,
+      actingUser,
+    );
     const targetDepartamentoId = departamentoAdotado ?? current.departamentoId;
-
-    if (data.dossieId && data.dossieId !== current.dossieId) {
-      if (targetDepartamentoId === null) {
-        throw new BadRequestException(
-          'Classifique o documento em uma série antes de vinculá-lo a um dossiê',
-        );
-      }
-      const dossie = await this.dossieRepo.findOne({ where: { id: data.dossieId } });
-      if (!dossie) {
-        throw new BadRequestException('Dossiê não encontrado');
-      }
-      if (dossie.departamentoId !== targetDepartamentoId) {
-        throw new BadRequestException(
-          'O dossiê deve pertencer ao mesmo departamento do documento',
-        );
-      }
-    }
+    const classificacao = await this.resolverClassificacao(current, data, targetDepartamentoId);
 
     return this.dataSource.transaction(async (manager) => {
       const managesConfidentiality =
@@ -240,7 +216,8 @@ export class DocumentsService {
           data.validade !== undefined ? (data.validade ? new Date(data.validade) : null) : undefined,
         nivelAcesso: managesConfidentiality ? nivelAcesso : undefined,
         departamentoId: departamentoAdotado,
-        serieId: data.serieId,
+        classeId: classificacao?.classeId,
+        temporalidadeId: classificacao?.temporalidadeId,
         dossieId: data.dossieId,
         isActive: data.isActive,
         destaque: data.destaque,
@@ -248,8 +225,76 @@ export class DocumentsService {
       };
 
       await manager.update(Document, id, this.stripUndefined(updateData));
-      return manager.findOneOrFail(Document, { where: { id }, relations: ['serie'] });
+      return manager.findOneOrFail(Document, { where: { id }, relations: DOCUMENT_RELATIONS });
     });
+  }
+
+  // Documento já com departamento não muda de departamento; sem departamento (upload "só
+  // repositório"), adota o informado — dentro do escopo do usuário, como no upload.
+  private async resolverDepartamentoAdotado(
+    current: Document,
+    departamentoId: string | undefined,
+    actingUser: JwtPayload,
+  ): Promise<string | undefined> {
+    if (departamentoId === undefined || departamentoId === current.departamentoId) {
+      return undefined;
+    }
+    if (current.departamentoId !== null) {
+      throw new BadRequestException('O departamento do documento não pode ser alterado');
+    }
+    const scope = await resolveAccessScope(actingUser, this.userDepartmentsService);
+    if (scope !== null && !scope.userDepartamentoIds.includes(departamentoId)) {
+      throw new ForbiddenException('Você não tem acesso a este departamento');
+    }
+    return departamentoId;
+  }
+
+  // Classe e versão de Temporalidade a gravar; `null` = nada muda na classificação.
+  // Avulso: Classe própria + versão vigente fixada. Em Dossiê: sem Classe própria, com a
+  // versão do Dossiê (a fixada nele ou, enquanto não houver, a vigente da sua Classe).
+  // Ao sair do Dossiê sem nova Classe, o documento fica sem Classe (fila).
+  private async resolverClassificacao(
+    current: Document,
+    data: UpdateDocumentInputData,
+    departamentoId: string | null,
+  ): Promise<{ classeId: string | null; temporalidadeId: string | null } | null> {
+    const dossieId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
+    const entrandoEmDossie = !!data.dossieId && data.dossieId !== current.dossieId;
+    const saindoDoDossie = data.dossieId === null && current.dossieId !== null;
+
+    if (data.classeId !== undefined && dossieId !== null) {
+      throw new BadRequestException('Documento em Dossiê usa a Classe do Dossiê');
+    }
+    if (data.classeId !== undefined && data.classeId !== current.classeId) {
+      if (departamentoId === null) {
+        throw new BadRequestException('Informe o departamento ao classificar o documento');
+      }
+      return this.classesService.resolverClassificacao(data.classeId, departamentoId);
+    }
+    if (entrandoEmDossie && data.dossieId) {
+      if (departamentoId === null) {
+        throw new BadRequestException(
+          'Informe o departamento do documento antes de vinculá-lo a um dossiê',
+        );
+      }
+      const dossie = await this.dossieRepo.findOne({ where: { id: data.dossieId } });
+      if (!dossie) {
+        throw new BadRequestException('Dossiê não encontrado');
+      }
+      if (dossie.departamentoId !== departamentoId) {
+        throw new BadRequestException(
+          'O dossiê deve pertencer ao mesmo departamento do documento',
+        );
+      }
+      return {
+        classeId: null,
+        temporalidadeId: await temporalidadeDoDossie(dossie, this.classesService),
+      };
+    }
+    if (saindoDoDossie) {
+      return { classeId: null, temporalidadeId: null };
+    }
+    return null;
   }
 
   private stripUndefined<T extends object>(obj: T): Partial<T> {
@@ -274,8 +319,8 @@ export class DocumentsService {
 
   async transferir(id: string): Promise<Document> {
     const document = await this.findOne(id);
-    if (document.serieId === null) {
-      throw new ConflictException('Documento sem série não pode ser transferido de fase');
+    if (document.temporalidadeId === null) {
+      throw new ConflictException('Documento sem Classe não pode ser transferido de fase');
     }
     if (document.fase !== DOCUMENT_FASE.CORRENTE) {
       throw new ConflictException('Documento não está na fase corrente');
@@ -316,23 +361,24 @@ export class DocumentsService {
       acessoUsuarioIds: [],
     },
   ): DocumentResponseDto {
-    if (document.serieId !== null && !document.serie) {
+    const { temporalidade } = document;
+    if (document.temporalidadeId !== null && !temporalidade) {
       throw new Error(
-        `Documento ${document.id} carregado sem a série associada (serieId=${document.serieId})`,
+        `Documento ${document.id} carregado sem a Temporalidade aplicada (temporalidadeId=${document.temporalidadeId})`,
       );
     }
 
     const { vencimentoCorrente, vencimentoIntermediario, aptoTransferencia } = calcularCicloDeVida(
       {
         fase: document.fase,
-        faseCorrenteDesde: document.faseCorrenteDesde,
+        // Até existir `data_documento` (#45), a entrada do documento na fase corrente é a
+        // data de referência — mesma premissa da migração série → Temporalidade v1.
+        dataDocumento: document.faseCorrenteDesde,
+        // Dossiê ainda não tem encerramento (#42): a contagem por ENCERRAMENTO_DOSSIE não começa.
+        dataEncerramento: null,
         faseIntermediarioDesde: document.faseIntermediarioDesde,
-        prazos: document.serie
-          ? {
-              correnteMeses: document.serie.prazoCorrenteMeses,
-              intermediarioMeses: document.serie.prazoIntermediarioMeses,
-            }
-          : null,
+        // Sempre a versão fixada no Documento, nunca a vigente da Classe.
+        temporalidade: temporalidade ?? null,
       },
       new Date(),
     );
@@ -344,7 +390,12 @@ export class DocumentsService {
       validade: document.validade,
       nivelAcesso: document.nivelAcesso,
       departamentoId: document.departamentoId,
-      serieId: document.serieId,
+      classeId: document.classeId,
+      classe: document.classe
+        ? { id: document.classe.id, codigo: document.classe.codigo, nome: document.classe.nome }
+        : null,
+      temporalidadeId: document.temporalidadeId,
+      temporalidadeVersao: temporalidade?.versao ?? null,
       dossieId: document.dossieId,
       fase: document.fase,
       faseCorrenteDesde: document.faseCorrenteDesde,
