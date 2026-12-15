@@ -24,6 +24,7 @@ import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { resolveAccessScope } from './access-scope';
+import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import type { UploadDocumentData } from './use-cases/upload-document.use-case';
@@ -190,6 +191,7 @@ export class DocumentsService {
 
     const targetDepartamentoId = departamentoAdotado ?? current.departamentoId;
 
+    let dossieAlvo: Dossie | null = null;
     if (data.dossieId && data.dossieId !== current.dossieId) {
       if (targetDepartamentoId === null) {
         throw new BadRequestException(
@@ -205,6 +207,16 @@ export class DocumentsService {
           'O dossiê deve pertencer ao mesmo departamento do documento',
         );
       }
+      dossieAlvo = dossie;
+    } else if (data.dossieId === undefined && data.nivelAcesso !== undefined && current.dossieId) {
+      dossieAlvo = await this.dossieRepo.findOne({ where: { id: current.dossieId } });
+    }
+    if (dossieAlvo) {
+      assertNaoMenosRestritoQueOPai(
+        data.nivelAcesso ?? current.nivelAcesso,
+        dossieAlvo.nivelAcesso,
+        DOCUMENTO_NO_DOSSIE,
+      );
     }
 
     return this.dataSource.transaction(async (manager) => {

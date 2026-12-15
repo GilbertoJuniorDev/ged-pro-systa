@@ -40,6 +40,7 @@ function makeArquivo(overrides: Partial<ArquivoDto> = {}): ArquivoDto {
   return {
     id: 'arquivo-1',
     codigo: '2026-001',
+    nivelAcesso: 'RESTRITO',
     ano: 2026,
     sequencia: 1,
     nome: 'Contratos 2026',

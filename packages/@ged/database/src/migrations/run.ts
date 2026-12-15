@@ -37,6 +37,7 @@ import { CreateAppearanceSettings1782950400015 } from './1782950400015-CreateApp
 import { AddUseDefaultThemeToAppearance1782950400016 } from './1782950400016-AddUseDefaultThemeToAppearance';
 import { AddModoUsoToCompany1782950432000 } from './1782950432000-AddModoUsoToCompany';
 import { RenameConfidencialidadeToNivelAcesso1782950433000 } from './1782950433000-RenameConfidencialidadeToNivelAcesso';
+import { AddNivelAcessoToArquivoDossie1782950434000 } from './1782950434000-AddNivelAcessoToArquivoDossie';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -85,6 +86,7 @@ const dataSource = new DataSource({
     AddUseDefaultThemeToAppearance1782950400016,
     AddModoUsoToCompany1782950432000,
     RenameConfidencialidadeToNivelAcesso1782950433000,
+    AddNivelAcessoToArquivoDossie1782950434000,
   ],
   migrationsTableName: 'migrations',
 });

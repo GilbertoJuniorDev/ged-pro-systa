@@ -385,6 +385,7 @@ export interface DossieDto {
   readonly isActive: boolean;
   readonly departamentoId: string;
   readonly arquivoId: string | null;
+  readonly nivelAcesso: NivelAcesso;
   readonly documentsCount: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -396,6 +397,7 @@ export interface UpsertDossieInput {
   readonly isActive?: boolean;
   readonly departamentoId: string;
   readonly arquivoId?: string | null;
+  readonly nivelAcesso?: NivelAcesso;
 }
 
 export interface DossieQuery {
@@ -424,6 +426,7 @@ export interface ArquivoDto {
   readonly nome: string;
   readonly descricao: string | null;
   readonly status: ArquivoStatus;
+  readonly nivelAcesso: NivelAcesso;
   readonly dataEncerramento: string | null;
   readonly encerradoPorId: string | null;
   readonly predio: string | null;
@@ -448,6 +451,7 @@ export interface CreateArquivoInput {
   readonly caixa?: string | null;
   readonly departamentoId: string;
   readonly departamentoIds?: readonly string[];
+  readonly nivelAcesso?: NivelAcesso;
 }
 
 export interface UpdateArquivoInput {
@@ -459,6 +463,7 @@ export interface UpdateArquivoInput {
   readonly prateleira?: string | null;
   readonly caixa?: string | null;
   readonly departamentoIds?: readonly string[];
+  readonly nivelAcesso?: NivelAcesso;
 }
 
 export interface ArquivoQuery {

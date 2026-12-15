@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 import { Department } from './department.entity';
 import { Arquivo } from './arquivo.entity';
+import { NIVEL_ACESSO, type NivelAcesso } from './nivel-acesso';
 
 @Entity('dossies')
 export class Dossie {
@@ -23,6 +24,14 @@ export class Dossie {
 
   @Column({ name: 'is_active', default: true })
   isActive!: boolean;
+
+  @Column({
+    name: 'nivel_acesso',
+    type: 'enum',
+    enum: ['PUBLICO', 'RESTRITO', 'SIGILOSO'],
+    default: NIVEL_ACESSO.RESTRITO,
+  })
+  nivelAcesso!: NivelAcesso;
 
   @Column({ name: 'departamento_id', type: 'uuid' })
   departamentoId!: string;

@@ -5,6 +5,7 @@ import { Arquivo, Department, ROLE } from '@ged/database';
 import type { Dossie, UserDepartment } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { IDossieRepository } from './interfaces/dossie-repository.interface';
 
@@ -79,6 +80,7 @@ describe('DossiesService', () => {
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         { provide: getRepositoryToken(Arquivo), useValue: mockArquivoRepository },
         { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },
+        { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
       ],
     }).compile();
 
@@ -246,6 +248,7 @@ describe('DossiesService', () => {
       expect(mockRepository.create).toHaveBeenCalledWith({
         nome: 'Contratos 2026',
         departamentoId: 'dept-1',
+        nivelAcesso: 'RESTRITO',
       });
     });
 
@@ -325,7 +328,7 @@ describe('DossiesService', () => {
 
       const result = await service.update('dossie-1', { nome: 'Contratos 2026 v2' });
 
-      expect(result).toEqual(updated);
+      expect(result).toEqual({ dossie: updated, alteracoesEmCascata: [] });
       expect(mockRepository.update).toHaveBeenCalledWith('dossie-1', {
         nome: 'Contratos 2026 v2',
       });

@@ -363,6 +363,24 @@ describe('UploadDocumentUseCase', () => {
       );
       expect(storageService.save).not.toHaveBeenCalled();
     });
+
+    it('throws BadRequestException when the document is less restricted than its dossiê', async () => {
+      departmentRepo.findOne.mockResolvedValue(makeDepartment());
+      documentSeriesRepo.findOne.mockResolvedValue(makeSerie());
+      dossieRepo.findOne.mockResolvedValue(makeDossie({ nivelAcesso: NIVEL_ACESSO.SIGILOSO }));
+
+      await expect(
+        useCase.execute(
+          makeUploadData({ dossieId: 'dossie-1', nivelAcesso: NIVEL_ACESSO.RESTRITO }),
+          makeFile(),
+        ),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'O nível de acesso do documento não pode ser menos restrito que o do dossiê que o contém (Sigiloso)',
+        ),
+      );
+      expect(storageService.save).not.toHaveBeenCalled();
+    });
   });
 
   describe('compensating delete', () => {

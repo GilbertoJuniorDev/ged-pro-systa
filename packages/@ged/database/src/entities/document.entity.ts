@@ -11,13 +11,9 @@ import { Department } from './department.entity';
 import { DocumentSeries } from './document-series.entity';
 import { Dossie } from './dossie.entity';
 
-export const NIVEL_ACESSO = {
-  PUBLICO: 'PUBLICO',
-  RESTRITO: 'RESTRITO',
-  SIGILOSO: 'SIGILOSO',
-} as const;
+import { NIVEL_ACESSO, type NivelAcesso } from './nivel-acesso';
 
-export type NivelAcesso = (typeof NIVEL_ACESSO)[keyof typeof NIVEL_ACESSO];
+export { NIVEL_ACESSO, type NivelAcesso };
 
 export const DOCUMENT_FASE = {
   CORRENTE: 'CORRENTE',

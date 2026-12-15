@@ -38,6 +38,7 @@ const mockedApiClient = apiClient as jest.Mocked<typeof apiClient>;
 function makeDossie(overrides: Partial<DossieDto> = {}): DossieDto {
   return {
     id: 'dossie-1',
+    nivelAcesso: 'RESTRITO',
     nome: 'Contratos 2026',
     descricao: null,
     isActive: true,

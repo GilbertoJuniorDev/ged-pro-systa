@@ -80,6 +80,9 @@ export function useUpdateArquivo() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
+      // Elevar o nível do arquivo pode elevar dossiês e documentos contidos (cascata).
+      void queryClient.invalidateQueries({ queryKey: ['dossies'] });
+      void queryClient.invalidateQueries({ queryKey: ['documents'] });
       toast.success('Arquivo atualizado com sucesso!');
     },
     onError: (err) => {

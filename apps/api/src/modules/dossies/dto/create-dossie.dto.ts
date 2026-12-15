@@ -1,4 +1,5 @@
-import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 
 export class CreateDossieDto {
   @IsString()
@@ -21,4 +22,8 @@ export class CreateDossieDto {
   @IsOptional()
   @IsUUID()
   readonly arquivoId?: string | null;
+
+  @IsOptional()
+  @IsIn(Object.values(NIVEL_ACESSO))
+  readonly nivelAcesso?: NivelAcesso;
 }

@@ -5,6 +5,7 @@ import { ARQUIVO_STATUS, Department, ROLE } from '@ged/database';
 import type { Arquivo, UserDepartment } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ArquivosService, ARQUIVO_REPOSITORY } from './arquivos.service';
 import { CreateArquivoUseCase } from './use-cases/create-arquivo.use-case';
 import type { IArquivoRepository } from './interfaces/arquivo-repository.interface';
@@ -72,6 +73,7 @@ describe('ArquivosService', () => {
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },
         { provide: CreateArquivoUseCase, useValue: mockCreateArquivoUseCase },
+        { provide: NivelAcessoCascataService, useValue: { aplicarAoArquivo: jest.fn() } },
       ],
     }).compile();
 
@@ -175,7 +177,7 @@ describe('ArquivosService', () => {
 
       const result = await service.update('arquivo-1', { nome: 'Novo nome' });
 
-      expect(result).toEqual(updated);
+      expect(result).toEqual({ arquivo: updated, alteracoesEmCascata: [] });
       expect(mockRepository.update).toHaveBeenCalledWith('arquivo-1', { nome: 'Novo nome' });
     });
 

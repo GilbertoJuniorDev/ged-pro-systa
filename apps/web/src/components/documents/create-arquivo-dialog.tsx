@@ -4,12 +4,14 @@ import { useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { NIVEL_ACESSO } from '@/types';
 import { useCreateArquivo } from '@/hooks/use-arquivos';
 import { useDepartments } from '@/hooks/use-departments';
 import { useAuth } from '@/hooks/use-auth';
 import { isFullAccessRole } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
+import { NivelAcessoField } from './nivel-acesso-field';
 
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
@@ -21,6 +23,7 @@ const schema = z.object({
   caixa: z.string().max(150).optional().or(z.literal('')),
   departamentoId: z.string().uuid('Selecione um departamento'),
   departamentoIds: z.array(z.string().uuid()).optional(),
+  nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -72,6 +75,7 @@ export function CreateArquivoDialog({ onClose }: Props) {
         caixa: data.caixa ?? null,
         departamentoId: data.departamentoId,
         departamentoIds: data.departamentoIds ?? [],
+        nivelAcesso: data.nivelAcesso,
       },
       { onSuccess: onClose },
     );
@@ -181,6 +185,18 @@ export function CreateArquivoDialog({ onClose }: Props) {
             </div>
           </fieldset>
 
+          <Controller
+            name="nivelAcesso"
+            control={control}
+            render={({ field }) => (
+              <NivelAcessoField
+                id="nivelAcesso"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder="Restrito (padrão)"
+              />
+            )}
+          />
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"

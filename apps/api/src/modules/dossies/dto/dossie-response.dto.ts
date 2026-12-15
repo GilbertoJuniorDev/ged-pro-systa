@@ -1,3 +1,5 @@
+import type { NivelAcesso } from '@ged/database';
+
 export class DossieResponseDto {
   readonly id!: string;
   readonly nome!: string;
@@ -5,6 +7,7 @@ export class DossieResponseDto {
   readonly isActive!: boolean;
   readonly departamentoId!: string;
   readonly arquivoId!: string | null;
+  readonly nivelAcesso!: NivelAcesso;
   readonly documentsCount!: number;
   readonly createdAt!: Date;
   readonly updatedAt!: Date;

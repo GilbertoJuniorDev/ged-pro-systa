@@ -1,10 +1,12 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import type { Arquivo, Role } from '@ged/database';
+import type { Arquivo, NivelAcesso, Role } from '@ged/database';
 import { ARQUIVO_STATUS, Department, ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
+import type { AlteracaoNivelAcesso } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { CreateArquivoUseCase, type CreateArquivoData } from './use-cases/create-arquivo.use-case';
 import type {
   IArquivoRepository,
@@ -26,6 +28,13 @@ export interface UpdateArquivoInput {
   readonly prateleira?: string | null;
   readonly caixa?: string | null;
   readonly departamentoIds?: readonly string[];
+  readonly nivelAcesso?: NivelAcesso;
+}
+
+export interface ArquivoAtualizado {
+  readonly arquivo: Arquivo;
+  // Dossiês e documentos cujo Nível de acesso subiu junto com o arquivo (para a auditoria).
+  readonly alteracoesEmCascata: readonly AlteracaoNivelAcesso[];
 }
 
 @Injectable()
@@ -37,6 +46,7 @@ export class ArquivosService {
     private readonly departmentRepository: Repository<Department>,
     private readonly userDepartmentsService: UserDepartmentsService,
     private readonly createArquivoUseCase: CreateArquivoUseCase,
+    private readonly nivelAcessoCascata: NivelAcessoCascataService,
   ) {}
 
   // null = papel privilegiado (sem restrição); caso contrário a lista de departamentoIds
@@ -110,13 +120,13 @@ export class ArquivosService {
     return this.createArquivoUseCase.execute(data);
   }
 
-  async update(id: string, data: UpdateArquivoInput): Promise<Arquivo> {
+  async update(id: string, data: UpdateArquivoInput): Promise<ArquivoAtualizado> {
     const current = await this.findOne(id);
     if (current.status === ARQUIVO_STATUS.FECHADO) {
       throw new ConflictException('Arquivo encerrado: reabra o arquivo para alterá-lo');
     }
 
-    const { departamentoIds, ...scalar } = data;
+    const { departamentoIds, nivelAcesso, ...scalar } = data;
 
     if (departamentoIds !== undefined) {
       const extra = [...new Set(departamentoIds)].filter((depId) => depId !== current.departamentoId);
@@ -132,10 +142,15 @@ export class ArquivosService {
     }
 
     const hasScalarChanges = Object.values(scalar).some((value) => value !== undefined);
-    if (hasScalarChanges) {
-      return this.arquivoRepository.update(id, scalar);
+    const arquivo = hasScalarChanges
+      ? await this.arquivoRepository.update(id, scalar)
+      : await this.findOne(id);
+
+    if (nivelAcesso === undefined || nivelAcesso === current.nivelAcesso) {
+      return { arquivo, alteracoesEmCascata: [] };
     }
-    return this.findOne(id);
+    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoArquivo(id, nivelAcesso);
+    return { arquivo: await this.findOne(id), alteracoesEmCascata };
   }
 
   async encerrar(id: string, user: JwtPayload): Promise<Arquivo> {
