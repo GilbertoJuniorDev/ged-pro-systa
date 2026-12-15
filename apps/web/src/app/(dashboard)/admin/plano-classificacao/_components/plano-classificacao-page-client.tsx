@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useClasses, useDeleteClasse } from '@/hooks/use-classes';
+import { useModoUso } from '@/hooks/use-modo-uso';
 import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -18,6 +19,8 @@ type Dialogo = 'criar' | 'editar' | 'remover' | null;
 export function PlanoClassificacaoPageClient() {
   const { data: classes, isLoading, isError } = useClasses();
   const remove = useDeleteClasse();
+  // No RED a Classe é só categoria: Temporalidade não existe.
+  const { isGed } = useModoUso();
   const [selecionadaId, setSelecionadaId] = useState<string | null>(null);
   const [dialogo, setDialogo] = useState<Dialogo>(null);
   const selecionada = classes?.find((c) => c.id === selecionadaId) ?? null;
@@ -28,7 +31,9 @@ export function PlanoClassificacaoPageClient() {
         <div>
           <h2 className="text-2xl font-bold text-foreground">Plano de Classificação</h2>
           <p className="text-muted-foreground">
-            Classes hierárquicas do Acervo e a Temporalidade versionada de cada Classe folha.
+            {isGed
+              ? 'Classes hierárquicas do Acervo e a Temporalidade versionada de cada Classe folha.'
+              : 'Classes hierárquicas usadas como categorias do Acervo.'}
           </p>
         </div>
         <button type="button" onClick={() => setDialogo('criar')} className={BUTTON_PRIMARY_CLASS}>
@@ -66,11 +71,11 @@ export function PlanoClassificacaoPageClient() {
                     </button>
                   </div>
                 </div>
-                <TemporalidadePanel classe={selecionada} />
+                {isGed && <TemporalidadePanel classe={selecionada} />}
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Selecione uma Classe para ver sua Temporalidade.
+                {isGed ? 'Selecione uma Classe para ver sua Temporalidade.' : 'Selecione uma Classe.'}
               </p>
             )}
           </div>

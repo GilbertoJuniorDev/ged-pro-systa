@@ -32,6 +32,8 @@ export interface UpdateClasseData {
 export interface ClasseQueryFilter {
   // Classes utilizáveis por este departamento: sem restrição ou restritas a ele.
   readonly departamentoId?: string;
+  // Classes sem restrição ou restritas a algum destes departamentos (escopo do usuário).
+  readonly allowedDepartamentoIds?: readonly string[];
 }
 
 export interface IClasseRepository {

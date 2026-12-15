@@ -14,6 +14,9 @@ import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/perm
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
+import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
+import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
+import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ClassesController } from '@/modules/classes/classes.controller';
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
 import {
@@ -21,6 +24,7 @@ import {
   TEMPORALIDADE_REPOSITORY,
 } from '@/modules/classes/temporalidades.service';
 import type {
+  ClasseQueryFilter,
   ClasseRecord,
   CreateClasseData,
   IClasseRepository,
@@ -41,11 +45,15 @@ class InMemoryClasseRepository implements IClasseRepository {
   readonly rows = new Map<string, ClasseRecord>();
   private seq = 0;
 
-  async findAll(filter?: { departamentoId?: string }): Promise<ClasseRecord[]> {
+  async findAll(filter?: ClasseQueryFilter): Promise<ClasseRecord[]> {
     const all = [...this.rows.values()].sort((a, b) => a.codigo.localeCompare(b.codigo));
-    const dept = filter?.departamentoId;
-    if (!dept) return all;
-    return all.filter((c) => c.departamentoIds.length === 0 || c.departamentoIds.includes(dept));
+    const depts = filter?.departamentoId
+      ? [filter.departamentoId]
+      : filter?.allowedDepartamentoIds;
+    if (!depts) return all;
+    return all.filter(
+      (c) => c.departamentoIds.length === 0 || c.departamentoIds.some((d) => depts.includes(d)),
+    );
   }
 
   async findById(id: string): Promise<ClasseRecord | null> {
@@ -141,6 +149,8 @@ describe('ClassesController (integration)', () => {
   let classes: InMemoryClasseRepository;
   let temporalidades: InMemoryTemporalidadeRepository;
   let hasPermission: jest.Mock;
+  let modoAtual: 'RED' | 'GED';
+  let departamentosDoUsuario: string[];
 
   function token(role: 'ADMIN' | 'VIEWER' = 'ADMIN'): string {
     return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role })}`;
@@ -170,6 +180,8 @@ describe('ClassesController (integration)', () => {
     classes = new InMemoryClasseRepository();
     temporalidades = new InMemoryTemporalidadeRepository();
     hasPermission = jest.fn().mockResolvedValue(false);
+    modoAtual = 'GED';
+    departamentosDoUsuario = [];
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [
@@ -193,6 +205,14 @@ describe('ClassesController (integration)', () => {
         },
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
         { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission } },
+        {
+          provide: UserDepartmentsService,
+          useValue: {
+            findByUserId: jest.fn(() =>
+              Promise.resolve(departamentosDoUsuario.map((departamentoId) => ({ departamentoId }))),
+            ),
+          },
+        },
         JwtStrategy,
         Reflector,
         RolesGuard,
@@ -202,6 +222,11 @@ describe('ClassesController (integration)', () => {
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
           inject: [Reflector],
         },
+        {
+          provide: ModoUsoService,
+          useValue: { permite: jest.fn((modos: string[]) => Promise.resolve(modos.includes(modoAtual))) },
+        },
+        { provide: APP_GUARD, useClass: ModoUsoGuard },
       ],
     }).compile();
 
@@ -503,6 +528,90 @@ describe('ClassesController (integration)', () => {
         .get('/classes/99999999-9999-4999-8999-999999999999/temporalidades')
         .set('Authorization', token())
         .expect(404);
+    });
+  });
+
+  describe('Escopo por departamento', () => {
+    async function planoComRestricoes(): Promise<{ deA: { id: string }; deB: { id: string } }> {
+      await criarClasse({ codigo: '010', nome: 'Geral' });
+      const deA = await criarClasse({ codigo: '020', nome: 'Pessoal', departamentoIds: [DEPT_A] });
+      const deB = await criarClasse({ codigo: '030', nome: 'Financeiro', departamentoIds: [DEPT_B] });
+      return { deA, deB };
+    }
+
+    it('should list for a non-privileged user only unrestricted Classes and those of their departments', async () => {
+      await planoComRestricoes();
+      departamentosDoUsuario = [DEPT_A];
+
+      const { body } = await http().get('/classes').set('Authorization', token('VIEWER')).expect(200);
+
+      expect(body.data.map((c: { codigo: string }) => c.codigo)).toEqual(['010', '020']);
+    });
+
+    it('should list only unrestricted Classes for a user without departments', async () => {
+      await planoComRestricoes();
+
+      const { body } = await http().get('/classes').set('Authorization', token('VIEWER')).expect(200);
+
+      expect(body.data.map((c: { codigo: string }) => c.codigo)).toEqual(['010']);
+    });
+
+    it('should let a privileged user see every Classe', async () => {
+      await planoComRestricoes();
+
+      const { body } = await http().get('/classes').set('Authorization', token('ADMIN')).expect(200);
+
+      expect(body.data).toHaveLength(3);
+    });
+
+    it('should reject filtering by a department outside the user scope', async () => {
+      await planoComRestricoes();
+      departamentosDoUsuario = [DEPT_A];
+
+      await http()
+        .get(`/classes?departamentoId=${DEPT_B}`)
+        .set('Authorization', token('VIEWER'))
+        .expect(403);
+    });
+
+    it('should return 404 for a restricted Classe and its Temporalidades outside the user scope', async () => {
+      const { deA, deB } = await planoComRestricoes();
+      departamentosDoUsuario = [DEPT_A];
+
+      await http().get(`/classes/${deB.id}`).set('Authorization', token('VIEWER')).expect(404);
+      await http()
+        .get(`/classes/${deB.id}/temporalidades`)
+        .set('Authorization', token('VIEWER'))
+        .expect(404);
+      await http().get(`/classes/${deA.id}`).set('Authorization', token('VIEWER')).expect(200);
+      await http()
+        .get(`/classes/${deA.id}/temporalidades`)
+        .set('Authorization', token('VIEWER'))
+        .expect(200);
+    });
+  });
+
+  describe('Modo de uso', () => {
+    it('should refuse Temporalidade routes in RED mode', async () => {
+      const folha = await criarClasse({ codigo: '010', nome: 'Geral' });
+      modoAtual = 'RED';
+
+      await http()
+        .post(`/classes/${folha.id}/temporalidades`)
+        .set('Authorization', token())
+        .send(temporalidadeValida)
+        .expect(403);
+      await http()
+        .get(`/classes/${folha.id}/temporalidades`)
+        .set('Authorization', token())
+        .expect(403);
+    });
+
+    it('should keep the Classe CRUD available in RED mode as optional categories', async () => {
+      modoAtual = 'RED';
+
+      await criarClasse({ codigo: '010', nome: 'Geral' });
+      await http().get('/classes').set('Authorization', token()).expect(200);
     });
   });
 

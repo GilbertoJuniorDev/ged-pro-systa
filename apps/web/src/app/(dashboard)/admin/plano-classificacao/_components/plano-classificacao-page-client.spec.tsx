@@ -15,6 +15,11 @@ jest.mock('@/hooks/use-classes', () => ({
   usePublishTemporalidade: () => mutation,
 }));
 
+const mockUseModoUso = jest.fn();
+jest.mock('@/hooks/use-modo-uso', () => ({
+  useModoUso: () => mockUseModoUso(),
+}));
+
 jest.mock('@/hooks/use-departments', () => ({
   useDepartments: () => ({ data: [] }),
 }));
@@ -63,8 +68,10 @@ const PLANO: ClasseDto[] = [
 
 describe('PlanoClassificacaoPageClient', () => {
   beforeEach(() => {
+    mockUseTemporalidades.mockReset();
     mockUseClasses.mockReturnValue({ data: PLANO, isLoading: false, isError: false });
     mockUseTemporalidades.mockReturnValue({ data: [], isLoading: false, isError: false });
+    mockUseModoUso.mockReturnValue({ isRed: false, isGed: true });
   });
 
   it('mostra as Classes em árvore, com a filha logo abaixo da mãe', () => {
@@ -110,5 +117,16 @@ describe('PlanoClassificacaoPageClient', () => {
 
     expect(screen.getByText(/só Classe folha tem Temporalidade/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Publicar nova versão' })).not.toBeInTheDocument();
+  });
+
+  it('não mostra Temporalidade no modo RED, onde a Classe é só categoria', () => {
+    mockUseModoUso.mockReturnValue({ isRed: true, isGed: false });
+    render(<PlanoClassificacaoPageClient />);
+
+    fireEvent.click(screen.getByRole('button', { name: /010\.1 — Normas/ }));
+
+    expect(screen.queryByText('Temporalidade')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Publicar nova versão' })).not.toBeInTheDocument();
+    expect(mockUseTemporalidades).not.toHaveBeenCalledWith('folha');
   });
 });

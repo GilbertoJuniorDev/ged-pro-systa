@@ -22,6 +22,7 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
 import { ClassesService, type ClasseView } from './classes.service';
 import { TemporalidadesService } from './temporalidades.service';
 import { CreateClasseDto } from './dto/create-classe.dto';
@@ -31,6 +32,7 @@ import { ClasseResponseDto } from './dto/classe-response.dto';
 import { PublishTemporalidadeDto } from './dto/publish-temporalidade.dto';
 import { TemporalidadeResponseDto } from './dto/temporalidade-response.dto';
 
+// No RED a Classe é categoria opcional; a Temporalidade só existe no GED.
 // Gerir o Plano de Classificação usa a mesma permissão das séries que ele substitui (ADR 0003).
 const PERMISSAO_GERIR_PLANO = 'DOCUMENT_SERIES_MANAGE';
 
@@ -60,8 +62,15 @@ export class ClassesController {
   @Get()
   @ApiOperation({ summary: 'Listar as Classes do Plano de Classificação' })
   @ApiResponse({ status: 200, description: 'Classes listadas' })
-  async findAll(@Query() query: QueryClasseDto): Promise<ClasseResponseDto[]> {
-    const classes = await this.classesService.findAll({ departamentoId: query.departamentoId });
+  @ApiResponse({ status: 403, description: 'Departamento fora do escopo do usuário' })
+  async findAll(
+    @Query() query: QueryClasseDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ClasseResponseDto[]> {
+    const classes = await this.classesService.findAll(
+      { departamentoId: query.departamentoId },
+      user,
+    );
     return classes.map((c) => new ClasseResponseDto(c));
   }
 
@@ -69,8 +78,11 @@ export class ClassesController {
   @ApiOperation({ summary: 'Obter Classe por ID' })
   @ApiResponse({ status: 200, description: 'Classe encontrada' })
   @ApiResponse({ status: 404, description: 'Classe não encontrada' })
-  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<ClasseResponseDto> {
-    return new ClasseResponseDto(await this.classesService.findOne(id));
+  async findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ClasseResponseDto> {
+    return new ClasseResponseDto(await this.classesService.findOne(id, user));
   }
 
   @Post()
@@ -154,17 +166,20 @@ export class ClassesController {
   }
 
   @Get(':id/temporalidades')
+  @SomenteGed()
   @ApiOperation({ summary: 'Histórico de versões da Temporalidade de uma Classe' })
   @ApiResponse({ status: 200, description: 'Versões, da mais nova para a mais antiga' })
   @ApiResponse({ status: 404, description: 'Classe não encontrada' })
   async findTemporalidades(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<TemporalidadeResponseDto[]> {
-    const versoes = await this.temporalidadesService.findHistorico(id);
+    const versoes = await this.temporalidadesService.findHistorico(id, user);
     return versoes.map((v) => new TemporalidadeResponseDto(v));
   }
 
   @Post(':id/temporalidades')
+  @SomenteGed()
   @Permissions(PERMISSAO_GERIR_PLANO)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Publicar nova versão da Temporalidade de uma Classe folha' })

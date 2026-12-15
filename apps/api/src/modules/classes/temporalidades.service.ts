@@ -1,11 +1,11 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { IClasseRepository } from './interfaces/classe-repository.interface';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import type { JwtPayload } from '@ged/types';
 import type {
   ITemporalidadeRepository,
   TemporalidadeRecord,
 } from './interfaces/temporalidade-repository.interface';
 import type { PublishTemporalidadeDto } from './dto/publish-temporalidade.dto';
-import { CLASSE_REPOSITORY, TEMPORALIDADE_REPOSITORY } from './classes.service';
+import { ClassesService, TEMPORALIDADE_REPOSITORY } from './classes.service';
 
 export { TEMPORALIDADE_REPOSITORY };
 
@@ -18,12 +18,12 @@ export class TemporalidadesService {
   constructor(
     @Inject(TEMPORALIDADE_REPOSITORY)
     private readonly temporalidadeRepository: ITemporalidadeRepository,
-    @Inject(CLASSE_REPOSITORY)
-    private readonly classeRepository: IClasseRepository,
+    private readonly classesService: ClassesService,
   ) {}
 
-  async findHistorico(classeId: string): Promise<TemporalidadeRecord[]> {
-    await this.assertClasseExiste(classeId);
+  async findHistorico(classeId: string, user: JwtPayload): Promise<TemporalidadeRecord[]> {
+    // Classe restrita fora do escopo do usuário responde 404, como a própria Classe.
+    await this.classesService.findOne(classeId, user);
     return this.temporalidadeRepository.findByClasse(classeId);
   }
 
@@ -33,8 +33,8 @@ export class TemporalidadesService {
     data: PublishTemporalidadeDto,
     usuarioId: string,
   ): Promise<TemporalidadeRecord> {
-    await this.assertClasseExiste(classeId);
-    if ((await this.classeRepository.countFilhas(classeId)) > 0) {
+    const classe = await this.classesService.findOne(classeId);
+    if (!classe.folha) {
       throw new BadRequestException('Só Classe folha aceita Temporalidade');
     }
     return this.temporalidadeRepository.publish({
@@ -49,12 +49,5 @@ export class TemporalidadesService {
       vigenteDesde: data.vigenteDesde ?? hojeUtc(),
       criadoPor: usuarioId,
     });
-  }
-
-  private async assertClasseExiste(classeId: string): Promise<void> {
-    const classe = await this.classeRepository.findById(classeId);
-    if (!classe) {
-      throw new NotFoundException('Classe não encontrada');
-    }
   }
 }

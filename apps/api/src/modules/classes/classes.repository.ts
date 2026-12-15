@@ -36,13 +36,18 @@ export class ClassesRepository implements IClasseRepository {
       .createQueryBuilder('classe')
       .leftJoinAndSelect('classe.departamentos', 'cd')
       .orderBy('classe.codigo', 'ASC');
-    if (filter?.departamentoId) {
-      // Sem restrição (nenhuma linha em classe_departments) ou restrita ao departamento.
+    const departamentoIds = filter?.departamentoId
+      ? [filter.departamentoId]
+      : filter?.allowedDepartamentoIds;
+    if (departamentoIds) {
+      // Sem restrição (nenhuma linha em classe_departments) ou restrita a um dos departamentos.
       qb.where(
-        `NOT EXISTS (SELECT 1 FROM classe_departments x WHERE x.classe_id = classe.id)
-         OR EXISTS (SELECT 1 FROM classe_departments x
-                    WHERE x.classe_id = classe.id AND x.departamento_id = :departamentoId)`,
-        { departamentoId: filter.departamentoId },
+        departamentoIds.length === 0
+          ? 'NOT EXISTS (SELECT 1 FROM classe_departments x WHERE x.classe_id = classe.id)'
+          : `NOT EXISTS (SELECT 1 FROM classe_departments x WHERE x.classe_id = classe.id)
+             OR EXISTS (SELECT 1 FROM classe_departments x
+                        WHERE x.classe_id = classe.id AND x.departamento_id IN (:...departamentoIds))`,
+        { departamentoIds: [...departamentoIds] },
       );
     }
     const classes = await qb.getMany();

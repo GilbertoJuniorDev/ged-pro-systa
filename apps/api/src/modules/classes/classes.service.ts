@@ -1,13 +1,16 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { Department } from '@ged/database';
+import { Department, ROLE, type Role } from '@ged/database';
+import type { JwtPayload } from '@ged/types';
+import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import type {
   ClasseQueryFilter,
   ClasseRecord,
@@ -28,6 +31,10 @@ export interface ClasseView extends ClasseRecord {
 const CODIGO_DUPLICADO = 'Já existe uma Classe com este código no Plano de Classificação';
 const MAX_ANCESTOR_WALK = 100;
 const PG_FOREIGN_KEY_VIOLATION = '23503';
+const CLASSE_NAO_ENCONTRADA = 'Classe não encontrada';
+
+// Papéis que enxergam todo o plano, inclusive Classes restritas a outros departamentos.
+const PRIVILEGED_ROLES: readonly Role[] = [ROLE.SUPER_ADMIN, ROLE.ADMIN];
 
 @Injectable()
 export class ClassesService {
@@ -38,12 +45,34 @@ export class ClassesService {
     private readonly temporalidadeRepository: ITemporalidadeRepository,
     @InjectRepository(Department)
     private readonly departmentRepo: Repository<Department>,
+    private readonly userDepartmentsService: UserDepartmentsService,
   ) {}
 
-  async findAll(filter?: ClasseQueryFilter): Promise<ClasseView[]> {
+  // null = papel privilegiado (sem restrição); senão, os departamentos do usuário.
+  private async resolveAllowedDepartamentos(user: JwtPayload): Promise<readonly string[] | null> {
+    if (PRIVILEGED_ROLES.includes(user.role)) {
+      return null;
+    }
+    const vinculos = await this.userDepartmentsService.findByUserId(user.sub);
+    return vinculos.map((v) => v.departamentoId);
+  }
+
+  async findAll(
+    filter: Pick<ClasseQueryFilter, 'departamentoId'>,
+    user: JwtPayload,
+  ): Promise<ClasseView[]> {
+    const allowed = await this.resolveAllowedDepartamentos(user);
+    if (allowed && filter.departamentoId && !allowed.includes(filter.departamentoId)) {
+      throw new ForbiddenException('Departamento fora do seu escopo');
+    }
+    const escopo: ClasseQueryFilter | null = filter.departamentoId
+      ? { departamentoId: filter.departamentoId }
+      : allowed
+        ? { allowedDepartamentoIds: allowed }
+        : null;
     const [all, filtered] = await Promise.all([
       this.classeRepository.findAll(),
-      filter?.departamentoId ? this.classeRepository.findAll(filter) : null,
+      escopo ? this.classeRepository.findAll(escopo) : null,
     ]);
     // `folha` olha o plano inteiro: uma Classe mãe continua não-folha mesmo que suas
     // filhas fiquem de fora do filtro por departamento.
@@ -51,10 +80,18 @@ export class ClassesService {
     return (filtered ?? all).map((c) => ({ ...c, folha: !maes.has(c.id) }));
   }
 
-  async findOne(id: string): Promise<ClasseView> {
+  // `user` opcional: o caminho de escrita (já restrito por @Permissions) carrega a Classe
+  // sem checagem de escopo; na leitura, Classe restrita fora do escopo responde 404.
+  async findOne(id: string, user?: JwtPayload): Promise<ClasseView> {
     const classe = await this.classeRepository.findById(id);
     if (!classe) {
-      throw new NotFoundException('Classe não encontrada');
+      throw new NotFoundException(CLASSE_NAO_ENCONTRADA);
+    }
+    if (user && classe.departamentoIds.length > 0) {
+      const allowed = await this.resolveAllowedDepartamentos(user);
+      if (allowed && !classe.departamentoIds.some((d) => allowed.includes(d))) {
+        throw new NotFoundException(CLASSE_NAO_ENCONTRADA);
+      }
     }
     return this.toView(classe);
   }
