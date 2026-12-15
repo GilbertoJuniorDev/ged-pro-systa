@@ -4,7 +4,7 @@ export const PERMISSION_LABELS: Record<string, { label: string; description: str
   SETTINGS_VIEW: { label: 'Ver configurações', description: 'Visualizar as configurações do sistema.' },
   SETTINGS_EDIT: { label: 'Editar configurações', description: 'Alterar as configurações do sistema.' },
   DOCUMENTS_MANAGE_CONFIDENTIALITY: {
-    label: 'Gerenciar confidencialidade',
+    label: 'Gerenciar nível de acesso',
     description: 'Definir quem pode acessar documentos sigilosos.',
   },
   DOCUMENTS_CREATE: { label: 'Criar documentos', description: 'Enviar novos documentos ao sistema.' },

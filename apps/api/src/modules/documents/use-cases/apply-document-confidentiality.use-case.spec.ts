@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { CONFIDENCIALIDADE, ROLE } from '@ged/database';
+import { NIVEL_ACESSO, ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidentiality.use-case';
 import type { UserPermissionsService } from '../../user-permissions/user-permissions.service';
@@ -39,7 +39,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
       useCase.execute(
         {
           documentId: 'doc-1',
-          requestedConfidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+          requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
           requestedAccessDepartamentoIds: ['dept-9'],
           requestedAccessUserIds: ['user-9'],
           actingUser: makeUser({ role: ROLE.VIEWER }),
@@ -48,7 +48,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
       ),
     ).rejects.toThrow(
       new ForbiddenException(
-        'Você não tem permissão para gerenciar a confidencialidade deste documento',
+        'Você não tem permissão para gerenciar o nível de acesso deste documento',
       ),
     );
     expect(manager.find).not.toHaveBeenCalled();
@@ -56,11 +56,11 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
     expect(manager.save).not.toHaveBeenCalled();
   });
 
-  it('a caller with no permission requesting nothing beyond the default (confidencialidade undefined, no grants) succeeds at RESTRITO without a permission check', async () => {
+  it('a caller with no permission requesting nothing beyond the default (nivelAcesso undefined, no grants) succeeds at RESTRITO without a permission check', async () => {
     const result = await useCase.execute(
       {
         documentId: 'doc-1',
-        requestedConfidencialidade: undefined,
+        requestedNivelAcesso: undefined,
         requestedAccessDepartamentoIds: undefined,
         requestedAccessUserIds: undefined,
         actingUser: makeUser({ role: ROLE.VIEWER }),
@@ -68,7 +68,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
       manager as never,
     );
 
-    expect(result.confidencialidade).toBe(CONFIDENCIALIDADE.RESTRITO);
+    expect(result.nivelAcesso).toBe(NIVEL_ACESSO.RESTRITO);
     expect(userPermissionsService.hasPermission).not.toHaveBeenCalled();
   });
 
@@ -76,7 +76,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
     const result = await useCase.execute(
       {
         documentId: 'doc-1',
-        requestedConfidencialidade: CONFIDENCIALIDADE.PUBLICO,
+        requestedNivelAcesso: NIVEL_ACESSO.PUBLICO,
         requestedAccessDepartamentoIds: undefined,
         requestedAccessUserIds: undefined,
         actingUser: makeUser({ role: ROLE.ADMIN }),
@@ -84,15 +84,15 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
       manager as never,
     );
 
-    expect(result.confidencialidade).toBe(CONFIDENCIALIDADE.PUBLICO);
+    expect(result.nivelAcesso).toBe(NIVEL_ACESSO.PUBLICO);
   });
 
-  it('an ADMIN setting CONFIDENCIAL with no accessUserIds throws BadRequestException', async () => {
+  it('an ADMIN setting SIGILOSO with no accessUserIds throws BadRequestException', async () => {
     await expect(
       useCase.execute(
         {
           documentId: 'doc-1',
-          requestedConfidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+          requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
           requestedAccessDepartamentoIds: undefined,
           requestedAccessUserIds: [],
           actingUser: makeUser({ role: ROLE.ADMIN }),
@@ -100,15 +100,15 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
         manager as never,
       ),
     ).rejects.toThrow(
-      new BadRequestException('Documentos confidenciais exigem ao menos um usuário com acesso'),
+      new BadRequestException('Documentos sigilosos exigem ao menos um usuário com acesso'),
     );
   });
 
-  it('CONFIDENCIAL auto-includes the acting user in accessUserIds', async () => {
+  it('SIGILOSO auto-includes the acting user in accessUserIds', async () => {
     await useCase.execute(
       {
         documentId: 'doc-1',
-        requestedConfidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+        requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
         requestedAccessDepartamentoIds: undefined,
         requestedAccessUserIds: ['other-user'],
         actingUser: makeUser({ sub: 'acting-user', role: ROLE.ADMIN }),
@@ -126,7 +126,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
     const result = await useCase.execute(
       {
         documentId: 'doc-1',
-        requestedConfidencialidade: CONFIDENCIALIDADE.RESTRITO,
+        requestedNivelAcesso: NIVEL_ACESSO.RESTRITO,
         requestedAccessDepartamentoIds: ['dept-2'],
         requestedAccessUserIds: undefined,
         actingUser: makeUser({ sub: 'viewer-1', role: ROLE.VIEWER }),
@@ -138,7 +138,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
       'viewer-1',
       'DOCUMENTS_MANAGE_CONFIDENTIALITY',
     );
-    expect(result.confidencialidade).toBe(CONFIDENCIALIDADE.RESTRITO);
+    expect(result.nivelAcesso).toBe(NIVEL_ACESSO.RESTRITO);
   });
 
   it('switching to PUBLICO clears any existing department/user grants', async () => {
@@ -152,7 +152,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
     await useCase.execute(
       {
         documentId: 'doc-1',
-        requestedConfidencialidade: CONFIDENCIALIDADE.PUBLICO,
+        requestedNivelAcesso: NIVEL_ACESSO.PUBLICO,
         requestedAccessDepartamentoIds: undefined,
         requestedAccessUserIds: undefined,
         actingUser: makeUser({ role: ROLE.ADMIN }),
@@ -166,15 +166,15 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
     );
   });
 
-  it('requestedConfidencialidade undefined on update leaves the level unchanged (returns RESTRITO default only as the no-op signal for the caller to skip)', async () => {
+  it('requestedNivelAcesso undefined on update leaves the level unchanged (returns RESTRITO default only as the no-op signal for the caller to skip)', async () => {
     // When nothing is requested (update without touching confidentiality), the use-case
     // still needs a level to return the grant-sync no-op cleanly — the caller (documents.service.ts)
-    // only invokes this use-case at all when at least one of confidencialidade/accessUserIds/
+    // only invokes this use-case at all when at least one of nivelAcesso/accessUserIds/
     // accessDepartamentoIds is present in the update payload (see Task 6).
     const result = await useCase.execute(
       {
         documentId: 'doc-1',
-        requestedConfidencialidade: undefined,
+        requestedNivelAcesso: undefined,
         requestedAccessDepartamentoIds: ['dept-1'],
         requestedAccessUserIds: undefined,
         actingUser: makeUser({ role: ROLE.ADMIN }),
@@ -182,6 +182,6 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
       manager as never,
     );
 
-    expect(result.confidencialidade).toBe(CONFIDENCIALIDADE.RESTRITO);
+    expect(result.nivelAcesso).toBe(NIVEL_ACESSO.RESTRITO);
   });
 });

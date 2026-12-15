@@ -4,35 +4,35 @@ import { ShieldAlert } from 'lucide-react';
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useChartPalette } from './chart-colors';
 
-interface DashboardConfidencialidadeCounts {
+interface DashboardNivelAcessoCounts {
   readonly publico: number;
   readonly restrito: number;
-  readonly confidencial: number;
+  readonly sigiloso: number;
 }
 
-interface DocumentosPorConfidencialidadeChartProps {
-  readonly data: DashboardConfidencialidadeCounts;
+interface DocumentosPorNivelAcessoChartProps {
+  readonly data: DashboardNivelAcessoCounts;
 }
 
 /**
- * Público < Restrito < Confidencial is an ascending sensitivity SCALE, not
+ * Público < Restrito < Sigiloso is an ascending sensitivity SCALE, not
  * three unrelated identities — ordinal job, one-hue ramp (light → dark),
  * rendered as a horizontal bar so the category names read in full. No
  * legend: the axis already carries identity, color only reinforces order.
  */
-export function DocumentosPorConfidencialidadeChart({ data }: DocumentosPorConfidencialidadeChartProps) {
-  const { confidencialidade: ramp, chrome } = useChartPalette();
-  const total = data.publico + data.restrito + data.confidencial;
+export function DocumentosPorNivelAcessoChart({ data }: DocumentosPorNivelAcessoChartProps) {
+  const { nivelAcesso: ramp, chrome } = useChartPalette();
+  const total = data.publico + data.restrito + data.sigiloso;
 
   const rows = [
     { label: 'Público', value: data.publico, color: ramp[0] },
     { label: 'Restrito', value: data.restrito, color: ramp[1] },
-    { label: 'Confidencial', value: data.confidencial, color: ramp[2] },
+    { label: 'Sigiloso', value: data.sigiloso, color: ramp[2] },
   ];
 
   return (
     <div className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all hover:shadow-lg">
-      <h3 className="mb-4 font-bold text-foreground">Documentos por Confidencialidade</h3>
+      <h3 className="mb-4 font-bold text-foreground">Documentos por nível de acesso</h3>
 
       {total === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-muted-foreground">

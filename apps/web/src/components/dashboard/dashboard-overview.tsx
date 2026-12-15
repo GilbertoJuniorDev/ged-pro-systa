@@ -9,7 +9,7 @@ import { DashboardGreeting } from './dashboard-greeting';
 import { DashboardSkeleton } from './dashboard-skeleton';
 import { StatCard } from './stat-card';
 import { DocumentosPorFaseChart } from './documentos-por-fase-chart';
-import { DocumentosPorConfidencialidadeChart } from './documentos-por-confidencialidade-chart';
+import { DocumentosPorNivelAcessoChart } from './documentos-por-nivel-acesso-chart';
 import { DocumentosPorDestinacaoChart } from './documentos-por-destinacao-chart';
 import { DocumentosPorMesChart } from './documentos-por-mes-chart';
 import { DocumentosPorDepartamentoChart } from './documentos-por-departamento-chart';
@@ -119,7 +119,7 @@ function DashboardContent({ summary, departamentos }: DashboardContentProps) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <DocumentosPorFaseChart data={summary.documentosPorFase} />
-        <DocumentosPorConfidencialidadeChart data={summary.documentosPorConfidencialidade} />
+        <DocumentosPorNivelAcessoChart data={summary.documentosPorNivelAcesso} />
         <DocumentosPorDestinacaoChart data={summary.documentosPorDestinacaoFinal} />
         <DocumentosPorMesChart data={summary.documentosCriadosPorMes} />
         {departamentos && departamentos.documentosPorDepartamento.length > 0 && (

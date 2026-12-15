@@ -23,7 +23,8 @@ function makeDashboardSummary(overrides: Partial<DashboardSummaryDto> = {}): Das
   return {
     totalDocumentos: 10,
     documentosPorFase: { corrente: 7, intermediario: 3 },
-    documentosPorConfidencialidade: { publico: 5, restrito: 3, confidencial: 2 },
+    documentosPorNivelAcesso: { publico: 5, restrito: 3, sigiloso: 2 },
+    documentosConfidenciais: 5,
     documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },
     documentosElegiveisTransferencia: 1,
     armazenamentoTotalBytes: 1024,

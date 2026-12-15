@@ -1,4 +1,4 @@
-import type { Confidencialidade, DocumentFase } from '@ged/database';
+import type { NivelAcesso, DocumentFase } from '@ged/database';
 
 // Input shape for the DTO. Postgres `date` columns (validade, faseCorrenteDesde,
 // faseIntermediarioDesde) arrive from TypeORM as 'YYYY-MM-DD' strings, but are Date objects
@@ -10,7 +10,7 @@ interface DocumentResponseInput {
   nome: string;
   descricao: string | null;
   validade: Date | string | null;
-  confidencialidade: Confidencialidade;
+  nivelAcesso: NivelAcesso;
   departamentoId: string | null;
   serieId: string | null;
   dossieId: string | null;
@@ -37,7 +37,7 @@ export class DocumentResponseDto {
   readonly nome!: string;
   readonly descricao!: string | null;
   readonly validade!: string | null;
-  readonly confidencialidade!: Confidencialidade;
+  readonly nivelAcesso!: NivelAcesso;
   readonly departamentoId!: string | null;
   readonly serieId!: string | null;
   readonly dossieId!: string | null;
@@ -63,7 +63,7 @@ export class DocumentResponseDto {
     this.nome = input.nome;
     this.descricao = input.descricao;
     this.validade = toIsoDate(input.validade);
-    this.confidencialidade = input.confidencialidade;
+    this.nivelAcesso = input.nivelAcesso;
     this.departamentoId = input.departamentoId;
     this.serieId = input.serieId;
     this.dossieId = input.dossieId;

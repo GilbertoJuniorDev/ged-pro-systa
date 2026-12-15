@@ -1,6 +1,6 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException, NotFoundException, StreamableFile } from '@nestjs/common';
-import { ROLE, CONFIDENCIALIDADE, DOCUMENT_FASE } from '@ged/database';
+import { ROLE, NIVEL_ACESSO, DOCUMENT_FASE } from '@ged/database';
 import type { Document } from '@ged/database';
 import type { Response } from 'express';
 import type { JwtPayload } from '@ged/types';
@@ -19,7 +19,7 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
     nome: 'Contrato',
     descricao: null,
     validade: null,
-    confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+    nivelAcesso: NIVEL_ACESSO.RESTRITO,
     departamentoId: 'dept-1',
     serieId: 'serie-1',
     dossieId: null,
@@ -44,7 +44,7 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
     nome: 'Contrato',
     descricao: null,
     validade: null,
-    confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+    nivelAcesso: NIVEL_ACESSO.RESTRITO,
     departamentoId: 'dept-1',
     serieId: 'serie-1',
     dossieId: null,
@@ -179,7 +179,7 @@ describe('DocumentsController', () => {
   describe('create', () => {
     const dto: CreateDocumentDto = {
       nome: 'Contrato',
-      confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+      nivelAcesso: NIVEL_ACESSO.RESTRITO,
       departamentoId: 'dept-1',
       serieId: 'serie-1',
     };

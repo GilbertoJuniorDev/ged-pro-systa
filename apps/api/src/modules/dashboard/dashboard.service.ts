@@ -29,7 +29,7 @@ export class DashboardService {
     const [
       totalDocumentos,
       documentosPorFase,
-      documentosPorConfidencialidade,
+      documentosPorNivelAcesso,
       documentosPorDestinacaoFinal,
       documentosElegiveisTransferencia,
       armazenamentoTotalBytes,
@@ -37,7 +37,7 @@ export class DashboardService {
     ] = await Promise.all([
       this.dashboardRepository.countTotal(scope),
       this.dashboardRepository.countByFase(scope),
-      this.dashboardRepository.countByConfidencialidade(scope),
+      this.dashboardRepository.countByNivelAcesso(scope),
       this.dashboardRepository.countByDestinacaoFinal(scope),
       this.dashboardRepository.countElegiveisTransferencia(scope),
       this.dashboardRepository.sumArmazenamentoBytes(scope),
@@ -47,7 +47,9 @@ export class DashboardService {
     return new DashboardSummaryResponseDto({
       totalDocumentos,
       documentosPorFase,
-      documentosPorConfidencialidade,
+      documentosPorNivelAcesso,
+      // KPI "Confidenciais": tudo que não é Público (Restrito + Sigiloso).
+      documentosConfidenciais: documentosPorNivelAcesso.restrito + documentosPorNivelAcesso.sigiloso,
       documentosPorDestinacaoFinal,
       documentosElegiveisTransferencia,
       armazenamentoTotalBytes,

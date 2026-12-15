@@ -55,7 +55,7 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
     permissions: [
       {
         nome: 'DOCUMENTS_MANAGE_CONFIDENTIALITY',
-        descricao: 'Gerenciar confidencialidade e acesso de documentos',
+        descricao: 'Gerenciar o nível de acesso e quem pode acessar os documentos',
       },
       {
         nome: 'DOCUMENTS_CREATE',

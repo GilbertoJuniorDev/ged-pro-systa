@@ -1,4 +1,4 @@
-import type { Confidencialidade, Document, DocumentFase } from '@ged/database';
+import type { NivelAcesso, Document, DocumentFase } from '@ged/database';
 
 // Declared here (a leaf module) rather than in documents.service.ts to avoid a circular
 // require: upload-document.use-case.ts needs this token but documents.service.ts also
@@ -11,7 +11,7 @@ export interface CreateDocumentData {
   readonly nome: string;
   readonly descricao?: string | null;
   readonly validade?: Date | null;
-  readonly confidencialidade: Confidencialidade;
+  readonly nivelAcesso: NivelAcesso;
   readonly departamentoId: string | null;
   readonly serieId: string | null;
   readonly dossieId?: string | null;
@@ -30,7 +30,7 @@ export interface UpdateDocumentData {
   readonly nome?: string;
   readonly descricao?: string | null;
   readonly validade?: Date | null;
-  readonly confidencialidade?: Confidencialidade;
+  readonly nivelAcesso?: NivelAcesso;
   readonly departamentoId?: string;
   readonly serieId?: string;
   readonly dossieId?: string | null;
@@ -49,7 +49,7 @@ export interface DocumentQueryFilter {
   readonly semDossie?: boolean;
   readonly serieId?: string;
   readonly fase?: DocumentFase;
-  readonly confidencialidade?: Confidencialidade;
+  readonly nivelAcesso?: NivelAcesso;
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
