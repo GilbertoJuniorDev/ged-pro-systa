@@ -35,13 +35,13 @@ describe('PublicDocumentsRepository', () => {
   });
 
   describe('listar', () => {
-    it('should always filter confidencialidade=PUBLICO and is_active=true when listing', async () => {
+    it('should always filter nivelAcesso=PUBLICO and is_active=true when listing', async () => {
       qb.getManyAndCount.mockResolvedValue([[], 0]);
 
       await repository.listar({});
 
-      expect(qb.andWhere).toHaveBeenCalledWith('document.confidencialidade = :confidencialidade', {
-        confidencialidade: 'PUBLICO',
+      expect(qb.andWhere).toHaveBeenCalledWith('document.nivelAcesso = :nivelAcesso', {
+        nivelAcesso: 'PUBLICO',
       });
       expect(qb.andWhere).toHaveBeenCalledWith('document.is_active = :isActive', { isActive: true });
     });
@@ -99,13 +99,13 @@ describe('PublicDocumentsRepository', () => {
   });
 
   describe('destaques', () => {
-    it('should always filter confidencialidade=PUBLICO, is_active=true and destaque=true', async () => {
+    it('should always filter nivelAcesso=PUBLICO, is_active=true and destaque=true', async () => {
       qb.getMany.mockResolvedValue([]);
 
       await repository.destaques();
 
-      expect(qb.andWhere).toHaveBeenCalledWith('document.confidencialidade = :confidencialidade', {
-        confidencialidade: 'PUBLICO',
+      expect(qb.andWhere).toHaveBeenCalledWith('document.nivelAcesso = :nivelAcesso', {
+        nivelAcesso: 'PUBLICO',
       });
       expect(qb.andWhere).toHaveBeenCalledWith('document.is_active = :isActive', { isActive: true });
       expect(qb.andWhere).toHaveBeenCalledWith('document.destaque = :destaque', { destaque: true });
@@ -129,26 +129,26 @@ describe('PublicDocumentsRepository', () => {
       expect(qb.take).toHaveBeenCalledWith(20);
     });
 
-    it('should always filter confidencialidade=PUBLICO and is_active=true', async () => {
+    it('should always filter nivelAcesso=PUBLICO and is_active=true', async () => {
       qb.getMany.mockResolvedValue([]);
 
       await repository.recentes(3);
 
-      expect(qb.andWhere).toHaveBeenCalledWith('document.confidencialidade = :confidencialidade', {
-        confidencialidade: 'PUBLICO',
+      expect(qb.andWhere).toHaveBeenCalledWith('document.nivelAcesso = :nivelAcesso', {
+        nivelAcesso: 'PUBLICO',
       });
       expect(qb.andWhere).toHaveBeenCalledWith('document.is_active = :isActive', { isActive: true });
     });
   });
 
   describe('findById', () => {
-    it('should always filter confidencialidade=PUBLICO and is_active=true in addition to the id', async () => {
+    it('should always filter nivelAcesso=PUBLICO and is_active=true in addition to the id', async () => {
       qb.getOne.mockResolvedValue(null);
 
       await repository.findById('doc-1');
 
-      expect(qb.andWhere).toHaveBeenCalledWith('document.confidencialidade = :confidencialidade', {
-        confidencialidade: 'PUBLICO',
+      expect(qb.andWhere).toHaveBeenCalledWith('document.nivelAcesso = :nivelAcesso', {
+        nivelAcesso: 'PUBLICO',
       });
       expect(qb.andWhere).toHaveBeenCalledWith('document.is_active = :isActive', { isActive: true });
       expect(qb.andWhere).toHaveBeenCalledWith('document.id = :id', { id: 'doc-1' });
@@ -156,13 +156,13 @@ describe('PublicDocumentsRepository', () => {
   });
 
   describe('listarSeriesDisponiveis', () => {
-    it('should always filter confidencialidade=PUBLICO and is_active=true', async () => {
+    it('should always filter nivelAcesso=PUBLICO and is_active=true', async () => {
       qb.getRawMany.mockResolvedValue([]);
 
       await repository.listarSeriesDisponiveis();
 
-      expect(qb.andWhere).toHaveBeenCalledWith('document.confidencialidade = :confidencialidade', {
-        confidencialidade: 'PUBLICO',
+      expect(qb.andWhere).toHaveBeenCalledWith('document.nivelAcesso = :nivelAcesso', {
+        nivelAcesso: 'PUBLICO',
       });
       expect(qb.andWhere).toHaveBeenCalledWith('document.is_active = :isActive', { isActive: true });
     });

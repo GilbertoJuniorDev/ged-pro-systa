@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { Confidencialidade, DocumentFase } from '@/types';
+import type { NivelAcesso, DocumentFase } from '@/types';
 import { useDocument, useDeleteDocument, useDownloadDocument } from '@/hooks/use-documents';
 import { useDepartments } from '@/hooks/use-departments';
 import { useDocumentSeries } from '@/hooks/use-document-series';
@@ -15,16 +15,16 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
 import { EditConfidentialityDialog } from './edit-confidentiality-dialog';
 
-const CONFIDENCIALIDADE_BADGE: Record<Confidencialidade, string> = {
+const NIVEL_ACESSO_BADGE: Record<NivelAcesso, string> = {
   PUBLICO: 'bg-foreground/10 text-muted-foreground',
   RESTRITO: 'ring-1 ring-inset ring-warning/40 text-warning',
-  CONFIDENCIAL: 'bg-danger/10 text-danger',
+  SIGILOSO: 'bg-danger/10 text-danger',
 };
 
-const CONFIDENCIALIDADE_LABEL: Record<Confidencialidade, string> = {
+const NIVEL_ACESSO_LABEL: Record<NivelAcesso, string> = {
   PUBLICO: 'Público',
   RESTRITO: 'Restrito',
-  CONFIDENCIAL: 'Confidencial',
+  SIGILOSO: 'Sigiloso',
 };
 
 const FASE_LABEL: Record<DocumentFase, string> = {
@@ -156,14 +156,14 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
 
   // "Também visível para…" — só aparece quando há liberação extra além do
   // padrão do nível: departamentos adicionais em Restrito, ou os usuários
-  // liberados em Confidencial (o próprio departamento do documento, em
+  // liberados em Sigiloso (o próprio departamento do documento, em
   // Restrito, já tem acesso implícito e não entra aqui).
   const extraAccessNames: string[] =
-    document.confidencialidade === 'RESTRITO' && document.acessoDepartamentoIds.length > 0
+    document.nivelAcesso === 'RESTRITO' && document.acessoDepartamentoIds.length > 0
       ? document.acessoDepartamentoIds
           .map((depId) => departamentos?.find((d) => d.id === depId)?.nome)
           .filter((nome): nome is string => Boolean(nome))
-      : document.confidencialidade === 'CONFIDENCIAL'
+      : document.nivelAcesso === 'SIGILOSO'
         ? document.acessoUsuarioIds
             .map((userId) => users?.find((u) => u.id === userId)?.name)
             .filter((nome): nome is string => Boolean(nome))
@@ -180,9 +180,9 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
             {document.descricao && <p className="mt-1 text-sm text-muted-foreground">{document.descricao}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               <span
-                className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${CONFIDENCIALIDADE_BADGE[document.confidencialidade]}`}
+                className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${NIVEL_ACESSO_BADGE[document.nivelAcesso]}`}
               >
-                {CONFIDENCIALIDADE_LABEL[document.confidencialidade]}
+                {NIVEL_ACESSO_LABEL[document.nivelAcesso]}
               </span>
               <span
                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
@@ -216,7 +216,7 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
                 onClick={() => setShowEditConfidentiality(true)}
                 className="px-4 py-2 text-sm text-foreground hover:text-foreground border border-border hover:border-muted-foreground rounded-lg transition-colors"
               >
-                Alterar confidencialidade
+                Alterar nível de acesso
               </button>
             )}
             {canEdit && (

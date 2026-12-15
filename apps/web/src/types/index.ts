@@ -54,7 +54,7 @@ export type {
   CreateArquivoInput,
   UpdateArquivoInput,
   ArquivoQuery,
-  Confidencialidade,
+  NivelAcesso,
   DocumentFase,
   DocumentDto,
   UploadDocumentInput,
@@ -66,7 +66,7 @@ export type {
   TipoDocumento,
   PaginatedPublicDocuments,
   DashboardFaseCounts,
-  DashboardConfidencialidadeCounts,
+  DashboardNivelAcessoCounts,
   DashboardDestinacaoFinalCounts,
   DashboardDocumentosPorMes,
   DashboardSummaryDto,
@@ -82,7 +82,7 @@ export type {
 export {
   SUBSCRIPTION_STATUS,
   DESTINACAO_FINAL,
-  CONFIDENCIALIDADE,
+  NIVEL_ACESSO,
   DOCUMENT_FASE,
   ARQUIVO_STATUS,
 } from '@ged/types';

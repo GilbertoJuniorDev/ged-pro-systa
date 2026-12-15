@@ -1,6 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { CONFIDENCIALIDADE } from '@ged/database';
+import { NIVEL_ACESSO } from '@ged/database';
 import { CreateDocumentDto } from './create-document.dto';
 
 // POST /documents (documents.controller.ts) is a multipart/form-data endpoint
@@ -12,7 +12,7 @@ describe('CreateDocumentDto', () => {
   // payload-base válido nos testes de coerção de boolean abaixo.
   const requiredFields = {
     nome: 'Contrato',
-    confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+    nivelAcesso: NIVEL_ACESSO.RESTRITO,
     departamentoId: '11111111-1111-1111-1111-111111111111',
     serieId: '22222222-2222-2222-2222-222222222222',
   };

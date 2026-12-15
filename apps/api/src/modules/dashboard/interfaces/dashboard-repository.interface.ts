@@ -7,10 +7,10 @@ export interface DashboardFaseCounts {
   readonly intermediario: number;
 }
 
-export interface DashboardConfidencialidadeCounts {
+export interface DashboardNivelAcessoCounts {
   readonly publico: number;
   readonly restrito: number;
-  readonly confidencial: number;
+  readonly sigiloso: number;
 }
 
 export interface DashboardDestinacaoFinalCounts {
@@ -34,7 +34,7 @@ export interface DashboardDepartamentoCountRow {
 export interface IDashboardRepository {
   countTotal(scope: AccessScope | null): Promise<number>;
   countByFase(scope: AccessScope | null): Promise<DashboardFaseCounts>;
-  countByConfidencialidade(scope: AccessScope | null): Promise<DashboardConfidencialidadeCounts>;
+  countByNivelAcesso(scope: AccessScope | null): Promise<DashboardNivelAcessoCounts>;
   countByDestinacaoFinal(scope: AccessScope | null): Promise<DashboardDestinacaoFinalCounts>;
   countElegiveisTransferencia(scope: AccessScope | null): Promise<number>;
   sumArmazenamentoBytes(scope: AccessScope | null): Promise<number>;

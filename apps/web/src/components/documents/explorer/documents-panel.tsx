@@ -1,6 +1,6 @@
 'use client';
 
-import type { Confidencialidade, DocumentFase } from '@/types';
+import type { NivelAcesso, DocumentFase } from '@/types';
 import { useDocuments } from '@/hooks/use-documents';
 import { useDepartmentFilter } from '@/hooks/use-department-filter';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
@@ -16,11 +16,11 @@ const FASE_OPTIONS: ComboboxOption[] = [
   { value: 'INTERMEDIARIO', label: 'Intermediário' },
 ];
 
-const CONFIDENCIALIDADE_OPTIONS: ComboboxOption[] = [
-  { value: '', label: 'Todas as confidencialidades' },
+const NIVEL_ACESSO_OPTIONS: ComboboxOption[] = [
+  { value: '', label: 'Todos os níveis de acesso' },
   { value: 'PUBLICO', label: 'Público' },
   { value: 'RESTRITO', label: 'Restrito' },
-  { value: 'CONFIDENCIAL', label: 'Confidencial' },
+  { value: 'SIGILOSO', label: 'Sigiloso' },
 ];
 
 export function DocumentsPanel() {
@@ -33,7 +33,7 @@ export function DocumentsPanel() {
   const { data, isLoading, isError } = useDocuments({
     departamentoId: params.depto || undefined,
     fase: (params.fase || undefined) as DocumentFase | undefined,
-    confidencialidade: (params.conf || undefined) as Confidencialidade | undefined,
+    nivelAcesso: (params.conf || undefined) as NivelAcesso | undefined,
     search: params.q || undefined,
     page: params.page,
     limit: PAGE_LIMIT,
@@ -71,8 +71,8 @@ export function DocumentsPanel() {
           <Combobox
             value={params.conf}
             onValueChange={(v) => setParams({ conf: v, page: undefined })}
-            options={CONFIDENCIALIDADE_OPTIONS}
-            placeholder="Todas as confidencialidades"
+            options={NIVEL_ACESSO_OPTIONS}
+            placeholder="Todos os níveis de acesso"
           />
         </div>
       </div>

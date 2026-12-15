@@ -7,7 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { FileText, Upload, X } from 'lucide-react';
 import { formatBytes } from '@/lib/utils';
-import { CONFIDENCIALIDADE } from '@/types';
+import { NIVEL_ACESSO } from '@/types';
 import { useUploadDocument } from '@/hooks/use-documents';
 import { useDepartments } from '@/hooks/use-departments';
 import { useDocumentSeries } from '@/hooks/use-document-series';
@@ -84,7 +84,7 @@ export function UploadDocumentForm() {
     resolver: zodResolver(schema),
     defaultValues: {
       confidentiality: {
-        confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
         accessDepartamentoIds: [],
         accessUserIds: [],
         exigeCadastro: false,
@@ -155,7 +155,7 @@ export function UploadDocumentForm() {
         nome: data.nome === '' ? undefined : data.nome,
         descricao: data.descricao === '' ? undefined : data.descricao,
         validade: data.validade === '' ? undefined : data.validade,
-        confidencialidade: data.confidentiality.confidencialidade,
+        nivelAcesso: data.confidentiality.nivelAcesso,
         departamentoId: data.departamentoId === '' ? undefined : data.departamentoId,
         serieId: data.serieId === '' ? undefined : data.serieId,
         dossieId: data.dossieId === '' ? undefined : data.dossieId,
@@ -345,7 +345,7 @@ export function UploadDocumentForm() {
               onChange={field.onChange}
               canManage={canManageConfidentiality}
               errors={{
-                confidencialidade: errors.confidentiality?.confidencialidade?.message,
+                nivelAcesso: errors.confidentiality?.nivelAcesso?.message,
                 accessUserIds: errors.confidentiality?.accessUserIds?.message,
               }}
             />

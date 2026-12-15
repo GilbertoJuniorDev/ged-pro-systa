@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, type SelectQueryBuilder } from 'typeorm';
-import { CONFIDENCIALIDADE, Document } from '@ged/database';
+import { NIVEL_ACESSO, Document } from '@ged/database';
 
 export interface PublicDocumentQueryFilter {
   readonly search?: string;
@@ -33,7 +33,7 @@ const RECENTES_LIMIT_CAP = 20;
 
 // Repositório isolado do módulo público: NUNCA reutiliza DOCUMENT_REPOSITORY/
 // IDocumentRepository (department-scoped, usado pelo módulo admin `documents`). Todo
-// método aqui filtra incondicionalmente confidencialidade=PUBLICO e is_active=true — não
+// método aqui filtra incondicionalmente nivelAcesso=PUBLICO e is_active=true — não
 // existe parâmetro para desligar esse filtro, nem um caminho que o pule.
 @Injectable()
 export class PublicDocumentsRepository {
@@ -46,8 +46,8 @@ export class PublicDocumentsRepository {
     return this.repo
       .createQueryBuilder('document')
       .leftJoinAndSelect('document.serie', 'serie')
-      .andWhere('document.confidencialidade = :confidencialidade', {
-        confidencialidade: CONFIDENCIALIDADE.PUBLICO,
+      .andWhere('document.nivelAcesso = :nivelAcesso', {
+        nivelAcesso: NIVEL_ACESSO.PUBLICO,
       })
       .andWhere('document.is_active = :isActive', { isActive: true })
       // Documento não classificado (sem série) não tem temporalidade a exibir — fora do portal.

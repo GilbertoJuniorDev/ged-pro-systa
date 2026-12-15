@@ -34,7 +34,7 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
     resolver: zodResolver(schema),
     defaultValues: {
       confidentiality: {
-        confidencialidade: document.confidencialidade,
+        nivelAcesso: document.nivelAcesso,
         accessDepartamentoIds: [...document.acessoDepartamentoIds],
         accessUserIds: [...document.acessoUsuarioIds],
         exigeCadastro: document.exigeCadastro,
@@ -48,7 +48,7 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
       {
         id: document.id,
         payload: {
-          confidencialidade: data.confidentiality.confidencialidade,
+          nivelAcesso: data.confidentiality.nivelAcesso,
           accessDepartamentoIds: data.confidentiality.accessDepartamentoIds,
           accessUserIds: data.confidentiality.accessUserIds,
           exigeCadastro: data.confidentiality.exigeCadastro,
@@ -68,7 +68,7 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
       <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-surface-elevated shadow-xl">
         <div className="flex shrink-0 items-start justify-between border-b border-border px-6 py-4">
           <div className="min-w-0">
-            <p className="font-semibold text-foreground">Alterar confidencialidade</p>
+            <p className="font-semibold text-foreground">Alterar nível de acesso</p>
             <p className="mt-0.5 truncate text-sm text-muted-foreground">&quot;{document.nome}&quot;</p>
           </div>
           <button
@@ -92,7 +92,7 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
                   onChange={field.onChange}
                   canManage={canManageConfidentiality}
                   errors={{
-                    confidencialidade: errors.confidentiality?.confidencialidade?.message,
+                    nivelAcesso: errors.confidentiality?.nivelAcesso?.message,
                     accessUserIds: errors.confidentiality?.accessUserIds?.message,
                   }}
                 />

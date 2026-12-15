@@ -33,8 +33,8 @@ export { Arquivo, ARQUIVO_STATUS, type ArquivoStatus } from './entities/arquivo.
 export { ArquivoDepartment } from './entities/arquivo-department.entity';
 export {
   Document,
-  CONFIDENCIALIDADE,
-  type Confidencialidade,
+  NIVEL_ACESSO,
+  type NivelAcesso,
   DOCUMENT_FASE,
   type DocumentFase,
 } from './entities/document.entity';

@@ -11,13 +11,13 @@ import { Department } from './department.entity';
 import { DocumentSeries } from './document-series.entity';
 import { Dossie } from './dossie.entity';
 
-export const CONFIDENCIALIDADE = {
+export const NIVEL_ACESSO = {
   PUBLICO: 'PUBLICO',
   RESTRITO: 'RESTRITO',
-  CONFIDENCIAL: 'CONFIDENCIAL',
+  SIGILOSO: 'SIGILOSO',
 } as const;
 
-export type Confidencialidade = (typeof CONFIDENCIALIDADE)[keyof typeof CONFIDENCIALIDADE];
+export type NivelAcesso = (typeof NIVEL_ACESSO)[keyof typeof NIVEL_ACESSO];
 
 export const DOCUMENT_FASE = {
   CORRENTE: 'CORRENTE',
@@ -41,12 +41,12 @@ export class Document {
   validade!: Date | null;
 
   @Column({
-    name: 'confidencialidade',
+    name: 'nivel_acesso',
     type: 'enum',
-    enum: ['PUBLICO', 'RESTRITO', 'CONFIDENCIAL'],
-    default: CONFIDENCIALIDADE.RESTRITO,
+    enum: ['PUBLICO', 'RESTRITO', 'SIGILOSO'],
+    default: NIVEL_ACESSO.RESTRITO,
   })
-  confidencialidade!: Confidencialidade;
+  nivelAcesso!: NivelAcesso;
 
   @Column({ name: 'departamento_id', type: 'uuid', nullable: true })
   departamentoId!: string | null;

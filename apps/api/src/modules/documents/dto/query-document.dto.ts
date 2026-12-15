@@ -1,8 +1,8 @@
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import {
-  CONFIDENCIALIDADE,
-  type Confidencialidade,
+  NIVEL_ACESSO,
+  type NivelAcesso,
   DOCUMENT_FASE,
   type DocumentFase,
 } from '@ged/database';
@@ -31,8 +31,8 @@ export class QueryDocumentDto {
   readonly fase?: DocumentFase;
 
   @IsOptional()
-  @IsIn(Object.values(CONFIDENCIALIDADE))
-  readonly confidencialidade?: Confidencialidade;
+  @IsIn(Object.values(NIVEL_ACESSO))
+  readonly nivelAcesso?: NivelAcesso;
 
   @IsOptional()
   @IsString()

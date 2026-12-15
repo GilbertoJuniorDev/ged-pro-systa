@@ -3,7 +3,7 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import type { Repository } from 'typeorm';
-import { CONFIDENCIALIDADE, DocumentLead } from '@ged/database';
+import { NIVEL_ACESSO, DocumentLead } from '@ged/database';
 import type { Document, DocumentSeries } from '@ged/database';
 import { STORAGE_SERVICE, type IStorageService } from '../storage/interfaces/storage.interface';
 import { PublicDocumentsRepository } from './public-documents.repository';
@@ -22,7 +22,7 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
     id: 'doc-1',
     nome: 'Edital de licitação',
     descricao: 'Descrição pública',
-    confidencialidade: CONFIDENCIALIDADE.PUBLICO,
+    nivelAcesso: NIVEL_ACESSO.PUBLICO,
     departamentoId: 'dept-secreto',
     serieId: 'serie-1',
     serie: makeSerie(),
@@ -109,7 +109,7 @@ describe('PublicDocumentsService', () => {
       const [dto] = result.data;
       expect(dto).not.toHaveProperty('arquivoChave');
       expect(dto).not.toHaveProperty('departamentoId');
-      expect(dto).not.toHaveProperty('confidencialidade');
+      expect(dto).not.toHaveProperty('nivelAcesso');
       expect(dto).not.toHaveProperty('isActive');
       expect(Object.keys(dto as object).sort()).toEqual(
         [

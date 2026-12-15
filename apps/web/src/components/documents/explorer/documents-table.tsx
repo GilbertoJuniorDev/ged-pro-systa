@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { FileStack } from 'lucide-react';
-import type { Confidencialidade, DocumentDto, DocumentFase } from '@/types';
+import type { NivelAcesso, DocumentDto, DocumentFase } from '@/types';
 import { useDeleteDocument, useDownloadDocument } from '@/hooks/use-documents';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -21,16 +21,16 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
 import { formatBytes } from '@/lib/utils';
 
-const CONFIDENCIALIDADE_BADGE: Record<Confidencialidade, string> = {
+const NIVEL_ACESSO_BADGE: Record<NivelAcesso, string> = {
   PUBLICO: 'bg-foreground/5 text-muted-foreground',
   RESTRITO: 'ring-1 ring-inset ring-warning/40 text-warning',
-  CONFIDENCIAL: 'bg-danger/10 text-danger',
+  SIGILOSO: 'bg-danger/10 text-danger',
 };
 
-const CONFIDENCIALIDADE_LABEL: Record<Confidencialidade, string> = {
+const NIVEL_ACESSO_LABEL: Record<NivelAcesso, string> = {
   PUBLICO: 'Público',
   RESTRITO: 'Restrito',
-  CONFIDENCIAL: 'Confidencial',
+  SIGILOSO: 'Sigiloso',
 };
 
 const FASE_LABEL: Record<DocumentFase, string> = {
@@ -72,7 +72,7 @@ export function DocumentsTable({
           <DataTableTh>Nome</DataTableTh>
           <DataTableTh>Departamento</DataTableTh>
           {showDossieColumn && <DataTableTh>Dossiê</DataTableTh>}
-          <DataTableTh>Confidencialidade</DataTableTh>
+          <DataTableTh>Nível de acesso</DataTableTh>
           <DataTableTh>Fase</DataTableTh>
           <DataTableTh align="right">Tamanho</DataTableTh>
           <DataTableTh align="right">Ações</DataTableTh>
@@ -124,9 +124,9 @@ export function DocumentsTable({
                 )}
                 <DataTableTd>
                   <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${CONFIDENCIALIDADE_BADGE[doc.confidencialidade]}`}
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${NIVEL_ACESSO_BADGE[doc.nivelAcesso]}`}
                   >
-                    {CONFIDENCIALIDADE_LABEL[doc.confidencialidade]}
+                    {NIVEL_ACESSO_LABEL[doc.nivelAcesso]}
                   </span>
                 </DataTableTd>
                 <DataTableTd>

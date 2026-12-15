@@ -1,5 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import { CONFIDENCIALIDADE } from '@/types';
+import { NIVEL_ACESSO } from '@/types';
 import { ConfidentialitySection, type ConfidentialitySectionValue } from './confidentiality-section';
 
 jest.mock('next-auth/react', () => ({
@@ -29,7 +29,7 @@ jest.mock('../../hooks/use-users', () => ({
 
 function baseValue(overrides?: Partial<ConfidentialitySectionValue>): ConfidentialitySectionValue {
   return {
-    confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+    nivelAcesso: NIVEL_ACESSO.RESTRITO,
     accessDepartamentoIds: [],
     accessUserIds: [],
     exigeCadastro: false,
@@ -59,7 +59,7 @@ describe('ConfidentialitySection', () => {
   it('renders the department MultiCombobox (not the user picker) when canManage is true and level is Restrito', () => {
     render(
       <ConfidentialitySection
-        value={baseValue({ confidencialidade: CONFIDENCIALIDADE.RESTRITO })}
+        value={baseValue({ nivelAcesso: NIVEL_ACESSO.RESTRITO })}
         onChange={jest.fn()}
         canManage
       />,
@@ -70,10 +70,10 @@ describe('ConfidentialitySection', () => {
     expect(screen.queryByText('Usuários com acesso')).not.toBeInTheDocument();
   });
 
-  it('renders the user MultiCombobox (not the department picker) and the accessUserIds error when canManage is true and level is Confidencial', () => {
+  it('renders the user MultiCombobox (not the department picker) and the accessUserIds error when canManage is true and level is Sigiloso', () => {
     render(
       <ConfidentialitySection
-        value={baseValue({ confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL, accessUserIds: ['user-1'] })}
+        value={baseValue({ nivelAcesso: NIVEL_ACESSO.SIGILOSO, accessUserIds: ['user-1'] })}
         onChange={jest.fn()}
         canManage
         errors={{ accessUserIds: 'Selecione ao menos um usuário' }}
@@ -90,7 +90,7 @@ describe('ConfidentialitySection', () => {
   it('renders the livre/identificado toggle and an enabled destaque checkbox when canManage is true and level is Publico', () => {
     render(
       <ConfidentialitySection
-        value={baseValue({ confidencialidade: CONFIDENCIALIDADE.PUBLICO })}
+        value={baseValue({ nivelAcesso: NIVEL_ACESSO.PUBLICO })}
         onChange={jest.fn()}
         canManage
       />,
@@ -113,7 +113,7 @@ describe('ConfidentialitySection', () => {
     render(
       <ConfidentialitySection
         value={baseValue({
-          confidencialidade: CONFIDENCIALIDADE.PUBLICO,
+          nivelAcesso: NIVEL_ACESSO.PUBLICO,
           destaque: true,
           exigeCadastro: true,
         })}
@@ -127,7 +127,7 @@ describe('ConfidentialitySection', () => {
 
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith({
-      confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+      nivelAcesso: NIVEL_ACESSO.RESTRITO,
       accessDepartamentoIds: [],
       accessUserIds: [],
       exigeCadastro: false,
@@ -135,21 +135,21 @@ describe('ConfidentialitySection', () => {
     });
   });
 
-  it('pre-fills accessUserIds with the current user when switching into Confidencial', () => {
+  it('pre-fills accessUserIds with the current user when switching into Sigiloso', () => {
     const onChange = jest.fn();
     render(
       <ConfidentialitySection
-        value={baseValue({ confidencialidade: CONFIDENCIALIDADE.RESTRITO, accessDepartamentoIds: ['dep-1'] })}
+        value={baseValue({ nivelAcesso: NIVEL_ACESSO.RESTRITO, accessDepartamentoIds: ['dep-1'] })}
         onChange={onChange}
         canManage
       />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Restrito' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Confidencial' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Sigiloso' }));
 
     expect(onChange).toHaveBeenCalledWith({
-      confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+      nivelAcesso: NIVEL_ACESSO.SIGILOSO,
       accessDepartamentoIds: [],
       accessUserIds: ['user-1'],
       exigeCadastro: false,

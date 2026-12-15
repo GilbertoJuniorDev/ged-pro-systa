@@ -2,19 +2,19 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
 import {
-  CONFIDENCIALIDADE,
+  NIVEL_ACESSO,
   Department,
   DESTINACAO_FINAL,
   Document,
   DOCUMENT_FASE,
   User,
 } from '@ged/database';
-import type { Confidencialidade, DestinacaoFinal, DocumentFase } from '@ged/database';
+import type { NivelAcesso, DestinacaoFinal, DocumentFase } from '@ged/database';
 import { accessScopeSqlFragment } from '../documents/access-scope';
 import type { AccessScope } from '../documents/access-scope';
 import { FASE_APTA_TRANSFERENCIA } from '../documents/ciclo-de-vida';
 import type {
-  DashboardConfidencialidadeCounts,
+  DashboardNivelAcessoCounts,
   DashboardDepartamentoCountRow,
   DashboardDestinacaoFinalCounts,
   DashboardDocumentosPorMesRow,
@@ -27,8 +27,8 @@ interface FaseCountRow {
   readonly total: string;
 }
 
-interface ConfidencialidadeCountRow {
-  readonly confidencialidade: Confidencialidade;
+interface NivelAcessoCountRow {
+  readonly nivelAcesso: NivelAcesso;
   readonly total: string;
 }
 
@@ -103,29 +103,29 @@ export class DashboardRepository implements IDashboardRepository {
     };
   }
 
-  async countByConfidencialidade(
+  async countByNivelAcesso(
     scope: AccessScope | null,
-  ): Promise<DashboardConfidencialidadeCounts> {
+  ): Promise<DashboardNivelAcessoCounts> {
     const qb = this.documentRepo
       .createQueryBuilder('document')
-      .select('document.confidencialidade', 'confidencialidade')
+      .select('document.nivelAcesso', 'nivelAcesso')
       .addSelect('COUNT(*)', 'total')
-      .groupBy('document.confidencialidade');
+      .groupBy('document.nivelAcesso');
     this.applyAccessScope(qb, 'document', scope);
 
-    const rows = await qb.getRawMany<ConfidencialidadeCountRow>();
-    const totals: Record<Confidencialidade, number> = {
-      [CONFIDENCIALIDADE.PUBLICO]: 0,
-      [CONFIDENCIALIDADE.RESTRITO]: 0,
-      [CONFIDENCIALIDADE.CONFIDENCIAL]: 0,
+    const rows = await qb.getRawMany<NivelAcessoCountRow>();
+    const totals: Record<NivelAcesso, number> = {
+      [NIVEL_ACESSO.PUBLICO]: 0,
+      [NIVEL_ACESSO.RESTRITO]: 0,
+      [NIVEL_ACESSO.SIGILOSO]: 0,
     };
     for (const row of rows) {
-      totals[row.confidencialidade] = Number(row.total);
+      totals[row.nivelAcesso] = Number(row.total);
     }
     return {
-      publico: totals[CONFIDENCIALIDADE.PUBLICO],
-      restrito: totals[CONFIDENCIALIDADE.RESTRITO],
-      confidencial: totals[CONFIDENCIALIDADE.CONFIDENCIAL],
+      publico: totals[NIVEL_ACESSO.PUBLICO],
+      restrito: totals[NIVEL_ACESSO.RESTRITO],
+      sigiloso: totals[NIVEL_ACESSO.SIGILOSO],
     };
   }
 

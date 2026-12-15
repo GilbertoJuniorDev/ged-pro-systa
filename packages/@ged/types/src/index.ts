@@ -472,13 +472,13 @@ export interface ArquivoQuery {
 
 // ── GED — Document ──────────────────────────────────────────────────────
 
-export const CONFIDENCIALIDADE = {
+export const NIVEL_ACESSO = {
   PUBLICO: 'PUBLICO',
   RESTRITO: 'RESTRITO',
-  CONFIDENCIAL: 'CONFIDENCIAL',
+  SIGILOSO: 'SIGILOSO',
 } as const;
 
-export type Confidencialidade = (typeof CONFIDENCIALIDADE)[keyof typeof CONFIDENCIALIDADE];
+export type NivelAcesso = (typeof NIVEL_ACESSO)[keyof typeof NIVEL_ACESSO];
 
 export const DOCUMENT_FASE = {
   CORRENTE: 'CORRENTE',
@@ -492,7 +492,7 @@ export interface DocumentDto {
   readonly nome: string;
   readonly descricao: string | null;
   readonly validade: string | null;
-  readonly confidencialidade: Confidencialidade;
+  readonly nivelAcesso: NivelAcesso;
   readonly departamentoId: string | null;
   readonly serieId: string | null;
   readonly dossieId: string | null;
@@ -518,7 +518,7 @@ export interface UploadDocumentInput {
   readonly nome?: string;
   readonly descricao?: string | null;
   readonly validade?: string | null;
-  readonly confidencialidade?: Confidencialidade;
+  readonly nivelAcesso?: NivelAcesso;
   readonly departamentoId?: string;
   readonly serieId?: string;
   readonly dossieId?: string | null;
@@ -532,7 +532,7 @@ export interface UpdateDocumentInput {
   readonly nome?: string;
   readonly descricao?: string | null;
   readonly validade?: string | null;
-  readonly confidencialidade?: Confidencialidade;
+  readonly nivelAcesso?: NivelAcesso;
   readonly serieId?: string;
   readonly dossieId?: string | null;
   readonly isActive?: boolean;
@@ -548,7 +548,7 @@ export interface DocumentQuery {
   readonly semDossie?: boolean;
   readonly serieId?: string;
   readonly fase?: DocumentFase;
-  readonly confidencialidade?: Confidencialidade;
+  readonly nivelAcesso?: NivelAcesso;
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
@@ -596,10 +596,10 @@ export interface DashboardFaseCounts {
   readonly intermediario: number;
 }
 
-export interface DashboardConfidencialidadeCounts {
+export interface DashboardNivelAcessoCounts {
   readonly publico: number;
   readonly restrito: number;
-  readonly confidencial: number;
+  readonly sigiloso: number;
 }
 
 export interface DashboardDestinacaoFinalCounts {
@@ -615,7 +615,9 @@ export interface DashboardDocumentosPorMes {
 export interface DashboardSummaryDto {
   readonly totalDocumentos: number;
   readonly documentosPorFase: DashboardFaseCounts;
-  readonly documentosPorConfidencialidade: DashboardConfidencialidadeCounts;
+  readonly documentosPorNivelAcesso: DashboardNivelAcessoCounts;
+  /** KPI "Confidenciais": documentos Restritos + Sigilosos. */
+  readonly documentosConfidenciais: number;
   readonly documentosPorDestinacaoFinal: DashboardDestinacaoFinalCounts;
   readonly documentosElegiveisTransferencia: number;
   readonly armazenamentoTotalBytes: number;

@@ -46,8 +46,8 @@ const CATEGORICAL_DARK: ChartColorSet = {
   cyan: '#0891b2',
 };
 
-// Ordinal one-hue ramp (light → dark) for `confidencialidade`: Público <
-// Restrito < Confidencial is an ascending sensitivity SCALE, not three
+// Ordinal one-hue ramp (light → dark) for `nivelAcesso`: Público <
+// Restrito < Sigiloso is an ascending sensitivity SCALE, not three
 // unrelated identities, so it takes monotone-lightness steps of a single hue
 // instead of categorical colors (validated with --ordinal).
 export type OrdinalRamp = readonly [string, string, string];
@@ -81,7 +81,7 @@ const CHROME: ChartChrome = {
 
 export interface ChartPalette {
   readonly categorical: ChartColorSet;
-  readonly confidencialidade: OrdinalRamp;
+  readonly nivelAcesso: OrdinalRamp;
   /**
    * Single hue for magnitude bars/lines (nominal categorical → one series, one
    * hue): the Paleta primary, already contrast-adjusted per Tema.
@@ -99,7 +99,7 @@ export function useChartPalette(): ChartPalette {
 
   return {
     categorical,
-    confidencialidade: isLight ? ORDINAL_LIGHT : ORDINAL_DARK,
+    nivelAcesso: isLight ? ORDINAL_LIGHT : ORDINAL_DARK,
     sequential: tokenVar('primary'),
     chrome: CHROME,
   };
