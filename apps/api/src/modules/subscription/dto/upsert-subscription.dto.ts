@@ -1,10 +1,12 @@
 import {
   IsDateString,
   IsEnum,
+  IsInt,
   IsNumberString,
   IsOptional,
   IsString,
   MaxLength,
+  Min,
 } from 'class-validator';
 import { SUBSCRIPTION_STATUS } from '@ged/database';
 import type { SubscriptionStatus } from '@ged/database';
@@ -37,4 +39,10 @@ export class UpsertSubscriptionDto {
   @IsString()
   @MaxLength(2000)
   readonly notes?: string | null;
+
+  /** Armazenamento contratado em GB. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  readonly armazenamentoContratado?: number | null;
 }

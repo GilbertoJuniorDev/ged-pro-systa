@@ -54,6 +54,7 @@ export class SubscriptionController {
       endDate: dto.endDate ? new Date(dto.endDate) : null,
       nextBillingDate: dto.nextBillingDate ? new Date(dto.nextBillingDate) : null,
       notes: dto.notes ?? null,
+      armazenamentoContratado: dto.armazenamentoContratado ?? null,
     });
     return new SubscriptionResponseDto(sub);
   }

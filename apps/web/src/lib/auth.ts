@@ -4,7 +4,7 @@ import type { NextAuthConfig } from 'next-auth';
 import { apiClient } from '@/lib/api-client';
 import { SESSION_ERROR } from '@/lib/session-expiry';
 import type { AuthUser } from '@/types';
-import type { AuthTokensResponse, MeResponseDto, Role } from '@ged/types';
+import type { AuthTokensResponse, MeResponseDto, ModoUso, Role } from '@ged/types';
 
 const config: NextAuthConfig = {
   trustHost: true,
@@ -41,6 +41,7 @@ const config: NextAuthConfig = {
             permissoes: meData.permissoes,
             modulos: meData.modulos,
             departamentos: meData.departamentos as { id: string; nome: string }[],
+            modoUso: meData.modoUso,
           } satisfies AuthUser;
         } catch (error: unknown) {
           const message = error instanceof Error ? error.message : String(error);
@@ -60,6 +61,7 @@ const config: NextAuthConfig = {
         token.permissoes = authUser.permissoes;
         token.modulos = authUser.modulos;
         token.departamentos = authUser.departamentos;
+        token.modoUso = authUser.modoUso;
         token.expiresAt = Date.now() + authUser.expiresIn * 1000;
         return token;
       }
@@ -72,6 +74,7 @@ const config: NextAuthConfig = {
           token.permissoes = meData.permissoes;
           token.modulos = meData.modulos;
           token.departamentos = meData.departamentos;
+          token.modoUso = meData.modoUso;
         } catch {
           // mantém permissões existentes se a re-busca falhar
         }
@@ -125,6 +128,7 @@ const config: NextAuthConfig = {
         permissoes: (token.permissoes ?? []) as string[],
         modulos: (token.modulos ?? []) as string[],
         departamentos: (token.departamentos ?? []) as { id: string; nome: string }[],
+        modoUso: token.modoUso as ModoUso | undefined,
         selectedDepartmentId: token.selectedDepartmentId as string | null | undefined,
         viewMode: token.viewMode as 'department' | 'admin' | null | undefined,
       };

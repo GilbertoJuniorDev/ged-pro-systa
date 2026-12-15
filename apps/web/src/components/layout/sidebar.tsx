@@ -8,6 +8,7 @@ import { NAV_ITEMS, ADMIN_NAV_ITEMS } from './sidebar-nav-items';
 import type { NavItem } from './sidebar-nav-items';
 import { useNavigation } from '@/providers/navigation-provider';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useModoUso } from '@/hooks/use-modo-uso';
 import { Spinner } from '@/components/ui/spinner';
 import { ThemeToggle } from './theme-toggle';
 import { Logo } from '@/components/branding/logo';
@@ -225,15 +226,15 @@ export function Sidebar({
   const pathname = usePathname();
   const { startNavigation } = useNavigation();
   const { hasModuleAccess } = usePermissions();
+  const { modoUso, permite: permiteModo } = useModoUso();
   const canSeeAdminNav = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
 
-  const visibleNavItems = NAV_ITEMS.filter(
-    (item) => item.moduloSlug == null || hasModuleAccess(item.moduloSlug),
-  ).map((item) => ({
+  const isNavItemVisible = (item: NavItem) =>
+    (item.moduloSlug == null || hasModuleAccess(item.moduloSlug)) && permiteModo(item.requiredModo);
+
+  const visibleNavItems = NAV_ITEMS.filter(isNavItemVisible).map((item) => ({
     ...item,
-    children: item.children?.filter(
-      (child) => child.moduloSlug == null || hasModuleAccess(child.moduloSlug),
-    ),
+    children: item.children?.filter(isNavItemVisible),
   }));
 
   const visibleAdminNavItems = ADMIN_NAV_ITEMS.filter((item) =>
@@ -342,6 +343,9 @@ export function Sidebar({
               </svg>
               <span className="truncate">
                 {viewMode === 'admin' ? 'Visualização Admin' : currentDepartmentName}
+              </span>
+              <span className="ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset ring-primary/40 text-primary">
+                Modo {modoUso}
               </span>
             </div>
           )}

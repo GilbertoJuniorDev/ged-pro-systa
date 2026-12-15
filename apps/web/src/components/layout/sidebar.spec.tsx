@@ -15,6 +15,18 @@ jest.mock('@/hooks/use-permissions', () => ({
   usePermissions: () => ({ hasModuleAccess: () => true }),
 }));
 
+let mockModoUso: 'RED' | 'GED' = 'GED';
+
+jest.mock('@/hooks/use-modo-uso', () => ({
+  useModoUso: () => ({
+    modoUso: mockModoUso,
+    isRed: mockModoUso === 'RED',
+    isGed: mockModoUso === 'GED',
+    permite: (modos?: string | readonly string[]) =>
+      modos == null || (Array.isArray(modos) ? modos.includes(mockModoUso) : modos === mockModoUso),
+  }),
+}));
+
 jest.mock('./user-menu', () => ({
   UserMenu: () => <div data-testid="user-menu-mock" />,
 }));
@@ -55,6 +67,10 @@ const defaultUser = {
 };
 
 describe('Sidebar', () => {
+  beforeEach(() => {
+    mockModoUso = 'GED';
+  });
+
   it('should render all navigation links', () => {
     mockUsePathname.mockReturnValue('/');
 
@@ -150,5 +166,67 @@ describe('Sidebar', () => {
 
     expect(screen.getByLabelText('Alternar tema')).toBeInTheDocument();
     expect(screen.getByTestId('user-menu-mock')).toBeInTheDocument();
+  });
+
+  describe('modo de uso', () => {
+    const departamentos = [{ id: 'dep-1', nome: 'Financeiro' }];
+
+    it('should show the Gestão documental menu when modo de uso is GED', () => {
+      mockModoUso = 'GED';
+      mockUsePathname.mockReturnValue('/documents/temporalidade');
+
+      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+
+      expect(screen.getByText('Gestão documental')).toBeInTheDocument();
+      expect(screen.getByText('Temporalidade').closest('a')).toHaveAttribute('href', '/documents/temporalidade');
+      expect(screen.getByText('Transferências').closest('a')).toHaveAttribute('href', '/documents/transferencias');
+    });
+
+    it('should hide the Gestão documental menu when modo de uso is RED', () => {
+      mockModoUso = 'RED';
+      mockUsePathname.mockReturnValue('/');
+
+      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+
+      expect(screen.queryByText('Gestão documental')).not.toBeInTheDocument();
+      expect(screen.queryByText('Temporalidade')).not.toBeInTheDocument();
+      expect(screen.queryByText('Transferências')).not.toBeInTheDocument();
+      expect(screen.getByText('Acervo')).toBeInTheDocument();
+    });
+
+    it('should show "Modo RED" in the department tarja when modo de uso is RED', () => {
+      mockModoUso = 'RED';
+      mockUsePathname.mockReturnValue('/');
+
+      render(
+        <Sidebar
+          user={defaultUser}
+          isOpen={false}
+          onClose={jest.fn()}
+          selectedDepartmentId="dep-1"
+          departamentos={departamentos}
+        />,
+      );
+
+      expect(screen.getByText('Financeiro')).toBeInTheDocument();
+      expect(screen.getByText('Modo RED')).toBeInTheDocument();
+    });
+
+    it('should show "Modo GED" in the department tarja when modo de uso is GED', () => {
+      mockModoUso = 'GED';
+      mockUsePathname.mockReturnValue('/');
+
+      render(
+        <Sidebar
+          user={defaultUser}
+          isOpen={false}
+          onClose={jest.fn()}
+          selectedDepartmentId="dep-1"
+          departamentos={departamentos}
+        />,
+      );
+
+      expect(screen.getByText('Modo GED')).toBeInTheDocument();
+    });
   });
 });

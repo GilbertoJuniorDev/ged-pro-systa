@@ -151,6 +151,23 @@ export interface MeResponseDto extends JwtPayload {
   readonly permissoes: string[];
   readonly modulos: string[];
   readonly departamentos: ReadonlyArray<Pick<DepartmentDto, 'id' | 'nome'>>;
+  readonly modoUso: ModoUso;
+}
+
+// ── Modo de uso (RED/GED) da instância ───────────────────────────────
+
+export const MODO_USO = {
+  RED: 'RED',
+  GED: 'GED',
+} as const;
+
+export type ModoUso = (typeof MODO_USO)[keyof typeof MODO_USO];
+
+/** `GET /modo-uso`. */
+export interface ModoUsoDto {
+  readonly modoUso: ModoUso;
+  /** ISO 8601; null enquanto o modo nunca foi trocado. */
+  readonly modoAlteradoEm: string | null;
 }
 
 // ── Company (Pessoa Jurídica) — singleton ─────────────────────────────
@@ -289,6 +306,8 @@ export interface SubscriptionDto {
   readonly nextBillingDate: string | null;
   readonly lastPaymentDate: string | null;
   readonly notes: string | null;
+  /** Armazenamento contratado em GB (só Super Admin). */
+  readonly armazenamentoContratado: number | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -301,6 +320,7 @@ export interface UpsertSubscriptionInput {
   readonly endDate?: string | null;
   readonly nextBillingDate?: string | null;
   readonly notes?: string | null;
+  readonly armazenamentoContratado?: number | null;
 }
 
 export interface RecordPaymentInput {

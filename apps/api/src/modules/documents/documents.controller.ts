@@ -35,6 +35,7 @@ import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import { QueryDocumentDto } from './dto/query-document.dto';
+import { SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
 
 // Multer decorators evaluate at class-definition time (before Nest DI is up), so this
 // reads STORAGE_MAX_FILE_SIZE directly from process.env rather than via ConfigService.
@@ -210,9 +211,11 @@ export class DocumentsController {
   }
 
   @Patch(':id/transferir')
+  @SomenteGed()
   @Permissions('DOCUMENTS_EDIT')
   @ApiOperation({ summary: 'Transfer document from fase CORRENTE to INTERMEDIARIO' })
   @ApiResponse({ status: 200, description: 'Document transferred successfully' })
+  @ApiResponse({ status: 403, description: 'Operation only available in modo GED' })
   @ApiResponse({ status: 404, description: 'Document not found' })
   @ApiResponse({ status: 409, description: 'Document is not in fase CORRENTE' })
   async transferir(

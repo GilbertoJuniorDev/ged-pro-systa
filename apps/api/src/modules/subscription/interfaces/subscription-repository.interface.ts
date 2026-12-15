@@ -8,6 +8,7 @@ export interface UpsertSubscriptionData {
   readonly endDate?: Date | null;
   readonly nextBillingDate?: Date | null;
   readonly notes?: string | null;
+  readonly armazenamentoContratado?: number | null;
 }
 
 export interface UpdateSubscriptionPatch {
@@ -19,6 +20,7 @@ export interface UpdateSubscriptionPatch {
   readonly nextBillingDate?: Date | null;
   readonly lastPaymentDate?: Date | null;
   readonly notes?: string | null;
+  readonly armazenamentoContratado?: number | null;
 }
 
 export interface ISubscriptionRepository {

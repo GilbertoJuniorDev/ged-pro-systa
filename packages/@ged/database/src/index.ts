@@ -12,7 +12,8 @@ export { UserPermission } from './entities/user-permission.entity';
 export { Department } from './entities/department.entity';
 export { UserDepartment } from './entities/user-department.entity';
 export { AuditLog } from './entities/audit-log.entity';
-export { Company } from './entities/company.entity';
+export { Company, MODO_USO } from './entities/company.entity';
+export type { ModoUso } from './entities/company.entity';
 export {
   Subscription,
   SUBSCRIPTION_STATUS,
