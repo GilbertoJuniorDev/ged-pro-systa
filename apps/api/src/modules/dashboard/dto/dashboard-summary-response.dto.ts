@@ -1,5 +1,5 @@
 import type {
-  DashboardConfidencialidadeCounts,
+  DashboardNivelAcessoCounts,
   DashboardDestinacaoFinalCounts,
   DashboardDocumentosPorMes,
   DashboardFaseCounts,
@@ -9,7 +9,8 @@ import type {
 export class DashboardSummaryResponseDto implements DashboardSummaryDto {
   readonly totalDocumentos!: number;
   readonly documentosPorFase!: DashboardFaseCounts;
-  readonly documentosPorConfidencialidade!: DashboardConfidencialidadeCounts;
+  readonly documentosPorNivelAcesso!: DashboardNivelAcessoCounts;
+  readonly documentosConfidenciais!: number;
   readonly documentosPorDestinacaoFinal!: DashboardDestinacaoFinalCounts;
   readonly documentosElegiveisTransferencia!: number;
   readonly armazenamentoTotalBytes!: number;

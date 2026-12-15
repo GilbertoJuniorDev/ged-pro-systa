@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { FileStack } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { Confidencialidade, DocumentDto, DocumentFase } from '@/types';
+import type { NivelAcesso, DocumentDto, DocumentFase } from '@/types';
 
 interface RecentDocumentsListProps {
   readonly documents: readonly DocumentDto[];
@@ -11,16 +11,16 @@ interface RecentDocumentsListProps {
   readonly isError: boolean;
 }
 
-const CONFIDENCIALIDADE_BADGE: Record<Confidencialidade, string> = {
+const NIVEL_ACESSO_BADGE: Record<NivelAcesso, string> = {
   PUBLICO: 'bg-foreground/5 text-muted-foreground',
   RESTRITO: 'ring-1 ring-inset ring-warning/40 text-warning',
-  CONFIDENCIAL: 'ring-1 ring-inset ring-danger/40 text-danger',
+  SIGILOSO: 'ring-1 ring-inset ring-danger/40 text-danger',
 };
 
-const CONFIDENCIALIDADE_LABEL: Record<Confidencialidade, string> = {
+const NIVEL_ACESSO_LABEL: Record<NivelAcesso, string> = {
   PUBLICO: 'Público',
   RESTRITO: 'Restrito',
-  CONFIDENCIAL: 'Confidencial',
+  SIGILOSO: 'Sigiloso',
 };
 
 const FASE_BADGE: Record<DocumentFase, string> = {
@@ -88,9 +88,9 @@ export function RecentDocumentsList({ documents, isLoading, isError }: RecentDoc
               {FASE_LABEL[doc.fase]}
             </span>
             <span
-              className={`rounded-full px-2 py-0.5 text-xs font-medium ${CONFIDENCIALIDADE_BADGE[doc.confidencialidade]}`}
+              className={`rounded-full px-2 py-0.5 text-xs font-medium ${NIVEL_ACESSO_BADGE[doc.nivelAcesso]}`}
             >
-              {CONFIDENCIALIDADE_LABEL[doc.confidencialidade]}
+              {NIVEL_ACESSO_LABEL[doc.nivelAcesso]}
             </span>
           </div>
         </Link>

@@ -10,7 +10,7 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import {
-  CONFIDENCIALIDADE,
+  NIVEL_ACESSO,
   Document,
   DOCUMENT_FASE,
   DocumentAccessDepartment,
@@ -18,7 +18,7 @@ import {
   DocumentSeries,
   Dossie,
 } from '@ged/database';
-import type { Confidencialidade } from '@ged/database';
+import type { NivelAcesso } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
@@ -48,7 +48,7 @@ export interface UpdateDocumentInputData {
   readonly nome?: string;
   readonly descricao?: string | null;
   readonly validade?: string | null;
-  readonly confidencialidade?: Confidencialidade;
+  readonly nivelAcesso?: NivelAcesso;
   readonly serieId?: string;
   readonly dossieId?: string | null;
   readonly isActive?: boolean;
@@ -95,10 +95,10 @@ export class DocumentsService {
   }
 
   private async canAccessWithScope(document: Document, scope: AccessScope): Promise<boolean> {
-    if (document.confidencialidade === CONFIDENCIALIDADE.PUBLICO) {
+    if (document.nivelAcesso === NIVEL_ACESSO.PUBLICO) {
       return true;
     }
-    if (document.confidencialidade === CONFIDENCIALIDADE.RESTRITO) {
+    if (document.nivelAcesso === NIVEL_ACESSO.RESTRITO) {
       const { departamentoId } = document;
       if (departamentoId !== null && scope.userDepartamentoIds.includes(departamentoId)) {
         return true;
@@ -112,17 +112,17 @@ export class DocumentsService {
         where: { documentId: document.id, departamentoId: In([...scope.userDepartamentoIds]) },
       });
     }
-    // CONFIDENCIAL
+    // SIGILOSO
     return this.documentAccessUserRepo.exists({
       where: { documentId: document.id, usuarioId: scope.userId },
     });
   }
 
   // Nota: um usuário sem NENHUM departamento ainda pode enxergar documentos PUBLICO ou
-  // CONFIDENCIAL liberados individualmente para ele — por isso não há mais um atalho que
+  // SIGILOSO liberados individualmente para ele — por isso não há mais um atalho que
   // retorna página vazia quando userDepartamentoIds está vazio (isso só era correto sob o
   // modelo antigo, restrito a departamento). A query sempre é executada, e o repositório
-  // avalia PUBLICO/CONFIDENCIAL de forma independente de userDepartamentoIds estar vazio.
+  // avalia PUBLICO/SIGILOSO de forma independente de userDepartamentoIds estar vazio.
   async findAll(filter: DocumentQueryFilter, user: JwtPayload): Promise<PaginatedDocuments> {
     if (filter.dossieId !== undefined && filter.semDossie === true) {
       throw new BadRequestException('Informe dossieId ou semDossie, não ambos');
@@ -209,28 +209,28 @@ export class DocumentsService {
 
     return this.dataSource.transaction(async (manager) => {
       const managesConfidentiality =
-        data.confidencialidade !== undefined ||
+        data.nivelAcesso !== undefined ||
         data.accessDepartamentoIds !== undefined ||
         data.accessUserIds !== undefined;
 
-      let confidencialidade = current.confidencialidade;
+      let nivelAcesso = current.nivelAcesso;
       if (managesConfidentiality) {
         // If the level itself isn't part of this request (only grants are being touched —
-        // e.g. adding a user to an already-CONFIDENCIAL document's access list), fall back to
+        // e.g. adding a user to an already-SIGILOSO document's access list), fall back to
         // the document's CURRENT level rather than leaving it undefined. Leaving it undefined
         // would resolve to RESTRITO inside the use-case and silently wipe the existing grants
         // instead of updating them (see Global Constraints).
         const result = await this.applyConfidentiality.execute(
           {
             documentId: id,
-            requestedConfidencialidade: data.confidencialidade ?? current.confidencialidade,
+            requestedNivelAcesso: data.nivelAcesso ?? current.nivelAcesso,
             requestedAccessDepartamentoIds: data.accessDepartamentoIds,
             requestedAccessUserIds: data.accessUserIds,
             actingUser,
           },
           manager,
         );
-        confidencialidade = result.confidencialidade;
+        nivelAcesso = result.nivelAcesso;
       }
 
       const updateData: UpdateDocumentData = {
@@ -238,7 +238,7 @@ export class DocumentsService {
         descricao: data.descricao,
         validade:
           data.validade !== undefined ? (data.validade ? new Date(data.validade) : null) : undefined,
-        confidencialidade: managesConfidentiality ? confidencialidade : undefined,
+        nivelAcesso: managesConfidentiality ? nivelAcesso : undefined,
         departamentoId: departamentoAdotado,
         serieId: data.serieId,
         dossieId: data.dossieId,
@@ -342,7 +342,7 @@ export class DocumentsService {
       nome: document.nome,
       descricao: document.descricao,
       validade: document.validade,
-      confidencialidade: document.confidencialidade,
+      nivelAcesso: document.nivelAcesso,
       departamentoId: document.departamentoId,
       serieId: document.serieId,
       dossieId: document.dossieId,

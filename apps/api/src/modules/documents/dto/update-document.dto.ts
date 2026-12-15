@@ -8,7 +8,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { CONFIDENCIALIDADE, type Confidencialidade } from '@ged/database';
+import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 
 export class UpdateDocumentDto {
   @IsOptional()
@@ -27,8 +27,8 @@ export class UpdateDocumentDto {
   readonly validade?: string | null;
 
   @IsOptional()
-  @IsIn(Object.values(CONFIDENCIALIDADE))
-  readonly confidencialidade?: Confidencialidade;
+  @IsIn(Object.values(NIVEL_ACESSO))
+  readonly nivelAcesso?: NivelAcesso;
 
   @IsOptional()
   @IsUUID()

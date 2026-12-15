@@ -9,7 +9,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { CONFIDENCIALIDADE, type Confidencialidade } from '@ged/database';
+import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 import { toBoolean } from '../../../common/transforms/to-boolean';
 import { emptyToUndefined } from '../../../common/transforms/empty-to-undefined';
 
@@ -31,8 +31,8 @@ export class CreateDocumentDto {
   readonly validade?: string | null;
 
   @IsOptional()
-  @IsIn(Object.values(CONFIDENCIALIDADE))
-  readonly confidencialidade?: Confidencialidade;
+  @IsIn(Object.values(NIVEL_ACESSO))
+  readonly nivelAcesso?: NivelAcesso;
 
   @IsOptional()
   @Transform(emptyToUndefined)

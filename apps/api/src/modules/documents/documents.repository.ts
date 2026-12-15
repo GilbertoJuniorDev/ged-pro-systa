@@ -48,9 +48,9 @@ export class DocumentsRepository implements IDocumentRepository {
     if (filter.fase) {
       qb.andWhere('document.fase = :fase', { fase: filter.fase });
     }
-    if (filter.confidencialidade) {
-      qb.andWhere('document.confidencialidade = :confidencialidade', {
-        confidencialidade: filter.confidencialidade,
+    if (filter.nivelAcesso) {
+      qb.andWhere('document.nivelAcesso = :nivelAcesso', {
+        nivelAcesso: filter.nivelAcesso,
       });
     }
     if (filter.search) {

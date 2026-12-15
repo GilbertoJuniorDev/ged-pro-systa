@@ -156,7 +156,7 @@ export class DocumentsController {
         departamentoId: document.departamentoId,
         serieId: document.serieId,
         dossieId: document.dossieId,
-        confidencialidade: document.confidencialidade,
+        nivelAcesso: document.nivelAcesso,
         arquivoNome: document.arquivoNome,
       },
       ipCliente: req.ip ?? null,
@@ -189,7 +189,7 @@ export class DocumentsController {
       dadosAnteriores: {
         nome: before.nome,
         descricao: before.descricao,
-        confidencialidade: before.confidencialidade,
+        nivelAcesso: before.nivelAcesso,
         serieId: before.serieId,
         dossieId: before.dossieId,
         isActive: before.isActive,
@@ -198,7 +198,7 @@ export class DocumentsController {
       dadosNovos: {
         nome: document.nome,
         descricao: document.descricao,
-        confidencialidade: document.confidencialidade,
+        nivelAcesso: document.nivelAcesso,
         serieId: document.serieId,
         dossieId: document.dossieId,
         isActive: document.isActive,

@@ -9,7 +9,7 @@ import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { In } from 'typeorm';
 import type { DataSource, EntityManager, Repository } from 'typeorm';
 import {
-  CONFIDENCIALIDADE,
+  NIVEL_ACESSO,
   DOCUMENT_FASE,
   Document,
   DocumentAccessDepartment,
@@ -66,7 +66,7 @@ const makeDocument = (overrides: DocumentOverrides = {}): Document =>
     nome: 'Contrato',
     descricao: null,
     validade: null,
-    confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+    nivelAcesso: NIVEL_ACESSO.RESTRITO,
     departamentoId: 'dept-1',
     serieId: 'serie-1',
     dossieId: null,
@@ -228,7 +228,7 @@ describe('DocumentsService', () => {
 
     it('returns a PUBLICO document to any authenticated VIEWER, even with zero departamentos', async () => {
       documentRepository.findById.mockResolvedValue(
-        makeDocument({ departamentoId: 'dept-2', confidencialidade: CONFIDENCIALIDADE.PUBLICO }),
+        makeDocument({ departamentoId: 'dept-2', nivelAcesso: NIVEL_ACESSO.PUBLICO }),
       );
       userDepartmentsService.findByUserId.mockResolvedValue([]);
 
@@ -237,16 +237,16 @@ describe('DocumentsService', () => {
         makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
       );
 
-      expect(result.confidencialidade).toBe(CONFIDENCIALIDADE.PUBLICO);
+      expect(result.nivelAcesso).toBe(NIVEL_ACESSO.PUBLICO);
       expect(documentAccessDepartmentRepo.exists).not.toHaveBeenCalled();
       expect(documentAccessUserRepo.exists).not.toHaveBeenCalled();
     });
 
-    it('returns a CONFIDENCIAL document to a VIEWER with a matching document_access_users grant', async () => {
+    it('returns a SIGILOSO document to a VIEWER with a matching document_access_users grant', async () => {
       documentRepository.findById.mockResolvedValue(
         makeDocument({
           departamentoId: 'dept-2',
-          confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+          nivelAcesso: NIVEL_ACESSO.SIGILOSO,
         }),
       );
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
@@ -257,18 +257,18 @@ describe('DocumentsService', () => {
         makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
       );
 
-      expect(result.confidencialidade).toBe(CONFIDENCIALIDADE.CONFIDENCIAL);
+      expect(result.nivelAcesso).toBe(NIVEL_ACESSO.SIGILOSO);
       expect(documentAccessUserRepo.exists).toHaveBeenCalledWith({
         where: { documentId: 'doc-1', usuarioId: 'viewer-1' },
       });
       expect(documentAccessDepartmentRepo.exists).not.toHaveBeenCalled();
     });
 
-    it('throws NotFoundException when a VIEWER lacks a document_access_users grant for a CONFIDENCIAL document', async () => {
+    it('throws NotFoundException when a VIEWER lacks a document_access_users grant for a SIGILOSO document', async () => {
       documentRepository.findById.mockResolvedValue(
         makeDocument({
           departamentoId: 'dept-2',
-          confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+          nivelAcesso: NIVEL_ACESSO.SIGILOSO,
         }),
       );
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
@@ -391,7 +391,7 @@ describe('DocumentsService', () => {
       uploadDocumentUseCase.execute.mockResolvedValue(created);
       const dto = {
         nome: 'Contrato',
-        confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
         departamentoId: 'dept-1',
         serieId: 'serie-1',
         actingUser: makeJwtPayload(),
@@ -409,7 +409,7 @@ describe('DocumentsService', () => {
       uploadDocumentUseCase.execute.mockResolvedValue(created);
       const dto = {
         nome: 'Contrato',
-        confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
         departamentoId: 'dept-1',
         serieId: 'serie-1',
         destaque: true,
@@ -429,7 +429,7 @@ describe('DocumentsService', () => {
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-2')]);
       const dto = {
         nome: 'Contrato',
-        confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
         departamentoId: 'dept-1',
         serieId: 'serie-1',
         actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
@@ -446,7 +446,7 @@ describe('DocumentsService', () => {
       uploadDocumentUseCase.execute.mockResolvedValue(created);
       const dto = {
         nome: 'Contrato',
-        confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
         departamentoId: 'dept-1',
         serieId: 'serie-1',
         actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
@@ -625,7 +625,7 @@ describe('DocumentsService', () => {
       expect(result.exigeCadastro).toBe(true);
     });
 
-    it('does not call applyConfidentiality when neither confidencialidade nor grant fields are in the request', async () => {
+    it('does not call applyConfidentiality when neither nivelAcesso nor grant fields are in the request', async () => {
       const current = makeDocument();
       documentRepository.findById.mockResolvedValue(current);
       manager.findOneOrFail.mockResolvedValue(current);
@@ -636,31 +636,31 @@ describe('DocumentsService', () => {
       expect(manager.update).toHaveBeenCalledWith(
         Document,
         'doc-1',
-        expect.not.objectContaining({ confidencialidade: expect.anything() }),
+        expect.not.objectContaining({ nivelAcesso: expect.anything() }),
       );
     });
 
-    it('calls applyConfidentiality with the requested confidencialidade when it is part of the request', async () => {
-      const current = makeDocument({ confidencialidade: CONFIDENCIALIDADE.RESTRITO });
+    it('calls applyConfidentiality with the requested nivelAcesso when it is part of the request', async () => {
+      const current = makeDocument({ nivelAcesso: NIVEL_ACESSO.RESTRITO });
       const actingUser = makeJwtPayload({ role: ROLE.ADMIN });
       documentRepository.findById.mockResolvedValue(current);
       applyConfidentiality.execute.mockResolvedValue({
-        confidencialidade: CONFIDENCIALIDADE.PUBLICO,
+        nivelAcesso: NIVEL_ACESSO.PUBLICO,
       });
       manager.findOneOrFail.mockResolvedValue(
-        makeDocument({ confidencialidade: CONFIDENCIALIDADE.PUBLICO }),
+        makeDocument({ nivelAcesso: NIVEL_ACESSO.PUBLICO }),
       );
 
       const result = await service.update(
         'doc-1',
-        { confidencialidade: CONFIDENCIALIDADE.PUBLICO },
+        { nivelAcesso: NIVEL_ACESSO.PUBLICO },
         actingUser,
       );
 
       expect(applyConfidentiality.execute).toHaveBeenCalledWith(
         {
           documentId: 'doc-1',
-          requestedConfidencialidade: CONFIDENCIALIDADE.PUBLICO,
+          requestedNivelAcesso: NIVEL_ACESSO.PUBLICO,
           requestedAccessDepartamentoIds: undefined,
           requestedAccessUserIds: undefined,
           actingUser,
@@ -670,20 +670,20 @@ describe('DocumentsService', () => {
       expect(manager.update).toHaveBeenCalledWith(
         Document,
         'doc-1',
-        expect.objectContaining({ confidencialidade: CONFIDENCIALIDADE.PUBLICO }),
+        expect.objectContaining({ nivelAcesso: NIVEL_ACESSO.PUBLICO }),
       );
-      expect(result.confidencialidade).toBe(CONFIDENCIALIDADE.PUBLICO);
+      expect(result.nivelAcesso).toBe(NIVEL_ACESSO.PUBLICO);
     });
 
-    it('falls back to the document current confidencialidade when only grant fields are requested (does not leave it undefined)', async () => {
-      // Regression guard: leaving requestedConfidencialidade undefined here would resolve to
+    it('falls back to the document current nivelAcesso when only grant fields are requested (does not leave it undefined)', async () => {
+      // Regression guard: leaving requestedNivelAcesso undefined here would resolve to
       // RESTRITO inside ApplyDocumentConfidentialityUseCase and silently wipe an existing
-      // CONFIDENCIAL document's grants instead of just updating the access-user list.
-      const current = makeDocument({ confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL });
+      // SIGILOSO document's grants instead of just updating the access-user list.
+      const current = makeDocument({ nivelAcesso: NIVEL_ACESSO.SIGILOSO });
       const actingUser = makeJwtPayload({ role: ROLE.ADMIN });
       documentRepository.findById.mockResolvedValue(current);
       applyConfidentiality.execute.mockResolvedValue({
-        confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+        nivelAcesso: NIVEL_ACESSO.SIGILOSO,
       });
       manager.findOneOrFail.mockResolvedValue(current);
 
@@ -692,7 +692,7 @@ describe('DocumentsService', () => {
       expect(applyConfidentiality.execute).toHaveBeenCalledWith(
         {
           documentId: 'doc-1',
-          requestedConfidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+          requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
           requestedAccessDepartamentoIds: undefined,
           requestedAccessUserIds: ['user-9'],
           actingUser,
@@ -709,7 +709,7 @@ describe('DocumentsService', () => {
       await expect(
         service.update(
           'doc-1',
-          { confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL },
+          { nivelAcesso: NIVEL_ACESSO.SIGILOSO },
           makeJwtPayload({ role: ROLE.ADMIN }),
         ),
       ).rejects.toThrow('denied');
@@ -846,7 +846,7 @@ describe('DocumentsService', () => {
     it('streams a PUBLICO document for any authenticated VIEWER, even with zero departamentos', async () => {
       const document = makeDocument({
         departamentoId: 'dept-2',
-        confidencialidade: CONFIDENCIALIDADE.PUBLICO,
+        nivelAcesso: NIVEL_ACESSO.PUBLICO,
       });
       const stream = {} as NodeJS.ReadableStream;
       documentRepository.findById.mockResolvedValue(document);
@@ -861,10 +861,10 @@ describe('DocumentsService', () => {
       expect(result).toEqual({ document, stream });
     });
 
-    it('streams a CONFIDENCIAL document for a VIEWER with a document_access_users grant', async () => {
+    it('streams a SIGILOSO document for a VIEWER with a document_access_users grant', async () => {
       const document = makeDocument({
         departamentoId: 'dept-2',
-        confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+        nivelAcesso: NIVEL_ACESSO.SIGILOSO,
       });
       const stream = {} as NodeJS.ReadableStream;
       documentRepository.findById.mockResolvedValue(document);
@@ -880,11 +880,11 @@ describe('DocumentsService', () => {
       expect(result).toEqual({ document, stream });
     });
 
-    it('throws NotFoundException and never streams a CONFIDENCIAL document without a document_access_users grant', async () => {
+    it('throws NotFoundException and never streams a SIGILOSO document without a document_access_users grant', async () => {
       documentRepository.findById.mockResolvedValue(
         makeDocument({
           departamentoId: 'dept-2',
-          confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+          nivelAcesso: NIVEL_ACESSO.SIGILOSO,
         }),
       );
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);

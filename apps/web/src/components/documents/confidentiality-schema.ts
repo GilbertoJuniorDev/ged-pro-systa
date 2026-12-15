@@ -1,14 +1,14 @@
 import { z } from 'zod';
-import { CONFIDENCIALIDADE } from '@/types';
+import { NIVEL_ACESSO } from '@/types';
 
 // Compartilhado entre UploadDocumentForm e EditConfidentialityDialog — espelha a
-// regra do backend (ApplyDocumentConfidentialityUseCase): documentos Confidenciais
+// regra do backend (ApplyDocumentConfidentialityUseCase): documentos Sigilosos
 // exigem ao menos um usuário com acesso.
 export const confidentialitySchema = z
   .object({
-    confidencialidade: z.enum(
-      [CONFIDENCIALIDADE.PUBLICO, CONFIDENCIALIDADE.RESTRITO, CONFIDENCIALIDADE.CONFIDENCIAL],
-      { required_error: 'Selecione a confidencialidade' },
+    nivelAcesso: z.enum(
+      [NIVEL_ACESSO.PUBLICO, NIVEL_ACESSO.RESTRITO, NIVEL_ACESSO.SIGILOSO],
+      { required_error: 'Selecione o nível de acesso' },
     ),
     accessDepartamentoIds: z.array(z.string().uuid()),
     accessUserIds: z.array(z.string().uuid()),
@@ -16,7 +16,7 @@ export const confidentialitySchema = z
     destaque: z.boolean(),
   })
   .superRefine((val, ctx) => {
-    if (val.confidencialidade === CONFIDENCIALIDADE.CONFIDENCIAL && val.accessUserIds.length === 0) {
+    if (val.nivelAcesso === NIVEL_ACESSO.SIGILOSO && val.accessUserIds.length === 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['accessUserIds'],

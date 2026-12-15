@@ -45,7 +45,7 @@ function baseDocument(overrides?: Partial<DocumentDto>): DocumentDto {
     nome: 'Contrato de Prestação de Serviços',
     descricao: null,
     validade: null,
-    confidencialidade: 'RESTRITO',
+    nivelAcesso: 'RESTRITO',
     departamentoId: DEPARTAMENTO_ID,
     serieId: SERIE_ID,
     dossieId: null,
@@ -83,7 +83,7 @@ describe('EditConfidentialityDialog', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByText('Alterar confidencialidade')).toBeInTheDocument();
+    expect(screen.getByText('Alterar nível de acesso')).toBeInTheDocument();
     expect(screen.getByText('"Contrato de Prestação de Serviços"')).toBeInTheDocument();
 
     // Nível pré-selecionado: Restrito.
@@ -108,7 +108,7 @@ describe('EditConfidentialityDialog', () => {
         {
           id: DOC_ID,
           payload: {
-            confidencialidade: 'RESTRITO',
+            nivelAcesso: 'RESTRITO',
             accessDepartamentoIds: [DEPARTAMENTO_EXTRA_ID],
             accessUserIds: [],
             exigeCadastro: false,

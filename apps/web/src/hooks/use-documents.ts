@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
 import { downloadFile } from '../lib/download';
 import type {
-  Confidencialidade,
+  NivelAcesso,
   DocumentDto,
   DocumentFase,
   UpdateDocumentInput,
@@ -18,7 +18,7 @@ export interface DocumentFilters {
   semDossie?: boolean;
   serieId?: string;
   fase?: DocumentFase;
-  confidencialidade?: Confidencialidade;
+  nivelAcesso?: NivelAcesso;
   search?: string;
   page?: number;
   limit?: number;
@@ -36,7 +36,7 @@ export interface UploadDocumentPayload {
   nome?: string;
   descricao?: string | null;
   validade?: string | null;
-  confidencialidade?: Confidencialidade;
+  nivelAcesso?: NivelAcesso;
   departamentoId?: string;
   serieId?: string;
   dossieId?: string | null;
@@ -53,7 +53,7 @@ function buildQueryString(filters: DocumentFilters): string {
   if (filters.semDossie) params.set('semDossie', 'true');
   if (filters.serieId) params.set('serieId', filters.serieId);
   if (filters.fase) params.set('fase', filters.fase);
-  if (filters.confidencialidade) params.set('confidencialidade', filters.confidencialidade);
+  if (filters.nivelAcesso) params.set('nivelAcesso', filters.nivelAcesso);
   if (filters.search) params.set('search', filters.search);
   if (filters.page) params.set('page', String(filters.page));
   if (filters.limit) params.set('limit', String(filters.limit));
@@ -98,7 +98,7 @@ export function useUploadDocument() {
       if (payload.nome) formData.append('nome', payload.nome);
       if (payload.descricao) formData.append('descricao', payload.descricao);
       if (payload.validade) formData.append('validade', payload.validade);
-      if (payload.confidencialidade) formData.append('confidencialidade', payload.confidencialidade);
+      if (payload.nivelAcesso) formData.append('nivelAcesso', payload.nivelAcesso);
       if (payload.departamentoId) formData.append('departamentoId', payload.departamentoId);
       if (payload.serieId) formData.append('serieId', payload.serieId);
       if (payload.dossieId) formData.append('dossieId', payload.dossieId);
@@ -110,7 +110,7 @@ export function useUploadDocument() {
       // `@IsUUID('all', { each: true })`. The `field[]` suffix always yields an array, even
       // for exactly one value (verified against append-field@1.0.0, the version this repo's
       // multer@1.4.5-lts.x pulls in) — and a single value is the common case here (e.g. a
-      // Confidencial document with only the acting user granted).
+      // Sigiloso document with only the acting user granted).
       if (payload.accessDepartamentoIds) {
         payload.accessDepartamentoIds.forEach((id) => formData.append('accessDepartamentoIds[]', id));
       }

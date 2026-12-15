@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import { Department, Document, DocumentSeries, Dossie, CONFIDENCIALIDADE, ROLE } from '@ged/database';
+import { Department, Document, DocumentSeries, Dossie, NIVEL_ACESSO, ROLE } from '@ged/database';
 import { STORAGE_SERVICE, type IStorageService } from '../../storage/interfaces/storage.interface';
 import { DOCUMENT_REPOSITORY } from '../interfaces/document-repository.interface';
 import type { IDocumentRepository } from '../interfaces/document-repository.interface';
@@ -48,7 +48,7 @@ const makeFile = (overrides: Partial<Express.Multer.File> = {}): Express.Multer.
 
 const makeUploadData = (overrides: Partial<UploadDocumentData> = {}): UploadDocumentData => ({
   nome: 'Contrato de prestação de serviço',
-  confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+  nivelAcesso: NIVEL_ACESSO.RESTRITO,
   departamentoId: 'dept-1',
   serieId: 'serie-1',
   actingUser: makeJwtPayload(),
@@ -56,7 +56,7 @@ const makeUploadData = (overrides: Partial<UploadDocumentData> = {}): UploadDocu
 });
 
 const makeDocument = (overrides: Partial<Document> = {}): Document =>
-  ({ id: 'doc-1', nome: 'Contrato', confidencialidade: CONFIDENCIALIDADE.RESTRITO, ...overrides }) as Document;
+  ({ id: 'doc-1', nome: 'Contrato', nivelAcesso: NIVEL_ACESSO.RESTRITO, ...overrides }) as Document;
 
 describe('UploadDocumentUseCase', () => {
   let useCase: UploadDocumentUseCase;
@@ -126,7 +126,7 @@ describe('UploadDocumentUseCase', () => {
     beforeEach(() => {
       manager.save.mockResolvedValue({ id: 'doc-1' });
       applyConfidentiality.execute.mockResolvedValue({
-        confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
       });
       manager.findOneOrFail.mockResolvedValue(makeDocument());
     });
@@ -151,7 +151,7 @@ describe('UploadDocumentUseCase', () => {
           nome: 'Contrato de prestação de serviço',
           descricao: null,
           validade: null,
-          confidencialidade: 'RESTRITO',
+          nivelAcesso: 'RESTRITO',
           departamentoId: 'dept-1',
           serieId: 'serie-1',
           dossieId: null,
@@ -230,7 +230,7 @@ describe('UploadDocumentUseCase', () => {
     beforeEach(() => {
       manager.save.mockResolvedValue({ id: 'doc-1' });
       applyConfidentiality.execute.mockResolvedValue({
-        confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
       });
       manager.findOneOrFail.mockResolvedValue(makeDocument());
       storageService.save.mockResolvedValue({ chave: 'drive-file-id', tamanho: 8 });
@@ -384,7 +384,7 @@ describe('UploadDocumentUseCase', () => {
       storageService.save.mockResolvedValue({ chave: 'drive-file-id', tamanho: 8 });
       manager.save.mockResolvedValue({ id: 'doc-1' });
       const forbidden = new ForbiddenException(
-        'Você não tem permissão para gerenciar a confidencialidade deste documento',
+        'Você não tem permissão para gerenciar o nível de acesso deste documento',
       );
       applyConfidentiality.execute.mockRejectedValue(forbidden);
 
@@ -417,15 +417,15 @@ describe('UploadDocumentUseCase', () => {
       storageService.save.mockResolvedValue({ chave: 'drive-file-id', tamanho: 8 });
       manager.save.mockResolvedValue({ id: 'doc-1' });
       applyConfidentiality.execute.mockResolvedValue({
-        confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+        nivelAcesso: NIVEL_ACESSO.SIGILOSO,
       });
       manager.findOneOrFail.mockResolvedValue(
-        makeDocument({ confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL }),
+        makeDocument({ nivelAcesso: NIVEL_ACESSO.SIGILOSO }),
       );
       const actingUser = makeJwtPayload({ sub: 'uploader-1' });
 
       const data = makeUploadData({
-        confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+        nivelAcesso: NIVEL_ACESSO.SIGILOSO,
         accessUserIds: ['other-user'],
         actingUser,
       });
@@ -435,7 +435,7 @@ describe('UploadDocumentUseCase', () => {
       expect(applyConfidentiality.execute).toHaveBeenCalledWith(
         {
           documentId: 'doc-1',
-          requestedConfidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+          requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
           requestedAccessDepartamentoIds: undefined,
           requestedAccessUserIds: ['other-user'],
           actingUser,
@@ -444,12 +444,12 @@ describe('UploadDocumentUseCase', () => {
       );
       // Resolved value from the use-case is what gets persisted, not necessarily the request.
       expect(manager.update).toHaveBeenCalledWith(Document, 'doc-1', {
-        confidencialidade: CONFIDENCIALIDADE.CONFIDENCIAL,
+        nivelAcesso: NIVEL_ACESSO.SIGILOSO,
       });
-      expect(result.confidencialidade).toBe(CONFIDENCIALIDADE.CONFIDENCIAL);
+      expect(result.nivelAcesso).toBe(NIVEL_ACESSO.SIGILOSO);
     });
 
-    it("persists the confidencialidade resolved by the use-case even when it differs from what was requested", async () => {
+    it("persists the nivelAcesso resolved by the use-case even when it differs from what was requested", async () => {
       departmentRepo.findOne.mockResolvedValue(makeDepartment());
       documentSeriesRepo.findOne.mockResolvedValue(makeSerie());
       storageService.save.mockResolvedValue({ chave: 'drive-file-id', tamanho: 8 });
@@ -457,18 +457,18 @@ describe('UploadDocumentUseCase', () => {
       // A caller without manage rights requesting nothing beyond the default resolves to
       // RESTRITO regardless of what (if anything) was requested.
       applyConfidentiality.execute.mockResolvedValue({
-        confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
       });
-      const finalDocument = makeDocument({ confidencialidade: CONFIDENCIALIDADE.RESTRITO });
+      const finalDocument = makeDocument({ nivelAcesso: NIVEL_ACESSO.RESTRITO });
       manager.findOneOrFail.mockResolvedValue(finalDocument);
 
       const result = await useCase.execute(
-        makeUploadData({ confidencialidade: undefined }),
+        makeUploadData({ nivelAcesso: undefined }),
         makeFile(),
       );
 
       expect(manager.update).toHaveBeenCalledWith(Document, 'doc-1', {
-        confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
       });
       expect(result).toEqual(finalDocument);
     });

@@ -25,10 +25,10 @@ describe('DashboardService', () => {
   const stubAllCounts = () => {
     dashboardRepository.countTotal.mockResolvedValue(10);
     dashboardRepository.countByFase.mockResolvedValue({ corrente: 7, intermediario: 3 });
-    dashboardRepository.countByConfidencialidade.mockResolvedValue({
+    dashboardRepository.countByNivelAcesso.mockResolvedValue({
       publico: 5,
       restrito: 4,
-      confidencial: 1,
+      sigiloso: 1,
     });
     dashboardRepository.countByDestinacaoFinal.mockResolvedValue({
       guardaPermanente: 6,
@@ -43,7 +43,7 @@ describe('DashboardService', () => {
     dashboardRepository = {
       countTotal: jest.fn(),
       countByFase: jest.fn(),
-      countByConfidencialidade: jest.fn(),
+      countByNivelAcesso: jest.fn(),
       countByDestinacaoFinal: jest.fn(),
       countElegiveisTransferencia: jest.fn(),
       sumArmazenamentoBytes: jest.fn(),
@@ -78,7 +78,7 @@ describe('DashboardService', () => {
       expect(userDepartmentsService.findByUserId).not.toHaveBeenCalled();
       expect(dashboardRepository.countTotal).toHaveBeenCalledWith(null);
       expect(dashboardRepository.countByFase).toHaveBeenCalledWith(null);
-      expect(dashboardRepository.countByConfidencialidade).toHaveBeenCalledWith(null);
+      expect(dashboardRepository.countByNivelAcesso).toHaveBeenCalledWith(null);
       expect(dashboardRepository.countByDestinacaoFinal).toHaveBeenCalledWith(null);
       expect(dashboardRepository.countElegiveisTransferencia).toHaveBeenCalledWith(null);
       expect(dashboardRepository.sumArmazenamentoBytes).toHaveBeenCalledWith(null);
@@ -107,7 +107,7 @@ describe('DashboardService', () => {
       expect(userDepartmentsService.findByUserId).toHaveBeenCalledWith('viewer-1');
       expect(dashboardRepository.countTotal).toHaveBeenCalledWith(expectedScope);
       expect(dashboardRepository.countByFase).toHaveBeenCalledWith(expectedScope);
-      expect(dashboardRepository.countByConfidencialidade).toHaveBeenCalledWith(expectedScope);
+      expect(dashboardRepository.countByNivelAcesso).toHaveBeenCalledWith(expectedScope);
       expect(dashboardRepository.countByDestinacaoFinal).toHaveBeenCalledWith(expectedScope);
       expect(dashboardRepository.countElegiveisTransferencia).toHaveBeenCalledWith(expectedScope);
       expect(dashboardRepository.sumArmazenamentoBytes).toHaveBeenCalledWith(expectedScope);
@@ -124,10 +124,10 @@ describe('DashboardService', () => {
 
       expect(result.totalDocumentos).toBe(10);
       expect(result.documentosPorFase).toEqual({ corrente: 7, intermediario: 3 });
-      expect(result.documentosPorConfidencialidade).toEqual({
+      expect(result.documentosPorNivelAcesso).toEqual({
         publico: 5,
         restrito: 4,
-        confidencial: 1,
+        sigiloso: 1,
       });
       expect(result.documentosPorDestinacaoFinal).toEqual({
         guardaPermanente: 6,
@@ -135,6 +135,14 @@ describe('DashboardService', () => {
       });
       expect(result.documentosElegiveisTransferencia).toBe(2);
       expect(result.armazenamentoTotalBytes).toBe(2048);
+    });
+
+    it('conta no KPI "Confidenciais" os documentos Restritos e Sigilosos', async () => {
+      stubAllCounts();
+
+      const result = await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }));
+
+      expect(result.documentosConfidenciais).toBe(5);
     });
 
     it('fills missing months with total: 0 across the last 6 months including the current month', async () => {

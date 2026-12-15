@@ -27,7 +27,7 @@ export interface UploadDocumentData {
   readonly validade?: string | null;
   // Optional here (mirrors CreateDocumentDto, see Task 4) — resolved by
   // ApplyDocumentConfidentialityUseCase below (defaults to RESTRITO when omitted).
-  readonly confidencialidade?: Document['confidencialidade'];
+  readonly nivelAcesso?: Document['nivelAcesso'];
   // Optional: sem departamento/série o documento fica "não classificado" até um
   // PATCH posterior (ver DocumentsService.update, que adota o departamento da série).
   readonly departamentoId?: string;
@@ -121,7 +121,7 @@ export class UploadDocumentUseCase {
           nome: data.nome?.trim() ? data.nome.trim() : nomeFromFile(file.originalname),
           descricao: data.descricao ?? null,
           validade: data.validade ? new Date(data.validade) : null,
-          confidencialidade: 'RESTRITO', // valor provisório, resolvido pelo use-case abaixo
+          nivelAcesso: 'RESTRITO', // valor provisório, resolvido pelo use-case abaixo
           departamentoId,
           serieId,
           dossieId: data.dossieId ?? null,
@@ -137,17 +137,17 @@ export class UploadDocumentUseCase {
         });
         const savedDocument = await manager.save(Document, created);
 
-        const { confidencialidade } = await this.applyConfidentiality.execute(
+        const { nivelAcesso } = await this.applyConfidentiality.execute(
           {
             documentId: savedDocument.id,
-            requestedConfidencialidade: data.confidencialidade,
+            requestedNivelAcesso: data.nivelAcesso,
             requestedAccessDepartamentoIds: data.accessDepartamentoIds,
             requestedAccessUserIds: data.accessUserIds,
             actingUser: data.actingUser,
           },
           manager,
         );
-        await manager.update(Document, savedDocument.id, { confidencialidade });
+        await manager.update(Document, savedDocument.id, { nivelAcesso });
 
         return manager.findOneOrFail(Document, {
           where: { id: savedDocument.id },
