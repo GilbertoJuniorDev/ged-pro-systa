@@ -376,6 +376,74 @@ export interface UpsertDocumentSeriesInput {
   readonly seriePaiId?: string | null;
 }
 
+// ── GED — Plano de Classificação (Classe) e Temporalidade versionada ──
+
+export const UNIDADE_PRAZO = {
+  MESES: 'MESES',
+  ANOS: 'ANOS',
+} as const;
+
+export type UnidadePrazo = (typeof UNIDADE_PRAZO)[keyof typeof UNIDADE_PRAZO];
+
+export const EVENTO_INICIO = {
+  ENCERRAMENTO_DOSSIE: 'ENCERRAMENTO_DOSSIE',
+  DATA_DOCUMENTO: 'DATA_DOCUMENTO',
+} as const;
+
+export type EventoInicio = (typeof EVENTO_INICIO)[keyof typeof EVENTO_INICIO];
+
+export interface ClasseDto {
+  readonly id: string;
+  readonly codigo: string;
+  readonly nome: string;
+  readonly descricao: string | null;
+  readonly isActive: boolean;
+  readonly classeMaeId: string | null;
+  // Vazio = a Classe vale para todos os departamentos.
+  readonly departamentoIds: readonly string[];
+  // Só Classe folha recebe Dossiês/Documentos e tem Temporalidade.
+  readonly folha: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface UpsertClasseInput {
+  readonly codigo: string;
+  readonly nome: string;
+  readonly descricao?: string | null;
+  readonly isActive?: boolean;
+  readonly classeMaeId?: string | null;
+  readonly departamentoIds?: readonly string[];
+}
+
+export interface TemporalidadeDto {
+  readonly id: string;
+  readonly classeId: string;
+  readonly versao: number;
+  readonly prazoCorrente: number;
+  readonly prazoIntermediario: number;
+  readonly unidade: UnidadePrazo;
+  readonly eventoInicio: EventoInicio;
+  readonly destinacao: DestinacaoFinal;
+  readonly baseLegal: string | null;
+  readonly observacao: string | null;
+  // 'YYYY-MM-DD'
+  readonly vigenteDesde: string;
+  readonly criadoPor: string | null;
+  readonly createdAt: string;
+}
+
+export interface PublishTemporalidadeInput {
+  readonly prazoCorrente: number;
+  readonly prazoIntermediario: number;
+  readonly unidade: UnidadePrazo;
+  readonly eventoInicio: EventoInicio;
+  readonly destinacao: DestinacaoFinal;
+  readonly baseLegal?: string | null;
+  readonly observacao?: string | null;
+  readonly vigenteDesde?: string;
+}
+
 // ── GED — Dossiê ────────────────────────────────────────────────────────
 
 export interface DossieDto {

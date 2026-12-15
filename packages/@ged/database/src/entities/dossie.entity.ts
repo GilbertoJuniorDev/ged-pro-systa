@@ -10,6 +10,8 @@ import {
 import { Department } from './department.entity';
 import { Arquivo } from './arquivo.entity';
 import { NIVEL_ACESSO, type NivelAcesso } from './nivel-acesso';
+import { Classe } from './classe.entity';
+import { Temporalidade } from './temporalidade.entity';
 
 @Entity('dossies')
 export class Dossie {
@@ -46,6 +48,21 @@ export class Dossie {
   @ManyToOne(() => Arquivo, { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'arquivo_id' })
   arquivo!: Arquivo | null;
+
+  @Column({ name: 'classe_id', type: 'uuid', nullable: true })
+  classeId!: string | null;
+
+  @ManyToOne(() => Classe, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'classe_id' })
+  classe!: Classe | null;
+
+  // Versão da Temporalidade aplicada (fixada no encerramento do Dossiê).
+  @Column({ name: 'temporalidade_id', type: 'uuid', nullable: true })
+  temporalidadeId!: string | null;
+
+  @ManyToOne(() => Temporalidade, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'temporalidade_id' })
+  temporalidade!: Temporalidade | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
