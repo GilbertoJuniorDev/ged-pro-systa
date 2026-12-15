@@ -25,6 +25,8 @@ interface FormState {
   endDate: string;
   nextBillingDate: string;
   notes: string;
+  /** GB, como texto do input; vazio = não definido. */
+  armazenamentoContratado: string;
 }
 
 const TODAY = () => new Date().toISOString().slice(0, 10);
@@ -37,6 +39,7 @@ const EMPTY: FormState = {
   endDate: '',
   nextBillingDate: '',
   notes: '',
+  armazenamentoContratado: '',
 };
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: SubscriptionStatus; label: string }> = [
@@ -67,6 +70,7 @@ export function SubscriptionAdminPageClient() {
         endDate: data.endDate ? data.endDate.slice(0, 10) : '',
         nextBillingDate: data.nextBillingDate ? data.nextBillingDate.slice(0, 10) : '',
         notes: data.notes ?? '',
+        armazenamentoContratado: data.armazenamentoContratado?.toString() ?? '',
       });
     }
   }, [data]);
@@ -84,6 +88,7 @@ export function SubscriptionAdminPageClient() {
       endDate: form.endDate || null,
       nextBillingDate: form.nextBillingDate || null,
       notes: form.notes || null,
+      armazenamentoContratado: parseArmazenamento(form.armazenamentoContratado),
     });
   };
 
@@ -176,6 +181,16 @@ export function SubscriptionAdminPageClient() {
               onChange={(v) => update('nextBillingDate', v)}
             />
           </div>
+          <Field label="Armazenamento contratado (GB)">
+            <input
+              inputMode="numeric"
+              pattern="[0-9]*"
+              value={form.armazenamentoContratado}
+              onChange={(e) => update('armazenamentoContratado', e.target.value)}
+              className={inputCls}
+              placeholder="Ex: 100"
+            />
+          </Field>
           <label className="md:col-span-2 flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">Observações</span>
             <textarea
@@ -247,6 +262,13 @@ export function SubscriptionAdminPageClient() {
       )}
     </main>
   );
+}
+
+function parseArmazenamento(value: string): number | null {
+  const trimmed = value.trim();
+  if (trimmed === '') return null;
+  const gb = Number(trimmed);
+  return Number.isInteger(gb) && gb >= 0 ? gb : null;
 }
 
 const inputCls =

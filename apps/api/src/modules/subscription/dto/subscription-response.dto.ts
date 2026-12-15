@@ -10,6 +10,7 @@ export class SubscriptionResponseDto {
   readonly nextBillingDate!: string | null;
   readonly lastPaymentDate!: string | null;
   readonly notes!: string | null;
+  readonly armazenamentoContratado!: number | null;
   readonly createdAt!: string;
   readonly updatedAt!: string;
 
@@ -23,6 +24,7 @@ export class SubscriptionResponseDto {
     nextBillingDate: Date | string | null;
     lastPaymentDate: Date | string | null;
     notes: string | null;
+    armazenamentoContratado: number | null;
     createdAt: Date;
     updatedAt: Date;
   }) {
@@ -35,6 +37,7 @@ export class SubscriptionResponseDto {
     this.nextBillingDate = toIsoDate(partial.nextBillingDate);
     this.lastPaymentDate = toIsoDate(partial.lastPaymentDate);
     this.notes = partial.notes;
+    this.armazenamentoContratado = partial.armazenamentoContratado;
     this.createdAt = partial.createdAt.toISOString();
     this.updatedAt = partial.updatedAt.toISOString();
   }

@@ -31,6 +31,7 @@ import { UserPermissionsService } from '../user-permissions/user-permissions.ser
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DepartmentsService } from '../departments/departments.service';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
 
 @ApiTags('auth')
 @UseGuards(JwtAuthGuard)
@@ -42,6 +43,7 @@ export class AuthController {
     private readonly auditLogsService: AuditLogsService,
     private readonly departmentsService: DepartmentsService,
     private readonly userDepartmentsService: UserDepartmentsService,
+    private readonly modoUsoService: ModoUsoService,
   ) {}
 
   @Public()
@@ -149,7 +151,9 @@ export class AuthController {
             nome: ud.departamento.nome,
           }));
 
-    return { ...user, permissoes, modulos: moduloSlugs, departamentos };
+    const { modoUso } = await this.modoUsoService.obterModoAtual();
+
+    return { ...user, permissoes, modulos: moduloSlugs, departamentos, modoUso };
   }
 
   @Public()

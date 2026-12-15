@@ -13,6 +13,7 @@ import { AuthController } from '@/modules/auth/auth.controller';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { UsersService, USER_REPOSITORY } from '@/modules/users/users.service';
 import { MailService } from '@/modules/mail/mail.service';
+import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { UserPermissionsService } from '@/modules/user-permissions/user-permissions.service';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { DepartmentsService } from '@/modules/departments/departments.service';
@@ -61,6 +62,7 @@ describe('AuthController (integration)', () => {
   let mockAuditLogsService: jest.Mocked<Pick<AuditLogsService, 'log'>>;
   let mockDepartmentsService: jest.Mocked<Pick<DepartmentsService, 'findAllActive'>>;
   let mockUserDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
+  let mockModoUsoService: jest.Mocked<Pick<ModoUsoService, 'obterModoAtual'>>;
   let jwtService: JwtService;
 
   beforeAll(async () => {
@@ -105,6 +107,10 @@ describe('AuthController (integration)', () => {
       findByUserId: jest.fn().mockResolvedValue([]),
     };
 
+    mockModoUsoService = {
+      obterModoAtual: jest.fn().mockResolvedValue({ modoUso: 'GED', modoAlteradoEm: null }),
+    };
+
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({
@@ -135,6 +141,7 @@ describe('AuthController (integration)', () => {
         { provide: AuditLogsService, useValue: mockAuditLogsService },
         { provide: DepartmentsService, useValue: mockDepartmentsService },
         { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },
+        { provide: ModoUsoService, useValue: mockModoUsoService },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         Reflector,
       ],
@@ -247,6 +254,21 @@ describe('AuthController (integration)', () => {
       expect(body.success).toBe(true);
       expect(body.data.email).toBe('admin@ged.local');
       expect(body.data.role).toBe('ADMIN');
+    });
+
+    it('should include the instance modo de uso when JWT is valid', async () => {
+      mockModoUsoService.obterModoAtual.mockResolvedValue({ modoUso: 'RED', modoAlteradoEm: null });
+      const token = jwtService.sign(
+        { sub: 'user-uuid-1', email: 'admin@ged.local', role: 'ADMIN' },
+        { secret: JWT_SECRET },
+      );
+
+      const { body } = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      expect(body.data.modoUso).toBe('RED');
     });
   });
 
