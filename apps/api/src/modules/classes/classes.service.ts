@@ -1,0 +1,154 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository } from 'typeorm';
+import { Department } from '@ged/database';
+import type {
+  ClasseQueryFilter,
+  ClasseRecord,
+  CreateClasseData,
+  IClasseRepository,
+  UpdateClasseData,
+} from './interfaces/classe-repository.interface';
+import type { ITemporalidadeRepository } from './interfaces/temporalidade-repository.interface';
+
+export const CLASSE_REPOSITORY = 'CLASSE_REPOSITORY';
+// Declarado aqui (e reexportado por temporalidades.service) para evitar import circular.
+export const TEMPORALIDADE_REPOSITORY = 'TEMPORALIDADE_REPOSITORY';
+
+export interface ClasseView extends ClasseRecord {
+  readonly folha: boolean;
+}
+
+const CODIGO_DUPLICADO = 'Já existe uma Classe com este código no Plano de Classificação';
+const MAX_ANCESTOR_WALK = 100;
+const PG_FOREIGN_KEY_VIOLATION = '23503';
+
+@Injectable()
+export class ClassesService {
+  constructor(
+    @Inject(CLASSE_REPOSITORY)
+    private readonly classeRepository: IClasseRepository,
+    @Inject(TEMPORALIDADE_REPOSITORY)
+    private readonly temporalidadeRepository: ITemporalidadeRepository,
+    @InjectRepository(Department)
+    private readonly departmentRepo: Repository<Department>,
+  ) {}
+
+  async findAll(filter?: ClasseQueryFilter): Promise<ClasseView[]> {
+    const [all, filtered] = await Promise.all([
+      this.classeRepository.findAll(),
+      filter?.departamentoId ? this.classeRepository.findAll(filter) : null,
+    ]);
+    // `folha` olha o plano inteiro: uma Classe mãe continua não-folha mesmo que suas
+    // filhas fiquem de fora do filtro por departamento.
+    const maes = new Set(all.map((c) => c.classeMaeId));
+    return (filtered ?? all).map((c) => ({ ...c, folha: !maes.has(c.id) }));
+  }
+
+  async findOne(id: string): Promise<ClasseView> {
+    const classe = await this.classeRepository.findById(id);
+    if (!classe) {
+      throw new NotFoundException('Classe não encontrada');
+    }
+    return this.toView(classe);
+  }
+
+  async create(data: CreateClasseData): Promise<ClasseView> {
+    await this.assertCodigoLivre(data.codigo);
+    if (data.classeMaeId) {
+      await this.assertMaeValida(data.classeMaeId);
+    }
+    await this.assertDepartamentosExistem(data.departamentoIds);
+    return this.toView(await this.classeRepository.create(data));
+  }
+
+  async update(id: string, data: UpdateClasseData): Promise<ClasseView> {
+    const current = await this.findOne(id);
+    if (data.codigo !== undefined && data.codigo !== current.codigo) {
+      await this.assertCodigoLivre(data.codigo, id);
+    }
+    if (data.classeMaeId && data.classeMaeId !== current.classeMaeId) {
+      await this.assertMaeValida(data.classeMaeId);
+      await this.assertSemCiclo(id, data.classeMaeId);
+    }
+    await this.assertDepartamentosExistem(data.departamentoIds);
+    return this.toView(await this.classeRepository.update(id, data));
+  }
+
+  async remove(id: string): Promise<void> {
+    const classe = await this.findOne(id);
+    if (!classe.folha) {
+      throw new ConflictException('Não é possível remover: a Classe tem Classes filhas');
+    }
+    if ((await this.temporalidadeRepository.countByClasse(id)) > 0) {
+      throw new ConflictException(
+        'Não é possível remover: a Classe tem Temporalidade publicada',
+      );
+    }
+    try {
+      await this.classeRepository.delete(id);
+    } catch (error) {
+      if ((error as { code?: string }).code === PG_FOREIGN_KEY_VIOLATION) {
+        throw new ConflictException(
+          'Não é possível remover: existem Dossiês ou Documentos nesta Classe',
+        );
+      }
+      throw error;
+    }
+  }
+
+  private async toView(classe: ClasseRecord): Promise<ClasseView> {
+    const filhas = await this.classeRepository.countFilhas(classe.id);
+    return { ...classe, folha: filhas === 0 };
+  }
+
+  private async assertMaeValida(maeId: string): Promise<void> {
+    const mae = await this.classeRepository.findById(maeId);
+    if (!mae) {
+      throw new BadRequestException('Classe mãe não encontrada');
+    }
+    // Regra de folha: uma Classe com Temporalidade não pode ganhar filhas.
+    if ((await this.temporalidadeRepository.countByClasse(maeId)) > 0) {
+      throw new BadRequestException(
+        'A Classe mãe tem Temporalidade; só Classe folha pode ter Temporalidade',
+      );
+    }
+  }
+
+  private async assertSemCiclo(id: string, novaMaeId: string): Promise<void> {
+    let ancestorId: string | null = novaMaeId;
+    for (let i = 0; ancestorId; i += 1) {
+      if (i >= MAX_ANCESTOR_WALK) {
+        throw new Error('Limite de profundidade excedido no Plano de Classificação');
+      }
+      if (ancestorId === id) {
+        throw new BadRequestException('Referência circular no Plano de Classificação');
+      }
+      const ancestor: ClasseRecord | null = await this.classeRepository.findById(ancestorId);
+      ancestorId = ancestor?.classeMaeId ?? null;
+    }
+  }
+
+  private async assertCodigoLivre(codigo: string, ignorarId?: string): Promise<void> {
+    const existing = await this.classeRepository.findByCodigo(codigo);
+    if (existing && existing.id !== ignorarId) {
+      throw new ConflictException(CODIGO_DUPLICADO);
+    }
+  }
+
+  private async assertDepartamentosExistem(ids: readonly string[] | undefined): Promise<void> {
+    if (!ids || ids.length === 0) {
+      return;
+    }
+    const encontrados = await this.departmentRepo.count({ where: { id: In([...ids]) } });
+    if (encontrados !== ids.length) {
+      throw new BadRequestException('Departamento não encontrado');
+    }
+  }
+}

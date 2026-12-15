@@ -1,0 +1,538 @@
+import { Test, type TestingModule } from '@nestjs/testing';
+import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import * as request from 'supertest';
+import { ConfigModule } from '@nestjs/config';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { JwtModule, JwtService } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { APP_GUARD, Reflector } from '@nestjs/core';
+import { Department } from '@ged/database';
+import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
+import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
+import { RolesGuard } from '@/common/guards/roles.guard';
+import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
+import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
+import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
+import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
+import { ClassesController } from '@/modules/classes/classes.controller';
+import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
+import {
+  TemporalidadesService,
+  TEMPORALIDADE_REPOSITORY,
+} from '@/modules/classes/temporalidades.service';
+import type {
+  ClasseRecord,
+  CreateClasseData,
+  IClasseRepository,
+  UpdateClasseData,
+} from '@/modules/classes/interfaces/classe-repository.interface';
+import type {
+  ITemporalidadeRepository,
+  TemporalidadeRecord,
+  CreateTemporalidadeData,
+} from '@/modules/classes/interfaces/temporalidade-repository.interface';
+
+const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
+const DEPT_A = '11111111-1111-4111-8111-111111111111';
+const DEPT_B = '22222222-2222-4222-8222-222222222222';
+
+// Fakes em memória: o teste observa o comportamento pela API HTTP, não pelas chamadas.
+class InMemoryClasseRepository implements IClasseRepository {
+  readonly rows = new Map<string, ClasseRecord>();
+  private seq = 0;
+
+  async findAll(filter?: { departamentoId?: string }): Promise<ClasseRecord[]> {
+    const all = [...this.rows.values()].sort((a, b) => a.codigo.localeCompare(b.codigo));
+    const dept = filter?.departamentoId;
+    if (!dept) return all;
+    return all.filter((c) => c.departamentoIds.length === 0 || c.departamentoIds.includes(dept));
+  }
+
+  async findById(id: string): Promise<ClasseRecord | null> {
+    return this.rows.get(id) ?? null;
+  }
+
+  async findByCodigo(codigo: string): Promise<ClasseRecord | null> {
+    return [...this.rows.values()].find((c) => c.codigo === codigo) ?? null;
+  }
+
+  async countFilhas(id: string): Promise<number> {
+    return [...this.rows.values()].filter((c) => c.classeMaeId === id).length;
+  }
+
+  async create(data: CreateClasseData): Promise<ClasseRecord> {
+    this.seq += 1;
+    const id = `00000000-0000-4000-8000-${String(this.seq).padStart(12, '0')}`;
+    const now = new Date('2026-01-01T00:00:00Z');
+    const row: ClasseRecord = {
+      id,
+      codigo: data.codigo,
+      nome: data.nome,
+      descricao: data.descricao ?? null,
+      isActive: data.isActive ?? true,
+      classeMaeId: data.classeMaeId ?? null,
+      departamentoIds: [...(data.departamentoIds ?? [])],
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.rows.set(id, row);
+    return row;
+  }
+
+  async update(id: string, data: UpdateClasseData): Promise<ClasseRecord> {
+    const current = this.rows.get(id);
+    if (!current) throw new Error('not found');
+    const next: ClasseRecord = {
+      ...current,
+      ...(data.codigo !== undefined ? { codigo: data.codigo } : {}),
+      ...(data.nome !== undefined ? { nome: data.nome } : {}),
+      ...(data.descricao !== undefined ? { descricao: data.descricao } : {}),
+      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      ...(data.classeMaeId !== undefined ? { classeMaeId: data.classeMaeId } : {}),
+      ...(data.departamentoIds !== undefined
+        ? { departamentoIds: [...data.departamentoIds] }
+        : {}),
+    };
+    this.rows.set(id, next);
+    return next;
+  }
+
+  async delete(id: string): Promise<void> {
+    this.rows.delete(id);
+  }
+}
+
+class InMemoryTemporalidadeRepository implements ITemporalidadeRepository {
+  readonly rows: TemporalidadeRecord[] = [];
+
+  async findByClasse(classeId: string): Promise<TemporalidadeRecord[]> {
+    return this.rows.filter((t) => t.classeId === classeId).sort((a, b) => b.versao - a.versao);
+  }
+
+  async countByClasse(classeId: string): Promise<number> {
+    return this.rows.filter((t) => t.classeId === classeId).length;
+  }
+
+  async publish(data: CreateTemporalidadeData): Promise<TemporalidadeRecord> {
+    const versao = (await this.countByClasse(data.classeId)) + 1;
+    const row: TemporalidadeRecord = {
+      id: `t-${data.classeId}-${versao}`,
+      classeId: data.classeId,
+      versao,
+      prazoCorrente: data.prazoCorrente,
+      prazoIntermediario: data.prazoIntermediario,
+      unidade: data.unidade,
+      eventoInicio: data.eventoInicio,
+      destinacao: data.destinacao,
+      baseLegal: data.baseLegal ?? null,
+      observacao: data.observacao ?? null,
+      vigenteDesde: data.vigenteDesde,
+      criadoPor: data.criadoPor,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    };
+    this.rows.push(row);
+    return row;
+  }
+}
+
+describe('ClassesController (integration)', () => {
+  let app: INestApplication;
+  let jwtService: JwtService;
+  let classes: InMemoryClasseRepository;
+  let temporalidades: InMemoryTemporalidadeRepository;
+  let hasPermission: jest.Mock;
+
+  function token(role: 'ADMIN' | 'VIEWER' = 'ADMIN'): string {
+    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role })}`;
+  }
+
+  function http(): ReturnType<typeof request> {
+    return request(app.getHttpServer());
+  }
+
+  async function criarClasse(body: Record<string, unknown>): Promise<{ id: string }> {
+    const res = await http().post('/classes').set('Authorization', token()).send(body).expect(201);
+    return res.body.data;
+  }
+
+  const temporalidadeValida = {
+    prazoCorrente: 2,
+    prazoIntermediario: 5,
+    unidade: 'ANOS',
+    eventoInicio: 'ENCERRAMENTO_DOSSIE',
+    destinacao: 'ELIMINACAO',
+    baseLegal: 'Lei 8.159/91',
+    observacao: 'Prazo contado após aprovação das contas',
+    vigenteDesde: '2026-02-01',
+  };
+
+  beforeEach(async () => {
+    classes = new InMemoryClasseRepository();
+    temporalidades = new InMemoryTemporalidadeRepository();
+    hasPermission = jest.fn().mockResolvedValue(false);
+
+    const moduleRef: TestingModule = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({ JWT_SECRET })] }),
+        PassportModule,
+        JwtModule.register({ secret: JWT_SECRET }),
+      ],
+      controllers: [ClassesController],
+      providers: [
+        ClassesService,
+        TemporalidadesService,
+        { provide: CLASSE_REPOSITORY, useValue: classes },
+        { provide: TEMPORALIDADE_REPOSITORY, useValue: temporalidades },
+        {
+          provide: getRepositoryToken(Department),
+          useValue: {
+            count: jest.fn(({ where }: { where: { id: { value: string[] } } }) =>
+              Promise.resolve(where.id.value.filter((id) => [DEPT_A, DEPT_B].includes(id)).length),
+            ),
+          },
+        },
+        { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
+        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission } },
+        JwtStrategy,
+        Reflector,
+        RolesGuard,
+        PermissionsGuard,
+        {
+          provide: APP_GUARD,
+          useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
+          inject: [Reflector],
+        },
+      ],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
+    app.useGlobalFilters(new HttpExceptionFilter());
+    app.useGlobalInterceptors(new TransformInterceptor());
+    await app.init();
+    jwtService = moduleRef.get(JwtService);
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  describe('Plano de Classificação (CRUD de Classe)', () => {
+    it('should create a root Classe valid for all departments when no restriction is given', async () => {
+      await criarClasse({ codigo: '010', nome: 'Administração geral' });
+
+      const { body } = await http().get('/classes').set('Authorization', token()).expect(200);
+
+      expect(body.data).toEqual([
+        expect.objectContaining({
+          codigo: '010',
+          nome: 'Administração geral',
+          classeMaeId: null,
+          departamentoIds: [],
+          folha: true,
+          isActive: true,
+        }),
+      ]);
+    });
+
+    it('should mark the mãe as non-leaf when a child Classe is created under it', async () => {
+      const mae = await criarClasse({ codigo: '010', nome: 'Administração geral' });
+      await criarClasse({ codigo: '010.1', nome: 'Normas e regulamentos', classeMaeId: mae.id });
+
+      const { body } = await http().get('/classes').set('Authorization', token()).expect(200);
+
+      expect(body.data).toEqual([
+        expect.objectContaining({ codigo: '010', folha: false }),
+        expect.objectContaining({ codigo: '010.1', classeMaeId: mae.id, folha: true }),
+      ]);
+    });
+
+    it('should reject a child Classe when the mãe does not exist', async () => {
+      const { body } = await http()
+        .post('/classes')
+        .set('Authorization', token())
+        .send({ codigo: '010.1', nome: 'Órfã', classeMaeId: '99999999-9999-4999-8999-999999999999' })
+        .expect(400);
+
+      expect(body.error.message).toBe('Classe mãe não encontrada');
+    });
+
+    it('should reject a Classe when the código is already used in the plano', async () => {
+      await criarClasse({ codigo: '010', nome: 'Administração geral' });
+
+      const { body } = await http()
+        .post('/classes')
+        .set('Authorization', token())
+        .send({ codigo: '010', nome: 'Outra' })
+        .expect(409);
+
+      expect(body.error.message).toBe('Já existe uma Classe com este código no Plano de Classificação');
+    });
+
+    it('should list for a department only the Classes without restriction or restricted to it', async () => {
+      await criarClasse({ codigo: '010', nome: 'Geral' });
+      await criarClasse({ codigo: '020', nome: 'Pessoal', departamentoIds: [DEPT_A] });
+      await criarClasse({ codigo: '030', nome: 'Financeiro', departamentoIds: [DEPT_B] });
+
+      const { body } = await http()
+        .get(`/classes?departamentoId=${DEPT_A}`)
+        .set('Authorization', token())
+        .expect(200);
+
+      expect(body.data.map((c: { codigo: string }) => c.codigo)).toEqual(['010', '020']);
+      expect(body.data[1].departamentoIds).toEqual([DEPT_A]);
+    });
+
+    it('should reject a restriction to a department that does not exist', async () => {
+      const { body } = await http()
+        .post('/classes')
+        .set('Authorization', token())
+        .send({ codigo: '020', nome: 'Pessoal', departamentoIds: ['99999999-9999-4999-8999-999999999999'] })
+        .expect(400);
+
+      expect(body.error.message).toBe('Departamento não encontrado');
+    });
+
+    it('should return a Classe by id and 404 when it does not exist', async () => {
+      const classe = await criarClasse({ codigo: '010', nome: 'Geral', departamentoIds: [DEPT_A] });
+
+      const { body } = await http().get(`/classes/${classe.id}`).set('Authorization', token()).expect(200);
+      expect(body.data).toEqual(
+        expect.objectContaining({ codigo: '010', departamentoIds: [DEPT_A], folha: true }),
+      );
+
+      await http()
+        .get('/classes/99999999-9999-4999-8999-999999999999')
+        .set('Authorization', token())
+        .expect(404);
+    });
+
+    it('should update nome and replace the department restriction', async () => {
+      const classe = await criarClasse({ codigo: '010', nome: 'Geral', departamentoIds: [DEPT_A] });
+
+      const { body } = await http()
+        .patch(`/classes/${classe.id}`)
+        .set('Authorization', token())
+        .send({ nome: 'Administração geral', departamentoIds: [] })
+        .expect(200);
+
+      expect(body.data).toEqual(
+        expect.objectContaining({ codigo: '010', nome: 'Administração geral', departamentoIds: [] }),
+      );
+    });
+
+    it('should reject moving a Classe under one of its descendants', async () => {
+      const raiz = await criarClasse({ codigo: '010', nome: 'Geral' });
+      const filha = await criarClasse({ codigo: '010.1', nome: 'Filha', classeMaeId: raiz.id });
+
+      const { body } = await http()
+        .patch(`/classes/${raiz.id}`)
+        .set('Authorization', token())
+        .send({ classeMaeId: filha.id })
+        .expect(400);
+
+      expect(body.error.message).toBe('Referência circular no Plano de Classificação');
+    });
+
+    it('should reject moving a Classe under a Classe that has Temporalidade', async () => {
+      const comTemporalidade = await criarClasse({ codigo: '010', nome: 'Geral' });
+      await http()
+        .post(`/classes/${comTemporalidade.id}/temporalidades`)
+        .set('Authorization', token())
+        .send(temporalidadeValida)
+        .expect(201);
+      const outra = await criarClasse({ codigo: '020', nome: 'Outra' });
+
+      await http()
+        .patch(`/classes/${outra.id}`)
+        .set('Authorization', token())
+        .send({ classeMaeId: comTemporalidade.id })
+        .expect(400);
+    });
+
+    it('should reject changing the código to one already in use', async () => {
+      await criarClasse({ codigo: '010', nome: 'Geral' });
+      const outra = await criarClasse({ codigo: '020', nome: 'Outra' });
+
+      await http()
+        .patch(`/classes/${outra.id}`)
+        .set('Authorization', token())
+        .send({ codigo: '010' })
+        .expect(409);
+    });
+
+    it('should delete a leaf Classe without Temporalidade', async () => {
+      const classe = await criarClasse({ codigo: '010', nome: 'Geral' });
+
+      await http().delete(`/classes/${classe.id}`).set('Authorization', token()).expect(204);
+      await http().get(`/classes/${classe.id}`).set('Authorization', token()).expect(404);
+    });
+
+    it('should refuse deleting a Classe that has children or Temporalidade', async () => {
+      const mae = await criarClasse({ codigo: '010', nome: 'Geral' });
+      const filha = await criarClasse({ codigo: '010.1', nome: 'Filha', classeMaeId: mae.id });
+      await http()
+        .post(`/classes/${filha.id}/temporalidades`)
+        .set('Authorization', token())
+        .send(temporalidadeValida)
+        .expect(201);
+
+      await http().delete(`/classes/${mae.id}`).set('Authorization', token()).expect(409);
+      await http().delete(`/classes/${filha.id}`).set('Authorization', token()).expect(409);
+    });
+  });
+
+  describe('Temporalidade (regra de folha)', () => {
+    it('should publish version 1 of the Temporalidade when the Classe is a leaf', async () => {
+      const folha = await criarClasse({ codigo: '010', nome: 'Geral' });
+
+      const { body } = await http()
+        .post(`/classes/${folha.id}/temporalidades`)
+        .set('Authorization', token())
+        .send(temporalidadeValida)
+        .expect(201);
+
+      expect(body.data).toEqual(
+        expect.objectContaining({
+          classeId: folha.id,
+          versao: 1,
+          prazoCorrente: 2,
+          prazoIntermediario: 5,
+          unidade: 'ANOS',
+          eventoInicio: 'ENCERRAMENTO_DOSSIE',
+          destinacao: 'ELIMINACAO',
+          baseLegal: 'Lei 8.159/91',
+          observacao: 'Prazo contado após aprovação das contas',
+          vigenteDesde: '2026-02-01',
+          criadoPor: 'user-uuid-1',
+        }),
+      );
+    });
+
+    it('should refuse a Temporalidade when the Classe has children', async () => {
+      const mae = await criarClasse({ codigo: '010', nome: 'Geral' });
+      await criarClasse({ codigo: '010.1', nome: 'Filha', classeMaeId: mae.id });
+
+      const { body } = await http()
+        .post(`/classes/${mae.id}/temporalidades`)
+        .set('Authorization', token())
+        .send(temporalidadeValida)
+        .expect(400);
+
+      expect(body.error.message).toBe('Só Classe folha aceita Temporalidade');
+    });
+
+    it('should refuse a child Classe under a Classe that already has Temporalidade', async () => {
+      const folha = await criarClasse({ codigo: '010', nome: 'Geral' });
+      await http()
+        .post(`/classes/${folha.id}/temporalidades`)
+        .set('Authorization', token())
+        .send(temporalidadeValida)
+        .expect(201);
+
+      const { body } = await http()
+        .post('/classes')
+        .set('Authorization', token())
+        .send({ codigo: '010.1', nome: 'Filha', classeMaeId: folha.id })
+        .expect(400);
+
+      expect(body.error.message).toBe(
+        'A Classe mãe tem Temporalidade; só Classe folha pode ter Temporalidade',
+      );
+    });
+
+    it('should return 404 when publishing for a Classe that does not exist', async () => {
+      await http()
+        .post('/classes/99999999-9999-4999-8999-999999999999/temporalidades')
+        .set('Authorization', token())
+        .send(temporalidadeValida)
+        .expect(404);
+    });
+
+    it('should reject an invalid unidade', async () => {
+      const folha = await criarClasse({ codigo: '010', nome: 'Geral' });
+
+      await http()
+        .post(`/classes/${folha.id}/temporalidades`)
+        .set('Authorization', token())
+        .send({ ...temporalidadeValida, unidade: 'DIAS' })
+        .expect(400);
+    });
+  });
+
+  describe('Temporalidade (versões e histórico)', () => {
+    it('should publish a new version without changing previous ones and expose the history', async () => {
+      const folha = await criarClasse({ codigo: '010', nome: 'Geral' });
+      const url = `/classes/${folha.id}/temporalidades`;
+      await http().post(url).set('Authorization', token()).send(temporalidadeValida).expect(201);
+      const v2 = await http()
+        .post(url)
+        .set('Authorization', token())
+        .send({
+          ...temporalidadeValida,
+          prazoCorrente: 24,
+          unidade: 'MESES',
+          destinacao: 'GUARDA_PERMANENTE',
+          vigenteDesde: '2026-06-01',
+        })
+        .expect(201);
+
+      expect(v2.body.data.versao).toBe(2);
+
+      const { body } = await http().get(url).set('Authorization', token()).expect(200);
+
+      expect(body.data).toEqual([
+        expect.objectContaining({ versao: 2, prazoCorrente: 24, unidade: 'MESES', destinacao: 'GUARDA_PERMANENTE', vigenteDesde: '2026-06-01' }),
+        expect.objectContaining({ versao: 1, prazoCorrente: 2, unidade: 'ANOS', destinacao: 'ELIMINACAO', vigenteDesde: '2026-02-01' }),
+      ]);
+    });
+
+    it('should let a user without the manage permission read the history', async () => {
+      const folha = await criarClasse({ codigo: '010', nome: 'Geral' });
+
+      await http()
+        .get(`/classes/${folha.id}/temporalidades`)
+        .set('Authorization', token('VIEWER'))
+        .expect(200);
+    });
+
+    it('should return 404 for the history of a Classe that does not exist', async () => {
+      await http()
+        .get('/classes/99999999-9999-4999-8999-999999999999/temporalidades')
+        .set('Authorization', token())
+        .expect(404);
+    });
+  });
+
+  describe('Permissões', () => {
+    it('should forbid publishing a Temporalidade without DOCUMENT_SERIES_MANAGE', async () => {
+      const folha = await criarClasse({ codigo: '010', nome: 'Geral' });
+
+      await http()
+        .post(`/classes/${folha.id}/temporalidades`)
+        .set('Authorization', token('VIEWER'))
+        .send(temporalidadeValida)
+        .expect(403);
+    });
+
+    it('should forbid creating a Classe without DOCUMENT_SERIES_MANAGE', async () => {
+      await http()
+        .post('/classes')
+        .set('Authorization', token('VIEWER'))
+        .send({ codigo: '010', nome: 'Geral' })
+        .expect(403);
+    });
+
+    it('should allow a VIEWER with DOCUMENT_SERIES_MANAGE to create a Classe', async () => {
+      hasPermission.mockResolvedValue(true);
+
+      await http()
+        .post('/classes')
+        .set('Authorization', token('VIEWER'))
+        .send({ codigo: '010', nome: 'Geral' })
+        .expect(201);
+    });
+  });
+});

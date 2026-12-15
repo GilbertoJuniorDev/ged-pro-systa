@@ -27,6 +27,15 @@ export {
   DESTINACAO_FINAL,
   type DestinacaoFinal,
 } from './entities/document-series.entity';
+export { Classe } from './entities/classe.entity';
+export { ClasseDepartment } from './entities/classe-department.entity';
+export {
+  Temporalidade,
+  UNIDADE_PRAZO,
+  type UnidadePrazo,
+  EVENTO_INICIO,
+  type EventoInicio,
+} from './entities/temporalidade.entity';
 export { Dossie } from './entities/dossie.entity';
 export { Arquivo, ARQUIVO_STATUS, type ArquivoStatus } from './entities/arquivo.entity';
 export { ArquivoDepartment } from './entities/arquivo-department.entity';
