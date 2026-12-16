@@ -951,7 +951,7 @@ describe('DocumentsService', () => {
       documentRepository.findById.mockResolvedValue(document);
       documentRepository.update.mockResolvedValue(transferred);
 
-      const result = await service.transferir('doc-1');
+      const result = await service.transferir('doc-1', makeJwtPayload());
 
       expect(documentRepository.update).toHaveBeenCalledWith(
         'doc-1',
@@ -968,7 +968,7 @@ describe('DocumentsService', () => {
         makeDocument({ fase: DOCUMENT_FASE.INTERMEDIARIA }),
       );
 
-      await expect(service.transferir('doc-1')).rejects.toThrow(
+      await expect(service.transferir('doc-1', makeJwtPayload())).rejects.toThrow(
         new ConflictException('Documento não está na fase corrente'),
       );
       expect(documentRepository.update).not.toHaveBeenCalled();
@@ -979,7 +979,7 @@ describe('DocumentsService', () => {
         makeDocument({ fase: DOCUMENT_FASE.CORRENTE, classeId: null, temporalidadeId: null, temporalidade: null }),
       );
 
-      await expect(service.transferir('doc-1')).rejects.toThrow(
+      await expect(service.transferir('doc-1', makeJwtPayload())).rejects.toThrow(
         new ConflictException('Documento sem Classe não pode ser transferido de fase'),
       );
       expect(documentRepository.update).not.toHaveBeenCalled();

@@ -177,6 +177,11 @@ describe('Fases do Documento (integration)', () => {
     return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' })}`;
   }
 
+  // VIEWER com a permissão de editar, mas sem departamento: não enxerga documento Restrito.
+  function tokenViewerSemAcesso(): string {
+    return `Bearer ${jwtService.sign({ sub: 'viewer-uuid', email: 'v@ged.local', role: 'VIEWER' })}`;
+  }
+
   function http(): ReturnType<typeof request> {
     return request(app.getHttpServer());
   }
@@ -298,7 +303,10 @@ describe('Fases do Documento (integration)', () => {
         },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
-          useValue: { find: jest.fn().mockResolvedValue([]) },
+          useValue: {
+            find: jest.fn().mockResolvedValue([]),
+            exists: jest.fn().mockResolvedValue(false),
+          },
         },
         {
           provide: getRepositoryToken(DocumentAccessUser),
@@ -309,8 +317,11 @@ describe('Fases do Documento (integration)', () => {
         { provide: UploadDocumentUseCase, useValue: { execute: jest.fn() } },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: { execute: jest.fn() } },
         { provide: AuditLogsService, useValue: { log: auditLog } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
-        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
+        {
+          provide: USER_PERMISSIONS_SERVICE,
+          useValue: { hasPermission: jest.fn().mockResolvedValue(true) },
+        },
+        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn().mockResolvedValue([]) } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         {
           provide: ModoUsoService,
@@ -532,6 +543,30 @@ describe('Fases do Documento (integration)', () => {
         .set('Authorization', token())
         .expect(409);
     });
+  });
+
+  describe('escopo de acesso nos atos de Fase e Temporalidade', () => {
+    it.each([
+      ['transferir', DOCUMENT_FASE.CORRENTE],
+      ['recolher', DOCUMENT_FASE.INTERMEDIARIA],
+      ['adotar-temporalidade-vigente', DOCUMENT_FASE.CORRENTE],
+    ])(
+      'should answer 404 and change nothing on PATCH /documents/:id/%s for a document out of the user scope',
+      async (acao, fase) => {
+        const { classeId, temporalidadeId } = await classeComTemporalidade('010.1', 'GUARDA_PERMANENTE');
+        documento({ classeId, temporalidadeId, fase, nivelAcesso: NIVEL_ACESSO.RESTRITO });
+        await publicar(classeId, 'GUARDA_PERMANENTE');
+        const antes = { ...banco.documents.get(DOC_ID) };
+
+        await http()
+          .patch(`/documents/${DOC_ID}/${acao}`)
+          .set('Authorization', tokenViewerSemAcesso())
+          .expect(404);
+
+        expect(banco.documents.get(DOC_ID)).toEqual(antes);
+        expect(auditLog).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('Fase protege a classificação', () => {

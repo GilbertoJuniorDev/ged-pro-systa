@@ -391,7 +391,7 @@ describe('DocumentsController', () => {
 
       const result = await controller.transferir(makeHttpRequest(), makeJwtPayload(), 'doc-1');
 
-      expect(documentsService.transferir).toHaveBeenCalledWith('doc-1');
+      expect(documentsService.transferir).toHaveBeenCalledWith('doc-1', makeJwtPayload());
       expect(result.fase).toBe(DOCUMENT_FASE.INTERMEDIARIA);
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({

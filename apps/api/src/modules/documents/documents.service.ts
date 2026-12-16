@@ -371,9 +371,10 @@ export class DocumentsService {
   }
 
   // Fase só muda por ato humano (transferir, recolher), auditado pelo controller. Nenhum
-  // job altera Fase.
-  async transferir(id: string): Promise<MudancaDeFase> {
-    const document = await this.findOne(id);
+  // job altera Fase. Os atos de Fase e Temporalidade carregam o documento no escopo de
+  // acesso do usuário: fora dele, 404 antes de qualquer escrita.
+  async transferir(id: string, user: JwtPayload): Promise<MudancaDeFase> {
+    const document = await this.findOne(id, user);
     if (document.temporalidadeId === null) {
       throw new ConflictException('Documento sem Classe não pode ser transferido de fase');
     }
@@ -385,8 +386,8 @@ export class DocumentsService {
 
   // Recolhimento: Intermediária → Permanente, só para Destinação Guarda permanente (da
   // versão de Temporalidade fixada no Documento).
-  async recolher(id: string): Promise<MudancaDeFase> {
-    const document = await this.findOne(id);
+  async recolher(id: string, user: JwtPayload): Promise<MudancaDeFase> {
+    const document = await this.findOne(id, user);
     if (!document.temporalidade) {
       throw new ConflictException('Documento sem Classe não pode ser recolhido');
     }
@@ -412,8 +413,11 @@ export class DocumentsService {
 
   // Adotar a versão vigente da Temporalidade é ato explícito (ADR 0003): o Documento fica
   // preso à versão fixada até alguém responder pela troca.
-  async adotarTemporalidadeVigente(id: string): Promise<AdocaoDeTemporalidade> {
-    const document = await this.findOne(id);
+  async adotarTemporalidadeVigente(
+    id: string,
+    user: JwtPayload,
+  ): Promise<AdocaoDeTemporalidade> {
+    const document = await this.findOne(id, user);
     const classeId = await this.classeAplicada(document);
     if (classeId === null) {
       throw new ConflictException('Documento sem Classe não tem Temporalidade a adotar');

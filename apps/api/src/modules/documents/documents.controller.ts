@@ -242,7 +242,7 @@ export class DocumentsController {
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
   ): Promise<DocumentResponseDto> {
-    const mudanca = await this.documentsService.transferir(id);
+    const mudanca = await this.documentsService.transferir(id, currentUser);
     this.auditarMudancaDeFase('TRANSFERIR_DOCUMENTO', mudanca, req, currentUser);
     return this.documentsService.toResponseDto(mudanca.document);
   }
@@ -263,7 +263,7 @@ export class DocumentsController {
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
   ): Promise<DocumentResponseDto> {
-    const mudanca = await this.documentsService.recolher(id);
+    const mudanca = await this.documentsService.recolher(id, currentUser);
     this.auditarMudancaDeFase('RECOLHER_DOCUMENTO', mudanca, req, currentUser);
     return this.documentsService.toResponseDto(mudanca.document);
   }
@@ -284,7 +284,10 @@ export class DocumentsController {
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
   ): Promise<DocumentResponseDto> {
-    const { document, anterior } = await this.documentsService.adotarTemporalidadeVigente(id);
+    const { document, anterior } = await this.documentsService.adotarTemporalidadeVigente(
+      id,
+      currentUser,
+    );
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'ADOTAR_TEMPORALIDADE_VIGENTE',
