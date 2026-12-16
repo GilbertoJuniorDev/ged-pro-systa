@@ -66,6 +66,7 @@ describe('DossiesService', () => {
       delete: jest.fn(),
       countDocumentsByDossie: jest.fn().mockResolvedValue(new Map()),
       reclassificar: jest.fn(),
+      temDocumentoForaDaFaseCorrente: jest.fn().mockResolvedValue(false),
     };
     mockClassesService = { resolverClassificacao: jest.fn() };
 

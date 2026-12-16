@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { NivelAcesso, DocumentFase } from '@/types';
+import type { NivelAcesso } from '@/types';
 import { useDocument, useDeleteDocument, useDownloadDocument } from '@/hooks/use-documents';
 import { useDepartments } from '@/hooks/use-departments';
 import { useClasses } from '@/hooks/use-classes';
@@ -14,6 +14,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { formatBytes } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
+import { CicloDeVidaBadges, CicloDeVidaCampos } from '@/components/documents/ciclo-de-vida';
 import { ProtocoloDetails } from '@/components/documents/protocolo-details';
 import { EditConfidentialityDialog } from './edit-confidentiality-dialog';
 
@@ -27,11 +28,6 @@ const NIVEL_ACESSO_LABEL: Record<NivelAcesso, string> = {
   PUBLICO: 'Público',
   RESTRITO: 'Restrito',
   SIGILOSO: 'Sigiloso',
-};
-
-const FASE_LABEL: Record<DocumentFase, string> = {
-  CORRENTE: 'Corrente',
-  INTERMEDIARIO: 'Intermediário',
 };
 
 function formatDate(iso: string | null): string {
@@ -184,18 +180,7 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
               >
                 {NIVEL_ACESSO_LABEL[document.nivelAcesso]}
               </span>
-              <span
-                className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                  document.fase === 'CORRENTE' ? 'bg-primary-soft text-primary' : 'bg-foreground/10 text-muted-foreground'
-                }`}
-              >
-                {FASE_LABEL[document.fase]}
-              </span>
-              {document.elegivelTransferencia && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset ring-success/40 text-success">
-                  Elegível para transferência
-                </span>
-              )}
+              <CicloDeVidaBadges document={document} />
             </div>
             {extraAccessNames.length > 0 && (
               <p className="mt-2 text-xs text-muted-foreground">
@@ -242,14 +227,7 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
           <Field label="Classe">{classeLabel}</Field>
           <Field label="Dossiê">{dossieNome ?? <span className="italic text-muted-foreground">Avulso</span>}</Field>
           <Field label="Validade">{formatDate(document.validade)}</Field>
-          <Field label="Em corrente desde">{formatDate(document.faseCorrenteDesde)}</Field>
-          <Field label="Vencimento (corrente)">{formatDate(document.vencimentoCorrente)}</Field>
-          {document.faseIntermediarioDesde && (
-            <Field label="Em intermediário desde">{formatDate(document.faseIntermediarioDesde)}</Field>
-          )}
-          {document.vencimentoIntermediario && (
-            <Field label="Vencimento (intermediário)">{formatDate(document.vencimentoIntermediario)}</Field>
-          )}
+          <CicloDeVidaCampos document={document} />
           <Field label="Arquivo">{document.arquivoNome}</Field>
           <Field label="Tipo">{document.arquivoMimeType}</Field>
           <Field label="Tamanho">{formatBytes(document.arquivoTamanho)}</Field>

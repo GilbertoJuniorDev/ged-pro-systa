@@ -169,7 +169,7 @@ export class UploadDocumentUseCase {
           temporalidadeId: classificacao.temporalidadeId,
           dossieId: data.dossieId ?? null,
           fase: DOCUMENT_FASE.CORRENTE,
-          faseCorrenteDesde: protocoladoEm,
+          faseDesde: protocoladoEm,
           numeroProtocolo: formatarNumeroProtocolo(ano, sequencia),
           hashSha256: hash,
           dataDocumento: data.dataDocumento ? new Date(data.dataDocumento) : protocoladoEm,

@@ -90,7 +90,6 @@ function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
       const agora = new Date();
       // Defaults que o banco preencheria.
       const row = {
-        faseIntermediarioDesde: null,
         ...data,
         id: banco.novoId(),
         isActive: true,
@@ -305,7 +304,7 @@ describe('Protocolar (integration)', () => {
     }).expect(201);
 
     expect(body.data).toEqual(
-      expect.objectContaining({ vencimentoCorrente: '2017-03-10', elegivelTransferencia: true }),
+      expect.objectContaining({ vencimentoCorrente: '2017-03-10', aptoTransferencia: true }),
     );
   });
 

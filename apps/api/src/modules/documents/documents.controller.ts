@@ -30,7 +30,8 @@ import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '@ged/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import { DocumentsService } from './documents.service';
+import { DocumentsService, toIsoDate } from './documents.service';
+import type { MudancaDeFase } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { DocumentResponseDto } from './dto/document-response.dto';
@@ -76,8 +77,11 @@ export class DocumentsController {
     @CurrentUser() user: JwtPayload,
   ): Promise<PaginatedDocumentResponse> {
     const { data, total, page, limit } = await this.documentsService.findAll(query, user);
+    const exibirCicloDeVida = await this.documentsService.exibeCicloDeVida();
     return {
-      data: data.map((document) => this.documentsService.toResponseDto(document)),
+      data: data.map((document) =>
+        this.documentsService.toResponseDto(document, undefined, exibirCicloDeVida),
+      ),
       total,
       page,
       limit,
@@ -94,7 +98,11 @@ export class DocumentsController {
   ): Promise<DocumentResponseDto> {
     const document = await this.documentsService.findOne(id, user);
     const grants = await this.documentsService.getAccessGrants(id);
-    return this.documentsService.toResponseDto(document, grants);
+    return this.documentsService.toResponseDto(
+      document,
+      grants,
+      await this.documentsService.exibeCicloDeVida(),
+    );
   }
 
   @Get(':id/download')
@@ -163,7 +171,11 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.documentsService.toResponseDto(document);
+    return this.documentsService.toResponseDto(
+      document,
+      undefined,
+      await this.documentsService.exibeCicloDeVida(),
+    );
   }
 
   @Patch(':id')
@@ -210,37 +222,105 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.documentsService.toResponseDto(document, grantsAfter);
+    return this.documentsService.toResponseDto(
+      document,
+      grantsAfter,
+      await this.documentsService.exibeCicloDeVida(),
+    );
   }
 
   @Patch(':id/transferir')
   @SomenteGed()
   @Permissions('DOCUMENTS_EDIT')
-  @ApiOperation({ summary: 'Transfer document from fase CORRENTE to INTERMEDIARIO' })
+  @ApiOperation({ summary: 'Transferir: Fase Corrente → Intermediária' })
   @ApiResponse({ status: 200, description: 'Document transferred successfully' })
   @ApiResponse({ status: 403, description: 'Operation only available in modo GED' })
   @ApiResponse({ status: 404, description: 'Document not found' })
-  @ApiResponse({ status: 409, description: 'Document is not in fase CORRENTE' })
+  @ApiResponse({ status: 409, description: 'Document is not in Fase Corrente or has no Classe' })
   async transferir(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
   ): Promise<DocumentResponseDto> {
-    const document = await this.documentsService.transferir(id);
+    const mudanca = await this.documentsService.transferir(id, currentUser);
+    this.auditarMudancaDeFase('TRANSFERIR_DOCUMENTO', mudanca, req, currentUser);
+    return this.documentsService.toResponseDto(mudanca.document);
+  }
+
+  @Patch(':id/recolher')
+  @SomenteGed()
+  @Permissions('DOCUMENTS_EDIT')
+  @ApiOperation({ summary: 'Recolher: Fase Intermediária → Permanente (Guarda permanente)' })
+  @ApiResponse({ status: 200, description: 'Document recolhido successfully' })
+  @ApiResponse({ status: 403, description: 'Operation only available in modo GED' })
+  @ApiResponse({ status: 404, description: 'Document not found' })
+  @ApiResponse({
+    status: 409,
+    description: 'Document is not in Fase Intermediária or its Destinação is not Guarda permanente',
+  })
+  async recolher(
+    @Req() req: HttpRequest,
+    @CurrentUser() currentUser: JwtPayload,
+    @Param('id') id: string,
+  ): Promise<DocumentResponseDto> {
+    const mudanca = await this.documentsService.recolher(id, currentUser);
+    this.auditarMudancaDeFase('RECOLHER_DOCUMENTO', mudanca, req, currentUser);
+    return this.documentsService.toResponseDto(mudanca.document);
+  }
+
+  @Patch(':id/adotar-temporalidade-vigente')
+  @SomenteGed()
+  @Permissions('DOCUMENTS_EDIT')
+  @ApiOperation({ summary: 'Adotar a versão vigente da Temporalidade da Classe do documento' })
+  @ApiResponse({ status: 200, description: 'Versão vigente adotada' })
+  @ApiResponse({ status: 403, description: 'Operation only available in modo GED' })
+  @ApiResponse({ status: 404, description: 'Document not found' })
+  @ApiResponse({
+    status: 409,
+    description: 'Document has no Classe, is Permanente or already has the versão vigente',
+  })
+  async adotarTemporalidadeVigente(
+    @Req() req: HttpRequest,
+    @CurrentUser() currentUser: JwtPayload,
+    @Param('id') id: string,
+  ): Promise<DocumentResponseDto> {
+    const { document, anterior } = await this.documentsService.adotarTemporalidadeVigente(
+      id,
+      currentUser,
+    );
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
-      acao: 'TRANSFERIR_DOCUMENTO',
+      acao: 'ADOTAR_TEMPORALIDADE_VIGENTE',
       entidade: 'Document',
       entidadeId: document.id,
-      dadosAnteriores: { fase: 'CORRENTE' },
+      dadosAnteriores: { ...anterior },
       dadosNovos: {
-        fase: 'INTERMEDIARIO',
-        faseIntermediarioDesde: document.faseIntermediarioDesde,
+        temporalidadeId: document.temporalidadeId,
+        temporalidadeVersao: document.temporalidade?.versao ?? null,
       },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
     return this.documentsService.toResponseDto(document);
+  }
+
+  // O histórico de Fases do Documento é a trilha destes registros de auditoria.
+  private auditarMudancaDeFase(
+    acao: 'TRANSFERIR_DOCUMENTO' | 'RECOLHER_DOCUMENTO',
+    { document, anterior }: MudancaDeFase,
+    req: HttpRequest,
+    currentUser: JwtPayload,
+  ): void {
+    void this.auditLogsService.log({
+      usuarioId: currentUser.sub,
+      acao,
+      entidade: 'Document',
+      entidadeId: document.id,
+      dadosAnteriores: { ...anterior },
+      dadosNovos: { fase: document.fase, faseDesde: toIsoDate(document.faseDesde) },
+      ipCliente: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+    });
   }
 
   @Delete(':id')

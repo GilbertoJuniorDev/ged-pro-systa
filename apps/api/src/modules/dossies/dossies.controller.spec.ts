@@ -10,6 +10,7 @@ import { UserDepartmentsService } from '../user-departments/user-departments.ser
 import { ClassesService } from '../classes/classes.service';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { DossiesController } from './dossies.controller';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { CreateDossieDto } from './dto/create-dossie.dto';
@@ -89,6 +90,7 @@ describe('DossiesController', () => {
         { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
         { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
+        { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
       ],
     })
       .overrideGuard(PermissionsGuard)

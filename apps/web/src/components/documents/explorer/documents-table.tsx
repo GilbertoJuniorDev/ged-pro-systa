@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { FileStack } from 'lucide-react';
-import type { NivelAcesso, DocumentDto, DocumentFase } from '@/types';
+import type { NivelAcesso, DocumentDto } from '@/types';
 import { useDeleteDocument, useDownloadDocument } from '@/hooks/use-documents';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useModoUso } from '@/hooks/use-modo-uso';
 import {
   DataTable,
   DataTableHead,
@@ -21,6 +22,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
 import { formatBytes } from '@/lib/utils';
 import { rotuloClasseDoDocumento } from '@/lib/classes';
+import { FASE_LABEL } from '@/lib/fases';
 
 const NIVEL_ACESSO_BADGE: Record<NivelAcesso, string> = {
   PUBLICO: 'bg-foreground/5 text-muted-foreground',
@@ -32,11 +34,6 @@ const NIVEL_ACESSO_LABEL: Record<NivelAcesso, string> = {
   PUBLICO: 'Público',
   RESTRITO: 'Restrito',
   SIGILOSO: 'Sigiloso',
-};
-
-const FASE_LABEL: Record<DocumentFase, string> = {
-  CORRENTE: 'Corrente',
-  INTERMEDIARIO: 'Intermediário',
 };
 
 interface Props {
@@ -61,10 +58,12 @@ export function DocumentsTable({
   const deleteDocument = useDeleteDocument();
   const { hasPermission } = usePermissions();
   const canEdit = hasPermission('DOCUMENTS_EDIT');
+  // No RED, Fase não existe para o usuário: a coluna some (não fica vazia).
+  const { isGed } = useModoUso();
   const [deleteTarget, setDeleteTarget] = useState<DocumentDto | null>(null);
   const [editTarget, setEditTarget] = useState<DocumentDto | null>(null);
 
-  const columns = showDossieColumn ? 8 : 7;
+  const columns = 6 + (showDossieColumn ? 1 : 0) + (isGed ? 1 : 0);
 
   return (
     <>
@@ -75,7 +74,7 @@ export function DocumentsTable({
           <DataTableTh>Classe</DataTableTh>
           {showDossieColumn && <DataTableTh>Dossiê</DataTableTh>}
           <DataTableTh>Nível de acesso</DataTableTh>
-          <DataTableTh>Fase</DataTableTh>
+          {isGed && <DataTableTh>Fase</DataTableTh>}
           <DataTableTh align="right">Tamanho</DataTableTh>
           <DataTableTh align="right">Ações</DataTableTh>
         </DataTableHead>
@@ -138,17 +137,21 @@ export function DocumentsTable({
                     {NIVEL_ACESSO_LABEL[doc.nivelAcesso]}
                   </span>
                 </DataTableTd>
-                <DataTableTd>
-                  <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                      doc.fase === 'CORRENTE'
-                        ? 'bg-primary-soft text-primary'
-                        : 'bg-foreground/5 text-muted-foreground'
-                    }`}
-                  >
-                    {FASE_LABEL[doc.fase]}
-                  </span>
-                </DataTableTd>
+                {isGed && (
+                  <DataTableTd>
+                    {doc.fase && (
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                          doc.fase === 'CORRENTE'
+                            ? 'bg-primary-soft text-primary'
+                            : 'bg-foreground/5 text-muted-foreground'
+                        }`}
+                      >
+                        {FASE_LABEL[doc.fase]}
+                      </span>
+                    )}
+                  </DataTableTd>
+                )}
                 <DataTableTd align="right" className="tabular-nums text-muted-foreground">
                   {formatBytes(doc.arquivoTamanho)}
                 </DataTableTd>

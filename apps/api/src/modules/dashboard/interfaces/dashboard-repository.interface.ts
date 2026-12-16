@@ -4,7 +4,8 @@ export const DASHBOARD_REPOSITORY = 'DASHBOARD_REPOSITORY';
 
 export interface DashboardFaseCounts {
   readonly corrente: number;
-  readonly intermediario: number;
+  readonly intermediaria: number;
+  readonly permanente: number;
 }
 
 export interface DashboardNivelAcessoCounts {

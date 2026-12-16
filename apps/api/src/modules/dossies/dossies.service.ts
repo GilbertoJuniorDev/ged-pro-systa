@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { Dossie, NivelAcesso, Role } from '@ged/database';
@@ -187,6 +187,12 @@ export class DossiesService {
     }
 
     const reclassificar = classeId !== undefined && classeId !== current.classeId;
+    if (reclassificar && (await this.dossieRepository.temDocumentoForaDaFaseCorrente(id))) {
+      // Reclassificar refixaria a Temporalidade de documentos já transferidos ou recolhidos.
+      throw new ConflictException(
+        'Dossiê com documento fora da Fase Corrente não pode mudar de Classe',
+      );
+    }
     const classificacao = reclassificar
       ? await this.classesService.resolverClassificacao(classeId, current.departamentoId)
       : null;

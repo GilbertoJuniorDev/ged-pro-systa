@@ -51,6 +51,8 @@ export interface IDossieRepository {
   // informada (a vigente da nova Classe), numa única transação. A versão do próprio
   // Dossiê volta a nula: ela só é fixada no encerramento.
   reclassificar(id: string, classeId: string, temporalidadeId: string | null): Promise<void>;
+  // Algum documento do Dossiê já saiu da Fase Corrente (Intermediária ou Permanente)?
+  temDocumentoForaDaFaseCorrente(id: string): Promise<boolean>;
   // Conta documentos por dossiê, respeitando o escopo de acesso (null = sem restrição).
   // Chaves ausentes do Map significam contagem 0.
   countDocumentsByDossie(

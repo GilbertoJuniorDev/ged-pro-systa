@@ -465,8 +465,8 @@ export interface DossieDto {
   // CPF/CNPJ só com dígitos.
   readonly interessadoDocumento: string | null;
   readonly classeId: string | null;
-  // Versão da Temporalidade fixada no encerramento; nula enquanto aberto.
-  readonly temporalidadeId: string | null;
+  // Versão da Temporalidade fixada no encerramento; nula enquanto aberto. Ausente no RED.
+  readonly temporalidadeId?: string | null;
   readonly documentsCount: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -573,7 +573,8 @@ export type NivelAcesso = (typeof NIVEL_ACESSO)[keyof typeof NIVEL_ACESSO];
 
 export const DOCUMENT_FASE = {
   CORRENTE: 'CORRENTE',
-  INTERMEDIARIO: 'INTERMEDIARIO',
+  INTERMEDIARIA: 'INTERMEDIARIA',
+  PERMANENTE: 'PERMANENTE',
 } as const;
 
 export type DocumentFase = (typeof DOCUMENT_FASE)[keyof typeof DOCUMENT_FASE];
@@ -596,9 +597,6 @@ export interface DocumentDto {
   // Classe própria (só documento avulso; em Dossiê vale a Classe do Dossiê).
   readonly classeId: string | null;
   readonly classe: ClasseResumo | null;
-  // Versão da Temporalidade fixada no Documento — base dos vencimentos.
-  readonly temporalidadeId: string | null;
-  readonly temporalidadeVersao: number | null;
   readonly dossieId: string | null;
   // Protocolo (AAAA/NNNNNN) e SHA-256 do Conteúdo; hash nulo só em documento antigo sem backfill.
   readonly numeroProtocolo: string;
@@ -608,16 +606,23 @@ export interface DocumentDto {
   readonly origem: OrigemDocumento | null;
   readonly interessadoNome: string | null;
   readonly interessadoDocumento: string | null;
-  readonly fase: DocumentFase;
-  readonly faseCorrenteDesde: string;
-  readonly faseIntermediarioDesde: string | null;
+  // Campos do ciclo de vida: presentes só no modo GED (a API os omite no RED).
+  // Versão da Temporalidade fixada no Documento — base dos vencimentos.
+  readonly temporalidadeId?: string | null;
+  readonly temporalidadeVersao?: number | null;
+  readonly destinacao?: DestinacaoFinal | null;
+  readonly fase?: DocumentFase;
+  // Desde quando o Documento está na Fase atual.
+  readonly faseDesde?: string;
+  readonly vencimentoCorrente?: string | null;
+  readonly vencimentoIntermediario?: string | null;
+  // Estado derivado pelo módulo de ciclo de vida.
+  readonly aptoTransferencia?: boolean;
+  readonly aguardandoDestinacao?: boolean;
   readonly arquivoNome: string;
   readonly arquivoMimeType: string;
   readonly arquivoTamanho: number;
   readonly isActive: boolean;
-  readonly vencimentoCorrente: string | null;
-  readonly vencimentoIntermediario: string | null;
-  readonly elegivelTransferencia: boolean;
   readonly destaque: boolean;
   readonly exigeCadastro: boolean;
   readonly acessoDepartamentoIds: string[];
@@ -711,7 +716,8 @@ export type PaginatedPublicDocuments = PaginatedResult<PublicDocumentDto>;
 
 export interface DashboardFaseCounts {
   readonly corrente: number;
-  readonly intermediario: number;
+  readonly intermediaria: number;
+  readonly permanente: number;
 }
 
 export interface DashboardNivelAcessoCounts {

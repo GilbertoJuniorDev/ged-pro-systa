@@ -24,6 +24,7 @@ import { DossiesController } from '@/modules/dossies/dossies.controller';
 import { DossiesService, DOSSIE_REPOSITORY } from '@/modules/dossies/dossies.service';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '@/modules/classes/classes.service';
+import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT_ID = '0b9a2f7e-3c1d-4e5f-8a6b-7c8d9e0f1a2b';
@@ -230,6 +231,7 @@ describe('Nível de acesso em cascata (integration)', () => {
         ArquivosService,
         DossiesService,
         NivelAcessoCascataService,
+        { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         // Classe fora do escopo deste teste (coberta em classificacao-documentos-dossies).
         { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
         { provide: ARQUIVO_REPOSITORY, useValue: arquivoRepository },

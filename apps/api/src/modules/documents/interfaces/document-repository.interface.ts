@@ -21,7 +21,7 @@ export interface CreateDocumentData {
   readonly temporalidadeId: string | null;
   readonly dossieId?: string | null;
   readonly fase: DocumentFase;
-  readonly faseCorrenteDesde: Date;
+  readonly faseDesde: Date;
   readonly arquivoNome: string;
   readonly arquivoChave: string;
   readonly arquivoMimeType: string;
@@ -42,7 +42,7 @@ export interface UpdateDocumentData {
   readonly dossieId?: string | null;
   readonly isActive?: boolean;
   readonly fase?: DocumentFase;
-  readonly faseIntermediarioDesde?: Date;
+  readonly faseDesde?: Date;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
 }

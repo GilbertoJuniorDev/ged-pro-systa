@@ -16,7 +16,7 @@ const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
 const makeSummaryDto = (): DashboardSummaryResponseDto =>
   new DashboardSummaryResponseDto({
     totalDocumentos: 10,
-    documentosPorFase: { corrente: 7, intermediario: 3 },
+    documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },
     documentosPorNivelAcesso: { publico: 5, restrito: 4, sigiloso: 1 },
     documentosConfidenciais: 5,
     documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },

@@ -22,7 +22,7 @@ const mockedApiClient = apiClient as jest.Mocked<typeof apiClient>;
 function makeDashboardSummary(overrides: Partial<DashboardSummaryDto> = {}): DashboardSummaryDto {
   return {
     totalDocumentos: 10,
-    documentosPorFase: { corrente: 7, intermediario: 3 },
+    documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },
     documentosPorNivelAcesso: { publico: 5, restrito: 3, sigiloso: 2 },
     documentosConfidenciais: 5,
     documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },

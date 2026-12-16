@@ -35,7 +35,7 @@ function TransferConfirm({ document, classeLabel, onConfirm, onCancel, isPending
         <p className="text-foreground font-semibold mb-1">Transferir documento?</p>
         <p className="text-muted-foreground text-sm mb-4">
           O documento <span className="text-foreground font-medium">&quot;{document.nome}&quot;</span> será
-          movido da fase Corrente para Intermediário. Esta ação registra a data de transferência e
+          movido da Fase Corrente para a Intermediária. Esta ação registra a data de transferência e
           não pode ser desfeita por aqui.
         </p>
         <dl className="mb-6 space-y-1.5 text-sm rounded-lg bg-foreground/10 px-3 py-2.5">
@@ -153,13 +153,13 @@ export function TransferenciaList() {
   }
 
   // Documento sem Temporalidade (não classificado) não tem prazo a calcular — fora da lista.
-  const documentos = (data?.data ?? []).filter((d) => d.temporalidadeId !== null);
+  const documentos = (data?.data ?? []).filter((d) => d.temporalidadeId != null);
   const filteredDocumentos = onlyEligible
-    ? documentos.filter((d) => d.elegivelTransferencia)
+    ? documentos.filter((d) => d.aptoTransferencia)
     : documentos;
 
   const emCorrenteCount = documentos.length;
-  const elegiveisCount = documentos.filter((d) => d.elegivelTransferencia).length;
+  const elegiveisCount = documentos.filter((d) => d.aptoTransferencia).length;
 
   const total = data?.total ?? 0;
   const limit = data?.limit ?? PAGE_LIMIT;
@@ -173,7 +173,7 @@ export function TransferenciaList() {
       {!isLoading && emCorrenteCount > 0 && (
         <div className="mb-6 grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-xl">
           <StatTile label="Em Corrente" value={emCorrenteCount} accent="text-foreground" />
-          <StatTile label="Elegíveis para Transferência" value={elegiveisCount} accent="text-success" />
+          <StatTile label="Aptos para transferência" value={elegiveisCount} accent="text-success" />
         </div>
       )}
 
@@ -208,7 +208,7 @@ export function TransferenciaList() {
               setOnlyEligible(e.target.checked);
             }}
           />
-          <span className="text-sm text-foreground">Mostrar apenas elegíveis</span>
+          <span className="text-sm text-foreground">Mostrar apenas aptos</span>
         </label>
       </div>
 
@@ -242,7 +242,7 @@ export function TransferenciaList() {
                     </svg>
                     <p>
                       {filtersActive
-                        ? 'Nenhum documento elegível encontrado com os filtros atuais.'
+                        ? 'Nenhum documento apto encontrado com os filtros atuais.'
                         : 'Nenhum documento na fase corrente.'}
                     </p>
                   </div>
@@ -255,7 +255,7 @@ export function TransferenciaList() {
                   <td className="px-4 py-3 text-muted-foreground">{rotuloClasseDoDocumento(doc)}</td>
                   <td className="px-4 py-3 text-muted-foreground">{resolveDepartamentoNome(doc.departamentoId)}</td>
                   <td className="px-4 py-3 text-muted-foreground">
-                    {new Date(doc.faseCorrenteDesde).toLocaleDateString('pt-BR')}
+                    {doc.faseDesde ? new Date(doc.faseDesde).toLocaleDateString('pt-BR') : '—'}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {doc.vencimentoCorrente ? new Date(doc.vencimentoCorrente).toLocaleDateString('pt-BR') : '—'}
@@ -263,12 +263,12 @@ export function TransferenciaList() {
                   <td className="px-4 py-3">
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                        doc.elegivelTransferencia
+                        doc.aptoTransferencia
                           ? 'ring-1 ring-inset ring-success/40 text-success'
                           : 'bg-foreground/10 text-muted-foreground'
                       }`}
                     >
-                      {doc.elegivelTransferencia ? 'Elegível' : 'Aguardando prazo'}
+                      {doc.aptoTransferencia ? 'Apto' : 'Aguardando prazo'}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">

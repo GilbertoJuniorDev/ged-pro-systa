@@ -20,8 +20,10 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '@ged/types';
+import { MODO_USO } from '@ged/database';
 import type { Dossie } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { auditarCascataNivelAcesso } from '../nivel-acesso/auditar-cascata';
 import { DossiesService } from './dossies.service';
 import { CreateDossieDto } from './dto/create-dossie.dto';
@@ -44,11 +46,20 @@ export class DossiesController {
   constructor(
     private readonly dossiesService: DossiesService,
     private readonly auditLogsService: AuditLogsService,
+    private readonly modoUsoService: ModoUsoService,
   ) {}
+
+  // No RED, respostas de Dossiê omitem a Temporalidade (spec #30, "Modo de uso").
+  private exibeCicloDeVida(): Promise<boolean> {
+    return this.modoUsoService.permite([MODO_USO.GED]);
+  }
 
   private async toResponse(dossie: Dossie, user: JwtPayload): Promise<DossieResponseDto> {
     const counts = await this.dossiesService.countDocumentsByDossie([dossie.id], user);
-    return new DossieResponseDto({ ...dossie, documentsCount: counts.get(dossie.id) ?? 0 });
+    return new DossieResponseDto(
+      { ...dossie, documentsCount: counts.get(dossie.id) ?? 0 },
+      await this.exibeCicloDeVida(),
+    );
   }
 
   @Get()
@@ -63,9 +74,13 @@ export class DossiesController {
       result.data.map((d) => d.id),
       user,
     );
+    const exibirCicloDeVida = await this.exibeCicloDeVida();
     const data = result.data.map(
       (dossie) =>
-        new DossieResponseDto({ ...dossie, documentsCount: counts.get(dossie.id) ?? 0 }),
+        new DossieResponseDto(
+          { ...dossie, documentsCount: counts.get(dossie.id) ?? 0 },
+          exibirCicloDeVida,
+        ),
     );
     return { data, total: result.total, page: result.page, limit: result.limit };
   }
@@ -112,7 +127,10 @@ export class DossiesController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return new DossieResponseDto({ ...dossie, documentsCount: 0 });
+    return new DossieResponseDto(
+      { ...dossie, documentsCount: 0 },
+      await this.exibeCicloDeVida(),
+    );
   }
 
   @Patch(':id')

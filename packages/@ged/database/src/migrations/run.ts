@@ -39,6 +39,7 @@ import { AddModoUsoToCompany1782950432000 } from './1782950432000-AddModoUsoToCo
 import { RenameConfidencialidadeToNivelAcesso1782950433000 } from './1782950433000-RenameConfidencialidadeToNivelAcesso';
 import { AddNivelAcessoToArquivoDossie1782950434000 } from './1782950434000-AddNivelAcessoToArquivoDossie';
 import { CreateClassesAndTemporalidades1782950435000 } from './1782950435000-CreateClassesAndTemporalidades';
+import { FasePermanenteEFaseDesde1782950441000 } from './1782950441000-FasePermanenteEFaseDesde';
 import { AddProtocoloToDocuments1782950445000 } from './1782950445000-AddProtocoloToDocuments';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
@@ -90,6 +91,7 @@ const dataSource = new DataSource({
     RenameConfidencialidadeToNivelAcesso1782950433000,
     AddNivelAcessoToArquivoDossie1782950434000,
     CreateClassesAndTemporalidades1782950435000,
+    FasePermanenteEFaseDesde1782950441000,
     AddProtocoloToDocuments1782950445000,
   ],
   migrationsTableName: 'migrations',
