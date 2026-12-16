@@ -24,7 +24,7 @@ describe('DashboardService', () => {
 
   const stubAllCounts = () => {
     dashboardRepository.countTotal.mockResolvedValue(10);
-    dashboardRepository.countByFase.mockResolvedValue({ corrente: 7, intermediario: 3 });
+    dashboardRepository.countByFase.mockResolvedValue({ corrente: 7, intermediaria: 3, permanente: 0 });
     dashboardRepository.countByNivelAcesso.mockResolvedValue({
       publico: 5,
       restrito: 4,
@@ -123,7 +123,7 @@ describe('DashboardService', () => {
       const result = await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }));
 
       expect(result.totalDocumentos).toBe(10);
-      expect(result.documentosPorFase).toEqual({ corrente: 7, intermediario: 3 });
+      expect(result.documentosPorFase).toEqual({ corrente: 7, intermediaria: 3, permanente: 0 });
       expect(result.documentosPorNivelAcesso).toEqual({
         publico: 5,
         restrito: 4,

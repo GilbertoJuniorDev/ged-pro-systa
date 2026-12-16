@@ -62,7 +62,6 @@ type DocumentRow = Pick<
   | 'temporalidadeId'
   | 'dossieId'
   | 'fase'
-  | 'faseIntermediarioDesde'
   | 'arquivoNome'
   | 'arquivoChave'
   | 'arquivoMimeType'
@@ -73,7 +72,7 @@ type DocumentRow = Pick<
   | 'criadoPor'
   | 'createdAt'
   | 'updatedAt'
-> & { faseCorrenteDesde: string };
+> & { faseDesde: string };
 
 // Fakes em memória: o teste observa o comportamento pela API HTTP, não pelas chamadas.
 class Banco {
@@ -141,6 +140,12 @@ class InMemoryDossieRepository implements IDossieRepository {
   async countDocumentsByDossie(ids: readonly string[]): Promise<Map<string, number>> {
     const docs = [...this.banco.documents.values()];
     return new Map(ids.map((id) => [id, docs.filter((d) => d.dossieId === id).length]));
+  }
+
+  async temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
+    return [...this.banco.documents.values()].some(
+      (d) => d.dossieId === id && d.fase !== DOCUMENT_FASE.CORRENTE,
+    );
   }
 
   async reclassificar(id: string, classeId: string, temporalidadeId: string | null): Promise<void> {
@@ -232,8 +237,7 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
       temporalidadeId: null,
       dossieId: null,
       fase: DOCUMENT_FASE.CORRENTE,
-      faseCorrenteDesde: '2020-01-01',
-      faseIntermediarioDesde: null,
+      faseDesde: '2020-01-01',
       arquivoNome: 'contrato.pdf',
       arquivoChave: 'chave',
       arquivoMimeType: 'application/pdf',
@@ -397,7 +401,7 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
           classeId: null,
           temporalidadeVersao: 1,
           vencimentoCorrente: '2023-01-01',
-          elegivelTransferencia: true,
+          aptoTransferencia: true,
         }),
       );
     });
@@ -422,7 +426,7 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
           temporalidadeId: v1,
           temporalidadeVersao: 1,
           vencimentoCorrente: '2022-01-01',
-          elegivelTransferencia: true,
+          aptoTransferencia: true,
         }),
       );
       expect(body.data).not.toHaveProperty('serieId');
@@ -462,7 +466,7 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
           classe: null,
           temporalidadeId: null,
           vencimentoCorrente: null,
-          elegivelTransferencia: false,
+          aptoTransferencia: false,
         }),
       );
     });

@@ -94,14 +94,16 @@ export class DashboardRepository implements IDashboardRepository {
     const rows = await qb.getRawMany<FaseCountRow>();
     const totals: Record<DocumentFase, number> = {
       [DOCUMENT_FASE.CORRENTE]: 0,
-      [DOCUMENT_FASE.INTERMEDIARIO]: 0,
+      [DOCUMENT_FASE.INTERMEDIARIA]: 0,
+      [DOCUMENT_FASE.PERMANENTE]: 0,
     };
     for (const row of rows) {
       totals[row.fase] = Number(row.total);
     }
     return {
       corrente: totals[DOCUMENT_FASE.CORRENTE],
-      intermediario: totals[DOCUMENT_FASE.INTERMEDIARIO],
+      intermediaria: totals[DOCUMENT_FASE.INTERMEDIARIA],
+      permanente: totals[DOCUMENT_FASE.PERMANENTE],
     };
   }
 
@@ -161,7 +163,7 @@ export class DashboardRepository implements IDashboardRepository {
   // vida), feita em SQL para não carregar os documentos: com Temporalidade fixada (inner
   // join), na FASE_APTA_TRANSFERENCIA e com início da contagem + prazo corrente (na unidade
   // da versão) <= agora. Mesmas premissas do DocumentsService.toResponseDto: a data do
-  // documento é fase_corrente_desde, e por ENCERRAMENTO_DOSSIE a contagem ainda não começa
+  // documento é created_at (até `data_documento`, #45), e por ENCERRAMENTO_DOSSIE a contagem ainda não começa
   // (o Dossiê não tem encerramento até o #42).
   async countElegiveisTransferencia(scope: AccessScope | null): Promise<number> {
     const qb = this.documentRepo
@@ -172,7 +174,7 @@ export class DashboardRepository implements IDashboardRepository {
         eventoInicio: EVENTO_INICIO.DATA_DOCUMENTO,
       })
       .andWhere(
-        `document.fase_corrente_desde + make_interval(months => temporalidade.prazo_corrente * (CASE WHEN temporalidade.unidade = :anos THEN 12 ELSE 1 END)) <= NOW()`,
+        `document.created_at::date + make_interval(months => temporalidade.prazo_corrente * (CASE WHEN temporalidade.unidade = :anos THEN 12 ELSE 1 END)) <= NOW()`,
         { anos: UNIDADE_PRAZO.ANOS },
       );
     this.applyAccessScope(qb, 'document', scope);

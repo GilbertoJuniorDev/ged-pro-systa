@@ -145,7 +145,7 @@ export class UploadDocumentUseCase {
           temporalidadeId: classificacao.temporalidadeId,
           dossieId: data.dossieId ?? null,
           fase: DOCUMENT_FASE.CORRENTE,
-          faseCorrenteDesde: new Date(),
+          faseDesde: new Date(),
           arquivoNome: file.originalname,
           arquivoChave: saved.chave,
           arquivoMimeType: file.mimetype,

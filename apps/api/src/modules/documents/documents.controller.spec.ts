@@ -25,8 +25,7 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
     temporalidadeId: 'temporalidade-1',
     dossieId: null,
     fase: DOCUMENT_FASE.CORRENTE,
-    faseCorrenteDesde: new Date('2026-01-01'),
-    faseIntermediarioDesde: null,
+    faseDesde: new Date('2026-01-01'),
     arquivoNome: 'contrato.pdf',
     arquivoChave: 'drive-file-id',
     arquivoMimeType: 'application/pdf',
@@ -49,21 +48,24 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
     departamentoId: 'dept-1',
     classeId: 'classe-1',
     classe: { id: 'classe-1', codigo: '010.1', nome: 'Contratos' },
-    temporalidadeId: 'temporalidade-1',
-    temporalidadeVersao: 1,
     dossieId: null,
-    fase: DOCUMENT_FASE.CORRENTE,
-    faseCorrenteDesde: new Date('2026-01-01'),
-    faseIntermediarioDesde: null,
     arquivoNome: 'contrato.pdf',
     arquivoMimeType: 'application/pdf',
     arquivoTamanho: 1024,
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
-    vencimentoCorrente: new Date('2026-07-01'),
-    vencimentoIntermediario: null,
-    elegivelTransferencia: false,
+    cicloDeVida: {
+      temporalidadeId: 'temporalidade-1',
+      temporalidadeVersao: 1,
+      destinacao: 'ELIMINACAO',
+      fase: overrides.fase ?? DOCUMENT_FASE.CORRENTE,
+      faseDesde: new Date('2026-01-01'),
+      vencimentoCorrente: new Date('2026-07-01'),
+      vencimentoIntermediario: null,
+      aptoTransferencia: false,
+      aguardandoDestinacao: false,
+    },
     destaque: false,
     exigeCadastro: false,
     acessoDepartamentoIds: [],
@@ -100,6 +102,7 @@ describe('DocumentsController', () => {
       getDownload: jest.fn(),
       toResponseDto: jest.fn(),
       getAccessGrants: jest.fn(),
+      exibeCicloDeVida: jest.fn().mockResolvedValue(true),
     };
 
     auditLogsService = { log: jest.fn().mockResolvedValue(undefined) };
@@ -129,7 +132,7 @@ describe('DocumentsController', () => {
 
       expect(result).toEqual({ data: [makeResponseDto()], total: 1, page: 1, limit: 20 });
       expect(documentsService.findAll).toHaveBeenCalledWith({}, makeJwtPayload());
-      expect(documentsService.toResponseDto).toHaveBeenCalledWith(documents[0]);
+      expect(documentsService.toResponseDto).toHaveBeenCalledWith(documents[0], undefined, true);
     });
 
     it('forwards search and semDossie query params to the service untouched', async () => {
@@ -174,7 +177,7 @@ describe('DocumentsController', () => {
       const result = await controller.findOne('doc-1', makeJwtPayload());
 
       expect(documentsService.getAccessGrants).toHaveBeenCalledWith('doc-1');
-      expect(documentsService.toResponseDto).toHaveBeenCalledWith(document, grants);
+      expect(documentsService.toResponseDto).toHaveBeenCalledWith(document, grants, true);
       expect(result.acessoDepartamentoIds).toEqual(['dept-1']);
       expect(result.acessoUsuarioIds).toEqual(['user-1']);
     });
@@ -323,7 +326,7 @@ describe('DocumentsController', () => {
       expect(documentsService.getAccessGrants).toHaveBeenCalledTimes(2);
       expect(documentsService.getAccessGrants).toHaveBeenNthCalledWith(1, 'doc-1');
       expect(documentsService.getAccessGrants).toHaveBeenNthCalledWith(2, 'doc-1');
-      expect(documentsService.toResponseDto).toHaveBeenCalledWith(updated, grantsAfter);
+      expect(documentsService.toResponseDto).toHaveBeenCalledWith(updated, grantsAfter, true);
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           dadosAnteriores: expect.objectContaining(grantsBefore),
@@ -362,24 +365,28 @@ describe('DocumentsController', () => {
   describe('transferir', () => {
     it('transfers the document and logs the action', async () => {
       const transferred = makeDocument({
-        fase: DOCUMENT_FASE.INTERMEDIARIO,
-        faseIntermediarioDesde: new Date('2026-07-06'),
+        fase: DOCUMENT_FASE.INTERMEDIARIA,
+        faseDesde: new Date('2026-07-06'),
       });
-      documentsService.transferir.mockResolvedValue(transferred);
+      documentsService.transferir.mockResolvedValue({
+        document: transferred,
+        anterior: { fase: DOCUMENT_FASE.CORRENTE, faseDesde: '2026-01-01' },
+      });
       documentsService.toResponseDto.mockReturnValue(
-        makeResponseDto({ fase: DOCUMENT_FASE.INTERMEDIARIO }),
+        makeResponseDto({ fase: DOCUMENT_FASE.INTERMEDIARIA }),
       );
 
       const result = await controller.transferir(makeHttpRequest(), makeJwtPayload(), 'doc-1');
 
       expect(documentsService.transferir).toHaveBeenCalledWith('doc-1');
-      expect(result.fase).toBe(DOCUMENT_FASE.INTERMEDIARIO);
+      expect(result.fase).toBe(DOCUMENT_FASE.INTERMEDIARIA);
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           acao: 'TRANSFERIR_DOCUMENTO',
           entidade: 'Document',
           entidadeId: 'doc-1',
-          dadosAnteriores: { fase: 'CORRENTE' },
+          dadosAnteriores: { fase: 'CORRENTE', faseDesde: '2026-01-01' },
+          dadosNovos: { fase: 'INTERMEDIARIA', faseDesde: '2026-07-06' },
         }),
       );
     });

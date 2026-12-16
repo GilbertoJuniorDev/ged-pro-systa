@@ -6,7 +6,8 @@ import { useChartPalette } from './chart-colors';
 
 interface DashboardFaseCounts {
   readonly corrente: number;
-  readonly intermediario: number;
+  readonly intermediaria: number;
+  readonly permanente: number;
 }
 
 interface DocumentosPorFaseChartProps {
@@ -14,16 +15,17 @@ interface DocumentosPorFaseChartProps {
 }
 
 /**
- * Part-to-whole with only 2 slices → donut, categorical color job (a pie has
+ * Part-to-whole with 3 slices (one per Fase) → donut, categorical color job (a pie has
  * no axis, so color IS the identity channel — hence the mandatory legend).
  */
 export function DocumentosPorFaseChart({ data }: DocumentosPorFaseChartProps) {
   const { categorical, chrome } = useChartPalette();
-  const total = data.corrente + data.intermediario;
+  const total = data.corrente + data.intermediaria + data.permanente;
 
   const slices = [
     { key: 'corrente', name: 'Corrente', value: data.corrente, color: categorical.indigo },
-    { key: 'intermediario', name: 'Intermediário', value: data.intermediario, color: categorical.cyan },
+    { key: 'intermediaria', name: 'Intermediária', value: data.intermediaria, color: categorical.cyan },
+    { key: 'permanente', name: 'Permanente', value: data.permanente, color: categorical.violet },
   ];
 
   return (

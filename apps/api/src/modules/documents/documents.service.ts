@@ -11,18 +11,21 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import {
   NIVEL_ACESSO,
+  DESTINACAO_FINAL,
   Document,
   DOCUMENT_FASE,
+  MODO_USO,
   DocumentAccessDepartment,
   DocumentAccessUser,
   Dossie,
 } from '@ged/database';
-import type { NivelAcesso } from '@ged/database';
+import type { DocumentFase, NivelAcesso } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { resolveAccessScope } from './access-scope';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
@@ -44,6 +47,24 @@ import type {
 } from './interfaces/document-repository.interface';
 
 export { DOCUMENT_REPOSITORY, DOCUMENT_RELATIONS };
+
+export interface MudancaDeFase {
+  readonly document: Document;
+  readonly anterior: { readonly fase: DocumentFase; readonly faseDesde: string };
+}
+
+export interface AdocaoDeTemporalidade {
+  readonly document: Document;
+  readonly anterior: {
+    readonly temporalidadeId: string | null;
+    readonly temporalidadeVersao: number | null;
+  };
+}
+
+// Colunas `date` chegam como 'YYYY-MM-DD'; recém-atribuídas em memória, como Date.
+export function toIsoDate(value: Date | string): string {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : value;
+}
 
 // Shape of the data coming from UpdateDocumentDto (a plain, structurally-compatible
 // object satisfies this — no need to import the DTO class itself into the service
@@ -87,7 +108,14 @@ export class DocumentsService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly applyConfidentiality: ApplyDocumentConfidentialityUseCase,
+    private readonly modoUsoService: ModoUsoService,
   ) {}
+
+  // No RED, respostas de Documento omitem Fase, prazos e Destinação. Consultado uma vez por
+  // requisição e repassado a `toResponseDto`.
+  async exibeCicloDeVida(): Promise<boolean> {
+    return this.modoUsoService.permite([MODO_USO.GED]);
+  }
 
   // Não vaza existência: usuário sem acesso recebe 404 (igual a documento inexistente).
   private async assertCanAccess(document: Document, user: JwtPayload): Promise<void> {
@@ -183,6 +211,17 @@ export class DocumentsService {
     );
     const targetDepartamentoId = departamentoAdotado ?? current.departamentoId;
     const classificacao = await this.resolverClassificacao(current, data, targetDepartamentoId);
+    if (
+      classificacao !== null &&
+      classificacao.temporalidadeId !== current.temporalidadeId &&
+      current.fase !== DOCUMENT_FASE.CORRENTE
+    ) {
+      // A versão de Temporalidade fixada responde pelos prazos já cumpridos: fora da
+      // Corrente, só muda por adoção explícita da versão vigente.
+      throw new ConflictException(
+        'Documento fora da Fase Corrente não pode mudar de classificação',
+      );
+    }
 
     // Invariante filho ≥ pai: vale ao entrar num Dossiê e, no mesmo Dossiê, se o nível mudar.
     const dossieAlvoId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
@@ -331,7 +370,9 @@ export class DocumentsService {
     }
   }
 
-  async transferir(id: string): Promise<Document> {
+  // Fase só muda por ato humano (transferir, recolher), auditado pelo controller. Nenhum
+  // job altera Fase.
+  async transferir(id: string): Promise<MudancaDeFase> {
     const document = await this.findOne(id);
     if (document.temporalidadeId === null) {
       throw new ConflictException('Documento sem Classe não pode ser transferido de fase');
@@ -339,10 +380,69 @@ export class DocumentsService {
     if (document.fase !== DOCUMENT_FASE.CORRENTE) {
       throw new ConflictException('Documento não está na fase corrente');
     }
-    return this.documentRepository.update(id, {
-      fase: DOCUMENT_FASE.INTERMEDIARIO,
-      faseIntermediarioDesde: new Date(),
+    return this.mudarFase(document, DOCUMENT_FASE.INTERMEDIARIA);
+  }
+
+  // Recolhimento: Intermediária → Permanente, só para Destinação Guarda permanente (da
+  // versão de Temporalidade fixada no Documento).
+  async recolher(id: string): Promise<MudancaDeFase> {
+    const document = await this.findOne(id);
+    if (!document.temporalidade) {
+      throw new ConflictException('Documento sem Classe não pode ser recolhido');
+    }
+    if (document.fase !== DOCUMENT_FASE.INTERMEDIARIA) {
+      throw new ConflictException('Só documentos na Fase Intermediária podem ser recolhidos');
+    }
+    if (document.temporalidade.destinacao !== DESTINACAO_FINAL.GUARDA_PERMANENTE) {
+      throw new ConflictException(
+        'Só documentos de Destinação Guarda permanente podem ser recolhidos',
+      );
+    }
+    return this.mudarFase(document, DOCUMENT_FASE.PERMANENTE);
+  }
+
+  private async mudarFase(document: Document, fase: DocumentFase): Promise<MudancaDeFase> {
+    const anterior = { fase: document.fase, faseDesde: toIsoDate(document.faseDesde) };
+    const atualizado = await this.documentRepository.update(document.id, {
+      fase,
+      faseDesde: new Date(),
     });
+    return { document: atualizado, anterior };
+  }
+
+  // Adotar a versão vigente da Temporalidade é ato explícito (ADR 0003): o Documento fica
+  // preso à versão fixada até alguém responder pela troca.
+  async adotarTemporalidadeVigente(id: string): Promise<AdocaoDeTemporalidade> {
+    const document = await this.findOne(id);
+    const classeId = await this.classeAplicada(document);
+    if (classeId === null) {
+      throw new ConflictException('Documento sem Classe não tem Temporalidade a adotar');
+    }
+    if (document.fase === DOCUMENT_FASE.PERMANENTE) {
+      throw new ConflictException('Documento na Fase Permanente não tem prazos a atualizar');
+    }
+    const vigenteId = await this.classesService.temporalidadeVigente(classeId);
+    if (vigenteId === null) {
+      throw new ConflictException('A Classe do documento não tem Temporalidade publicada');
+    }
+    if (vigenteId === document.temporalidadeId) {
+      throw new ConflictException('O documento já está na versão vigente da Temporalidade');
+    }
+    const anterior = {
+      temporalidadeId: document.temporalidadeId,
+      temporalidadeVersao: document.temporalidade?.versao ?? null,
+    };
+    const atualizado = await this.documentRepository.update(id, { temporalidadeId: vigenteId });
+    return { document: atualizado, anterior };
+  }
+
+  // Avulso: a própria Classe; em Dossiê: a Classe do Dossiê.
+  private async classeAplicada(document: Document): Promise<string | null> {
+    if (document.dossieId === null) {
+      return document.classeId;
+    }
+    const dossie = await this.dossieRepo.findOne({ where: { id: document.dossieId } });
+    return dossie?.classeId ?? null;
   }
 
   async getDownload(
@@ -374,6 +474,7 @@ export class DocumentsService {
       acessoDepartamentoIds: [],
       acessoUsuarioIds: [],
     },
+    exibirCicloDeVida = true,
   ): DocumentResponseDto {
     const { temporalidade } = document;
     if (document.temporalidadeId !== null && !temporalidade) {
@@ -382,15 +483,15 @@ export class DocumentsService {
       );
     }
 
-    const { vencimentoCorrente, vencimentoIntermediario, aptoTransferencia } = calcularCicloDeVida(
+    const ciclo = calcularCicloDeVida(
       {
         fase: document.fase,
-        // Até existir `data_documento` (#45), a entrada do documento na fase corrente é a
-        // data de referência — mesma premissa da migração série → Temporalidade v1.
-        dataDocumento: document.faseCorrenteDesde,
+        faseDesde: document.faseDesde,
+        // Até existir `data_documento` (#45), a data de criação é a data do documento — o
+        // mesmo backfill que a spec prevê para `data_documento`.
+        dataDocumento: document.createdAt,
         // Dossiê ainda não tem encerramento (#42): a contagem por ENCERRAMENTO_DOSSIE não começa.
         dataEncerramento: null,
-        faseIntermediarioDesde: document.faseIntermediarioDesde,
         // Sempre a versão fixada no Documento, nunca a vigente da Classe.
         temporalidade: temporalidade ?? null,
       },
@@ -408,21 +509,26 @@ export class DocumentsService {
       classe: document.classe
         ? { id: document.classe.id, codigo: document.classe.codigo, nome: document.classe.nome }
         : null,
-      temporalidadeId: document.temporalidadeId,
-      temporalidadeVersao: temporalidade?.versao ?? null,
       dossieId: document.dossieId,
-      fase: document.fase,
-      faseCorrenteDesde: document.faseCorrenteDesde,
-      faseIntermediarioDesde: document.faseIntermediarioDesde,
+      cicloDeVida: exibirCicloDeVida
+        ? {
+            temporalidadeId: document.temporalidadeId,
+            temporalidadeVersao: temporalidade?.versao ?? null,
+            destinacao: temporalidade?.destinacao ?? null,
+            fase: document.fase,
+            faseDesde: document.faseDesde,
+            vencimentoCorrente: ciclo.vencimentoCorrente,
+            vencimentoIntermediario: ciclo.vencimentoIntermediario,
+            aptoTransferencia: ciclo.aptoTransferencia,
+            aguardandoDestinacao: ciclo.aguardandoDestinacao,
+          }
+        : null,
       arquivoNome: document.arquivoNome,
       arquivoMimeType: document.arquivoMimeType,
       arquivoTamanho: document.arquivoTamanho,
       isActive: document.isActive,
       createdAt: document.createdAt,
       updatedAt: document.updatedAt,
-      vencimentoCorrente,
-      vencimentoIntermediario,
-      elegivelTransferencia: aptoTransferencia,
       destaque: document.destaque,
       exigeCadastro: document.exigeCadastro,
       acessoDepartamentoIds: grants.acessoDepartamentoIds,

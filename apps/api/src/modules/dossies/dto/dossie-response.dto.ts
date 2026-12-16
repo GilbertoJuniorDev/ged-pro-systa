@@ -1,5 +1,9 @@
 import type { NivelAcesso } from '@ged/database';
 
+type DossieResponseInput = Omit<DossieResponseDto, 'temporalidadeId'> & {
+  readonly temporalidadeId: string | null;
+};
+
 export class DossieResponseDto {
   readonly id!: string;
   readonly nome!: string;
@@ -8,15 +12,16 @@ export class DossieResponseDto {
   readonly departamentoId!: string;
   readonly arquivoId!: string | null;
   readonly classeId!: string | null;
-  // Versão da Temporalidade fixada no encerramento; nula enquanto aberto.
-  readonly temporalidadeId!: string | null;
+  // Versão da Temporalidade fixada no encerramento; nula enquanto aberto. Só no GED: no
+  // RED a resposta omite a Temporalidade.
+  readonly temporalidadeId?: string | null;
   readonly nivelAcesso!: NivelAcesso;
   readonly documentsCount!: number;
   readonly createdAt!: Date;
   readonly updatedAt!: Date;
 
   // Copia só os campos do contrato: o controller passa a entidade inteira (com relações).
-  constructor(partial: DossieResponseDto) {
+  constructor(partial: DossieResponseInput, exibirCicloDeVida = true) {
     this.id = partial.id;
     this.nome = partial.nome;
     this.descricao = partial.descricao;
@@ -24,7 +29,9 @@ export class DossieResponseDto {
     this.departamentoId = partial.departamentoId;
     this.arquivoId = partial.arquivoId;
     this.classeId = partial.classeId;
-    this.temporalidadeId = partial.temporalidadeId;
+    if (exibirCicloDeVida) {
+      this.temporalidadeId = partial.temporalidadeId;
+    }
     this.nivelAcesso = partial.nivelAcesso;
     this.documentsCount = partial.documentsCount;
     this.createdAt = partial.createdAt;

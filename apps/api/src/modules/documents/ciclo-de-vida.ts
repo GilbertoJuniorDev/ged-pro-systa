@@ -8,8 +8,10 @@ export const ESTADO_CICLO_DE_VIDA = {
   NA_FILA: 'NA_FILA',
   CORRENTE_EM_CURSO: 'CORRENTE_EM_CURSO',
   APTO_TRANSFERENCIA: 'APTO_TRANSFERENCIA',
-  INTERMEDIARIO_EM_CURSO: 'INTERMEDIARIO_EM_CURSO',
+  INTERMEDIARIA_EM_CURSO: 'INTERMEDIARIA_EM_CURSO',
   AGUARDANDO_DESTINACAO: 'AGUARDANDO_DESTINACAO',
+  // Recolhido à Fase Permanente: fim do ciclo, sem prazos a cumprir.
+  PERMANENTE: 'PERMANENTE',
 } as const;
 
 // Única Fase em que um documento pode ficar apto para transferência. Exportada para que
@@ -32,11 +34,13 @@ type DataCalendario = Date | string;
 
 export interface CicloDeVidaInput {
   readonly fase: DocumentFase;
+  // Desde quando o Documento está na Fase atual. Na Intermediária é a data da
+  // transferência, início do prazo intermediário.
+  readonly faseDesde: DataCalendario;
   readonly dataDocumento: DataCalendario;
   // Encerramento do Dossiê; `null` enquanto aberto (ou depois de reaberto): a contagem por
   // ENCERRAMENTO_DOSSIE ainda não começou.
   readonly dataEncerramento: DataCalendario | null;
-  readonly faseIntermediarioDesde: DataCalendario | null;
   // `null` = documento sem Classe/Temporalidade: na fila, sem contagem de prazo.
   readonly temporalidade: TemporalidadeAplicada | null;
 }
@@ -46,6 +50,7 @@ export interface CicloDeVida {
   readonly vencimentoCorrente: Date | null;
   readonly vencimentoIntermediario: Date | null;
   readonly aptoTransferencia: boolean;
+  readonly aguardandoDestinacao: boolean;
 }
 
 export function calcularCicloDeVida(input: CicloDeVidaInput, agora: Date): CicloDeVida {
@@ -56,6 +61,7 @@ export function calcularCicloDeVida(input: CicloDeVidaInput, agora: Date): Ciclo
       vencimentoCorrente: null,
       vencimentoIntermediario: null,
       aptoTransferencia: false,
+      aguardandoDestinacao: false,
     };
   }
 
@@ -67,26 +73,33 @@ export function calcularCicloDeVida(input: CicloDeVidaInput, agora: Date): Ciclo
     inicioCorrente === null
       ? null
       : adicionarPrazo(inicioCorrente, temporalidade.prazoCorrente, temporalidade.unidade);
-  // O prazo intermediário conta a partir da transferência (ato humano), não do fim do corrente.
-  const vencimentoIntermediario =
-    input.faseIntermediarioDesde === null
-      ? null
-      : adicionarPrazo(
-          input.faseIntermediarioDesde,
-          temporalidade.prazoIntermediario,
-          temporalidade.unidade,
-        );
 
-  if (input.fase === DOCUMENT_FASE.INTERMEDIARIO) {
-    const aguardandoDestinacao =
-      vencimentoIntermediario !== null && agora.getTime() >= vencimentoIntermediario.getTime();
+  if (input.fase === DOCUMENT_FASE.PERMANENTE) {
+    return {
+      estado: ESTADO_CICLO_DE_VIDA.PERMANENTE,
+      vencimentoCorrente,
+      vencimentoIntermediario: null,
+      aptoTransferencia: false,
+      aguardandoDestinacao: false,
+    };
+  }
+
+  if (input.fase === DOCUMENT_FASE.INTERMEDIARIA) {
+    // O prazo intermediário conta a partir da transferência (ato humano), não do fim do corrente.
+    const vencimentoIntermediario = adicionarPrazo(
+      input.faseDesde,
+      temporalidade.prazoIntermediario,
+      temporalidade.unidade,
+    );
+    const aguardandoDestinacao = agora.getTime() >= vencimentoIntermediario.getTime();
     return {
       estado: aguardandoDestinacao
         ? ESTADO_CICLO_DE_VIDA.AGUARDANDO_DESTINACAO
-        : ESTADO_CICLO_DE_VIDA.INTERMEDIARIO_EM_CURSO,
+        : ESTADO_CICLO_DE_VIDA.INTERMEDIARIA_EM_CURSO,
       vencimentoCorrente,
       vencimentoIntermediario,
       aptoTransferencia: false,
+      aguardandoDestinacao,
     };
   }
 
@@ -99,8 +112,9 @@ export function calcularCicloDeVida(input: CicloDeVidaInput, agora: Date): Ciclo
       ? ESTADO_CICLO_DE_VIDA.APTO_TRANSFERENCIA
       : ESTADO_CICLO_DE_VIDA.CORRENTE_EM_CURSO,
     vencimentoCorrente,
-    vencimentoIntermediario,
+    vencimentoIntermediario: null,
     aptoTransferencia,
+    aguardandoDestinacao: false,
   };
 }
 

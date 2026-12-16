@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { FileStack } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { NivelAcesso, DocumentDto, DocumentFase } from '@/types';
+import { FASE_LABEL } from '@/lib/fases';
 
 interface RecentDocumentsListProps {
   readonly documents: readonly DocumentDto[];
@@ -25,12 +26,8 @@ const NIVEL_ACESSO_LABEL: Record<NivelAcesso, string> = {
 
 const FASE_BADGE: Record<DocumentFase, string> = {
   CORRENTE: 'bg-primary-soft text-primary',
-  INTERMEDIARIO: 'bg-foreground/5 text-muted-foreground',
-};
-
-const FASE_LABEL: Record<DocumentFase, string> = {
-  CORRENTE: 'Corrente',
-  INTERMEDIARIO: 'Intermediário',
+  INTERMEDIARIA: 'bg-foreground/5 text-muted-foreground',
+  PERMANENTE: 'bg-foreground/5 text-muted-foreground',
 };
 
 function formatDate(iso: string): string {
@@ -84,9 +81,12 @@ export function RecentDocumentsList({ documents, isLoading, isError }: RecentDoc
             <p className="text-xs text-muted-foreground">{formatDate(doc.createdAt)}</p>
           </div>
           <div className="flex shrink-0 gap-2">
-            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${FASE_BADGE[doc.fase]}`}>
-              {FASE_LABEL[doc.fase]}
-            </span>
+            {/* Fase só vem da API no modo GED. */}
+            {doc.fase && (
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${FASE_BADGE[doc.fase]}`}>
+                {FASE_LABEL[doc.fase]}
+              </span>
+            )}
             <span
               className={`rounded-full px-2 py-0.5 text-xs font-medium ${NIVEL_ACESSO_BADGE[doc.nivelAcesso]}`}
             >

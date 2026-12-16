@@ -1,4 +1,4 @@
-import type { NivelAcesso, DocumentFase } from '@ged/database';
+import type { DestinacaoFinal, NivelAcesso, DocumentFase } from '@ged/database';
 
 export interface ClasseResumo {
   readonly id: string;
@@ -6,8 +6,21 @@ export interface ClasseResumo {
   readonly nome: string;
 }
 
-// Input shape for the DTO. Postgres `date` columns (validade, faseCorrenteDesde,
-// faseIntermediarioDesde) arrive from TypeORM as 'YYYY-MM-DD' strings, but are Date objects
+// Campos do ciclo de vida (GED). No RED a resposta os omite: Fase, prazo e Destinação não
+// existem para o usuário (spec #30, "Modo de uso").
+interface CicloDeVidaResponseInput {
+  temporalidadeId: string | null;
+  temporalidadeVersao: number | null;
+  destinacao: DestinacaoFinal | null;
+  fase: DocumentFase;
+  faseDesde: Date | string;
+  vencimentoCorrente: Date | string | null;
+  vencimentoIntermediario: Date | string | null;
+  aptoTransferencia: boolean;
+  aguardandoDestinacao: boolean;
+}
+
+// Input shape for the DTO. Postgres `date` columns (validade, faseDesde) arrive from TypeORM as 'YYYY-MM-DD' strings, but are Date objects
 // when just set in memory; the derived vencimento* fields come in as Date from calcularCicloDeVida.
 // Accept both and normalize to 'YYYY-MM-DD' in the constructor. `timestamp` columns
 // (createdAt/updatedAt) stay as Date and serialize to full ISO — the correct shape for them.
@@ -20,21 +33,15 @@ interface DocumentResponseInput {
   departamentoId: string | null;
   classeId: string | null;
   classe: ClasseResumo | null;
-  temporalidadeId: string | null;
-  temporalidadeVersao: number | null;
   dossieId: string | null;
-  fase: DocumentFase;
-  faseCorrenteDesde: Date | string;
-  faseIntermediarioDesde: Date | string | null;
   arquivoNome: string;
   arquivoMimeType: string;
   arquivoTamanho: number;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
-  vencimentoCorrente: Date | string | null;
-  vencimentoIntermediario: Date | string | null;
-  elegivelTransferencia: boolean;
+  // `null` = modo RED: campos do ciclo de vida omitidos.
+  cicloDeVida: CicloDeVidaResponseInput | null;
   destaque: boolean;
   exigeCadastro: boolean;
   acessoDepartamentoIds: string[];
@@ -51,22 +58,25 @@ export class DocumentResponseDto {
   // Classe própria (só documento avulso; em Dossiê vale a Classe do Dossiê).
   readonly classeId!: string | null;
   readonly classe!: ClasseResumo | null;
-  // Versão da Temporalidade fixada no Documento — base dos vencimentos.
-  readonly temporalidadeId!: string | null;
-  readonly temporalidadeVersao!: number | null;
   readonly dossieId!: string | null;
-  readonly fase!: DocumentFase;
-  readonly faseCorrenteDesde!: string;
-  readonly faseIntermediarioDesde!: string | null;
+  // Campos do ciclo de vida: só no GED (ausentes no RED).
+  // Versão da Temporalidade fixada no Documento — base dos vencimentos.
+  readonly temporalidadeId?: string | null;
+  readonly temporalidadeVersao?: number | null;
+  readonly destinacao?: DestinacaoFinal | null;
+  readonly fase?: DocumentFase;
+  // Desde quando o Documento está na Fase atual.
+  readonly faseDesde?: string;
+  readonly vencimentoCorrente?: string | null;
+  readonly vencimentoIntermediario?: string | null;
+  readonly aptoTransferencia?: boolean;
+  readonly aguardandoDestinacao?: boolean;
   readonly arquivoNome!: string;
   readonly arquivoMimeType!: string;
   readonly arquivoTamanho!: number;
   readonly isActive!: boolean;
   readonly createdAt!: Date;
   readonly updatedAt!: Date;
-  readonly vencimentoCorrente!: string | null;
-  readonly vencimentoIntermediario!: string | null;
-  readonly elegivelTransferencia!: boolean;
   readonly destaque!: boolean;
   readonly exigeCadastro!: boolean;
   readonly acessoDepartamentoIds!: string[];
@@ -81,21 +91,25 @@ export class DocumentResponseDto {
     this.departamentoId = input.departamentoId;
     this.classeId = input.classeId;
     this.classe = input.classe;
-    this.temporalidadeId = input.temporalidadeId;
-    this.temporalidadeVersao = input.temporalidadeVersao;
     this.dossieId = input.dossieId;
-    this.fase = input.fase;
-    this.faseCorrenteDesde = toIsoDateRequired(input.faseCorrenteDesde);
-    this.faseIntermediarioDesde = toIsoDate(input.faseIntermediarioDesde);
+    const ciclo = input.cicloDeVida;
+    if (ciclo !== null) {
+      this.temporalidadeId = ciclo.temporalidadeId;
+      this.temporalidadeVersao = ciclo.temporalidadeVersao;
+      this.destinacao = ciclo.destinacao;
+      this.fase = ciclo.fase;
+      this.faseDesde = toIsoDateRequired(ciclo.faseDesde);
+      this.vencimentoCorrente = toIsoDate(ciclo.vencimentoCorrente);
+      this.vencimentoIntermediario = toIsoDate(ciclo.vencimentoIntermediario);
+      this.aptoTransferencia = ciclo.aptoTransferencia;
+      this.aguardandoDestinacao = ciclo.aguardandoDestinacao;
+    }
     this.arquivoNome = input.arquivoNome;
     this.arquivoMimeType = input.arquivoMimeType;
     this.arquivoTamanho = input.arquivoTamanho;
     this.isActive = input.isActive;
     this.createdAt = input.createdAt;
     this.updatedAt = input.updatedAt;
-    this.vencimentoCorrente = toIsoDate(input.vencimentoCorrente);
-    this.vencimentoIntermediario = toIsoDate(input.vencimentoIntermediario);
-    this.elegivelTransferencia = input.elegivelTransferencia;
     this.destaque = input.destaque;
     this.exigeCadastro = input.exigeCadastro;
     this.acessoDepartamentoIds = input.acessoDepartamentoIds;

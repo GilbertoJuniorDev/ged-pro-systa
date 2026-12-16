@@ -29,6 +29,7 @@ import { DOCUMENT_REPOSITORY } from './interfaces/document-repository.interface'
 import type { IDocumentRepository } from './interfaces/document-repository.interface';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './use-cases/apply-document-confidentiality.use-case';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
 
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
@@ -53,15 +54,14 @@ const makeTemporalidade = (overrides: Partial<Temporalidade> = {}): Temporalidad
     ...overrides,
   }) as Temporalidade;
 
-// `validade`, `faseCorrenteDesde` and `faseIntermediarioDesde` are Postgres `date`
+// `validade` and `faseDesde` are Postgres `date`
 // columns: TypeORM/pg returns them as 'YYYY-MM-DD' strings, not Date objects (unlike the
 // `timestamp` columns createdAt/updatedAt). Fixtures mirror that real shape so the
 // toResponseDto tests exercise what actually flows through in production.
 type DocumentOverrides = Partial<
-  Omit<Document, 'faseCorrenteDesde' | 'faseIntermediarioDesde' | 'validade'>
+  Omit<Document, 'faseDesde' | 'validade'>
 > & {
-  faseCorrenteDesde?: string;
-  faseIntermediarioDesde?: string | null;
+  faseDesde?: string;
   validade?: string | null;
 };
 
@@ -77,8 +77,7 @@ const makeDocument = (overrides: DocumentOverrides = {}): Document =>
     temporalidadeId: 'temporalidade-1',
     dossieId: null,
     fase: DOCUMENT_FASE.CORRENTE,
-    faseCorrenteDesde: '2026-01-01',
-    faseIntermediarioDesde: null,
+    faseDesde: '2026-01-01',
     arquivoNome: 'contrato.pdf',
     arquivoChave: 'drive-file-id',
     arquivoMimeType: 'application/pdf',
@@ -160,6 +159,7 @@ describe('DocumentsService', () => {
         { provide: UserDepartmentsService, useValue: userDepartmentsService },
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
+        { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
       ],
     }).compile();
 
@@ -929,11 +929,11 @@ describe('DocumentsService', () => {
   });
 
   describe('transferir', () => {
-    it('moves the document from CORRENTE to INTERMEDIARIO', async () => {
+    it('moves the document from CORRENTE to INTERMEDIARIA and reports the previous Fase', async () => {
       const document = makeDocument({ fase: DOCUMENT_FASE.CORRENTE });
       const transferred = makeDocument({
-        fase: DOCUMENT_FASE.INTERMEDIARIO,
-        faseIntermediarioDesde: '2026-07-06',
+        fase: DOCUMENT_FASE.INTERMEDIARIA,
+        faseDesde: '2026-07-06',
       });
       documentRepository.findById.mockResolvedValue(document);
       documentRepository.update.mockResolvedValue(transferred);
@@ -942,14 +942,17 @@ describe('DocumentsService', () => {
 
       expect(documentRepository.update).toHaveBeenCalledWith(
         'doc-1',
-        expect.objectContaining({ fase: DOCUMENT_FASE.INTERMEDIARIO }),
+        expect.objectContaining({ fase: DOCUMENT_FASE.INTERMEDIARIA }),
       );
-      expect(result).toEqual(transferred);
+      expect(result).toEqual({
+        document: transferred,
+        anterior: { fase: DOCUMENT_FASE.CORRENTE, faseDesde: '2026-01-01' },
+      });
     });
 
-    it('throws ConflictException when the document is already INTERMEDIARIO', async () => {
+    it('throws ConflictException when the document is already INTERMEDIARIA', async () => {
       documentRepository.findById.mockResolvedValue(
-        makeDocument({ fase: DOCUMENT_FASE.INTERMEDIARIO }),
+        makeDocument({ fase: DOCUMENT_FASE.INTERMEDIARIA }),
       );
 
       await expect(service.transferir('doc-1')).rejects.toThrow(
@@ -1084,12 +1087,11 @@ describe('DocumentsService', () => {
       jest.useRealTimers();
     });
 
-    it('marks elegivelTransferencia true once "now" reaches vencimentoCorrente', () => {
+    it('marks aptoTransferencia true once "now" reaches vencimentoCorrente', () => {
       jest.useFakeTimers().setSystemTime(new Date('2026-07-01T00:00:00.000Z'));
       const document = makeDocument({
         fase: DOCUMENT_FASE.CORRENTE,
-        faseCorrenteDesde: '2026-01-01',
-        faseIntermediarioDesde: null,
+        faseDesde: '2026-01-01',
         temporalidade: makeTemporalidade(),
       });
 
@@ -1097,29 +1099,27 @@ describe('DocumentsService', () => {
 
       expect(dto.vencimentoCorrente).toBe('2026-07-01');
       expect(dto.vencimentoIntermediario).toBeNull();
-      expect(dto.elegivelTransferencia).toBe(true);
+      expect(dto.aptoTransferencia).toBe(true);
     });
 
-    it('marks elegivelTransferencia false while "now" is before vencimentoCorrente', () => {
+    it('marks aptoTransferencia false while "now" is before vencimentoCorrente', () => {
       jest.useFakeTimers().setSystemTime(new Date('2026-03-01T00:00:00.000Z'));
       const document = makeDocument({
         fase: DOCUMENT_FASE.CORRENTE,
-        faseCorrenteDesde: '2026-01-01',
-        faseIntermediarioDesde: null,
+        faseDesde: '2026-01-01',
         temporalidade: makeTemporalidade(),
       });
 
       const dto = service.toResponseDto(document);
 
       expect(dto.vencimentoCorrente).toBe('2026-07-01');
-      expect(dto.elegivelTransferencia).toBe(false);
+      expect(dto.aptoTransferencia).toBe(false);
     });
 
-    it('computes vencimentoIntermediario when faseIntermediarioDesde is set, and is never elegivel once transferred', () => {
+    it('computes vencimentoIntermediario from faseDesde once INTERMEDIARIA, and is never apto once transferred', () => {
       const document = makeDocument({
-        fase: DOCUMENT_FASE.INTERMEDIARIO,
-        faseCorrenteDesde: '2026-01-01',
-        faseIntermediarioDesde: '2026-07-01',
+        fase: DOCUMENT_FASE.INTERMEDIARIA,
+        faseDesde: '2026-07-01',
         temporalidade: makeTemporalidade(),
       });
 
@@ -1127,27 +1127,26 @@ describe('DocumentsService', () => {
 
       expect(dto.vencimentoCorrente).toBe('2026-07-01');
       expect(dto.vencimentoIntermediario).toBe('2027-07-01');
-      expect(dto.elegivelTransferencia).toBe(false);
+      expect(dto.aptoTransferencia).toBe(false);
     });
 
     it('does not throw and normalizes to YYYY-MM-DD when date columns arrive as strings (TypeORM shape)', () => {
       const document = makeDocument({
         validade: '2027-12-31',
-        faseCorrenteDesde: '2026-01-01',
-        faseIntermediarioDesde: '2026-07-01',
+        fase: DOCUMENT_FASE.INTERMEDIARIA,
+        faseDesde: '2026-07-01',
         temporalidade: makeTemporalidade(),
       });
 
       const dto = service.toResponseDto(document);
 
       expect(dto.validade).toBe('2027-12-31');
-      expect(dto.faseCorrenteDesde).toBe('2026-01-01');
-      expect(dto.faseIntermediarioDesde).toBe('2026-07-01');
+      expect(dto.faseDesde).toBe('2026-07-01');
       expect(dto.vencimentoCorrente).toBe('2026-07-01');
       expect(dto.vencimentoIntermediario).toBe('2027-07-01');
     });
 
-    it('returns null vencimentos and elegivelTransferencia false for an unclassified document', () => {
+    it('returns null vencimentos and aptoTransferencia false for an unclassified document', () => {
       const document = makeDocument({
         departamentoId: null,
         classeId: null,
@@ -1159,7 +1158,7 @@ describe('DocumentsService', () => {
 
       expect(dto.vencimentoCorrente).toBeNull();
       expect(dto.vencimentoIntermediario).toBeNull();
-      expect(dto.elegivelTransferencia).toBe(false);
+      expect(dto.aptoTransferencia).toBe(false);
     });
 
     it('still throws when temporalidadeId is set but the relation was not loaded', () => {
@@ -1173,7 +1172,6 @@ describe('DocumentsService', () => {
     it('computes vencimentos from the versão fixada no Documento, with unidade ANOS', () => {
       jest.useFakeTimers().setSystemTime(new Date('2027-06-01T00:00:00.000Z'));
       const document = makeDocument({
-        faseCorrenteDesde: '2026-01-01',
         temporalidade: makeTemporalidade({
           id: 'temporalidade-1',
           versao: 1,
@@ -1185,7 +1183,7 @@ describe('DocumentsService', () => {
       const dto = service.toResponseDto(document);
 
       expect(dto.vencimentoCorrente).toBe('2027-01-01');
-      expect(dto.elegivelTransferencia).toBe(true);
+      expect(dto.aptoTransferencia).toBe(true);
       expect(dto.temporalidadeId).toBe('temporalidade-1');
       expect(dto.temporalidadeVersao).toBe(1);
     });
@@ -1201,7 +1199,7 @@ describe('DocumentsService', () => {
       const dto = service.toResponseDto(document);
 
       expect(dto.vencimentoCorrente).toBeNull();
-      expect(dto.elegivelTransferencia).toBe(false);
+      expect(dto.aptoTransferencia).toBe(false);
     });
 
     it('returns the Classe (id, código e nome) and no série', () => {

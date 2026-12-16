@@ -19,7 +19,8 @@ export { NIVEL_ACESSO, type NivelAcesso };
 
 export const DOCUMENT_FASE = {
   CORRENTE: 'CORRENTE',
-  INTERMEDIARIO: 'INTERMEDIARIO',
+  INTERMEDIARIA: 'INTERMEDIARIA',
+  PERMANENTE: 'PERMANENTE',
 } as const;
 
 export type DocumentFase = (typeof DOCUMENT_FASE)[keyof typeof DOCUMENT_FASE];
@@ -86,16 +87,15 @@ export class Document {
   @Column({
     name: 'fase',
     type: 'enum',
-    enum: ['CORRENTE', 'INTERMEDIARIO'],
+    enum: ['CORRENTE', 'INTERMEDIARIA', 'PERMANENTE'],
     default: DOCUMENT_FASE.CORRENTE,
   })
   fase!: DocumentFase;
 
-  @Column({ name: 'fase_corrente_desde', type: 'date' })
-  faseCorrenteDesde!: Date;
-
-  @Column({ name: 'fase_intermediario_desde', type: 'date', nullable: true })
-  faseIntermediarioDesde!: Date | null;
+  // Desde quando o Documento está na Fase atual. Fase só muda por ato humano auditado
+  // (transferir, recolher); o histórico de Fases fica na auditoria.
+  @Column({ name: 'fase_desde', type: 'date' })
+  faseDesde!: Date;
 
   @Column({ name: 'arquivo_nome' })
   arquivoNome!: string;
