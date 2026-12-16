@@ -8,14 +8,14 @@ import { X } from 'lucide-react';
 import type { DocumentDto, UpdateDocumentInput } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
 import { useDepartments } from '@/hooks/use-departments';
-import { useDocumentSeries } from '@/hooks/use-document-series';
 import { useDossieOptions } from '@/hooks/use-dossies';
 import { useAuth } from '@/hooks/use-auth';
 import { isFullAccessRole } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
+import { ClasseField } from './classe-field';
 
 const schema = z.object({
-  serieId: z.string().optional().or(z.literal('')),
+  classeId: z.string().optional().or(z.literal('')),
   dossieId: z.string().optional().or(z.literal('')),
 });
 
@@ -36,27 +36,27 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   const [departamentoId, setDepartamentoId] = useState(document.departamentoId ?? '');
   const effectiveDepartamentoId = isDepartamentoLocked
     ? (document.departamentoId ?? undefined)
-    : departamentoId ?? undefined;
+    : departamentoId || undefined;
 
-  const { data: series } = useDocumentSeries(effectiveDepartamentoId);
   const { data: dossies } = useDossieOptions(effectiveDepartamentoId);
 
   const {
     handleSubmit,
     control,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
-      serieId: document.serieId ?? '',
+      classeId: document.classeId ?? '',
       dossieId: document.dossieId ?? '',
     },
   });
 
   useEffect(() => {
     if (isDepartamentoLocked) return;
-    setValue('serieId', '');
+    setValue('classeId', '');
     setValue('dossieId', '');
   }, [departamentoId, isDepartamentoLocked, setValue]);
 
@@ -68,21 +68,26 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   const departamentoNomeAtual = document.departamentoId
     ? (departamentos?.find((d) => d.id === document.departamentoId)?.nome ?? '—')
     : null;
-  const serieOptions = (series ?? []).map((s) => ({ value: s.id, label: `${s.codigo} — ${s.nome}` }));
+  // Documento em Dossiê não tem Classe própria: usa a do Dossiê.
+  const emDossie = !!watch('dossieId');
   const dossieOptions = [
     { value: '', label: 'Nenhum (avulso)' },
     ...(dossies ?? []).map((d) => ({ value: d.id, label: d.nome })),
   ];
 
   function onSubmit(data: FormData) {
-    const serieChanged = !!data.serieId && data.serieId !== (document.serieId ?? '');
+    const classeChanged = !data.dossieId && !!data.classeId && data.classeId !== (document.classeId ?? '');
     const dossieChanged = data.dossieId !== (document.dossieId ?? '');
-    if (!serieChanged && !dossieChanged) {
+    if (!classeChanged && !dossieChanged) {
       onClose();
       return;
     }
+    // Documento ainda sem departamento: o departamento escolhido vai junto na classificação.
+    const departamentoNovo =
+      !isDepartamentoLocked && effectiveDepartamentoId ? { departamentoId: effectiveDepartamentoId } : {};
     const payload: UpdateDocumentInput = {
-      ...(serieChanged ? { serieId: data.serieId } : {}),
+      ...departamentoNovo,
+      ...(classeChanged ? { classeId: data.classeId } : {}),
       ...(dossieChanged ? { dossieId: data.dossieId === '' ? null : data.dossieId } : {}),
     };
     updateDocument.mutate({ id: document.id, payload }, { onSuccess: onClose });
@@ -127,24 +132,22 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
             )}
           </div>
 
-          <div>
-            <label className="mb-1 block text-sm text-muted-foreground">Série</label>
-            <Controller
-              name="serieId"
-              control={control}
-              render={({ field }) => (
-                <Combobox
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  options={serieOptions}
-                  placeholder={effectiveDepartamentoId ? 'Selecione a série' : 'Selecione um departamento primeiro'}
-                  disabled={!effectiveDepartamentoId}
-                  error={!!errors.serieId}
-                />
-              )}
-            />
-            {errors.serieId && <p className="mt-1 text-xs text-danger">{errors.serieId.message}</p>}
-          </div>
+          <Controller
+            name="classeId"
+            control={control}
+            render={({ field }) => (
+              <ClasseField
+                id="classificacao-classeId"
+                departamentoId={effectiveDepartamentoId}
+                value={emDossie ? '' : field.value}
+                onChange={field.onChange}
+                placeholder={effectiveDepartamentoId ? 'Selecione a Classe' : 'Selecione um departamento primeiro'}
+                disabled={!effectiveDepartamentoId || emDossie}
+                error={errors.classeId?.message}
+                hint={emDossie ? 'O documento usa a Classe do Dossiê.' : undefined}
+              />
+            )}
+          />
 
           <div>
             <label className="mb-1 block text-sm text-muted-foreground">Dossiê</label>

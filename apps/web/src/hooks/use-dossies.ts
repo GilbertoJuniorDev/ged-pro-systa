@@ -19,6 +19,7 @@ export interface UpdateDossiePayload {
   descricao?: string | null;
   isActive?: boolean;
   arquivoId?: string | null;
+  classeId?: string;
   nivelAcesso?: NivelAcesso;
 }
 
@@ -26,6 +27,7 @@ function buildQueryString(query: DossieQuery): string {
   const params = new URLSearchParams();
   if (query.departamentoId) params.set('departamentoId', query.departamentoId);
   if (query.arquivoId) params.set('arquivoId', query.arquivoId);
+  if (query.classeId) params.set('classeId', query.classeId);
   if (query.semArquivo) params.set('semArquivo', 'true');
   if (query.search) params.set('search', query.search);
   if (query.page) params.set('page', String(query.page));

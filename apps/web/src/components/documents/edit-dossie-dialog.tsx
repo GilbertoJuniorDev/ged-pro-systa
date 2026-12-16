@@ -11,12 +11,14 @@ import { useDepartments } from '@/hooks/use-departments';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Combobox } from '@/components/ui/combobox';
 import { NivelAcessoField } from './nivel-acesso-field';
+import { ClasseField } from './classe-field';
 
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
   descricao: z.string().max(500).optional().or(z.literal('')),
   isActive: z.boolean().optional(),
   arquivoId: z.string().uuid().optional().or(z.literal('')),
+  classeId: z.string().uuid().optional().or(z.literal('')),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
 });
 
@@ -44,6 +46,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
       descricao: dossie.descricao ?? '',
       isActive: dossie.isActive,
       arquivoId: dossie.arquivoId ?? '',
+      classeId: dossie.classeId ?? '',
       nivelAcesso: dossie.nivelAcesso,
     });
   }, [dossie, reset]);
@@ -68,6 +71,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
           descricao: data.descricao ?? null,
           isActive: data.isActive,
           arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
+          classeId: data.classeId || undefined,
           nivelAcesso: data.nivelAcesso,
         },
       },
@@ -127,6 +131,18 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
               )}
             />
           </div>
+          <Controller
+            name="classeId"
+            control={control}
+            render={({ field }) => (
+              <ClasseField
+                id="edit-classeId"
+                departamentoId={dossie.departamentoId}
+                value={field.value}
+                onChange={field.onChange}
+              />
+            )}
+          />
           <Controller
             name="nivelAcesso"
             control={control}
