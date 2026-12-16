@@ -5,6 +5,8 @@ import {
   NIVEL_ACESSO,
   Department,
   DESTINACAO_FINAL,
+  EVENTO_INICIO,
+  UNIDADE_PRAZO,
   Document,
   DOCUMENT_FASE,
   User,
@@ -134,10 +136,11 @@ export class DashboardRepository implements IDashboardRepository {
   ): Promise<DashboardDestinacaoFinalCounts> {
     const qb = this.documentRepo
       .createQueryBuilder('document')
-      .innerJoin('document.serie', 'serie')
-      .select('serie.destinacaoFinal', 'destinacaoFinal')
+      // Destinação da versão de Temporalidade fixada no Documento.
+      .innerJoin('document.temporalidade', 'temporalidade')
+      .select('temporalidade.destinacao', 'destinacaoFinal')
       .addSelect('COUNT(*)', 'total')
-      .groupBy('serie.destinacaoFinal');
+      .groupBy('temporalidade.destinacao');
     this.applyAccessScope(qb, 'document', scope);
 
     const rows = await qb.getRawMany<DestinacaoFinalCountRow>();
@@ -155,15 +158,22 @@ export class DashboardRepository implements IDashboardRepository {
   }
 
   // Consulta equivalente a `calcularCicloDeVida(...).aptoTransferencia` (módulo de ciclo de
-  // vida), feita em SQL para não carregar os documentos: com série (inner join), na
-  // FASE_APTA_TRANSFERENCIA e com faseCorrenteDesde + prazo corrente <= agora.
+  // vida), feita em SQL para não carregar os documentos: com Temporalidade fixada (inner
+  // join), na FASE_APTA_TRANSFERENCIA e com início da contagem + prazo corrente (na unidade
+  // da versão) <= agora. Mesmas premissas do DocumentsService.toResponseDto: a data do
+  // documento é fase_corrente_desde, e por ENCERRAMENTO_DOSSIE a contagem ainda não começa
+  // (o Dossiê não tem encerramento até o #42).
   async countElegiveisTransferencia(scope: AccessScope | null): Promise<number> {
     const qb = this.documentRepo
       .createQueryBuilder('document')
-      .innerJoin('document.serie', 'serie')
+      .innerJoin('document.temporalidade', 'temporalidade')
       .where('document.fase = :fase', { fase: FASE_APTA_TRANSFERENCIA })
+      .andWhere('temporalidade.evento_inicio = :eventoInicio', {
+        eventoInicio: EVENTO_INICIO.DATA_DOCUMENTO,
+      })
       .andWhere(
-        "document.fase_corrente_desde + (serie.prazo_corrente_meses || ' months')::interval <= NOW()",
+        `document.fase_corrente_desde + make_interval(months => temporalidade.prazo_corrente * (CASE WHEN temporalidade.unidade = :anos THEN 12 ELSE 1 END)) <= NOW()`,
+        { anos: UNIDADE_PRAZO.ANOS },
       );
     this.applyAccessScope(qb, 'document', scope);
     return qb.getCount();

@@ -42,7 +42,7 @@ export class CreateDocumentDto {
   @IsOptional()
   @Transform(emptyToUndefined)
   @IsUUID()
-  readonly serieId?: string;
+  readonly classeId?: string;
 
   @IsOptional()
   @IsUUID()

@@ -6,6 +6,7 @@ export interface CreateDossieData {
   readonly isActive?: boolean;
   readonly departamentoId: string;
   readonly arquivoId?: string | null;
+  readonly classeId?: string | null;
   readonly nivelAcesso?: NivelAcesso;
 }
 
@@ -21,6 +22,7 @@ export interface DossieQueryFilter {
   readonly arquivoId?: string;
   // Quando true, restringe a listagem a dossiês sem arquivo (arquivoId IS NULL).
   readonly semArquivo?: boolean;
+  readonly classeId?: string;
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
@@ -41,6 +43,10 @@ export interface IDossieRepository {
   create(data: CreateDossieData): Promise<Dossie>;
   update(id: string, data: UpdateDossieData): Promise<Dossie>;
   delete(id: string): Promise<void>;
+  // Troca a Classe do Dossiê e fixa nos seus documentos a versão de Temporalidade
+  // informada (a vigente da nova Classe), numa única transação. A versão do próprio
+  // Dossiê volta a nula: ela só é fixada no encerramento.
+  reclassificar(id: string, classeId: string, temporalidadeId: string | null): Promise<void>;
   // Conta documentos por dossiê, respeitando o escopo de acesso (null = sem restrição).
   // Chaves ausentes do Map significam contagem 0.
   countDocumentsByDossie(

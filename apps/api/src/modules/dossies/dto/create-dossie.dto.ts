@@ -23,6 +23,10 @@ export class CreateDossieDto {
   @IsUUID()
   readonly arquivoId?: string | null;
 
+  // Classe folha do Plano de Classificação, disponível ao departamento do Dossiê.
+  @IsOptional()
+  @IsUUID()
+  readonly classeId?: string;
   @IsOptional()
   @IsIn(Object.values(NIVEL_ACESSO))
   readonly nivelAcesso?: NivelAcesso;

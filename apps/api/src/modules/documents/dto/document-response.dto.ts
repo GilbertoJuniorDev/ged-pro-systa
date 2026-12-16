@@ -1,5 +1,11 @@
 import type { NivelAcesso, DocumentFase } from '@ged/database';
 
+export interface ClasseResumo {
+  readonly id: string;
+  readonly codigo: string;
+  readonly nome: string;
+}
+
 // Input shape for the DTO. Postgres `date` columns (validade, faseCorrenteDesde,
 // faseIntermediarioDesde) arrive from TypeORM as 'YYYY-MM-DD' strings, but are Date objects
 // when just set in memory; the derived vencimento* fields come in as Date from calcularCicloDeVida.
@@ -12,7 +18,10 @@ interface DocumentResponseInput {
   validade: Date | string | null;
   nivelAcesso: NivelAcesso;
   departamentoId: string | null;
-  serieId: string | null;
+  classeId: string | null;
+  classe: ClasseResumo | null;
+  temporalidadeId: string | null;
+  temporalidadeVersao: number | null;
   dossieId: string | null;
   fase: DocumentFase;
   faseCorrenteDesde: Date | string;
@@ -39,7 +48,12 @@ export class DocumentResponseDto {
   readonly validade!: string | null;
   readonly nivelAcesso!: NivelAcesso;
   readonly departamentoId!: string | null;
-  readonly serieId!: string | null;
+  // Classe própria (só documento avulso; em Dossiê vale a Classe do Dossiê).
+  readonly classeId!: string | null;
+  readonly classe!: ClasseResumo | null;
+  // Versão da Temporalidade fixada no Documento — base dos vencimentos.
+  readonly temporalidadeId!: string | null;
+  readonly temporalidadeVersao!: number | null;
   readonly dossieId!: string | null;
   readonly fase!: DocumentFase;
   readonly faseCorrenteDesde!: string;
@@ -65,7 +79,10 @@ export class DocumentResponseDto {
     this.validade = toIsoDate(input.validade);
     this.nivelAcesso = input.nivelAcesso;
     this.departamentoId = input.departamentoId;
-    this.serieId = input.serieId;
+    this.classeId = input.classeId;
+    this.classe = input.classe;
+    this.temporalidadeId = input.temporalidadeId;
+    this.temporalidadeVersao = input.temporalidadeVersao;
     this.dossieId = input.dossieId;
     this.fase = input.fase;
     this.faseCorrenteDesde = toIsoDateRequired(input.faseCorrenteDesde);

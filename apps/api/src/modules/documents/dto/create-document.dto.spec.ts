@@ -14,7 +14,7 @@ describe('CreateDocumentDto', () => {
     nome: 'Contrato',
     nivelAcesso: NIVEL_ACESSO.RESTRITO,
     departamentoId: '11111111-1111-1111-1111-111111111111',
-    serieId: '22222222-2222-2222-2222-222222222222',
+    classeId: '22222222-2222-2222-2222-222222222222',
   };
 
   it('coerces multipart string booleans "true"/"false" to real booleans without validation errors', async () => {
@@ -70,23 +70,23 @@ describe('CreateDocumentDto', () => {
     const instance = plainToInstance(CreateDocumentDto, {
       nome: '',
       departamentoId: '',
-      serieId: '',
+      classeId: '',
     });
 
     expect(instance.nome).toBeUndefined();
     expect(instance.departamentoId).toBeUndefined();
-    expect(instance.serieId).toBeUndefined();
+    expect(instance.classeId).toBeUndefined();
 
     const errors = await validate(instance);
     expect(errors).toEqual([]);
   });
 
-  it('still rejects a malformed serieId', async () => {
-    const instance = plainToInstance(CreateDocumentDto, { serieId: 'nope' });
+  it('still rejects a malformed classeId', async () => {
+    const instance = plainToInstance(CreateDocumentDto, { classeId: 'nope' });
 
     const errors = await validate(instance);
-    const serieErrors = errors.filter((e) => e.property === 'serieId');
-    expect(serieErrors).toHaveLength(1);
-    expect(serieErrors[0]?.constraints).toHaveProperty('isUuid');
+    const classeErrors = errors.filter((e) => e.property === 'classeId');
+    expect(classeErrors).toHaveLength(1);
+    expect(classeErrors[0]?.constraints).toHaveProperty('isUuid');
   });
 });

@@ -6,6 +6,7 @@ import { ARQUIVO_STATUS, Arquivo, Department, NIVEL_ACESSO, ROLE } from '@ged/da
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { resolveAccessScope } from '../documents/access-scope';
+import { ClassesService } from '../classes/classes.service';
 import {
   DOSSIE_NO_ARQUIVO,
   assertNaoMenosRestritoQueOPai,
@@ -23,7 +24,9 @@ import type {
 
 export const DOSSIE_REPOSITORY = 'DOSSIE_REPOSITORY';
 
+// Classe é tratada à parte do update simples: trocar a Classe reclassifica os documentos.
 export interface UpdateDossieInput extends UpdateDossieData {
+  readonly classeId?: string;
   readonly nivelAcesso?: NivelAcesso;
 }
 
@@ -46,6 +49,7 @@ export class DossiesService {
     @InjectRepository(Arquivo)
     private readonly arquivoRepository: Repository<Arquivo>,
     private readonly userDepartmentsService: UserDepartmentsService,
+    private readonly classesService: ClassesService,
     private readonly nivelAcessoCascata: NivelAcessoCascataService,
   ) {}
 
@@ -148,13 +152,17 @@ export class DossiesService {
       nivelAcesso = data.nivelAcesso ?? maisRestrito(NIVEL_ACESSO.RESTRITO, arquivo.nivelAcesso);
       assertNaoMenosRestritoQueOPai(nivelAcesso, arquivo.nivelAcesso, DOSSIE_NO_ARQUIVO);
     }
+    if (data.classeId) {
+      // A versão da Temporalidade só é fixada no Dossiê no encerramento.
+      await this.classesService.resolverClassificacao(data.classeId, data.departamentoId);
+    }
 
     return this.dossieRepository.create({ ...data, nivelAcesso });
   }
 
   async update(id: string, data: UpdateDossieInput, user: JwtPayload): Promise<DossieAtualizado> {
     const current = await this.findOne(id);
-    const { nivelAcesso, ...dados } = data;
+    const { nivelAcesso, classeId, ...dados } = data;
     const nivelAlvo = nivelAcesso ?? current.nivelAcesso;
     if (nivelAlvo !== current.nivelAcesso) {
       // Antes de qualquer escrita: sem permissão, nada do pedido é aplicado.
@@ -170,9 +178,23 @@ export class DossiesService {
       assertNaoMenosRestritoQueOPai(nivelAlvo, arquivo.nivelAcesso, DOSSIE_NO_ARQUIVO);
     }
 
+    const reclassificar = classeId !== undefined && classeId !== current.classeId;
+    const classificacao = reclassificar
+      ? await this.classesService.resolverClassificacao(classeId, current.departamentoId)
+      : null;
+
     let dossie = current;
+    if (classificacao) {
+      await this.dossieRepository.reclassificar(
+        id,
+        classificacao.classeId,
+        classificacao.temporalidadeId,
+      );
+    }
     if (Object.values(dados).some((value) => value !== undefined)) {
       dossie = await this.dossieRepository.update(id, dados);
+    } else if (classificacao) {
+      dossie = await this.findOne(id);
     }
 
     if (nivelAlvo === current.nivelAcesso) {
