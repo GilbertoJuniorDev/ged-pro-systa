@@ -5,6 +5,8 @@ import { FolderOpen } from 'lucide-react';
 import type { DossieDto } from '@/types';
 import { useDocuments } from '@/hooks/use-documents';
 import { useDossies, useDeleteDossie } from '@/hooks/use-dossies';
+import { useClasses } from '@/hooks/use-classes';
+import { rotuloClassePorId } from '@/lib/classes';
 import { useDepartmentFilter } from '@/hooks/use-department-filter';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { Combobox } from '@/components/ui/combobox';
@@ -140,6 +142,7 @@ function AvulsosDossies({
     page: params.page,
     limit: PAGE_LIMIT,
   });
+  const { data: classes } = useClasses();
   const deleteDossie = useDeleteDossie();
   const [editTarget, setEditTarget] = useState<DossieDto | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DossieDto | null>(null);
@@ -157,16 +160,17 @@ function AvulsosDossies({
         <DataTableHead>
           <DataTableTh>Nome</DataTableTh>
           <DataTableTh>Departamento</DataTableTh>
+          <DataTableTh>Classe</DataTableTh>
           <DataTableTh>Status</DataTableTh>
           <DataTableTh align="right">Documentos</DataTableTh>
           <DataTableTh align="right">Ações</DataTableTh>
         </DataTableHead>
         <DataTableBody>
           {isLoading ? (
-            <TableSkeletonRows columns={5} />
+            <TableSkeletonRows columns={6} />
           ) : total === 0 ? (
             <tr>
-              <td colSpan={5}>
+              <td colSpan={6}>
                 <EmptyState
                   icon={<FolderOpen className="h-8 w-8" strokeWidth={1.5} />}
                   title={search ? 'Nenhum dossiê avulso encontrado.' : 'Nenhum dossiê avulso.'}
@@ -179,6 +183,7 @@ function AvulsosDossies({
               <DataTableRow key={d.id} onClick={() => drillDossie(undefined, d.id)}>
                 <DataTableTd className="font-medium text-foreground">{d.nome}</DataTableTd>
                 <DataTableTd className="text-muted-foreground">{nomeById(d.departamentoId)}</DataTableTd>
+                <DataTableTd className="text-muted-foreground">{rotuloClassePorId(classes, d.classeId)}</DataTableTd>
                 <DataTableTd>
                   <span
                     className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${

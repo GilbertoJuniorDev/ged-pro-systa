@@ -13,6 +13,8 @@ import {
 import { TableSkeletonRows } from '@/components/ui/table-skeleton-rows';
 import { Pagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/empty-state';
+import { useClasses } from '@/hooks/use-classes';
+import { rotuloClassePorId } from '@/lib/classes';
 
 const ACTION_BTN =
   'cursor-pointer rounded-lg border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50';
@@ -48,7 +50,8 @@ export function DossiesDataTable({
   onEdit,
   onDelete,
 }: DossiesDataTableProps) {
-  const columns = canManage ? 5 : 4;
+  const { data: classes } = useClasses();
+  const columns = canManage ? 6 : 5;
 
   return (
     <>
@@ -56,6 +59,7 @@ export function DossiesDataTable({
         <DataTableHead>
           <DataTableTh>Nome</DataTableTh>
           <DataTableTh>Descrição</DataTableTh>
+          <DataTableTh>Classe</DataTableTh>
           <DataTableTh>Status</DataTableTh>
           <DataTableTh align="right">Documentos</DataTableTh>
           {canManage && <DataTableTh align="right">Ações</DataTableTh>}
@@ -86,6 +90,7 @@ export function DossiesDataTable({
               <DataTableRow key={d.id} onClick={() => onRowClick(d)}>
                 <DataTableTd className="font-medium text-foreground">{d.nome}</DataTableTd>
                 <DataTableTd className="text-muted-foreground">{d.descricao ?? '—'}</DataTableTd>
+                <DataTableTd className="text-muted-foreground">{rotuloClassePorId(classes, d.classeId)}</DataTableTd>
                 <DataTableTd>
                   <span
                     className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${

@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { DocumentDto } from '@/types';
 import { useDocuments, useTransferDocument } from '@/hooks/use-documents';
 import { useDepartments } from '@/hooks/use-departments';
-import { useDocumentSeries } from '@/hooks/use-document-series';
+import { rotuloClasseDoDocumento } from '@/lib/classes';
+import { ClasseFilter } from './classe-filter';
 import { useAuth } from '@/hooks/use-auth';
 import { isFullAccessRole } from '@/hooks/use-permissions';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
@@ -17,13 +18,13 @@ const TABLE_COLUMN_COUNT = 7;
 
 interface TransferConfirmProps {
   document: DocumentDto;
-  serieLabel: string;
+  classeLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
   isPending: boolean;
 }
 
-function TransferConfirm({ document, serieLabel, onConfirm, onCancel, isPending }: TransferConfirmProps) {
+function TransferConfirm({ document, classeLabel, onConfirm, onCancel, isPending }: TransferConfirmProps) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
@@ -39,8 +40,8 @@ function TransferConfirm({ document, serieLabel, onConfirm, onCancel, isPending 
         </p>
         <dl className="mb-6 space-y-1.5 text-sm rounded-lg bg-foreground/10 px-3 py-2.5">
           <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Série</dt>
-            <dd className="text-foreground text-right">{serieLabel}</dd>
+            <dt className="text-muted-foreground">Classe</dt>
+            <dd className="text-foreground text-right">{classeLabel}</dd>
           </div>
           <div className="flex justify-between gap-4">
             <dt className="text-muted-foreground">Vencimento</dt>
@@ -106,7 +107,7 @@ function StatTile({ label, value, accent }: StatTileProps) {
 
 export function TransferenciaList() {
   const [departamentoId, setDepartamentoId] = useState('');
-  const [serieId, setSerieId] = useState('');
+  const [classeId, setClasseId] = useState('');
   const [onlyEligible, setOnlyEligible] = useState(false);
   const [page, setPage] = useState(1);
   const [transferTarget, setTransferTarget] = useState<DocumentDto | null>(null);
@@ -114,11 +115,10 @@ export function TransferenciaList() {
   const { user } = useAuth();
   const isAdmin = isFullAccessRole(user?.role);
   const { data: departamentos } = useDepartments(isAdmin);
-  const { data: series } = useDocumentSeries(departamentoId || undefined);
   const { data, isLoading, isError } = useDocuments({
     fase: 'CORRENTE',
     departamentoId: departamentoId || undefined,
-    serieId: serieId || undefined,
+    classeId: classeId || undefined,
     page,
     limit: PAGE_LIMIT,
   });
@@ -143,20 +143,6 @@ export function TransferenciaList() {
     [isAdmin, departamentos, user?.departamentos, user?.selectedDepartmentId],
   );
 
-  const serieOptions: ComboboxOption[] = useMemo(
-    () => [
-      { value: '', label: 'Todas as séries' },
-      ...(series?.map((s) => ({ value: s.id, label: `${s.codigo} — ${s.nome}` })) ?? []),
-    ],
-    [series],
-  );
-
-  function resolveSerieLabel(id: string | null): string {
-    if (!id) return '—';
-    const serie = series?.find((s) => s.id === id);
-    return serie ? `${serie.codigo} — ${serie.nome}` : '—';
-  }
-
   function resolveDepartamentoNome(id: string | null): string {
     if (!id) return '—';
     return (departamentos ?? user?.departamentos)?.find((d) => d.id === id)?.nome ?? '—';
@@ -166,8 +152,8 @@ export function TransferenciaList() {
     return <p className="text-danger text-sm py-4">Erro ao carregar documentos.</p>;
   }
 
-  // Documento não classificado (sem série) não tem temporalidade a calcular — fora da lista.
-  const documentos = (data?.data ?? []).filter((d) => d.serieId !== null);
+  // Documento sem Temporalidade (não classificado) não tem prazo a calcular — fora da lista.
+  const documentos = (data?.data ?? []).filter((d) => d.temporalidadeId !== null);
   const filteredDocumentos = onlyEligible
     ? documentos.filter((d) => d.elegivelTransferencia)
     : documentos;
@@ -180,7 +166,7 @@ export function TransferenciaList() {
   const totalPages = total > 0 ? Math.ceil(total / limit) : 1;
   const currentPage = data?.page ?? page;
 
-  const filtersActive = Boolean(departamentoId) || Boolean(serieId) || onlyEligible;
+  const filtersActive = Boolean(departamentoId) || Boolean(classeId) || onlyEligible;
 
   return (
     <>
@@ -198,7 +184,6 @@ export function TransferenciaList() {
             value={departamentoId}
             onValueChange={(value) => {
               setDepartamentoId(value);
-              setSerieId('');
               setPage(1);
             }}
             options={departamentoOptions}
@@ -207,15 +192,13 @@ export function TransferenciaList() {
           />
         </div>
         <div className="w-64">
-          <label className="block text-sm text-muted-foreground mb-1">Série</label>
-          <Combobox
-            value={serieId}
-            onValueChange={(value) => {
-              setSerieId(value);
+          <label className="block text-sm text-muted-foreground mb-1">Classe</label>
+          <ClasseFilter
+            value={classeId}
+            onChange={(value) => {
+              setClasseId(value);
               setPage(1);
             }}
-            options={serieOptions}
-            placeholder="Todas as séries"
           />
         </div>
         <label className="flex items-center gap-2 pb-2.5 cursor-pointer select-none">
@@ -234,7 +217,7 @@ export function TransferenciaList() {
           <thead>
             <tr className="border-b border-border bg-surface">
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Nome</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Série</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Classe</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Departamento</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Em Corrente Desde</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Vencimento</th>
@@ -269,7 +252,7 @@ export function TransferenciaList() {
               filteredDocumentos.map((doc) => (
                 <tr key={doc.id} className="hover:bg-foreground/5 transition-colors">
                   <td className="px-4 py-3 text-foreground font-medium">{doc.nome}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{resolveSerieLabel(doc.serieId)}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{rotuloClasseDoDocumento(doc)}</td>
                   <td className="px-4 py-3 text-muted-foreground">{resolveDepartamentoNome(doc.departamentoId)}</td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {new Date(doc.faseCorrenteDesde).toLocaleDateString('pt-BR')}
@@ -330,7 +313,7 @@ export function TransferenciaList() {
       {transferTarget && (
         <TransferConfirm
           document={transferTarget}
-          serieLabel={resolveSerieLabel(transferTarget.serieId)}
+          classeLabel={rotuloClasseDoDocumento(transferTarget)}
           isPending={transferDocument.isPending}
           onConfirm={() => {
             transferDocument.mutate(transferTarget.id, {

@@ -17,7 +17,7 @@ export function UploadPageClient() {
         </div>
         <h1 className="text-2xl font-bold text-foreground">Protocolar Documento</h1>
         <p className="text-muted-foreground">
-          Protocole um novo documento e classifique-o por departamento, série e dossiê.
+          Protocole um novo documento e classifique-o por departamento, Classe e Dossiê.
         </p>
       </div>
 

@@ -46,6 +46,8 @@ function makeDossie(overrides: Partial<DossieDto> = {}): DossieDto {
     arquivoId: null,
     interessadoNome: null,
     interessadoDocumento: null,
+    classeId: null,
+    temporalidadeId: null,
     documentsCount: 0,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',

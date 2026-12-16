@@ -15,6 +15,7 @@ export interface ExplorerParams {
   readonly status: string;
   readonly fase: string;
   readonly conf: string;
+  readonly classe: string;
   readonly avulsos: AvulsosView;
 }
 
@@ -63,6 +64,7 @@ export function useExplorerParams(): {
     status: searchParams.get('status') ?? '',
     fase: searchParams.get('fase') ?? '',
     conf: searchParams.get('conf') ?? '',
+    classe: searchParams.get('classe') ?? '',
     avulsos,
   };
 
@@ -97,6 +99,7 @@ export function useExplorerParams(): {
         status: undefined,
         fase: undefined,
         conf: undefined,
+        classe: undefined,
         avulsos: undefined,
       },
       { mode: 'push' },

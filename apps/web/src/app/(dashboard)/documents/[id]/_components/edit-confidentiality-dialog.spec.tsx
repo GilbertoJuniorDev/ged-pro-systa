@@ -37,7 +37,7 @@ const mockMutate = jest.fn();
 const DOC_ID = '99999999-9999-4999-8999-999999999999';
 const DEPARTAMENTO_ID = '11111111-1111-4111-8111-111111111111';
 const DEPARTAMENTO_EXTRA_ID = '22222222-2222-4222-8222-222222222222';
-const SERIE_ID = '55555555-5555-4555-8555-555555555555';
+const CLASSE_ID = '55555555-5555-4555-8555-555555555555';
 
 function baseDocument(overrides?: Partial<DocumentDto>): DocumentDto {
   return {
@@ -47,7 +47,10 @@ function baseDocument(overrides?: Partial<DocumentDto>): DocumentDto {
     validade: null,
     nivelAcesso: 'RESTRITO',
     departamentoId: DEPARTAMENTO_ID,
-    serieId: SERIE_ID,
+    classeId: CLASSE_ID,
+    classe: { id: CLASSE_ID, codigo: '01.1', nome: 'Contratos' },
+    temporalidadeId: null,
+    temporalidadeVersao: null,
     dossieId: null,
     numeroProtocolo: '2026/000001',
     hashSha256: null,

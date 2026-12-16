@@ -16,8 +16,8 @@ export const PERMISSION_LABELS: Record<string, { label: string; description: str
     description: 'Criar, editar, encerrar e remover arquivos.',
   },
   DOCUMENT_SERIES_MANAGE: {
-    label: 'Gerenciar séries documentais',
-    description: 'Criar, editar e remover séries documentais.',
+    label: 'Gerenciar Plano de Classificação',
+    description: 'Criar, editar e remover Classes e publicar Temporalidades.',
   },
 };
 

@@ -10,7 +10,8 @@ import { formatBytes } from '@/lib/utils';
 import { NIVEL_ACESSO } from '@/types';
 import { useUploadDocument } from '@/hooks/use-documents';
 import { useDepartments } from '@/hooks/use-departments';
-import { useDocumentSeries } from '@/hooks/use-document-series';
+import { useClasses } from '@/hooks/use-classes';
+import { classesSelecionaveis, rotuloClasse } from '@/lib/classes';
 import { useDossieOptions } from '@/hooks/use-dossies';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions, isFullAccessRole } from '@/hooks/use-permissions';
@@ -46,17 +47,17 @@ const schema = z
     descricao: z.string().max(1000, 'Máximo 1000 caracteres').optional().or(z.literal('')),
     validade: z.string().optional().or(z.literal('')),
     departamentoId: z.string().optional().or(z.literal('')),
-    serieId: z.string().optional().or(z.literal('')),
+    classeId: z.string().optional().or(z.literal('')),
     dossieId: z.string().optional().or(z.literal('')),
     confidentiality: confidentialitySchema,
     protocolo: protocoloSchema,
   })
   .superRefine((val, ctx) => {
-    if (val.serieId && !val.departamentoId) {
+    if (val.classeId && !val.departamentoId) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['departamentoId'],
-        message: 'Selecione o departamento da série',
+        message: 'Selecione o departamento da Classe',
       });
     }
   });
@@ -107,11 +108,13 @@ export function UploadDocumentForm() {
   const watchedDepartamentoId = watch('departamentoId');
   const watchedDepartamentoIdOrUndefined =
     watchedDepartamentoId === '' ? undefined : watchedDepartamentoId;
-  const { data: series } = useDocumentSeries(watchedDepartamentoIdOrUndefined);
+  const { data: classes } = useClasses();
   const { data: dossies } = useDossieOptions(watchedDepartamentoIdOrUndefined);
+  // Documento em Dossiê não tem Classe própria: usa a do Dossiê.
+  const emDossie = !!watch('dossieId');
 
   useEffect(() => {
-    setValue('serieId', '');
+    setValue('classeId', '');
     setValue('dossieId', '');
   }, [watchedDepartamentoId, setValue]);
 
@@ -123,7 +126,9 @@ export function UploadDocumentForm() {
           .filter((d) => d.id === user?.selectedDepartmentId)
           .map((d) => ({ value: d.id, label: d.nome }))),
   ];
-  const serieOptions = (series ?? []).map((s) => ({ value: s.id, label: `${s.codigo} — ${s.nome}` }));
+  const classeOptions = classesSelecionaveis(classes ?? [], watchedDepartamentoIdOrUndefined).map(
+    (c) => ({ value: c.id, label: rotuloClasse(c) }),
+  );
   const dossieOptions = [
     { value: '', label: 'Nenhum (avulso)' },
     ...(dossies ?? []).map((d) => ({ value: d.id, label: d.nome })),
@@ -167,7 +172,7 @@ export function UploadDocumentForm() {
         validade: data.validade === '' ? undefined : data.validade,
         nivelAcesso: data.confidentiality.nivelAcesso,
         departamentoId: data.departamentoId === '' ? undefined : data.departamentoId,
-        serieId: data.serieId === '' ? undefined : data.serieId,
+        classeId: data.classeId === '' || data.dossieId ? undefined : data.classeId,
         dossieId: data.dossieId === '' ? undefined : data.dossieId,
         destaque: data.confidentiality.destaque,
         exigeCadastro: data.confidentiality.exigeCadastro,
@@ -325,26 +330,28 @@ export function UploadDocumentForm() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-sm text-muted-foreground mb-1">Série</label>
+          <label className="block text-sm text-muted-foreground mb-1">Classe</label>
           <Controller
-            name="serieId"
+            name="classeId"
             control={control}
             render={({ field }) => (
               <Combobox
-                value={field.value}
+                value={emDossie ? '' : field.value}
                 onValueChange={field.onChange}
-                options={serieOptions}
-                placeholder={watchedDepartamentoId ? 'Selecione a série' : 'Selecione um departamento primeiro'}
-                disabled={!watchedDepartamentoId}
-                error={!!errors.serieId}
+                options={classeOptions}
+                placeholder={watchedDepartamentoId ? 'Selecione a Classe' : 'Selecione um departamento primeiro'}
+                disabled={!watchedDepartamentoId || emDossie}
+                error={!!errors.classeId}
               />
             )}
           />
-          {errors.serieId ? (
-            <p className="text-danger text-xs mt-1">{errors.serieId.message}</p>
+          {errors.classeId ? (
+            <p className="text-danger text-xs mt-1">{errors.classeId.message}</p>
           ) : (
             <p className="mt-1 text-xs text-muted-foreground">
-              Opcional — você pode classificar o documento depois.
+              {emDossie
+                ? 'O documento usa a Classe do Dossiê.'
+                : 'Opcional — você pode classificar o documento depois.'}
             </p>
           )}
         </div>

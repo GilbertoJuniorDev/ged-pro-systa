@@ -17,12 +17,14 @@ import {
   interessadoSchema,
   somenteDigitos,
 } from './interessado-fields';
+import { ClasseField } from './classe-field';
 
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
   descricao: z.string().max(500).optional().or(z.literal('')),
   isActive: z.boolean().optional(),
   arquivoId: z.string().uuid().optional().or(z.literal('')),
+  classeId: z.string().uuid().optional().or(z.literal('')),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
   interessado: interessadoSchema,
 });
@@ -54,6 +56,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
       descricao: dossie.descricao ?? '',
       isActive: dossie.isActive,
       arquivoId: dossie.arquivoId ?? '',
+      classeId: dossie.classeId ?? '',
       nivelAcesso: dossie.nivelAcesso,
       interessado: interessadoDoDto(dossie),
     });
@@ -79,6 +82,8 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
           descricao: data.descricao ?? null,
           isActive: data.isActive,
           arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
+          // Só reenvia a Classe quando muda: reclassificar refixa a Temporalidade.
+          classeId: data.classeId && data.classeId !== dossie.classeId ? data.classeId : undefined,
           nivelAcesso: data.nivelAcesso,
           // Vazio limpa o Interessado.
           interessadoNome: data.interessado.interessadoNome.trim() || null,
@@ -141,6 +146,18 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
               )}
             />
           </div>
+          <Controller
+            name="classeId"
+            control={control}
+            render={({ field }) => (
+              <ClasseField
+                id="edit-classeId"
+                departamentoId={dossie.departamentoId}
+                value={field.value}
+                onChange={field.onChange}
+              />
+            )}
+          />
           <Controller
             name="nivelAcesso"
             control={control}

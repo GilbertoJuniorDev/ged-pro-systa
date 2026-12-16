@@ -407,6 +407,13 @@ export interface ClasseDto {
   readonly updatedAt: string;
 }
 
+// Classe embutida nas respostas (código + nome para listas e filtros).
+export interface ClasseResumo {
+  readonly id: string;
+  readonly codigo: string;
+  readonly nome: string;
+}
+
 export interface UpsertClasseInput {
   readonly codigo: string;
   readonly nome: string;
@@ -457,6 +464,9 @@ export interface DossieDto {
   readonly interessadoNome: string | null;
   // CPF/CNPJ só com dígitos.
   readonly interessadoDocumento: string | null;
+  readonly classeId: string | null;
+  // Versão da Temporalidade fixada no encerramento; nula enquanto aberto.
+  readonly temporalidadeId: string | null;
   readonly documentsCount: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -471,11 +481,14 @@ export interface UpsertDossieInput {
   readonly nivelAcesso?: NivelAcesso;
   readonly interessadoNome?: string | null;
   readonly interessadoDocumento?: string | null;
+  // Classe folha do Plano de Classificação, disponível ao departamento do Dossiê.
+  readonly classeId?: string;
 }
 
 export interface DossieQuery {
   readonly departamentoId?: string;
   readonly arquivoId?: string;
+  readonly classeId?: string;
   readonly semArquivo?: boolean;
   readonly search?: string;
   readonly page?: number;
@@ -580,7 +593,12 @@ export interface DocumentDto {
   readonly validade: string | null;
   readonly nivelAcesso: NivelAcesso;
   readonly departamentoId: string | null;
-  readonly serieId: string | null;
+  // Classe própria (só documento avulso; em Dossiê vale a Classe do Dossiê).
+  readonly classeId: string | null;
+  readonly classe: ClasseResumo | null;
+  // Versão da Temporalidade fixada no Documento — base dos vencimentos.
+  readonly temporalidadeId: string | null;
+  readonly temporalidadeVersao: number | null;
   readonly dossieId: string | null;
   // Protocolo (AAAA/NNNNNN) e SHA-256 do Conteúdo; hash nulo só em documento antigo sem backfill.
   readonly numeroProtocolo: string;
@@ -614,7 +632,7 @@ export interface UploadDocumentInput {
   readonly validade?: string | null;
   readonly nivelAcesso?: NivelAcesso;
   readonly departamentoId?: string;
-  readonly serieId?: string;
+  readonly classeId?: string;
   readonly dossieId?: string | null;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
@@ -631,7 +649,9 @@ export interface UpdateDocumentInput {
   readonly descricao?: string | null;
   readonly validade?: string | null;
   readonly nivelAcesso?: NivelAcesso;
-  readonly serieId?: string;
+  // Só para documento ainda sem departamento (não classificado).
+  readonly departamentoId?: string;
+  readonly classeId?: string;
   readonly dossieId?: string | null;
   readonly isActive?: boolean;
   readonly destaque?: boolean;
@@ -644,7 +664,7 @@ export interface DocumentQuery {
   readonly departamentoId?: string;
   readonly dossieId?: string;
   readonly semDossie?: boolean;
-  readonly serieId?: string;
+  readonly classeId?: string;
   readonly fase?: DocumentFase;
   readonly nivelAcesso?: NivelAcesso;
   readonly search?: string;

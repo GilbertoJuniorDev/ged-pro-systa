@@ -17,7 +17,7 @@ export interface DocumentFilters {
   departamentoId?: string;
   dossieId?: string;
   semDossie?: boolean;
-  serieId?: string;
+  classeId?: string;
   fase?: DocumentFase;
   nivelAcesso?: NivelAcesso;
   search?: string;
@@ -39,7 +39,7 @@ export interface UploadDocumentPayload {
   validade?: string | null;
   nivelAcesso?: NivelAcesso;
   departamentoId?: string;
-  serieId?: string;
+  classeId?: string;
   dossieId?: string | null;
   destaque?: boolean;
   exigeCadastro?: boolean;
@@ -57,7 +57,7 @@ function buildQueryString(filters: DocumentFilters): string {
   if (filters.departamentoId) params.set('departamentoId', filters.departamentoId);
   if (filters.dossieId) params.set('dossieId', filters.dossieId);
   if (filters.semDossie) params.set('semDossie', 'true');
-  if (filters.serieId) params.set('serieId', filters.serieId);
+  if (filters.classeId) params.set('classeId', filters.classeId);
   if (filters.fase) params.set('fase', filters.fase);
   if (filters.nivelAcesso) params.set('nivelAcesso', filters.nivelAcesso);
   if (filters.search) params.set('search', filters.search);
@@ -106,7 +106,7 @@ export function useUploadDocument() {
       if (payload.validade) formData.append('validade', payload.validade);
       if (payload.nivelAcesso) formData.append('nivelAcesso', payload.nivelAcesso);
       if (payload.departamentoId) formData.append('departamentoId', payload.departamentoId);
-      if (payload.serieId) formData.append('serieId', payload.serieId);
+      if (payload.classeId) formData.append('classeId', payload.classeId);
       if (payload.dossieId) formData.append('dossieId', payload.dossieId);
       if (payload.destaque !== undefined) formData.append('destaque', String(payload.destaque));
       if (payload.exigeCadastro !== undefined) formData.append('exigeCadastro', String(payload.exigeCadastro));

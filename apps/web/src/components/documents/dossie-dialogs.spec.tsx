@@ -1,0 +1,172 @@
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import type { ClasseDto, DossieDto } from '@/types';
+import { CreateDossieDialog } from './create-dossie-dialog';
+import { EditDossieDialog } from './edit-dossie-dialog';
+import { useCreateDossie, useUpdateDossie } from '../../hooks/use-dossies';
+import { useClasses } from '../../hooks/use-classes';
+
+jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
+jest.mock('../../hooks/use-dossies', () => ({
+  useCreateDossie: jest.fn(),
+  useUpdateDossie: jest.fn(),
+}));
+jest.mock('../../hooks/use-classes', () => ({ useClasses: jest.fn() }));
+jest.mock('../../hooks/use-arquivos', () => ({
+  useArquivos: jest.fn().mockReturnValue({ data: { data: [] } }),
+}));
+jest.mock('../../hooks/use-departments', () => ({
+  useDepartments: jest.fn().mockReturnValue({ data: [{ id: '11111111-1111-4111-8111-111111111111', nome: 'Financeiro' }] }),
+}));
+
+const DEPT_FIN = '11111111-1111-4111-8111-111111111111';
+const CONTRATOS = '22222222-2222-4222-8222-222222222222';
+const ATAS = '33333333-3333-4333-8333-333333333333';
+
+const { useSession } = jest.requireMock('next-auth/react') as { useSession: jest.Mock };
+
+function classe(id: string, codigo: string, nome: string, extra: Partial<ClasseDto> = {}): ClasseDto {
+  return {
+    id,
+    codigo,
+    nome,
+    descricao: null,
+    isActive: true,
+    classeMaeId: null,
+    departamentoIds: [],
+    folha: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...extra,
+  };
+}
+
+const PLANO = [
+  classe('mae', '01', 'Administração', { folha: false }),
+  classe(CONTRATOS, '01.1', 'Contratos', { departamentoIds: [DEPT_FIN] }),
+  classe('admissoes', '01.2', 'Admissões', { departamentoIds: ['dept-rh'] }),
+  classe(ATAS, '01.3', 'Atas'),
+];
+
+const mutate = jest.fn();
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  (useCreateDossie as jest.Mock).mockReturnValue({ mutate, isPending: false });
+  (useUpdateDossie as jest.Mock).mockReturnValue({ mutate, isPending: false });
+  (useClasses as jest.Mock).mockReturnValue({ data: PLANO });
+  useSession.mockReturnValue({
+    data: {
+      user: {
+        role: 'VIEWER',
+        accessToken: 't',
+        selectedDepartmentId: DEPT_FIN,
+        departamentos: [{ id: DEPT_FIN, nome: 'Financeiro' }],
+      },
+    },
+    status: 'authenticated',
+  });
+});
+
+describe('CreateDossieDialog', () => {
+  it('cria o Dossiê na Classe folha escolhida, oferecendo só as permitidas ao departamento', async () => {
+    render(<CreateDossieDialog onClose={jest.fn()} />);
+
+    fireEvent.change(screen.getByLabelText(/Nome/), { target: { value: 'Contrato 42' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Classe' }));
+    expect(screen.queryByRole('option', { name: '01 — Administração' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: '01.2 — Admissões' })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '01.3 — Atas' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: '01.1 — Contratos' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criar Dossiê' }));
+
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(mutate.mock.calls[0][0]).toMatchObject({
+      nome: 'Contrato 42',
+      departamentoId: DEPT_FIN,
+      classeId: CONTRATOS,
+    });
+  });
+
+  it('envia o Interessado, com o CPF/CNPJ só com dígitos', async () => {
+    render(<CreateDossieDialog onClose={jest.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Nome/), { target: { value: 'Processo 123' } });
+    fireEvent.change(screen.getByLabelText('Interessado'), { target: { value: 'Maria da Silva' } });
+    fireEvent.change(screen.getByLabelText('CPF/CNPJ do Interessado'), {
+      target: { value: '52998224725' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criar Dossiê' }));
+
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(mutate.mock.calls[0][0]).toMatchObject({
+      interessadoNome: 'Maria da Silva',
+      interessadoDocumento: '52998224725',
+    });
+  });
+
+  it('recusa CPF/CNPJ do Interessado sem o nome', async () => {
+    render(<CreateDossieDialog onClose={jest.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Nome/), { target: { value: 'Processo 123' } });
+    fireEvent.change(screen.getByLabelText('CPF/CNPJ do Interessado'), {
+      target: { value: '52998224725' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criar Dossiê' }));
+
+    expect(await screen.findByText('Informe o nome do Interessado')).toBeInTheDocument();
+    expect(mutate).not.toHaveBeenCalled();
+  });
+});
+
+describe('EditDossieDialog', () => {
+  const dossie: DossieDto = {
+    id: 'dossie-1',
+    nome: 'Contrato 42',
+    descricao: null,
+    isActive: true,
+    departamentoId: DEPT_FIN,
+    arquivoId: null,
+    nivelAcesso: 'RESTRITO',
+    interessadoNome: null,
+    interessadoDocumento: null,
+    classeId: CONTRATOS,
+    temporalidadeId: null,
+    documentsCount: 0,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  it('mostra a Classe atual e envia a nova Classe escolhida', async () => {
+    render(<EditDossieDialog dossie={dossie} onClose={jest.fn()} />);
+
+    const trigger = screen.getByRole('button', { name: 'Classe' });
+    expect(trigger).toHaveTextContent('01.1 — Contratos');
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('option', { name: '01.3 — Atas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(mutate.mock.calls[0][0]).toMatchObject({ id: 'dossie-1', payload: { classeId: ATAS } });
+  });
+
+  it('mostra o Interessado atual e permite removê-lo', async () => {
+    render(
+      <EditDossieDialog
+        dossie={{ ...dossie, interessadoNome: 'Empresa Ltda', interessadoDocumento: '11222333000181' }}
+        onClose={jest.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('CPF/CNPJ do Interessado')).toHaveValue('11.222.333/0001-81');
+
+    fireEvent.change(screen.getByLabelText('Interessado'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('CPF/CNPJ do Interessado'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(mutate.mock.calls[0][0].payload).toMatchObject({
+      interessadoNome: null,
+      interessadoDocumento: null,
+    });
+  });
+});
