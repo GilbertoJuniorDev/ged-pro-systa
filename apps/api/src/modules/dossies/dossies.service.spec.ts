@@ -6,6 +6,7 @@ import type { Dossie, UserDepartment } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
+import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { IDossieRepository } from './interfaces/dossie-repository.interface';
 
@@ -86,6 +87,7 @@ describe('DossiesService', () => {
         { provide: getRepositoryToken(Arquivo), useValue: mockArquivoRepository },
         { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },
         { provide: ClassesService, useValue: mockClassesService },
+        { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
       ],
     }).compile();
 
@@ -133,7 +135,7 @@ describe('DossiesService', () => {
       });
     });
 
-    it("should scope a VIEWER to their departamentos via allowedDepartamentoIds", async () => {
+    it('should scope a VIEWER to their departamentos via allowedDepartamentoIds', async () => {
       const page = { data: [makeDossie()], total: 1, page: 1, limit: 20 };
       mockRepository.findAll.mockResolvedValue(page);
       mockUserDepartmentsService.findByUserId.mockResolvedValue([
@@ -141,7 +143,10 @@ describe('DossiesService', () => {
         makeUserDepartment('dept-2'),
       ]);
 
-      const result = await service.findAll({}, makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }));
+      const result = await service.findAll(
+        {},
+        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+      );
 
       expect(result).toEqual(page);
       expect(mockRepository.findAll).toHaveBeenCalledWith({
@@ -152,7 +157,10 @@ describe('DossiesService', () => {
     it('should return an empty page without querying when a VIEWER has no departamentos', async () => {
       mockUserDepartmentsService.findByUserId.mockResolvedValue([]);
 
-      const result = await service.findAll({}, makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }));
+      const result = await service.findAll(
+        {},
+        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+      );
 
       expect(result).toEqual({ data: [], total: 0, page: 1, limit: 20 });
       expect(mockRepository.findAll).not.toHaveBeenCalled();
@@ -244,7 +252,10 @@ describe('DossiesService', () => {
       mockDepartmentRepository.findOne.mockResolvedValue(makeDepartment());
       mockRepository.create.mockResolvedValue(dossie);
 
-      const result = await service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1' });
+      const result = await service.create(
+        { nome: 'Contratos 2026', departamentoId: 'dept-1' },
+        makeJwtPayload(),
+      );
 
       expect(result).toEqual(dossie);
       expect(mockDepartmentRepository.findOne).toHaveBeenCalledWith({
@@ -253,6 +264,7 @@ describe('DossiesService', () => {
       expect(mockRepository.create).toHaveBeenCalledWith({
         nome: 'Contratos 2026',
         departamentoId: 'dept-1',
+        nivelAcesso: 'RESTRITO',
       });
     });
 
@@ -260,7 +272,10 @@ describe('DossiesService', () => {
       mockDepartmentRepository.findOne.mockResolvedValue(null);
 
       await expect(
-        service.create({ nome: 'Contratos 2026', departamentoId: 'non-existent' }),
+        service.create(
+          { nome: 'Contratos 2026', departamentoId: 'non-existent' },
+          makeJwtPayload(),
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.create).not.toHaveBeenCalled();
     });
@@ -275,11 +290,14 @@ describe('DossiesService', () => {
       });
       mockRepository.create.mockResolvedValue(dossie);
 
-      const result = await service.create({
-        nome: 'Contratos 2026',
-        departamentoId: 'dept-1',
-        arquivoId: 'arquivo-1',
-      });
+      const result = await service.create(
+        {
+          nome: 'Contratos 2026',
+          departamentoId: 'dept-1',
+          arquivoId: 'arquivo-1',
+        },
+        makeJwtPayload(),
+      );
 
       expect(result).toEqual(dossie);
     });
@@ -289,7 +307,10 @@ describe('DossiesService', () => {
       mockArquivoRepository.findOne.mockResolvedValue(null);
 
       await expect(
-        service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'non-existent' }),
+        service.create(
+          { nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'non-existent' },
+          makeJwtPayload(),
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.create).not.toHaveBeenCalled();
     });
@@ -303,7 +324,10 @@ describe('DossiesService', () => {
       });
 
       await expect(
-        service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'arquivo-1' }),
+        service.create(
+          { nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'arquivo-1' },
+          makeJwtPayload(),
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.create).not.toHaveBeenCalled();
     });
@@ -317,7 +341,10 @@ describe('DossiesService', () => {
       });
 
       await expect(
-        service.create({ nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'arquivo-1' }),
+        service.create(
+          { nome: 'Contratos 2026', departamentoId: 'dept-1', arquivoId: 'arquivo-1' },
+          makeJwtPayload(),
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.create).not.toHaveBeenCalled();
     });
@@ -330,9 +357,13 @@ describe('DossiesService', () => {
       mockRepository.findById.mockResolvedValue(dossie);
       mockRepository.update.mockResolvedValue(updated);
 
-      const result = await service.update('dossie-1', { nome: 'Contratos 2026 v2' });
+      const result = await service.update(
+        'dossie-1',
+        { nome: 'Contratos 2026 v2' },
+        makeJwtPayload(),
+      );
 
-      expect(result).toEqual(updated);
+      expect(result).toEqual({ dossie: updated, alteracoesEmCascata: [] });
       expect(mockRepository.update).toHaveBeenCalledWith('dossie-1', {
         nome: 'Contratos 2026 v2',
       });
@@ -341,7 +372,7 @@ describe('DossiesService', () => {
     it('should throw NotFoundException when dossiê does not exist', async () => {
       mockRepository.findById.mockResolvedValue(null);
 
-      await expect(service.update('non-existent', { nome: 'x' })).rejects.toThrow(
+      await expect(service.update('non-existent', { nome: 'x' }, makeJwtPayload())).rejects.toThrow(
         NotFoundException,
       );
       expect(mockRepository.update).not.toHaveBeenCalled();
@@ -356,7 +387,7 @@ describe('DossiesService', () => {
       });
 
       await expect(
-        service.update('dossie-1', { arquivoId: 'arquivo-1' }),
+        service.update('dossie-1', { arquivoId: 'arquivo-1' }, makeJwtPayload()),
       ).rejects.toThrow(BadRequestException);
       expect(mockRepository.update).not.toHaveBeenCalled();
     });
@@ -371,11 +402,14 @@ describe('DossiesService', () => {
       });
       mockRepository.create.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
 
-      const result = await service.create({
-        nome: 'Contratos 2026',
-        departamentoId: 'dept-1',
-        classeId: 'classe-1',
-      });
+      const result = await service.create(
+        {
+          nome: 'Contratos 2026',
+          departamentoId: 'dept-1',
+          classeId: 'classe-1',
+        },
+        makeJwtPayload(),
+      );
 
       expect(mockClassesService.resolverClassificacao).toHaveBeenCalledWith('classe-1', 'dept-1');
       expect(mockRepository.create).toHaveBeenCalledWith(
@@ -391,7 +425,10 @@ describe('DossiesService', () => {
       );
 
       await expect(
-        service.create({ nome: 'Contratos', departamentoId: 'dept-1', classeId: 'classe-mae' }),
+        service.create(
+          { nome: 'Contratos', departamentoId: 'dept-1', classeId: 'classe-mae' },
+          makeJwtPayload(),
+        ),
       ).rejects.toThrow(new BadRequestException('Só Classe folha recebe Dossiês e Documentos'));
       expect(mockRepository.create).not.toHaveBeenCalled();
     });
@@ -404,7 +441,7 @@ describe('DossiesService', () => {
       });
       mockRepository.update.mockResolvedValue(makeDossie({ classeId: 'classe-2' }));
 
-      await service.update('dossie-1', { classeId: 'classe-2' });
+      await service.update('dossie-1', { classeId: 'classe-2' }, makeJwtPayload());
 
       expect(mockClassesService.resolverClassificacao).toHaveBeenCalledWith('classe-2', 'dept-1');
       expect(mockRepository.reclassificar).toHaveBeenCalledWith('dossie-1', 'classe-2', 't-2-v3');
@@ -414,7 +451,7 @@ describe('DossiesService', () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
       mockRepository.update.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
 
-      await service.update('dossie-1', { classeId: 'classe-1', nome: 'Novo' });
+      await service.update('dossie-1', { classeId: 'classe-1', nome: 'Novo' }, makeJwtPayload());
 
       expect(mockClassesService.resolverClassificacao).not.toHaveBeenCalled();
       expect(mockRepository.reclassificar).not.toHaveBeenCalled();

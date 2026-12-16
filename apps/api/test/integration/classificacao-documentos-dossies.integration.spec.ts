@@ -25,6 +25,7 @@ import { TransformInterceptor } from '@/common/interceptors/transform.intercepto
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
+import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
 import { DossiesController } from '@/modules/dossies/dossies.controller';
@@ -117,6 +118,7 @@ class InMemoryDossieRepository implements IDossieRepository {
       arquivoId: data.arquivoId ?? null,
       classeId: data.classeId ?? null,
       temporalidadeId: null,
+      nivelAcesso: data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO,
       createdAt: new Date('2026-01-01T00:00:00Z'),
       updatedAt: new Date('2026-01-01T00:00:00Z'),
     };
@@ -293,6 +295,7 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
         { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
         { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
+        { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         JwtStrategy,
         Reflector,

@@ -10,6 +10,7 @@ import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
 import { ClassesModule } from '../classes/classes.module';
+import { NivelAcessoModule } from '../nivel-acesso/nivel-acesso.module';
 
 @NestModule({
   imports: [
@@ -18,6 +19,7 @@ import { ClassesModule } from '../classes/classes.module';
     UserDepartmentsModule,
     UserPermissionsModule,
     ClassesModule,
+    NivelAcessoModule,
   ],
   controllers: [DossiesController],
   providers: [

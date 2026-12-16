@@ -591,6 +591,68 @@ describe('DocumentsService', () => {
       expect(manager.update).not.toHaveBeenCalled();
     });
 
+    it('throws BadRequestException when lowering the document below its dossiê level', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
+      dossieRepo.findOne.mockResolvedValue({
+        id: 'dossie-1',
+        departamentoId: 'dept-1',
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
+      } as Dossie);
+
+      await expect(
+        service.update(
+          'doc-1',
+          { nivelAcesso: NIVEL_ACESSO.PUBLICO },
+          makeJwtPayload({ role: ROLE.ADMIN }),
+        ),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'O nível de acesso do documento não pode ser menos restrito que o do dossiê que o contém (Restrito)',
+        ),
+      );
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('throws BadRequestException when lowering the level while resending the same dossiê', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
+      dossieRepo.findOne.mockResolvedValue({
+        id: 'dossie-1',
+        departamentoId: 'dept-1',
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
+      } as Dossie);
+
+      await expect(
+        service.update(
+          'doc-1',
+          { dossieId: 'dossie-1', nivelAcesso: NIVEL_ACESSO.PUBLICO },
+          makeJwtPayload({ role: ROLE.ADMIN }),
+        ),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'O nível de acesso do documento não pode ser menos restrito que o do dossiê que o contém (Restrito)',
+        ),
+      );
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('throws BadRequestException when moving the document into a more restricted dossiê', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      dossieRepo.findOne.mockResolvedValue({
+        id: 'dossie-2',
+        departamentoId: 'dept-1',
+        nivelAcesso: NIVEL_ACESSO.SIGILOSO,
+      } as Dossie);
+
+      await expect(
+        service.update('doc-1', { dossieId: 'dossie-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'O nível de acesso do documento não pode ser menos restrito que o do dossiê que o contém (Sigiloso)',
+        ),
+      );
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
     it('adopts the informed departamento and fixes the Temporalidade when classifying a document with departamentoId null', async () => {
       const current = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
       const updated = makeDocument({ departamentoId: 'dept-9', classeId: 'classe-9' });

@@ -4,7 +4,13 @@ import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
-import type { DossieDto, DossieQuery, PaginatedResult, UpsertDossieInput } from '../types';
+import type {
+  DossieDto,
+  DossieQuery,
+  NivelAcesso,
+  PaginatedResult,
+  UpsertDossieInput,
+} from '../types';
 
 export type CreateDossiePayload = UpsertDossieInput;
 
@@ -13,6 +19,7 @@ export interface UpdateDossiePayload {
   descricao?: string | null;
   isActive?: boolean;
   arquivoId?: string | null;
+  nivelAcesso?: NivelAcesso;
 }
 
 function buildQueryString(query: DossieQuery): string {
@@ -89,6 +96,8 @@ export function useUpdateDossie() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['dossies'] });
+      // Elevar o nível do dossiê pode elevar documentos contidos (cascata).
+      void queryClient.invalidateQueries({ queryKey: ['documents'] });
       toast.success('Dossiê atualizado com sucesso!');
     },
     onError: (err) => {

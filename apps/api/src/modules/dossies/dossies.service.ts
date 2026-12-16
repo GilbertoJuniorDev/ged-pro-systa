@@ -1,12 +1,19 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type { Dossie, Role } from '@ged/database';
-import { ARQUIVO_STATUS, Arquivo, Department, ROLE } from '@ged/database';
+import type { Dossie, NivelAcesso, Role } from '@ged/database';
+import { ARQUIVO_STATUS, Arquivo, Department, NIVEL_ACESSO, ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { resolveAccessScope } from '../documents/access-scope';
 import { ClassesService } from '../classes/classes.service';
+import {
+  DOSSIE_NO_ARQUIVO,
+  assertNaoMenosRestritoQueOPai,
+  maisRestrito,
+} from '../nivel-acesso/nivel-acesso';
+import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
+import type { AlteracaoNivelAcesso } from '../nivel-acesso/nivel-acesso-cascata.service';
 import type {
   IDossieRepository,
   DossieQueryFilter,
@@ -20,6 +27,13 @@ export const DOSSIE_REPOSITORY = 'DOSSIE_REPOSITORY';
 // Classe é tratada à parte do update simples: trocar a Classe reclassifica os documentos.
 export interface UpdateDossieInput extends UpdateDossieData {
   readonly classeId?: string;
+  readonly nivelAcesso?: NivelAcesso;
+}
+
+export interface DossieAtualizado {
+  readonly dossie: Dossie;
+  // Itens contidos cujo Nível de acesso subiu junto com o dossiê (para a auditoria).
+  readonly alteracoesEmCascata: readonly AlteracaoNivelAcesso[];
 }
 
 // Papéis que enxergam todos os dossiês, sem restrição por departamento.
@@ -36,19 +50,26 @@ export class DossiesService {
     private readonly arquivoRepository: Repository<Arquivo>,
     private readonly userDepartmentsService: UserDepartmentsService,
     private readonly classesService: ClassesService,
+    private readonly nivelAcessoCascata: NivelAcessoCascataService,
   ) {}
 
-  private async assertArquivoValido(arquivoId: string, departamentoId: string): Promise<void> {
+  private async findArquivo(arquivoId: string): Promise<Arquivo> {
     const arquivo = await this.arquivoRepository.findOne({ where: { id: arquivoId } });
     if (!arquivo) {
       throw new BadRequestException('Arquivo não encontrado');
     }
+    return arquivo;
+  }
+
+  private async assertArquivoValido(arquivoId: string, departamentoId: string): Promise<Arquivo> {
+    const arquivo = await this.findArquivo(arquivoId);
     if (arquivo.departamentoId !== departamentoId) {
       throw new BadRequestException('O arquivo deve pertencer ao mesmo departamento do dossiê');
     }
     if (arquivo.status === ARQUIVO_STATUS.FECHADO) {
       throw new BadRequestException('Não é possível vincular dossiês a um arquivo encerrado');
     }
+    return arquivo;
   }
 
   // null = papel privilegiado (sem restrição); caso contrário a lista de departamentoIds
@@ -113,7 +134,10 @@ export class DossiesService {
     return dossie;
   }
 
-  async create(data: CreateDossieData): Promise<Dossie> {
+  async create(data: CreateDossieData, user: JwtPayload): Promise<Dossie> {
+    if (data.nivelAcesso !== undefined && data.nivelAcesso !== NIVEL_ACESSO.RESTRITO) {
+      await this.nivelAcessoCascata.assertPodeGerenciar(user);
+    }
     const department = await this.departmentRepository.findOne({
       where: { id: data.departamentoId },
     });
@@ -121,31 +145,63 @@ export class DossiesService {
       throw new BadRequestException('Departamento não encontrado');
     }
 
+    let nivelAcesso = data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO;
     if (data.arquivoId) {
-      await this.assertArquivoValido(data.arquivoId, data.departamentoId);
+      const arquivo = await this.assertArquivoValido(data.arquivoId, data.departamentoId);
+      // Sem nível informado, o dossiê herda o do arquivo quando ele é mais restrito.
+      nivelAcesso = data.nivelAcesso ?? maisRestrito(NIVEL_ACESSO.RESTRITO, arquivo.nivelAcesso);
+      assertNaoMenosRestritoQueOPai(nivelAcesso, arquivo.nivelAcesso, DOSSIE_NO_ARQUIVO);
     }
     if (data.classeId) {
       // A versão da Temporalidade só é fixada no Dossiê no encerramento.
       await this.classesService.resolverClassificacao(data.classeId, data.departamentoId);
     }
 
-    return this.dossieRepository.create(data);
+    return this.dossieRepository.create({ ...data, nivelAcesso });
   }
 
-  async update(id: string, data: UpdateDossieInput): Promise<Dossie> {
+  async update(id: string, data: UpdateDossieInput, user: JwtPayload): Promise<DossieAtualizado> {
     const current = await this.findOne(id);
-    const { classeId, ...rest } = data;
-    if (rest.arquivoId) {
-      await this.assertArquivoValido(rest.arquivoId, current.departamentoId);
+    const { nivelAcesso, classeId, ...dados } = data;
+    const nivelAlvo = nivelAcesso ?? current.nivelAcesso;
+    if (nivelAlvo !== current.nivelAcesso) {
+      // Antes de qualquer escrita: sem permissão, nada do pedido é aplicado.
+      await this.nivelAcessoCascata.assertPodeGerenciar(user);
     }
-    if (classeId !== undefined && classeId !== current.classeId) {
-      const { temporalidadeId } = await this.classesService.resolverClassificacao(
-        classeId,
-        current.departamentoId,
+
+    const arquivoAlvoId = data.arquivoId !== undefined ? data.arquivoId : current.arquivoId;
+    if (arquivoAlvoId) {
+      const arquivo =
+        data.arquivoId && data.arquivoId !== current.arquivoId
+          ? await this.assertArquivoValido(data.arquivoId, current.departamentoId)
+          : await this.findArquivo(arquivoAlvoId);
+      assertNaoMenosRestritoQueOPai(nivelAlvo, arquivo.nivelAcesso, DOSSIE_NO_ARQUIVO);
+    }
+
+    const reclassificar = classeId !== undefined && classeId !== current.classeId;
+    const classificacao = reclassificar
+      ? await this.classesService.resolverClassificacao(classeId, current.departamentoId)
+      : null;
+
+    let dossie = current;
+    if (classificacao) {
+      await this.dossieRepository.reclassificar(
+        id,
+        classificacao.classeId,
+        classificacao.temporalidadeId,
       );
-      await this.dossieRepository.reclassificar(id, classeId, temporalidadeId);
     }
-    return this.dossieRepository.update(id, rest);
+    if (Object.values(dados).some((value) => value !== undefined)) {
+      dossie = await this.dossieRepository.update(id, dados);
+    } else if (classificacao) {
+      dossie = await this.findOne(id);
+    }
+
+    if (nivelAlvo === current.nivelAcesso) {
+      return { dossie, alteracoesEmCascata: [] };
+    }
+    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoDossie(id, nivelAlvo, user);
+    return { dossie: await this.findOne(id), alteracoesEmCascata };
   }
 
   async remove(id: string): Promise<void> {

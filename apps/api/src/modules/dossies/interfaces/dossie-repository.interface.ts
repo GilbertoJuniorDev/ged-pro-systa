@@ -1,4 +1,4 @@
-import type { Dossie } from '@ged/database';
+import type { Dossie, NivelAcesso } from '@ged/database';
 
 export interface CreateDossieData {
   readonly nome: string;
@@ -7,6 +7,7 @@ export interface CreateDossieData {
   readonly departamentoId: string;
   readonly arquivoId?: string | null;
   readonly classeId?: string | null;
+  readonly nivelAcesso?: NivelAcesso;
 }
 
 export interface UpdateDossieData {

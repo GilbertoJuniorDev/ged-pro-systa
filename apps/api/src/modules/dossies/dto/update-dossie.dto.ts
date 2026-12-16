@@ -1,4 +1,5 @@
-import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 
 export class UpdateDossieDto {
   @IsOptional()
@@ -24,4 +25,7 @@ export class UpdateDossieDto {
   @IsOptional()
   @IsUUID()
   readonly classeId?: string;
+  @IsOptional()
+  @IsIn(Object.values(NIVEL_ACESSO))
+  readonly nivelAcesso?: NivelAcesso;
 }

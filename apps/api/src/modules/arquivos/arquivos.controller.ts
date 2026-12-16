@@ -22,6 +22,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '@ged/types';
 import type { Arquivo } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { auditarCascataNivelAcesso } from '../nivel-acesso/auditar-cascata';
 import { ArquivosService } from './arquivos.service';
 import { CreateArquivoDto } from './dto/create-arquivo.dto';
 import { UpdateArquivoDto } from './dto/update-arquivo.dto';
@@ -104,7 +105,7 @@ export class ArquivosController {
     @CurrentUser() currentUser: JwtPayload,
     @Body() dto: CreateArquivoDto,
   ): Promise<ArquivoResponseDto> {
-    const arquivo = await this.arquivosService.create(dto);
+    const arquivo = await this.arquivosService.create(dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'CRIAR_ARQUIVO',
@@ -116,6 +117,7 @@ export class ArquivosController {
         codigo: arquivo.codigo,
         nome: arquivo.nome,
         departamentoId: arquivo.departamentoId,
+        nivelAcesso: arquivo.nivelAcesso,
       },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
@@ -136,17 +138,37 @@ export class ArquivosController {
     @Body() dto: UpdateArquivoDto,
   ): Promise<ArquivoResponseDto> {
     const before = await this.arquivosService.findOne(id);
-    const arquivo = await this.arquivosService.update(id, dto);
+    const { arquivo, alteracoesEmCascata } = await this.arquivosService.update(id, dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'ATUALIZAR_ARQUIVO',
       entidade: 'Arquivo',
       entidadeId: arquivo.id,
-      dadosAnteriores: { id: before.id, nome: before.nome, descricao: before.descricao },
-      dadosNovos: { id: arquivo.id, nome: arquivo.nome, descricao: arquivo.descricao },
+      dadosAnteriores: {
+        id: before.id,
+        nome: before.nome,
+        descricao: before.descricao,
+        nivelAcesso: before.nivelAcesso,
+      },
+      dadosNovos: {
+        id: arquivo.id,
+        nome: arquivo.nome,
+        descricao: arquivo.descricao,
+        nivelAcesso: arquivo.nivelAcesso,
+      },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
+    auditarCascataNivelAcesso(
+      this.auditLogsService,
+      alteracoesEmCascata,
+      { entidade: 'Arquivo', entidadeId: arquivo.id },
+      {
+        usuarioId: currentUser.sub,
+        ipCliente: req.ip ?? null,
+        userAgent: req.headers['user-agent'] ?? null,
+      },
+    );
     return this.toResponse(arquivo);
   }
 

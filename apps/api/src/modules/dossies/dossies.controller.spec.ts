@@ -9,6 +9,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { DossiesController } from './dossies.controller';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { CreateDossieDto } from './dto/create-dossie.dto';
@@ -87,6 +88,7 @@ describe('DossiesController', () => {
         { provide: AuditLogsService, useValue: auditLogsService },
         { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
         { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
+        { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
       ],
     })
       .overrideGuard(PermissionsGuard)
@@ -154,7 +156,7 @@ describe('DossiesController', () => {
       const result = await controller.create(makeHttpRequest(), makeJwtPayload(), dto);
 
       expect(result.id).toBe('dossie-1');
-      expect(dossiesService.create).toHaveBeenCalledWith(dto);
+      expect(dossiesService.create).toHaveBeenCalledWith(dto, makeJwtPayload());
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           usuarioId: 'admin-uuid',
@@ -181,13 +183,15 @@ describe('DossiesController', () => {
       const before = makeDossie();
       const updated = makeDossie({ nome: 'Contratos 2026 v2' });
       jest.spyOn(dossiesService, 'findOne').mockResolvedValue(before);
-      jest.spyOn(dossiesService, 'update').mockResolvedValue(updated);
+      jest
+        .spyOn(dossiesService, 'update')
+        .mockResolvedValue({ dossie: updated, alteracoesEmCascata: [] });
       const dto: UpdateDossieDto = { nome: 'Contratos 2026 v2' };
 
       const result = await controller.update(makeHttpRequest(), makeJwtPayload(), 'dossie-1', dto);
 
       expect(result.nome).toBe('Contratos 2026 v2');
-      expect(dossiesService.update).toHaveBeenCalledWith('dossie-1', dto);
+      expect(dossiesService.update).toHaveBeenCalledWith('dossie-1', dto, makeJwtPayload());
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           acao: 'ATUALIZAR_DOSSIE',

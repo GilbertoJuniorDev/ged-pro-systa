@@ -1,4 +1,4 @@
-import type { ArquivoStatus } from '@ged/database';
+import type { ArquivoStatus, NivelAcesso } from '@ged/database';
 
 export class ArquivoResponseDto {
   readonly id!: string;
@@ -8,6 +8,7 @@ export class ArquivoResponseDto {
   readonly nome!: string;
   readonly descricao!: string | null;
   readonly status!: ArquivoStatus;
+  readonly nivelAcesso!: NivelAcesso;
   readonly dataEncerramento!: Date | null;
   readonly encerradoPorId!: string | null;
   readonly predio!: string | null;

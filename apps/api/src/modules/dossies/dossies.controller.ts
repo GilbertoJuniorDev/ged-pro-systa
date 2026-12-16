@@ -22,6 +22,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '@ged/types';
 import type { Dossie } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { auditarCascataNivelAcesso } from '../nivel-acesso/auditar-cascata';
 import { DossiesService } from './dossies.service';
 import { CreateDossieDto } from './dto/create-dossie.dto';
 import { UpdateDossieDto } from './dto/update-dossie.dto';
@@ -92,7 +93,7 @@ export class DossiesController {
     @CurrentUser() currentUser: JwtPayload,
     @Body() dto: CreateDossieDto,
   ): Promise<DossieResponseDto> {
-    const dossie = await this.dossiesService.create(dto);
+    const dossie = await this.dossiesService.create(dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'CRIAR_DOSSIE',
@@ -106,6 +107,7 @@ export class DossiesController {
         isActive: dossie.isActive,
         departamentoId: dossie.departamentoId,
         classeId: dossie.classeId,
+        nivelAcesso: dossie.nivelAcesso,
       },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
@@ -125,7 +127,7 @@ export class DossiesController {
     @Body() dto: UpdateDossieDto,
   ): Promise<DossieResponseDto> {
     const before = await this.dossiesService.findOne(id);
-    const dossie = await this.dossiesService.update(id, dto);
+    const { dossie, alteracoesEmCascata } = await this.dossiesService.update(id, dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'ATUALIZAR_DOSSIE',
@@ -138,6 +140,7 @@ export class DossiesController {
         isActive: before.isActive,
         departamentoId: before.departamentoId,
         classeId: before.classeId,
+        nivelAcesso: before.nivelAcesso,
       },
       dadosNovos: {
         id: dossie.id,
@@ -146,10 +149,21 @@ export class DossiesController {
         isActive: dossie.isActive,
         departamentoId: dossie.departamentoId,
         classeId: dossie.classeId,
+        nivelAcesso: dossie.nivelAcesso,
       },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
+    auditarCascataNivelAcesso(
+      this.auditLogsService,
+      alteracoesEmCascata,
+      { entidade: 'Dossie', entidadeId: dossie.id },
+      {
+        usuarioId: currentUser.sub,
+        ipCliente: req.ip ?? null,
+        userAgent: req.headers['user-agent'] ?? null,
+      },
+    );
     return this.toResponse(dossie, currentUser);
   }
 
@@ -178,6 +192,7 @@ export class DossiesController {
         isActive: before.isActive,
         departamentoId: before.departamentoId,
         classeId: before.classeId,
+        nivelAcesso: before.nivelAcesso,
       },
       dadosNovos: null,
       ipCliente: req.ip ?? null,

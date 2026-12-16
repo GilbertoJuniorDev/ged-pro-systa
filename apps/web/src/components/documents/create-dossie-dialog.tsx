@@ -4,18 +4,21 @@ import { useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { NIVEL_ACESSO } from '@/types';
 import { useCreateDossie } from '@/hooks/use-dossies';
 import { useArquivos } from '@/hooks/use-arquivos';
 import { useDepartments } from '@/hooks/use-departments';
 import { useAuth } from '@/hooks/use-auth';
 import { isFullAccessRole } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
+import { NivelAcessoField } from './nivel-acesso-field';
 
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
   descricao: z.string().max(500, 'Máximo 500 caracteres').optional().or(z.literal('')),
   departamentoId: z.string().uuid('Selecione um departamento'),
   arquivoId: z.string().uuid().optional().or(z.literal('')),
+  nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -68,6 +71,7 @@ export function CreateDossieDialog({ onClose }: Props) {
         descricao: data.descricao ?? null,
         departamentoId: data.departamentoId,
         arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
+        nivelAcesso: data.nivelAcesso,
       },
       { onSuccess: onClose },
     );
@@ -147,6 +151,18 @@ export function CreateDossieDialog({ onClose }: Props) {
               )}
             />
           </div>
+          <Controller
+            name="nivelAcesso"
+            control={control}
+            render={({ field }) => (
+              <NivelAcessoField
+                id="nivelAcesso"
+                value={field.value}
+                onChange={field.onChange}
+                placeholder="Restrito, ou o do arquivo se for mais restrito"
+              />
+            )}
+          />
           <div className="flex gap-3 justify-end pt-2">
             <button
               type="button"

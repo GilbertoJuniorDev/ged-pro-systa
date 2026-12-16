@@ -9,6 +9,7 @@ import {
   Unique,
 } from 'typeorm';
 import { Department } from './department.entity';
+import { NIVEL_ACESSO, type NivelAcesso } from './nivel-acesso';
 
 // "Arquivo" aqui é a unidade de guarda física (dossiê/pasta no nível mais externo
 // da hierarquia arquivística), diferente dos campos `arquivo_*` de `Document`
@@ -69,6 +70,14 @@ export class Arquivo {
 
   @Column({ name: 'caixa', type: 'varchar', nullable: true })
   caixa!: string | null;
+
+  @Column({
+    name: 'nivel_acesso',
+    type: 'enum',
+    enum: ['PUBLICO', 'RESTRITO', 'SIGILOSO'],
+    default: NIVEL_ACESSO.RESTRITO,
+  })
+  nivelAcesso!: NivelAcesso;
 
   @Column({ name: 'departamento_id', type: 'uuid' })
   departamentoId!: string;

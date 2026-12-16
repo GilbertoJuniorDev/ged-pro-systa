@@ -24,6 +24,7 @@ import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { resolveAccessScope } from './access-scope';
+import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import type { UploadDocumentData } from './use-cases/upload-document.use-case';
@@ -182,6 +183,19 @@ export class DocumentsService {
     );
     const targetDepartamentoId = departamentoAdotado ?? current.departamentoId;
     const classificacao = await this.resolverClassificacao(current, data, targetDepartamentoId);
+
+    // Invariante filho ≥ pai: vale ao entrar num Dossiê e, no mesmo Dossiê, se o nível mudar.
+    const dossieAlvoId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
+    if (dossieAlvoId && (data.nivelAcesso !== undefined || data.dossieId !== undefined)) {
+      const dossieAlvo = await this.dossieRepo.findOne({ where: { id: dossieAlvoId } });
+      if (dossieAlvo) {
+        assertNaoMenosRestritoQueOPai(
+          data.nivelAcesso ?? current.nivelAcesso,
+          dossieAlvo.nivelAcesso,
+          DOCUMENTO_NO_DOSSIE,
+        );
+      }
+    }
 
     return this.dataSource.transaction(async (manager) => {
       const managesConfidentiality =
