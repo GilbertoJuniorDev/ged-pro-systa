@@ -44,6 +44,9 @@ export class DossiesRepository implements IDossieRepository {
     if (filter.arquivoId !== undefined) {
       qb.andWhere('dossie.arquivo_id = :arquivoId', { arquivoId: filter.arquivoId });
     }
+    if (filter.classeId) {
+      qb.andWhere('dossie.classe_id = :classeId', { classeId: filter.classeId });
+    }
     if (filter.semArquivo) {
       qb.andWhere('dossie.arquivo_id IS NULL');
     }
@@ -73,6 +76,18 @@ export class DossiesRepository implements IDossieRepository {
 
   async delete(id: string): Promise<void> {
     await this.repo.delete(id);
+  }
+
+  async reclassificar(
+    id: string,
+    classeId: string,
+    temporalidadeId: string | null,
+  ): Promise<void> {
+    await this.repo.manager.transaction(async (manager) => {
+      await manager.update(Dossie, id, { classeId, temporalidadeId: null });
+      // Documento em Dossiê não tem Classe própria; só a versão aplicada muda.
+      await manager.update(Document, { dossieId: id }, { classeId: null, temporalidadeId });
+    });
   }
 
   async countDocumentsByDossie(

@@ -7,13 +7,18 @@ import type { NivelAcesso, Document, DocumentFase } from '@ged/database';
 // re-exports this so `import { DOCUMENT_REPOSITORY } from './documents.service'` still works.
 export const DOCUMENT_REPOSITORY = 'DOCUMENT_REPOSITORY';
 
+// Relações que toda resposta de Documento precisa: a Classe própria e a versão de
+// Temporalidade aplicada (base do cálculo de vencimentos).
+export const DOCUMENT_RELATIONS = ['classe', 'temporalidade'];
+
 export interface CreateDocumentData {
   readonly nome: string;
   readonly descricao?: string | null;
   readonly validade?: Date | null;
   readonly nivelAcesso: NivelAcesso;
   readonly departamentoId: string | null;
-  readonly serieId: string | null;
+  readonly classeId: string | null;
+  readonly temporalidadeId: string | null;
   readonly dossieId?: string | null;
   readonly fase: DocumentFase;
   readonly faseCorrenteDesde: Date;
@@ -32,7 +37,8 @@ export interface UpdateDocumentData {
   readonly validade?: Date | null;
   readonly nivelAcesso?: NivelAcesso;
   readonly departamentoId?: string;
-  readonly serieId?: string;
+  readonly classeId?: string | null;
+  readonly temporalidadeId?: string | null;
   readonly dossieId?: string | null;
   readonly isActive?: boolean;
   readonly fase?: DocumentFase;
@@ -47,7 +53,8 @@ export interface DocumentQueryFilter {
   // Quando true, restringe a listagem a documentos sem dossiê (dossieId IS NULL).
   // Mutuamente exclusivo com dossieId — ver DocumentsService.findAll.
   readonly semDossie?: boolean;
-  readonly serieId?: string;
+  // Classe própria do documento ou a do seu Dossiê.
+  readonly classeId?: string;
   readonly fase?: DocumentFase;
   readonly nivelAcesso?: NivelAcesso;
   readonly search?: string;

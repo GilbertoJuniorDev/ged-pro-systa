@@ -24,7 +24,7 @@ export class QueryDocumentDto {
 
   @IsOptional()
   @IsUUID()
-  readonly serieId?: string;
+  readonly classeId?: string;
 
   @IsOptional()
   @IsIn(Object.values(DOCUMENT_FASE))

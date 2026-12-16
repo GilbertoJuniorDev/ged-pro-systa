@@ -5,7 +5,6 @@ import {
   Document,
   DocumentAccessDepartment,
   DocumentAccessUser,
-  DocumentSeries,
   Dossie,
 } from '@ged/database';
 import { DocumentsRepository } from './documents.repository';
@@ -19,13 +18,13 @@ import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { StorageModule } from '../storage/storage.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
+import { ClassesModule } from '../classes/classes.module';
 
 @NestModule({
   imports: [
     TypeOrmModule.forFeature([
       Document,
       Department,
-      DocumentSeries,
       Dossie,
       DocumentAccessDepartment,
       DocumentAccessUser,
@@ -34,6 +33,7 @@ import { UserPermissionsModule } from '../user-permissions/user-permissions.modu
     StorageModule,
     UserDepartmentsModule,
     UserPermissionsModule,
+    ClassesModule,
   ],
   controllers: [DocumentsController],
   providers: [

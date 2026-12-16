@@ -7,12 +7,27 @@ export class DossieResponseDto {
   readonly isActive!: boolean;
   readonly departamentoId!: string;
   readonly arquivoId!: string | null;
+  readonly classeId!: string | null;
+  // Versão da Temporalidade fixada no encerramento; nula enquanto aberto.
+  readonly temporalidadeId!: string | null;
   readonly nivelAcesso!: NivelAcesso;
   readonly documentsCount!: number;
   readonly createdAt!: Date;
   readonly updatedAt!: Date;
 
+  // Copia só os campos do contrato: o controller passa a entidade inteira (com relações).
   constructor(partial: DossieResponseDto) {
-    Object.assign(this, partial);
+    this.id = partial.id;
+    this.nome = partial.nome;
+    this.descricao = partial.descricao;
+    this.isActive = partial.isActive;
+    this.departamentoId = partial.departamentoId;
+    this.arquivoId = partial.arquivoId;
+    this.classeId = partial.classeId;
+    this.temporalidadeId = partial.temporalidadeId;
+    this.nivelAcesso = partial.nivelAcesso;
+    this.documentsCount = partial.documentsCount;
+    this.createdAt = partial.createdAt;
+    this.updatedAt = partial.updatedAt;
   }
 }

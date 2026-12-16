@@ -135,7 +135,7 @@ export class DocumentsController {
   )
   @ApiOperation({ summary: 'Upload a new document' })
   @ApiResponse({ status: 201, description: 'Document created successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid file, departamento, série or dossiê' })
+  @ApiResponse({ status: 400, description: 'Invalid file, departamento, Classe or dossiê' })
   async create(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
@@ -154,7 +154,8 @@ export class DocumentsController {
         id: document.id,
         nome: document.nome,
         departamentoId: document.departamentoId,
-        serieId: document.serieId,
+        classeId: document.classeId,
+        temporalidadeId: document.temporalidadeId,
         dossieId: document.dossieId,
         nivelAcesso: document.nivelAcesso,
         arquivoNome: document.arquivoNome,
@@ -170,7 +171,7 @@ export class DocumentsController {
   @ApiOperation({ summary: 'Update document metadata' })
   @ApiResponse({ status: 200, description: 'Document updated successfully' })
   @ApiResponse({ status: 404, description: 'Document not found' })
-  @ApiResponse({ status: 400, description: 'Invalid série or dossiê' })
+  @ApiResponse({ status: 400, description: 'Invalid Classe or dossiê' })
   async update(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
@@ -190,7 +191,8 @@ export class DocumentsController {
         nome: before.nome,
         descricao: before.descricao,
         nivelAcesso: before.nivelAcesso,
-        serieId: before.serieId,
+        classeId: before.classeId,
+        temporalidadeId: before.temporalidadeId,
         dossieId: before.dossieId,
         isActive: before.isActive,
         ...grantsBefore,
@@ -199,7 +201,8 @@ export class DocumentsController {
         nome: document.nome,
         descricao: document.descricao,
         nivelAcesso: document.nivelAcesso,
-        serieId: document.serieId,
+        classeId: document.classeId,
+        temporalidadeId: document.temporalidadeId,
         dossieId: document.dossieId,
         isActive: document.isActive,
         ...grantsAfter,
@@ -262,7 +265,8 @@ export class DocumentsController {
         nome: before.nome,
         arquivoNome: before.arquivoNome,
         departamentoId: before.departamentoId,
-        serieId: before.serieId,
+        classeId: before.classeId,
+        temporalidadeId: before.temporalidadeId,
         dossieId: before.dossieId,
       },
       dadosNovos: null,

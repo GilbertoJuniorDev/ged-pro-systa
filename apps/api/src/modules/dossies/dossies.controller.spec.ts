@@ -7,6 +7,7 @@ import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { ClassesService } from '../classes/classes.service';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { DossiesController } from './dossies.controller';
@@ -86,6 +87,7 @@ describe('DossiesController', () => {
         { provide: getRepositoryToken(Arquivo), useValue: mockArquivoRepository },
         { provide: AuditLogsService, useValue: auditLogsService },
         { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
+        { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
       ],
     })

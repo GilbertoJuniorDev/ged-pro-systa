@@ -12,6 +12,10 @@ export class QueryDossieDto {
   readonly arquivoId?: string;
 
   @IsOptional()
+  @IsUUID()
+  readonly classeId?: string;
+
+  @IsOptional()
   @Transform(toBoolean)
   @IsBoolean()
   readonly semArquivo?: boolean;

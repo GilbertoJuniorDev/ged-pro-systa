@@ -14,14 +14,16 @@ import {
   Document,
   DocumentAccessDepartment,
   DocumentAccessUser,
-  DocumentSeries,
   Dossie,
+  EVENTO_INICIO,
   ROLE,
+  UNIDADE_PRAZO,
 } from '@ged/database';
-import type { UserDepartment } from '@ged/database';
+import type { Temporalidade, UserDepartment } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { STORAGE_SERVICE, type IStorageService } from '../storage/interfaces/storage.interface';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { ClassesService } from '../classes/classes.service';
 import { DocumentsService } from './documents.service';
 import { DOCUMENT_REPOSITORY } from './interfaces/document-repository.interface';
 import type { IDocumentRepository } from './interfaces/document-repository.interface';
@@ -38,15 +40,18 @@ const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
 const makeUserDepartment = (departamentoId: string): UserDepartment =>
   ({ departamentoId }) as UserDepartment;
 
-const makeSerie = (overrides: Partial<DocumentSeries> = {}): DocumentSeries =>
+// Versão da Temporalidade fixada no Documento (6 + 12 meses contados da data do documento).
+const makeTemporalidade = (overrides: Partial<Temporalidade> = {}): Temporalidade =>
   ({
-    id: 'serie-1',
-    codigo: 'FIN-01',
-    departamentoId: 'dept-1',
-    prazoCorrenteMeses: 6,
-    prazoIntermediarioMeses: 12,
+    id: 'temporalidade-1',
+    classeId: 'classe-1',
+    versao: 1,
+    prazoCorrente: 6,
+    prazoIntermediario: 12,
+    unidade: UNIDADE_PRAZO.MESES,
+    eventoInicio: EVENTO_INICIO.DATA_DOCUMENTO,
     ...overrides,
-  }) as DocumentSeries;
+  }) as Temporalidade;
 
 // `validade`, `faseCorrenteDesde` and `faseIntermediarioDesde` are Postgres `date`
 // columns: TypeORM/pg returns them as 'YYYY-MM-DD' strings, not Date objects (unlike the
@@ -68,7 +73,8 @@ const makeDocument = (overrides: DocumentOverrides = {}): Document =>
     validade: null,
     nivelAcesso: NIVEL_ACESSO.RESTRITO,
     departamentoId: 'dept-1',
-    serieId: 'serie-1',
+    classeId: 'classe-1',
+    temporalidadeId: 'temporalidade-1',
     dossieId: null,
     fase: DOCUMENT_FASE.CORRENTE,
     faseCorrenteDesde: '2026-01-01',
@@ -82,7 +88,8 @@ const makeDocument = (overrides: DocumentOverrides = {}): Document =>
     exigeCadastro: false,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
-    serie: makeSerie(),
+    classe: { id: 'classe-1', codigo: '010.1', nome: 'Contratos' },
+    temporalidade: makeTemporalidade(),
     ...overrides,
   }) as unknown as Document;
 
@@ -91,7 +98,9 @@ describe('DocumentsService', () => {
   let documentRepository: jest.Mocked<IDocumentRepository>;
   let storageService: jest.Mocked<IStorageService>;
   let uploadDocumentUseCase: jest.Mocked<Pick<UploadDocumentUseCase, 'execute'>>;
-  let documentSeriesRepo: jest.Mocked<Repository<DocumentSeries>>;
+  let classesService: jest.Mocked<
+    Pick<ClassesService, 'resolverClassificacao' | 'temporalidadeVigente'>
+  >;
   let dossieRepo: jest.Mocked<Repository<Dossie>>;
   let userDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
   let applyConfidentiality: jest.Mocked<Pick<ApplyDocumentConfidentialityUseCase, 'execute'>>;
@@ -121,9 +130,7 @@ describe('DocumentsService', () => {
 
     uploadDocumentUseCase = { execute: jest.fn() };
 
-    documentSeriesRepo = {
-      findOne: jest.fn(),
-    } as unknown as jest.Mocked<Repository<DocumentSeries>>;
+    classesService = { resolverClassificacao: jest.fn(), temporalidadeVigente: jest.fn() };
     dossieRepo = { findOne: jest.fn() } as unknown as jest.Mocked<Repository<Dossie>>;
 
     applyConfidentiality = { execute: jest.fn() };
@@ -143,7 +150,7 @@ describe('DocumentsService', () => {
         { provide: DOCUMENT_REPOSITORY, useValue: documentRepository },
         { provide: STORAGE_SERVICE, useValue: storageService },
         { provide: UploadDocumentUseCase, useValue: uploadDocumentUseCase },
-        { provide: getRepositoryToken(DocumentSeries), useValue: documentSeriesRepo },
+        { provide: ClassesService, useValue: classesService },
         { provide: getRepositoryToken(Dossie), useValue: dossieRepo },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
@@ -281,7 +288,7 @@ describe('DocumentsService', () => {
 
     it('grants access to a RESTRITO document with no departamento when criadoPor matches the scope user', async () => {
       documentRepository.findById.mockResolvedValue(
-        makeDocument({ departamentoId: null, serieId: null, criadoPor: 'viewer-1' }),
+        makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null, criadoPor: 'viewer-1' }),
       );
       userDepartmentsService.findByUserId.mockResolvedValue([]);
 
@@ -296,7 +303,7 @@ describe('DocumentsService', () => {
 
     it('denies access to a RESTRITO document with no departamento when criadoPor is a different user', async () => {
       documentRepository.findById.mockResolvedValue(
-        makeDocument({ departamentoId: null, serieId: null, criadoPor: 'other-user' }),
+        makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null, criadoPor: 'other-user' }),
       );
       userDepartmentsService.findByUserId.mockResolvedValue([]);
       documentAccessDepartmentRepo.exists.mockResolvedValue(false);
@@ -393,7 +400,7 @@ describe('DocumentsService', () => {
         nome: 'Contrato',
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
         departamentoId: 'dept-1',
-        serieId: 'serie-1',
+        classeId: 'classe-1',
         actingUser: makeJwtPayload(),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -411,7 +418,7 @@ describe('DocumentsService', () => {
         nome: 'Contrato',
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
         departamentoId: 'dept-1',
-        serieId: 'serie-1',
+        classeId: 'classe-1',
         destaque: true,
         exigeCadastro: true,
         actingUser: makeJwtPayload(),
@@ -431,7 +438,7 @@ describe('DocumentsService', () => {
         nome: 'Contrato',
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
         departamentoId: 'dept-1',
-        serieId: 'serie-1',
+        classeId: 'classe-1',
         actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -448,7 +455,7 @@ describe('DocumentsService', () => {
         nome: 'Contrato',
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
         departamentoId: 'dept-1',
-        serieId: 'serie-1',
+        classeId: 'classe-1',
         actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -461,7 +468,7 @@ describe('DocumentsService', () => {
 
     it('does not throw Forbidden when departamentoId is omitted (upload só repositório) for a non-privileged user', async () => {
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-2')]);
-      const created = makeDocument({ departamentoId: null, serieId: null });
+      const created = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
       uploadDocumentUseCase.execute.mockResolvedValue(created);
       const dto = {
         actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
@@ -484,25 +491,81 @@ describe('DocumentsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('throws BadRequestException when the new série does not exist', async () => {
+    it('propagates the classification error when the Classe is not classificável', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument());
-      documentSeriesRepo.findOne.mockResolvedValue(null);
+      classesService.resolverClassificacao.mockRejectedValue(
+        new BadRequestException('Só Classe folha recebe Dossiês e Documentos'),
+      );
 
       await expect(
-        service.update('doc-1', { serieId: 'serie-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
-      ).rejects.toThrow(new BadRequestException('Série não encontrada'));
+        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
+      ).rejects.toThrow(new BadRequestException('Só Classe folha recebe Dossiês e Documentos'));
+      expect(classesService.resolverClassificacao).toHaveBeenCalledWith('classe-2', 'dept-1');
       expect(manager.update).not.toHaveBeenCalled();
     });
 
-    it('throws BadRequestException when the new série belongs to a different departamento', async () => {
+    it('fixes the vigente Temporalidade when reclassifying a documento avulso', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument());
-      documentSeriesRepo.findOne.mockResolvedValue(makeSerie({ id: 'serie-2', departamentoId: 'dept-2' }));
+      classesService.resolverClassificacao.mockResolvedValue({
+        classeId: 'classe-2',
+        temporalidadeId: 'temporalidade-2-v3',
+      });
+      manager.findOneOrFail.mockResolvedValue(makeDocument({ classeId: 'classe-2' }));
+
+      await service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.ADMIN }));
+
+      expect(manager.update).toHaveBeenCalledWith(
+        Document,
+        'doc-1',
+        expect.objectContaining({ classeId: 'classe-2', temporalidadeId: 'temporalidade-2-v3' }),
+      );
+    });
+
+    it('rejects a Classe própria for a document inside a Dossiê (vale a Classe do Dossiê)', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
 
       await expect(
-        service.update('doc-1', { serieId: 'serie-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
+        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
       ).rejects.toThrow(
-        new BadRequestException('A série deve pertencer ao mesmo departamento do documento'),
+        new BadRequestException('Documento em Dossiê usa a Classe do Dossiê'),
       );
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('requires a departamento to classify a document that has none', async () => {
+      documentRepository.findById.mockResolvedValue(
+        makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null }),
+      );
+
+      await expect(
+        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
+      ).rejects.toThrow(new BadRequestException('Informe o departamento ao classificar o documento'));
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('does not let the departamento of a document be changed', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument({ departamentoId: 'dept-1' }));
+
+      await expect(
+        service.update('doc-1', { departamentoId: 'dept-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
+      ).rejects.toThrow(
+        new BadRequestException('O departamento do documento não pode ser alterado'),
+      );
+    });
+
+    it('forbids a non-privileged user from adopting a departamento outside their scope', async () => {
+      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      documentRepository.findById.mockResolvedValue(
+        makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null }),
+      );
+
+      await expect(
+        service.update(
+          'doc-1',
+          { departamentoId: 'dept-9', classeId: 'classe-9' },
+          makeJwtPayload({ role: ROLE.VIEWER }),
+        ),
+      ).rejects.toThrow(ForbiddenException);
       expect(manager.update).not.toHaveBeenCalled();
     });
 
@@ -590,41 +653,93 @@ describe('DocumentsService', () => {
       expect(manager.update).not.toHaveBeenCalled();
     });
 
-    it('adopts the série departamento when classifying a document with departamentoId null', async () => {
-      const current = makeDocument({ departamentoId: null, serieId: null });
-      const serie = makeSerie({ id: 'serie-9', departamentoId: 'dept-9' });
-      const updated = makeDocument({ departamentoId: 'dept-9', serieId: 'serie-9' });
+    it('adopts the informed departamento and fixes the Temporalidade when classifying a document with departamentoId null', async () => {
+      const current = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
+      const updated = makeDocument({ departamentoId: 'dept-9', classeId: 'classe-9' });
       documentRepository.findById.mockResolvedValue(current);
-      documentSeriesRepo.findOne.mockResolvedValue(serie);
+      classesService.resolverClassificacao.mockResolvedValue({
+        classeId: 'classe-9',
+        temporalidadeId: 'temporalidade-9',
+      });
       manager.findOneOrFail.mockResolvedValue(updated);
 
       const result = await service.update(
         'doc-1',
-        { serieId: 'serie-9' },
+        { departamentoId: 'dept-9', classeId: 'classe-9' },
         makeJwtPayload({ role: ROLE.ADMIN }),
       );
 
+      expect(classesService.resolverClassificacao).toHaveBeenCalledWith('classe-9', 'dept-9');
       expect(manager.update).toHaveBeenCalledWith(
         Document,
         'doc-1',
-        expect.objectContaining({ departamentoId: 'dept-9', serieId: 'serie-9' }),
+        expect.objectContaining({
+          departamentoId: 'dept-9',
+          classeId: 'classe-9',
+          temporalidadeId: 'temporalidade-9',
+        }),
       );
       expect(result).toEqual(updated);
     });
 
-    it('throws BadRequest when dossieId is set on a document without série nor departamento', async () => {
-      const current = makeDocument({ departamentoId: null, serieId: null });
+    it('throws BadRequest when dossieId is set on a document without departamento', async () => {
+      const current = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
       documentRepository.findById.mockResolvedValue(current);
 
       await expect(
         service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.ADMIN })),
       ).rejects.toThrow(
         new BadRequestException(
-          'Classifique o documento em uma série antes de vinculá-lo a um dossiê',
+          'Informe o departamento do documento antes de vinculá-lo a um dossiê',
         ),
       );
       expect(dossieRepo.findOne).not.toHaveBeenCalled();
       expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('drops the Classe própria and fixes the Temporalidade of the Dossiê when the document joins a Dossiê', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      dossieRepo.findOne.mockResolvedValue({
+        id: 'dossie-1',
+        departamentoId: 'dept-1',
+        classeId: 'classe-7',
+        temporalidadeId: null,
+      } as Dossie);
+      classesService.temporalidadeVigente.mockResolvedValue('temporalidade-7-v2');
+      manager.findOneOrFail.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
+
+      await service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.ADMIN }));
+
+      expect(classesService.temporalidadeVigente).toHaveBeenCalledWith('classe-7');
+      expect(manager.update).toHaveBeenCalledWith(
+        Document,
+        'doc-1',
+        expect.objectContaining({
+          dossieId: 'dossie-1',
+          classeId: null,
+          temporalidadeId: 'temporalidade-7-v2',
+        }),
+      );
+    });
+
+    it('keeps the Temporalidade already fixed on the Dossiê when the document joins it', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      dossieRepo.findOne.mockResolvedValue({
+        id: 'dossie-1',
+        departamentoId: 'dept-1',
+        classeId: 'classe-7',
+        temporalidadeId: 'temporalidade-7-v1',
+      } as Dossie);
+      manager.findOneOrFail.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
+
+      await service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.ADMIN }));
+
+      expect(classesService.temporalidadeVigente).not.toHaveBeenCalled();
+      expect(manager.update).toHaveBeenCalledWith(
+        Document,
+        'doc-1',
+        expect.objectContaining({ classeId: null, temporalidadeId: 'temporalidade-7-v1' }),
+      );
     });
 
     it('updates the document when validation passes', async () => {
@@ -640,7 +755,7 @@ describe('DocumentsService', () => {
       );
 
       expect(result).toEqual(updated);
-      expect(documentSeriesRepo.findOne).not.toHaveBeenCalled();
+      expect(classesService.resolverClassificacao).not.toHaveBeenCalled();
       expect(dossieRepo.findOne).not.toHaveBeenCalled();
       expect(applyConfidentiality.execute).not.toHaveBeenCalled();
       expect(manager.update).toHaveBeenCalledWith(
@@ -650,8 +765,8 @@ describe('DocumentsService', () => {
       );
     });
 
-    it('allows clearing the dossiê (setting it to null) without FK validation', async () => {
-      const current = makeDocument({ dossieId: 'dossie-1' });
+    it('allows clearing the dossiê (setting it to null) without FK validation; the document leaves without Classe', async () => {
+      const current = makeDocument({ dossieId: 'dossie-1', classeId: null });
       const updated = makeDocument({ dossieId: null });
       documentRepository.findById.mockResolvedValue(current);
       manager.findOneOrFail.mockResolvedValue(updated);
@@ -664,6 +779,11 @@ describe('DocumentsService', () => {
 
       expect(result).toEqual(updated);
       expect(dossieRepo.findOne).not.toHaveBeenCalled();
+      expect(manager.update).toHaveBeenCalledWith(
+        Document,
+        'doc-1',
+        expect.objectContaining({ dossieId: null, classeId: null, temporalidadeId: null }),
+      );
     });
 
     it('passes destaque and exigeCadastro through to the repository when provided', async () => {
@@ -838,13 +958,13 @@ describe('DocumentsService', () => {
       expect(documentRepository.update).not.toHaveBeenCalled();
     });
 
-    it('throws ConflictException when the document has no série', async () => {
+    it('throws ConflictException when the document has no Temporalidade (na fila)', async () => {
       documentRepository.findById.mockResolvedValue(
-        makeDocument({ fase: DOCUMENT_FASE.CORRENTE, serieId: null, serie: null }),
+        makeDocument({ fase: DOCUMENT_FASE.CORRENTE, classeId: null, temporalidadeId: null, temporalidade: null }),
       );
 
       await expect(service.transferir('doc-1')).rejects.toThrow(
-        new ConflictException('Documento sem série não pode ser transferido de fase'),
+        new ConflictException('Documento sem Classe não pode ser transferido de fase'),
       );
       expect(documentRepository.update).not.toHaveBeenCalled();
     });
@@ -970,7 +1090,7 @@ describe('DocumentsService', () => {
         fase: DOCUMENT_FASE.CORRENTE,
         faseCorrenteDesde: '2026-01-01',
         faseIntermediarioDesde: null,
-        serie: makeSerie({ prazoCorrenteMeses: 6, prazoIntermediarioMeses: 12 }),
+        temporalidade: makeTemporalidade(),
       });
 
       const dto = service.toResponseDto(document);
@@ -986,7 +1106,7 @@ describe('DocumentsService', () => {
         fase: DOCUMENT_FASE.CORRENTE,
         faseCorrenteDesde: '2026-01-01',
         faseIntermediarioDesde: null,
-        serie: makeSerie({ prazoCorrenteMeses: 6, prazoIntermediarioMeses: 12 }),
+        temporalidade: makeTemporalidade(),
       });
 
       const dto = service.toResponseDto(document);
@@ -1000,7 +1120,7 @@ describe('DocumentsService', () => {
         fase: DOCUMENT_FASE.INTERMEDIARIO,
         faseCorrenteDesde: '2026-01-01',
         faseIntermediarioDesde: '2026-07-01',
-        serie: makeSerie({ prazoCorrenteMeses: 6, prazoIntermediarioMeses: 12 }),
+        temporalidade: makeTemporalidade(),
       });
 
       const dto = service.toResponseDto(document);
@@ -1015,7 +1135,7 @@ describe('DocumentsService', () => {
         validade: '2027-12-31',
         faseCorrenteDesde: '2026-01-01',
         faseIntermediarioDesde: '2026-07-01',
-        serie: makeSerie({ prazoCorrenteMeses: 6, prazoIntermediarioMeses: 12 }),
+        temporalidade: makeTemporalidade(),
       });
 
       const dto = service.toResponseDto(document);
@@ -1028,7 +1148,12 @@ describe('DocumentsService', () => {
     });
 
     it('returns null vencimentos and elegivelTransferencia false for an unclassified document', () => {
-      const document = makeDocument({ departamentoId: null, serieId: null, serie: null });
+      const document = makeDocument({
+        departamentoId: null,
+        classeId: null,
+        temporalidadeId: null,
+        temporalidade: null,
+      });
 
       const dto = service.toResponseDto(document);
 
@@ -1037,12 +1162,54 @@ describe('DocumentsService', () => {
       expect(dto.elegivelTransferencia).toBe(false);
     });
 
-    it('still throws when serieId is set but the serie relation was not loaded', () => {
-      const document = makeDocument({ serieId: 'serie-1', serie: null });
+    it('still throws when temporalidadeId is set but the relation was not loaded', () => {
+      const document = makeDocument({ temporalidadeId: 'temporalidade-1', temporalidade: null });
 
       expect(() => service.toResponseDto(document)).toThrow(
-        `Documento ${document.id} carregado sem a série associada (serieId=${document.serieId})`,
+        `Documento ${document.id} carregado sem a Temporalidade aplicada (temporalidadeId=temporalidade-1)`,
       );
+    });
+
+    it('computes vencimentos from the versão fixada no Documento, with unidade ANOS', () => {
+      jest.useFakeTimers().setSystemTime(new Date('2027-06-01T00:00:00.000Z'));
+      const document = makeDocument({
+        faseCorrenteDesde: '2026-01-01',
+        temporalidade: makeTemporalidade({
+          id: 'temporalidade-1',
+          versao: 1,
+          prazoCorrente: 1,
+          unidade: UNIDADE_PRAZO.ANOS,
+        }),
+      });
+
+      const dto = service.toResponseDto(document);
+
+      expect(dto.vencimentoCorrente).toBe('2027-01-01');
+      expect(dto.elegivelTransferencia).toBe(true);
+      expect(dto.temporalidadeId).toBe('temporalidade-1');
+      expect(dto.temporalidadeVersao).toBe(1);
+    });
+
+    it('does not count prazo while the Dossiê is not encerrado when the evento de início is ENCERRAMENTO_DOSSIE', () => {
+      jest.useFakeTimers().setSystemTime(new Date('2040-01-01T00:00:00.000Z'));
+      const document = makeDocument({
+        dossieId: 'dossie-1',
+        classeId: null,
+        temporalidade: makeTemporalidade({ eventoInicio: EVENTO_INICIO.ENCERRAMENTO_DOSSIE }),
+      });
+
+      const dto = service.toResponseDto(document);
+
+      expect(dto.vencimentoCorrente).toBeNull();
+      expect(dto.elegivelTransferencia).toBe(false);
+    });
+
+    it('returns the Classe (id, código e nome) and no série', () => {
+      const dto = service.toResponseDto(makeDocument());
+
+      expect(dto.classeId).toBe('classe-1');
+      expect(dto.classe).toEqual({ id: 'classe-1', codigo: '010.1', nome: 'Contratos' });
+      expect(dto).not.toHaveProperty('serieId');
     });
 
     it('never includes arquivoChave in the response', () => {

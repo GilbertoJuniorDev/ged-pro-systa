@@ -28,6 +28,13 @@ export interface ClasseView extends ClasseRecord {
   readonly folha: boolean;
 }
 
+// Classe validada para receber um Dossiê ou Documento avulso, com a versão vigente da
+// Temporalidade a fixar (`null` quando a Classe não tem Temporalidade — no RED é só categoria).
+export interface ClassificacaoResolvida {
+  readonly classeId: string;
+  readonly temporalidadeId: string | null;
+}
+
 const CODIGO_DUPLICADO = 'Já existe uma Classe com este código no Plano de Classificação';
 const MAX_ANCESTOR_WALK = 100;
 const PG_FOREIGN_KEY_VIOLATION = '23503';
@@ -138,6 +145,30 @@ export class ClassesService {
       }
       throw error;
     }
+  }
+
+  // Regra única de classificação: Classe existente, folha e disponível ao departamento.
+  async resolverClassificacao(
+    classeId: string,
+    departamentoId: string,
+  ): Promise<ClassificacaoResolvida> {
+    const classe = await this.classeRepository.findById(classeId);
+    if (!classe) {
+      throw new BadRequestException(CLASSE_NAO_ENCONTRADA);
+    }
+    if ((await this.classeRepository.countFilhas(classeId)) > 0) {
+      throw new BadRequestException('Só Classe folha recebe Dossiês e Documentos');
+    }
+    if (classe.departamentoIds.length > 0 && !classe.departamentoIds.includes(departamentoId)) {
+      throw new BadRequestException('A Classe não está disponível para este departamento');
+    }
+    return { classeId, temporalidadeId: await this.temporalidadeVigente(classeId) };
+  }
+
+  // Versão vigente = a última publicada (versões são imutáveis e crescentes).
+  async temporalidadeVigente(classeId: string): Promise<string | null> {
+    const [vigente] = await this.temporalidadeRepository.findByClasse(classeId);
+    return vigente?.id ?? null;
   }
 
   private async toView(classe: ClasseRecord): Promise<ClasseView> {
