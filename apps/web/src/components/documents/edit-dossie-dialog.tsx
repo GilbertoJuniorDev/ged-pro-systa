@@ -11,6 +11,12 @@ import { useDepartments } from '@/hooks/use-departments';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Combobox } from '@/components/ui/combobox';
 import { NivelAcessoField } from './nivel-acesso-field';
+import {
+  InteressadoFields,
+  interessadoDoDto,
+  interessadoSchema,
+  somenteDigitos,
+} from './interessado-fields';
 import { ClasseField } from './classe-field';
 
 const schema = z.object({
@@ -20,6 +26,7 @@ const schema = z.object({
   arquivoId: z.string().uuid().optional().or(z.literal('')),
   classeId: z.string().uuid().optional().or(z.literal('')),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
+  interessado: interessadoSchema,
 });
 
 type FormData = z.infer<typeof schema>;
@@ -38,7 +45,10 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
     control,
     reset,
     formState: { errors },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+  } = useForm<FormData>({
+    resolver: zodResolver(schema),
+    defaultValues: { interessado: interessadoDoDto(dossie) },
+  });
 
   useEffect(() => {
     reset({
@@ -48,6 +58,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
       arquivoId: dossie.arquivoId ?? '',
       classeId: dossie.classeId ?? '',
       nivelAcesso: dossie.nivelAcesso,
+      interessado: interessadoDoDto(dossie),
     });
   }, [dossie, reset]);
 
@@ -74,6 +85,9 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
           // Só reenvia a Classe quando muda: reclassificar refixa a Temporalidade.
           classeId: data.classeId && data.classeId !== dossie.classeId ? data.classeId : undefined,
           nivelAcesso: data.nivelAcesso,
+          // Vazio limpa o Interessado.
+          interessadoNome: data.interessado.interessadoNome.trim() || null,
+          interessadoDocumento: somenteDigitos(data.interessado.interessadoDocumento) || null,
         },
       },
       { onSuccess: onClose },
@@ -153,6 +167,20 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
                 value={field.value}
                 onChange={field.onChange}
                 placeholder="Selecionar…"
+              />
+            )}
+          />
+          <Controller
+            name="interessado"
+            control={control}
+            render={({ field }) => (
+              <InteressadoFields
+                value={field.value}
+                onChange={field.onChange}
+                errors={{
+                  interessadoNome: errors.interessado?.interessadoNome?.message,
+                  interessadoDocumento: errors.interessado?.interessadoDocumento?.message,
+                }}
               />
             )}
           />

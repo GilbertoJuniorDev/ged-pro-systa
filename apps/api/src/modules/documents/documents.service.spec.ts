@@ -16,6 +16,7 @@ import {
   DocumentAccessUser,
   Dossie,
   EVENTO_INICIO,
+  ORIGEM_DOCUMENTO,
   ROLE,
   UNIDADE_PRAZO,
 } from '@ged/database';
@@ -53,14 +54,15 @@ const makeTemporalidade = (overrides: Partial<Temporalidade> = {}): Temporalidad
     ...overrides,
   }) as Temporalidade;
 
-// `validade`, `faseCorrenteDesde` and `faseIntermediarioDesde` are Postgres `date`
+// `validade`, `dataDocumento`, `faseCorrenteDesde` and `faseIntermediarioDesde` are Postgres `date`
 // columns: TypeORM/pg returns them as 'YYYY-MM-DD' strings, not Date objects (unlike the
 // `timestamp` columns createdAt/updatedAt). Fixtures mirror that real shape so the
 // toResponseDto tests exercise what actually flows through in production.
 type DocumentOverrides = Partial<
-  Omit<Document, 'faseCorrenteDesde' | 'faseIntermediarioDesde' | 'validade'>
+  Omit<Document, 'faseCorrenteDesde' | 'faseIntermediarioDesde' | 'validade' | 'dataDocumento'>
 > & {
   faseCorrenteDesde?: string;
+  dataDocumento?: string;
   faseIntermediarioDesde?: string | null;
   validade?: string | null;
 };
@@ -79,6 +81,12 @@ const makeDocument = (overrides: DocumentOverrides = {}): Document =>
     fase: DOCUMENT_FASE.CORRENTE,
     faseCorrenteDesde: '2026-01-01',
     faseIntermediarioDesde: null,
+    numeroProtocolo: '2026/000001',
+    hashSha256: null,
+    dataDocumento: '2026-01-01',
+    origem: null,
+    interessadoNome: null,
+    interessadoDocumento: null,
     arquivoNome: 'contrato.pdf',
     arquivoChave: 'drive-file-id',
     arquivoMimeType: 'application/pdf',
@@ -401,6 +409,7 @@ describe('DocumentsService', () => {
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
         departamentoId: 'dept-1',
         classeId: 'classe-1',
+        origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         actingUser: makeJwtPayload(),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -421,6 +430,7 @@ describe('DocumentsService', () => {
         classeId: 'classe-1',
         destaque: true,
         exigeCadastro: true,
+        origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         actingUser: makeJwtPayload(),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -439,6 +449,7 @@ describe('DocumentsService', () => {
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
         departamentoId: 'dept-1',
         classeId: 'classe-1',
+        origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -456,6 +467,7 @@ describe('DocumentsService', () => {
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
         departamentoId: 'dept-1',
         classeId: 'classe-1',
+        origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -471,6 +483,7 @@ describe('DocumentsService', () => {
       const created = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
       uploadDocumentUseCase.execute.mockResolvedValue(created);
       const dto = {
+        origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -1088,7 +1101,7 @@ describe('DocumentsService', () => {
       jest.useFakeTimers().setSystemTime(new Date('2026-07-01T00:00:00.000Z'));
       const document = makeDocument({
         fase: DOCUMENT_FASE.CORRENTE,
-        faseCorrenteDesde: '2026-01-01',
+        dataDocumento: '2026-01-01',
         faseIntermediarioDesde: null,
         temporalidade: makeTemporalidade(),
       });
@@ -1104,7 +1117,7 @@ describe('DocumentsService', () => {
       jest.useFakeTimers().setSystemTime(new Date('2026-03-01T00:00:00.000Z'));
       const document = makeDocument({
         fase: DOCUMENT_FASE.CORRENTE,
-        faseCorrenteDesde: '2026-01-01',
+        dataDocumento: '2026-01-01',
         faseIntermediarioDesde: null,
         temporalidade: makeTemporalidade(),
       });
@@ -1118,7 +1131,7 @@ describe('DocumentsService', () => {
     it('computes vencimentoIntermediario when faseIntermediarioDesde is set, and is never elegivel once transferred', () => {
       const document = makeDocument({
         fase: DOCUMENT_FASE.INTERMEDIARIO,
-        faseCorrenteDesde: '2026-01-01',
+        dataDocumento: '2026-01-01',
         faseIntermediarioDesde: '2026-07-01',
         temporalidade: makeTemporalidade(),
       });
@@ -1134,6 +1147,7 @@ describe('DocumentsService', () => {
       const document = makeDocument({
         validade: '2027-12-31',
         faseCorrenteDesde: '2026-01-01',
+        dataDocumento: '2025-12-15',
         faseIntermediarioDesde: '2026-07-01',
         temporalidade: makeTemporalidade(),
       });
@@ -1142,8 +1156,9 @@ describe('DocumentsService', () => {
 
       expect(dto.validade).toBe('2027-12-31');
       expect(dto.faseCorrenteDesde).toBe('2026-01-01');
+      expect(dto.dataDocumento).toBe('2025-12-15');
       expect(dto.faseIntermediarioDesde).toBe('2026-07-01');
-      expect(dto.vencimentoCorrente).toBe('2026-07-01');
+      expect(dto.vencimentoCorrente).toBe('2026-06-15');
       expect(dto.vencimentoIntermediario).toBe('2027-07-01');
     });
 
@@ -1173,7 +1188,7 @@ describe('DocumentsService', () => {
     it('computes vencimentos from the versão fixada no Documento, with unidade ANOS', () => {
       jest.useFakeTimers().setSystemTime(new Date('2027-06-01T00:00:00.000Z'));
       const document = makeDocument({
-        faseCorrenteDesde: '2026-01-01',
+        dataDocumento: '2026-01-01',
         temporalidade: makeTemporalidade({
           id: 'temporalidade-1',
           versao: 1,

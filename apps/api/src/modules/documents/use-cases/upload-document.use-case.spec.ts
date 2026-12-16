@@ -13,6 +13,7 @@ import { DOCUMENT_REPOSITORY } from '../interfaces/document-repository.interface
 import type { IDocumentRepository } from '../interfaces/document-repository.interface';
 import { UploadDocumentUseCase, type UploadDocumentData } from './upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidentiality.use-case';
+import { PROTOCOLO_REPOSITORY } from '../protocolo/protocolo.repository';
 import type { JwtPayload } from '@ged/types';
 
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
@@ -50,6 +51,7 @@ const makeUploadData = (overrides: Partial<UploadDocumentData> = {}): UploadDocu
   nivelAcesso: NIVEL_ACESSO.RESTRITO,
   departamentoId: 'dept-1',
   classeId: 'classe-1',
+  origem: 'NATO_DIGITAL',
   actingUser: makeJwtPayload(),
   ...overrides,
 });
@@ -115,6 +117,7 @@ describe('UploadDocumentUseCase', () => {
         { provide: getRepositoryToken(Dossie), useValue: dossieRepo },
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
+        { provide: PROTOCOLO_REPOSITORY, useValue: { proximaSequencia: jest.fn().mockResolvedValue(1) } },
       ],
     }).compile();
 

@@ -1,4 +1,4 @@
-import type { NivelAcesso, DocumentFase } from '@ged/database';
+import type { NivelAcesso, DocumentFase, OrigemDocumento } from '@ged/database';
 
 export interface ClasseResumo {
   readonly id: string;
@@ -6,7 +6,7 @@ export interface ClasseResumo {
   readonly nome: string;
 }
 
-// Input shape for the DTO. Postgres `date` columns (validade, faseCorrenteDesde,
+// Input shape for the DTO. Postgres `date` columns (validade, dataDocumento, faseCorrenteDesde,
 // faseIntermediarioDesde) arrive from TypeORM as 'YYYY-MM-DD' strings, but are Date objects
 // when just set in memory; the derived vencimento* fields come in as Date from calcularCicloDeVida.
 // Accept both and normalize to 'YYYY-MM-DD' in the constructor. `timestamp` columns
@@ -23,6 +23,12 @@ interface DocumentResponseInput {
   temporalidadeId: string | null;
   temporalidadeVersao: number | null;
   dossieId: string | null;
+  numeroProtocolo: string;
+  hashSha256: string | null;
+  dataDocumento: Date | string;
+  origem: OrigemDocumento | null;
+  interessadoNome: string | null;
+  interessadoDocumento: string | null;
   fase: DocumentFase;
   faseCorrenteDesde: Date | string;
   faseIntermediarioDesde: Date | string | null;
@@ -55,6 +61,15 @@ export class DocumentResponseDto {
   readonly temporalidadeId!: string | null;
   readonly temporalidadeVersao!: number | null;
   readonly dossieId!: string | null;
+  // AAAA/NNNNNN, dado ao Protocolar.
+  readonly numeroProtocolo!: string;
+  // SHA-256 (hex) do Conteúdo; nulo só em documento antigo ainda sem backfill.
+  readonly hashSha256!: string | null;
+  readonly dataDocumento!: string;
+  // Nula em documento antigo ("não informado").
+  readonly origem!: OrigemDocumento | null;
+  readonly interessadoNome!: string | null;
+  readonly interessadoDocumento!: string | null;
   readonly fase!: DocumentFase;
   readonly faseCorrenteDesde!: string;
   readonly faseIntermediarioDesde!: string | null;
@@ -84,6 +99,12 @@ export class DocumentResponseDto {
     this.temporalidadeId = input.temporalidadeId;
     this.temporalidadeVersao = input.temporalidadeVersao;
     this.dossieId = input.dossieId;
+    this.numeroProtocolo = input.numeroProtocolo;
+    this.hashSha256 = input.hashSha256;
+    this.dataDocumento = toIsoDateRequired(input.dataDocumento);
+    this.origem = input.origem;
+    this.interessadoNome = input.interessadoNome;
+    this.interessadoDocumento = input.interessadoDocumento;
     this.fase = input.fase;
     this.faseCorrenteDesde = toIsoDateRequired(input.faseCorrenteDesde);
     this.faseIntermediarioDesde = toIsoDate(input.faseIntermediarioDesde);

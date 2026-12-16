@@ -12,6 +12,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { isFullAccessRole } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
 import { NivelAcessoField } from './nivel-acesso-field';
+import { InteressadoFields, interessadoSchema, somenteDigitos } from './interessado-fields';
 import { ClasseField } from './classe-field';
 
 const schema = z.object({
@@ -21,6 +22,7 @@ const schema = z.object({
   arquivoId: z.string().uuid().optional().or(z.literal('')),
   classeId: z.string().uuid().optional().or(z.literal('')),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
+  interessado: interessadoSchema,
 });
 
 type FormData = z.infer<typeof schema>;
@@ -41,7 +43,10 @@ export function CreateDossieDialog({ onClose }: Props) {
     setValue,
     watch,
     formState: { errors },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+  } = useForm<FormData>({
+    resolver: zodResolver(schema),
+    defaultValues: { interessado: { interessadoNome: '', interessadoDocumento: '' } },
+  });
 
   useEffect(() => {
     if (user?.selectedDepartmentId) {
@@ -75,6 +80,8 @@ export function CreateDossieDialog({ onClose }: Props) {
         arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
         classeId: data.classeId === '' ? undefined : data.classeId,
         nivelAcesso: data.nivelAcesso,
+        interessadoNome: data.interessado.interessadoNome.trim() || undefined,
+        interessadoDocumento: somenteDigitos(data.interessado.interessadoDocumento) || undefined,
       },
       { onSuccess: onClose },
     );
@@ -176,6 +183,20 @@ export function CreateDossieDialog({ onClose }: Props) {
                 value={field.value}
                 onChange={field.onChange}
                 placeholder="Restrito, ou o do arquivo se for mais restrito"
+              />
+            )}
+          />
+          <Controller
+            name="interessado"
+            control={control}
+            render={({ field }) => (
+              <InteressadoFields
+                value={field.value}
+                onChange={field.onChange}
+                errors={{
+                  interessadoNome: errors.interessado?.interessadoNome?.message,
+                  interessadoDocumento: errors.interessado?.interessadoDocumento?.message,
+                }}
               />
             )}
           />

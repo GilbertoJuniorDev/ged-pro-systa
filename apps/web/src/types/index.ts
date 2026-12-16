@@ -63,6 +63,7 @@ export type {
   ArquivoQuery,
   NivelAcesso,
   DocumentFase,
+  OrigemDocumento,
   DocumentDto,
   UploadDocumentInput,
   UpdateDocumentInput,
@@ -93,6 +94,7 @@ export {
   EVENTO_INICIO,
   NIVEL_ACESSO,
   DOCUMENT_FASE,
+  ORIGEM_DOCUMENTO,
   ARQUIVO_STATUS,
 } from '@ged/types';
 

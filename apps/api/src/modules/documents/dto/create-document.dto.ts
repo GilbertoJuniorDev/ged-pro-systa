@@ -7,11 +7,18 @@ import {
   IsUUID,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
+import {
+  NIVEL_ACESSO,
+  ORIGEM_DOCUMENTO,
+  type NivelAcesso,
+  type OrigemDocumento,
+} from '@ged/database';
 import { toBoolean } from '../../../common/transforms/to-boolean';
 import { emptyToUndefined } from '../../../common/transforms/empty-to-undefined';
+import { IsCpfOuCnpj, somenteDigitos } from '../../../common/validators/cpf-cnpj';
 
 export class CreateDocumentDto {
   @IsOptional()
@@ -65,4 +72,27 @@ export class CreateDocumentDto {
   @Transform(toBoolean)
   @IsBoolean()
   readonly exigeCadastro?: boolean;
+
+  // Data do documento, distinta da data do Protocolo; sem ela vale o dia do Protocolo.
+  @IsOptional()
+  @Transform(emptyToUndefined)
+  @IsDateString({ strict: true })
+  readonly dataDocumento?: string;
+
+  // Obrigatória em todo novo Documento.
+  @IsIn(Object.values(ORIGEM_DOCUMENTO), { message: 'Informe a origem: nato-digital ou digitalizado' })
+  readonly origem!: OrigemDocumento;
+
+  // Interessado: nome, com CPF/CNPJ opcional (o documento exige o nome).
+  @ValidateIf((dto: CreateDocumentDto) => dto.interessadoNome !== undefined || dto.interessadoDocumento !== undefined)
+  @Transform(emptyToUndefined)
+  @IsString({ message: 'Informe o nome do Interessado' })
+  @MinLength(2)
+  @MaxLength(200)
+  readonly interessadoNome?: string;
+
+  @IsOptional()
+  @Transform(somenteDigitos)
+  @IsCpfOuCnpj()
+  readonly interessadoDocumento?: string;
 }

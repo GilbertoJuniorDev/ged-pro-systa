@@ -27,6 +27,12 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
     fase: DOCUMENT_FASE.CORRENTE,
     faseCorrenteDesde: new Date('2026-01-01'),
     faseIntermediarioDesde: null,
+    numeroProtocolo: '2026/000001',
+    hashSha256: null,
+    dataDocumento: new Date('2026-01-01'),
+    origem: null,
+    interessadoNome: null,
+    interessadoDocumento: null,
     arquivoNome: 'contrato.pdf',
     arquivoChave: 'drive-file-id',
     arquivoMimeType: 'application/pdf',
@@ -55,6 +61,12 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
     fase: DOCUMENT_FASE.CORRENTE,
     faseCorrenteDesde: new Date('2026-01-01'),
     faseIntermediarioDesde: null,
+    numeroProtocolo: '2026/000001',
+    hashSha256: null,
+    dataDocumento: new Date('2026-01-01'),
+    origem: null,
+    interessadoNome: null,
+    interessadoDocumento: null,
     arquivoNome: 'contrato.pdf',
     arquivoMimeType: 'application/pdf',
     arquivoTamanho: 1024,
@@ -186,6 +198,7 @@ describe('DocumentsController', () => {
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
       departamentoId: 'dept-1',
       classeId: 'classe-1',
+      origem: 'NATO_DIGITAL',
     };
     const file = { originalname: 'contrato.pdf' } as Express.Multer.File;
 

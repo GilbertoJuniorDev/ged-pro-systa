@@ -73,7 +73,12 @@ type DocumentRow = Pick<
   | 'criadoPor'
   | 'createdAt'
   | 'updatedAt'
-> & { faseCorrenteDesde: string };
+  | 'numeroProtocolo'
+  | 'hashSha256'
+  | 'origem'
+  | 'interessadoNome'
+  | 'interessadoDocumento'
+> & { faseCorrenteDesde: string; dataDocumento: string };
 
 // Fakes em memória: o teste observa o comportamento pela API HTTP, não pelas chamadas.
 class Banco {
@@ -119,6 +124,8 @@ class InMemoryDossieRepository implements IDossieRepository {
       classeId: data.classeId ?? null,
       temporalidadeId: null,
       nivelAcesso: data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO,
+      interessadoNome: data.interessadoNome ?? null,
+      interessadoDocumento: data.interessadoDocumento ?? null,
       createdAt: new Date('2026-01-01T00:00:00Z'),
       updatedAt: new Date('2026-01-01T00:00:00Z'),
     };
@@ -233,6 +240,12 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
       dossieId: null,
       fase: DOCUMENT_FASE.CORRENTE,
       faseCorrenteDesde: '2020-01-01',
+      numeroProtocolo: '2020/000001',
+      hashSha256: null,
+      dataDocumento: '2020-01-01',
+      origem: null,
+      interessadoNome: null,
+      interessadoDocumento: null,
       faseIntermediarioDesde: null,
       arquivoNome: 'contrato.pdf',
       arquivoChave: 'chave',
@@ -362,6 +375,63 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
         .expect(400);
 
       expect(body.error.message).toBe('A Classe não está disponível para este departamento');
+    });
+
+    it('should register the Interessado of the Dossiê, keeping only the digits of the CPF/CNPJ', async () => {
+      const { body } = await http()
+        .post('/dossies')
+        .set('Authorization', token())
+        .send({
+          nome: 'Processo 123',
+          departamentoId: DEPT,
+          interessadoNome: 'Empresa Ltda',
+          interessadoDocumento: '11.222.333/0001-81',
+        })
+        .expect(201);
+
+      expect(body.data).toEqual(
+        expect.objectContaining({
+          interessadoNome: 'Empresa Ltda',
+          interessadoDocumento: '11222333000181',
+        }),
+      );
+    });
+
+    it('should change and clear the Interessado of the Dossiê', async () => {
+      const { body: criado } = await http()
+        .post('/dossies')
+        .set('Authorization', token())
+        .send({ nome: 'Processo 123', departamentoId: DEPT, interessadoNome: 'Maria' })
+        .expect(201);
+
+      const { body: alterado } = await http()
+        .patch(`/dossies/${criado.data.id}`)
+        .set('Authorization', token())
+        .send({ interessadoNome: 'Maria da Silva', interessadoDocumento: '529.982.247-25' })
+        .expect(200);
+      expect(alterado.data).toEqual(
+        expect.objectContaining({ interessadoNome: 'Maria da Silva', interessadoDocumento: '52998224725' }),
+      );
+
+      const { body: limpo } = await http()
+        .patch(`/dossies/${criado.data.id}`)
+        .set('Authorization', token())
+        .send({ interessadoNome: null, interessadoDocumento: null })
+        .expect(200);
+      expect(limpo.data).toEqual(
+        expect.objectContaining({ interessadoNome: null, interessadoDocumento: null }),
+      );
+    });
+
+    it.each([
+      ['an invalid CPF/CNPJ', { interessadoNome: 'Maria', interessadoDocumento: '111.111.111-11' }],
+      ['a CPF/CNPJ without the nome do Interessado', { interessadoDocumento: '529.982.247-25' }],
+    ])('should refuse a Dossiê with %s', async (_caso, interessado) => {
+      await http()
+        .post('/dossies')
+        .set('Authorization', token())
+        .send({ nome: 'Processo 123', departamentoId: DEPT, ...interessado })
+        .expect(400);
     });
 
     it('should no longer accept série', async () => {

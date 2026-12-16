@@ -21,6 +21,8 @@ export interface UpdateDossiePayload {
   arquivoId?: string | null;
   classeId?: string;
   nivelAcesso?: NivelAcesso;
+  interessadoNome?: string | null;
+  interessadoDocumento?: string | null;
 }
 
 function buildQueryString(query: DossieQuery): string {

@@ -160,8 +160,8 @@ export class DashboardRepository implements IDashboardRepository {
   // Consulta equivalente a `calcularCicloDeVida(...).aptoTransferencia` (módulo de ciclo de
   // vida), feita em SQL para não carregar os documentos: com Temporalidade fixada (inner
   // join), na FASE_APTA_TRANSFERENCIA e com início da contagem + prazo corrente (na unidade
-  // da versão) <= agora. Mesmas premissas do DocumentsService.toResponseDto: a data do
-  // documento é fase_corrente_desde, e por ENCERRAMENTO_DOSSIE a contagem ainda não começa
+  // da versão) <= agora. Mesmas premissas do DocumentsService.toResponseDto: a contagem
+  // por DATA_DOCUMENTO parte de data_documento, e por ENCERRAMENTO_DOSSIE ainda não começa
   // (o Dossiê não tem encerramento até o #42).
   async countElegiveisTransferencia(scope: AccessScope | null): Promise<number> {
     const qb = this.documentRepo
@@ -172,7 +172,7 @@ export class DashboardRepository implements IDashboardRepository {
         eventoInicio: EVENTO_INICIO.DATA_DOCUMENTO,
       })
       .andWhere(
-        `document.fase_corrente_desde + make_interval(months => temporalidade.prazo_corrente * (CASE WHEN temporalidade.unidade = :anos THEN 12 ELSE 1 END)) <= NOW()`,
+        `document.data_documento + make_interval(months => temporalidade.prazo_corrente * (CASE WHEN temporalidade.unidade = :anos THEN 12 ELSE 1 END)) <= NOW()`,
         { anos: UNIDADE_PRAZO.ANOS },
       );
     this.applyAccessScope(qb, 'document', scope);

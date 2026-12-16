@@ -46,6 +46,8 @@ export {
   type NivelAcesso,
   DOCUMENT_FASE,
   type DocumentFase,
+  ORIGEM_DOCUMENTO,
+  type OrigemDocumento,
 } from './entities/document.entity';
 export {
   DocumentLead,

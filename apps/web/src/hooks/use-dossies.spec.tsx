@@ -44,6 +44,8 @@ function makeDossie(overrides: Partial<DossieDto> = {}): DossieDto {
     isActive: true,
     departamentoId: 'dept-1',
     arquivoId: null,
+    interessadoNome: null,
+    interessadoDocumento: null,
     classeId: null,
     temporalidadeId: null,
     documentsCount: 0,

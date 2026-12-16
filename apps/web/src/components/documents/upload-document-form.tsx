@@ -19,6 +19,9 @@ import { Combobox } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
 import { ConfidentialitySection } from '@/components/documents/confidentiality-section';
 import { confidentialitySchema } from '@/components/documents/confidentiality-schema';
+import { ProtocoloFields } from '@/components/documents/protocolo-fields';
+import { hojeIso, protocoloSchema } from '@/components/documents/protocolo-schema';
+import { somenteDigitos } from '@/components/documents/interessado-fields';
 
 const ALLOWED_EXTENSIONS = '.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.txt';
 const ALLOWED_MIME_TYPES = [
@@ -47,6 +50,7 @@ const schema = z
     classeId: z.string().optional().or(z.literal('')),
     dossieId: z.string().optional().or(z.literal('')),
     confidentiality: confidentialitySchema,
+    protocolo: protocoloSchema,
   })
   .superRefine((val, ctx) => {
     if (val.classeId && !val.departamentoId) {
@@ -91,6 +95,7 @@ export function UploadDocumentForm() {
         exigeCadastro: false,
         destaque: false,
       },
+      protocolo: { dataDocumento: hojeIso(), interessadoNome: '', interessadoDocumento: '' },
     },
   });
 
@@ -149,6 +154,11 @@ export function UploadDocumentForm() {
     validateAndSetFile(e.dataTransfer.files[0]);
   }
 
+  // Com outros campos inválidos o onSubmit não roda: avisa da falta do documento também.
+  function onInvalid() {
+    if (!file) setFileError('Selecione um documento para protocolar');
+  }
+
   function onSubmit(data: FormData) {
     if (!file) {
       setFileError('Selecione um documento para protocolar');
@@ -168,13 +178,17 @@ export function UploadDocumentForm() {
         exigeCadastro: data.confidentiality.exigeCadastro,
         accessDepartamentoIds: data.confidentiality.accessDepartamentoIds,
         accessUserIds: data.confidentiality.accessUserIds,
+        dataDocumento: data.protocolo.dataDocumento,
+        origem: data.protocolo.origem,
+        interessadoNome: data.protocolo.interessadoNome.trim() || undefined,
+        interessadoDocumento: somenteDigitos(data.protocolo.interessadoDocumento) || undefined,
       },
       { onSuccess: () => router.push('/documents') },
     );
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-5">
       {/* Dropzone */}
       <div>
         <label className="block text-sm text-muted-foreground mb-1.5">
@@ -264,6 +278,23 @@ export function UploadDocumentForm() {
         />
         {errors.descricao && <p className="text-danger text-xs mt-1">{errors.descricao.message}</p>}
       </div>
+
+      <Controller
+        name="protocolo"
+        control={control}
+        render={({ field }) => (
+          <ProtocoloFields
+            value={field.value}
+            onChange={field.onChange}
+            errors={{
+              dataDocumento: errors.protocolo?.dataDocumento?.message,
+              origem: errors.protocolo?.origem?.message,
+              interessadoNome: errors.protocolo?.interessadoNome?.message,
+              interessadoDocumento: errors.protocolo?.interessadoDocumento?.message,
+            }}
+          />
+        )}
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
