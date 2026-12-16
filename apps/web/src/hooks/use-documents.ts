@@ -9,6 +9,7 @@ import type {
   NivelAcesso,
   DocumentDto,
   DocumentFase,
+  OrigemDocumento,
   UpdateDocumentInput,
 } from '../types';
 
@@ -44,6 +45,11 @@ export interface UploadDocumentPayload {
   exigeCadastro?: boolean;
   accessDepartamentoIds?: string[];
   accessUserIds?: string[];
+  // Protocolo: data do documento ('YYYY-MM-DD'), origem e Interessado (CPF/CNPJ só dígitos).
+  dataDocumento?: string;
+  origem: OrigemDocumento;
+  interessadoNome?: string;
+  interessadoDocumento?: string;
 }
 
 function buildQueryString(filters: DocumentFilters): string {
@@ -104,6 +110,12 @@ export function useUploadDocument() {
       if (payload.dossieId) formData.append('dossieId', payload.dossieId);
       if (payload.destaque !== undefined) formData.append('destaque', String(payload.destaque));
       if (payload.exigeCadastro !== undefined) formData.append('exigeCadastro', String(payload.exigeCadastro));
+      formData.append('origem', payload.origem);
+      if (payload.dataDocumento) formData.append('dataDocumento', payload.dataDocumento);
+      if (payload.interessadoNome) formData.append('interessadoNome', payload.interessadoNome);
+      if (payload.interessadoDocumento) {
+        formData.append('interessadoDocumento', payload.interessadoDocumento);
+      }
       // `[]` suffix (not a bare repeated key): the API's multer stack (multer -> append-field)
       // only turns a repeated *bare* key into an array starting from its 2nd occurrence — a
       // single value stays a raw string, which would fail CreateDocumentDto's

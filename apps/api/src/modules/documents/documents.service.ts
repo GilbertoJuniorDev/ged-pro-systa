@@ -385,9 +385,7 @@ export class DocumentsService {
     const { vencimentoCorrente, vencimentoIntermediario, aptoTransferencia } = calcularCicloDeVida(
       {
         fase: document.fase,
-        // Até existir `data_documento` (#45), a entrada do documento na fase corrente é a
-        // data de referência — mesma premissa da migração série → Temporalidade v1.
-        dataDocumento: document.faseCorrenteDesde,
+        dataDocumento: document.dataDocumento,
         // Dossiê ainda não tem encerramento (#42): a contagem por ENCERRAMENTO_DOSSIE não começa.
         dataEncerramento: null,
         faseIntermediarioDesde: document.faseIntermediarioDesde,
@@ -411,6 +409,12 @@ export class DocumentsService {
       temporalidadeId: document.temporalidadeId,
       temporalidadeVersao: temporalidade?.versao ?? null,
       dossieId: document.dossieId,
+      numeroProtocolo: document.numeroProtocolo,
+      hashSha256: document.hashSha256,
+      dataDocumento: document.dataDocumento,
+      origem: document.origem,
+      interessadoNome: document.interessadoNome,
+      interessadoDocumento: document.interessadoDocumento,
       fase: document.fase,
       faseCorrenteDesde: document.faseCorrenteDesde,
       faseIntermediarioDesde: document.faseIntermediarioDesde,

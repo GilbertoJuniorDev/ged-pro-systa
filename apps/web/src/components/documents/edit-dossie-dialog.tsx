@@ -11,6 +11,12 @@ import { useDepartments } from '@/hooks/use-departments';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Combobox } from '@/components/ui/combobox';
 import { NivelAcessoField } from './nivel-acesso-field';
+import {
+  InteressadoFields,
+  interessadoDoDto,
+  interessadoSchema,
+  somenteDigitos,
+} from './interessado-fields';
 
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
@@ -18,6 +24,7 @@ const schema = z.object({
   isActive: z.boolean().optional(),
   arquivoId: z.string().uuid().optional().or(z.literal('')),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
+  interessado: interessadoSchema,
 });
 
 type FormData = z.infer<typeof schema>;
@@ -36,7 +43,10 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
     control,
     reset,
     formState: { errors },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+  } = useForm<FormData>({
+    resolver: zodResolver(schema),
+    defaultValues: { interessado: interessadoDoDto(dossie) },
+  });
 
   useEffect(() => {
     reset({
@@ -45,6 +55,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
       isActive: dossie.isActive,
       arquivoId: dossie.arquivoId ?? '',
       nivelAcesso: dossie.nivelAcesso,
+      interessado: interessadoDoDto(dossie),
     });
   }, [dossie, reset]);
 
@@ -69,6 +80,9 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
           isActive: data.isActive,
           arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
           nivelAcesso: data.nivelAcesso,
+          // Vazio limpa o Interessado.
+          interessadoNome: data.interessado.interessadoNome.trim() || null,
+          interessadoDocumento: somenteDigitos(data.interessado.interessadoDocumento) || null,
         },
       },
       { onSuccess: onClose },
@@ -136,6 +150,20 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
                 value={field.value}
                 onChange={field.onChange}
                 placeholder="Selecionar…"
+              />
+            )}
+          />
+          <Controller
+            name="interessado"
+            control={control}
+            render={({ field }) => (
+              <InteressadoFields
+                value={field.value}
+                onChange={field.onChange}
+                errors={{
+                  interessadoNome: errors.interessado?.interessadoNome?.message,
+                  interessadoDocumento: errors.interessado?.interessadoDocumento?.message,
+                }}
               />
             )}
           />

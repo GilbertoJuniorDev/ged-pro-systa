@@ -19,6 +19,12 @@ import { StorageModule } from '../storage/storage.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
 import { ClassesModule } from '../classes/classes.module';
+import { PROTOCOLO_REPOSITORY, ProtocoloRepository } from './protocolo/protocolo.repository';
+import {
+  HASH_CONTEUDO_REPOSITORY,
+  HashConteudoBackfillService,
+  HashConteudoRepository,
+} from './protocolo/hash-conteudo-backfill.service';
 
 @NestModule({
   imports: [
@@ -40,6 +46,9 @@ import { ClassesModule } from '../classes/classes.module';
     { provide: DOCUMENT_REPOSITORY, useClass: DocumentsRepository },
     DocumentsService,
     UploadDocumentUseCase,
+    { provide: PROTOCOLO_REPOSITORY, useClass: ProtocoloRepository },
+    { provide: HASH_CONTEUDO_REPOSITORY, useClass: HashConteudoRepository },
+    HashConteudoBackfillService,
     ApplyDocumentConfidentialityUseCase,
     RolesGuard,
     PermissionsGuard,

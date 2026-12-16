@@ -59,8 +59,8 @@ describe('CreateDocumentDto', () => {
     expect(flagErrors[0]?.constraints).toHaveProperty('isBoolean');
   });
 
-  it('validates an empty body when only the file is sent (upload só repositório)', async () => {
-    const instance = plainToInstance(CreateDocumentDto, {});
+  it('validates a body with only the origem when only the file is sent (upload só repositório)', async () => {
+    const instance = plainToInstance(CreateDocumentDto, { origem: 'NATO_DIGITAL' });
 
     const errors = await validate(instance);
     expect(errors).toEqual([]);
@@ -71,6 +71,7 @@ describe('CreateDocumentDto', () => {
       nome: '',
       departamentoId: '',
       classeId: '',
+      origem: 'DIGITALIZADO',
     });
 
     expect(instance.nome).toBeUndefined();

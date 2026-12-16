@@ -73,15 +73,26 @@ function attachFile(container: HTMLElement) {
   return file;
 }
 
+function escolherOrigem(label: 'Nato-digital' | 'Digitalizado') {
+  fireEvent.click(screen.getByRole('button', { name: 'Selecione a origem' }));
+  fireEvent.click(screen.getByRole('option', { name: label }));
+}
+
+function hojeLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 describe('UploadDocumentForm', () => {
   afterEach(() => {
     jest.clearAllMocks();
   });
 
-  it('submits with only the file when no other field is filled (upload só repositório)', async () => {
+  it('submits with only the file and the origem when no other field is filled (upload só repositório)', async () => {
     setup();
     const { container } = render(<UploadDocumentForm />);
     const file = attachFile(container);
+    escolherOrigem('Nato-digital');
 
     fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
 
@@ -99,7 +110,60 @@ describe('UploadDocumentForm', () => {
       exigeCadastro: false,
       accessDepartamentoIds: [],
       accessUserIds: [],
+      dataDocumento: hojeLocal(),
+      origem: 'NATO_DIGITAL',
+      interessadoNome: undefined,
+      interessadoDocumento: undefined,
     });
+  });
+
+  it('exige a origem do documento', async () => {
+    setup();
+    const { container } = render(<UploadDocumentForm />);
+    attachFile(container);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
+
+    expect(await screen.findByText('Selecione a origem')).toBeInTheDocument();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+
+  it('envia o Interessado com o CPF/CNPJ só com dígitos', async () => {
+    setup();
+    const { container } = render(<UploadDocumentForm />);
+    attachFile(container);
+    escolherOrigem('Digitalizado');
+    fireEvent.change(screen.getByLabelText('Interessado'), { target: { value: 'Maria da Silva' } });
+    fireEvent.change(screen.getByLabelText('CPF/CNPJ do Interessado'), {
+      target: { value: '529.982.247-25' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
+
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    const [payload] = mockMutate.mock.calls[0] as [Record<string, unknown>, unknown];
+    expect(payload).toMatchObject({
+      origem: 'DIGITALIZADO',
+      interessadoNome: 'Maria da Silva',
+      interessadoDocumento: '52998224725',
+    });
+  });
+
+  it.each([
+    ['inválido', 'Maria', '123.456.789-00', 'CPF/CNPJ inválido'],
+    ['sem o nome do Interessado', '', '529.982.247-25', 'Informe o nome do Interessado'],
+  ])('recusa CPF/CNPJ %s', async (_caso, nome, documento, mensagem) => {
+    setup();
+    const { container } = render(<UploadDocumentForm />);
+    attachFile(container);
+    escolherOrigem('Digitalizado');
+    fireEvent.change(screen.getByLabelText('Interessado'), { target: { value: nome } });
+    fireEvent.change(screen.getByLabelText('CPF/CNPJ do Interessado'), { target: { value: documento } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
+
+    expect(await screen.findByText(mensagem)).toBeInTheDocument();
+    expect(mockMutate).not.toHaveBeenCalled();
   });
 
   it('shows an error and does not submit when no file is attached', async () => {
@@ -135,6 +199,7 @@ describe('UploadDocumentForm', () => {
     expect(serieTrigger).not.toBeDisabled();
     fireEvent.click(serieTrigger);
     fireEvent.click(screen.getByRole('option', { name: 'FIN-01 — Contratos' }));
+    escolherOrigem('Nato-digital');
 
     fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
 

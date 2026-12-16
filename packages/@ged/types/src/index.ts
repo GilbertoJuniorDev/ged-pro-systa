@@ -454,6 +454,9 @@ export interface DossieDto {
   readonly departamentoId: string;
   readonly arquivoId: string | null;
   readonly nivelAcesso: NivelAcesso;
+  readonly interessadoNome: string | null;
+  // CPF/CNPJ só com dígitos.
+  readonly interessadoDocumento: string | null;
   readonly documentsCount: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -466,6 +469,8 @@ export interface UpsertDossieInput {
   readonly departamentoId: string;
   readonly arquivoId?: string | null;
   readonly nivelAcesso?: NivelAcesso;
+  readonly interessadoNome?: string | null;
+  readonly interessadoDocumento?: string | null;
 }
 
 export interface DossieQuery {
@@ -560,6 +565,14 @@ export const DOCUMENT_FASE = {
 
 export type DocumentFase = (typeof DOCUMENT_FASE)[keyof typeof DOCUMENT_FASE];
 
+// Origem do Documento: nasceu digital ou é a digitalização de um original físico.
+export const ORIGEM_DOCUMENTO = {
+  NATO_DIGITAL: 'NATO_DIGITAL',
+  DIGITALIZADO: 'DIGITALIZADO',
+} as const;
+
+export type OrigemDocumento = (typeof ORIGEM_DOCUMENTO)[keyof typeof ORIGEM_DOCUMENTO];
+
 export interface DocumentDto {
   readonly id: string;
   readonly nome: string;
@@ -569,6 +582,14 @@ export interface DocumentDto {
   readonly departamentoId: string | null;
   readonly serieId: string | null;
   readonly dossieId: string | null;
+  // Protocolo (AAAA/NNNNNN) e SHA-256 do Conteúdo; hash nulo só em documento antigo sem backfill.
+  readonly numeroProtocolo: string;
+  readonly hashSha256: string | null;
+  readonly dataDocumento: string;
+  // Nula em documento antigo ("não informado").
+  readonly origem: OrigemDocumento | null;
+  readonly interessadoNome: string | null;
+  readonly interessadoDocumento: string | null;
   readonly fase: DocumentFase;
   readonly faseCorrenteDesde: string;
   readonly faseIntermediarioDesde: string | null;
@@ -599,6 +620,10 @@ export interface UploadDocumentInput {
   readonly exigeCadastro?: boolean;
   readonly accessDepartamentoIds?: string[];
   readonly accessUserIds?: string[];
+  readonly dataDocumento?: string;
+  readonly origem: OrigemDocumento;
+  readonly interessadoNome?: string;
+  readonly interessadoDocumento?: string;
 }
 
 export interface UpdateDocumentInput {

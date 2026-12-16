@@ -8,6 +8,8 @@ export interface CreateDossieData {
   readonly arquivoId?: string | null;
   readonly classeId?: string | null;
   readonly nivelAcesso?: NivelAcesso;
+  readonly interessadoNome?: string | null;
+  readonly interessadoDocumento?: string | null;
 }
 
 export interface UpdateDossieData {
@@ -15,6 +17,8 @@ export interface UpdateDossieData {
   readonly descricao?: string | null;
   readonly isActive?: boolean;
   readonly arquivoId?: string | null;
+  readonly interessadoNome?: string | null;
+  readonly interessadoDocumento?: string | null;
 }
 
 export interface DossieQueryFilter {

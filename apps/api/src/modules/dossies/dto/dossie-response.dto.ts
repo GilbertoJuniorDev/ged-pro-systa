@@ -11,6 +11,9 @@ export class DossieResponseDto {
   // Versão da Temporalidade fixada no encerramento; nula enquanto aberto.
   readonly temporalidadeId!: string | null;
   readonly nivelAcesso!: NivelAcesso;
+  readonly interessadoNome!: string | null;
+  // CPF/CNPJ só com dígitos.
+  readonly interessadoDocumento!: string | null;
   readonly documentsCount!: number;
   readonly createdAt!: Date;
   readonly updatedAt!: Date;
@@ -26,6 +29,8 @@ export class DossieResponseDto {
     this.classeId = partial.classeId;
     this.temporalidadeId = partial.temporalidadeId;
     this.nivelAcesso = partial.nivelAcesso;
+    this.interessadoNome = partial.interessadoNome;
+    this.interessadoDocumento = partial.interessadoDocumento;
     this.documentsCount = partial.documentsCount;
     this.createdAt = partial.createdAt;
     this.updatedAt = partial.updatedAt;

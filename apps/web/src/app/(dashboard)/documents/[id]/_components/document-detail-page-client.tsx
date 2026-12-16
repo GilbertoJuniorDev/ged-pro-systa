@@ -13,6 +13,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { formatBytes } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
+import { ProtocoloDetails } from '@/components/documents/protocolo-details';
 import { EditConfidentialityDialog } from './edit-confidentiality-dialog';
 
 const NIVEL_ACESSO_BADGE: Record<NivelAcesso, string> = {
@@ -237,6 +238,7 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
         </div>
 
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 border-t border-border pt-6">
+          <ProtocoloDetails document={document} />
           <Field label="Departamento">{departamentoNome}</Field>
           <Field label="Série">{serieLabel}</Field>
           <Field label="Dossiê">{dossieNome ?? <span className="italic text-muted-foreground">Avulso</span>}</Field>
