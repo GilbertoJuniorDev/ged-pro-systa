@@ -12,12 +12,14 @@ import { useAuth } from '@/hooks/use-auth';
 import { isFullAccessRole } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
 import { NivelAcessoField } from './nivel-acesso-field';
+import { ClasseField } from './classe-field';
 
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
   descricao: z.string().max(500, 'Máximo 500 caracteres').optional().or(z.literal('')),
   departamentoId: z.string().uuid('Selecione um departamento'),
   arquivoId: z.string().uuid().optional().or(z.literal('')),
+  classeId: z.string().uuid().optional().or(z.literal('')),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
 });
 
@@ -71,6 +73,7 @@ export function CreateDossieDialog({ onClose }: Props) {
         descricao: data.descricao ?? null,
         departamentoId: data.departamentoId,
         arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
+        classeId: data.classeId === '' ? undefined : data.classeId,
         nivelAcesso: data.nivelAcesso,
       },
       { onSuccess: onClose },
@@ -151,6 +154,19 @@ export function CreateDossieDialog({ onClose }: Props) {
               )}
             />
           </div>
+          <Controller
+            name="classeId"
+            control={control}
+            render={({ field }) => (
+              <ClasseField
+                id="classeId"
+                departamentoId={departamentoIdSelecionado || undefined}
+                value={field.value}
+                onChange={field.onChange}
+                disabled={!departamentoIdSelecionado}
+              />
+            )}
+          />
           <Controller
             name="nivelAcesso"
             control={control}

@@ -1,0 +1,56 @@
+'use client';
+
+import { useClasses } from '@/hooks/use-classes';
+import { classesSelecionaveis, rotuloClasse } from '@/lib/classes';
+import { Combobox } from '@/components/ui/combobox';
+
+interface Props {
+  readonly id: string;
+  readonly departamentoId: string | undefined;
+  readonly value: string | undefined;
+  readonly onChange: (classeId: string) => void;
+  readonly placeholder?: string;
+  readonly disabled?: boolean;
+  readonly error?: string;
+  readonly hint?: string;
+}
+
+/** Seleção de Classe folha do Plano de Classificação, filtrada pela restrição de departamento. */
+export function ClasseField({
+  id,
+  departamentoId,
+  value,
+  onChange,
+  placeholder = 'Selecione a Classe',
+  disabled,
+  error,
+  hint,
+}: Props) {
+  const { data: classes } = useClasses();
+  const options = classesSelecionaveis(classes ?? [], departamentoId).map((c) => ({
+    value: c.id,
+    label: rotuloClasse(c),
+  }));
+
+  return (
+    <div>
+      <label className="block text-sm text-muted-foreground mb-1" htmlFor={id}>
+        Classe
+      </label>
+      <Combobox
+        id={id}
+        value={value ?? ''}
+        onValueChange={onChange}
+        options={options}
+        placeholder={placeholder}
+        disabled={disabled}
+        error={!!error}
+      />
+      {error ? (
+        <p className="text-danger text-xs mt-1">{error}</p>
+      ) : (
+        hint && <p className="text-xs text-muted-foreground mt-1">{hint}</p>
+      )}
+    </div>
+  );
+}

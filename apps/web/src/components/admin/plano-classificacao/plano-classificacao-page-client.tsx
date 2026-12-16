@@ -6,13 +6,13 @@ import { useModoUso } from '@/hooks/use-modo-uso';
 import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { ClasseTree } from '@/components/admin/plano-classificacao/classe-tree';
-import { ClasseFormDialog } from '@/components/admin/plano-classificacao/classe-form-dialog';
-import { TemporalidadePanel } from '@/components/admin/plano-classificacao/temporalidade-panel';
+import { ClasseTree } from './classe-tree';
+import { ClasseFormDialog } from './classe-form-dialog';
+import { TemporalidadePanel } from './temporalidade-panel';
 import {
   BUTTON_PRIMARY_CLASS,
   BUTTON_SECONDARY_CLASS,
-} from '@/components/admin/plano-classificacao/form-styles';
+} from './form-styles';
 
 type Dialogo = 'criar' | 'editar' | 'remover' | null;
 

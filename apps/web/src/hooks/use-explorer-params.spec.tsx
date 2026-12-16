@@ -40,6 +40,7 @@ describe('useExplorerParams — defaults and parsing', () => {
       status: '',
       fase: '',
       conf: '',
+      classe: '',
       avulsos: 'documentos',
     });
     expect(result.current.mode).toBe('view');
@@ -57,8 +58,8 @@ describe('useExplorerParams — defaults and parsing', () => {
     expect(result.current.params.page).toBe(1);
   });
 
-  it('reads q, depto, status, fase and conf verbatim', () => {
-    setup('q=contrato&depto=dept-1&status=ABERTO&fase=CORRENTE&conf=RESTRITO');
+  it('reads q, depto, status, fase, conf and classe verbatim', () => {
+    setup('q=contrato&depto=dept-1&status=ABERTO&fase=CORRENTE&conf=RESTRITO&classe=classe-1');
     const { result } = renderHook(() => useExplorerParams());
     expect(result.current.params).toMatchObject({
       q: 'contrato',
@@ -66,6 +67,7 @@ describe('useExplorerParams — defaults and parsing', () => {
       status: 'ABERTO',
       fase: 'CORRENTE',
       conf: 'RESTRITO',
+      classe: 'classe-1',
     });
   });
 });
@@ -123,7 +125,7 @@ describe('useExplorerParams — setParams', () => {
 
 describe('useExplorerParams — setTab', () => {
   it('clears drill-down and filters but preserves q and depto, and pushes', () => {
-    setup('q=contrato&depto=dept-1&arquivo=a1&dossie=d1&page=3&status=ABERTO&fase=CORRENTE&conf=RESTRITO');
+    setup('q=contrato&depto=dept-1&arquivo=a1&dossie=d1&page=3&status=ABERTO&fase=CORRENTE&conf=RESTRITO&classe=c1');
     const { result } = renderHook(() => useExplorerParams());
 
     result.current.setTab('dossies');

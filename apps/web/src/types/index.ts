@@ -47,6 +47,7 @@ export type {
   DocumentSeriesDto,
   UpsertDocumentSeriesInput,
   ClasseDto,
+  ClasseResumo,
   UpsertClasseInput,
   TemporalidadeDto,
   PublishTemporalidadeInput,
