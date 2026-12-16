@@ -382,6 +382,14 @@ export class DocumentsService {
       );
     }
 
+    if (document.dossieId !== null && !document.dossie) {
+      throw new Error(
+        `Documento ${document.id} carregado sem o Dossiê (dossieId=${document.dossieId})`,
+      );
+    }
+    // Documento em Dossiê não tem Classe própria: vale a do Dossiê.
+    const classe = document.dossieId !== null ? (document.dossie?.classe ?? null) : document.classe;
+
     const { vencimentoCorrente, vencimentoIntermediario, aptoTransferencia } = calcularCicloDeVida(
       {
         fase: document.fase,
@@ -402,10 +410,8 @@ export class DocumentsService {
       validade: document.validade,
       nivelAcesso: document.nivelAcesso,
       departamentoId: document.departamentoId,
-      classeId: document.classeId,
-      classe: document.classe
-        ? { id: document.classe.id, codigo: document.classe.codigo, nome: document.classe.nome }
-        : null,
+      classeId: classe?.id ?? null,
+      classe: classe ? { id: classe.id, codigo: classe.codigo, nome: classe.nome } : null,
       temporalidadeId: document.temporalidadeId,
       temporalidadeVersao: temporalidade?.versao ?? null,
       dossieId: document.dossieId,

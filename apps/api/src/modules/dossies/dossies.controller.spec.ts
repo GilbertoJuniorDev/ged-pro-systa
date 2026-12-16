@@ -10,10 +10,15 @@ import { UserDepartmentsService } from '../user-departments/user-departments.ser
 import { ClassesService } from '../classes/classes.service';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { DossiesController } from './dossies.controller';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { CreateDossieDto } from './dto/create-dossie.dto';
 import type { UpdateDossieDto } from './dto/update-dossie.dto';
+
+// Modo RED: Classe opcional. A obrigatoriedade no GED é coberta em
+// test/integration/classificar-documentos.integration.spec.ts.
+const modoRed = { permite: jest.fn(async (modos: readonly string[]) => modos.includes('RED')) };
 
 const makeDossie = (overrides: Partial<Dossie> = {}): Dossie =>
   ({
@@ -82,6 +87,7 @@ describe('DossiesController', () => {
       controllers: [DossiesController],
       providers: [
         DossiesService,
+        { provide: ModoUsoService, useValue: modoRed },
         { provide: DOSSIE_REPOSITORY, useValue: mockRepository },
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         { provide: getRepositoryToken(Arquivo), useValue: mockArquivoRepository },

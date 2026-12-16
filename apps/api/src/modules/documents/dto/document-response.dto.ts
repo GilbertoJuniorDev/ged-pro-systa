@@ -54,7 +54,7 @@ export class DocumentResponseDto {
   readonly validade!: string | null;
   readonly nivelAcesso!: NivelAcesso;
   readonly departamentoId!: string | null;
-  // Classe própria (só documento avulso; em Dossiê vale a Classe do Dossiê).
+  // Classe própria (documento avulso) ou, para documento em Dossiê, a Classe do Dossiê.
   readonly classeId!: string | null;
   readonly classe!: ClasseResumo | null;
   // Versão da Temporalidade fixada no Documento — base dos vencimentos.

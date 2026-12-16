@@ -47,6 +47,9 @@ export class DossiesRepository implements IDossieRepository {
     if (filter.classeId) {
       qb.andWhere('dossie.classe_id = :classeId', { classeId: filter.classeId });
     }
+    if (filter.semClasse) {
+      qb.andWhere('dossie.classe_id IS NULL');
+    }
     if (filter.semArquivo) {
       qb.andWhere('dossie.arquivo_id IS NULL');
     }

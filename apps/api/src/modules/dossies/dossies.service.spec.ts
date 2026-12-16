@@ -7,8 +7,13 @@ import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { IDossieRepository } from './interfaces/dossie-repository.interface';
+
+// Modo RED: Classe opcional. A obrigatoriedade no GED é coberta em
+// test/integration/classificar-documentos.integration.spec.ts.
+const modoRed = { permite: jest.fn(async (modos: readonly string[]) => modos.includes('RED')) };
 
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
@@ -82,6 +87,7 @@ describe('DossiesService', () => {
     const testModule: TestingModule = await Test.createTestingModule({
       providers: [
         DossiesService,
+        { provide: ModoUsoService, useValue: modoRed },
         { provide: DOSSIE_REPOSITORY, useValue: mockRepository },
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         { provide: getRepositoryToken(Arquivo), useValue: mockArquivoRepository },

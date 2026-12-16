@@ -27,6 +27,8 @@ export interface DossieQueryFilter {
   // Quando true, restringe a listagem a dossiês sem arquivo (arquivoId IS NULL).
   readonly semArquivo?: boolean;
   readonly classeId?: string;
+  // Quando true, só dossiês sem Classe (fila Classificar documentos).
+  readonly semClasse?: boolean;
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;

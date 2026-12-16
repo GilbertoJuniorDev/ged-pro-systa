@@ -54,6 +54,13 @@ const makeTemporalidade = (overrides: Partial<Temporalidade> = {}): Temporalidad
     ...overrides,
   }) as Temporalidade;
 
+const makeDossieComClasse = (): Dossie =>
+  ({
+    id: 'dossie-1',
+    classeId: 'classe-2',
+    classe: { id: 'classe-2', codigo: '020', nome: 'Processos' },
+  }) as Dossie;
+
 // `validade`, `dataDocumento`, `faseCorrenteDesde` and `faseIntermediarioDesde` are Postgres `date`
 // columns: TypeORM/pg returns them as 'YYYY-MM-DD' strings, not Date objects (unlike the
 // `timestamp` columns createdAt/updatedAt). Fixtures mirror that real shape so the
@@ -1209,6 +1216,7 @@ describe('DocumentsService', () => {
       jest.useFakeTimers().setSystemTime(new Date('2040-01-01T00:00:00.000Z'));
       const document = makeDocument({
         dossieId: 'dossie-1',
+        dossie: makeDossieComClasse(),
         classeId: null,
         temporalidade: makeTemporalidade({ eventoInicio: EVENTO_INICIO.ENCERRAMENTO_DOSSIE }),
       });
@@ -1217,6 +1225,20 @@ describe('DocumentsService', () => {
 
       expect(dto.vencimentoCorrente).toBeNull();
       expect(dto.elegivelTransferencia).toBe(false);
+    });
+
+    it('returns the Classe do Dossiê for a document inside a Dossiê', () => {
+      const document = makeDocument({
+        dossieId: 'dossie-1',
+        dossie: makeDossieComClasse(),
+        classeId: null,
+        classe: null,
+      });
+
+      const dto = service.toResponseDto(document);
+
+      expect(dto.classeId).toBe('classe-2');
+      expect(dto.classe).toEqual({ id: 'classe-2', codigo: '020', nome: 'Processos' });
     });
 
     it('returns the Classe (id, código e nome) and no série', () => {
