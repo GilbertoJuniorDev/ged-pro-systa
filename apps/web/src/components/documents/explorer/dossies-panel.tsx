@@ -22,6 +22,9 @@ import { Pagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EditDossieDialog } from '../edit-dossie-dialog';
+import { ClasseFilter } from '../classe-filter';
+import { useClasses } from '@/hooks/use-classes';
+import { rotuloClassePorId } from '@/lib/classes';
 
 const PAGE_LIMIT = 20;
 const ACTION_BTN =
@@ -36,6 +39,7 @@ export function DossiesPanel() {
 
   const { data, isLoading, isError } = useDossies({
     departamentoId: params.depto || undefined,
+    classeId: params.classe || undefined,
     search: params.q || undefined,
     page: params.page,
     limit: PAGE_LIMIT,
@@ -45,6 +49,7 @@ export function DossiesPanel() {
     (arquivos?.data ?? []).map((a) => [a.id, `${a.codigo} — ${a.nome}`]),
   );
 
+  const { data: classes } = useClasses();
   const deleteDossie = useDeleteDossie();
   const [editTarget, setEditTarget] = useState<DossieDto | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DossieDto | null>(null);
@@ -57,7 +62,7 @@ export function DossiesPanel() {
   const total = data?.total ?? 0;
   const ativos = dossies.filter((d) => d.isActive).length;
   const inativos = dossies.filter((d) => !d.isActive).length;
-  const filtersActive = Boolean(params.q) || Boolean(params.depto);
+  const filtersActive = Boolean(params.q) || Boolean(params.depto) || Boolean(params.classe);
 
   return (
     <>
@@ -70,6 +75,9 @@ export function DossiesPanel() {
             placeholder="Todos os departamentos"
             disabled={!isAdmin}
           />
+        </div>
+        <div className="w-64">
+          <ClasseFilter value={params.classe} onChange={(v) => setParams({ classe: v, page: undefined })} />
         </div>
       </div>
 
@@ -85,6 +93,7 @@ export function DossiesPanel() {
         <DataTableHead>
           <DataTableTh>Nome</DataTableTh>
           <DataTableTh>Departamento</DataTableTh>
+          <DataTableTh>Classe</DataTableTh>
           <DataTableTh>Arquivo</DataTableTh>
           <DataTableTh>Status</DataTableTh>
           <DataTableTh align="right">Documentos</DataTableTh>
@@ -92,10 +101,10 @@ export function DossiesPanel() {
         </DataTableHead>
         <DataTableBody>
           {isLoading ? (
-            <TableSkeletonRows columns={6} />
+            <TableSkeletonRows columns={7} />
           ) : total === 0 ? (
             <tr>
-              <td colSpan={6}>
+              <td colSpan={7}>
                 <EmptyState
                   icon={<FolderOpen className="h-8 w-8" strokeWidth={1.5} />}
                   title={
@@ -105,7 +114,7 @@ export function DossiesPanel() {
                   }
                   suggestions={
                     filtersActive
-                      ? ['Verifique a ortografia', 'Remova o filtro de departamento']
+                      ? ['Verifique a ortografia', 'Remova algum filtro']
                       : ['Crie o primeiro dossiê para agrupar documentos relacionados.']
                   }
                 />
@@ -116,6 +125,7 @@ export function DossiesPanel() {
               <DataTableRow key={d.id} onClick={() => drillDossie(d.arquivoId ?? undefined, d.id)}>
                 <DataTableTd className="font-medium text-foreground">{d.nome}</DataTableTd>
                 <DataTableTd className="text-muted-foreground">{nomeById(d.departamentoId)}</DataTableTd>
+                <DataTableTd className="text-muted-foreground">{rotuloClassePorId(classes, d.classeId)}</DataTableTd>
                 <DataTableTd className="text-muted-foreground">
                   {d.arquivoId ? (arquivoLabelById.get(d.arquivoId) ?? '—') : <span className="italic text-muted-foreground">Avulso</span>}
                 </DataTableTd>

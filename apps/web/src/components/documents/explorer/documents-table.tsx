@@ -20,6 +20,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
 import { formatBytes } from '@/lib/utils';
+import { rotuloClasseDoDocumento } from '@/lib/classes';
 
 const NIVEL_ACESSO_BADGE: Record<NivelAcesso, string> = {
   PUBLICO: 'bg-foreground/5 text-muted-foreground',
@@ -63,7 +64,7 @@ export function DocumentsTable({
   const [deleteTarget, setDeleteTarget] = useState<DocumentDto | null>(null);
   const [editTarget, setEditTarget] = useState<DocumentDto | null>(null);
 
-  const columns = showDossieColumn ? 7 : 6;
+  const columns = showDossieColumn ? 8 : 7;
 
   return (
     <>
@@ -71,6 +72,7 @@ export function DocumentsTable({
         <DataTableHead>
           <DataTableTh>Nome</DataTableTh>
           <DataTableTh>Departamento</DataTableTh>
+          <DataTableTh>Classe</DataTableTh>
           {showDossieColumn && <DataTableTh>Dossiê</DataTableTh>}
           <DataTableTh>Nível de acesso</DataTableTh>
           <DataTableTh>Fase</DataTableTh>
@@ -106,6 +108,13 @@ export function DocumentsTable({
                     departamentoNomeById(doc.departamentoId)
                   ) : (
                     <span className="italic text-muted-foreground">Não classificado</span>
+                  )}
+                </DataTableTd>
+                <DataTableTd className="text-muted-foreground">
+                  {doc.classe ? (
+                    rotuloClasseDoDocumento(doc)
+                  ) : (
+                    <span className="italic text-muted-foreground">{rotuloClasseDoDocumento(doc)}</span>
                   )}
                 </DataTableTd>
                 {showDossieColumn && (

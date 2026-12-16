@@ -71,7 +71,8 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
           descricao: data.descricao ?? null,
           isActive: data.isActive,
           arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
-          classeId: data.classeId || undefined,
+          // Só reenvia a Classe quando muda: reclassificar refixa a Temporalidade.
+          classeId: data.classeId && data.classeId !== dossie.classeId ? data.classeId : undefined,
           nivelAcesso: data.nivelAcesso,
         },
       },

@@ -7,6 +7,7 @@ import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { Pagination } from '@/components/ui/pagination';
 import { DocumentsTable } from './documents-table';
+import { ClasseFilter } from '../classe-filter';
 
 const PAGE_LIMIT = 20;
 
@@ -34,6 +35,7 @@ export function DocumentsPanel() {
     departamentoId: params.depto || undefined,
     fase: (params.fase || undefined) as DocumentFase | undefined,
     nivelAcesso: (params.conf || undefined) as NivelAcesso | undefined,
+    classeId: params.classe || undefined,
     search: params.q || undefined,
     page: params.page,
     limit: PAGE_LIMIT,
@@ -45,7 +47,7 @@ export function DocumentsPanel() {
 
   const documentos = data?.data ?? [];
   const total = data?.total ?? 0;
-  const filtersActive = Boolean(params.q) || Boolean(params.depto) || Boolean(params.fase) || Boolean(params.conf);
+  const filtersActive = Boolean(params.q) || Boolean(params.depto) || Boolean(params.fase) || Boolean(params.conf) || Boolean(params.classe);
 
   return (
     <>
@@ -74,6 +76,9 @@ export function DocumentsPanel() {
             options={NIVEL_ACESSO_OPTIONS}
             placeholder="Todos os níveis de acesso"
           />
+        </div>
+        <div className="w-64">
+          <ClasseFilter value={params.classe} onChange={(v) => setParams({ classe: v, page: undefined })} />
         </div>
       </div>
 

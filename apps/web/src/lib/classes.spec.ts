@@ -1,5 +1,5 @@
 import type { ClasseDto } from '@/types';
-import { classesSelecionaveis, rotuloClasse } from './classes';
+import { classesSelecionaveis, rotuloClasse, rotuloClasseDoDocumento, rotuloClassePorId } from './classes';
 
 function classe(overrides: Partial<ClasseDto> & Pick<ClasseDto, 'id' | 'codigo'>): ClasseDto {
   return {
@@ -40,5 +40,32 @@ describe('rotuloClasse', () => {
 
   it('mostra "Não classificado" quando não há Classe', () => {
     expect(rotuloClasse(null)).toBe('Não classificado');
+  });
+});
+
+describe('rotuloClasseDoDocumento', () => {
+  it('documento avulso mostra a própria Classe', () => {
+    expect(
+      rotuloClasseDoDocumento({ classe: { id: 'x', codigo: '01.1', nome: 'Contratos' }, dossieId: null }),
+    ).toBe('01.1 — Contratos');
+  });
+
+  it('documento em Dossiê usa a Classe do Dossiê', () => {
+    expect(rotuloClasseDoDocumento({ classe: null, dossieId: 'dossie-1' })).toBe('Classe do Dossiê');
+  });
+
+  it('documento avulso sem Classe aparece como não classificado', () => {
+    expect(rotuloClasseDoDocumento({ classe: null, dossieId: null })).toBe('Não classificado');
+  });
+});
+
+describe('rotuloClassePorId', () => {
+  it('resolve código e nome pelo id da Classe', () => {
+    expect(rotuloClassePorId(PLANO, 'fin')).toBe('01.1 — Classe 01.1');
+  });
+
+  it('sem Classe, mostra "Não classificado"; Classe fora da lista, travessão', () => {
+    expect(rotuloClassePorId(PLANO, null)).toBe('Não classificado');
+    expect(rotuloClassePorId(PLANO, 'desconhecida')).toBe('—');
   });
 });

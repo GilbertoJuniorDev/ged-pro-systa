@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import type { NivelAcesso, DocumentFase } from '@/types';
 import { useDocument, useDeleteDocument, useDownloadDocument } from '@/hooks/use-documents';
 import { useDepartments } from '@/hooks/use-departments';
-import { useDocumentSeries } from '@/hooks/use-document-series';
+import { useClasses } from '@/hooks/use-classes';
+import { rotuloClasse, rotuloClassePorId } from '@/lib/classes';
 import { useDossieOptions } from '@/hooks/use-dossies';
 import { useUsers } from '@/hooks/use-users';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -96,7 +97,7 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
   const router = useRouter();
   const { data: document, isLoading, isError } = useDocument(id);
   const { data: departamentos } = useDepartments();
-  const { data: series } = useDocumentSeries(document?.departamentoId ?? undefined);
+  const { data: classes } = useClasses();
   const { data: dossies } = useDossieOptions(document?.departamentoId ?? undefined);
   const { data: users } = useUsers();
   const downloadDocument = useDownloadDocument();
@@ -145,14 +146,12 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
   const departamentoNome = document.departamentoId
     ? (departamentos?.find((d) => d.id === document.departamentoId)?.nome ?? '—')
     : 'Não classificado';
-  const serieLabel = (() => {
-    if (!document.serieId) return 'Não classificada';
-    const serie = series?.find((s) => s.id === document.serieId);
-    return serie ? `${serie.codigo} — ${serie.nome}` : '—';
-  })();
-  const dossieNome = document.dossieId
-    ? (dossies?.find((d) => d.id === document.dossieId)?.nome ?? '—')
-    : null;
+  const dossie = document.dossieId ? dossies?.find((d) => d.id === document.dossieId) : undefined;
+  const dossieNome = document.dossieId ? (dossie?.nome ?? '—') : null;
+  // Documento em Dossiê não tem Classe própria: vale a Classe do Dossiê.
+  const classeLabel = document.dossieId
+    ? rotuloClassePorId(classes, dossie?.classeId ?? null)
+    : rotuloClasse(document.classe);
 
   // "Também visível para…" — só aparece quando há liberação extra além do
   // padrão do nível: departamentos adicionais em Restrito, ou os usuários
@@ -238,7 +237,7 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
 
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 border-t border-border pt-6">
           <Field label="Departamento">{departamentoNome}</Field>
-          <Field label="Série">{serieLabel}</Field>
+          <Field label="Classe">{classeLabel}</Field>
           <Field label="Dossiê">{dossieNome ?? <span className="italic text-muted-foreground">Avulso</span>}</Field>
           <Field label="Validade">{formatDate(document.validade)}</Field>
           <Field label="Em corrente desde">{formatDate(document.faseCorrenteDesde)}</Field>

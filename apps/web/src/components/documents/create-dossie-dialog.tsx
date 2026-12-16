@@ -73,7 +73,7 @@ export function CreateDossieDialog({ onClose }: Props) {
         descricao: data.descricao ?? null,
         departamentoId: data.departamentoId,
         arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
-        classeId: data.classeId || undefined,
+        classeId: data.classeId === '' ? undefined : data.classeId,
         nivelAcesso: data.nivelAcesso,
       },
       { onSuccess: onClose },
