@@ -64,6 +64,13 @@ export class Dossie {
   @JoinColumn({ name: 'temporalidade_id' })
   temporalidade!: Temporalidade | null;
 
+  @Column({ name: 'interessado_nome', type: 'varchar', length: 200, nullable: true })
+  interessadoNome!: string | null;
+
+  // CPF (11) ou CNPJ (14), só dígitos.
+  @Column({ name: 'interessado_documento', type: 'varchar', length: 14, nullable: true })
+  interessadoDocumento!: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 

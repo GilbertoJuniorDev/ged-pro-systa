@@ -87,6 +87,36 @@ describe('CreateDossieDialog', () => {
       classeId: CONTRATOS,
     });
   });
+
+  it('envia o Interessado, com o CPF/CNPJ só com dígitos', async () => {
+    render(<CreateDossieDialog onClose={jest.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Nome/), { target: { value: 'Processo 123' } });
+    fireEvent.change(screen.getByLabelText('Interessado'), { target: { value: 'Maria da Silva' } });
+    fireEvent.change(screen.getByLabelText('CPF/CNPJ do Interessado'), {
+      target: { value: '52998224725' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criar Dossiê' }));
+
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(mutate.mock.calls[0][0]).toMatchObject({
+      interessadoNome: 'Maria da Silva',
+      interessadoDocumento: '52998224725',
+    });
+  });
+
+  it('recusa CPF/CNPJ do Interessado sem o nome', async () => {
+    render(<CreateDossieDialog onClose={jest.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Nome/), { target: { value: 'Processo 123' } });
+    fireEvent.change(screen.getByLabelText('CPF/CNPJ do Interessado'), {
+      target: { value: '52998224725' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criar Dossiê' }));
+
+    expect(await screen.findByText('Informe o nome do Interessado')).toBeInTheDocument();
+    expect(mutate).not.toHaveBeenCalled();
+  });
 });
 
 describe('EditDossieDialog', () => {
@@ -98,6 +128,8 @@ describe('EditDossieDialog', () => {
     departamentoId: DEPT_FIN,
     arquivoId: null,
     nivelAcesso: 'RESTRITO',
+    interessadoNome: null,
+    interessadoDocumento: null,
     classeId: CONTRATOS,
     temporalidadeId: null,
     documentsCount: 0,
@@ -116,5 +148,25 @@ describe('EditDossieDialog', () => {
 
     await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
     expect(mutate.mock.calls[0][0]).toMatchObject({ id: 'dossie-1', payload: { classeId: ATAS } });
+  });
+
+  it('mostra o Interessado atual e permite removê-lo', async () => {
+    render(
+      <EditDossieDialog
+        dossie={{ ...dossie, interessadoNome: 'Empresa Ltda', interessadoDocumento: '11222333000181' }}
+        onClose={jest.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('CPF/CNPJ do Interessado')).toHaveValue('11.222.333/0001-81');
+
+    fireEvent.change(screen.getByLabelText('Interessado'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('CPF/CNPJ do Interessado'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(mutate.mock.calls[0][0].payload).toMatchObject({
+      interessadoNome: null,
+      interessadoDocumento: null,
+    });
   });
 });

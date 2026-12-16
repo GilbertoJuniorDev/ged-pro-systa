@@ -57,8 +57,12 @@ const DOSSIE_ID = '44444444-4444-4444-8444-000000000001';
 const HOJE = new Date().toISOString().slice(0, 10);
 
 type DossieRow = Omit<Dossie, 'departamento' | 'arquivo' | 'classe' | 'temporalidade'>;
-type DocumentRow = Omit<Document, 'departamento' | 'serie' | 'classe' | 'temporalidade' | 'dossie' | 'faseDesde' | 'serieId'> & {
+type DocumentRow = Omit<
+  Document,
+  'departamento' | 'serie' | 'classe' | 'temporalidade' | 'dossie' | 'faseDesde' | 'dataDocumento' | 'serieId'
+> & {
   faseDesde: Date | string;
+  dataDocumento: Date | string;
 };
 
 class Banco {
@@ -217,6 +221,12 @@ describe('Fases do Documento (integration)', () => {
       dossieId: null,
       fase: DOCUMENT_FASE.CORRENTE,
       faseDesde: '2020-01-01',
+      numeroProtocolo: '2020/000001',
+      hashSha256: null,
+      dataDocumento: '2020-01-01',
+      origem: null,
+      interessadoNome: null,
+      interessadoDocumento: null,
       arquivoNome: 'contrato.pdf',
       arquivoChave: 'chave',
       arquivoMimeType: 'application/pdf',
@@ -244,6 +254,8 @@ describe('Fases do Documento (integration)', () => {
       classeId: null,
       temporalidadeId: null,
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
+      interessadoNome: null,
+      interessadoDocumento: null,
       createdAt: new Date('2020-01-01T00:00:00Z'),
       updatedAt: new Date('2020-01-01T00:00:00Z'),
       ...overrides,

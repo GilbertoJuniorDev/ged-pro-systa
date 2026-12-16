@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { Dossie, NivelAcesso, Role } from '@ged/database';
+import { assertInteressadoComNome } from '../../common/validators/cpf-cnpj';
 import { ARQUIVO_STATUS, Arquivo, Department, NIVEL_ACESSO, ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
@@ -135,6 +136,7 @@ export class DossiesService {
   }
 
   async create(data: CreateDossieData, user: JwtPayload): Promise<Dossie> {
+    assertInteressadoComNome(data.interessadoNome, data.interessadoDocumento);
     if (data.nivelAcesso !== undefined && data.nivelAcesso !== NIVEL_ACESSO.RESTRITO) {
       await this.nivelAcessoCascata.assertPodeGerenciar(user);
     }
@@ -163,6 +165,12 @@ export class DossiesService {
   async update(id: string, data: UpdateDossieInput, user: JwtPayload): Promise<DossieAtualizado> {
     const current = await this.findOne(id);
     const { nivelAcesso, classeId, ...dados } = data;
+    assertInteressadoComNome(
+      data.interessadoNome !== undefined ? data.interessadoNome : current.interessadoNome,
+      data.interessadoDocumento !== undefined
+        ? data.interessadoDocumento
+        : current.interessadoDocumento,
+    );
     const nivelAlvo = nivelAcesso ?? current.nivelAcesso;
     if (nivelAlvo !== current.nivelAcesso) {
       // Antes de qualquer escrita: sem permissão, nada do pedido é aplicado.

@@ -487,9 +487,7 @@ export class DocumentsService {
       {
         fase: document.fase,
         faseDesde: document.faseDesde,
-        // Até existir `data_documento` (#45), a data de criação é a data do documento — o
-        // mesmo backfill que a spec prevê para `data_documento`.
-        dataDocumento: document.createdAt,
+        dataDocumento: document.dataDocumento,
         // Dossiê ainda não tem encerramento (#42): a contagem por ENCERRAMENTO_DOSSIE não começa.
         dataEncerramento: null,
         // Sempre a versão fixada no Documento, nunca a vigente da Classe.
@@ -510,6 +508,12 @@ export class DocumentsService {
         ? { id: document.classe.id, codigo: document.classe.codigo, nome: document.classe.nome }
         : null,
       dossieId: document.dossieId,
+      numeroProtocolo: document.numeroProtocolo,
+      hashSha256: document.hashSha256,
+      dataDocumento: document.dataDocumento,
+      origem: document.origem,
+      interessadoNome: document.interessadoNome,
+      interessadoDocumento: document.interessadoDocumento,
       cicloDeVida: exibirCicloDeVida
         ? {
             temporalidadeId: document.temporalidadeId,

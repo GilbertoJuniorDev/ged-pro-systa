@@ -26,6 +26,12 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
     dossieId: null,
     fase: DOCUMENT_FASE.CORRENTE,
     faseDesde: new Date('2026-01-01'),
+    numeroProtocolo: '2026/000001',
+    hashSha256: null,
+    dataDocumento: new Date('2026-01-01'),
+    origem: null,
+    interessadoNome: null,
+    interessadoDocumento: null,
     arquivoNome: 'contrato.pdf',
     arquivoChave: 'drive-file-id',
     arquivoMimeType: 'application/pdf',
@@ -49,6 +55,12 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
     classeId: 'classe-1',
     classe: { id: 'classe-1', codigo: '010.1', nome: 'Contratos' },
     dossieId: null,
+    numeroProtocolo: '2026/000001',
+    hashSha256: null,
+    dataDocumento: new Date('2026-01-01'),
+    origem: null,
+    interessadoNome: null,
+    interessadoDocumento: null,
     arquivoNome: 'contrato.pdf',
     arquivoMimeType: 'application/pdf',
     arquivoTamanho: 1024,
@@ -189,6 +201,7 @@ describe('DocumentsController', () => {
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
       departamentoId: 'dept-1',
       classeId: 'classe-1',
+      origem: 'NATO_DIGITAL',
     };
     const file = { originalname: 'contrato.pdf' } as Express.Multer.File;
 

@@ -1,4 +1,4 @@
-import type { DestinacaoFinal, NivelAcesso, DocumentFase } from '@ged/database';
+import type { DestinacaoFinal, NivelAcesso, DocumentFase, OrigemDocumento } from '@ged/database';
 
 export interface ClasseResumo {
   readonly id: string;
@@ -20,7 +20,8 @@ interface CicloDeVidaResponseInput {
   aguardandoDestinacao: boolean;
 }
 
-// Input shape for the DTO. Postgres `date` columns (validade, faseDesde) arrive from TypeORM as 'YYYY-MM-DD' strings, but are Date objects
+// Input shape for the DTO. Postgres `date` columns (validade, dataDocumento,
+// faseDesde) arrive from TypeORM as 'YYYY-MM-DD' strings, but are Date objects
 // when just set in memory; the derived vencimento* fields come in as Date from calcularCicloDeVida.
 // Accept both and normalize to 'YYYY-MM-DD' in the constructor. `timestamp` columns
 // (createdAt/updatedAt) stay as Date and serialize to full ISO — the correct shape for them.
@@ -34,6 +35,12 @@ interface DocumentResponseInput {
   classeId: string | null;
   classe: ClasseResumo | null;
   dossieId: string | null;
+  numeroProtocolo: string;
+  hashSha256: string | null;
+  dataDocumento: Date | string;
+  origem: OrigemDocumento | null;
+  interessadoNome: string | null;
+  interessadoDocumento: string | null;
   arquivoNome: string;
   arquivoMimeType: string;
   arquivoTamanho: number;
@@ -59,6 +66,15 @@ export class DocumentResponseDto {
   readonly classeId!: string | null;
   readonly classe!: ClasseResumo | null;
   readonly dossieId!: string | null;
+  // AAAA/NNNNNN, dado ao Protocolar.
+  readonly numeroProtocolo!: string;
+  // SHA-256 (hex) do Conteúdo; nulo só em documento antigo ainda sem backfill.
+  readonly hashSha256!: string | null;
+  readonly dataDocumento!: string;
+  // Nula em documento antigo ("não informado").
+  readonly origem!: OrigemDocumento | null;
+  readonly interessadoNome!: string | null;
+  readonly interessadoDocumento!: string | null;
   // Campos do ciclo de vida: só no GED (ausentes no RED).
   // Versão da Temporalidade fixada no Documento — base dos vencimentos.
   readonly temporalidadeId?: string | null;
@@ -92,6 +108,12 @@ export class DocumentResponseDto {
     this.classeId = input.classeId;
     this.classe = input.classe;
     this.dossieId = input.dossieId;
+    this.numeroProtocolo = input.numeroProtocolo;
+    this.hashSha256 = input.hashSha256;
+    this.dataDocumento = toIsoDateRequired(input.dataDocumento);
+    this.origem = input.origem;
+    this.interessadoNome = input.interessadoNome;
+    this.interessadoDocumento = input.interessadoDocumento;
     const ciclo = input.cicloDeVida;
     if (ciclo !== null) {
       this.temporalidadeId = ciclo.temporalidadeId;

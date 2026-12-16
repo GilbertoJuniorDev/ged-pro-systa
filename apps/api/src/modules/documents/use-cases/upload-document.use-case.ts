@@ -6,7 +6,14 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { Department, Document, DOCUMENT_FASE, Dossie, NIVEL_ACESSO } from '@ged/database';
+import {
+  Department,
+  Document,
+  DOCUMENT_FASE,
+  Dossie,
+  NIVEL_ACESSO,
+  type OrigemDocumento,
+} from '@ged/database';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../../nivel-acesso/nivel-acesso';
 import type { JwtPayload } from '@ged/types';
 import { STORAGE_SERVICE } from '../../storage/interfaces/storage.interface';
@@ -19,6 +26,10 @@ import type { IDocumentRepository } from '../interfaces/document-repository.inte
 import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidentiality.use-case';
 import { ClassesService } from '../../classes/classes.service';
 import { temporalidadeDoDossie } from '../temporalidade-do-dossie';
+import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-protocolo';
+import { hashSha256 } from '../protocolo/hash-conteudo';
+import { PROTOCOLO_REPOSITORY } from '../protocolo/protocolo.repository';
+import type { IProtocoloRepository } from '../protocolo/protocolo.repository';
 
 // Input shape for this use-case: raw fields coming straight off CreateDocumentDto
 // (multipart text fields, so `validade` is still an ISO date string here, not a Date).
@@ -44,6 +55,12 @@ export interface UploadDocumentData {
   readonly exigeCadastro?: boolean;
   readonly accessDepartamentoIds?: string[];
   readonly accessUserIds?: string[];
+  // 'YYYY-MM-DD'; sem ela vale o dia do Protocolo.
+  readonly dataDocumento?: string;
+  readonly origem: OrigemDocumento;
+  readonly interessadoNome?: string;
+  // CPF/CNPJ só com dígitos (normalizado no DTO).
+  readonly interessadoDocumento?: string;
   readonly actingUser: JwtPayload;
 }
 
@@ -72,6 +89,8 @@ export class UploadDocumentUseCase {
     private readonly dataSource: DataSource,
     private readonly applyConfidentiality: ApplyDocumentConfidentialityUseCase,
     private readonly classesService: ClassesService,
+    @Inject(PROTOCOLO_REPOSITORY)
+    private readonly protocoloRepository: IProtocoloRepository,
   ) {}
 
   async execute(data: UploadDocumentData, file: Express.Multer.File): Promise<Document> {
@@ -131,10 +150,15 @@ export class UploadDocumentUseCase {
       };
     }
 
+    // Hash do Conteúdo recebido, antes de ir ao Storage: é o que o usuário protocolou.
+    const hash = hashSha256(file.buffer);
     const saved = await this.saveToStorage(file);
 
     try {
       return await this.dataSource.transaction(async (manager) => {
+        const protocoladoEm = new Date();
+        const ano = anoDoProtocolo(protocoladoEm);
+        const sequencia = await this.protocoloRepository.proximaSequencia(ano, manager);
         const created = manager.create(Document, {
           nome: data.nome?.trim() ? data.nome.trim() : nomeFromFile(file.originalname),
           descricao: data.descricao ?? null,
@@ -145,7 +169,13 @@ export class UploadDocumentUseCase {
           temporalidadeId: classificacao.temporalidadeId,
           dossieId: data.dossieId ?? null,
           fase: DOCUMENT_FASE.CORRENTE,
-          faseDesde: new Date(),
+          faseDesde: protocoladoEm,
+          numeroProtocolo: formatarNumeroProtocolo(ano, sequencia),
+          hashSha256: hash,
+          dataDocumento: data.dataDocumento ? new Date(data.dataDocumento) : protocoladoEm,
+          origem: data.origem,
+          interessadoNome: data.interessadoNome?.trim() ? data.interessadoNome.trim() : null,
+          interessadoDocumento: data.interessadoDocumento ?? null,
           arquivoNome: file.originalname,
           arquivoChave: saved.chave,
           arquivoMimeType: file.mimetype,

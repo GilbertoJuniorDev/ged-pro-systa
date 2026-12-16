@@ -1,0 +1,354 @@
+import { createHash } from 'node:crypto';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import * as request from 'supertest';
+import { ConfigModule } from '@nestjs/config';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
+import { JwtModule, JwtService } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { APP_GUARD, Reflector } from '@nestjs/core';
+import {
+  Department,
+  type Document,
+  DocumentAccessDepartment,
+  DocumentAccessUser,
+  Dossie,
+  NIVEL_ACESSO,
+} from '@ged/database';
+import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
+import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
+import { RolesGuard } from '@/common/guards/roles.guard';
+import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
+import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
+import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
+import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
+import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
+import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
+import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
+import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
+import { DocumentsController } from '@/modules/documents/documents.controller';
+import { DocumentsService } from '@/modules/documents/documents.service';
+import { DOCUMENT_REPOSITORY } from '@/modules/documents/interfaces/document-repository.interface';
+import type { IDocumentRepository } from '@/modules/documents/interfaces/document-repository.interface';
+import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
+import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
+import {
+  PROTOCOLO_REPOSITORY,
+  type IProtocoloRepository,
+} from '@/modules/documents/protocolo/protocolo.repository';
+import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
+import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
+
+const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
+const DEPT = '11111111-1111-4111-8111-111111111111';
+const CONTEUDO = Buffer.from('conteúdo do contrato');
+const SHA256_CONTEUDO = createHash('sha256').update(CONTEUDO).digest('hex');
+// CPF/CNPJ com dígitos verificadores válidos (gerados para teste).
+const CPF_VALIDO = '529.982.247-25';
+const CNPJ_VALIDO = '11.222.333/0001-81';
+
+// Fakes em memória: o teste observa o comportamento pela API HTTP, não pelas chamadas.
+class Banco {
+  readonly classes = new InMemoryClasseRepository();
+  readonly temporalidades = new InMemoryTemporalidadeRepository();
+  readonly documents = new Map<string, Record<string, unknown>>();
+  // Uma sequência por ano, como a tabela protocolo_sequencias.
+  readonly sequencias = new Map<number, number>();
+  private seq = 0;
+
+  novoId(): string {
+    this.seq += 1;
+    return `33333333-3333-4333-8333-${String(this.seq).padStart(12, '0')}`;
+  }
+
+  async carregarDocumento(id: string): Promise<Document | null> {
+    const row = this.documents.get(id);
+    if (!row) return null;
+    const temporalidade =
+      this.temporalidades.rows.find((t) => t.id === row['temporalidadeId']) ?? null;
+    const classe =
+      typeof row['classeId'] === 'string' ? await this.classes.findById(row['classeId']) : null;
+    return { ...row, classe, temporalidade } as unknown as Document;
+  }
+}
+
+class InMemoryProtocoloRepository implements IProtocoloRepository {
+  constructor(private readonly banco: Banco) {}
+
+  async proximaSequencia(ano: number): Promise<number> {
+    const proxima = (this.banco.sequencias.get(ano) ?? 0) + 1;
+    this.banco.sequencias.set(ano, proxima);
+    return proxima;
+  }
+}
+
+// EntityManager mínimo para a transação do Protocolar.
+function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
+  const manager = {
+    create: (_entity: unknown, data: Record<string, unknown>) => ({ ...data }),
+    save: async (_entity: unknown, data: Record<string, unknown>) => {
+      const agora = new Date();
+      // Defaults que o banco preencheria.
+      const row = {
+        ...data,
+        id: banco.novoId(),
+        isActive: true,
+        createdAt: agora,
+        updatedAt: agora,
+      };
+      banco.documents.set(row.id, row);
+      return row;
+    },
+    update: async (_entity: unknown, id: string, data: Record<string, unknown>) => {
+      const current = banco.documents.get(id);
+      if (current) banco.documents.set(id, { ...current, ...data });
+    },
+    findOneOrFail: async (_entity: unknown, { where }: { where: { id: string } }) =>
+      banco.carregarDocumento(where.id),
+  };
+  return { transaction: jest.fn((cb: (m: typeof manager) => unknown) => cb(manager)) };
+}
+
+describe('Protocolar (integration)', () => {
+  let app: INestApplication;
+  let jwtService: JwtService;
+  let banco: Banco;
+
+  function token(): string {
+    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' })}`;
+  }
+
+  function protocolar(campos: Record<string, string> = {}): request.Test {
+    const req = request(app.getHttpServer())
+      .post('/documents')
+      .set('Authorization', token())
+      .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' });
+    const todos: Record<string, string> = { origem: 'NATO_DIGITAL', ...campos };
+    for (const [nome, valor] of Object.entries(todos)) req.field(nome, valor);
+    return req;
+  }
+
+  beforeEach(async () => {
+    banco = new Banco();
+    const storage = {
+      save: jest.fn(async ({ buffer }: { buffer: Buffer }) => ({
+        chave: `chave-${banco.documents.size + 1}`,
+        tamanho: buffer.length,
+      })),
+      getStream: jest.fn(),
+      delete: jest.fn(),
+    };
+    const documentRepository: IDocumentRepository = {
+      findAll: jest.fn(),
+      findById: (id: string) => banco.carregarDocumento(id),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    };
+
+    const moduleRef: TestingModule = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({ JWT_SECRET })] }),
+        PassportModule,
+        JwtModule.register({ secret: JWT_SECRET }),
+      ],
+      controllers: [DocumentsController],
+      providers: [
+        ClassesService,
+        DocumentsService,
+        UploadDocumentUseCase,
+        { provide: CLASSE_REPOSITORY, useValue: banco.classes },
+        { provide: TEMPORALIDADE_REPOSITORY, useValue: banco.temporalidades },
+        { provide: DOCUMENT_REPOSITORY, useValue: documentRepository },
+        { provide: PROTOCOLO_REPOSITORY, useValue: new InMemoryProtocoloRepository(banco) },
+        {
+          provide: getRepositoryToken(Department),
+          useValue: { findOne: jest.fn().mockResolvedValue({ id: DEPT }) },
+        },
+        { provide: getRepositoryToken(Dossie), useValue: { findOne: jest.fn() } },
+        {
+          provide: getRepositoryToken(DocumentAccessDepartment),
+          useValue: { find: jest.fn().mockResolvedValue([]) },
+        },
+        {
+          provide: getRepositoryToken(DocumentAccessUser),
+          useValue: { find: jest.fn().mockResolvedValue([]) },
+        },
+        { provide: getDataSourceToken(), useValue: fakeDataSource(banco) },
+        { provide: STORAGE_SERVICE, useValue: storage },
+        {
+          provide: ApplyDocumentConfidentialityUseCase,
+          useValue: {
+            execute: jest.fn(async ({ requestedNivelAcesso }: { requestedNivelAcesso?: string }) => ({
+              nivelAcesso: requestedNivelAcesso ?? NIVEL_ACESSO.RESTRITO,
+            })),
+          },
+        },
+        { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
+        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
+        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
+        { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
+        JwtStrategy,
+        Reflector,
+        RolesGuard,
+        PermissionsGuard,
+        {
+          provide: APP_GUARD,
+          useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
+          inject: [Reflector],
+        },
+      ],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
+    app.useGlobalFilters(new HttpExceptionFilter());
+    app.useGlobalInterceptors(new TransformInterceptor());
+    await app.init();
+    jwtService = moduleRef.get(JwtService);
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('should give the Documento a Número de protocolo and the SHA-256 of the Conteúdo', async () => {
+    const ano = new Date().getUTCFullYear();
+
+    const { body } = await protocolar().expect(201);
+
+    expect(body.data).toEqual(
+      expect.objectContaining({
+        numeroProtocolo: `${ano}/000001`,
+        hashSha256: SHA256_CONTEUDO,
+      }),
+    );
+  });
+
+  it('should number protocolos sequentially without collision when protocoled at the same time', async () => {
+    const ano = new Date().getUTCFullYear();
+
+    const respostas = await Promise.all([protocolar(), protocolar(), protocolar()]);
+
+    const numeros = respostas.map((r) => r.body.data.numeroProtocolo).sort();
+    expect(numeros).toEqual([`${ano}/000001`, `${ano}/000002`, `${ano}/000003`]);
+  });
+
+  it('should restart the sequência in a new ano', async () => {
+    banco.sequencias.set(2026, 41);
+    jest.useFakeTimers({ now: new Date('2027-01-01T00:00:01Z'), doNotFake: notDate() });
+    try {
+      const { body } = await protocolar().expect(201);
+      expect(body.data.numeroProtocolo).toBe('2027/000001');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('should store data do documento, origem and Interessado as informed', async () => {
+    const { body } = await protocolar({
+      dataDocumento: '2019-05-20',
+      origem: 'DIGITALIZADO',
+      interessadoNome: 'Maria da Silva',
+      interessadoDocumento: CPF_VALIDO,
+    }).expect(201);
+
+    expect(body.data).toEqual(
+      expect.objectContaining({
+        dataDocumento: '2019-05-20',
+        origem: 'DIGITALIZADO',
+        interessadoNome: 'Maria da Silva',
+        interessadoDocumento: '52998224725',
+      }),
+    );
+  });
+
+  it('should accept a CNPJ as documento do Interessado', async () => {
+    const { body } = await protocolar({
+      interessadoNome: 'Empresa Ltda',
+      interessadoDocumento: CNPJ_VALIDO,
+    }).expect(201);
+
+    expect(body.data.interessadoDocumento).toBe('11222333000181');
+  });
+
+  it('should default data do documento to the day of the Protocolo and leave the Interessado empty', async () => {
+    const hoje = new Date().toISOString().slice(0, 10);
+
+    const { body } = await protocolar().expect(201);
+
+    expect(body.data).toEqual(
+      expect.objectContaining({ dataDocumento: hoje, interessadoNome: null, interessadoDocumento: null }),
+    );
+  });
+
+  it('should count the prazo from the data do documento', async () => {
+    const classe = await banco.classes.create({ codigo: '010', nome: 'Contratos' });
+    await banco.temporalidades.publish({
+      classeId: classe.id,
+      prazoCorrente: 2,
+      prazoIntermediario: 1,
+      unidade: 'ANOS',
+      eventoInicio: 'DATA_DOCUMENTO',
+      destinacao: 'ELIMINACAO',
+      vigenteDesde: '2010-01-01',
+      criadoPor: null,
+    });
+
+    const { body } = await protocolar({
+      departamentoId: DEPT,
+      classeId: classe.id,
+      dataDocumento: '2015-03-10',
+    }).expect(201);
+
+    expect(body.data).toEqual(
+      expect.objectContaining({ vencimentoCorrente: '2017-03-10', aptoTransferencia: true }),
+    );
+  });
+
+  it('should require the origem', async () => {
+    await request(app.getHttpServer())
+      .post('/documents')
+      .set('Authorization', token())
+      .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' })
+      .expect(400);
+  });
+
+  it.each([
+    ['an unknown origem', { origem: 'FOTOCOPIA' }],
+    ['an invalid CPF/CNPJ', { interessadoNome: 'Maria', interessadoDocumento: '123.456.789-00' }],
+    ['a CPF/CNPJ without the nome do Interessado', { interessadoDocumento: CPF_VALIDO }],
+    ['an invalid data do documento', { dataDocumento: '20/05/2019' }],
+  ])('should refuse %s', async (_caso, campos) => {
+    await protocolar(campos).expect(400);
+    expect(banco.documents.size).toBe(0);
+  });
+});
+
+// Só o Date é falso: timers e microtasks reais para o supertest/HTTP seguirem funcionando.
+function notDate(): FakeableAPI[] {
+  return [
+    'hrtime',
+    'nextTick',
+    'performance',
+    'queueMicrotask',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
+    'requestIdleCallback',
+    'cancelIdleCallback',
+    'setImmediate',
+    'clearImmediate',
+    'setInterval',
+    'clearInterval',
+    'setTimeout',
+    'clearTimeout',
+  ];
+}
+
+type FakeableAPI = NonNullable<Parameters<typeof jest.useFakeTimers>[0]> extends infer C
+  ? C extends { doNotFake?: ReadonlyArray<infer A> }
+    ? A
+    : never
+  : never;

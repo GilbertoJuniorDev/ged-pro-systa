@@ -25,6 +25,14 @@ export const DOCUMENT_FASE = {
 
 export type DocumentFase = (typeof DOCUMENT_FASE)[keyof typeof DOCUMENT_FASE];
 
+// Origem do Documento: nasceu digital ou é a digitalização de um original físico.
+export const ORIGEM_DOCUMENTO = {
+  NATO_DIGITAL: 'NATO_DIGITAL',
+  DIGITALIZADO: 'DIGITALIZADO',
+} as const;
+
+export type OrigemDocumento = (typeof ORIGEM_DOCUMENTO)[keyof typeof ORIGEM_DOCUMENTO];
+
 @Entity('documents')
 export class Document {
   @PrimaryGeneratedColumn('uuid')
@@ -96,6 +104,31 @@ export class Document {
   // (transferir, recolher); o histórico de Fases fica na auditoria.
   @Column({ name: 'fase_desde', type: 'date' })
   faseDesde!: Date;
+
+  // AAAA/NNNNNN, sequencial na instância e reiniciado a cada ano (protocolo_sequencias).
+  @Column({ name: 'numero_protocolo', type: 'varchar', length: 11, unique: true })
+  numeroProtocolo!: string;
+
+  // SHA-256 (hex) do Conteúdo, calculado pela API ao Protocolar. Nulo só em documento
+  // antigo ainda não alcançado pela rotina de backfill.
+  @Column({ name: 'hash_sha256', type: 'char', length: 64, nullable: true })
+  hashSha256!: string | null;
+
+  // Data do documento (distinta da data em que foi protocolado) — evento de início
+  // DATA_DOCUMENTO da Temporalidade.
+  @Column({ name: 'data_documento', type: 'date' })
+  dataDocumento!: Date;
+
+  // Obrigatória em novos documentos; nula nos antigos ("não informado").
+  @Column({ name: 'origem', type: 'enum', enum: ['NATO_DIGITAL', 'DIGITALIZADO'], nullable: true })
+  origem!: OrigemDocumento | null;
+
+  @Column({ name: 'interessado_nome', type: 'varchar', length: 200, nullable: true })
+  interessadoNome!: string | null;
+
+  // CPF (11) ou CNPJ (14), só dígitos.
+  @Column({ name: 'interessado_documento', type: 'varchar', length: 14, nullable: true })
+  interessadoDocumento!: string | null;
 
   @Column({ name: 'arquivo_nome' })
   arquivoNome!: string;

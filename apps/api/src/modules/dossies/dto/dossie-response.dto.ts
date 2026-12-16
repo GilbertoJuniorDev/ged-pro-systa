@@ -16,6 +16,9 @@ export class DossieResponseDto {
   // RED a resposta omite a Temporalidade.
   readonly temporalidadeId?: string | null;
   readonly nivelAcesso!: NivelAcesso;
+  readonly interessadoNome!: string | null;
+  // CPF/CNPJ só com dígitos.
+  readonly interessadoDocumento!: string | null;
   readonly documentsCount!: number;
   readonly createdAt!: Date;
   readonly updatedAt!: Date;
@@ -33,6 +36,8 @@ export class DossieResponseDto {
       this.temporalidadeId = partial.temporalidadeId;
     }
     this.nivelAcesso = partial.nivelAcesso;
+    this.interessadoNome = partial.interessadoNome;
+    this.interessadoDocumento = partial.interessadoDocumento;
     this.documentsCount = partial.documentsCount;
     this.createdAt = partial.createdAt;
     this.updatedAt = partial.updatedAt;
