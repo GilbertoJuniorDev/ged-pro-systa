@@ -49,6 +49,5 @@ describe('TemporalidadePageClient', () => {
 
     expect(mockUseTemporalidades).toHaveBeenLastCalledWith('folha');
     expect(screen.getByRole('button', { name: 'Publicar nova versão' })).toBeInTheDocument();
-    expect(screen.queryByText(/série/i)).not.toBeInTheDocument();
   });
 });

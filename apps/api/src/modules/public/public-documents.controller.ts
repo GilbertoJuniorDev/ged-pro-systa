@@ -7,7 +7,7 @@ import type { PaginatedPublicDocuments, PublicDocumentDto, RegisterAccessResult 
 import { Public } from '../../common/decorators/public.decorator';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { PublicDocumentsService } from './public-documents.service';
-import type { PublicSerieOption } from './public-documents.repository';
+import type { PublicClasseOption } from './public-documents.repository';
 import { QueryPublicDocumentsDto, QueryRecentesDto } from './dto/query-public-documents.dto';
 import { RegisterAccessDto } from './dto/register-access.dto';
 
@@ -51,14 +51,14 @@ export class PublicDocumentsController {
   }
 
   // Rota estática — precisa vir antes de `Get(':id')` abaixo, senão `:id` capturaria
-  // "series" como se fosse um id de documento (ordem de registro de rota do Nest).
+  // "classes" como se fosse um id de documento (ordem de registro de rota do Nest).
   @Public()
   @Throttle(BROWSE_THROTTLE)
-  @Get('series')
-  @ApiOperation({ summary: 'Listar séries com pelo menos um documento público' })
-  @ApiResponse({ status: 200, description: 'Séries públicas listadas com sucesso' })
-  series(): Promise<PublicSerieOption[]> {
-    return this.publicDocumentsService.series();
+  @Get('classes')
+  @ApiOperation({ summary: 'Listar Classes com pelo menos um documento público' })
+  @ApiResponse({ status: 200, description: 'Classes públicas listadas com sucesso' })
+  classes(): Promise<PublicClasseOption[]> {
+    return this.publicDocumentsService.classes();
   }
 
   @Public()

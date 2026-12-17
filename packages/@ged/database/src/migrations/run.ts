@@ -39,6 +39,7 @@ import { AddModoUsoToCompany1782950432000 } from './1782950432000-AddModoUsoToCo
 import { RenameConfidencialidadeToNivelAcesso1782950433000 } from './1782950433000-RenameConfidencialidadeToNivelAcesso';
 import { AddNivelAcessoToArquivoDossie1782950434000 } from './1782950434000-AddNivelAcessoToArquivoDossie';
 import { CreateClassesAndTemporalidades1782950435000 } from './1782950435000-CreateClassesAndTemporalidades';
+import { DropDocumentSeries1782950438000 } from './1782950438000-DropDocumentSeries';
 import { FasePermanenteEFaseDesde1782950441000 } from './1782950441000-FasePermanenteEFaseDesde';
 import { EncerramentoDossieArquivo1782950442000 } from './1782950442000-EncerramentoDossieArquivo';
 import { AddLixeiraToDocuments1782950443000 } from './1782950443000-AddLixeiraToDocuments';
@@ -94,6 +95,7 @@ const dataSource = new DataSource({
     RenameConfidencialidadeToNivelAcesso1782950433000,
     AddNivelAcessoToArquivoDossie1782950434000,
     CreateClassesAndTemporalidades1782950435000,
+    DropDocumentSeries1782950438000,
     FasePermanenteEFaseDesde1782950441000,
     EncerramentoDossieArquivo1782950442000,
     AddLixeiraToDocuments1782950443000,

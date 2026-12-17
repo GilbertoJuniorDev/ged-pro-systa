@@ -33,7 +33,7 @@ import { PublishTemporalidadeDto } from './dto/publish-temporalidade.dto';
 import { TemporalidadeResponseDto } from './dto/temporalidade-response.dto';
 
 // No RED a Classe é categoria opcional; a Temporalidade só existe no GED.
-// Gerir o Plano de Classificação usa a mesma permissão das séries que ele substitui (ADR 0003).
+// Permissão gravada no banco pelo nome; o nome legado é mantido (ADR 0003).
 const PERMISSAO_GERIR_PLANO = 'DOCUMENT_SERIES_MANAGE';
 
 function snapshot(classe: ClasseView): Record<string, unknown> {

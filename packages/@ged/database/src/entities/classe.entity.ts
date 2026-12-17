@@ -10,8 +10,8 @@ import {
 } from 'typeorm';
 import type { ClasseDepartment } from './classe-department.entity';
 
-// Nó do Plano de Classificação (único da instância). Substitui DocumentSeries (ADR 0003);
-// durante o expand as duas convivem.
+// Nó do Plano de Classificação (único da instância). Substitui a antiga série documental
+// (ADR 0003).
 @Entity('classes')
 export class Classe {
   @PrimaryGeneratedColumn('uuid')

@@ -44,8 +44,6 @@ export type {
   SubscriptionStatus,
   SubscriptionPaymentDto,
   DestinacaoFinal,
-  DocumentSeriesDto,
-  UpsertDocumentSeriesInput,
   ClasseDto,
   ClasseResumo,
   UpsertClasseInput,

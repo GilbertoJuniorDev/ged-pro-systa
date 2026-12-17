@@ -9,6 +9,7 @@ type QueryBuilderMock = {
 function makeQueryBuilderMock(): jest.Mocked<SelectQueryBuilder<Document>> {
   const qb: Partial<QueryBuilderMock> = {};
   qb.leftJoinAndSelect = jest.fn().mockReturnValue(qb);
+  qb.leftJoin = jest.fn().mockReturnValue(qb);
   qb.andWhere = jest.fn().mockReturnValue(qb);
   qb.orderBy = jest.fn().mockReturnValue(qb);
   qb.skip = jest.fn().mockReturnValue(qb);
@@ -67,14 +68,23 @@ describe('PublicDocumentsRepository', () => {
       );
     });
 
-    it('should filter by serie_id when serieId is provided', async () => {
+    it('should filter by the Classe of the avulso document or of its Dossiê when classeId is provided', async () => {
       qb.getManyAndCount.mockResolvedValue([[], 0]);
 
-      await repository.listar({ serieId: 'serie-1' });
+      await repository.listar({ classeId: 'classe-1' });
 
-      expect(qb.andWhere).toHaveBeenCalledWith('document.serie_id = :serieId', {
-        serieId: 'serie-1',
-      });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        '(document.classe_id = :classeId OR dossie.classe_id = :classeId)',
+        { classeId: 'classe-1' },
+      );
+    });
+
+    it('should not exclude documents without Classe (Classe is optional in RED)', async () => {
+      qb.getManyAndCount.mockResolvedValue([[], 0]);
+
+      await repository.listar({});
+
+      expect(qb.andWhere).not.toHaveBeenCalledWith(expect.stringContaining('classe_id IS NOT NULL'));
     });
 
     it('should cap limit at 100 when a larger limit is requested', async () => {
@@ -155,11 +165,11 @@ describe('PublicDocumentsRepository', () => {
     });
   });
 
-  describe('listarSeriesDisponiveis', () => {
+  describe('listarClassesDisponiveis', () => {
     it('should always filter nivelAcesso=PUBLICO and is_active=true', async () => {
       qb.getRawMany.mockResolvedValue([]);
 
-      await repository.listarSeriesDisponiveis();
+      await repository.listarClassesDisponiveis();
 
       expect(qb.andWhere).toHaveBeenCalledWith('document.nivelAcesso = :nivelAcesso', {
         nivelAcesso: 'PUBLICO',
@@ -167,25 +177,26 @@ describe('PublicDocumentsRepository', () => {
       expect(qb.andWhere).toHaveBeenCalledWith('document.is_active = :isActive', { isActive: true });
     });
 
-    it('should select only the distinct serie id/codigo/nome columns', async () => {
+    it('should select the distinct Classe (own or of the Dossiê) id/codigo/nome', async () => {
       qb.getRawMany.mockResolvedValue([]);
 
-      await repository.listarSeriesDisponiveis();
+      await repository.listarClassesDisponiveis();
 
-      expect(qb.select).toHaveBeenCalledWith('serie.id', 'id');
-      expect(qb.addSelect).toHaveBeenCalledWith('serie.codigo', 'codigo');
-      expect(qb.addSelect).toHaveBeenCalledWith('serie.nome', 'nome');
+      expect(qb.select).toHaveBeenCalledWith('COALESCE(classe.id, classe_dossie.id)', 'id');
+      expect(qb.addSelect).toHaveBeenCalledWith('COALESCE(classe.codigo, classe_dossie.codigo)', 'codigo');
+      expect(qb.addSelect).toHaveBeenCalledWith('COALESCE(classe.nome, classe_dossie.nome)', 'nome');
+      expect(qb.andWhere).toHaveBeenCalledWith('COALESCE(classe.id, classe_dossie.id) IS NOT NULL');
       expect(qb.distinct).toHaveBeenCalledWith(true);
     });
 
     it('should return the raw rows produced by the query', async () => {
       const rows = [
-        { id: 'serie-1', codigo: 'FIN-01', nome: 'Contratos financeiros' },
-        { id: 'serie-2', codigo: 'RH-01', nome: 'Documentos de RH' },
+        { id: 'classe-1', codigo: '01.01', nome: 'Contratos' },
+        { id: 'classe-2', codigo: '02.01', nome: 'Admissões' },
       ];
       qb.getRawMany.mockResolvedValue(rows);
 
-      const result = await repository.listarSeriesDisponiveis();
+      const result = await repository.listarClassesDisponiveis();
 
       expect(result).toEqual(rows);
     });

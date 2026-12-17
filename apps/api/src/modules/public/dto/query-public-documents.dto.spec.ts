@@ -35,12 +35,12 @@ describe('QueryPublicDocumentsDto', () => {
     expect(errors.some((error) => error.property === 'page')).toBe(true);
   });
 
-  it('should reject a serieId that is not a UUID', async () => {
-    const dto = plainToInstance(QueryPublicDocumentsDto, { serieId: 'not-a-uuid' });
+  it('should reject a classeId that is not a UUID', async () => {
+    const dto = plainToInstance(QueryPublicDocumentsDto, { classeId: 'not-a-uuid' });
 
     const errors = await validate(dto);
 
-    expect(errors.some((error) => error.property === 'serieId')).toBe(true);
+    expect(errors.some((error) => error.property === 'classeId')).toBe(true);
   });
 });
 

@@ -91,7 +91,7 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
       },
       {
         nome: 'DOCUMENT_SERIES_MANAGE',
-        descricao: 'Criar, editar e remover séries documentais',
+        descricao: 'Gerir o Plano de Classificação e publicar Temporalidades',
       },
     ],
   },
