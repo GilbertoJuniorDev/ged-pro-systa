@@ -38,6 +38,7 @@ import type {
 import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
+import { podeAlterarDocumento } from '@/modules/documents/access-scope';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -58,14 +59,20 @@ function carregar(rows: Map<string, DocumentRow>, id: string): Document | null {
 }
 
 // Fake do repositório: espelha o contrato de DocumentQueryFilter.lixeira (fora da Lixeira por
-// padrão; só a Lixeira quando `lixeira: true`).
+// padrão; só a Lixeira quando `lixeira: true`) e de somenteAlteraveis (escopo de escrita).
 function fakeDocumentRepository(rows: Map<string, DocumentRow>): IDocumentRepository {
   return {
     findAll: async (filter: DocumentQueryFilter) => {
       const docs = [...rows.keys()]
         .map((id) => carregar(rows, id))
         .filter((d): d is Document => d !== null)
-        .filter((d) => (filter.lixeira === true ? d.excluidoEm !== null : d.excluidoEm === null));
+        .filter((d) => (filter.lixeira === true ? d.excluidoEm !== null : d.excluidoEm === null))
+        .filter(
+          (d) =>
+            filter.somenteAlteraveis !== true ||
+            filter.accessScope == null ||
+            podeAlterarDocumento(d, filter.accessScope),
+        );
       return { data: docs, total: docs.length, page: 1, limit: 20 };
     },
     findById: async (id: string) => carregar(rows, id),
@@ -308,14 +315,14 @@ describe('Lixeira (integration)', () => {
       expect(rows.get(DOC_ID)?.excluidoEm).toBeNull();
     });
 
-    it('should answer 403 to a user of another departamento, even for a Público document', async () => {
+    it('should answer 404 to a user of another departamento, even for a Público document', async () => {
       documento({ nivelAcesso: NIVEL_ACESSO.PUBLICO });
 
       await http()
         .delete(`/documents/${DOC_ID}`)
         .set('Authorization', tokenViewerSemAcesso())
         .send({ motivo: 'Erro' })
-        .expect(403);
+        .expect(404);
 
       expect(rows.get(DOC_ID)?.excluidoEm).toBeNull();
     });
@@ -373,14 +380,14 @@ describe('Lixeira (integration)', () => {
       expect(rows.get(DOC_ID)?.nome).toBe('Contrato');
     });
 
-    it('should answer 403 to a user of another departamento, even for a Público document', async () => {
+    it('should answer 404 to a user of another departamento, even for a Público document', async () => {
       documento({ nivelAcesso: NIVEL_ACESSO.PUBLICO });
 
       await http()
         .patch(`/documents/${DOC_ID}`)
         .set('Authorization', tokenViewerSemAcesso())
         .send({ nome: 'Invadido' })
-        .expect(403);
+        .expect(404);
 
       expect(rows.get(DOC_ID)?.nome).toBe('Contrato');
     });
@@ -442,6 +449,30 @@ describe('Lixeira (integration)', () => {
     });
   });
 
+  describe('GET /documents/lixeira (escopo de escrita)', () => {
+    it('should not list a Público document of another departamento, which the user cannot restore', async () => {
+      naLixeira({ nivelAcesso: NIVEL_ACESSO.PUBLICO });
+
+      const { body } = await http()
+        .get('/documents/lixeira')
+        .set('Authorization', tokenViewerSemAcesso())
+        .expect(200);
+
+      expect(body.data.data).toEqual([]);
+    });
+
+    it('should list it to a user of the document departamento', async () => {
+      naLixeira({ nivelAcesso: NIVEL_ACESSO.PUBLICO });
+
+      const { body } = await http()
+        .get('/documents/lixeira')
+        .set('Authorization', tokenViewerDoDept())
+        .expect(200);
+
+      expect(body.data.data.map((d: { id: string }) => d.id)).toEqual([DOC_ID]);
+    });
+  });
+
   describe('POST /documents/:id/restaurar', () => {
     it('should bring the document back and audit the restauração', async () => {
       naLixeira();
@@ -480,7 +511,7 @@ describe('Lixeira (integration)', () => {
       await http().post(`/documents/${DOC_ID}/restaurar`).set('Authorization', token()).expect(404);
     });
 
-    it('should answer 404 / 403 outside the read / write scope', async () => {
+    it('should answer 404 outside the read or the write scope', async () => {
       naLixeira();
       await http()
         .post(`/documents/${DOC_ID}/restaurar`)
@@ -491,7 +522,7 @@ describe('Lixeira (integration)', () => {
       await http()
         .post(`/documents/${DOC_ID}/restaurar`)
         .set('Authorization', tokenViewerSemAcesso())
-        .expect(403);
+        .expect(404);
 
       expect(rows.get(DOC_ID)?.excluidoEm).not.toBeNull();
     });

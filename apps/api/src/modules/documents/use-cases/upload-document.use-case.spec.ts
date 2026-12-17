@@ -15,6 +15,11 @@ import { UploadDocumentUseCase, type UploadDocumentData } from './upload-documen
 import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidentiality.use-case';
 import { PROTOCOLO_REPOSITORY } from '../protocolo/protocolo.repository';
 import type { JwtPayload } from '@ged/types';
+import { ModoUsoService } from '../../modo-uso/modo-uso.service';
+
+// Modo RED: Classe opcional. A obrigatoriedade no GED é coberta em
+// test/integration/classificar-documentos.integration.spec.ts.
+const modoRed = { permite: jest.fn(async (modos: readonly string[]) => modos.includes('RED')) };
 
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
@@ -111,6 +116,7 @@ describe('UploadDocumentUseCase', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UploadDocumentUseCase,
+        { provide: ModoUsoService, useValue: modoRed },
         { provide: DOCUMENT_REPOSITORY, useValue: documentRepository },
         { provide: STORAGE_SERVICE, useValue: storageService },
         { provide: getRepositoryToken(Department), useValue: departmentRepo },

@@ -1,4 +1,3 @@
-import { ForbiddenException } from '@nestjs/common';
 import { ROLE } from '@ged/database';
 import type { Role } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
@@ -23,6 +22,28 @@ export async function resolveAccessScope(
   }
   const departments = await userDepartmentsService.findByUserId(user.sub);
   return { userId: user.sub, userDepartamentoIds: departments.map((d) => d.departamentoId) };
+}
+
+// Escopo de ESCRITA de um documento — mais estreito que o de leitura (que inclui Público e
+// grants): só o próprio departamento ou, sem departamento, o autor do Protocolo. `null`
+// (papel privilegiado) pode alterar qualquer documento. Toda escrita que parte de um
+// usuário (classificar, excluir, etc.) deve passar por aqui.
+export function podeAlterarDocumento(
+  document: { readonly departamentoId: string | null; readonly criadoPor: string | null },
+  scope: AccessScope | null,
+): boolean {
+  if (scope === null) return true;
+  if (document.departamentoId === null) return document.criadoPor === scope.userId;
+  return scope.userDepartamentoIds.includes(document.departamentoId);
+}
+
+// Espelho em SQL de `podeAlterarDocumento` (mesmos binds de accessScopeSqlFragment): o
+// próprio departamento ou, sem departamento, o autor do Protocolo.
+export function escopoDeEscritaSqlFragment(documentAlias: string = 'document'): string {
+  return `(
+          ${documentAlias}.departamento_id = ANY(:userDepartamentoIds)
+          OR (${documentAlias}.departamento_id IS NULL AND ${documentAlias}.criado_por = :userId)
+        )`;
 }
 
 // Fragmento SQL parametrizado (usa os binds nomeados :userDepartamentoIds/:userId do
@@ -60,30 +81,4 @@ export function accessScopeSqlFragment(documentAlias: string = 'document'): stri
             )
           )
         )`;
-}
-
-// Escopo de ESCRITA (editar, excluir, restaurar, atos de Fase): ver não basta — Público e
-// grants dão visibilidade a quem é de fora. Altera o documento quem é privilegiado
-// (`scope === null`), do departamento do documento ou, em documento sem departamento,
-// o autor do upload.
-export function podeAlterar(
-  document: { readonly departamentoId: string | null; readonly criadoPor: string | null },
-  scope: AccessScope | null,
-): boolean {
-  if (scope === null) {
-    return true;
-  }
-  if (document.departamentoId === null) {
-    return document.criadoPor === scope.userId;
-  }
-  return scope.userDepartamentoIds.includes(document.departamentoId);
-}
-
-export function assertPodeAlterar(
-  document: { readonly departamentoId: string | null; readonly criadoPor: string | null },
-  scope: AccessScope | null,
-): void {
-  if (!podeAlterar(document, scope)) {
-    throw new ForbiddenException('Você não pode alterar documentos de outro departamento');
-  }
 }

@@ -16,6 +16,10 @@ import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { CreateDossieDto } from './dto/create-dossie.dto';
 import type { UpdateDossieDto } from './dto/update-dossie.dto';
 
+// Modo RED: Classe opcional. A obrigatoriedade no GED é coberta em
+// test/integration/classificar-documentos.integration.spec.ts.
+const modoRed = { permite: jest.fn(async (modos: readonly string[]) => modos.includes('RED')) };
+
 const makeDossie = (overrides: Partial<Dossie> = {}): Dossie =>
   ({
     id: 'dossie-1',
@@ -83,6 +87,7 @@ describe('DossiesController', () => {
       controllers: [DossiesController],
       providers: [
         DossiesService,
+        { provide: ModoUsoService, useValue: modoRed },
         { provide: DOSSIE_REPOSITORY, useValue: mockRepository },
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         { provide: getRepositoryToken(Arquivo), useValue: mockArquivoRepository },

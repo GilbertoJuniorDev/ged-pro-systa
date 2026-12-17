@@ -25,7 +25,7 @@ import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
-import { assertPodeAlterar, resolveAccessScope } from './access-scope';
+import { podeAlterarDocumento, resolveAccessScope } from './access-scope';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
@@ -177,16 +177,16 @@ export class DocumentsService {
     return document;
   }
 
-  // Escrita: além de ver (404), o usuário precisa do escopo de escrita (403) — ver
-  // `podeAlterar` em access-scope.ts.
-  async findParaAlterar(id: string, user: JwtPayload): Promise<Document> {
+  // Carrega o documento para uma escrita do usuário: exige leitura (Sigiloso sem grant →
+  // 404) E escopo de escrita (ver podeAlterarDocumento; Público ou grant de outro
+  // departamento → 404).
+  async findOneParaAlterar(id: string, user: JwtPayload): Promise<Document> {
     const document = await this.findOne(id, user);
-    await this.assertEscopoDeEscrita(document, user);
+    const scope = await resolveAccessScope(user, this.userDepartmentsService);
+    if (!podeAlterarDocumento(document, scope)) {
+      throw new NotFoundException('Documento não encontrado');
+    }
     return document;
-  }
-
-  private async assertEscopoDeEscrita(document: Document, user: JwtPayload): Promise<void> {
-    assertPodeAlterar(document, await resolveAccessScope(user, this.userDepartmentsService));
   }
 
   async findAllNaLixeira(
@@ -194,19 +194,25 @@ export class DocumentsService {
     user: JwtPayload,
   ): Promise<PaginatedDocuments> {
     const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
-    return this.documentRepository.findAll({ ...filter, lixeira: true, accessScope });
+    // Só o que o usuário pode restaurar: leitura E escrita.
+    return this.documentRepository.findAll({
+      ...filter,
+      lixeira: true,
+      somenteAlteraveis: true,
+      accessScope,
+    });
   }
 
   // Exclusão direta (RED): o Documento vai para a Lixeira. No GED a rota é recusada pela
   // política de modo — lá a exclusão passa pelo pedido aprovado (#44), que termina no mesmo
   // `enviarParaLixeira`.
   async excluir(id: string, motivo: string, user: JwtPayload): Promise<Document> {
-    const document = await this.findParaAlterar(id, user);
+    const document = await this.findOneParaAlterar(id, user);
     return this.enviarParaLixeira(document, motivo, user.sub);
   }
 
   // Operação única de envio à Lixeira (exclusão direta e exclusão aprovada). Não verifica
-  // escopo — quem chama já carregou o documento com `findParaAlterar`. Não toca o
+  // escopo — quem chama já carregou o documento com `findOneParaAlterar`. Não toca o
   // Conteúdo: ele só sai do Storage na purga definitiva.
   enviarParaLixeira(document: Document, motivo: string, excluidoPor: string): Promise<Document> {
     return this.documentRepository.update(document.id, {
@@ -222,8 +228,12 @@ export class DocumentsService {
     if (!anterior || anterior.excluidoEm === null) {
       throw new NotFoundException('Documento não encontrado na Lixeira');
     }
+    // Mesmo portão de findOneParaAlterar: leitura e escrita, 404 fora de qualquer um.
     await this.assertCanAccess(anterior, user);
-    await this.assertEscopoDeEscrita(anterior, user);
+    const scope = await resolveAccessScope(user, this.userDepartmentsService);
+    if (!podeAlterarDocumento(anterior, scope)) {
+      throw new NotFoundException('Documento não encontrado na Lixeira');
+    }
     const document = await this.documentRepository.update(id, {
       excluidoEm: null,
       motivoExclusao: null,
@@ -252,7 +262,7 @@ export class DocumentsService {
     data: UpdateDocumentInputData,
     actingUser: JwtPayload,
   ): Promise<Document> {
-    const current = await this.findParaAlterar(id, actingUser);
+    const current = await this.findOneParaAlterar(id, actingUser);
     const departamentoAdotado = await this.resolverDepartamentoAdotado(
       current,
       data.departamentoId,
@@ -409,7 +419,7 @@ export class DocumentsService {
   // job altera Fase. Os atos de Fase e Temporalidade carregam o documento no escopo de
   // acesso do usuário: fora dele, 404 antes de qualquer escrita.
   async transferir(id: string, user: JwtPayload): Promise<MudancaDeFase> {
-    const document = await this.findParaAlterar(id, user);
+    const document = await this.findOneParaAlterar(id, user);
     if (document.temporalidadeId === null) {
       throw new ConflictException('Documento sem Classe não pode ser transferido de fase');
     }
@@ -422,7 +432,7 @@ export class DocumentsService {
   // Recolhimento: Intermediária → Permanente, só para Destinação Guarda permanente (da
   // versão de Temporalidade fixada no Documento).
   async recolher(id: string, user: JwtPayload): Promise<MudancaDeFase> {
-    const document = await this.findParaAlterar(id, user);
+    const document = await this.findOneParaAlterar(id, user);
     if (!document.temporalidade) {
       throw new ConflictException('Documento sem Classe não pode ser recolhido');
     }
@@ -452,7 +462,7 @@ export class DocumentsService {
     id: string,
     user: JwtPayload,
   ): Promise<AdocaoDeTemporalidade> {
-    const document = await this.findParaAlterar(id, user);
+    const document = await this.findOneParaAlterar(id, user);
     const classeId = await this.classeAplicada(document);
     if (classeId === null) {
       throw new ConflictException('Documento sem Classe não tem Temporalidade a adotar');
@@ -522,6 +532,14 @@ export class DocumentsService {
       );
     }
 
+    if (document.dossieId !== null && !document.dossie) {
+      throw new Error(
+        `Documento ${document.id} carregado sem o Dossiê (dossieId=${document.dossieId})`,
+      );
+    }
+    // Documento em Dossiê não tem Classe própria: vale a do Dossiê.
+    const classe = document.dossieId !== null ? (document.dossie?.classe ?? null) : document.classe;
+
     const ciclo = calcularCicloDeVida(
       {
         fase: document.fase,
@@ -542,10 +560,8 @@ export class DocumentsService {
       validade: document.validade,
       nivelAcesso: document.nivelAcesso,
       departamentoId: document.departamentoId,
-      classeId: document.classeId,
-      classe: document.classe
-        ? { id: document.classe.id, codigo: document.classe.codigo, nome: document.classe.nome }
-        : null,
+      classeId: classe?.id ?? null,
+      classe: classe ? { id: classe.id, codigo: classe.codigo, nome: classe.nome } : null,
       dossieId: document.dossieId,
       numeroProtocolo: document.numeroProtocolo,
       hashSha256: document.hashSha256,

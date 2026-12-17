@@ -14,6 +14,7 @@ import { useClasses } from '@/hooks/use-classes';
 import { classesSelecionaveis, rotuloClasse } from '@/lib/classes';
 import { useDossieOptions } from '@/hooks/use-dossies';
 import { useAuth } from '@/hooks/use-auth';
+import { useModoUso } from '@/hooks/use-modo-uso';
 import { usePermissions, isFullAccessRole } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -36,7 +37,7 @@ const ALLOWED_MIME_TYPES = [
 ];
 const MAX_FILE_SIZE = 26_214_400; // 25MB — mesmo limite do backend
 
-const schema = z
+const baseSchema = z
   .object({
     nome: z
       .string()
@@ -62,7 +63,18 @@ const schema = z
     }
   });
 
-type FormData = z.infer<typeof schema>;
+// No GED o documento avulso precisa de Classe; em Dossiê vale a Classe do Dossiê.
+const gedSchema = baseSchema.superRefine((val, ctx) => {
+  if (!val.classeId && !val.dossieId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['classeId'],
+      message: 'No modo GED, o documento avulso precisa de uma Classe',
+    });
+  }
+});
+
+type FormData = z.infer<typeof baseSchema>;
 
 export function UploadDocumentForm() {
   const router = useRouter();
@@ -72,6 +84,7 @@ export function UploadDocumentForm() {
   const canManageConfidentiality = hasPermission('DOCUMENTS_MANAGE_CONFIDENTIALITY');
   const isAdmin = isFullAccessRole(user?.role);
   const { data: departamentos } = useDepartments(isAdmin);
+  const { isGed } = useModoUso();
 
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -86,7 +99,7 @@ export function UploadDocumentForm() {
     setValue,
     formState: { errors },
   } = useForm<FormData>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(isGed ? gedSchema : baseSchema),
     defaultValues: {
       confidentiality: {
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
@@ -118,8 +131,9 @@ export function UploadDocumentForm() {
     setValue('dossieId', '');
   }, [watchedDepartamentoId, setValue]);
 
+  // "Apenas repositório" (sem departamento nem Classe) só existe no RED.
   const departamentoOptions = [
-    { value: '', label: 'Nenhum (apenas repositório)' },
+    ...(isGed ? [] : [{ value: '', label: 'Nenhum (apenas repositório)' }]),
     ...(isAdmin
       ? (departamentos ?? []).map((d) => ({ value: d.id, label: d.nome }))
       : (user?.departamentos ?? [])
@@ -351,7 +365,9 @@ export function UploadDocumentForm() {
             <p className="mt-1 text-xs text-muted-foreground">
               {emDossie
                 ? 'O documento usa a Classe do Dossiê.'
-                : 'Opcional — você pode classificar o documento depois.'}
+                : isGed
+                  ? 'Obrigatória para documento avulso.'
+                  : 'Opcional — você pode classificar o documento depois.'}
             </p>
           )}
         </div>

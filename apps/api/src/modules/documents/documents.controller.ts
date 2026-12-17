@@ -216,7 +216,7 @@ export class DocumentsController {
     @Param('id') id: string,
     @Body() dto: UpdateDocumentDto,
   ): Promise<DocumentResponseDto> {
-    const before = await this.documentsService.findParaAlterar(id, currentUser);
+    const before = await this.documentsService.findOneParaAlterar(id, currentUser);
     const grantsBefore = await this.documentsService.getAccessGrants(id);
     const document = await this.documentsService.update(id, dto, currentUser);
     const grantsAfter = await this.documentsService.getAccessGrants(id);

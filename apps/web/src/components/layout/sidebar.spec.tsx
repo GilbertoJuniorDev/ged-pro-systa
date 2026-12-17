@@ -205,6 +205,10 @@ describe('Sidebar', () => {
       expect(screen.getByText('Gestão documental')).toBeInTheDocument();
       expect(screen.getByText('Temporalidade').closest('a')).toHaveAttribute('href', '/documents/temporalidade');
       expect(screen.getByText('Transferências').closest('a')).toHaveAttribute('href', '/documents/transferencias');
+      expect(screen.getByText('Classificar documentos').closest('a')).toHaveAttribute(
+        'href',
+        '/documents/classificar-documentos',
+      );
     });
 
     it('should hide the Gestão documental menu when modo de uso is RED', () => {
@@ -216,6 +220,7 @@ describe('Sidebar', () => {
       expect(screen.queryByText('Gestão documental')).not.toBeInTheDocument();
       expect(screen.queryByText('Temporalidade')).not.toBeInTheDocument();
       expect(screen.queryByText('Transferências')).not.toBeInTheDocument();
+      expect(screen.queryByText('Classificar documentos')).not.toBeInTheDocument();
       expect(screen.getByText('Acervo')).toBeInTheDocument();
     });
 

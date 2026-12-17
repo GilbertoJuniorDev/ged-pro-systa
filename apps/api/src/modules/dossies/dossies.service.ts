@@ -3,11 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { Dossie, NivelAcesso, Role } from '@ged/database';
 import { assertInteressadoComNome } from '../../common/validators/cpf-cnpj';
-import { ARQUIVO_STATUS, Arquivo, Department, NIVEL_ACESSO, ROLE } from '@ged/database';
+import { ARQUIVO_STATUS, Arquivo, Department, MODO_USO, NIVEL_ACESSO, ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { resolveAccessScope } from '../documents/access-scope';
 import { ClassesService } from '../classes/classes.service';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import {
   DOSSIE_NO_ARQUIVO,
   assertNaoMenosRestritoQueOPai,
@@ -52,6 +53,7 @@ export class DossiesService {
     private readonly userDepartmentsService: UserDepartmentsService,
     private readonly classesService: ClassesService,
     private readonly nivelAcessoCascata: NivelAcessoCascataService,
+    private readonly modoUsoService: ModoUsoService,
   ) {}
 
   private async findArquivo(arquivoId: string): Promise<Arquivo> {
@@ -137,6 +139,10 @@ export class DossiesService {
 
   async create(data: CreateDossieData, user: JwtPayload): Promise<Dossie> {
     assertInteressadoComNome(data.interessadoNome, data.interessadoDocumento);
+    // No RED a Classe é opcional (categoria); no GED a classificação é obrigatória.
+    if (!data.classeId && !(await this.modoUsoService.permite([MODO_USO.RED]))) {
+      throw new BadRequestException('No modo GED, o Dossiê precisa de uma Classe');
+    }
     if (data.nivelAcesso !== undefined && data.nivelAcesso !== NIVEL_ACESSO.RESTRITO) {
       await this.nivelAcessoCascata.assertPodeGerenciar(user);
     }

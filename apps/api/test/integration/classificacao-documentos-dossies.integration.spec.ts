@@ -89,14 +89,21 @@ class Banco {
   readonly dossies = new Map<string, DossieRow>();
   readonly documents = new Map<string, DocumentRow>();
 
-  // Documento com as relações que o repositório real carrega (Classe e Temporalidade).
+  // Documento com as relações que o repositório real carrega (Classe, Temporalidade e Dossiê).
   async carregarDocumento(id: string): Promise<Document | null> {
     const row = this.documents.get(id);
     if (!row) return null;
     const classe = row.classeId ? await this.classes.findById(row.classeId) : null;
     const temporalidade =
       this.temporalidades.rows.find((t) => t.id === row.temporalidadeId) ?? null;
-    return { ...row, classe, temporalidade } as unknown as Document;
+    const dossieRow = row.dossieId ? (this.dossies.get(row.dossieId) ?? null) : null;
+    const dossie = dossieRow
+      ? {
+          ...dossieRow,
+          classe: dossieRow.classeId ? await this.classes.findById(dossieRow.classeId) : null,
+        }
+      : null;
+    return { ...row, classe, temporalidade, dossie } as unknown as Document;
   }
 }
 
@@ -473,9 +480,10 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
         .get(`/documents/${DOC_ID}`)
         .set('Authorization', token())
         .expect(200);
+      // Documento em Dossiê não tem Classe própria: a resposta traz a Classe do Dossiê.
       expect(doc.data).toEqual(
         expect.objectContaining({
-          classeId: null,
+          classeId,
           temporalidadeVersao: 1,
           vencimentoCorrente: '2023-01-01',
           aptoTransferencia: true,

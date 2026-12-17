@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
 import { Document } from '@ged/database';
-import { accessScopeSqlFragment } from './access-scope';
+import { accessScopeSqlFragment, escopoDeEscritaSqlFragment } from './access-scope';
 import { DOCUMENT_RELATIONS } from './interfaces/document-repository.interface';
 import type {
   IDocumentRepository,
@@ -28,6 +28,8 @@ export class DocumentsRepository implements IDocumentRepository {
       .createQueryBuilder('document')
       .leftJoinAndSelect('document.classe', 'classe')
       .leftJoinAndSelect('document.temporalidade', 'temporalidade')
+      .leftJoinAndSelect('document.dossie', 'dossie')
+      .leftJoinAndSelect('dossie.classe', 'dossieClasse')
       .orderBy('document.createdAt', 'DESC')
       .addOrderBy('document.id', 'DESC')
       .skip(skip)
@@ -54,10 +56,13 @@ export class DocumentsRepository implements IDocumentRepository {
     }
     if (filter.classeId) {
       // Documento avulso tem Classe própria; em Dossiê, vale a Classe do Dossiê.
-      qb.leftJoin('document.dossie', 'dossie').andWhere(
+      qb.andWhere(
         '(document.classe_id = :classeId OR dossie.classe_id = :classeId)',
         { classeId: filter.classeId },
       );
+    }
+    if (filter.semClasse) {
+      qb.andWhere('document.classe_id IS NULL');
     }
     if (filter.fase) {
       qb.andWhere('document.fase = :fase', { fase: filter.fase });
@@ -75,6 +80,9 @@ export class DocumentsRepository implements IDocumentRepository {
     if (filter.accessScope) {
       const { userId, userDepartamentoIds } = filter.accessScope;
       qb.andWhere(accessScopeSqlFragment('document'), { userDepartamentoIds, userId });
+      if (filter.somenteAlteraveis) {
+        qb.andWhere(escopoDeEscritaSqlFragment('document'), { userDepartamentoIds, userId });
+      }
     }
 
     const [data, total] = await qb.getManyAndCount();

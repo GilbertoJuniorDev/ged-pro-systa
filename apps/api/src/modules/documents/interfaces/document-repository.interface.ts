@@ -7,9 +7,9 @@ import type { NivelAcesso, Document, DocumentFase } from '@ged/database';
 // re-exports this so `import { DOCUMENT_REPOSITORY } from './documents.service'` still works.
 export const DOCUMENT_REPOSITORY = 'DOCUMENT_REPOSITORY';
 
-// Relações que toda resposta de Documento precisa: a Classe própria e a versão de
-// Temporalidade aplicada (base do cálculo de vencimentos).
-export const DOCUMENT_RELATIONS = ['classe', 'temporalidade'];
+// Relações que toda resposta de Documento precisa: a Classe própria (avulso), a do
+// Dossiê (documento em Dossiê) e a versão de Temporalidade aplicada (base dos vencimentos).
+export const DOCUMENT_RELATIONS = ['classe', 'temporalidade', 'dossie', 'dossie.classe'];
 
 export interface CreateDocumentData {
   readonly nome: string;
@@ -45,7 +45,7 @@ export interface UpdateDocumentData {
   readonly faseDesde?: Date;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
-  // Lixeira: os tr�s juntos � preenchidos ao excluir, limpos ao restaurar.
+  // Lixeira: os três juntos — preenchidos ao excluir, limpos ao restaurar.
   readonly excluidoEm?: Date | null;
   readonly motivoExclusao?: string | null;
   readonly excluidoPor?: string | null;
@@ -59,11 +59,15 @@ export interface DocumentQueryFilter {
   readonly semDossie?: boolean;
   // Classe própria do documento ou a do seu Dossiê.
   readonly classeId?: string;
+  // Quando true, só documentos sem Classe própria (com semDossie: fila Classificar documentos).
+  readonly semClasse?: boolean;
   readonly fase?: DocumentFase;
   readonly nivelAcesso?: NivelAcesso;
   readonly search?: string;
-  // Documento na Lixeira nunca aparece nas listas; `true` lista s� a Lixeira.
+  // Documento na Lixeira nunca aparece nas listas; `true` lista só a Lixeira.
   readonly lixeira?: boolean;
+  // Com accessScope: além de visíveis, só os que o usuário pode alterar (podeAlterarDocumento).
+  readonly somenteAlteraveis?: boolean;
   readonly page?: number;
   readonly limit?: number;
   // Quando definido, a listagem é restrita ao que o usuário não-privilegiado pode ver
@@ -88,6 +92,6 @@ export interface IDocumentRepository {
   create(data: CreateDocumentData): Promise<Document>;
   update(id: string, data: UpdateDocumentData): Promise<Document>;
   delete(id: string): Promise<void>;
-  // Na Lixeira desde antes de `limite` � candidatos � purga definitiva.
+  // Na Lixeira desde antes de `limite` — candidatos à purga definitiva.
   findExpiradosNaLixeira(limite: Date): Promise<Document[]>;
 }

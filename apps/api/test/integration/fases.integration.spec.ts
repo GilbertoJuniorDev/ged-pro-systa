@@ -77,7 +77,15 @@ class Banco {
     const classe = row.classeId ? await this.classes.findById(row.classeId) : null;
     const temporalidade =
       this.temporalidades.rows.find((t) => t.id === row.temporalidadeId) ?? null;
-    return { ...row, classe, temporalidade } as unknown as Document;
+    // Relação do Dossiê (com a sua Classe), como o repositório real carrega.
+    const dossieRow = row.dossieId ? (this.dossies.get(row.dossieId) ?? null) : null;
+    const dossie = dossieRow
+      ? {
+          ...dossieRow,
+          classe: dossieRow.classeId ? await this.classes.findById(dossieRow.classeId) : null,
+        }
+      : null;
+    return { ...row, classe, temporalidade, dossie } as unknown as Document;
   }
 }
 
@@ -562,6 +570,30 @@ describe('Fases do Documento (integration)', () => {
         await publicar(classeId, 'GUARDA_PERMANENTE');
         const antes = { ...banco.documents.get(DOC_ID) };
 
+        await http()
+          .patch(`/documents/${DOC_ID}/${acao}`)
+          .set('Authorization', tokenViewerSemAcesso())
+          .expect(404);
+
+        expect(banco.documents.get(DOC_ID)).toEqual(antes);
+        expect(auditLog).not.toHaveBeenCalled();
+      },
+    );
+
+    // Ver não basta para alterar: Público de outro departamento é visível, não alterável.
+    it.each([
+      ['transferir', DOCUMENT_FASE.CORRENTE],
+      ['recolher', DOCUMENT_FASE.INTERMEDIARIA],
+      ['adotar-temporalidade-vigente', DOCUMENT_FASE.CORRENTE],
+    ])(
+      'should answer 404 and change nothing on PATCH /documents/:id/%s for a Público document of another departamento',
+      async (acao, fase) => {
+        const { classeId, temporalidadeId } = await classeComTemporalidade('010.1', 'GUARDA_PERMANENTE');
+        documento({ classeId, temporalidadeId, fase, nivelAcesso: NIVEL_ACESSO.PUBLICO });
+        await publicar(classeId, 'GUARDA_PERMANENTE');
+        const antes = { ...banco.documents.get(DOC_ID) };
+
+        await http().get(`/documents/${DOC_ID}`).set('Authorization', tokenViewerSemAcesso()).expect(200);
         await http()
           .patch(`/documents/${DOC_ID}/${acao}`)
           .set('Authorization', tokenViewerSemAcesso())

@@ -70,6 +70,10 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
         descricao: 'Excluir documentos (enviar à Lixeira) e restaurá-los da Lixeira',
       },
       {
+        nome: 'DOCUMENTS_CLASSIFY',
+        descricao: 'Classificar documentos e dossiês da fila Classificar documentos',
+      },
+      {
         nome: 'DOSSIES_MANAGE',
         descricao: 'Criar, editar e remover dossiês',
       },
