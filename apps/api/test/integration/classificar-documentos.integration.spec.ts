@@ -55,6 +55,7 @@ import {
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { ClassificarDocumentosController } from '@/modules/classificar-documentos/classificar-documentos.controller';
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
+import { ClassificarEmLoteUseCase } from '@/modules/classificar-documentos/use-cases/classificar-em-lote.use-case';
 import {
   TiposDocumentaisService,
   TIPO_DOCUMENTAL_REPOSITORY,
@@ -404,6 +405,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         DocumentsService,
         UploadDocumentUseCase,
         ClassificarDocumentosService,
+        ClassificarEmLoteUseCase,
         TiposDocumentaisService,
         { provide: TIPO_DOCUMENTAL_REPOSITORY, useValue: banco.tiposDocumentais },
         { provide: CLASSE_REPOSITORY, useValue: banco.classes },

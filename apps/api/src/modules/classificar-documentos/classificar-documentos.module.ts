@@ -9,6 +9,7 @@ import { UserDepartmentsModule } from '../user-departments/user-departments.modu
 import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
 import { ClassificarDocumentosController } from './classificar-documentos.controller';
 import { ClassificarDocumentosService } from './classificar-documentos.service';
+import { ClassificarEmLoteUseCase } from './use-cases/classificar-em-lote.use-case';
 
 @NestModule({
   imports: [
@@ -20,6 +21,6 @@ import { ClassificarDocumentosService } from './classificar-documentos.service';
     UserPermissionsModule,
   ],
   controllers: [ClassificarDocumentosController],
-  providers: [ClassificarDocumentosService, RolesGuard, PermissionsGuard],
+  providers: [ClassificarDocumentosService, ClassificarEmLoteUseCase, RolesGuard, PermissionsGuard],
 })
 export class ClassificarDocumentosModule {}
