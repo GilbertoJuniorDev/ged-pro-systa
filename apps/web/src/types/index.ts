@@ -65,6 +65,8 @@ export type {
   DocumentFase,
   OrigemDocumento,
   DocumentDto,
+  DocumentoNaLixeiraDto,
+  ExcluirDocumentInput,
   UploadDocumentInput,
   UpdateDocumentInput,
   DocumentQuery,

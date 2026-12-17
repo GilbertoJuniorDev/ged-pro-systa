@@ -61,6 +61,13 @@ export class DashboardRepository implements IDashboardRepository {
     private readonly userRepo: Repository<User>,
   ) {}
 
+  // Toda contagem do Dashboard ignora documentos na Lixeira.
+  private documentsForaDaLixeira(): SelectQueryBuilder<Document> {
+    return this.documentRepo
+      .createQueryBuilder('document')
+      .where('document.excluido_em IS NULL');
+  }
+
   // Aplica o mesmo fragmento de escopo usado por DocumentsRepository.findAll (ver
   // `../documents/access-scope.ts`). `scope: null` (papel privilegiado) não filtra nada.
   private applyAccessScope<T extends object>(
@@ -78,14 +85,13 @@ export class DashboardRepository implements IDashboardRepository {
   }
 
   async countTotal(scope: AccessScope | null): Promise<number> {
-    const qb = this.documentRepo.createQueryBuilder('document');
+    const qb = this.documentsForaDaLixeira();
     this.applyAccessScope(qb, 'document', scope);
     return qb.getCount();
   }
 
   async countByFase(scope: AccessScope | null): Promise<DashboardFaseCounts> {
-    const qb = this.documentRepo
-      .createQueryBuilder('document')
+    const qb = this.documentsForaDaLixeira()
       .select('document.fase', 'fase')
       .addSelect('COUNT(*)', 'total')
       .groupBy('document.fase');
@@ -110,8 +116,7 @@ export class DashboardRepository implements IDashboardRepository {
   async countByNivelAcesso(
     scope: AccessScope | null,
   ): Promise<DashboardNivelAcessoCounts> {
-    const qb = this.documentRepo
-      .createQueryBuilder('document')
+    const qb = this.documentsForaDaLixeira()
       .select('document.nivelAcesso', 'nivelAcesso')
       .addSelect('COUNT(*)', 'total')
       .groupBy('document.nivelAcesso');
@@ -136,8 +141,7 @@ export class DashboardRepository implements IDashboardRepository {
   async countByDestinacaoFinal(
     scope: AccessScope | null,
   ): Promise<DashboardDestinacaoFinalCounts> {
-    const qb = this.documentRepo
-      .createQueryBuilder('document')
+    const qb = this.documentsForaDaLixeira()
       // Destinação da versão de Temporalidade fixada no Documento.
       .innerJoin('document.temporalidade', 'temporalidade')
       .select('temporalidade.destinacao', 'destinacaoFinal')
@@ -166,10 +170,9 @@ export class DashboardRepository implements IDashboardRepository {
   // por DATA_DOCUMENTO parte de data_documento, e por ENCERRAMENTO_DOSSIE ainda não começa
   // (o Dossiê não tem encerramento até o #42).
   async countElegiveisTransferencia(scope: AccessScope | null): Promise<number> {
-    const qb = this.documentRepo
-      .createQueryBuilder('document')
+    const qb = this.documentsForaDaLixeira()
       .innerJoin('document.temporalidade', 'temporalidade')
-      .where('document.fase = :fase', { fase: FASE_APTA_TRANSFERENCIA })
+      .andWhere('document.fase = :fase', { fase: FASE_APTA_TRANSFERENCIA })
       .andWhere('temporalidade.evento_inicio = :eventoInicio', {
         eventoInicio: EVENTO_INICIO.DATA_DOCUMENTO,
       })
@@ -182,8 +185,7 @@ export class DashboardRepository implements IDashboardRepository {
   }
 
   async sumArmazenamentoBytes(scope: AccessScope | null): Promise<number> {
-    const qb = this.documentRepo
-      .createQueryBuilder('document')
+    const qb = this.documentsForaDaLixeira()
       .select('COALESCE(SUM(document.arquivo_tamanho), 0)', 'total');
     this.applyAccessScope(qb, 'document', scope);
 
@@ -195,11 +197,10 @@ export class DashboardRepository implements IDashboardRepository {
     scope: AccessScope | null,
     since: Date,
   ): Promise<DashboardDocumentosPorMesRow[]> {
-    const qb = this.documentRepo
-      .createQueryBuilder('document')
+    const qb = this.documentsForaDaLixeira()
       .select("to_char(date_trunc('month', document.created_at), 'YYYY-MM')", 'mes')
       .addSelect('COUNT(*)', 'total')
-      .where('document.created_at >= :since', { since })
+      .andWhere('document.created_at >= :since', { since })
       .groupBy('1')
       .orderBy('1', 'ASC');
     this.applyAccessScope(qb, 'document', scope);
@@ -209,8 +210,7 @@ export class DashboardRepository implements IDashboardRepository {
   }
 
   async countPorDepartamento(): Promise<DashboardDepartamentoCountRow[]> {
-    const rows = await this.documentRepo
-      .createQueryBuilder('document')
+    const rows = await this.documentsForaDaLixeira()
       .innerJoin('document.departamento', 'department')
       .select('department.id', 'departamentoId')
       .addSelect('department.nome', 'departamentoNome')

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { FileStack } from 'lucide-react';
 import type { NivelAcesso, DocumentDto } from '@/types';
-import { useDeleteDocument, useDownloadDocument } from '@/hooks/use-documents';
+import { useDownloadDocument } from '@/hooks/use-documents';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useModoUso } from '@/hooks/use-modo-uso';
@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/data-table';
 import { TableSkeletonRows } from '@/components/ui/table-skeleton-rows';
 import { EmptyState } from '@/components/ui/empty-state';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ExcluirDocumentoDialog } from '@/components/documents/excluir-documento-dialog';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
 import { formatBytes } from '@/lib/utils';
 import { rotuloClasseDoDocumento } from '@/lib/classes';
@@ -55,11 +55,12 @@ export function DocumentsTable({
 }: Props) {
   const { drillDossie } = useExplorerParams();
   const downloadDocument = useDownloadDocument();
-  const deleteDocument = useDeleteDocument();
   const { hasPermission } = usePermissions();
   const canEdit = hasPermission('DOCUMENTS_EDIT');
   // No RED, Fase não existe para o usuário: a coluna some (não fica vazia).
   const { isGed } = useModoUso();
+  // No GED a exclusão direta não existe (pedido de exclusão aprovado, #44).
+  const canExcluir = !isGed && hasPermission('DOCUMENTS_DELETE');
   const [deleteTarget, setDeleteTarget] = useState<DocumentDto | null>(null);
   const [editTarget, setEditTarget] = useState<DocumentDto | null>(null);
 
@@ -172,12 +173,14 @@ export function DocumentsTable({
                         Editar
                       </button>
                     )}
-                    <button
-                      onClick={() => setDeleteTarget(doc)}
-                      className="cursor-pointer rounded-lg border border-danger/40 px-3 py-1 text-xs text-danger transition-colors hover:border-danger"
-                    >
-                      Remover
-                    </button>
+                    {canExcluir && (
+                      <button
+                        onClick={() => setDeleteTarget(doc)}
+                        className="cursor-pointer rounded-lg border border-danger/40 px-3 py-1 text-xs text-danger transition-colors hover:border-danger"
+                      >
+                        Excluir
+                      </button>
+                    )}
                   </div>
                 </DataTableTd>
               </DataTableRow>
@@ -187,16 +190,7 @@ export function DocumentsTable({
       </DataTable>
 
       {deleteTarget && (
-        <ConfirmDialog
-          title="Remover documento?"
-          description={`O documento "${deleteTarget.nome}" e o arquivo enviado serão removidos permanentemente.`}
-          confirmLabel="Remover"
-          pendingLabel="Removendo…"
-          tone="danger"
-          isPending={deleteDocument.isPending}
-          onConfirm={() => deleteDocument.mutate(deleteTarget.id, { onSettled: () => setDeleteTarget(null) })}
-          onCancel={() => setDeleteTarget(null)}
-        />
+        <ExcluirDocumentoDialog documento={deleteTarget} onClose={() => setDeleteTarget(null)} />
       )}
 
       {editTarget && (

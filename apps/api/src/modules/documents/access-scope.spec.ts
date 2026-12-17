@@ -1,4 +1,8 @@
-import { accessScopeSqlFragment, podeAlterarDocumento } from './access-scope';
+import {
+  accessScopeSqlFragment,
+  escopoDeEscritaSqlFragment,
+  podeAlterarDocumento,
+} from './access-scope';
 
 describe('accessScopeSqlFragment', () => {
   it('includes the "documento não classificado" branch (departamento_id IS NULL + criado_por)', () => {
@@ -28,5 +32,15 @@ describe('podeAlterarDocumento', () => {
     ['a document without departamento created by someone else', { departamentoId: null, criadoPor: 'user-2' }, scope, false],
   ])('should decide %s', (_caso, document, escopo, esperado) => {
     expect(podeAlterarDocumento(document, escopo)).toBe(esperado);
+  });
+});
+
+describe('escopoDeEscritaSqlFragment', () => {
+  it('mirrors podeAlterarDocumento: own departamento or, without departamento, the author', () => {
+    const fragment = escopoDeEscritaSqlFragment('doc');
+
+    expect(fragment).toContain('doc.departamento_id = ANY(:userDepartamentoIds)');
+    expect(fragment).toContain('doc.departamento_id IS NULL AND doc.criado_por = :userId');
+    expect(fragment).not.toContain('PUBLICO');
   });
 });

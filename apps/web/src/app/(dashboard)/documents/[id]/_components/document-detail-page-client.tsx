@@ -4,7 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { NivelAcesso } from '@/types';
-import { useDocument, useDeleteDocument, useDownloadDocument } from '@/hooks/use-documents';
+import { useDocument, useDownloadDocument } from '@/hooks/use-documents';
+import { ExcluirDocumentoDialog } from '@/components/documents/excluir-documento-dialog';
+import { useModoUso } from '@/hooks/use-modo-uso';
 import { useDepartments } from '@/hooks/use-departments';
 import { rotuloClasse } from '@/lib/classes';
 import { useDossieOptions } from '@/hooks/use-dossies';
@@ -34,47 +36,6 @@ function formatDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString('pt-BR');
 }
 
-interface DeleteConfirmProps {
-  nome: string;
-  onConfirm: () => void;
-  onCancel: () => void;
-  isPending: boolean;
-}
-
-function DeleteConfirm({ nome, onConfirm, onCancel, isPending }: DeleteConfirmProps) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="bg-surface-elevated border border-border rounded-2xl shadow-xl w-full max-w-sm mx-4 p-6">
-        <p className="text-foreground font-semibold mb-1">Remover documento?</p>
-        <p className="text-muted-foreground text-sm mb-6">
-          O documento <span className="text-foreground font-medium">&quot;{nome}&quot;</span> e o arquivo
-          enviado serão removidos permanentemente.
-        </p>
-        <div className="flex gap-3 justify-end">
-          <button
-            onClick={onCancel}
-            disabled={isPending}
-            className="px-4 py-2 text-sm text-foreground hover:text-foreground transition-colors disabled:opacity-50"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={onConfirm}
-            disabled={isPending}
-            className="px-4 py-2 text-sm bg-danger hover:bg-danger/90 text-background rounded-lg transition-colors disabled:opacity-50"
-          >
-            {isPending ? 'Removendo…' : 'Remover'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 interface FieldProps {
   label: string;
   children: React.ReactNode;
@@ -96,10 +57,12 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
   const { data: dossies } = useDossieOptions(document?.departamentoId ?? undefined);
   const { data: users } = useUsers();
   const downloadDocument = useDownloadDocument();
-  const deleteDocument = useDeleteDocument();
   const { hasPermission } = usePermissions();
   const canManageConfidentiality = hasPermission('DOCUMENTS_MANAGE_CONFIDENTIALITY');
   const canEdit = hasPermission('DOCUMENTS_EDIT');
+  const { isGed } = useModoUso();
+  // No GED a exclusão direta não existe (pedido de exclusão aprovado, #44).
+  const canExcluir = !isGed && hasPermission('DOCUMENTS_DELETE');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showEditConfidentiality, setShowEditConfidentiality] = useState(false);
   const [showEditClassification, setShowEditClassification] = useState(false);
@@ -208,12 +171,14 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
                 Alterar classificação
               </button>
             )}
-            <button
-              onClick={() => setShowDeleteConfirm(true)}
-              className="px-4 py-2 text-sm text-danger border border-danger/40 hover:border-danger rounded-lg transition-colors"
-            >
-              Remover
-            </button>
+            {canExcluir && (
+              <button
+                onClick={() => setShowDeleteConfirm(true)}
+                className="px-4 py-2 text-sm text-danger border border-danger/40 hover:border-danger rounded-lg transition-colors"
+              >
+                Excluir
+              </button>
+            )}
           </div>
         </div>
 
@@ -233,16 +198,10 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
       </div>
 
       {showDeleteConfirm && (
-        <DeleteConfirm
-          nome={document.nome}
-          isPending={deleteDocument.isPending}
-          onConfirm={() => {
-            deleteDocument.mutate(document.id, {
-              onSuccess: () => router.push('/documents'),
-              onSettled: () => setShowDeleteConfirm(false),
-            });
-          }}
-          onCancel={() => setShowDeleteConfirm(false)}
+        <ExcluirDocumentoDialog
+          documento={document}
+          onClose={() => setShowDeleteConfirm(false)}
+          onExcluido={() => router.push('/documents')}
         />
       )}
 

@@ -699,6 +699,25 @@ export interface DocumentQuery {
   readonly limit?: number;
 }
 
+// Lixeira: Documento excluído, restaurável até a purga definitiva (30 dias).
+export interface DocumentoNaLixeiraDto {
+  readonly id: string;
+  readonly nome: string;
+  readonly numeroProtocolo: string;
+  readonly arquivoNome: string;
+  readonly departamentoId: string | null;
+  readonly nivelAcesso: NivelAcesso;
+  readonly excluidoEm: string;
+  readonly motivoExclusao: string;
+  // Nulo se o usuário que excluiu foi removido.
+  readonly excluidoPor: string | null;
+  readonly purgaEm: string;
+}
+
+export interface ExcluirDocumentInput {
+  readonly motivo: string;
+}
+
 // ── GED — Public Document Portal ──────────────────────────────────────
 
 export const TIPO_DOCUMENTO = {

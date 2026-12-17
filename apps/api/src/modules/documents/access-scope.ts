@@ -37,6 +37,15 @@ export function podeAlterarDocumento(
   return scope.userDepartamentoIds.includes(document.departamentoId);
 }
 
+// Espelho em SQL de `podeAlterarDocumento` (mesmos binds de accessScopeSqlFragment): o
+// próprio departamento ou, sem departamento, o autor do Protocolo.
+export function escopoDeEscritaSqlFragment(documentAlias: string = 'document'): string {
+  return `(
+          ${documentAlias}.departamento_id = ANY(:userDepartamentoIds)
+          OR (${documentAlias}.departamento_id IS NULL AND ${documentAlias}.criado_por = :userId)
+        )`;
+}
+
 // Fragmento SQL parametrizado (usa os binds nomeados :userDepartamentoIds/:userId do
 // TypeORM) que decide se um documento é visível a um usuário não-privilegiado: PUBLICO
 // sempre visível; RESTRITO visível ao próprio departamento ou via grant explícito em

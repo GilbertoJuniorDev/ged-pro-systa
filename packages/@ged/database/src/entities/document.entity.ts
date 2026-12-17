@@ -156,6 +156,17 @@ export class Document {
   @Column({ name: 'criado_por', type: 'uuid', nullable: true })
   criadoPor!: string | null;
 
+  // Lixeira: preenchido = excluído, fora de listas, busca, dashboard e portal; restaurável
+  // até a purga definitiva (30 dias depois), que apaga a linha e o Conteúdo no Storage.
+  @Column({ name: 'excluido_em', type: 'timestamptz', nullable: true })
+  excluidoEm!: Date | null;
+
+  @Column({ name: 'motivo_exclusao', type: 'varchar', length: 500, nullable: true })
+  motivoExclusao!: string | null;
+
+  @Column({ name: 'excluido_por', type: 'uuid', nullable: true })
+  excluidoPor!: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 

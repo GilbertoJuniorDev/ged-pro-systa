@@ -50,6 +50,8 @@ export class PublicDocumentsRepository {
         nivelAcesso: NIVEL_ACESSO.PUBLICO,
       })
       .andWhere('document.is_active = :isActive', { isActive: true })
+      // Documento na Lixeira nunca aparece no portal.
+      .andWhere('document.excluido_em IS NULL')
       // Documento não classificado (sem série) não tem temporalidade a exibir — fora do portal.
       .andWhere('document.serie_id IS NOT NULL');
   }

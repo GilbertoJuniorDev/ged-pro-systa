@@ -109,7 +109,7 @@ describe('DocumentsController', () => {
       findOne: jest.fn(),
       upload: jest.fn(),
       update: jest.fn(),
-      remove: jest.fn(),
+      findOneParaAlterar: jest.fn(),
       transferir: jest.fn(),
       getDownload: jest.fn(),
       toResponseDto: jest.fn(),
@@ -299,7 +299,7 @@ describe('DocumentsController', () => {
     it('updates a document and logs before/after data', async () => {
       const before = makeDocument();
       const updated = makeDocument({ nome: 'Contrato Renovado' });
-      documentsService.findOne.mockResolvedValue(before);
+      documentsService.findOneParaAlterar.mockResolvedValue(before);
       documentsService.update.mockResolvedValue(updated);
       documentsService.toResponseDto.mockReturnValue(makeResponseDto({ nome: 'Contrato Renovado' }));
       const dto: UpdateDocumentDto = { nome: 'Contrato Renovado' };
@@ -324,7 +324,7 @@ describe('DocumentsController', () => {
       const updated = makeDocument({ nome: 'Contrato Renovado' });
       const grantsBefore = { acessoDepartamentoIds: ['dept-1'], acessoUsuarioIds: [] };
       const grantsAfter = { acessoDepartamentoIds: ['dept-1', 'dept-2'], acessoUsuarioIds: [] };
-      documentsService.findOne.mockResolvedValue(before);
+      documentsService.findOneParaAlterar.mockResolvedValue(before);
       documentsService.getAccessGrants
         .mockResolvedValueOnce(grantsBefore)
         .mockResolvedValueOnce(grantsAfter);
@@ -349,7 +349,7 @@ describe('DocumentsController', () => {
     });
 
     it('throws NotFoundException when the document does not exist', async () => {
-      documentsService.findOne.mockRejectedValue(new NotFoundException());
+      documentsService.findOneParaAlterar.mockRejectedValue(new NotFoundException());
 
       await expect(
         controller.update(makeHttpRequest(), makeJwtPayload(), 'missing', {}),
@@ -360,7 +360,7 @@ describe('DocumentsController', () => {
     it('carries destaque and exigeCadastro through to the response when updated', async () => {
       const before = makeDocument();
       const updated = makeDocument({ destaque: true, exigeCadastro: true });
-      documentsService.findOne.mockResolvedValue(before);
+      documentsService.findOneParaAlterar.mockResolvedValue(before);
       documentsService.update.mockResolvedValue(updated);
       documentsService.toResponseDto.mockReturnValue(
         makeResponseDto({ destaque: true, exigeCadastro: true }),
@@ -412,35 +412,6 @@ describe('DocumentsController', () => {
       await expect(
         controller.transferir(makeHttpRequest(), makeJwtPayload(), 'doc-1'),
       ).rejects.toThrow(ConflictException);
-      expect(auditLogsService.log).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('remove', () => {
-    it('deletes a document and logs the action', async () => {
-      documentsService.findOne.mockResolvedValue(makeDocument());
-      documentsService.remove.mockResolvedValue(undefined);
-
-      await expect(
-        controller.remove(makeHttpRequest(), makeJwtPayload(), 'doc-1'),
-      ).resolves.toBeUndefined();
-      expect(documentsService.remove).toHaveBeenCalledWith('doc-1');
-      expect(auditLogsService.log).toHaveBeenCalledWith(
-        expect.objectContaining({
-          acao: 'DELETAR_DOCUMENTO',
-          entidade: 'Document',
-          entidadeId: 'doc-1',
-          dadosNovos: null,
-        }),
-      );
-    });
-
-    it('throws NotFoundException when the document does not exist', async () => {
-      documentsService.findOne.mockRejectedValue(new NotFoundException());
-
-      await expect(
-        controller.remove(makeHttpRequest(), makeJwtPayload(), 'missing'),
-      ).rejects.toThrow(NotFoundException);
       expect(auditLogsService.log).not.toHaveBeenCalled();
     });
   });

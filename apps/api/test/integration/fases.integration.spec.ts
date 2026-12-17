@@ -159,6 +159,7 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
       return loaded;
     },
     delete: jest.fn(),
+    findExpiradosNaLixeira: jest.fn(),
   };
 }
 
@@ -248,6 +249,9 @@ describe('Fases do Documento (integration)', () => {
       destaque: false,
       exigeCadastro: false,
       criadoPor: null,
+      excluidoEm: null,
+      motivoExclusao: null,
+      excluidoPor: null,
       createdAt: new Date('2020-01-01T00:00:00Z'),
       updatedAt: new Date('2020-01-01T00:00:00Z'),
       ...overrides,
@@ -566,6 +570,30 @@ describe('Fases do Documento (integration)', () => {
         await publicar(classeId, 'GUARDA_PERMANENTE');
         const antes = { ...banco.documents.get(DOC_ID) };
 
+        await http()
+          .patch(`/documents/${DOC_ID}/${acao}`)
+          .set('Authorization', tokenViewerSemAcesso())
+          .expect(404);
+
+        expect(banco.documents.get(DOC_ID)).toEqual(antes);
+        expect(auditLog).not.toHaveBeenCalled();
+      },
+    );
+
+    // Ver não basta para alterar: Público de outro departamento é visível, não alterável.
+    it.each([
+      ['transferir', DOCUMENT_FASE.CORRENTE],
+      ['recolher', DOCUMENT_FASE.INTERMEDIARIA],
+      ['adotar-temporalidade-vigente', DOCUMENT_FASE.CORRENTE],
+    ])(
+      'should answer 404 and change nothing on PATCH /documents/:id/%s for a Público document of another departamento',
+      async (acao, fase) => {
+        const { classeId, temporalidadeId } = await classeComTemporalidade('010.1', 'GUARDA_PERMANENTE');
+        documento({ classeId, temporalidadeId, fase, nivelAcesso: NIVEL_ACESSO.PUBLICO });
+        await publicar(classeId, 'GUARDA_PERMANENTE');
+        const antes = { ...banco.documents.get(DOC_ID) };
+
+        await http().get(`/documents/${DOC_ID}`).set('Authorization', tokenViewerSemAcesso()).expect(200);
         await http()
           .patch(`/documents/${DOC_ID}/${acao}`)
           .set('Authorization', tokenViewerSemAcesso())

@@ -4,7 +4,6 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -89,8 +88,6 @@ export interface UpdateDocumentInputData {
 
 @Injectable()
 export class DocumentsService {
-  private readonly logger = new Logger(DocumentsService.name);
-
   constructor(
     @Inject(DOCUMENT_REPOSITORY)
     private readonly documentRepository: IDocumentRepository,
@@ -169,17 +166,14 @@ export class DocumentsService {
     });
   }
 
-  // `user` é opcional para preservar o caminho de escrita (update/remove/transferir), que
-  // já é restrito por @Permissions via PermissionsGuard e carrega o documento sem checagem
-  // de escopo. Quando `user` é fornecido (leitura), o acesso por departamento é validado.
-  async findOne(id: string, user?: JwtPayload): Promise<Document> {
+  // Visibilidade: fora do escopo de leitura do usuário, ou na Lixeira, 404 — igual a
+  // documento inexistente.
+  async findOne(id: string, user: JwtPayload): Promise<Document> {
     const document = await this.documentRepository.findById(id);
-    if (!document) {
+    if (!document || document.excluidoEm !== null) {
       throw new NotFoundException('Documento não encontrado');
     }
-    if (user) {
-      await this.assertCanAccess(document, user);
-    }
+    await this.assertCanAccess(document, user);
     return document;
   }
 
@@ -193,6 +187,59 @@ export class DocumentsService {
       throw new NotFoundException('Documento não encontrado');
     }
     return document;
+  }
+
+  async findAllNaLixeira(
+    filter: Pick<DocumentQueryFilter, 'search' | 'page' | 'limit'>,
+    user: JwtPayload,
+  ): Promise<PaginatedDocuments> {
+    const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
+    // Só o que o usuário pode restaurar: leitura E escrita.
+    return this.documentRepository.findAll({
+      ...filter,
+      lixeira: true,
+      somenteAlteraveis: true,
+      accessScope,
+    });
+  }
+
+  // Exclusão direta (RED): o Documento vai para a Lixeira. No GED a rota é recusada pela
+  // política de modo — lá a exclusão passa pelo pedido aprovado (#44), que termina no mesmo
+  // `enviarParaLixeira`.
+  async excluir(id: string, motivo: string, user: JwtPayload): Promise<Document> {
+    const document = await this.findOneParaAlterar(id, user);
+    return this.enviarParaLixeira(document, motivo, user.sub);
+  }
+
+  // Operação única de envio à Lixeira (exclusão direta e exclusão aprovada). Não verifica
+  // escopo — quem chama já carregou o documento com `findOneParaAlterar`. Não toca o
+  // Conteúdo: ele só sai do Storage na purga definitiva.
+  enviarParaLixeira(document: Document, motivo: string, excluidoPor: string): Promise<Document> {
+    return this.documentRepository.update(document.id, {
+      excluidoEm: new Date(),
+      motivoExclusao: motivo,
+      excluidoPor,
+    });
+  }
+
+  // Restaurar vale nos dois modos e devolve o Documento exatamente como estava.
+  async restaurar(id: string, user: JwtPayload): Promise<{ document: Document; anterior: Document }> {
+    const anterior = await this.documentRepository.findById(id);
+    if (!anterior || anterior.excluidoEm === null) {
+      throw new NotFoundException('Documento não encontrado na Lixeira');
+    }
+    // Mesmo portão de findOneParaAlterar: leitura e escrita, 404 fora de qualquer um.
+    await this.assertCanAccess(anterior, user);
+    const scope = await resolveAccessScope(user, this.userDepartmentsService);
+    if (!podeAlterarDocumento(anterior, scope)) {
+      throw new NotFoundException('Documento não encontrado na Lixeira');
+    }
+    const document = await this.documentRepository.update(id, {
+      excluidoEm: null,
+      motivoExclusao: null,
+      excluidoPor: null,
+    });
+    return { document, anterior };
   }
 
   async upload(dto: UploadDocumentData, file: Express.Multer.File): Promise<Document> {
@@ -215,7 +262,7 @@ export class DocumentsService {
     data: UpdateDocumentInputData,
     actingUser: JwtPayload,
   ): Promise<Document> {
-    const current = await this.findOne(id);
+    const current = await this.findOneParaAlterar(id, actingUser);
     const departamentoAdotado = await this.resolverDepartamentoAdotado(
       current,
       data.departamentoId,
@@ -368,25 +415,11 @@ export class DocumentsService {
     ) as Partial<T>;
   }
 
-  async remove(id: string): Promise<void> {
-    const document = await this.findOne(id);
-    // DB row is deleted first — a row pointing at a missing file would be a real bug,
-    // so this must succeed before we touch storage.
-    await this.documentRepository.delete(id);
-    try {
-      await this.storageService.delete(document.arquivoChave);
-    } catch (error) {
-      this.logger.warn(
-        `Falha ao remover arquivo ${document.arquivoChave} do storage: ${(error as Error).message}`,
-      );
-    }
-  }
-
   // Fase só muda por ato humano (transferir, recolher), auditado pelo controller. Nenhum
   // job altera Fase. Os atos de Fase e Temporalidade carregam o documento no escopo de
   // acesso do usuário: fora dele, 404 antes de qualquer escrita.
   async transferir(id: string, user: JwtPayload): Promise<MudancaDeFase> {
-    const document = await this.findOne(id, user);
+    const document = await this.findOneParaAlterar(id, user);
     if (document.temporalidadeId === null) {
       throw new ConflictException('Documento sem Classe não pode ser transferido de fase');
     }
@@ -399,7 +432,7 @@ export class DocumentsService {
   // Recolhimento: Intermediária → Permanente, só para Destinação Guarda permanente (da
   // versão de Temporalidade fixada no Documento).
   async recolher(id: string, user: JwtPayload): Promise<MudancaDeFase> {
-    const document = await this.findOne(id, user);
+    const document = await this.findOneParaAlterar(id, user);
     if (!document.temporalidade) {
       throw new ConflictException('Documento sem Classe não pode ser recolhido');
     }
@@ -429,7 +462,7 @@ export class DocumentsService {
     id: string,
     user: JwtPayload,
   ): Promise<AdocaoDeTemporalidade> {
-    const document = await this.findOne(id, user);
+    const document = await this.findOneParaAlterar(id, user);
     const classeId = await this.classeAplicada(document);
     if (classeId === null) {
       throw new ConflictException('Documento sem Classe não tem Temporalidade a adotar');

@@ -70,6 +70,9 @@ type DocumentRow = Pick<
   | 'destaque'
   | 'exigeCadastro'
   | 'criadoPor'
+  | 'excluidoEm'
+  | 'motivoExclusao'
+  | 'excluidoPor'
   | 'createdAt'
   | 'updatedAt'
   | 'numeroProtocolo'
@@ -181,6 +184,7 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
+    findExpiradosNaLixeira: jest.fn(),
   };
 }
 
@@ -266,6 +270,9 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
       destaque: false,
       exigeCadastro: false,
       criadoPor: null,
+      excluidoEm: null,
+      motivoExclusao: null,
+      excluidoPor: null,
       createdAt: new Date('2020-01-01T00:00:00Z'),
       updatedAt: new Date('2020-01-01T00:00:00Z'),
       ...overrides,

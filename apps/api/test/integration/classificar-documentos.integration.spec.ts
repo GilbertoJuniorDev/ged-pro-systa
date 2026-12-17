@@ -198,6 +198,7 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
+    findExpiradosNaLixeira: jest.fn(),
   };
 }
 
@@ -331,6 +332,9 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
       destaque: false,
       exigeCadastro: false,
       criadoPor: null,
+      excluidoEm: null,
+      motivoExclusao: null,
+      excluidoPor: null,
       createdAt: new Date('2020-01-01T00:00:00Z'),
       updatedAt: new Date('2020-01-01T00:00:00Z'),
       ...overrides,

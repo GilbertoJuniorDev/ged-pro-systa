@@ -11,8 +11,13 @@ jest.mock('@/providers/navigation-provider', () => ({
   useNavigation: () => ({ startNavigation: jest.fn() }),
 }));
 
+let mockPermissoes: readonly string[] = [];
+
 jest.mock('@/hooks/use-permissions', () => ({
-  usePermissions: () => ({ hasModuleAccess: () => true }),
+  usePermissions: () => ({
+    hasModuleAccess: () => true,
+    hasPermission: (nome: string) => mockPermissoes.includes(nome),
+  }),
 }));
 
 let mockModoUso: 'RED' | 'GED' = 'GED';
@@ -69,6 +74,26 @@ const defaultUser = {
 describe('Sidebar', () => {
   beforeEach(() => {
     mockModoUso = 'GED';
+    mockPermissoes = [];
+  });
+
+  describe('Lixeira', () => {
+    it('should show Lixeira in Acervo to who can exclude documents', () => {
+      mockPermissoes = ['DOCUMENTS_DELETE'];
+      mockUsePathname.mockReturnValue('/documents/lixeira');
+
+      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+
+      expect(screen.getByText('Lixeira').closest('a')).toHaveAttribute('href', '/documents/lixeira');
+    });
+
+    it('should hide Lixeira without the permission to exclude documents', () => {
+      mockUsePathname.mockReturnValue('/documents');
+
+      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+
+      expect(screen.queryByText('Lixeira')).not.toBeInTheDocument();
+    });
   });
 
   it('should render all navigation links', () => {

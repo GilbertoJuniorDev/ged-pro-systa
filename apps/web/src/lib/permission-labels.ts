@@ -13,7 +13,7 @@ export const PERMISSION_LABELS: Record<string, { label: string; description: str
   },
   DOCUMENTS_CREATE: { label: 'Criar documentos', description: 'Enviar novos documentos ao sistema.' },
   DOCUMENTS_EDIT: { label: 'Editar documentos', description: 'Editar e transferir documentos existentes.' },
-  DOCUMENTS_DELETE: { label: 'Excluir documentos', description: 'Remover documentos do sistema.' },
+  DOCUMENTS_DELETE: { label: 'Excluir documentos', description: 'Enviar documentos à Lixeira, com motivo, e restaurá-los em até 30 dias.' },
   DOCUMENTS_CLASSIFY: {
     label: 'Classificar documentos',
     description: 'Atribuir Classe, em lote, a Dossiês e Documentos da fila Classificar documentos.',

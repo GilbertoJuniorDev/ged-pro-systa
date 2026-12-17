@@ -26,6 +26,8 @@ import {
   HashConteudoRepository,
 } from './protocolo/hash-conteudo-backfill.service';
 
+import { LixeiraPurgaService } from './lixeira/lixeira-purga.service';
+
 @NestModule({
   imports: [
     TypeOrmModule.forFeature([
@@ -49,6 +51,7 @@ import {
     { provide: PROTOCOLO_REPOSITORY, useClass: ProtocoloRepository },
     { provide: HASH_CONTEUDO_REPOSITORY, useClass: HashConteudoRepository },
     HashConteudoBackfillService,
+    LixeiraPurgaService,
     ApplyDocumentConfidentialityUseCase,
     RolesGuard,
     PermissionsGuard,

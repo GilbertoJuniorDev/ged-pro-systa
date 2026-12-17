@@ -71,7 +71,7 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
       },
       {
         nome: 'DOCUMENTS_DELETE',
-        descricao: 'Remover documentos',
+        descricao: 'Excluir documentos (enviar à Lixeira) e restaurá-los da Lixeira',
       },
       {
         nome: 'DOCUMENTS_CLASSIFY',

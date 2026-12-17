@@ -10,6 +10,8 @@ export interface NavItem {
   readonly requiredRole?: Role | readonly Role[];
   /** Modos de uso em que o item aparece; ausente = todos (ver `useModoUso`). */
   readonly requiredModo?: ModoUso | readonly ModoUso[];
+  /** Permissão exigida (ver `usePermissions().hasPermission`); ausente = nenhuma. */
+  readonly requiredPermission?: string;
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -58,6 +60,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
         moduloSlug: 'documentos',
         iconPaths: [
           'M4 6h16M4 10h10M4 14h16M4 18h10',
+        ],
+      },
+      {
+        label: 'Lixeira',
+        href: '/documents/lixeira',
+        moduloSlug: 'documentos',
+        requiredPermission: 'DOCUMENTS_DELETE',
+        iconPaths: [
+          'M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16',
         ],
       },
     ],
