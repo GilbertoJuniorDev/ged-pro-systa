@@ -160,6 +160,7 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
     },
     delete: jest.fn(),
     findExpiradosNaLixeira: jest.fn(),
+    atualizarSePedidoPendente: jest.fn(),
   };
 }
 
@@ -252,6 +253,9 @@ describe('Fases do Documento (integration)', () => {
       excluidoEm: null,
       motivoExclusao: null,
       excluidoPor: null,
+      exclusaoSolicitadaEm: null,
+      exclusaoSolicitadaPor: null,
+      motivoExclusaoSolicitada: null,
       createdAt: new Date('2020-01-01T00:00:00Z'),
       updatedAt: new Date('2020-01-01T00:00:00Z'),
       ...overrides,

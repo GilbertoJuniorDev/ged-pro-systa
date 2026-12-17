@@ -1,0 +1,148 @@
+import { render, screen, fireEvent } from '@testing-library/react';
+import type { DocumentDto } from '@/types';
+import {
+  useAprovarExclusao,
+  useExclusoesPendentes,
+  useRecusarExclusao,
+} from '@/hooks/use-exclusao-pendente';
+import { usePermissions } from '@/hooks/use-permissions';
+import { ExclusoesPendentesPageClient } from './exclusoes-pendentes-page-client';
+
+jest.mock('@/hooks/use-exclusao-pendente', () => ({
+  useExclusoesPendentes: jest.fn(),
+  useAprovarExclusao: jest.fn(),
+  useRecusarExclusao: jest.fn(),
+}));
+
+jest.mock('@/hooks/use-permissions', () => ({
+  isFullAccessRole: (role?: string) => role === 'ADMIN' || role === 'SUPER_ADMIN',
+  usePermissions: jest.fn(),
+}));
+
+jest.mock('@/hooks/use-modo-uso', () => ({
+  useModoUso: jest.fn().mockReturnValue({ isGed: true, isRed: false }),
+}));
+
+jest.mock('@/hooks/use-departments', () => ({
+  useDepartments: jest.fn().mockReturnValue({ data: [{ id: 'dept-1', nome: 'Financeiro' }] }),
+}));
+
+jest.mock('@/hooks/use-auth', () => ({
+  useAuth: jest.fn().mockReturnValue({ user: { id: 'eu', role: 'ADMIN', departamentos: [] } }),
+}));
+
+const mockAprovar = jest.fn();
+const mockRecusar = jest.fn();
+
+function pedido(overrides: Partial<DocumentDto> = {}): DocumentDto {
+  return {
+    id: 'doc-1',
+    nome: 'Contrato de locação',
+    descricao: null,
+    validade: null,
+    nivelAcesso: 'RESTRITO',
+    departamentoId: 'dept-1',
+    classeId: null,
+    classe: null,
+    dossieId: null,
+    numeroProtocolo: '2026/000042',
+    hashSha256: null,
+    dataDocumento: '2026-12-01',
+    origem: null,
+    interessadoNome: null,
+    interessadoDocumento: null,
+    arquivoNome: 'contrato.pdf',
+    arquivoMimeType: 'application/pdf',
+    arquivoTamanho: 10,
+    isActive: true,
+    destaque: false,
+    exigeCadastro: false,
+    acessoDepartamentoIds: [],
+    acessoUsuarioIds: [],
+    exclusaoPendente: {
+      solicitadaEm: '2026-12-10T12:00:00.000Z',
+      solicitadaPor: 'outro',
+      motivo: 'Protocolado por erro',
+    },
+    createdAt: '2026-12-01T12:00:00.000Z',
+    updatedAt: '2026-12-01T12:00:00.000Z',
+    ...overrides,
+  };
+}
+
+function comPermissao(permitido: boolean): void {
+  (usePermissions as jest.Mock).mockReturnValue({ hasPermission: () => permitido });
+}
+
+function listar(itens: DocumentDto[]): void {
+  (useExclusoesPendentes as jest.Mock).mockReturnValue({
+    data: { data: itens, total: itens.length, page: 1, limit: 20 },
+    isLoading: false,
+    isError: false,
+  });
+}
+
+beforeEach(() => {
+  mockAprovar.mockReset();
+  mockRecusar.mockReset();
+  comPermissao(true);
+  (useAprovarExclusao as jest.Mock).mockReturnValue({ mutate: mockAprovar, isPending: false });
+  (useRecusarExclusao as jest.Mock).mockReturnValue({ mutate: mockRecusar, isPending: false });
+  listar([pedido()]);
+});
+
+describe('ExclusoesPendentesPageClient', () => {
+  it('lista os pedidos com protocolo, motivo e data do pedido', () => {
+    render(<ExclusoesPendentesPageClient />);
+
+    expect(screen.getByText('Contrato de locação')).toBeInTheDocument();
+    expect(screen.getByText('2026/000042')).toBeInTheDocument();
+    expect(screen.getByText('Protocolado por erro')).toBeInTheDocument();
+    expect(screen.getByText('10/12/2026')).toBeInTheDocument();
+  });
+
+  it('aprova o pedido após confirmação', () => {
+    render(<ExclusoesPendentesPageClient />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aprovar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aprovar exclusão' }));
+
+    expect(mockAprovar).toHaveBeenCalledWith('doc-1', expect.anything());
+  });
+
+  it('recusa o pedido exigindo motivo', () => {
+    render(<ExclusoesPendentesPageClient />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Recusar' }));
+    const confirmar = screen.getByRole('button', { name: 'Recusar pedido' });
+    expect(confirmar).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Motivo da recusa'), {
+      target: { value: ' Documento válido ' },
+    });
+    fireEvent.click(confirmar);
+
+    expect(mockRecusar).toHaveBeenCalledWith(
+      { id: 'doc-1', motivo: 'Documento válido' },
+      expect.anything(),
+    );
+  });
+
+  it('não deixa decidir o próprio pedido', () => {
+    listar([pedido({ exclusaoPendente: { solicitadaEm: '2026-12-10T12:00:00.000Z', solicitadaPor: 'eu', motivo: 'Erro' } })]);
+
+    render(<ExclusoesPendentesPageClient />);
+
+    expect(screen.queryByRole('button', { name: 'Aprovar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Seu pedido/)).toBeInTheDocument();
+  });
+
+  it('não lista nada sem a permissão de aprovar exclusão', () => {
+    comPermissao(false);
+
+    render(<ExclusoesPendentesPageClient />);
+
+    expect(screen.queryByText('Contrato de locação')).not.toBeInTheDocument();
+    expect(useExclusoesPendentes).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }));
+  });
+});

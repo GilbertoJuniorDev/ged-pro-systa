@@ -32,6 +32,7 @@ import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import type { UploadDocumentData } from './use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './use-cases/apply-document-confidentiality.use-case';
 import { DocumentResponseDto } from './dto/document-response.dto';
+import type { ExclusaoPendenteResponse } from './dto/document-response.dto';
 import { calcularCicloDeVida } from './ciclo-de-vida';
 import { temporalidadeDoDossie } from './temporalidade-do-dossie';
 import {
@@ -51,6 +52,25 @@ export interface MudancaDeFase {
   readonly document: Document;
   readonly anterior: { readonly fase: DocumentFase; readonly faseDesde: string };
 }
+
+// RESTAURADO: saiu da Lixeira; PEDIDO_CANCELADO: tinha Exclusão pendente, que foi cancelada.
+export interface Restauracao {
+  readonly tipo: 'RESTAURADO' | 'PEDIDO_CANCELADO';
+  readonly document: Document;
+  readonly anterior: Document;
+}
+
+export interface DecisaoDeExclusao {
+  readonly document: Document;
+  // O Documento com o pedido, antes da decisão.
+  readonly anterior: Document;
+}
+
+const SEM_PEDIDO_DE_EXCLUSAO = {
+  exclusaoSolicitadaEm: null,
+  exclusaoSolicitadaPor: null,
+  motivoExclusaoSolicitada: null,
+} as const satisfies UpdateDocumentData;
 
 export interface AdocaoDeTemporalidade {
   readonly document: Document;
@@ -203,6 +223,20 @@ export class DocumentsService {
     });
   }
 
+  // Pedidos de exclusão que o usuário pode decidir: leitura E escrita, como na Lixeira.
+  async findAllComExclusaoPendente(
+    filter: Pick<DocumentQueryFilter, 'search' | 'page' | 'limit'>,
+    user: JwtPayload,
+  ): Promise<PaginatedDocuments> {
+    const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
+    return this.documentRepository.findAll({
+      ...filter,
+      exclusaoPendente: true,
+      somenteAlteraveis: true,
+      accessScope,
+    });
+  }
+
   // Exclusão direta (RED): o Documento vai para a Lixeira. No GED a rota é recusada pela
   // política de modo — lá a exclusão passa pelo pedido aprovado (#44), que termina no mesmo
   // `enviarParaLixeira`.
@@ -213,19 +247,90 @@ export class DocumentsService {
 
   // Operação única de envio à Lixeira (exclusão direta e exclusão aprovada). Não verifica
   // escopo — quem chama já carregou o documento com `findOneParaAlterar`. Não toca o
-  // Conteúdo: ele só sai do Storage na purga definitiva.
+  // Conteúdo: ele só sai do Storage na purga definitiva. Um pedido de exclusão pendente
+  // perde o objeto e é encerrado junto.
   enviarParaLixeira(document: Document, motivo: string, excluidoPor: string): Promise<Document> {
     return this.documentRepository.update(document.id, {
       excluidoEm: new Date(),
       motivoExclusao: motivo,
       excluidoPor,
+      ...SEM_PEDIDO_DE_EXCLUSAO,
     });
   }
 
-  // Restaurar vale nos dois modos e devolve o Documento exatamente como estava.
-  async restaurar(id: string, user: JwtPayload): Promise<{ document: Document; anterior: Document }> {
+  // Exclusão pendente (GED): o pedido fica no Documento até outro usuário aprová-lo ou
+  // recusá-lo, ou até a restauração cancelá-lo.
+  async solicitarExclusao(id: string, motivo: string, user: JwtPayload): Promise<Document> {
+    const document = await this.findOneParaAlterar(id, user);
+    if (exclusaoPendenteDe(document) !== null) {
+      throw new ConflictException('Já existe um pedido de exclusão pendente para este documento');
+    }
+    return this.documentRepository.update(id, {
+      exclusaoSolicitadaEm: new Date(),
+      exclusaoSolicitadaPor: user.sub,
+      motivoExclusaoSolicitada: motivo,
+    });
+  }
+
+  // Aprovar: o Documento vai para a Lixeira com o motivo do pedido; quem exclui é o
+  // aprovador, que não pode ser o solicitante.
+  async aprovarExclusao(id: string, user: JwtPayload): Promise<DecisaoDeExclusao> {
+    const { anterior, pedido } = await this.carregarPedidoParaDecidir(id, user);
+    const document = await this.decidirPedido(id, pedido, {
+      excluidoEm: new Date(),
+      motivoExclusao: pedido.motivo,
+      excluidoPor: user.sub,
+      ...SEM_PEDIDO_DE_EXCLUSAO,
+    });
+    return { document, anterior };
+  }
+
+  // Recusar: o pedido é encerrado e o Documento segue como estava.
+  async recusarExclusao(id: string, user: JwtPayload): Promise<DecisaoDeExclusao> {
+    const { anterior, pedido } = await this.carregarPedidoParaDecidir(id, user);
+    const document = await this.decidirPedido(id, pedido, SEM_PEDIDO_DE_EXCLUSAO);
+    return { document, anterior };
+  }
+
+  // Decisão atômica: grava só se o pedido lido continua pendente (UPDATE condicional). Uma
+  // aprovação, recusa ou cancelamento concorrente faz a outra decisão falhar com 409.
+  private async decidirPedido(
+    id: string,
+    pedido: ExclusaoPendenteResponse,
+    data: UpdateDocumentData,
+  ): Promise<Document> {
+    const document = await this.documentRepository.atualizarSePedidoPendente(
+      id,
+      { solicitadaEm: pedido.solicitadaEm, solicitadaPor: pedido.solicitadaPor },
+      data,
+    );
+    if (document === null) {
+      throw new ConflictException('O pedido de exclusão já foi decidido ou cancelado');
+    }
+    return document;
+  }
+
+  private async carregarPedidoParaDecidir(
+    id: string,
+    user: JwtPayload,
+  ): Promise<{ anterior: Document; pedido: ExclusaoPendenteResponse }> {
+    const anterior = await this.findOneParaAlterar(id, user);
+    const pedido = exclusaoPendenteDe(anterior);
+    if (pedido === null) {
+      throw new ConflictException('O documento não tem pedido de exclusão pendente');
+    }
+    if (pedido.solicitadaPor === user.sub) {
+      throw new ForbiddenException('O pedido de exclusão deve ser decidido por outro usuário');
+    }
+    return { anterior, pedido };
+  }
+
+  // Restaurar vale nos dois modos e devolve o Documento exatamente como estava. Documento
+  // fora da Lixeira com Exclusão pendente: restaurar cancela o pedido.
+  async restaurar(id: string, user: JwtPayload): Promise<Restauracao> {
     const anterior = await this.documentRepository.findById(id);
-    if (!anterior || anterior.excluidoEm === null) {
+    const pedido = anterior && anterior.excluidoEm === null ? exclusaoPendenteDe(anterior) : null;
+    if (!anterior || (anterior.excluidoEm === null && pedido === null)) {
       throw new NotFoundException('Documento não encontrado na Lixeira');
     }
     // Mesmo portão de findOneParaAlterar: leitura e escrita, 404 fora de qualquer um.
@@ -234,12 +339,23 @@ export class DocumentsService {
     if (!podeAlterarDocumento(anterior, scope)) {
       throw new NotFoundException('Documento não encontrado na Lixeira');
     }
+    if (pedido !== null) {
+      // Segregação de funções: só o solicitante desiste do próprio pedido; os demais
+      // decidem pela recusa (permissão de aprovar exclusão + motivo).
+      if (pedido.solicitadaPor !== user.sub) {
+        throw new ForbiddenException(
+          'Só quem pediu a exclusão pode cancelá-la; os demais devem recusar o pedido',
+        );
+      }
+      const document = await this.decidirPedido(id, pedido, SEM_PEDIDO_DE_EXCLUSAO);
+      return { tipo: 'PEDIDO_CANCELADO', document, anterior };
+    }
     const document = await this.documentRepository.update(id, {
       excluidoEm: null,
       motivoExclusao: null,
       excluidoPor: null,
     });
-    return { document, anterior };
+    return { tipo: 'RESTAURADO', document, anterior };
   }
 
   async upload(dto: UploadDocumentData, file: Express.Multer.File): Promise<Document> {
@@ -592,6 +708,19 @@ export class DocumentsService {
       exigeCadastro: document.exigeCadastro,
       acessoDepartamentoIds: grants.acessoDepartamentoIds,
       acessoUsuarioIds: grants.acessoUsuarioIds,
+      exclusaoPendente: exclusaoPendenteDe(document),
     });
   }
+}
+
+export function exclusaoPendenteDe(document: Document): ExclusaoPendenteResponse | null {
+  const { exclusaoSolicitadaEm, motivoExclusaoSolicitada } = document;
+  if (!exclusaoSolicitadaEm || !motivoExclusaoSolicitada) {
+    return null;
+  }
+  return {
+    solicitadaEm: exclusaoSolicitadaEm,
+    solicitadaPor: document.exclusaoSolicitadaPor,
+    motivo: motivoExclusaoSolicitada,
+  };
 }

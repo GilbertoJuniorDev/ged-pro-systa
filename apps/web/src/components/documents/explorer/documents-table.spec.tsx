@@ -3,6 +3,7 @@ import type { DocumentDto } from '@/types';
 import { DocumentsTable } from './documents-table';
 
 let mockIsRed = false;
+let mockPermissoes: readonly string[] = [];
 
 jest.mock('@/hooks/use-modo-uso', () => ({
   useModoUso: () => ({ isRed: mockIsRed, isGed: !mockIsRed }),
@@ -18,7 +19,11 @@ jest.mock('@/hooks/use-explorer-params', () => ({
 }));
 
 jest.mock('@/hooks/use-permissions', () => ({
-  usePermissions: () => ({ hasPermission: () => false }),
+  usePermissions: () => ({ hasPermission: (nome: string) => mockPermissoes.includes(nome) }),
+}));
+
+jest.mock('@/hooks/use-exclusao-pendente', () => ({
+  useSolicitarExclusao: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 
 jest.mock('@/components/documents/edit-document-classification-dialog', () => ({
@@ -57,6 +62,7 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     exigeCadastro: false,
     acessoDepartamentoIds: [],
     acessoUsuarioIds: [],
+    exclusaoPendente: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -77,6 +83,35 @@ function renderTable(doc: DocumentDto) {
 describe('DocumentsTable', () => {
   beforeEach(() => {
     mockIsRed = false;
+    mockPermissoes = [];
+  });
+
+  it('mostra o selo "Exclusão pendente" e não oferece novo pedido', () => {
+    mockPermissoes = ['DOCUMENTS_DELETE'];
+    renderTable(
+      documento({
+        exclusaoPendente: {
+          solicitadaEm: '2026-12-10T12:00:00.000Z',
+          solicitadaPor: 'user-1',
+          motivo: 'Protocolado por erro',
+        },
+      }),
+    );
+
+    expect(screen.getByText('Exclusão pendente')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pedir exclusão' })).not.toBeInTheDocument();
+  });
+
+  it('oferece "Pedir exclusão" no GED e "Excluir" no RED', () => {
+    mockPermissoes = ['DOCUMENTS_DELETE'];
+    const { unmount } = renderTable(documento());
+    expect(screen.getByRole('button', { name: 'Pedir exclusão' })).toBeInTheDocument();
+    expect(screen.queryByText('Exclusão pendente')).not.toBeInTheDocument();
+    unmount();
+
+    mockIsRed = true;
+    renderTable(documento());
+    expect(screen.getByRole('button', { name: 'Excluir' })).toBeInTheDocument();
   });
 
   it('mostra a coluna Fase com o rótulo da Fase no modo GED', () => {

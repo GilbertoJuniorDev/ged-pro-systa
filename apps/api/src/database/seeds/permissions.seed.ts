@@ -74,6 +74,10 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
         descricao: 'Excluir documentos (enviar à Lixeira) e restaurá-los da Lixeira',
       },
       {
+        nome: 'DOCUMENTS_APPROVE_DELETE',
+        descricao: 'Aprovar ou recusar pedidos de exclusão de documentos (GED)',
+      },
+      {
         nome: 'DOCUMENTS_CLASSIFY',
         descricao: 'Classificar documentos e dossiês da fila Classificar documentos',
       },

@@ -167,6 +167,18 @@ export class Document {
   @Column({ name: 'excluido_por', type: 'uuid', nullable: true })
   excluidoPor!: string | null;
 
+  // Exclusão pendente (GED): pedido de exclusão de documento protocolado por erro, à espera
+  // da aprovação de outro usuário. Os três juntos — preenchidos ao pedir, limpos ao aprovar,
+  // recusar ou cancelar (histórico na auditoria).
+  @Column({ name: 'exclusao_solicitada_em', type: 'timestamptz', nullable: true })
+  exclusaoSolicitadaEm!: Date | null;
+
+  @Column({ name: 'exclusao_solicitada_por', type: 'uuid', nullable: true })
+  exclusaoSolicitadaPor!: string | null;
+
+  @Column({ name: 'motivo_exclusao_solicitada', type: 'varchar', length: 500, nullable: true })
+  motivoExclusaoSolicitada!: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 

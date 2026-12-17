@@ -136,6 +136,7 @@ describe('DocumentsService', () => {
       update: jest.fn(),
       delete: jest.fn(),
       findExpiradosNaLixeira: jest.fn(),
+      atualizarSePedidoPendente: jest.fn(),
     };
 
     userDepartmentsService = { findByUserId: jest.fn() };

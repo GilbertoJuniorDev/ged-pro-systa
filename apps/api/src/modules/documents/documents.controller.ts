@@ -41,6 +41,7 @@ import { QueryDocumentDto } from './dto/query-document.dto';
 import { ExigeModoUso, SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
 import { ExcluirDocumentDto } from './dto/excluir-document.dto';
 import { QueryLixeiraDto } from './dto/query-lixeira.dto';
+import { RecusarExclusaoDto } from './dto/recusar-exclusao.dto';
 import { DocumentoNaLixeiraResponseDto } from './dto/documento-na-lixeira-response.dto';
 import { purgaEm } from './lixeira/lixeira';
 
@@ -112,6 +113,31 @@ export class DocumentsController {
   ): Promise<PaginatedLixeiraResponse> {
     const { data, total, page, limit } = await this.documentsService.findAllNaLixeira(query, user);
     return { data: data.map(toLixeiraResponse), total, page, limit };
+  }
+
+  @Get('exclusoes-pendentes')
+  @SomenteGed()
+  @Permissions('DOCUMENTS_APPROVE_DELETE')
+  @ApiOperation({ summary: 'Listar pedidos de exclusão pendentes que o usuário pode decidir' })
+  @ApiResponse({ status: 200, description: 'Documentos com Exclusão pendente' })
+  @ApiResponse({ status: 403, description: 'Operation only available in modo GED' })
+  async findAllComExclusaoPendente(
+    @Query() query: QueryLixeiraDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<PaginatedDocumentResponse> {
+    const { data, total, page, limit } = await this.documentsService.findAllComExclusaoPendente(
+      query,
+      user,
+    );
+    const exibirCicloDeVida = await this.documentsService.exibeCicloDeVida();
+    return {
+      data: data.map((document) =>
+        this.documentsService.toResponseDto(document, undefined, exibirCicloDeVida),
+      ),
+      total,
+      page,
+      limit,
+    };
   }
 
   @Get(':id')
@@ -387,30 +413,35 @@ export class DocumentsController {
     });
   }
 
-  @Post(':id/restaurar')
+  // Exclusão no GED: pedido com motivo, decidido por outro usuário (aprovar/recusar).
+  @Post(':id/pedido-exclusao')
+  @SomenteGed()
   @Permissions('DOCUMENTS_DELETE')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Restaurar documento da Lixeira' })
-  @ApiResponse({ status: 200, description: 'Documento restaurado' })
-  @ApiResponse({ status: 403, description: 'Document of another departamento' })
-  @ApiResponse({ status: 404, description: 'Document not in the Lixeira' })
-  async restaurar(
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Pedir a exclusão de documento protocolado por erro (GED)' })
+  @ApiResponse({ status: 201, description: 'Pedido registrado: documento com Exclusão pendente' })
+  @ApiResponse({ status: 400, description: 'Motivo não informado' })
+  @ApiResponse({ status: 403, description: 'Operation only available in modo GED' })
+  @ApiResponse({ status: 404, description: 'Document not found' })
+  @ApiResponse({ status: 409, description: 'Pedido de exclusão já pendente' })
+  async solicitarExclusao(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
+    @Body() dto: ExcluirDocumentDto,
   ): Promise<DocumentResponseDto> {
-    const { document, anterior } = await this.documentsService.restaurar(id, currentUser);
+    const document = await this.documentsService.solicitarExclusao(id, dto.motivo, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
-      acao: 'RESTAURAR_DOCUMENTO',
+      acao: 'SOLICITAR_EXCLUSAO_DOCUMENTO',
       entidade: 'Document',
       entidadeId: id,
-      dadosAnteriores: {
-        excluidoEm: anterior.excluidoEm,
-        motivoExclusao: anterior.motivoExclusao,
-        excluidoPor: anterior.excluidoPor,
+      dadosAnteriores: null,
+      dadosNovos: {
+        exclusaoSolicitadaEm: document.exclusaoSolicitadaEm,
+        exclusaoSolicitadaPor: document.exclusaoSolicitadaPor,
+        motivoExclusaoSolicitada: document.motivoExclusaoSolicitada,
       },
-      dadosNovos: { excluidoEm: null },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
@@ -420,6 +451,125 @@ export class DocumentsController {
       await this.documentsService.exibeCicloDeVida(),
     );
   }
+
+  @Post(':id/pedido-exclusao/aprovar')
+  @SomenteGed()
+  @Permissions('DOCUMENTS_APPROVE_DELETE')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Aprovar o pedido de exclusão: o documento vai para a Lixeira' })
+  @ApiResponse({ status: 204, description: 'Documento enviado para a Lixeira' })
+  @ApiResponse({ status: 403, description: 'Modo RED, or aprovador is the solicitante' })
+  @ApiResponse({ status: 404, description: 'Document not found' })
+  @ApiResponse({ status: 409, description: 'Sem pedido de exclusão pendente' })
+  async aprovarExclusao(
+    @Req() req: HttpRequest,
+    @CurrentUser() currentUser: JwtPayload,
+    @Param('id') id: string,
+  ): Promise<void> {
+    const { document, anterior } = await this.documentsService.aprovarExclusao(id, currentUser);
+    void this.auditLogsService.log({
+      usuarioId: currentUser.sub,
+      acao: 'APROVAR_EXCLUSAO_DOCUMENTO',
+      entidade: 'Document',
+      entidadeId: id,
+      dadosAnteriores: pedidoDeExclusaoAuditado(anterior),
+      dadosNovos: {
+        excluidoEm: document.excluidoEm,
+        motivoExclusao: document.motivoExclusao,
+        excluidoPor: document.excluidoPor,
+      },
+      ipCliente: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+    });
+  }
+
+  @Post(':id/pedido-exclusao/recusar')
+  @SomenteGed()
+  @Permissions('DOCUMENTS_APPROVE_DELETE')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Recusar o pedido de exclusão (exige motivo)' })
+  @ApiResponse({ status: 200, description: 'Pedido encerrado; documento mantido' })
+  @ApiResponse({ status: 400, description: 'Motivo não informado' })
+  @ApiResponse({ status: 403, description: 'Modo RED, or the user is the solicitante' })
+  @ApiResponse({ status: 404, description: 'Document not found' })
+  @ApiResponse({ status: 409, description: 'Sem pedido de exclusão pendente' })
+  async recusarExclusao(
+    @Req() req: HttpRequest,
+    @CurrentUser() currentUser: JwtPayload,
+    @Param('id') id: string,
+    @Body() dto: RecusarExclusaoDto,
+  ): Promise<DocumentResponseDto> {
+    const { document, anterior } = await this.documentsService.recusarExclusao(id, currentUser);
+    void this.auditLogsService.log({
+      usuarioId: currentUser.sub,
+      acao: 'RECUSAR_EXCLUSAO_DOCUMENTO',
+      entidade: 'Document',
+      entidadeId: id,
+      dadosAnteriores: pedidoDeExclusaoAuditado(anterior),
+      dadosNovos: { motivoRecusa: dto.motivo },
+      ipCliente: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+    });
+    return this.documentsService.toResponseDto(
+      document,
+      await this.documentsService.getAccessGrants(id),
+      await this.documentsService.exibeCicloDeVida(),
+    );
+  }
+
+  @Post(':id/restaurar')
+  @Permissions('DOCUMENTS_DELETE')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Restaurar documento da Lixeira, ou cancelar seu pedido de exclusão pendente',
+  })
+  @ApiResponse({ status: 200, description: 'Documento restaurado ou pedido cancelado' })
+  @ApiResponse({ status: 403, description: 'Document of another departamento' })
+  @ApiResponse({ status: 404, description: 'Document not in the Lixeira' })
+  async restaurar(
+    @Req() req: HttpRequest,
+    @CurrentUser() currentUser: JwtPayload,
+    @Param('id') id: string,
+  ): Promise<DocumentResponseDto> {
+    const { tipo, document, anterior } = await this.documentsService.restaurar(id, currentUser);
+    void this.auditLogsService.log({
+      usuarioId: currentUser.sub,
+      entidade: 'Document',
+      entidadeId: id,
+      ...(tipo === 'PEDIDO_CANCELADO'
+        ? {
+            acao: 'CANCELAR_PEDIDO_EXCLUSAO_DOCUMENTO',
+            dadosAnteriores: pedidoDeExclusaoAuditado(anterior),
+            dadosNovos: { exclusaoSolicitadaEm: null },
+          }
+        : {
+            acao: 'RESTAURAR_DOCUMENTO',
+            dadosAnteriores: {
+              excluidoEm: anterior.excluidoEm,
+              motivoExclusao: anterior.motivoExclusao,
+              excluidoPor: anterior.excluidoPor,
+            },
+            dadosNovos: { excluidoEm: null },
+          }),
+      ipCliente: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+    });
+    return this.documentsService.toResponseDto(
+      document,
+      await this.documentsService.getAccessGrants(id),
+      await this.documentsService.exibeCicloDeVida(),
+    );
+  }
+}
+
+function pedidoDeExclusaoAuditado(document: Document): Record<string, unknown> {
+  return {
+    nome: document.nome,
+    numeroProtocolo: document.numeroProtocolo,
+    exclusaoSolicitadaEm: document.exclusaoSolicitadaEm,
+    exclusaoSolicitadaPor: document.exclusaoSolicitadaPor,
+    motivoExclusaoSolicitada: document.motivoExclusaoSolicitada,
+  };
 }
 
 function toLixeiraResponse(document: Document): DocumentoNaLixeiraResponseDto {
