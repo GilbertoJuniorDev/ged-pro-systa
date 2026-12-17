@@ -388,9 +388,6 @@ export class DocumentsService {
     actingUser: JwtPayload,
   ): Promise<Document> {
     const current = await this.findOneParaAlterar(id, actingUser);
-    if (data.classeId !== undefined && data.classeId !== current.classeId) {
-      await assertPodeClassificar(actingUser, this.permissionChecker);
-    }
     const departamentoAdotado = await this.resolverDepartamentoAdotado(
       current,
       data.departamentoId,
@@ -398,6 +395,15 @@ export class DocumentsService {
     );
     const targetDepartamentoId = departamentoAdotado ?? current.departamentoId;
     const classificacao = await this.resolverClassificacao(current, data, targetDepartamentoId);
+    if (
+      classificacao !== null &&
+      (classificacao.classeEfetivaId !== classeEfetivaDe(current) ||
+        classificacao.temporalidadeId !== current.temporalidadeId)
+    ) {
+      // Classificar é atribuir a Classe — a própria ou a de um Dossiê, ao entrar nele ou
+      // sair dele — e com ela a versão de Temporalidade fixada.
+      await assertPodeClassificar(actingUser, this.permissionChecker);
+    }
     if (
       classificacao !== null &&
       classificacao.temporalidadeId !== current.temporalidadeId &&
@@ -501,7 +507,7 @@ export class DocumentsService {
     current: Document,
     data: UpdateDocumentInputData,
     departamentoId: string | null,
-  ): Promise<{ classeId: string | null; temporalidadeId: string | null } | null> {
+  ): Promise<Classificacao | null> {
     const dossieId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
     const entrandoEmDossie = !!data.dossieId && data.dossieId !== current.dossieId;
     const saindoDoDossie = data.dossieId === null && current.dossieId !== null;
@@ -513,7 +519,8 @@ export class DocumentsService {
       if (departamentoId === null) {
         throw new BadRequestException('Informe o departamento ao classificar o documento');
       }
-      return this.classesService.resolverClassificacao(data.classeId, departamentoId);
+      const propria = await this.classesService.resolverClassificacao(data.classeId, departamentoId);
+      return { ...propria, classeEfetivaId: propria.classeId };
     }
     if (entrandoEmDossie && data.dossieId) {
       if (departamentoId === null) {
@@ -534,10 +541,11 @@ export class DocumentsService {
       return {
         classeId: null,
         temporalidadeId: await temporalidadeDoDossie(dossie, this.classesService),
+        classeEfetivaId: dossie.classeId,
       };
     }
     if (saindoDoDossie) {
-      return { classeId: null, temporalidadeId: null };
+      return { classeId: null, temporalidadeId: null, classeEfetivaId: null };
     }
     return null;
   }
@@ -732,6 +740,19 @@ export class DocumentsService {
       exclusaoPendente: exclusaoPendenteDe(document),
     });
   }
+}
+
+// Classe e versão de Temporalidade a gravar no Documento, e a Classe que passa a valer
+// para ele (a própria, se avulso; a do Dossiê, se contido).
+interface Classificacao {
+  readonly classeId: string | null;
+  readonly temporalidadeId: string | null;
+  readonly classeEfetivaId: string | null;
+}
+
+// Classe que vale hoje para o Documento: a própria (avulso) ou a do Dossiê.
+function classeEfetivaDe(document: Document): string | null {
+  return document.dossieId !== null ? (document.dossie?.classeId ?? null) : document.classeId;
 }
 
 // Encerramento que vale para o Documento: o do seu Dossiê ou, com o Dossiê ainda aberto,

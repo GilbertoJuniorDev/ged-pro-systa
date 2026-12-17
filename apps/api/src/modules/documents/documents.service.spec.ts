@@ -526,6 +526,10 @@ describe('DocumentsService', () => {
     it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY sets the Classe', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument());
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      classesService.resolverClassificacao.mockResolvedValue({
+        classeId: 'classe-2',
+        temporalidadeId: 'temporalidade-2',
+      });
 
       await expect(
         service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.VIEWER })),
@@ -551,6 +555,55 @@ describe('DocumentsService', () => {
         'doc-1',
         expect.objectContaining({ classeId: 'classe-2' }),
       );
+    });
+
+    it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY moves the document into a Dossiê of another Classe', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      dossieRepo.findOne.mockResolvedValue({
+        id: 'dossie-1',
+        departamentoId: 'dept-1',
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
+        status: DOSSIE_STATUS.ABERTO,
+        classeId: 'classe-2',
+        temporalidadeId: 'temporalidade-2',
+      } as Dossie);
+
+      await expect(
+        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.VIEWER })),
+      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar documentos'));
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY takes the document out of its Dossiê', async () => {
+      documentRepository.findById.mockResolvedValue(
+        makeDocument({ dossieId: 'dossie-1', classeId: null, dossie: makeDossieComClasse() }),
+      );
+      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+
+      await expect(
+        service.update('doc-1', { dossieId: null }, makeJwtPayload({ role: ROLE.VIEWER })),
+      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar documentos'));
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('should let a user without DOCUMENTS_CLASSIFY move the document into a Dossiê of the same Classe and version', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      dossieRepo.findOne.mockResolvedValue({
+        id: 'dossie-1',
+        departamentoId: 'dept-1',
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
+        status: DOSSIE_STATUS.ABERTO,
+        classeId: 'classe-1',
+        temporalidadeId: 'temporalidade-1',
+      } as Dossie);
+      manager.findOneOrFail.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
+
+      await service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.VIEWER }));
+
+      expect(permissionChecker.hasPermission).not.toHaveBeenCalled();
+      expect(manager.update).toHaveBeenCalled();
     });
 
     it('should not ask for DOCUMENTS_CLASSIFY when the Classe sent is the current one', async () => {
