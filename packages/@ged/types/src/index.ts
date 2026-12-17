@@ -649,8 +649,17 @@ export interface DocumentDto {
   readonly exigeCadastro: boolean;
   readonly acessoDepartamentoIds: string[];
   readonly acessoUsuarioIds: string[];
+  // Pedido de exclusão aguardando aprovação (GED): o selo "Exclusão pendente".
+  readonly exclusaoPendente: ExclusaoPendenteDto | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+export interface ExclusaoPendenteDto {
+  readonly solicitadaEm: string;
+  // Nulo se o usuário que pediu foi removido.
+  readonly solicitadaPor: string | null;
+  readonly motivo: string;
 }
 
 export interface UploadDocumentInput {
@@ -717,6 +726,10 @@ export interface DocumentoNaLixeiraDto {
 export interface ExcluirDocumentInput {
   readonly motivo: string;
 }
+
+// Pedido de exclusão (GED) e recusa: ambos exigem motivo.
+export type SolicitarExclusaoInput = ExcluirDocumentInput;
+export type RecusarExclusaoInput = ExcluirDocumentInput;
 
 // ── GED — Public Document Portal ──────────────────────────────────────
 

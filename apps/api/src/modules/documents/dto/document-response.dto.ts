@@ -1,5 +1,12 @@
 import type { DestinacaoFinal, NivelAcesso, DocumentFase, OrigemDocumento } from '@ged/database';
 
+// Pedido de exclusão aguardando aprovação (GED) — o selo "Exclusão pendente".
+export interface ExclusaoPendenteResponse {
+  readonly solicitadaEm: Date;
+  readonly solicitadaPor: string | null;
+  readonly motivo: string;
+}
+
 export interface ClasseResumo {
   readonly id: string;
   readonly codigo: string;
@@ -53,6 +60,7 @@ interface DocumentResponseInput {
   exigeCadastro: boolean;
   acessoDepartamentoIds: string[];
   acessoUsuarioIds: string[];
+  exclusaoPendente: ExclusaoPendenteResponse | null;
 }
 
 export class DocumentResponseDto {
@@ -97,6 +105,7 @@ export class DocumentResponseDto {
   readonly exigeCadastro!: boolean;
   readonly acessoDepartamentoIds!: string[];
   readonly acessoUsuarioIds!: string[];
+  readonly exclusaoPendente!: ExclusaoPendenteResponse | null;
 
   constructor(input: DocumentResponseInput) {
     this.id = input.id;
@@ -136,6 +145,7 @@ export class DocumentResponseDto {
     this.exigeCadastro = input.exigeCadastro;
     this.acessoDepartamentoIds = input.acessoDepartamentoIds;
     this.acessoUsuarioIds = input.acessoUsuarioIds;
+    this.exclusaoPendente = input.exclusaoPendente;
   }
 }
 

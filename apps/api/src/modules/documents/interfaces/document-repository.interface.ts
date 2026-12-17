@@ -49,6 +49,10 @@ export interface UpdateDocumentData {
   readonly excluidoEm?: Date | null;
   readonly motivoExclusao?: string | null;
   readonly excluidoPor?: string | null;
+  // Exclusão pendente (GED): os três juntos — preenchidos ao pedir, limpos ao decidir.
+  readonly exclusaoSolicitadaEm?: Date | null;
+  readonly exclusaoSolicitadaPor?: string | null;
+  readonly motivoExclusaoSolicitada?: string | null;
 }
 
 export interface DocumentQueryFilter {
@@ -66,6 +70,8 @@ export interface DocumentQueryFilter {
   readonly search?: string;
   // Documento na Lixeira nunca aparece nas listas; `true` lista só a Lixeira.
   readonly lixeira?: boolean;
+  // Quando true, só documentos com pedido de exclusão pendente (GED).
+  readonly exclusaoPendente?: boolean;
   // Com accessScope: além de visíveis, só os que o usuário pode alterar (podeAlterarDocumento).
   readonly somenteAlteraveis?: boolean;
   readonly page?: number;

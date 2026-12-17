@@ -43,6 +43,12 @@ export class DocumentsRepository implements IDocumentRepository {
       qb.andWhere('document.excluido_em IS NULL');
     }
 
+    if (filter.exclusaoPendente) {
+      qb.andWhere('document.exclusao_solicitada_em IS NOT NULL')
+        .orderBy('document.exclusaoSolicitadaEm', 'ASC')
+        .addOrderBy('document.id', 'ASC');
+    }
+
     if (filter.departamentoId) {
       qb.andWhere('document.departamento_id = :departamentoId', {
         departamentoId: filter.departamentoId,
