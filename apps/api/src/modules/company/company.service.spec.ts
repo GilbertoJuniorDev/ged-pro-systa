@@ -35,6 +35,7 @@ describe('CompanyService', () => {
     repo = {
       findSingleton: jest.fn(),
       upsert: jest.fn(),
+      alterarModoUso: jest.fn(),
     };
     auditLogs = { log: jest.fn().mockResolvedValue(undefined) };
 

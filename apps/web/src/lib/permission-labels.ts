@@ -3,6 +3,10 @@ export const PERMISSION_LABELS: Record<string, { label: string; description: str
   LOGS_VIEW: { label: 'Ver logs do sistema', description: 'Visualizar logs de erro do sistema.' },
   SETTINGS_VIEW: { label: 'Ver configurações', description: 'Visualizar as configurações do sistema.' },
   SETTINGS_EDIT: { label: 'Editar configurações', description: 'Alterar as configurações do sistema.' },
+  MODO_USO_CHANGE: {
+    label: 'Trocar modo de uso',
+    description: 'Trocar o Modo de uso de RED para GED. A volta para RED é só pelo Super Admin.',
+  },
   DOCUMENTS_MANAGE_CONFIDENTIALITY: {
     label: 'Gerenciar nível de acesso',
     description: 'Definir quem pode acessar documentos sigilosos.',

@@ -170,6 +170,11 @@ export interface ModoUsoDto {
   readonly modoAlteradoEm: string | null;
 }
 
+/** `PATCH /modo-uso` — RED → GED com a permissão de trocar modo; GED → RED só Super Admin. */
+export interface TrocarModoUsoInput {
+  readonly modoUso: ModoUso;
+}
+
 // ── Company (Pessoa Jurídica) — singleton ─────────────────────────────
 
 export interface CompanyDto {
