@@ -83,6 +83,8 @@ export type {
   DashboardDestinacaoFinalCounts,
   DashboardDocumentosPorMes,
   DashboardSummaryDto,
+  DashboardSummaryRedDto,
+  DashboardSummaryGedDto,
   DashboardDepartamentoCount,
   DashboardAdminSummaryDto,
   SystemAppearanceDto,

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository, SelectQueryBuilder } from 'typeorm';
 import {
   NIVEL_ACESSO,
+  Arquivo,
   Department,
   DESTINACAO_FINAL,
   EVENTO_INICIO,
@@ -23,6 +24,11 @@ import type {
   DashboardFaseCounts,
   IDashboardRepository,
 } from './interfaces/dashboard-repository.interface';
+
+// Prazo da versão de Temporalidade como intervalo (ANOS = 12 meses), igual a `adicionarPrazo`
+// do módulo de ciclo de vida. Requer o alias `temporalidade` e o bind `:anos`.
+const PRAZO_SQL = (coluna: 'prazo_corrente' | 'prazo_intermediario'): string =>
+  `make_interval(months => temporalidade.${coluna} * (CASE WHEN temporalidade.unidade = :anos THEN 12 ELSE 1 END))`;
 
 interface FaseCountRow {
   readonly fase: DocumentFase;
@@ -55,6 +61,8 @@ export class DashboardRepository implements IDashboardRepository {
   constructor(
     @InjectRepository(Document)
     private readonly documentRepo: Repository<Document>,
+    @InjectRepository(Arquivo)
+    private readonly arquivoRepo: Repository<Arquivo>,
     @InjectRepository(Department)
     private readonly departmentRepo: Repository<Department>,
     @InjectRepository(User)
@@ -163,23 +171,71 @@ export class DashboardRepository implements IDashboardRepository {
     };
   }
 
-  // Consulta equivalente a `calcularCicloDeVida(...).aptoTransferencia` (módulo de ciclo de
-  // vida), feita em SQL para não carregar os documentos: com Temporalidade fixada (inner
-  // join), na FASE_APTA_TRANSFERENCIA e com início da contagem + prazo corrente (na unidade
-  // da versão) <= agora. Mesmas premissas do DocumentsService.toResponseDto: a contagem
-  // por DATA_DOCUMENTO parte de data_documento, e por ENCERRAMENTO_DOSSIE ainda não começa
-  // (o Dossiê não tem encerramento até o #42).
-  async countElegiveisTransferencia(scope: AccessScope | null): Promise<number> {
+  // Arquivos visíveis com o mesmo escopo de ArquivosService.findAll: privilegiado vê todos;
+  // os demais, os Arquivos do próprio departamento ou compartilhados com ele.
+  async countArquivos(scope: AccessScope | null): Promise<number> {
+    const qb = this.arquivoRepo.createQueryBuilder('arquivo');
+    if (scope !== null) {
+      qb.where(
+        `(arquivo.departamento_id = ANY(:userDepartamentoIds)
+          OR EXISTS (
+            SELECT 1 FROM arquivo_departments ad
+            WHERE ad.arquivo_id = arquivo.id AND ad.departamento_id = ANY(:userDepartamentoIds)
+          ))`,
+        { userDepartamentoIds: [...scope.userDepartamentoIds] },
+      );
+    }
+    return qb.getCount();
+  }
+
+  // As três consultas abaixo são equivalentes a `calcularCicloDeVida` (módulo de ciclo de
+  // vida, `../documents/ciclo-de-vida.ts`), feitas em SQL para não carregar os documentos
+  // (e, como todas as contagens, fora da Lixeira).
+  // Premissas iguais às do DocumentsService.toResponseDto: sempre a versão de Temporalidade
+  // fixada no Documento; a contagem por DATA_DOCUMENTO parte de data_documento, e por
+  // ENCERRAMENTO_DOSSIE ainda não começa (o Dossiê não tem encerramento até o #42).
+  // O teste HTTP (test/integration/dashboard-kpis.integration.spec.ts) valida o contrato
+  // contra o próprio módulo de ciclo de vida.
+
+  // Estado NA_FILA: sem Temporalidade aplicada (sem Classe, ou em Dossiê sem Classe).
+  async countPendentesClassificacao(scope: AccessScope | null): Promise<number> {
+    const qb = this.documentsForaDaLixeira().andWhere('document.temporalidade_id IS NULL');
+    this.applyAccessScope(qb, 'document', scope);
+    return qb.getCount();
+  }
+
+  // `aptoTransferencia`: na FASE_APTA_TRANSFERENCIA e com início da contagem + prazo
+  // corrente (na unidade da versão) <= agora.
+  async countAptosTransferencia(scope: AccessScope | null): Promise<number> {
     const qb = this.documentsForaDaLixeira()
       .innerJoin('document.temporalidade', 'temporalidade')
       .andWhere('document.fase = :fase', { fase: FASE_APTA_TRANSFERENCIA })
       .andWhere('temporalidade.evento_inicio = :eventoInicio', {
         eventoInicio: EVENTO_INICIO.DATA_DOCUMENTO,
       })
-      .andWhere(
-        `document.data_documento + make_interval(months => temporalidade.prazo_corrente * (CASE WHEN temporalidade.unidade = :anos THEN 12 ELSE 1 END)) <= NOW()`,
-        { anos: UNIDADE_PRAZO.ANOS },
-      );
+      .andWhere(`document.data_documento + ${PRAZO_SQL('prazo_corrente')} <= NOW()`, {
+        anos: UNIDADE_PRAZO.ANOS,
+      });
+    this.applyAccessScope(qb, 'document', scope);
+    return qb.getCount();
+  }
+
+  // `aguardandoDestinacao`: na Fase Intermediária e com fase_desde (data da transferência)
+  // + prazo intermediário <= agora. Independe do evento de início.
+  async countAguardandoDestinacao(scope: AccessScope | null): Promise<number> {
+    const qb = this.documentsForaDaLixeira()
+      .innerJoin('document.temporalidade', 'temporalidade')
+      .andWhere('document.fase = :fase', { fase: DOCUMENT_FASE.INTERMEDIARIA })
+      .andWhere(`document.fase_desde + ${PRAZO_SQL('prazo_intermediario')} <= NOW()`, {
+        anos: UNIDADE_PRAZO.ANOS,
+      });
+    this.applyAccessScope(qb, 'document', scope);
+    return qb.getCount();
+  }
+
+  // KPI "Vencidos" (RED): validade anterior a hoje; no próprio dia o documento ainda vale.
+  async countVencidos(scope: AccessScope | null): Promise<number> {
+    const qb = this.documentsForaDaLixeira().andWhere('document.validade < CURRENT_DATE');
     this.applyAccessScope(qb, 'document', scope);
     return qb.getCount();
   }

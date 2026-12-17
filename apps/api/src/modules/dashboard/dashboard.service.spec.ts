@@ -1,8 +1,10 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { ROLE } from '@ged/database';
+import { MODO_USO, ROLE } from '@ged/database';
+import type { ModoUso } from '@ged/database';
 import type { UserDepartment } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { DashboardService } from './dashboard.service';
 import { DASHBOARD_REPOSITORY } from './interfaces/dashboard-repository.interface';
 import type { IDashboardRepository } from './interfaces/dashboard-repository.interface';
@@ -21,6 +23,7 @@ describe('DashboardService', () => {
   let service: DashboardService;
   let dashboardRepository: jest.Mocked<IDashboardRepository>;
   let userDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
+  let modoUso: ModoUso;
 
   const stubAllCounts = () => {
     dashboardRepository.countTotal.mockResolvedValue(10);
@@ -34,7 +37,11 @@ describe('DashboardService', () => {
       guardaPermanente: 6,
       eliminacao: 4,
     });
-    dashboardRepository.countElegiveisTransferencia.mockResolvedValue(2);
+    dashboardRepository.countArquivos.mockResolvedValue(3);
+    dashboardRepository.countPendentesClassificacao.mockResolvedValue(1);
+    dashboardRepository.countAptosTransferencia.mockResolvedValue(2);
+    dashboardRepository.countAguardandoDestinacao.mockResolvedValue(4);
+    dashboardRepository.countVencidos.mockResolvedValue(6);
     dashboardRepository.sumArmazenamentoBytes.mockResolvedValue(2048);
     dashboardRepository.countCriadosPorMes.mockResolvedValue([]);
   };
@@ -45,7 +52,11 @@ describe('DashboardService', () => {
       countByFase: jest.fn(),
       countByNivelAcesso: jest.fn(),
       countByDestinacaoFinal: jest.fn(),
-      countElegiveisTransferencia: jest.fn(),
+      countArquivos: jest.fn(),
+      countPendentesClassificacao: jest.fn(),
+      countAptosTransferencia: jest.fn(),
+      countAguardandoDestinacao: jest.fn(),
+      countVencidos: jest.fn(),
       sumArmazenamentoBytes: jest.fn(),
       countCriadosPorMes: jest.fn(),
       countPorDepartamento: jest.fn(),
@@ -53,12 +64,17 @@ describe('DashboardService', () => {
       countDepartamentos: jest.fn(),
     };
     userDepartmentsService = { findByUserId: jest.fn() };
+    modoUso = MODO_USO.GED;
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DashboardService,
         { provide: DASHBOARD_REPOSITORY, useValue: dashboardRepository },
         { provide: UserDepartmentsService, useValue: userDepartmentsService },
+        {
+          provide: ModoUsoService,
+          useValue: { obterModoAtual: jest.fn(async () => ({ modoUso, modoAlteradoEm: null })) },
+        },
       ],
     }).compile();
 
@@ -80,7 +96,7 @@ describe('DashboardService', () => {
       expect(dashboardRepository.countByFase).toHaveBeenCalledWith(null);
       expect(dashboardRepository.countByNivelAcesso).toHaveBeenCalledWith(null);
       expect(dashboardRepository.countByDestinacaoFinal).toHaveBeenCalledWith(null);
-      expect(dashboardRepository.countElegiveisTransferencia).toHaveBeenCalledWith(null);
+      expect(dashboardRepository.countAptosTransferencia).toHaveBeenCalledWith(null);
       expect(dashboardRepository.sumArmazenamentoBytes).toHaveBeenCalledWith(null);
       expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(null, expect.any(Date));
     });
@@ -109,7 +125,7 @@ describe('DashboardService', () => {
       expect(dashboardRepository.countByFase).toHaveBeenCalledWith(expectedScope);
       expect(dashboardRepository.countByNivelAcesso).toHaveBeenCalledWith(expectedScope);
       expect(dashboardRepository.countByDestinacaoFinal).toHaveBeenCalledWith(expectedScope);
-      expect(dashboardRepository.countElegiveisTransferencia).toHaveBeenCalledWith(expectedScope);
+      expect(dashboardRepository.countAptosTransferencia).toHaveBeenCalledWith(expectedScope);
       expect(dashboardRepository.sumArmazenamentoBytes).toHaveBeenCalledWith(expectedScope);
       expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(
         expectedScope,
@@ -117,32 +133,48 @@ describe('DashboardService', () => {
       );
     });
 
-    it('maps the repository counts into the summary DTO fields verbatim', async () => {
+    it('maps the repository counts into the GED summary (ciclo de vida KPIs) verbatim', async () => {
       stubAllCounts();
 
       const result = await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }));
 
-      expect(result.totalDocumentos).toBe(10);
-      expect(result.documentosPorFase).toEqual({ corrente: 7, intermediaria: 3, permanente: 0 });
-      expect(result.documentosPorNivelAcesso).toEqual({
-        publico: 5,
-        restrito: 4,
-        sigiloso: 1,
-      });
-      expect(result.documentosPorDestinacaoFinal).toEqual({
-        guardaPermanente: 6,
-        eliminacao: 4,
-      });
-      expect(result.documentosElegiveisTransferencia).toBe(2);
-      expect(result.armazenamentoTotalBytes).toBe(2048);
+      expect(result).toEqual(
+        expect.objectContaining({
+          modoUso: 'GED',
+          totalArquivos: 3,
+          totalDocumentos: 10,
+          armazenamentoTotalBytes: 2048,
+          documentosPendentesClassificacao: 1,
+          documentosAptosTransferencia: 2,
+          documentosAguardandoDestinacao: 4,
+          documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },
+          documentosPorNivelAcesso: { publico: 5, restrito: 4, sigiloso: 1 },
+          documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },
+        }),
+      );
+      expect(dashboardRepository.countVencidos).not.toHaveBeenCalled();
     });
 
-    it('conta no KPI "Confidenciais" os documentos Restritos e Sigilosos', async () => {
+    it('no modo RED devolve Vencidos e Confidenciais (Restritos + Sigilosos), sem KPIs de ciclo de vida', async () => {
+      modoUso = MODO_USO.RED;
       stubAllCounts();
 
       const result = await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }));
 
-      expect(result.documentosConfidenciais).toBe(5);
+      expect(result).toEqual(
+        expect.objectContaining({
+          modoUso: 'RED',
+          totalArquivos: 3,
+          totalDocumentos: 10,
+          armazenamentoTotalBytes: 2048,
+          documentosVencidos: 6,
+          documentosConfidenciais: 5,
+        }),
+      );
+      expect(result).not.toHaveProperty('documentosPorFase');
+      expect(result).not.toHaveProperty('documentosAptosTransferencia');
+      expect(dashboardRepository.countAptosTransferencia).not.toHaveBeenCalled();
+      expect(dashboardRepository.countByFase).not.toHaveBeenCalled();
     });
 
     it('fills missing months with total: 0 across the last 6 months including the current month', async () => {
