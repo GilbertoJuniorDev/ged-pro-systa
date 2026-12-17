@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { validate } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
@@ -52,6 +53,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
         ];
       },
     }),
+    ScheduleModule.forRoot(),
     DatabaseModule,
     MongoDatabaseModule,
     UsersModule,

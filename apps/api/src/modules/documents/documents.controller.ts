@@ -29,6 +29,8 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '@ged/types';
+import { MODO_USO } from '@ged/database';
+import type { Document } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DocumentsService, toIsoDate } from './documents.service';
 import type { MudancaDeFase } from './documents.service';
@@ -36,7 +38,11 @@ import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import { QueryDocumentDto } from './dto/query-document.dto';
-import { SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
+import { ExigeModoUso, SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
+import { ExcluirDocumentDto } from './dto/excluir-document.dto';
+import { QueryLixeiraDto } from './dto/query-lixeira.dto';
+import { DocumentoNaLixeiraResponseDto } from './dto/documento-na-lixeira-response.dto';
+import { purgaEm } from './lixeira/lixeira';
 
 // Multer decorators evaluate at class-definition time (before Nest DI is up), so this
 // reads STORAGE_MAX_FILE_SIZE directly from process.env rather than via ConfigService.
@@ -51,6 +57,13 @@ const ALLOWED_MIME_TYPES = [
   'image/png',
   'text/plain',
 ];
+
+interface PaginatedLixeiraResponse {
+  readonly data: DocumentoNaLixeiraResponseDto[];
+  readonly total: number;
+  readonly page: number;
+  readonly limit: number;
+}
 
 interface PaginatedDocumentResponse {
   readonly data: DocumentResponseDto[];
@@ -86,6 +99,19 @@ export class DocumentsController {
       page,
       limit,
     };
+  }
+
+  // Antes de `:id` para não ser capturada como id.
+  @Get('lixeira')
+  @Permissions('DOCUMENTS_DELETE')
+  @ApiOperation({ summary: 'Listar documentos na Lixeira (restauráveis até a purga)' })
+  @ApiResponse({ status: 200, description: 'Documentos na Lixeira' })
+  async findAllNaLixeira(
+    @Query() query: QueryLixeiraDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<PaginatedLixeiraResponse> {
+    const { data, total, page, limit } = await this.documentsService.findAllNaLixeira(query, user);
+    return { data: data.map(toLixeiraResponse), total, page, limit };
   }
 
   @Get(':id')
@@ -190,7 +216,7 @@ export class DocumentsController {
     @Param('id') id: string,
     @Body() dto: UpdateDocumentDto,
   ): Promise<DocumentResponseDto> {
-    const before = await this.documentsService.findOne(id);
+    const before = await this.documentsService.findParaAlterar(id, currentUser);
     const grantsBefore = await this.documentsService.getAccessGrants(id);
     const document = await this.documentsService.update(id, dto, currentUser);
     const grantsAfter = await this.documentsService.getAccessGrants(id);
@@ -323,35 +349,94 @@ export class DocumentsController {
     });
   }
 
+  // Exclusão direta: só no RED. No GED a exclusão passa pelo pedido aprovado (#44).
   @Delete(':id')
+  @ExigeModoUso(MODO_USO.RED)
   @Permissions('DOCUMENTS_DELETE')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete a document' })
-  @ApiResponse({ status: 204, description: 'Document deleted successfully' })
+  @ApiOperation({ summary: 'Excluir: envia o documento para a Lixeira (exige motivo)' })
+  @ApiResponse({ status: 204, description: 'Documento enviado para a Lixeira' })
+  @ApiResponse({ status: 400, description: 'Motivo não informado' })
+  @ApiResponse({ status: 403, description: 'Modo GED, or document of another departamento' })
   @ApiResponse({ status: 404, description: 'Document not found' })
   async remove(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
+    @Body() dto: ExcluirDocumentDto,
   ): Promise<void> {
-    const before = await this.documentsService.findOne(id);
-    await this.documentsService.remove(id);
+    const document = await this.documentsService.excluir(id, dto.motivo, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
-      acao: 'DELETAR_DOCUMENTO',
+      acao: 'EXCLUIR_DOCUMENTO',
       entidade: 'Document',
       entidadeId: id,
       dadosAnteriores: {
-        nome: before.nome,
-        arquivoNome: before.arquivoNome,
-        departamentoId: before.departamentoId,
-        classeId: before.classeId,
-        temporalidadeId: before.temporalidadeId,
-        dossieId: before.dossieId,
+        nome: document.nome,
+        numeroProtocolo: document.numeroProtocolo,
+        arquivoNome: document.arquivoNome,
+        departamentoId: document.departamentoId,
       },
-      dadosNovos: null,
+      dadosNovos: {
+        excluidoEm: document.excluidoEm,
+        motivoExclusao: document.motivoExclusao,
+        excluidoPor: document.excluidoPor,
+      },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
   }
+
+  @Post(':id/restaurar')
+  @Permissions('DOCUMENTS_DELETE')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Restaurar documento da Lixeira' })
+  @ApiResponse({ status: 200, description: 'Documento restaurado' })
+  @ApiResponse({ status: 403, description: 'Document of another departamento' })
+  @ApiResponse({ status: 404, description: 'Document not in the Lixeira' })
+  async restaurar(
+    @Req() req: HttpRequest,
+    @CurrentUser() currentUser: JwtPayload,
+    @Param('id') id: string,
+  ): Promise<DocumentResponseDto> {
+    const { document, anterior } = await this.documentsService.restaurar(id, currentUser);
+    void this.auditLogsService.log({
+      usuarioId: currentUser.sub,
+      acao: 'RESTAURAR_DOCUMENTO',
+      entidade: 'Document',
+      entidadeId: id,
+      dadosAnteriores: {
+        excluidoEm: anterior.excluidoEm,
+        motivoExclusao: anterior.motivoExclusao,
+        excluidoPor: anterior.excluidoPor,
+      },
+      dadosNovos: { excluidoEm: null },
+      ipCliente: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+    });
+    return this.documentsService.toResponseDto(
+      document,
+      await this.documentsService.getAccessGrants(id),
+      await this.documentsService.exibeCicloDeVida(),
+    );
+  }
+}
+
+function toLixeiraResponse(document: Document): DocumentoNaLixeiraResponseDto {
+  const { excluidoEm, motivoExclusao } = document;
+  if (excluidoEm === null || motivoExclusao === null) {
+    throw new Error(`Documento ${document.id} listado na Lixeira sem excluido_em/motivo`);
+  }
+  return new DocumentoNaLixeiraResponseDto({
+    id: document.id,
+    nome: document.nome,
+    numeroProtocolo: document.numeroProtocolo,
+    arquivoNome: document.arquivoNome,
+    departamentoId: document.departamentoId,
+    nivelAcesso: document.nivelAcesso,
+    excluidoEm,
+    motivoExclusao,
+    excluidoPor: document.excluidoPor,
+    purgaEm: purgaEm(excluidoEm),
+  });
 }

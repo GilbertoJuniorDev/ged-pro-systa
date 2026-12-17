@@ -45,6 +45,10 @@ export interface UpdateDocumentData {
   readonly faseDesde?: Date;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
+  // Lixeira: os três juntos — preenchidos ao excluir, limpos ao restaurar.
+  readonly excluidoEm?: Date | null;
+  readonly motivoExclusao?: string | null;
+  readonly excluidoPor?: string | null;
 }
 
 export interface DocumentQueryFilter {
@@ -58,6 +62,8 @@ export interface DocumentQueryFilter {
   readonly fase?: DocumentFase;
   readonly nivelAcesso?: NivelAcesso;
   readonly search?: string;
+  // Documento na Lixeira nunca aparece nas listas; `true` lista só a Lixeira.
+  readonly lixeira?: boolean;
   readonly page?: number;
   readonly limit?: number;
   // Quando definido, a listagem Ã© restrita ao que o usuÃ¡rio nÃ£o-privilegiado pode ver
@@ -82,4 +88,6 @@ export interface IDocumentRepository {
   create(data: CreateDocumentData): Promise<Document>;
   update(id: string, data: UpdateDocumentData): Promise<Document>;
   delete(id: string): Promise<void>;
+  // Na Lixeira desde antes de `limite` — candidatos à purga definitiva.
+  findExpiradosNaLixeira(limite: Date): Promise<Document[]>;
 }

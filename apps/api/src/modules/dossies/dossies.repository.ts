@@ -110,6 +110,7 @@ export class DossiesRepository implements IDossieRepository {
       .select('document.dossie_id', 'dossieId')
       .addSelect('COUNT(*)', 'count')
       .where('document.dossie_id = ANY(:dossieIds)', { dossieIds: [...dossieIds] })
+      .andWhere('document.excluido_em IS NULL')
       .groupBy('document.dossie_id');
 
     if (accessScope) {

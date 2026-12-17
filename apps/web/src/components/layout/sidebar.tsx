@@ -225,12 +225,14 @@ export function Sidebar({
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const pathname = usePathname();
   const { startNavigation } = useNavigation();
-  const { hasModuleAccess } = usePermissions();
+  const { hasModuleAccess, hasPermission } = usePermissions();
   const { modoUso, permite: permiteModo } = useModoUso();
   const canSeeAdminNav = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
 
   const isNavItemVisible = (item: NavItem) =>
-    (item.moduloSlug == null || hasModuleAccess(item.moduloSlug)) && permiteModo(item.requiredModo);
+    (item.moduloSlug == null || hasModuleAccess(item.moduloSlug)) &&
+    permiteModo(item.requiredModo) &&
+    (item.requiredPermission == null || hasPermission(item.requiredPermission));
 
   const visibleNavItems = NAV_ITEMS.filter(isNavItemVisible).map((item) => ({
     ...item,

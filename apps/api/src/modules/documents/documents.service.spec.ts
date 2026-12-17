@@ -93,6 +93,9 @@ const makeDocument = (overrides: DocumentOverrides = {}): Document =>
     isActive: true,
     destaque: false,
     exigeCadastro: false,
+    excluidoEm: null,
+    motivoExclusao: null,
+    excluidoPor: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     classe: { id: 'classe-1', codigo: '010.1', nome: 'Contratos' },
@@ -125,6 +128,7 @@ describe('DocumentsService', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      findExpiradosNaLixeira: jest.fn(),
     };
 
     userDepartmentsService = { findByUserId: jest.fn() };
@@ -179,7 +183,7 @@ describe('DocumentsService', () => {
       const document = makeDocument();
       documentRepository.findById.mockResolvedValue(document);
 
-      const result = await service.findOne('doc-1');
+      const result = await service.findOne('doc-1', makeJwtPayload());
 
       expect(result).toEqual(document);
     });
@@ -187,7 +191,7 @@ describe('DocumentsService', () => {
     it('throws NotFoundException when the document does not exist', async () => {
       documentRepository.findById.mockResolvedValue(null);
 
-      await expect(service.findOne('missing')).rejects.toThrow(
+      await expect(service.findOne('missing', makeJwtPayload())).rejects.toThrow(
         new NotFoundException('Documento não encontrado'),
       );
     });
@@ -569,7 +573,7 @@ describe('DocumentsService', () => {
     it('forbids a non-privileged user from adopting a departamento outside their scope', async () => {
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
       documentRepository.findById.mockResolvedValue(
-        makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null }),
+        makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null, criadoPor: 'user-1' }),
       );
 
       await expect(
@@ -909,35 +913,6 @@ describe('DocumentsService', () => {
         ),
       ).rejects.toThrow('denied');
       expect(manager.update).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('remove', () => {
-    it('deletes the DB row then calls storage delete', async () => {
-      const document = makeDocument();
-      documentRepository.findById.mockResolvedValue(document);
-      documentRepository.delete.mockResolvedValue(undefined);
-      storageService.delete.mockResolvedValue(undefined);
-
-      await service.remove('doc-1');
-
-      expect(documentRepository.delete).toHaveBeenCalledWith('doc-1');
-      expect(storageService.delete).toHaveBeenCalledWith('drive-file-id');
-    });
-
-    it('swallows a storage-delete error without throwing', async () => {
-      documentRepository.findById.mockResolvedValue(makeDocument());
-      documentRepository.delete.mockResolvedValue(undefined);
-      storageService.delete.mockRejectedValue(new Error('Drive is down'));
-
-      await expect(service.remove('doc-1')).resolves.toBeUndefined();
-    });
-
-    it('throws NotFoundException when the document does not exist', async () => {
-      documentRepository.findById.mockResolvedValue(null);
-
-      await expect(service.remove('missing')).rejects.toThrow(NotFoundException);
-      expect(documentRepository.delete).not.toHaveBeenCalled();
     });
   });
 

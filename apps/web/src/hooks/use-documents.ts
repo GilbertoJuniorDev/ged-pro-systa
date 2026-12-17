@@ -9,6 +9,7 @@ import type {
   NivelAcesso,
   DocumentDto,
   DocumentFase,
+  ExcluirDocumentInput,
   OrigemDocumento,
   UpdateDocumentInput,
 } from '../types';
@@ -169,17 +170,21 @@ export function useDeleteDocument() {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
 
+  // Exclusão direta (RED): manda o documento para a Lixeira, com motivo.
   return useMutation({
-    mutationFn: (id: string) =>
-      apiClient.delete<void>(`/documents/${id}`, {
+    mutationFn: ({ id, motivo }: { id: string } & ExcluirDocumentInput) =>
+      apiClient.request<void>(`/documents/${id}`, {
+        method: 'DELETE',
+        body: { motivo },
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['documents'] });
-      toast.success('Documento removido com sucesso!');
+      void queryClient.invalidateQueries({ queryKey: ['lixeira'] });
+      toast.success('Documento enviado para a Lixeira');
     },
     onError: (err) => {
-      const message = err instanceof Error ? err.message : 'Erro ao remover documento';
+      const message = err instanceof Error ? err.message : 'Erro ao excluir documento';
       toast.error(message);
     },
   });

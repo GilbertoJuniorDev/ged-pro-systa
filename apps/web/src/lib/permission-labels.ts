@@ -9,7 +9,7 @@ export const PERMISSION_LABELS: Record<string, { label: string; description: str
   },
   DOCUMENTS_CREATE: { label: 'Criar documentos', description: 'Enviar novos documentos ao sistema.' },
   DOCUMENTS_EDIT: { label: 'Editar documentos', description: 'Editar e transferir documentos existentes.' },
-  DOCUMENTS_DELETE: { label: 'Excluir documentos', description: 'Remover documentos do sistema.' },
+  DOCUMENTS_DELETE: { label: 'Excluir documentos', description: 'Enviar documentos à Lixeira, com motivo, e restaurá-los em até 30 dias.' },
   DOSSIES_MANAGE: { label: 'Gerenciar dossiês', description: 'Criar, editar e remover dossiês.' },
   ARQUIVOS_MANAGE: {
     label: 'Gerenciar arquivos',

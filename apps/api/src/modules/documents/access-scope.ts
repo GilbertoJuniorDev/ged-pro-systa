@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { ROLE } from '@ged/database';
 import type { Role } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
@@ -59,4 +60,30 @@ export function accessScopeSqlFragment(documentAlias: string = 'document'): stri
             )
           )
         )`;
+}
+
+// Escopo de ESCRITA (editar, excluir, restaurar, atos de Fase): ver não basta — Público e
+// grants dão visibilidade a quem é de fora. Altera o documento quem é privilegiado
+// (`scope === null`), do departamento do documento ou, em documento sem departamento,
+// o autor do upload.
+export function podeAlterar(
+  document: { readonly departamentoId: string | null; readonly criadoPor: string | null },
+  scope: AccessScope | null,
+): boolean {
+  if (scope === null) {
+    return true;
+  }
+  if (document.departamentoId === null) {
+    return document.criadoPor === scope.userId;
+  }
+  return scope.userDepartamentoIds.includes(document.departamentoId);
+}
+
+export function assertPodeAlterar(
+  document: { readonly departamentoId: string | null; readonly criadoPor: string | null },
+  scope: AccessScope | null,
+): void {
+  if (!podeAlterar(document, scope)) {
+    throw new ForbiddenException('Você não pode alterar documentos de outro departamento');
+  }
 }

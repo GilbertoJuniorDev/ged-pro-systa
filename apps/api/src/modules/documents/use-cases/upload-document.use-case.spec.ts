@@ -84,6 +84,7 @@ describe('UploadDocumentUseCase', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      findExpiradosNaLixeira: jest.fn(),
     };
 
     storageService = {
