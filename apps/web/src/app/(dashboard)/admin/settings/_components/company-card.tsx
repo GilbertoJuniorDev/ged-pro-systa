@@ -21,14 +21,14 @@ export function CompanyCard() {
           </svg>
         </div>
         <div>
-          <h3 className="font-bold text-foreground">Dados da Empresa</h3>
+          <h3 className="font-bold text-foreground">Empresa e modo de uso</h3>
           <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
             Pessoa Jurídica
           </span>
         </div>
       </div>
       <p className="mb-6 text-sm text-muted-foreground">
-        Configure o CNPJ, razão social e dados de contato da empresa proprietária desta instância.
+        Configure o CNPJ, razão social e dados de contato da empresa e veja o Modo de uso (RED/GED).
       </p>
       <div className="mt-auto">
         <NavLinkButton

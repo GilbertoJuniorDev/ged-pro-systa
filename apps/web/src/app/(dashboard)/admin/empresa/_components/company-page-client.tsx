@@ -7,6 +7,7 @@ import { CompanyAddressList } from './company-address-list';
 import { CompanyPhoneList } from './company-phone-list';
 import { CompanyEmailList } from './company-email-list';
 import { CompanyCnaeList } from './company-cnae-list';
+import { ModoUsoSection } from './modo-uso-section';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Combobox } from '@/components/ui/combobox';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -105,9 +106,10 @@ export function CompanyPageClient() {
   return (
     <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
       <div className="mb-8">
-        <h2 className="text-2xl font-bold text-foreground">Dados da Empresa</h2>
+        <h2 className="text-2xl font-bold text-foreground">Empresa e modo de uso</h2>
         <p className="text-muted-foreground">
-          Configure os dados da pessoa jurídica proprietária desta instância do GED Pro.
+          Configure os dados da pessoa jurídica proprietária desta instância do GED Pro e veja o
+          Modo de uso ativo.
         </p>
       </div>
 
@@ -115,6 +117,7 @@ export function CompanyPageClient() {
         <div className="flex items-center justify-center py-12"><Spinner /></div>
       ) : (
         <div className="space-y-6 max-w-5xl">
+          {data && <ModoUsoSection />}
           <form
             onSubmit={handleSubmit}
             className="rounded-2xl border border-border bg-surface p-6 shadow-sm"

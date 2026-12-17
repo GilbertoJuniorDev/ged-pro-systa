@@ -10,6 +10,8 @@ import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { CompanyService } from '@/modules/company/company.service';
+import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
+import { USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { ModoUsoController } from '@/modules/modo-uso/modo-uso.controller';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
@@ -67,6 +69,8 @@ describe('Modo de uso (integration)', () => {
       providers: [
         ModoUsoService,
         { provide: CompanyService, useValue: mockCompanyService },
+        { provide: AuditLogsService, useValue: { log: jest.fn() } },
+        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
         JwtStrategy,
         Reflector,
         { provide: APP_GUARD, useFactory: (r: Reflector) => new JwtAuthGuard(r), inject: [Reflector] },

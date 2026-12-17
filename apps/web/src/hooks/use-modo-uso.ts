@@ -1,8 +1,11 @@
 'use client';
 
+import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { MODO_USO } from '@ged/types';
-import type { ModoUso } from '@ged/types';
+import type { ModoUso, ModoUsoDto, TrocarModoUsoInput } from '@ged/types';
+import { apiClient } from '../lib/api-client';
 
 interface ModoUsoSessionUser {
   modoUso?: ModoUso;
@@ -38,4 +41,30 @@ export function useModoUso() {
     isGed: modoUso === MODO_USO.GED,
     permite,
   };
+}
+
+/**
+ * Troca o Modo de uso (`PATCH /modo-uso`). Após a troca recarrega a sessão — de onde
+ * `useModoUso` lê o modo — e invalida todas as consultas, já que listas, colunas e KPIs
+ * mudam conforme o modo.
+ */
+export function useTrocarModoUso() {
+  const { data: session, update } = useSession();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (modoUso: ModoUso) =>
+      apiClient.patch<ModoUsoDto>('/modo-uso', { modoUso } satisfies TrocarModoUsoInput, {
+        token: session?.user?.accessToken,
+      }),
+    onSuccess: async (atual) => {
+      await update();
+      void queryClient.invalidateQueries();
+      toast.success(`Modo de uso alterado para ${atual.modoUso}.`);
+    },
+    onError: (err) => {
+      const message = err instanceof Error ? err.message : 'Erro ao trocar o Modo de uso';
+      toast.error(message);
+    },
+  });
 }
