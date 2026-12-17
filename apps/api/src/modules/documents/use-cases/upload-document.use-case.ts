@@ -11,6 +11,7 @@ import {
   Document,
   DOCUMENT_FASE,
   Dossie,
+  MODO_USO,
   NIVEL_ACESSO,
   type OrigemDocumento,
 } from '@ged/database';
@@ -25,6 +26,7 @@ import {
 import type { IDocumentRepository } from '../interfaces/document-repository.interface';
 import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidentiality.use-case';
 import { ClassesService } from '../../classes/classes.service';
+import { ModoUsoService } from '../../modo-uso/modo-uso.service';
 import { temporalidadeDoDossie } from '../temporalidade-do-dossie';
 import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-protocolo';
 import { hashSha256 } from '../protocolo/hash-conteudo';
@@ -91,6 +93,7 @@ export class UploadDocumentUseCase {
     private readonly classesService: ClassesService,
     @Inject(PROTOCOLO_REPOSITORY)
     private readonly protocoloRepository: IProtocoloRepository,
+    private readonly modoUsoService: ModoUsoService,
   ) {}
 
   async execute(data: UploadDocumentData, file: Express.Multer.File): Promise<Document> {
@@ -106,6 +109,12 @@ export class UploadDocumentUseCase {
 
     if (classeId !== null && data.dossieId) {
       throw new BadRequestException('Documento em Dossiê usa a Classe do Dossiê');
+    }
+
+    // No RED a Classe é opcional (categoria); no GED o avulso precisa dela. Documento em
+    // Dossiê usa a Classe do Dossiê (que, sem Classe, está na fila Classificar documentos).
+    if (classeId === null && !data.dossieId && !(await this.modoUsoService.permite([MODO_USO.RED]))) {
+      throw new BadRequestException('No modo GED, o Documento avulso precisa de uma Classe');
     }
 
     if (data.dossieId && departamentoId === null) {

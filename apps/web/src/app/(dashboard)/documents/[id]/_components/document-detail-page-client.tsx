@@ -6,8 +6,7 @@ import { useRouter } from 'next/navigation';
 import type { NivelAcesso } from '@/types';
 import { useDocument, useDeleteDocument, useDownloadDocument } from '@/hooks/use-documents';
 import { useDepartments } from '@/hooks/use-departments';
-import { useClasses } from '@/hooks/use-classes';
-import { rotuloClasse, rotuloClassePorId } from '@/lib/classes';
+import { rotuloClasse } from '@/lib/classes';
 import { useDossieOptions } from '@/hooks/use-dossies';
 import { useUsers } from '@/hooks/use-users';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -94,7 +93,6 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
   const router = useRouter();
   const { data: document, isLoading, isError } = useDocument(id);
   const { data: departamentos } = useDepartments();
-  const { data: classes } = useClasses();
   const { data: dossies } = useDossieOptions(document?.departamentoId ?? undefined);
   const { data: users } = useUsers();
   const downloadDocument = useDownloadDocument();
@@ -145,10 +143,8 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
     : 'Não classificado';
   const dossie = document.dossieId ? dossies?.find((d) => d.id === document.dossieId) : undefined;
   const dossieNome = document.dossieId ? (dossie?.nome ?? '—') : null;
-  // Documento em Dossiê não tem Classe própria: vale a Classe do Dossiê.
-  const classeLabel = document.dossieId
-    ? rotuloClassePorId(classes, dossie?.classeId ?? null)
-    : rotuloClasse(document.classe);
+  // Documento em Dossiê não tem Classe própria: a API devolve nele a Classe do Dossiê.
+  const classeLabel = rotuloClasse(document.classe);
 
   // "Também visível para…" — só aparece quando há liberação extra além do
   // padrão do nível: departamentos adicionais em Restrito, ou os usuários

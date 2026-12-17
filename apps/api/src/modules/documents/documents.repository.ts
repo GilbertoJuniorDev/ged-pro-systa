@@ -28,6 +28,8 @@ export class DocumentsRepository implements IDocumentRepository {
       .createQueryBuilder('document')
       .leftJoinAndSelect('document.classe', 'classe')
       .leftJoinAndSelect('document.temporalidade', 'temporalidade')
+      .leftJoinAndSelect('document.dossie', 'dossie')
+      .leftJoinAndSelect('dossie.classe', 'dossieClasse')
       .orderBy('document.createdAt', 'DESC')
       .addOrderBy('document.id', 'DESC')
       .skip(skip)
@@ -46,10 +48,13 @@ export class DocumentsRepository implements IDocumentRepository {
     }
     if (filter.classeId) {
       // Documento avulso tem Classe própria; em Dossiê, vale a Classe do Dossiê.
-      qb.leftJoin('document.dossie', 'dossie').andWhere(
+      qb.andWhere(
         '(document.classe_id = :classeId OR dossie.classe_id = :classeId)',
         { classeId: filter.classeId },
       );
+    }
+    if (filter.semClasse) {
+      qb.andWhere('document.classe_id IS NULL');
     }
     if (filter.fase) {
       qb.andWhere('document.fase = :fase', { fase: filter.fase });

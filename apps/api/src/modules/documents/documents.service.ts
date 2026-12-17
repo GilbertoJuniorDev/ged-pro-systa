@@ -26,7 +26,7 @@ import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
-import { resolveAccessScope } from './access-scope';
+import { podeAlterarDocumento, resolveAccessScope } from './access-scope';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
@@ -179,6 +179,18 @@ export class DocumentsService {
     }
     if (user) {
       await this.assertCanAccess(document, user);
+    }
+    return document;
+  }
+
+  // Carrega o documento para uma escrita do usuário: exige leitura (Sigiloso sem grant →
+  // 404) E escopo de escrita (ver podeAlterarDocumento; Público ou grant de outro
+  // departamento → 404).
+  async findOneParaAlterar(id: string, user: JwtPayload): Promise<Document> {
+    const document = await this.findOne(id, user);
+    const scope = await resolveAccessScope(user, this.userDepartmentsService);
+    if (!podeAlterarDocumento(document, scope)) {
+      throw new NotFoundException('Documento não encontrado');
     }
     return document;
   }
@@ -487,6 +499,14 @@ export class DocumentsService {
       );
     }
 
+    if (document.dossieId !== null && !document.dossie) {
+      throw new Error(
+        `Documento ${document.id} carregado sem o Dossiê (dossieId=${document.dossieId})`,
+      );
+    }
+    // Documento em Dossiê não tem Classe própria: vale a do Dossiê.
+    const classe = document.dossieId !== null ? (document.dossie?.classe ?? null) : document.classe;
+
     const ciclo = calcularCicloDeVida(
       {
         fase: document.fase,
@@ -507,10 +527,8 @@ export class DocumentsService {
       validade: document.validade,
       nivelAcesso: document.nivelAcesso,
       departamentoId: document.departamentoId,
-      classeId: document.classeId,
-      classe: document.classe
-        ? { id: document.classe.id, codigo: document.classe.codigo, nome: document.classe.nome }
-        : null,
+      classeId: classe?.id ?? null,
+      classe: classe ? { id: classe.id, codigo: classe.codigo, nome: classe.nome } : null,
       dossieId: document.dossieId,
       numeroProtocolo: document.numeroProtocolo,
       hashSha256: document.hashSha256,

@@ -14,6 +14,7 @@ import { Combobox } from '@/components/ui/combobox';
 import { NivelAcessoField } from './nivel-acesso-field';
 import { InteressadoFields, interessadoSchema, somenteDigitos } from './interessado-fields';
 import { ClasseField } from './classe-field';
+import { useModoUso } from '@/hooks/use-modo-uso';
 
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
@@ -23,6 +24,12 @@ const schema = z.object({
   classeId: z.string().uuid().optional().or(z.literal('')),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
   interessado: interessadoSchema,
+});
+
+// No GED a classificação do Dossiê é obrigatória; no RED a Classe é só uma categoria.
+const gedSchema = schema.refine((val) => !!val.classeId, {
+  path: ['classeId'],
+  message: 'No modo GED, o Dossiê precisa de uma Classe',
 });
 
 type FormData = z.infer<typeof schema>;
@@ -36,6 +43,7 @@ export function CreateDossieDialog({ onClose }: Props) {
   const { user } = useAuth();
   const isAdmin = isFullAccessRole(user?.role);
   const { data: departamentos } = useDepartments(isAdmin);
+  const { isGed } = useModoUso();
   const {
     register,
     handleSubmit,
@@ -44,7 +52,7 @@ export function CreateDossieDialog({ onClose }: Props) {
     watch,
     formState: { errors },
   } = useForm<FormData>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(isGed ? gedSchema : schema),
     defaultValues: { interessado: { interessadoNome: '', interessadoDocumento: '' } },
   });
 
@@ -171,6 +179,7 @@ export function CreateDossieDialog({ onClose }: Props) {
                 value={field.value}
                 onChange={field.onChange}
                 disabled={!departamentoIdSelecionado}
+                error={errors.classeId?.message}
               />
             )}
           />

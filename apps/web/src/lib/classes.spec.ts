@@ -50,8 +50,14 @@ describe('rotuloClasseDoDocumento', () => {
     ).toBe('01.1 — Contratos');
   });
 
-  it('documento em Dossiê usa a Classe do Dossiê', () => {
-    expect(rotuloClasseDoDocumento({ classe: null, dossieId: 'dossie-1' })).toBe('Classe do Dossiê');
+  it('documento em Dossiê mostra a Classe do Dossiê, que a API devolve no próprio documento', () => {
+    expect(
+      rotuloClasseDoDocumento({ classe: { id: 'y', codigo: '02.1', nome: 'Processos' }, dossieId: 'dossie-1' }),
+    ).toBe('02.1 — Processos');
+  });
+
+  it('documento em Dossiê sem Classe aparece como não classificado', () => {
+    expect(rotuloClasseDoDocumento({ classe: null, dossieId: 'dossie-1' })).toBe('Não classificado');
   });
 
   it('documento avulso sem Classe aparece como não classificado', () => {

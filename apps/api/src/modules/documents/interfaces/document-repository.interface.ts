@@ -7,9 +7,9 @@ import type { NivelAcesso, Document, DocumentFase } from '@ged/database';
 // re-exports this so `import { DOCUMENT_REPOSITORY } from './documents.service'` still works.
 export const DOCUMENT_REPOSITORY = 'DOCUMENT_REPOSITORY';
 
-// Relações que toda resposta de Documento precisa: a Classe própria e a versão de
-// Temporalidade aplicada (base do cálculo de vencimentos).
-export const DOCUMENT_RELATIONS = ['classe', 'temporalidade'];
+// Relações que toda resposta de Documento precisa: a Classe própria (avulso), a do
+// Dossiê (documento em Dossiê) e a versão de Temporalidade aplicada (base dos vencimentos).
+export const DOCUMENT_RELATIONS = ['classe', 'temporalidade', 'dossie', 'dossie.classe'];
 
 export interface CreateDocumentData {
   readonly nome: string;
@@ -55,6 +55,8 @@ export interface DocumentQueryFilter {
   readonly semDossie?: boolean;
   // Classe própria do documento ou a do seu Dossiê.
   readonly classeId?: string;
+  // Quando true, só documentos sem Classe própria (com semDossie: fila Classificar documentos).
+  readonly semClasse?: boolean;
   readonly fase?: DocumentFase;
   readonly nivelAcesso?: NivelAcesso;
   readonly search?: string;

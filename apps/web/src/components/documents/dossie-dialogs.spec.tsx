@@ -61,6 +61,8 @@ beforeEach(() => {
         accessToken: 't',
         selectedDepartmentId: DEPT_FIN,
         departamentos: [{ id: DEPT_FIN, nome: 'Financeiro' }],
+        // RED: Classe opcional; a obrigatoriedade no GED tem teste próprio.
+        modoUso: 'RED',
       },
     },
     status: 'authenticated',
@@ -115,6 +117,23 @@ describe('CreateDossieDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Criar Dossiê' }));
 
     expect(await screen.findByText('Informe o nome do Interessado')).toBeInTheDocument();
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('no modo GED, recusa Dossiê sem Classe', async () => {
+    const sessao = useSession() as { data: { user: Record<string, unknown> } };
+    useSession.mockReturnValue({
+      data: { user: { ...sessao.data.user, modoUso: 'GED' } },
+      status: 'authenticated',
+    });
+    render(<CreateDossieDialog onClose={jest.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Nome/), { target: { value: 'Processo 123' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criar Dossiê' }));
+
+    expect(
+      await screen.findByText('No modo GED, o Dossiê precisa de uma Classe'),
+    ).toBeInTheDocument();
     expect(mutate).not.toHaveBeenCalled();
   });
 });

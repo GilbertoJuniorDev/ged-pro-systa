@@ -70,6 +70,10 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
         descricao: 'Remover documentos',
       },
       {
+        nome: 'DOCUMENTS_CLASSIFY',
+        descricao: 'Classificar documentos e dossiês da fila Classificar documentos',
+      },
+      {
         nome: 'DOSSIES_MANAGE',
         descricao: 'Criar, editar e remover dossiês',
       },

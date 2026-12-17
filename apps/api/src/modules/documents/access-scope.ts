@@ -24,6 +24,19 @@ export async function resolveAccessScope(
   return { userId: user.sub, userDepartamentoIds: departments.map((d) => d.departamentoId) };
 }
 
+// Escopo de ESCRITA de um documento — mais estreito que o de leitura (que inclui Público e
+// grants): só o próprio departamento ou, sem departamento, o autor do Protocolo. `null`
+// (papel privilegiado) pode alterar qualquer documento. Toda escrita que parte de um
+// usuário (classificar, excluir, etc.) deve passar por aqui.
+export function podeAlterarDocumento(
+  document: { readonly departamentoId: string | null; readonly criadoPor: string | null },
+  scope: AccessScope | null,
+): boolean {
+  if (scope === null) return true;
+  if (document.departamentoId === null) return document.criadoPor === scope.userId;
+  return scope.userDepartamentoIds.includes(document.departamentoId);
+}
+
 // Fragmento SQL parametrizado (usa os binds nomeados :userDepartamentoIds/:userId do
 // TypeORM) que decide se um documento é visível a um usuário não-privilegiado: PUBLICO
 // sempre visível; RESTRITO visível ao próprio departamento ou via grant explícito em

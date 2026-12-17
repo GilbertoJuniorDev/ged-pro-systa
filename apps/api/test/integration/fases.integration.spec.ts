@@ -77,7 +77,15 @@ class Banco {
     const classe = row.classeId ? await this.classes.findById(row.classeId) : null;
     const temporalidade =
       this.temporalidades.rows.find((t) => t.id === row.temporalidadeId) ?? null;
-    return { ...row, classe, temporalidade } as unknown as Document;
+    // Relação do Dossiê (com a sua Classe), como o repositório real carrega.
+    const dossieRow = row.dossieId ? (this.dossies.get(row.dossieId) ?? null) : null;
+    const dossie = dossieRow
+      ? {
+          ...dossieRow,
+          classe: dossieRow.classeId ? await this.classes.findById(dossieRow.classeId) : null,
+        }
+      : null;
+    return { ...row, classe, temporalidade, dossie } as unknown as Document;
   }
 }
 

@@ -65,10 +65,12 @@ const PLANO = [
 const mockPush = jest.fn();
 const mockMutate = jest.fn();
 
+// Padrão RED (Classe opcional); a obrigatoriedade da Classe no GED tem testes próprios.
 function setup({
   role = 'VIEWER',
   selectedDepartmentId,
-}: { role?: string; selectedDepartmentId?: string } = {}) {
+  modoUso = 'RED',
+}: { role?: string; selectedDepartmentId?: string; modoUso?: 'RED' | 'GED' } = {}) {
   (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
   (useUploadDocument as jest.Mock).mockReturnValue({ mutate: mockMutate, isPending: false });
   (useDepartments as jest.Mock).mockReturnValue({
@@ -84,6 +86,7 @@ function setup({
         role,
         accessToken: 'test-token',
         selectedDepartmentId,
+        modoUso,
         departamentos: [{ id: 'dept-1', nome: 'Financeiro' }],
       },
     },
@@ -261,5 +264,50 @@ describe('UploadDocumentForm', () => {
     await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
     const [payload] = mockMutate.mock.calls[0] as [Record<string, unknown>, unknown];
     expect(payload).toMatchObject({ dossieId: 'dossie-1', classeId: undefined });
+  });
+
+  describe('modo GED', () => {
+    it('recusa documento avulso sem Classe', async () => {
+      setup({ role: 'ADMIN', modoUso: 'GED' });
+      const { container } = render(<UploadDocumentForm />);
+      attachFile(container);
+      fireEvent.click(screen.getByRole('button', { name: 'Selecione o departamento' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Financeiro' }));
+      escolherOrigem('Nato-digital');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
+
+      expect(
+        await screen.findByText('No modo GED, o documento avulso precisa de uma Classe'),
+      ).toBeInTheDocument();
+      expect(mockMutate).not.toHaveBeenCalled();
+    });
+
+    it('não oferece o Protocolo "apenas repositório", sem departamento', () => {
+      setup({ role: 'ADMIN', modoUso: 'GED' });
+      render(<UploadDocumentForm />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Selecione o departamento' }));
+      expect(
+        screen.queryByRole('option', { name: 'Nenhum (apenas repositório)' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('aceita documento em Dossiê sem Classe própria', async () => {
+      setup({ role: 'ADMIN', modoUso: 'GED' });
+      const { container } = render(<UploadDocumentForm />);
+      attachFile(container);
+      fireEvent.click(screen.getByRole('button', { name: 'Selecione o departamento' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Financeiro' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Nenhum (avulso)' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Processo 123' }));
+      escolherOrigem('Nato-digital');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
+
+      await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+      const [payload] = mockMutate.mock.calls[0] as [Record<string, unknown>, unknown];
+      expect(payload).toMatchObject({ dossieId: 'dossie-1', classeId: undefined });
+    });
   });
 });
