@@ -7,6 +7,11 @@ export class QueryArquivoDto {
   @IsUUID()
   readonly departamentoId?: string;
 
+  // Arquivos guardados neste local do Endereçamento ou em qualquer sublocal.
+  @IsOptional()
+  @IsUUID()
+  readonly enderecamentoId?: string;
+
   @IsOptional()
   @IsIn(Object.values(ARQUIVO_STATUS))
   readonly status?: ArquivoStatus;

@@ -1,28 +1,59 @@
-import type { ArquivoStatus, NivelAcesso } from '@ged/database';
+import type { Arquivo, ArquivoStatus, NivelAcesso, SuporteArquivo } from '@ged/database';
+import type { ResponsavelArquivo } from '../interfaces/arquivo-repository.interface';
+
+export interface ArquivoResponseInput {
+  readonly arquivo: Arquivo;
+  readonly departamentoIds: string[];
+  readonly dossiesCount: number;
+}
+
+// Coluna date: o Postgres devolve 'YYYY-MM-DD'; em memória pode chegar Date.
+function dataIso(value: string | Date): string {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : value;
+}
 
 export class ArquivoResponseDto {
-  readonly id!: string;
-  readonly codigo!: string;
-  readonly ano!: number;
-  readonly sequencia!: number;
-  readonly nome!: string;
-  readonly descricao!: string | null;
-  readonly status!: ArquivoStatus;
-  readonly nivelAcesso!: NivelAcesso;
-  readonly dataEncerramento!: Date | null;
-  readonly encerradoPorId!: string | null;
-  readonly predio!: string | null;
-  readonly sala!: string | null;
-  readonly estante!: string | null;
-  readonly prateleira!: string | null;
-  readonly caixa!: string | null;
-  readonly departamentoId!: string;
-  readonly departamentoIds!: string[];
-  readonly dossiesCount!: number;
-  readonly createdAt!: Date;
-  readonly updatedAt!: Date;
+  readonly id: string;
+  readonly codigo: string;
+  readonly ano: number;
+  readonly sequencia: number;
+  readonly nome: string;
+  readonly descricao: string | null;
+  readonly status: ArquivoStatus;
+  readonly nivelAcesso: NivelAcesso;
+  readonly dataEncerramento: Date | null;
+  readonly encerradoPorId: string | null;
+  readonly enderecamentoId: string | null;
+  readonly suporte: SuporteArquivo;
+  readonly responsavel: ResponsavelArquivo | null;
+  readonly dataAbertura: string;
+  readonly departamentoId: string;
+  readonly departamentoIds: string[];
+  readonly dossiesCount: number;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
 
-  constructor(partial: ArquivoResponseDto) {
-    Object.assign(this, partial);
+  constructor({ arquivo, departamentoIds, dossiesCount }: ArquivoResponseInput) {
+    this.id = arquivo.id;
+    this.codigo = arquivo.codigo;
+    this.ano = arquivo.ano;
+    this.sequencia = arquivo.sequencia;
+    this.nome = arquivo.nome;
+    this.descricao = arquivo.descricao;
+    this.status = arquivo.status;
+    this.nivelAcesso = arquivo.nivelAcesso;
+    this.dataEncerramento = arquivo.dataEncerramento;
+    this.encerradoPorId = arquivo.encerradoPorId;
+    this.enderecamentoId = arquivo.enderecamentoId;
+    this.suporte = arquivo.suporte;
+    this.responsavel = arquivo.responsavel
+      ? { id: arquivo.responsavel.id, nome: arquivo.responsavel.name }
+      : null;
+    this.dataAbertura = dataIso(arquivo.dataAbertura);
+    this.departamentoId = arquivo.departamentoId;
+    this.departamentoIds = departamentoIds;
+    this.dossiesCount = dossiesCount;
+    this.createdAt = arquivo.createdAt;
+    this.updatedAt = arquivo.updatedAt;
   }
 }

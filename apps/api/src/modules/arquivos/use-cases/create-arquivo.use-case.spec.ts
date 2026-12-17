@@ -24,12 +24,18 @@ function makeDataSource(options: { sigla: string; maxSequencia: number | null })
 
 describe('CreateArquivoUseCase', () => {
   const ano = new Date().getFullYear();
+  const camposNovos = {
+    enderecamentoId: null,
+    suporte: 'FISICO',
+    responsavelId: null,
+    dataAbertura: '2026-01-01',
+  } as const;
 
   it('should generate the código with the sigla do departamento dono', async () => {
     const dataSource = makeDataSource({ sigla: 'FIN', maxSequencia: null });
     const useCase = new CreateArquivoUseCase(dataSource as never);
 
-    const arquivo = await useCase.execute({ nome: 'Caixa 1', departamentoId: 'dep-1' });
+    const arquivo = await useCase.execute({ ...camposNovos, nome: 'Caixa 1', departamentoId: 'dep-1' });
 
     expect(arquivo.codigo).toBe(`FIN-${ano}-001`);
     expect(arquivo.sequencia).toBe(1);
@@ -39,7 +45,7 @@ describe('CreateArquivoUseCase', () => {
     const dataSource = makeDataSource({ sigla: 'RH', maxSequencia: 41 });
     const useCase = new CreateArquivoUseCase(dataSource as never);
 
-    const arquivo = await useCase.execute({ nome: 'Caixa 42', departamentoId: 'dep-1' });
+    const arquivo = await useCase.execute({ ...camposNovos, nome: 'Caixa 42', departamentoId: 'dep-1' });
 
     expect(arquivo.codigo).toBe(`RH-${ano}-042`);
   });

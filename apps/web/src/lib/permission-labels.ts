@@ -26,7 +26,7 @@ export const PERMISSION_LABELS: Record<string, { label: string; description: str
   DOSSIES_MANAGE: { label: 'Gerenciar dossiês', description: 'Criar, editar e remover dossiês.' },
   ARQUIVOS_MANAGE: {
     label: 'Gerenciar arquivos',
-    description: 'Criar, editar, encerrar e remover arquivos.',
+    description: 'Criar, editar, encerrar e remover arquivos e manter o Endereçamento.',
   },
   DOCUMENT_SERIES_MANAGE: {
     label: 'Gerenciar Plano de Classificação',

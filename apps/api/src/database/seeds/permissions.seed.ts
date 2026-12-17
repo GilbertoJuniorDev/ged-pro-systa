@@ -87,7 +87,7 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
       },
       {
         nome: 'ARQUIVOS_MANAGE',
-        descricao: 'Criar, editar, encerrar e remover arquivos',
+        descricao: 'Criar, editar, encerrar e remover arquivos e manter o Endereçamento',
       },
       {
         nome: 'DOCUMENT_SERIES_MANAGE',

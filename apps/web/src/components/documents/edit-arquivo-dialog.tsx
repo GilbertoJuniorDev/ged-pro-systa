@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -9,20 +9,25 @@ import { useUpdateArquivo } from '@/hooks/use-arquivos';
 import { useDepartments } from '@/hooks/use-departments';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
 import { NivelAcessoField } from './nivel-acesso-field';
+import { ArquivoGuardaFields, vazioParaNull, type GuardaDoArquivo } from './arquivo-guarda-fields';
 
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
   descricao: z.string().max(500).optional().or(z.literal('')),
-  predio: z.string().max(150).optional().or(z.literal('')),
-  sala: z.string().max(150).optional().or(z.literal('')),
-  estante: z.string().max(150).optional().or(z.literal('')),
-  prateleira: z.string().max(150).optional().or(z.literal('')),
-  caixa: z.string().max(150).optional().or(z.literal('')),
   departamentoIds: z.array(z.string().uuid()).optional(),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
 });
 
 type FormData = z.infer<typeof schema>;
+
+function guardaDe(arquivo: ArquivoDto): GuardaDoArquivo {
+  return {
+    enderecamentoId: arquivo.enderecamentoId ?? '',
+    suporte: arquivo.suporte,
+    responsavelId: arquivo.responsavel?.id ?? '',
+    dataAbertura: arquivo.dataAbertura,
+  };
+}
 
 interface Props {
   arquivo: ArquivoDto;
@@ -39,19 +44,16 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
     reset,
     formState: { errors },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
+  const [guarda, setGuarda] = useState<GuardaDoArquivo>(() => guardaDe(arquivo));
 
   useEffect(() => {
     reset({
       nome: arquivo.nome,
       descricao: arquivo.descricao ?? '',
-      predio: arquivo.predio ?? '',
-      sala: arquivo.sala ?? '',
-      estante: arquivo.estante ?? '',
-      prateleira: arquivo.prateleira ?? '',
-      caixa: arquivo.caixa ?? '',
       departamentoIds: [...arquivo.departamentoIds],
       nivelAcesso: arquivo.nivelAcesso,
     });
+    setGuarda(guardaDe(arquivo));
   }, [arquivo, reset]);
 
   const departamentoNome =
@@ -67,11 +69,14 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
         payload: {
           nome: data.nome,
           descricao: data.descricao ?? null,
-          predio: data.predio ?? null,
-          sala: data.sala ?? null,
-          estante: data.estante ?? null,
-          prateleira: data.prateleira ?? null,
-          caixa: data.caixa ?? null,
+          enderecamentoId: vazioParaNull(guarda.enderecamentoId),
+          suporte: guarda.suporte,
+          // Só envia quando muda: o responsável atual pode ser de um departamento que quem
+          // edita não alcança (a API recusaria).
+          ...(guarda.responsavelId !== (arquivo.responsavel?.id ?? '')
+            ? { responsavelId: vazioParaNull(guarda.responsavelId) }
+            : {}),
+          ...(guarda.dataAbertura ? { dataAbertura: guarda.dataAbertura } : {}),
           departamentoIds: data.departamentoIds ?? [],
           nivelAcesso: data.nivelAcesso,
         },
@@ -139,25 +144,7 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
             />
           </div>
 
-          <fieldset className="rounded-lg border border-border p-3">
-            <legend className="px-1 text-xs font-medium text-muted-foreground">
-              Localização física
-            </legend>
-            <div className="grid grid-cols-2 gap-3">
-              {(['predio', 'sala', 'estante', 'prateleira', 'caixa'] as const).map((field) => (
-                <div key={field}>
-                  <label className="mb-1 block text-xs capitalize text-muted-foreground" htmlFor={`edit-${field}`}>
-                    {field}
-                  </label>
-                  <input
-                    id={`edit-${field}`}
-                    {...register(field)}
-                    className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                  />
-                </div>
-              ))}
-            </div>
-          </fieldset>
+          <ArquivoGuardaFields value={guarda} onChange={setGuarda} responsavelAtual={arquivo.responsavel} />
 
           <Controller
             name="nivelAcesso"

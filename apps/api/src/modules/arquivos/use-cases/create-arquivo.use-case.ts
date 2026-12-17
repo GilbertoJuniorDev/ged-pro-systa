@@ -2,17 +2,16 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
 import { Arquivo, ArquivoDepartment, Department, NIVEL_ACESSO } from '@ged/database';
-import type { NivelAcesso } from '@ged/database';
+import type { NivelAcesso, SuporteArquivo } from '@ged/database';
 import { formatArquivoCodigo } from '../arquivo-codigo';
 
 export interface CreateArquivoData {
   readonly nome: string;
   readonly descricao?: string | null;
-  readonly predio?: string | null;
-  readonly sala?: string | null;
-  readonly estante?: string | null;
-  readonly prateleira?: string | null;
-  readonly caixa?: string | null;
+  readonly enderecamentoId: string | null;
+  readonly suporte: SuporteArquivo;
+  readonly responsavelId: string | null;
+  readonly dataAbertura: string;
   readonly departamentoId: string;
   readonly departamentoIds?: readonly string[];
   readonly nivelAcesso?: NivelAcesso;
@@ -76,11 +75,10 @@ export class CreateArquivoUseCase {
             sequencia,
             nome: data.nome,
             descricao: data.descricao ?? null,
-            predio: data.predio ?? null,
-            sala: data.sala ?? null,
-            estante: data.estante ?? null,
-            prateleira: data.prateleira ?? null,
-            caixa: data.caixa ?? null,
+            enderecamentoId: data.enderecamentoId,
+            suporte: data.suporte,
+            responsavelId: data.responsavelId,
+            dataAbertura: data.dataAbertura,
             departamentoId: data.departamentoId,
             nivelAcesso: data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO,
           });

@@ -14,7 +14,7 @@ import { TableSkeletonRows } from '@/components/ui/table-skeleton-rows';
 import { StatTile } from '@/components/ui/stat-tile';
 import { Pagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/empty-state';
-import { localizacaoArquivo } from '@/lib/utils';
+import { LocalDoArquivo } from '@/components/documents/local-do-arquivo';
 import { ArquivoStatusBadge } from '../arquivo-status-badge';
 
 const ACTION_BTN =
@@ -104,7 +104,7 @@ export function ArquivosDataTable({
                 <DataTableTd className="font-mono text-muted-foreground">{a.codigo}</DataTableTd>
                 <DataTableTd className="font-medium text-foreground">{a.nome}</DataTableTd>
                 <DataTableTd className="text-muted-foreground">{nomeById(a.departamentoId)}</DataTableTd>
-                <DataTableTd className="text-muted-foreground">{localizacaoArquivo(a)}</DataTableTd>
+                <DataTableTd className="text-muted-foreground"><LocalDoArquivo enderecamentoId={a.enderecamentoId} /></DataTableTd>
                 <DataTableTd>
                   <ArquivoStatusBadge status={a.status} />
                 </DataTableTd>

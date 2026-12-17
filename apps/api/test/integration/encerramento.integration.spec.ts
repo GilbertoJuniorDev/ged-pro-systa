@@ -50,6 +50,7 @@ import type {
   UpdateArquivoData,
 } from '@/modules/arquivos/interfaces/arquivo-repository.interface';
 import { CreateArquivoUseCase } from '@/modules/arquivos/use-cases/create-arquivo.use-case';
+import { EnderecamentoService } from '@/modules/enderecamento/enderecamento.service';
 import { DocumentsController } from '@/modules/documents/documents.controller';
 import { DocumentsService } from '@/modules/documents/documents.service';
 import { DOCUMENT_REPOSITORY } from '@/modules/documents/interfaces/document-repository.interface';
@@ -68,7 +69,7 @@ const ARQUIVO_ID = '55555555-5555-4555-8555-000000000001';
 const HOJE = new Date().toISOString().slice(0, 10);
 
 type DossieRow = Omit<Dossie, 'departamento' | 'arquivo' | 'classe' | 'temporalidade'>;
-type ArquivoRow = Omit<Arquivo, 'departamento'>;
+type ArquivoRow = Omit<Arquivo, 'departamento' | 'enderecamento'>;
 type DocumentRow = Omit<
   Document,
   | 'departamento'
@@ -258,6 +259,14 @@ class InMemoryArquivoRepository implements IArquivoRepository {
   async temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
     return this.banco.documentosDoArquivo(id).some((d) => d.fase !== DOCUMENT_FASE.CORRENTE);
   }
+
+  async findResponsavel(): Promise<null> {
+    return null;
+  }
+
+  async findResponsaveisDisponiveis(): Promise<[]> {
+    return [];
+  }
 }
 
 function fakeDocumentRepository(banco: Banco): IDocumentRepository {
@@ -334,11 +343,11 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
       status: ARQUIVO_STATUS.ABERTO,
       dataEncerramento: null,
       encerradoPorId: null,
-      predio: null,
-      sala: null,
-      estante: null,
-      prateleira: null,
-      caixa: null,
+      enderecamentoId: null,
+      suporte: 'FISICO',
+      responsavelId: null,
+      responsavel: null,
+      dataAbertura: '2020-01-01',
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
       departamentoId: DEPT,
       createdAt: new Date('2020-01-01T00:00:00Z'),
@@ -438,6 +447,7 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
         { provide: ARQUIVO_REPOSITORY, useValue: new InMemoryArquivoRepository(banco) },
         { provide: DOCUMENT_REPOSITORY, useValue: fakeDocumentRepository(banco) },
         { provide: CreateArquivoUseCase, useValue: { execute: jest.fn() } },
+        { provide: EnderecamentoService, useValue: {} },
         {
           provide: getRepositoryToken(Department),
           useValue: { findOne: jest.fn().mockResolvedValue({ id: DEPT }) },
