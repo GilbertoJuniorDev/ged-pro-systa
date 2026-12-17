@@ -88,9 +88,12 @@ export class ArquivosController {
   @Get('responsaveis')
   @Permissions('ARQUIVOS_MANAGE')
   @ApiOperation({ summary: 'Usuários ativos que podem ser responsáveis por um Arquivo' })
-  @ApiResponse({ status: 200, description: 'Opções de responsável, por nome' })
-  findResponsaveis(): Promise<ResponsavelArquivo[]> {
-    return this.arquivosService.findResponsaveisDisponiveis();
+  @ApiResponse({
+    status: 200,
+    description: 'Opções de responsável, por nome (fora de ADMIN: só colegas de departamento)',
+  })
+  findResponsaveis(@CurrentUser() user: JwtPayload): Promise<ResponsavelArquivo[]> {
+    return this.arquivosService.findResponsaveisDisponiveis(user);
   }
 
   @Get(':id')

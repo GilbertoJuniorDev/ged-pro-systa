@@ -178,20 +178,39 @@ export class ArquivosRepository implements IArquivoRepository {
       .getExists();
   }
 
-  async findResponsavel(id: string): Promise<ResponsavelArquivo | null> {
-    const user = await this.userRepo.findOne({
-      select: { id: true, name: true },
-      where: { id, isActive: true },
-    });
+  private responsaveisQuery(departamentoIds: readonly string[] | null) {
+    const qb = this.userRepo
+      .createQueryBuilder('usuario')
+      .select(['usuario.id', 'usuario.name'])
+      .where('usuario.isActive = true');
+    if (departamentoIds !== null) {
+      qb.andWhere(
+        `EXISTS (
+          SELECT 1 FROM user_departments ud
+          WHERE ud.usuario_id = usuario.id AND ud.departamento_id = ANY(:departamentoIds)
+        )`,
+        { departamentoIds: [...departamentoIds] },
+      );
+    }
+    return qb;
+  }
+
+  async findResponsavel(
+    id: string,
+    departamentoIds: readonly string[] | null,
+  ): Promise<ResponsavelArquivo | null> {
+    const user = await this.responsaveisQuery(departamentoIds)
+      .andWhere('usuario.id = :id', { id })
+      .getOne();
     return user ? { id: user.id, nome: user.name } : null;
   }
 
-  async findResponsaveisDisponiveis(): Promise<ResponsavelArquivo[]> {
-    const users = await this.userRepo.find({
-      select: { id: true, name: true },
-      where: { isActive: true },
-      order: { name: 'ASC' },
-    });
+  async findResponsaveisDisponiveis(
+    departamentoIds: readonly string[] | null,
+  ): Promise<ResponsavelArquivo[]> {
+    const users = await this.responsaveisQuery(departamentoIds)
+      .orderBy('usuario.name', 'ASC')
+      .getMany();
     return users.map((user) => ({ id: user.id, nome: user.name }));
   }
 

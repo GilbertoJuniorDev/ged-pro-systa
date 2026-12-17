@@ -1,6 +1,6 @@
 'use client';
 
-import { SUPORTE_ARQUIVO, type SuporteArquivo } from '@/types';
+import { SUPORTE_ARQUIVO, type ResponsavelArquivoDto, type SuporteArquivo } from '@/types';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
 import { useEnderecamentos } from '@/hooks/use-enderecamento';
@@ -29,10 +29,12 @@ export interface GuardaDoArquivo {
 interface Props {
   readonly value: GuardaDoArquivo;
   readonly onChange: (value: GuardaDoArquivo) => void;
+  // Responsável já gravado: pode não estar entre as opções (outro departamento).
+  readonly responsavelAtual?: ResponsavelArquivoDto | null;
 }
 
 /** Onde o Arquivo está guardado, em que suporte, quem responde por ele e desde quando. */
-export function ArquivoGuardaFields({ value, onChange }: Props) {
+export function ArquivoGuardaFields({ value, onChange, responsavelAtual = null }: Props) {
   const { data: locais } = useEnderecamentos();
   const { data: responsaveis } = useResponsaveisArquivo();
 
@@ -42,7 +44,12 @@ export function ArquivoGuardaFields({ value, onChange }: Props) {
   ];
   const responsavelOptions: ComboboxOption[] = [
     { value: '', label: 'Sem responsável' },
-    ...(responsaveis ?? []).map((r) => ({ value: r.id, label: r.nome })),
+    ...[
+      ...(responsaveis ?? []),
+      ...(responsavelAtual && !(responsaveis ?? []).some((r) => r.id === responsavelAtual.id)
+        ? [responsavelAtual]
+        : []),
+    ].map((r) => ({ value: r.id, label: r.nome })),
   ];
 
   return (

@@ -135,19 +135,29 @@ export class ArquivosService {
     return arquivo;
   }
 
-  findResponsaveisDisponiveis(): Promise<ResponsavelArquivo[]> {
-    return this.arquivoRepository.findResponsaveisDisponiveis();
+  // Fora dos papéis privilegiados, só colegas de departamento podem ser responsáveis: a lista
+  // de opções não expõe usuários de outros departamentos.
+  async findResponsaveisDisponiveis(user: JwtPayload): Promise<ResponsavelArquivo[]> {
+    const allowed = await this.resolveAllowedDepartamentos(user);
+    if (allowed !== null && allowed.length === 0) return [];
+    return this.arquivoRepository.findResponsaveisDisponiveis(allowed);
   }
 
-  private async assertLocalEResponsavel(data: {
-    readonly enderecamentoId?: string | null;
-    readonly responsavelId?: string | null;
-  }): Promise<void> {
+  private async assertLocalEResponsavel(
+    data: { readonly enderecamentoId?: string | null; readonly responsavelId?: string | null },
+    user: JwtPayload,
+  ): Promise<void> {
     if (data.enderecamentoId) {
       await this.enderecamentoService.assertExiste(data.enderecamentoId);
     }
-    if (data.responsavelId && !(await this.arquivoRepository.findResponsavel(data.responsavelId))) {
-      throw new BadRequestException('Responsável não encontrado ou inativo');
+    if (!data.responsavelId) return;
+    const allowed = await this.resolveAllowedDepartamentos(user);
+    const responsavel =
+      allowed !== null && allowed.length === 0
+        ? null
+        : await this.arquivoRepository.findResponsavel(data.responsavelId, allowed);
+    if (!responsavel) {
+      throw new BadRequestException('Responsável não encontrado, inativo ou fora dos seus departamentos');
     }
   }
 
@@ -168,7 +178,10 @@ export class ArquivosService {
       await this.nivelAcessoCascata.assertPodeGerenciar(user);
     }
     const responsavelId = data.responsavelId === undefined ? user.sub : data.responsavelId;
-    await this.assertLocalEResponsavel({ enderecamentoId: data.enderecamentoId, responsavelId });
+    await this.assertLocalEResponsavel(
+      { enderecamentoId: data.enderecamentoId, responsavelId },
+      user,
+    );
     const criado = await this.createArquivoUseCase.execute({
       ...data,
       enderecamentoId: data.enderecamentoId ?? null,
@@ -190,7 +203,7 @@ export class ArquivosService {
       // Antes de qualquer escrita: sem permissão, nada do pedido é aplicado.
       await this.nivelAcessoCascata.assertPodeGerenciar(user);
     }
-    await this.assertLocalEResponsavel(data);
+    await this.assertLocalEResponsavel(data, user);
 
     const { departamentoIds, nivelAcesso, ...scalar } = data;
 

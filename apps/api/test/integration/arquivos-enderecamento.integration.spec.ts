@@ -43,6 +43,7 @@ const ADMIN_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const MARIA_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const INATIVO_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const VIEWER_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const OUTRO_DEPT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const INEXISTENTE = '99999999-9999-4999-8999-999999999999';
 
 type ArquivoRow = Omit<Arquivo, 'departamento' | 'enderecamento'>;
@@ -51,14 +52,24 @@ interface Usuario {
   readonly id: string;
   readonly nome: string;
   readonly ativo: boolean;
+  readonly departamentoIds: readonly string[];
 }
 
 const USUARIOS: readonly Usuario[] = [
-  { id: ADMIN_ID, nome: 'Ana Admin', ativo: true },
-  { id: MARIA_ID, nome: 'Maria Souza', ativo: true },
-  { id: INATIVO_ID, nome: 'Inativo', ativo: false },
-  { id: VIEWER_ID, nome: 'Vitor Viewer', ativo: true },
+  { id: ADMIN_ID, nome: 'Ana Admin', ativo: true, departamentoIds: [] },
+  { id: MARIA_ID, nome: 'Maria Souza', ativo: true, departamentoIds: [DEPT_A] },
+  { id: INATIVO_ID, nome: 'Inativo', ativo: false, departamentoIds: [DEPT_A] },
+  { id: VIEWER_ID, nome: 'Vitor Viewer', ativo: true, departamentoIds: [DEPT_A] },
+  { id: OUTRO_DEPT_ID, nome: 'Otto Outro', ativo: true, departamentoIds: [DEPT_B] },
 ];
+
+// Ativo e (sem restrição ou) com algum departamento em comum.
+function disponivel(usuario: Usuario, departamentoIds: readonly string[] | null): boolean {
+  return (
+    usuario.ativo &&
+    (departamentoIds === null || usuario.departamentoIds.some((d) => departamentoIds.includes(d)))
+  );
+}
 
 // Fake em memória do repositório de Arquivos, com o mesmo filtro de escopo do real.
 class InMemoryArquivoRepository implements IArquivoRepository {
@@ -121,13 +132,21 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     return false;
   }
 
-  async findResponsavel(id: string): Promise<ResponsavelArquivo | null> {
-    const usuario = USUARIOS.find((u) => u.id === id && u.ativo);
+  async findResponsavel(
+    id: string,
+    departamentoIds: readonly string[] | null,
+  ): Promise<ResponsavelArquivo | null> {
+    const usuario = USUARIOS.find((u) => u.id === id && disponivel(u, departamentoIds));
     return usuario ? { id: usuario.id, nome: usuario.nome } : null;
   }
 
-  async findResponsaveisDisponiveis(): Promise<ResponsavelArquivo[]> {
-    return USUARIOS.filter((u) => u.ativo).map((u) => ({ id: u.id, nome: u.nome }));
+  async findResponsaveisDisponiveis(
+    departamentoIds: readonly string[] | null,
+  ): Promise<ResponsavelArquivo[]> {
+    return USUARIOS.filter((u) => disponivel(u, departamentoIds)).map((u) => ({
+      id: u.id,
+      nome: u.nome,
+    }));
   }
 }
 
@@ -373,17 +392,58 @@ describe('Arquivo no Endereçamento (integration)', () => {
         .expect(400);
     });
 
-    it('should list active users as responsáveis to whoever manages Arquivos', async () => {
+    it('should list as responsáveis only active users sharing a department with a non-privileged manager', async () => {
       const { body } = await http()
         .get('/arquivos/responsaveis')
         .set('Authorization', tokenViewer())
         .expect(200);
 
-      expect(body.data).toEqual(expect.arrayContaining([{ id: MARIA_ID, nome: 'Maria Souza' }]));
-      expect(body.data).not.toContainEqual(expect.objectContaining({ id: INATIVO_ID }));
+      expect(body.data.map((r: { id: string }) => r.id).sort()).toEqual([MARIA_ID, VIEWER_ID].sort());
+      expect(body.data).toContainEqual({ id: MARIA_ID, nome: 'Maria Souza' });
 
       hasPermission.mockResolvedValue(false);
       await http().get('/arquivos/responsaveis').set('Authorization', tokenViewer()).expect(403);
+    });
+
+    it('should list every active user as responsável to an ADMIN', async () => {
+      const { body } = await http()
+        .get('/arquivos/responsaveis')
+        .set('Authorization', tokenAdmin())
+        .expect(200);
+
+      expect(body.data.map((r: { id: string }) => r.id).sort()).toEqual(
+        [ADMIN_ID, MARIA_ID, VIEWER_ID, OUTRO_DEPT_ID].sort(),
+      );
+    });
+
+    it('should refuse a responsável outside the departments of a non-privileged manager', async () => {
+      await http()
+        .post('/arquivos')
+        .set('Authorization', tokenViewer())
+        .send({ nome: 'Contratos', departamentoId: DEPT_A, responsavelId: OUTRO_DEPT_ID })
+        .expect(400);
+      const meu = arquivo({ departamentoId: DEPT_A });
+      await http()
+        .patch(`/arquivos/${meu.id}`)
+        .set('Authorization', tokenViewer())
+        .send({ responsavelId: OUTRO_DEPT_ID })
+        .expect(400);
+      expect(arquivos.rows.get(meu.id)?.responsavelId).toBeNull();
+
+      const { body } = await http()
+        .post('/arquivos')
+        .set('Authorization', tokenViewer())
+        .send({ nome: 'Contratos', departamentoId: DEPT_A, responsavelId: MARIA_ID })
+        .expect(201);
+      expect(body.data.responsavel).toEqual({ id: MARIA_ID, nome: 'Maria Souza' });
+    });
+
+    it('should let an ADMIN pick any active responsável', async () => {
+      await http()
+        .post('/arquivos')
+        .set('Authorization', tokenAdmin())
+        .send({ nome: 'Contratos', departamentoId: DEPT_A, responsavelId: OUTRO_DEPT_ID })
+        .expect(201);
     });
   });
 

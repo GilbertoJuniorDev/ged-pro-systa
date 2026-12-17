@@ -75,8 +75,12 @@ export interface IArquivoRepository {
   encerrar(id: string, encerramento: EncerramentoArquivo): Promise<Arquivo>;
   // Algum documento de um Dossiê do Arquivo já saiu da Fase Corrente?
   temDocumentoForaDaFaseCorrente(arquivoId: string): Promise<boolean>;
-  // Usuário ativo com este id, ou null.
-  findResponsavel(id: string): Promise<ResponsavelArquivo | null>;
-  // Usuários ativos, por nome: as opções de responsável.
-  findResponsaveisDisponiveis(): Promise<ResponsavelArquivo[]>;
+  // Usuário ativo com este id, ou null. `departamentoIds` restringe a usuários vinculados a
+  // algum destes departamentos; null = sem restrição (papel privilegiado).
+  findResponsavel(
+    id: string,
+    departamentoIds: readonly string[] | null,
+  ): Promise<ResponsavelArquivo | null>;
+  // Usuários ativos, por nome: as opções de responsável (mesma restrição de findResponsavel).
+  findResponsaveisDisponiveis(departamentoIds: readonly string[] | null): Promise<ResponsavelArquivo[]>;
 }

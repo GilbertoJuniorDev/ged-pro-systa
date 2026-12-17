@@ -71,7 +71,11 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
           descricao: data.descricao ?? null,
           enderecamentoId: vazioParaNull(guarda.enderecamentoId),
           suporte: guarda.suporte,
-          responsavelId: vazioParaNull(guarda.responsavelId),
+          // Só envia quando muda: o responsável atual pode ser de um departamento que quem
+          // edita não alcança (a API recusaria).
+          ...(guarda.responsavelId !== (arquivo.responsavel?.id ?? '')
+            ? { responsavelId: vazioParaNull(guarda.responsavelId) }
+            : {}),
           ...(guarda.dataAbertura ? { dataAbertura: guarda.dataAbertura } : {}),
           departamentoIds: data.departamentoIds ?? [],
           nivelAcesso: data.nivelAcesso,
@@ -140,7 +144,7 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
             />
           </div>
 
-          <ArquivoGuardaFields value={guarda} onChange={setGuarda} />
+          <ArquivoGuardaFields value={guarda} onChange={setGuarda} responsavelAtual={arquivo.responsavel} />
 
           <Controller
             name="nivelAcesso"
