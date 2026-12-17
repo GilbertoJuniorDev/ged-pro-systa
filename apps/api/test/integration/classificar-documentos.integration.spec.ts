@@ -755,6 +755,20 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
       expect(banco.documents.get(visivel.id)?.classeId).toBeNull();
     });
 
+    it('should not classify a Sigiloso document of the user departamento without a grant', async () => {
+      permissoes = ['DOCUMENTS_CLASSIFY'];
+      const classeId = await classeFolha('010');
+      const sigiloso = documento({ nivelAcesso: NIVEL_ACESSO.SIGILOSO });
+
+      await http()
+        .post('/classificar-documentos')
+        .set('Authorization', token('VIEWER'))
+        .send({ classeId, documentIds: [sigiloso.id] })
+        .expect(404);
+
+      expect(banco.documents.get(sigiloso.id)?.classeId).toBeNull();
+    });
+
     it('should classify a document without departamento created by the user', async () => {
       permissoes = ['DOCUMENTS_CLASSIFY'];
       const classeId = await classeFolha('010');

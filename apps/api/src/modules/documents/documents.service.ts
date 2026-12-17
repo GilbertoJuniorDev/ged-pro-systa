@@ -155,10 +155,11 @@ export class DocumentsService {
     return document;
   }
 
-  // Carrega o documento para uma escrita do usuário: fora do escopo de escrita (ver
-  // podeAlterarDocumento), 404 — mesmo que o documento seja visível (Público, grant).
+  // Carrega o documento para uma escrita do usuário: exige leitura (Sigiloso sem grant →
+  // 404) E escopo de escrita (ver podeAlterarDocumento; Público ou grant de outro
+  // departamento → 404).
   async findOneParaAlterar(id: string, user: JwtPayload): Promise<Document> {
-    const document = await this.findOne(id);
+    const document = await this.findOne(id, user);
     const scope = await resolveAccessScope(user, this.userDepartmentsService);
     if (!podeAlterarDocumento(document, scope)) {
       throw new NotFoundException('Documento não encontrado');
