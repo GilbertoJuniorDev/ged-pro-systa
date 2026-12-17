@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Document, Dossie } from '@ged/database';
+import { Document, DOCUMENT_FASE, Dossie } from '@ged/database';
 import { accessScopeSqlFragment } from '../documents/access-scope';
 import type {
   IDossieRepository,
@@ -91,6 +91,14 @@ export class DossiesRepository implements IDossieRepository {
       // Documento em Dossiê não tem Classe própria; só a versão aplicada muda.
       await manager.update(Document, { dossieId: id }, { classeId: null, temporalidadeId });
     });
+  }
+
+  temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
+    return this.documentRepo
+      .createQueryBuilder('document')
+      .where('document.dossie_id = :id', { id })
+      .andWhere('document.fase <> :corrente', { corrente: DOCUMENT_FASE.CORRENTE })
+      .getExists();
   }
 
   async countDocumentsByDossie(

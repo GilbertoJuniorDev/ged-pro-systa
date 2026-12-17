@@ -4,6 +4,8 @@ import type { NivelAcesso, DocumentFase } from '@/types';
 import { useDocuments } from '@/hooks/use-documents';
 import { useDepartmentFilter } from '@/hooks/use-department-filter';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
+import { useModoUso } from '@/hooks/use-modo-uso';
+import { FASE_LABEL } from '@/lib/fases';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { Pagination } from '@/components/ui/pagination';
 import { DocumentsTable } from './documents-table';
@@ -13,8 +15,7 @@ const PAGE_LIMIT = 20;
 
 const FASE_OPTIONS: ComboboxOption[] = [
   { value: '', label: 'Todas as fases' },
-  { value: 'CORRENTE', label: 'Corrente' },
-  { value: 'INTERMEDIARIO', label: 'Intermediário' },
+  ...Object.entries(FASE_LABEL).map(([value, label]) => ({ value, label })),
 ];
 
 const NIVEL_ACESSO_OPTIONS: ComboboxOption[] = [
@@ -26,6 +27,9 @@ const NIVEL_ACESSO_OPTIONS: ComboboxOption[] = [
 
 export function DocumentsPanel() {
   const { params, setParams } = useExplorerParams();
+  // No RED não há Fase: o filtro some e um `fase` residual na URL é ignorado.
+  const { isGed } = useModoUso();
+  const fase = isGed && params.fase ? params.fase : undefined;
   const { isAdmin, options: departmentOptions, nomeById } = useDepartmentFilter(
     params.depto,
     (v) => setParams({ depto: v, page: undefined }),
@@ -33,7 +37,7 @@ export function DocumentsPanel() {
 
   const { data, isLoading, isError } = useDocuments({
     departamentoId: params.depto || undefined,
-    fase: (params.fase || undefined) as DocumentFase | undefined,
+    fase: fase as DocumentFase | undefined,
     nivelAcesso: (params.conf || undefined) as NivelAcesso | undefined,
     classeId: params.classe || undefined,
     search: params.q || undefined,
@@ -47,7 +51,7 @@ export function DocumentsPanel() {
 
   const documentos = data?.data ?? [];
   const total = data?.total ?? 0;
-  const filtersActive = Boolean(params.q) || Boolean(params.depto) || Boolean(params.fase) || Boolean(params.conf) || Boolean(params.classe);
+  const filtersActive = Boolean(params.q) || Boolean(params.depto) || Boolean(fase) || Boolean(params.conf) || Boolean(params.classe);
 
   return (
     <>
@@ -61,14 +65,16 @@ export function DocumentsPanel() {
             disabled={!isAdmin}
           />
         </div>
-        <div className="w-48">
-          <Combobox
-            value={params.fase}
-            onValueChange={(v) => setParams({ fase: v, page: undefined })}
-            options={FASE_OPTIONS}
-            placeholder="Todas as fases"
-          />
-        </div>
+        {isGed && (
+          <div className="w-48">
+            <Combobox
+              value={params.fase}
+              onValueChange={(v) => setParams({ fase: v, page: undefined })}
+              options={FASE_OPTIONS}
+              placeholder="Todas as fases"
+            />
+          </div>
+        )}
         <div className="w-56">
           <Combobox
             value={params.conf}

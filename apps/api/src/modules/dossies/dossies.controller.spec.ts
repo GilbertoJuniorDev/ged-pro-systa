@@ -95,6 +95,7 @@ describe('DossiesController', () => {
         { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
         { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
+        { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
       ],
     })
       .overrideGuard(PermissionsGuard)

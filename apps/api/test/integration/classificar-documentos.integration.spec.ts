@@ -157,6 +157,12 @@ class InMemoryDossieRepository implements IDossieRepository {
     return new Map(ids.map((id) => [id, docs.filter((d) => d.dossieId === id).length]));
   }
 
+  async temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
+    return [...this.banco.documents.values()].some(
+      (d) => d.dossieId === id && d['fase'] !== DOCUMENT_FASE.CORRENTE,
+    );
+  }
+
   async reclassificar(id: string, classeId: string, temporalidadeId: string | null): Promise<void> {
     const dossie = this.banco.dossies.get(id);
     if (dossie) this.banco.dossies.set(id, { ...dossie, classeId, temporalidadeId: null });
@@ -580,7 +586,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
             classeId: null,
             vencimentoCorrente: null,
             vencimentoIntermediario: null,
-            elegivelTransferencia: false,
+            aptoTransferencia: false,
           }),
         );
 

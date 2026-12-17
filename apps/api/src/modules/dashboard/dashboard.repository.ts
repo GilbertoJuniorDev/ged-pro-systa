@@ -94,14 +94,16 @@ export class DashboardRepository implements IDashboardRepository {
     const rows = await qb.getRawMany<FaseCountRow>();
     const totals: Record<DocumentFase, number> = {
       [DOCUMENT_FASE.CORRENTE]: 0,
-      [DOCUMENT_FASE.INTERMEDIARIO]: 0,
+      [DOCUMENT_FASE.INTERMEDIARIA]: 0,
+      [DOCUMENT_FASE.PERMANENTE]: 0,
     };
     for (const row of rows) {
       totals[row.fase] = Number(row.total);
     }
     return {
       corrente: totals[DOCUMENT_FASE.CORRENTE],
-      intermediario: totals[DOCUMENT_FASE.INTERMEDIARIO],
+      intermediaria: totals[DOCUMENT_FASE.INTERMEDIARIA],
+      permanente: totals[DOCUMENT_FASE.PERMANENTE],
     };
   }
 
