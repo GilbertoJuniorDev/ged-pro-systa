@@ -14,6 +14,7 @@ const makeDepartment = (overrides: Partial<Department> = {}): Department =>
   ({
     id: 'dept-1',
     nome: 'Financeiro',
+    sigla: 'FIN',
     descricao: null,
     isActive: true,
     createdAt: new Date('2026-01-01'),
@@ -104,7 +105,7 @@ describe('DepartmentsController', () => {
     it('should create a department and log the action', async () => {
       const created = makeDepartment();
       jest.spyOn(departmentsService, 'create').mockResolvedValue(created);
-      const dto: CreateDepartmentDto = { nome: 'Financeiro' };
+      const dto: CreateDepartmentDto = { nome: 'Financeiro', sigla: 'FIN' };
 
       const result = await controller.create(makeHttpRequest(), makeJwtPayload(), dto);
 
@@ -122,7 +123,7 @@ describe('DepartmentsController', () => {
 
     it('should throw ConflictException when nome already exists', async () => {
       jest.spyOn(departmentsService, 'create').mockRejectedValue(new ConflictException());
-      const dto: CreateDepartmentDto = { nome: 'Financeiro' };
+      const dto: CreateDepartmentDto = { nome: 'Financeiro', sigla: 'FIN' };
 
       await expect(
         controller.create(makeHttpRequest(), makeJwtPayload(), dto),

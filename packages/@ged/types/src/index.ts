@@ -68,6 +68,8 @@ export type ModuleDto = ModuloDto;
 export interface DepartmentDto {
   readonly id: string;
   readonly nome: string;
+  /** Sigla única; prefixa o código dos Arquivos novos ("FIN-2026-001"). */
+  readonly sigla: string;
   readonly descricao: string | null;
   readonly isActive: boolean;
   readonly createdAt: string;
@@ -76,6 +78,7 @@ export interface DepartmentDto {
 
 export interface UpsertDepartmentInput {
   readonly nome: string;
+  readonly sigla: string;
   readonly descricao?: string | null;
   readonly isActive?: boolean;
 }

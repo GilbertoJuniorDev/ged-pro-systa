@@ -31,6 +31,10 @@ export class DepartmentsRepository implements IDepartmentRepository {
     return this.repo.findOne({ where: { nome } });
   }
 
+  findBySigla(sigla: string): Promise<Department | null> {
+    return this.repo.findOne({ where: { sigla } });
+  }
+
   async create(data: CreateDepartmentData): Promise<Department> {
     const department = this.repo.create(data);
     return this.repo.save(department);

@@ -8,6 +8,7 @@ const mockDepartment = (overrides: Partial<Department> = {}): Department =>
   ({
     id: 'dept-1',
     nome: 'Financeiro',
+    sigla: 'FIN',
     descricao: null,
     isActive: true,
     createdAt: new Date('2026-01-01'),
@@ -26,6 +27,7 @@ describe('DepartmentsService', () => {
       findAllActive: jest.fn(),
       findById: jest.fn(),
       findByName: jest.fn(),
+      findBySigla: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -88,16 +90,31 @@ describe('DepartmentsService', () => {
       mockRepository.findByName.mockResolvedValue(null);
       mockRepository.create.mockResolvedValue(department);
 
-      const result = await service.create({ nome: 'Financeiro' });
+      mockRepository.findBySigla.mockResolvedValue(null);
+
+      const result = await service.create({ nome: 'Financeiro', sigla: 'FIN' });
 
       expect(result).toEqual(department);
-      expect(mockRepository.create).toHaveBeenCalledWith({ nome: 'Financeiro' });
+      expect(mockRepository.create).toHaveBeenCalledWith({ nome: 'Financeiro', sigla: 'FIN' });
     });
 
     it('should throw ConflictException when nome already exists', async () => {
       mockRepository.findByName.mockResolvedValue(mockDepartment());
+      mockRepository.findBySigla.mockResolvedValue(null);
 
-      await expect(service.create({ nome: 'Financeiro' })).rejects.toThrow(ConflictException);
+      await expect(service.create({ nome: 'Financeiro', sigla: 'FIN' })).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('should reject a sigla already used by another departamento', async () => {
+      mockRepository.findByName.mockResolvedValue(null);
+      mockRepository.findBySigla.mockResolvedValue(mockDepartment({ id: 'dept-2', sigla: 'FIN' }));
+
+      await expect(service.create({ nome: 'Fiscal', sigla: 'FIN' })).rejects.toThrow(
+        new ConflictException('Já existe um departamento com esta sigla'),
+      );
       expect(mockRepository.create).not.toHaveBeenCalled();
     });
   });
@@ -142,6 +159,28 @@ describe('DepartmentsService', () => {
       const result = await service.update('dept-1', { nome: 'Financeiro Corp' });
 
       expect(result).toEqual(updated);
+    });
+
+    it('should reject changing the sigla to one used by another departamento', async () => {
+      mockRepository.findById.mockResolvedValue(mockDepartment({ id: 'dept-1', sigla: 'FIN' }));
+      mockRepository.findBySigla.mockResolvedValue(mockDepartment({ id: 'dept-2', sigla: 'RH' }));
+
+      await expect(service.update('dept-1', { sigla: 'RH' })).rejects.toThrow(
+        new ConflictException('Já existe um departamento com esta sigla'),
+      );
+      expect(mockRepository.update).not.toHaveBeenCalled();
+    });
+
+    it('should allow editing the sigla when no other departamento uses it', async () => {
+      const updated = mockDepartment({ id: 'dept-1', sigla: 'FINC' });
+      mockRepository.findById.mockResolvedValue(mockDepartment({ id: 'dept-1', sigla: 'FIN' }));
+      mockRepository.findBySigla.mockResolvedValue(null);
+      mockRepository.update.mockResolvedValue(updated);
+
+      const result = await service.update('dept-1', { sigla: 'FINC' });
+
+      expect(result).toEqual(updated);
+      expect(mockRepository.update).toHaveBeenCalledWith('dept-1', { sigla: 'FINC' });
     });
 
     it('should allow updating isActive without touching nome uniqueness', async () => {
