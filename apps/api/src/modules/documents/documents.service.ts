@@ -23,7 +23,7 @@ import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
-import { resolveAccessScope } from './access-scope';
+import { podeAlterarDocumento, resolveAccessScope } from './access-scope';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
@@ -151,6 +151,17 @@ export class DocumentsService {
     }
     if (user) {
       await this.assertCanAccess(document, user);
+    }
+    return document;
+  }
+
+  // Carrega o documento para uma escrita do usuário: fora do escopo de escrita (ver
+  // podeAlterarDocumento), 404 — mesmo que o documento seja visível (Público, grant).
+  async findOneParaAlterar(id: string, user: JwtPayload): Promise<Document> {
+    const document = await this.findOne(id);
+    const scope = await resolveAccessScope(user, this.userDepartmentsService);
+    if (!podeAlterarDocumento(document, scope)) {
+      throw new NotFoundException('Documento não encontrado');
     }
     return document;
   }

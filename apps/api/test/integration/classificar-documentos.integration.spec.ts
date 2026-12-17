@@ -738,6 +738,37 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         .expect(404);
     });
 
+    it.each([
+      ['a Público document of another departamento', { departamentoId: OUTRO_DEPT }],
+      ['a Público document without departamento created by someone else', { departamentoId: null, criadoPor: 'outro-usuario' }],
+    ])('should not classify %s, even though it is visible', async (_caso, overrides) => {
+      permissoes = ['DOCUMENTS_CLASSIFY'];
+      const classeId = await classeFolha('010');
+      const visivel = documento({ nivelAcesso: NIVEL_ACESSO.PUBLICO, ...overrides });
+
+      await http()
+        .post('/classificar-documentos')
+        .set('Authorization', token('VIEWER'))
+        .send({ classeId, documentIds: [visivel.id], departamentoId: DEPT })
+        .expect(404);
+
+      expect(banco.documents.get(visivel.id)?.classeId).toBeNull();
+    });
+
+    it('should classify a document without departamento created by the user', async () => {
+      permissoes = ['DOCUMENTS_CLASSIFY'];
+      const classeId = await classeFolha('010');
+      const meu = documento({ departamentoId: null, criadoPor: USUARIO });
+
+      await http()
+        .post('/classificar-documentos')
+        .set('Authorization', token('VIEWER'))
+        .send({ classeId, documentIds: [meu.id], departamentoId: DEPT })
+        .expect(201);
+
+      expect(banco.documents.get(meu.id)?.classeId).toBe(classeId);
+    });
+
     it('should be refused in modo RED', async () => {
       modoAtual = MODO_USO.RED;
 

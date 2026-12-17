@@ -71,7 +71,7 @@ export class ClassificarDocumentosService {
 
     const dossies = await Promise.all(dossieIds.map((id) => this.dossiesService.findOne(id, user)));
     const documentos = await Promise.all(
-      documentIds.map((id) => this.documentsService.findOne(id, user)),
+      documentIds.map((id) => this.documentsService.findOneParaAlterar(id, user)),
     );
     for (const dossie of dossies) {
       if (dossie.classeId !== null) {
