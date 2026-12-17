@@ -1,3 +1,4 @@
+import { anoNoFusoDaInstancia } from '@ged/utils';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
@@ -49,7 +50,7 @@ export class CreateArquivoUseCase {
       }
     }
 
-    const ano = new Date().getFullYear();
+    const ano = anoNoFusoDaInstancia();
 
     for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
       try {

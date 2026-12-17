@@ -25,6 +25,7 @@ import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
+import { hojeComoData } from '../../common/datas/data-civil';
 import { podeAlterarDocumento, resolveAccessScope } from './access-scope';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
@@ -570,7 +571,7 @@ export class DocumentsService {
     const anterior = { fase: document.fase, faseDesde: toIsoDate(document.faseDesde) };
     const atualizado = await this.documentRepository.update(document.id, {
       fase,
-      faseDesde: new Date(),
+      faseDesde: hojeComoData(),
     });
     return { document: atualizado, anterior };
   }

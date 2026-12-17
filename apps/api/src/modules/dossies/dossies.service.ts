@@ -17,6 +17,7 @@ import { UserDepartmentsService } from '../user-departments/user-departments.ser
 import { resolveAccessScope } from '../documents/access-scope';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
+import { hojeComoData } from '../../common/datas/data-civil';
 import {
   DOSSIE_NO_ARQUIVO,
   assertNaoMenosRestritoQueOPai,
@@ -247,7 +248,7 @@ export class DossiesService {
     const temporalidadeId = current.classeId
       ? await this.classesService.temporalidadeVigente(current.classeId)
       : null;
-    return this.dossieRepository.encerrar(id, { dataEncerramento: new Date(), temporalidadeId });
+    return this.dossieRepository.encerrar(id, { dataEncerramento: hojeComoData(), temporalidadeId });
   }
 
   // Reabrir cancela a contagem; só vale enquanto todos os documentos estão na Corrente.

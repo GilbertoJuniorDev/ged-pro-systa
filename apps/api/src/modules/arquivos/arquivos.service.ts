@@ -1,3 +1,4 @@
+import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -51,10 +52,6 @@ export interface UpdateArquivoInput {
 export interface ArquivoListFilter extends Omit<ArquivoQueryFilter, 'allowedDepartamentoIds' | 'enderecamentoIds'> {
   // Local do Endereçamento: lista o que está guardado nele e nos sublocais.
   readonly enderecamentoId?: string;
-}
-
-function hoje(): string {
-  return new Date().toISOString().slice(0, 10);
 }
 
 export interface ArquivoAtualizado {
@@ -187,7 +184,7 @@ export class ArquivosService {
       enderecamentoId: data.enderecamentoId ?? null,
       suporte: data.suporte ?? SUPORTE_ARQUIVO.FISICO,
       responsavelId,
-      dataAbertura: data.dataAbertura ?? hoje(),
+      dataAbertura: data.dataAbertura ?? hojeNoFusoDaInstancia(),
     });
     // Recarrega com o responsável, para a resposta.
     return this.carregar(criado.id);

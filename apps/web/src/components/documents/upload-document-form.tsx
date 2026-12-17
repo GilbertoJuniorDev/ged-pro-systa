@@ -21,7 +21,8 @@ import { DatePicker } from '@/components/ui/date-picker';
 import { ConfidentialitySection } from '@/components/documents/confidentiality-section';
 import { confidentialitySchema } from '@/components/documents/confidentiality-schema';
 import { ProtocoloFields } from '@/components/documents/protocolo-fields';
-import { hojeIso, protocoloSchema } from '@/components/documents/protocolo-schema';
+import { hojeNoFusoDaInstancia } from '@ged/utils';
+import { protocoloSchema } from '@/components/documents/protocolo-schema';
 import { somenteDigitos } from '@/components/documents/interessado-fields';
 
 const ALLOWED_EXTENSIONS = '.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.txt';
@@ -108,7 +109,7 @@ export function UploadDocumentForm() {
         exigeCadastro: false,
         destaque: false,
       },
-      protocolo: { dataDocumento: hojeIso(), interessadoNome: '', interessadoDocumento: '' },
+      protocolo: { dataDocumento: hojeNoFusoDaInstancia(), interessadoNome: '', interessadoDocumento: '' },
     },
   });
 

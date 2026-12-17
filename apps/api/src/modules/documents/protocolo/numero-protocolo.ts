@@ -2,6 +2,8 @@
 // cada ano. A sequência vem do ProtocoloRepository (atômica sob concorrência); aqui só o
 // formato e o ano de referência.
 
+import { anoNoFusoDaInstancia } from '@ged/utils';
+
 const DIGITOS_SEQUENCIA = 6;
 const SEQUENCIA_MAXIMA = 10 ** DIGITOS_SEQUENCIA - 1;
 
@@ -12,7 +14,8 @@ export function formatarNumeroProtocolo(ano: number, sequencia: number): string 
   return `${ano}/${String(sequencia).padStart(DIGITOS_SEQUENCIA, '0')}`;
 }
 
-// Ano em UTC — o mesmo critério do backfill (EXTRACT(YEAR FROM created_at)).
+// Ano no fuso da instância: protocolado em 31/12 à noite ainda é do ano que termina.
+// (O backfill dos documentos antigos usou o ano UTC de created_at; não é refeito.)
 export function anoDoProtocolo(protocoladoEm: Date): number {
-  return protocoladoEm.getUTCFullYear();
+  return anoNoFusoDaInstancia(protocoladoEm);
 }

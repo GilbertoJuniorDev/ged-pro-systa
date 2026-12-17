@@ -30,6 +30,7 @@ import { ModoUsoService } from '../../modo-uso/modo-uso.service';
 import { TiposDocumentaisService } from '../../tipos-documentais/tipos-documentais.service';
 import { temporalidadeDoDossie } from '../temporalidade-do-dossie';
 import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-protocolo';
+import { dataCivil, hojeComoData } from '../../../common/datas/data-civil';
 import { hashSha256 } from '../protocolo/hash-conteudo';
 import { PROTOCOLO_REPOSITORY } from '../protocolo/protocolo.repository';
 import type { IProtocoloRepository } from '../protocolo/protocolo.repository';
@@ -184,10 +185,12 @@ export class UploadDocumentUseCase {
           temporalidadeId: classificacao.temporalidadeId,
           dossieId: data.dossieId ?? null,
           fase: DOCUMENT_FASE.CORRENTE,
-          faseDesde: protocoladoEm,
+          faseDesde: hojeComoData(protocoladoEm),
           numeroProtocolo: formatarNumeroProtocolo(ano, sequencia),
           hashSha256: hash,
-          dataDocumento: data.dataDocumento ? new Date(data.dataDocumento) : protocoladoEm,
+          dataDocumento: data.dataDocumento
+            ? dataCivil(data.dataDocumento)
+            : hojeComoData(protocoladoEm),
           origem: data.origem,
           tipoDocumentalId: data.tipoDocumentalId,
           interessadoNome: data.interessadoNome?.trim() ? data.interessadoNome.trim() : null,
