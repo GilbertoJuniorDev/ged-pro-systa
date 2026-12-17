@@ -10,6 +10,7 @@ import { CompanyCard } from './_components/company-card';
 import { SubscriptionCard } from './_components/subscription-card';
 import { DepartmentsCard } from './_components/departments-card';
 import { PlanoClassificacaoCard } from './_components/plano-classificacao-card';
+import { TiposDocumentaisCard } from './_components/tipos-documentais-card';
 import { SystemAppearanceCard } from './_components/system-appearance-card';
 import { PortalAppearanceCard } from './_components/portal-appearance-card';
 
@@ -39,6 +40,7 @@ export default async function AdminSettingsPage() {
         {isSuperAdmin && <ModulesCard />}
         <DepartmentsCard />
         <PlanoClassificacaoCard />
+        <TiposDocumentaisCard />
         <UserPermissionsCard />
         <PerformanceMonitor />
       </div>

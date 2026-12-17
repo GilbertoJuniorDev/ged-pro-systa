@@ -194,6 +194,7 @@ export function UploadDocumentForm() {
         accessUserIds: data.confidentiality.accessUserIds,
         dataDocumento: data.protocolo.dataDocumento,
         origem: data.protocolo.origem,
+        tipoDocumentalId: data.protocolo.tipoDocumentalId,
         interessadoNome: data.protocolo.interessadoNome.trim() || undefined,
         interessadoDocumento: somenteDigitos(data.protocolo.interessadoDocumento) || undefined,
       },
@@ -302,6 +303,7 @@ export function UploadDocumentForm() {
             onChange={field.onChange}
             errors={{
               dataDocumento: errors.protocolo?.dataDocumento?.message,
+              tipoDocumentalId: errors.protocolo?.tipoDocumentalId?.message,
               origem: errors.protocolo?.origem?.message,
               interessadoNome: errors.protocolo?.interessadoNome?.message,
               interessadoDocumento: errors.protocolo?.interessadoDocumento?.message,

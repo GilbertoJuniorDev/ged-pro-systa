@@ -27,6 +27,7 @@ import type { IDocumentRepository } from '../interfaces/document-repository.inte
 import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidentiality.use-case';
 import { ClassesService } from '../../classes/classes.service';
 import { ModoUsoService } from '../../modo-uso/modo-uso.service';
+import { TiposDocumentaisService } from '../../tipos-documentais/tipos-documentais.service';
 import { temporalidadeDoDossie } from '../temporalidade-do-dossie';
 import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-protocolo';
 import { hashSha256 } from '../protocolo/hash-conteudo';
@@ -60,6 +61,8 @@ export interface UploadDocumentData {
   // 'YYYY-MM-DD'; sem ela vale o dia do Protocolo.
   readonly dataDocumento?: string;
   readonly origem: OrigemDocumento;
+  // Tipo documental ativo da lista cadastrada.
+  readonly tipoDocumentalId: string;
   readonly interessadoNome?: string;
   // CPF/CNPJ só com dígitos (normalizado no DTO).
   readonly interessadoDocumento?: string;
@@ -94,6 +97,7 @@ export class UploadDocumentUseCase {
     @Inject(PROTOCOLO_REPOSITORY)
     private readonly protocoloRepository: IProtocoloRepository,
     private readonly modoUsoService: ModoUsoService,
+    private readonly tiposDocumentaisService: TiposDocumentaisService,
   ) {}
 
   async execute(data: UploadDocumentData, file: Express.Multer.File): Promise<Document> {
@@ -120,6 +124,8 @@ export class UploadDocumentUseCase {
     if (data.dossieId && departamentoId === null) {
       throw new BadRequestException('Informe o departamento ao vincular o documento a um dossiê');
     }
+
+    await this.tiposDocumentaisService.assertSelecionavel(data.tipoDocumentalId);
 
     if (departamentoId !== null) {
       const departamento = await this.departmentRepo.findOne({ where: { id: departamentoId } });
@@ -183,6 +189,7 @@ export class UploadDocumentUseCase {
           hashSha256: hash,
           dataDocumento: data.dataDocumento ? new Date(data.dataDocumento) : protocoladoEm,
           origem: data.origem,
+          tipoDocumentalId: data.tipoDocumentalId,
           interessadoNome: data.interessadoNome?.trim() ? data.interessadoNome.trim() : null,
           interessadoDocumento: data.interessadoDocumento ?? null,
           arquivoNome: file.originalname,

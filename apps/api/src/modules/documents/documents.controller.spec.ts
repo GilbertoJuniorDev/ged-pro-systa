@@ -59,6 +59,8 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
     hashSha256: null,
     dataDocumento: new Date('2026-01-01'),
     origem: null,
+    tipoDocumentalId: null,
+    tipoDocumental: null,
     interessadoNome: null,
     interessadoDocumento: null,
     arquivoNome: 'contrato.pdf',
@@ -204,6 +206,7 @@ describe('DocumentsController', () => {
       departamentoId: 'dept-1',
       classeId: 'classe-1',
       origem: 'NATO_DIGITAL',
+      tipoDocumentalId: 'tipo-1',
     };
     const file = { originalname: 'contrato.pdf' } as Express.Multer.File;
 

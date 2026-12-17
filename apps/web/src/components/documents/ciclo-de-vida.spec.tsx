@@ -23,6 +23,8 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     hashSha256: null,
     dataDocumento: '2026-01-01',
     origem: null,
+    tipoDocumentalId: null,
+    tipoDocumental: null,
     interessadoNome: null,
     interessadoDocumento: null,
     arquivoNome: 'contrato.pdf',

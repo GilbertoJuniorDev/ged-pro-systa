@@ -45,6 +45,7 @@ import { EncerramentoDossieArquivo1782950442000 } from './1782950442000-Encerram
 import { AddLixeiraToDocuments1782950443000 } from './1782950443000-AddLixeiraToDocuments';
 import { AddExclusaoPendenteToDocuments1782950444000 } from './1782950444000-AddExclusaoPendenteToDocuments';
 import { AddProtocoloToDocuments1782950445000 } from './1782950445000-AddProtocoloToDocuments';
+import { CreateTiposDocumentais1782950446000 } from './1782950446000-CreateTiposDocumentais';
 import { AddSiglaToDepartments1782950447000 } from './1782950447000-AddSiglaToDepartments';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
@@ -102,6 +103,7 @@ const dataSource = new DataSource({
     AddLixeiraToDocuments1782950443000,
     AddExclusaoPendenteToDocuments1782950444000,
     AddProtocoloToDocuments1782950445000,
+    CreateTiposDocumentais1782950446000,
     AddSiglaToDepartments1782950447000,
   ],
   migrationsTableName: 'migrations',

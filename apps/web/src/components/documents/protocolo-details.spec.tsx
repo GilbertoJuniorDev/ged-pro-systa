@@ -12,6 +12,7 @@ function renderDetails(overrides: Partial<Parameters<typeof ProtocoloDetails>[0]
           hashSha256: HASH,
           dataDocumento: '2019-05-20',
           origem: 'DIGITALIZADO',
+          tipoDocumental: { id: 'tipo-1', nome: 'Ofício' },
           interessadoNome: 'Maria da Silva',
           interessadoDocumento: '52998224725',
           ...overrides,
@@ -22,9 +23,10 @@ function renderDetails(overrides: Partial<Parameters<typeof ProtocoloDetails>[0]
 }
 
 describe('ProtocoloDetails', () => {
-  it('mostra número de protocolo, data do documento, origem, Interessado e hash', () => {
+  it('mostra número de protocolo, data do documento, Tipo documental, origem, Interessado e hash', () => {
     renderDetails();
 
+    expect(screen.getByText('Ofício')).toBeInTheDocument();
     expect(screen.getByText('2026/000042')).toBeInTheDocument();
     expect(screen.getByText('20/05/2019')).toBeInTheDocument();
     expect(screen.getByText('Digitalizado')).toBeInTheDocument();
@@ -39,10 +41,15 @@ describe('ProtocoloDetails', () => {
     expect(screen.getByText('11.222.333/0001-81')).toBeInTheDocument();
   });
 
-  it('mostra "Não informado" em documento antigo sem origem nem Interessado', () => {
-    renderDetails({ origem: null, interessadoNome: null, interessadoDocumento: null });
+  it('mostra "Não informado" em documento antigo sem Tipo documental, origem nem Interessado', () => {
+    renderDetails({
+      tipoDocumental: null,
+      origem: null,
+      interessadoNome: null,
+      interessadoDocumento: null,
+    });
 
-    expect(screen.getAllByText('Não informado')).toHaveLength(2);
+    expect(screen.getAllByText('Não informado')).toHaveLength(3);
   });
 
   it('avisa quando o hash ainda não foi calculado', () => {

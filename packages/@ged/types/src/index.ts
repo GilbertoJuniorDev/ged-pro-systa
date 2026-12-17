@@ -391,6 +391,33 @@ export interface ClasseResumo {
   readonly nome: string;
 }
 
+// Tipo documental: lista controlada mantida pelo administrador, escolhida ao Protocolar.
+export interface TipoDocumentalDto {
+  readonly id: string;
+  readonly nome: string;
+  readonly descricao: string | null;
+  // Inativo: some da escolha ao Protocolar, mas continua nos documentos que o usam.
+  readonly isActive: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface TipoDocumentalResumo {
+  readonly id: string;
+  readonly nome: string;
+}
+
+export interface CreateTipoDocumentalInput {
+  readonly nome: string;
+  readonly descricao?: string | null;
+}
+
+export interface UpdateTipoDocumentalInput {
+  readonly nome?: string;
+  readonly descricao?: string | null;
+  readonly isActive?: boolean;
+}
+
 export interface UpsertClasseInput {
   readonly codigo: string;
   readonly nome: string;
@@ -621,6 +648,9 @@ export interface DocumentDto {
   readonly dataDocumento: string;
   // Nula em documento antigo ("não informado").
   readonly origem: OrigemDocumento | null;
+  // Nulo em documento antigo ("não informado").
+  readonly tipoDocumentalId: string | null;
+  readonly tipoDocumental: TipoDocumentalResumo | null;
   readonly interessadoNome: string | null;
   readonly interessadoDocumento: string | null;
   // Campos do ciclo de vida: presentes só no modo GED (a API os omite no RED).
@@ -673,6 +703,7 @@ export interface UploadDocumentInput {
   readonly accessUserIds?: string[];
   readonly dataDocumento?: string;
   readonly origem: OrigemDocumento;
+  readonly tipoDocumentalId: string;
   readonly interessadoNome?: string;
   readonly interessadoDocumento?: string;
 }

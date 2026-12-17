@@ -83,6 +83,10 @@ export class CreateDocumentDto {
   @IsIn(Object.values(ORIGEM_DOCUMENTO), { message: 'Informe a origem: nato-digital ou digitalizado' })
   readonly origem!: OrigemDocumento;
 
+  // Obrigatório em todo novo Documento: escolhido da lista cadastrada (Tipos documentais).
+  @IsUUID('all', { message: 'Informe o Tipo documental' })
+  readonly tipoDocumentalId!: string;
+
   // Interessado: nome, com CPF/CNPJ opcional (o documento exige o nome).
   @ValidateIf((dto: CreateDocumentDto) => dto.interessadoNome !== undefined || dto.interessadoDocumento !== undefined)
   @Transform(emptyToUndefined)
