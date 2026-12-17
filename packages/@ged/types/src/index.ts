@@ -648,6 +648,12 @@ export const NIVEL_ACESSO = {
 
 export type NivelAcesso = (typeof NIVEL_ACESSO)[keyof typeof NIVEL_ACESSO];
 
+const NIVEIS_ACESSO: readonly string[] = Object.values(NIVEL_ACESSO);
+
+export function isNivelAcesso(value: string): value is NivelAcesso {
+  return NIVEIS_ACESSO.includes(value);
+}
+
 export const DOCUMENT_FASE = {
   CORRENTE: 'CORRENTE',
   INTERMEDIARIA: 'INTERMEDIARIA',

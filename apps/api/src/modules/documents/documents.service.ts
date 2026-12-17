@@ -554,10 +554,15 @@ export class DocumentsService {
     return null;
   }
 
+  // Campo ausente do pedido não vai ao UPDATE (undefined ≠ null, que limpa o campo).
   private stripUndefined<T extends object>(obj: T): Partial<T> {
-    return Object.fromEntries(
-      Object.entries(obj).filter(([, value]) => value !== undefined),
-    ) as Partial<T>;
+    const definidos: Partial<T> = { ...obj };
+    for (const campo in definidos) {
+      if (definidos[campo] === undefined) {
+        delete definidos[campo];
+      }
+    }
+    return definidos;
   }
 
   // Fase só muda por ato humano (transferir, recolher), auditado pelo controller. Nenhum

@@ -48,7 +48,7 @@ export class LixeiraPurgaService {
       await this.storageService.delete(document.arquivoChave);
     } catch (error) {
       this.logger.warn(
-        `Falha ao remover o Conteúdo ${document.arquivoChave} do storage: ${(error as Error).message}`,
+        `Falha ao remover o Conteúdo ${document.arquivoChave} do storage: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
     void this.auditLogsService.log({
