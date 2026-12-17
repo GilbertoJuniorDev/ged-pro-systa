@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { SomenteGed } from '@/components/layout/somente-ged';
 import { TransferenciasPageClient } from './_components/transferencias-page-client';
 
 export const metadata: Metadata = {
@@ -6,5 +7,9 @@ export const metadata: Metadata = {
 };
 
 export default function TransferenciasPage() {
-  return <TransferenciasPageClient />;
+  return (
+    <SomenteGed>
+      <TransferenciasPageClient />
+    </SomenteGed>
+  );
 }
