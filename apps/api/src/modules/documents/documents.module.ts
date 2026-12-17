@@ -19,6 +19,7 @@ import { StorageModule } from '../storage/storage.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
 import { ClassesModule } from '../classes/classes.module';
+import { TiposDocumentaisModule } from '../tipos-documentais/tipos-documentais.module';
 import { PROTOCOLO_REPOSITORY, ProtocoloRepository } from './protocolo/protocolo.repository';
 import {
   HASH_CONTEUDO_REPOSITORY,
@@ -42,6 +43,7 @@ import { LixeiraPurgaService } from './lixeira/lixeira-purga.service';
     UserDepartmentsModule,
     UserPermissionsModule,
     ClassesModule,
+    TiposDocumentaisModule,
   ],
   controllers: [DocumentsController],
   providers: [

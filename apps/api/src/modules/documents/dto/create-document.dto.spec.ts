@@ -3,6 +3,8 @@ import { validate } from 'class-validator';
 import { NIVEL_ACESSO } from '@ged/database';
 import { CreateDocumentDto } from './create-document.dto';
 
+const TIPO_DOCUMENTAL_ID = '44444444-4444-4444-8444-000000000001';
+
 // POST /documents (documents.controller.ts) is a multipart/form-data endpoint
 // (FileInterceptor), so `destaque`/`exigeCadastro` always arrive as raw strings
 // ("true"/"false") from a form/checkbox, not real booleans. This exercises the
@@ -59,8 +61,11 @@ describe('CreateDocumentDto', () => {
     expect(flagErrors[0]?.constraints).toHaveProperty('isBoolean');
   });
 
-  it('validates a body with only the origem when only the file is sent (upload só repositório)', async () => {
-    const instance = plainToInstance(CreateDocumentDto, { origem: 'NATO_DIGITAL' });
+  it('validates a body with only the origem and Tipo documental when only the file is sent (upload só repositório)', async () => {
+    const instance = plainToInstance(CreateDocumentDto, {
+      origem: 'NATO_DIGITAL',
+      tipoDocumentalId: TIPO_DOCUMENTAL_ID,
+    });
 
     const errors = await validate(instance);
     expect(errors).toEqual([]);
@@ -72,6 +77,7 @@ describe('CreateDocumentDto', () => {
       departamentoId: '',
       classeId: '',
       origem: 'DIGITALIZADO',
+      tipoDocumentalId: TIPO_DOCUMENTAL_ID,
     });
 
     expect(instance.nome).toBeUndefined();

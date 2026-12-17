@@ -37,7 +37,12 @@ import {
   type IProtocoloRepository,
 } from '@/modules/documents/protocolo/protocolo.repository';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
+import {
+  TiposDocumentaisService,
+  TIPO_DOCUMENTAL_REPOSITORY,
+} from '@/modules/tipos-documentais/tipos-documentais.service';
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
+import { InMemoryTipoDocumentalRepository } from '../fakes/tipos-documentais.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -51,6 +56,7 @@ const CNPJ_VALIDO = '11.222.333/0001-81';
 class Banco {
   readonly classes = new InMemoryClasseRepository();
   readonly temporalidades = new InMemoryTemporalidadeRepository();
+  readonly tiposDocumentais = new InMemoryTipoDocumentalRepository();
   readonly documents = new Map<string, Record<string, unknown>>();
   // Uma sequência por ano, como a tabela protocolo_sequencias.
   readonly sequencias = new Map<number, number>();
@@ -68,7 +74,11 @@ class Banco {
       this.temporalidades.rows.find((t) => t.id === row['temporalidadeId']) ?? null;
     const classe =
       typeof row['classeId'] === 'string' ? await this.classes.findById(row['classeId']) : null;
-    return { ...row, classe, temporalidade } as unknown as Document;
+    const tipoDocumental =
+      typeof row['tipoDocumentalId'] === 'string'
+        ? await this.tiposDocumentais.findById(row['tipoDocumentalId'])
+        : null;
+    return { ...row, classe, temporalidade, tipoDocumental } as unknown as Document;
   }
 }
 
@@ -113,6 +123,7 @@ describe('Protocolar (integration)', () => {
   let app: INestApplication;
   let jwtService: JwtService;
   let banco: Banco;
+  let oficioId: string;
 
   function token(): string {
     return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' })}`;
@@ -123,13 +134,18 @@ describe('Protocolar (integration)', () => {
       .post('/documents')
       .set('Authorization', token())
       .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' });
-    const todos: Record<string, string> = { origem: 'NATO_DIGITAL', ...campos };
+    const todos: Record<string, string> = {
+      origem: 'NATO_DIGITAL',
+      tipoDocumentalId: oficioId,
+      ...campos,
+    };
     for (const [nome, valor] of Object.entries(todos)) req.field(nome, valor);
     return req;
   }
 
   beforeEach(async () => {
     banco = new Banco();
+    oficioId = (await banco.tiposDocumentais.create({ nome: 'Ofício' })).id;
     const storage = {
       save: jest.fn(async ({ buffer }: { buffer: Buffer }) => ({
         chave: `chave-${banco.documents.size + 1}`,
@@ -157,6 +173,8 @@ describe('Protocolar (integration)', () => {
       controllers: [DocumentsController],
       providers: [
         ClassesService,
+        TiposDocumentaisService,
+        { provide: TIPO_DOCUMENTAL_REPOSITORY, useValue: banco.tiposDocumentais },
         DocumentsService,
         UploadDocumentUseCase,
         { provide: CLASSE_REPOSITORY, useValue: banco.classes },
@@ -315,7 +333,59 @@ describe('Protocolar (integration)', () => {
       .post('/documents')
       .set('Authorization', token())
       .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' })
+      .field('tipoDocumentalId', oficioId)
       .expect(400);
+  });
+
+  it('should store the Tipo documental chosen from the cadastro', async () => {
+    const { body } = await protocolar().expect(201);
+
+    expect(body.data).toEqual(
+      expect.objectContaining({
+        tipoDocumentalId: oficioId,
+        tipoDocumental: { id: oficioId, nome: 'Ofício' },
+      }),
+    );
+  });
+
+  it('should require the Tipo documental', async () => {
+    const { body } = await request(app.getHttpServer())
+      .post('/documents')
+      .set('Authorization', token())
+      .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' })
+      .field('origem', 'NATO_DIGITAL')
+      .expect(400);
+
+    expect(JSON.stringify(body)).toContain('Tipo documental');
+    expect(banco.documents.size).toBe(0);
+  });
+
+  it('should refuse an inactive Tipo documental', async () => {
+    await banco.tiposDocumentais.update(oficioId, { isActive: false });
+
+    await protocolar().expect(400);
+    expect(banco.documents.size).toBe(0);
+  });
+
+  it('should refuse an unknown Tipo documental', async () => {
+    await protocolar({ tipoDocumentalId: '99999999-9999-4999-8999-999999999999' }).expect(400);
+    expect(banco.documents.size).toBe(0);
+  });
+
+  it('should answer tipo and origem as null for an old Documento without them ("não informado")', async () => {
+    const { body: criado } = await protocolar().expect(201);
+    const id: string = criado.data.id;
+    const antigo = banco.documents.get(id);
+    banco.documents.set(id, { ...antigo, tipoDocumentalId: null, origem: null, excluidoEm: null });
+
+    const { body } = await request(app.getHttpServer())
+      .get(`/documents/${id}`)
+      .set('Authorization', token())
+      .expect(200);
+
+    expect(body.data).toEqual(
+      expect.objectContaining({ tipoDocumentalId: null, tipoDocumental: null, origem: null }),
+    );
   });
 
   it.each([

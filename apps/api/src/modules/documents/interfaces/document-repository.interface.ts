@@ -16,6 +16,7 @@ export const DOCUMENT_RELATIONS = [
   'dossie',
   'dossie.classe',
   'dossie.arquivo',
+  'tipoDocumental',
 ];
 
 export interface CreateDocumentData {

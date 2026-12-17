@@ -29,6 +29,7 @@ export {
   type DestinacaoFinal,
 } from './entities/document-series.entity';
 export { Classe } from './entities/classe.entity';
+export { TipoDocumental } from './entities/tipo-documental.entity';
 export { ClasseDepartment } from './entities/classe-department.entity';
 export {
   Temporalidade,

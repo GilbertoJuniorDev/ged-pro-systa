@@ -391,6 +391,8 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
       hashSha256: null,
       dataDocumento: '2020-01-01',
       origem: null,
+      tipoDocumentalId: null,
+      tipoDocumental: null,
       interessadoNome: null,
       interessadoDocumento: null,
       arquivoNome: 'contrato.pdf',

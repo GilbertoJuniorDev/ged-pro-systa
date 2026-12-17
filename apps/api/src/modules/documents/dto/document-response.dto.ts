@@ -8,6 +8,11 @@ export interface ExclusaoPendenteResponse {
   readonly motivo: string;
 }
 
+export interface TipoDocumentalResumo {
+  readonly id: string;
+  readonly nome: string;
+}
+
 export interface ClasseResumo {
   readonly id: string;
   readonly codigo: string;
@@ -47,6 +52,8 @@ interface DocumentResponseInput {
   hashSha256: string | null;
   dataDocumento: Date | string;
   origem: OrigemDocumento | null;
+  tipoDocumentalId: string | null;
+  tipoDocumental: TipoDocumentalResumo | null;
   interessadoNome: string | null;
   interessadoDocumento: string | null;
   arquivoNome: string;
@@ -84,6 +91,9 @@ export class DocumentResponseDto {
   readonly dataDocumento!: string;
   // Nula em documento antigo ("não informado").
   readonly origem!: OrigemDocumento | null;
+  // Nulo em documento antigo ("não informado").
+  readonly tipoDocumentalId!: string | null;
+  readonly tipoDocumental!: TipoDocumentalResumo | null;
   readonly interessadoNome!: string | null;
   readonly interessadoDocumento!: string | null;
   // Campos do ciclo de vida: só no GED (ausentes no RED).
@@ -126,6 +136,8 @@ export class DocumentResponseDto {
     this.hashSha256 = input.hashSha256;
     this.dataDocumento = toIsoDateRequired(input.dataDocumento);
     this.origem = input.origem;
+    this.tipoDocumentalId = input.tipoDocumentalId;
+    this.tipoDocumental = input.tipoDocumental;
     this.interessadoNome = input.interessadoNome;
     this.interessadoDocumento = input.interessadoDocumento;
     const ciclo = input.cicloDeVida;
