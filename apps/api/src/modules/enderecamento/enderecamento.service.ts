@@ -30,7 +30,8 @@ export interface UpdateEnderecamentoInput {
 }
 
 function codigoPg(error: unknown): string | undefined {
-  return (error as { code?: string }).code;
+  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined;
+  return typeof error.code === 'string' ? error.code : undefined;
 }
 
 @Injectable()
@@ -83,10 +84,7 @@ export class EnderecamentoService {
     }
     const nome = input.nome !== undefined ? limparNomeEnderecamento(input.nome) : atual.nome;
     const nomeNormalizado = normalizarNomeEnderecamento(nome);
-    const homonimo = await this.repository.findIrmao(paiId, atual.nivel, nomeNormalizado);
-    if (homonimo && homonimo.id !== id) {
-      throw new ConflictException('Já existe um local com esse nome neste nível');
-    }
+    await this.assertSemIrmaoHomonimo(paiId, atual.nivel, nomeNormalizado, id);
     return this.comConflitoTraduzido(() =>
       this.repository.update(id, { nome, nomeNormalizado, paiId }),
     );
@@ -121,12 +119,15 @@ export class EnderecamentoService {
     }
   }
 
+  // `excetoId`: o próprio local, ao renomear ou mover, não conta como homônimo.
   private async assertSemIrmaoHomonimo(
     paiId: string | null,
     nivel: NivelEnderecamento,
     nomeNormalizado: string,
+    excetoId?: string,
   ): Promise<void> {
-    if (await this.repository.findIrmao(paiId, nivel, nomeNormalizado)) {
+    const homonimo = await this.repository.findIrmao(paiId, nivel, nomeNormalizado);
+    if (homonimo && homonimo.id !== excetoId) {
       throw new ConflictException('Já existe um local com esse nome neste nível');
     }
   }

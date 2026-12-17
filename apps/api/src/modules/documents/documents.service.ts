@@ -79,6 +79,12 @@ const SEM_PEDIDO_DE_EXCLUSAO = {
   motivoExclusaoSolicitada: null,
 } as const satisfies UpdateDocumentData;
 
+// Liberações individuais de acesso do Documento (departamentos e usuários).
+export interface LiberacoesDeAcesso {
+  readonly acessoDepartamentoIds: string[];
+  readonly acessoUsuarioIds: string[];
+}
+
 export interface AdocaoDeTemporalidade {
   readonly document: Document;
   readonly anterior: {
@@ -214,12 +220,26 @@ export class DocumentsService {
   // 404) E escopo de escrita (ver podeAlterarDocumento; Público ou grant de outro
   // departamento → 404).
   async findOneParaAlterar(id: string, user: JwtPayload): Promise<Document> {
-    const document = await this.findOne(id, user);
-    const scope = await resolveAccessScope(user, this.userDepartmentsService);
-    if (!podeAlterarDocumento(document, scope)) {
+    const document = await this.documentRepository.findById(id);
+    if (!document || document.excluidoEm !== null) {
       throw new NotFoundException('Documento não encontrado');
     }
+    await this.assertPodeAlterar(document, user, 'Documento não encontrado');
     return document;
+  }
+
+  // Portão de escrita: leitura E escrita no mesmo escopo (resolvido uma vez); fora de
+  // qualquer um, 404 com a mensagem do caso.
+  private async assertPodeAlterar(
+    document: Document,
+    user: JwtPayload,
+    mensagem: string,
+  ): Promise<void> {
+    const scope = await resolveAccessScope(user, this.userDepartmentsService);
+    if (scope === null) return;
+    if (!podeAlterarDocumento(document, scope) || !(await this.canAccessWithScope(document, scope))) {
+      throw new NotFoundException(mensagem);
+    }
   }
 
   async findAllNaLixeira(
@@ -346,12 +366,8 @@ export class DocumentsService {
     if (!anterior || (anterior.excluidoEm === null && pedido === null)) {
       throw new NotFoundException('Documento não encontrado na Lixeira');
     }
-    // Mesmo portão de findOneParaAlterar: leitura e escrita, 404 fora de qualquer um.
-    await this.assertCanAccess(anterior, user);
-    const scope = await resolveAccessScope(user, this.userDepartmentsService);
-    if (!podeAlterarDocumento(anterior, scope)) {
-      throw new NotFoundException('Documento não encontrado na Lixeira');
-    }
+    // Mesmo portão de findOneParaAlterar (o Documento pode estar na Lixeira).
+    await this.assertPodeAlterar(anterior, user, 'Documento não encontrado na Lixeira');
     if (pedido !== null) {
       // Segregação de funções: só o solicitante desiste do próprio pedido; os demais
       // decidem pela recusa (permissão de aprovar exclusão + motivo).
@@ -654,9 +670,7 @@ export class DocumentsService {
     return { document, stream };
   }
 
-  async getAccessGrants(
-    documentId: string,
-  ): Promise<{ acessoDepartamentoIds: string[]; acessoUsuarioIds: string[] }> {
+  async getAccessGrants(documentId: string): Promise<LiberacoesDeAcesso> {
     const [departmentGrants, userGrants] = await Promise.all([
       this.documentAccessDepartmentRepo.find({ where: { documentId } }),
       this.documentAccessUserRepo.find({ where: { documentId } }),
@@ -669,7 +683,7 @@ export class DocumentsService {
 
   toResponseDto(
     document: Document,
-    grants: { acessoDepartamentoIds: string[]; acessoUsuarioIds: string[] } = {
+    grants: LiberacoesDeAcesso = {
       acessoDepartamentoIds: [],
       acessoUsuarioIds: [],
     },
