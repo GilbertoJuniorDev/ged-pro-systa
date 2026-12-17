@@ -5,8 +5,8 @@ const META: Record<ArquivoStatus, { label: string; cls: string }> = {
     label: 'Aberto',
     cls: 'ring-1 ring-inset ring-success/40 text-success',
   },
-  FECHADO: {
-    label: 'Fechado',
+  ENCERRADO: {
+    label: 'Encerrado',
     cls: 'bg-foreground/5 text-muted-foreground',
   },
 };

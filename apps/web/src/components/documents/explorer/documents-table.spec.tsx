@@ -99,4 +99,18 @@ describe('DocumentsTable', () => {
     expect(screen.queryByRole('columnheader', { name: 'Fase' })).not.toBeInTheDocument();
     expect(screen.getByText('Contrato')).toBeInTheDocument();
   });
+
+  it('mostra a coluna Situação com Arquivado no modo RED', () => {
+    mockIsRed = true;
+    renderTable(documento({ situacao: 'ARQUIVADO' }));
+
+    expect(screen.getByRole('columnheader', { name: 'Situação' })).toBeInTheDocument();
+    expect(screen.getByText('Arquivado')).toBeInTheDocument();
+  });
+
+  it('não mostra a coluna Situação no modo GED', () => {
+    renderTable(documento({ fase: 'CORRENTE', faseDesde: '2026-01-01' }));
+
+    expect(screen.queryByRole('columnheader', { name: 'Situação' })).not.toBeInTheDocument();
+  });
 });

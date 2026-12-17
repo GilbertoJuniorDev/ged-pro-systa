@@ -23,6 +23,7 @@ import { EditDocumentClassificationDialog } from '@/components/documents/edit-do
 import { formatBytes } from '@/lib/utils';
 import { rotuloClasseDoDocumento } from '@/lib/classes';
 import { FASE_LABEL } from '@/lib/fases';
+import { SituacaoBadge } from '../situacao-badge';
 
 const NIVEL_ACESSO_BADGE: Record<NivelAcesso, string> = {
   PUBLICO: 'bg-foreground/5 text-muted-foreground',
@@ -57,14 +58,14 @@ export function DocumentsTable({
   const downloadDocument = useDownloadDocument();
   const { hasPermission } = usePermissions();
   const canEdit = hasPermission('DOCUMENTS_EDIT');
-  // No RED, Fase não existe para o usuário: a coluna some (não fica vazia).
+  // No RED, Fase não existe para o usuário: no lugar dela, a coluna Situação.
   const { isGed } = useModoUso();
   // No GED a exclusão direta não existe (pedido de exclusão aprovado, #44).
   const canExcluir = !isGed && hasPermission('DOCUMENTS_DELETE');
   const [deleteTarget, setDeleteTarget] = useState<DocumentDto | null>(null);
   const [editTarget, setEditTarget] = useState<DocumentDto | null>(null);
 
-  const columns = 6 + (showDossieColumn ? 1 : 0) + (isGed ? 1 : 0);
+  const columns = 7 + (showDossieColumn ? 1 : 0);
 
   return (
     <>
@@ -75,7 +76,7 @@ export function DocumentsTable({
           <DataTableTh>Classe</DataTableTh>
           {showDossieColumn && <DataTableTh>Dossiê</DataTableTh>}
           <DataTableTh>Nível de acesso</DataTableTh>
-          {isGed && <DataTableTh>Fase</DataTableTh>}
+          <DataTableTh>{isGed ? 'Fase' : 'Situação'}</DataTableTh>
           <DataTableTh align="right">Tamanho</DataTableTh>
           <DataTableTh align="right">Ações</DataTableTh>
         </DataTableHead>
@@ -138,6 +139,11 @@ export function DocumentsTable({
                     {NIVEL_ACESSO_LABEL[doc.nivelAcesso]}
                   </span>
                 </DataTableTd>
+                {!isGed && (
+                  <DataTableTd>
+                    {doc.situacao && <SituacaoBadge situacao={doc.situacao} />}
+                  </DataTableTd>
+                )}
                 {isGed && (
                   <DataTableTd>
                     {doc.fase && (

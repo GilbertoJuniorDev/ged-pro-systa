@@ -189,7 +189,7 @@ describe('useEncerrarArquivo / useReabrirArquivo', () => {
   });
 
   it('should patch the encerrar endpoint', async () => {
-    mockedApiClient.patch.mockResolvedValue(makeArquivo({ status: 'FECHADO' }));
+    mockedApiClient.patch.mockResolvedValue(makeArquivo({ status: 'ENCERRADO' }));
     const { result } = renderHook(() => useEncerrarArquivo(), { wrapper: createWrapper() });
 
     await act(async () => {
@@ -201,17 +201,19 @@ describe('useEncerrarArquivo / useReabrirArquivo', () => {
     });
   });
 
-  it('should patch the reabrir endpoint', async () => {
+  it('should patch the reabrir endpoint with the motivo', async () => {
     mockedApiClient.patch.mockResolvedValue(makeArquivo({ status: 'ABERTO' }));
     const { result } = renderHook(() => useReabrirArquivo(), { wrapper: createWrapper() });
 
     await act(async () => {
-      await result.current.mutateAsync('arquivo-1');
+      await result.current.mutateAsync({ id: 'arquivo-1', motivo: 'Juntada de documento' });
     });
 
-    expect(mockedApiClient.patch).toHaveBeenCalledWith('/arquivos/arquivo-1/reabrir', undefined, {
-      token: 'test-token',
-    });
+    expect(mockedApiClient.patch).toHaveBeenCalledWith(
+      '/arquivos/arquivo-1/reabrir',
+      { motivo: 'Juntada de documento' },
+      { token: 'test-token' },
+    );
   });
 });
 

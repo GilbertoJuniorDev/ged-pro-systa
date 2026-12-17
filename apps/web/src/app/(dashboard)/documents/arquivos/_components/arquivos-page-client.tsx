@@ -17,6 +17,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { SearchInput } from '@/components/ui/search-input';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ReabrirDialog } from '@/components/documents/reabrir-dialog';
 import { ArquivosDataTable } from '@/components/documents/arquivos/arquivos-data-table';
 import { CreateArquivoDialog } from '@/components/documents/create-arquivo-dialog';
 import { EditArquivoDialog } from '@/components/documents/edit-arquivo-dialog';
@@ -26,7 +27,7 @@ const PAGE_LIMIT = 20;
 const STATUS_OPTIONS: ComboboxOption[] = [
   { value: '', label: 'Todos os status' },
   { value: 'ABERTO', label: 'Aberto' },
-  { value: 'FECHADO', label: 'Fechado' },
+  { value: 'ENCERRADO', label: 'Encerrado' },
 ];
 
 function buildAnoOptions(): ComboboxOption[] {
@@ -210,13 +211,13 @@ export function ArquivosPageClient() {
       )}
 
       {reabrirTarget && (
-        <ConfirmDialog
+        <ReabrirDialog
           title="Reabrir arquivo?"
           description={`O arquivo "${reabrirTarget.codigo} — ${reabrirTarget.nome}" voltará a aceitar edições e novos dossiês.`}
-          confirmLabel="Reabrir"
-          pendingLabel="Reabrindo…"
           isPending={reabrirArquivo.isPending}
-          onConfirm={() => reabrirArquivo.mutate(reabrirTarget.id, { onSettled: () => setReabrirTarget(null) })}
+          onConfirm={(motivo) =>
+            reabrirArquivo.mutate({ id: reabrirTarget.id, motivo }, { onSettled: () => setReabrirTarget(null) })
+          }
           onCancel={() => setReabrirTarget(null)}
         />
       )}

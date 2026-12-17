@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { DocumentDto } from '@/types';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { FASE_LABEL } from '@/lib/fases';
+import { SituacaoBadge } from './situacao-badge';
 import { DESTINACAO_LABEL } from '@/components/admin/plano-classificacao/plano-classificacao-labels';
 
 // Fase, prazos e Destinação do Documento: só no GED. No RED não aparecem (em vez de
@@ -28,9 +29,11 @@ function Badge({ className, children }: { className: string; children: ReactNode
   );
 }
 
+// No RED, no lugar da Fase, a Situação (Ativo/Arquivado).
 export function CicloDeVidaBadges({ document }: Props) {
   const { isGed } = useModoUso();
-  if (!isGed || !document.fase) return null;
+  if (!isGed) return document.situacao ? <SituacaoBadge situacao={document.situacao} /> : null;
+  if (!document.fase) return null;
 
   return (
     <>
