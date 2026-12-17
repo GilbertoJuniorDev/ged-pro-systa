@@ -18,6 +18,7 @@ import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SearchInput } from '@/components/ui/search-input';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ReabrirDialog } from '@/components/documents/reabrir-dialog';
 import { ArquivoStatusBadge } from '@/components/documents/arquivo-status-badge';
 import { EditArquivoDialog } from '@/components/documents/edit-arquivo-dialog';
 import { CreateDossieDialog } from '@/components/documents/create-dossie-dialog';
@@ -268,13 +269,13 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
       )}
 
       {showReabrir && (
-        <ConfirmDialog
+        <ReabrirDialog
           title="Reabrir arquivo?"
           description={`O arquivo "${arquivo.codigo} — ${arquivo.nome}" voltará a aceitar edições e novos dossiês.`}
-          confirmLabel="Reabrir"
-          pendingLabel="Reabrindo…"
           isPending={reabrirArquivo.isPending}
-          onConfirm={() => reabrirArquivo.mutate(arquivo.id, { onSettled: () => setShowReabrir(false) })}
+          onConfirm={(motivo) =>
+            reabrirArquivo.mutate({ id: arquivo.id, motivo }, { onSettled: () => setShowReabrir(false) })
+          }
           onCancel={() => setShowReabrir(false)}
         />
       )}

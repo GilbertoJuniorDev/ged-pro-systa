@@ -54,7 +54,7 @@ export function ArquivosDataTable({
   onDelete,
 }: ArquivosDataTableProps) {
   const abertos = arquivos.filter((a) => a.status === 'ABERTO').length;
-  const fechados = arquivos.filter((a) => a.status === 'FECHADO').length;
+  const encerrados = arquivos.filter((a) => a.status === 'ENCERRADO').length;
   const columns = canManage ? 7 : 6;
 
   return (
@@ -63,7 +63,7 @@ export function ArquivosDataTable({
         <div className="mb-6 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-3">
           <StatTile label="Total" value={total} accent="text-foreground" />
           <StatTile label="Abertos (página)" value={abertos} accent="text-success" />
-          <StatTile label="Fechados (página)" value={fechados} accent="text-muted-foreground" />
+          <StatTile label="Encerrados (página)" value={encerrados} accent="text-muted-foreground" />
         </div>
       )}
 

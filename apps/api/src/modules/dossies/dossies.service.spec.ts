@@ -30,7 +30,9 @@ const makeDossie = (overrides: Partial<Dossie> = {}): Dossie =>
     id: 'dossie-1',
     nome: 'Contratos 2026',
     descricao: null,
-    isActive: true,
+    status: 'ABERTO',
+    dataAbertura: new Date('2026-01-01'),
+    dataEncerramento: null,
     departamentoId: 'dept-1',
     arquivoId: null,
     classeId: null,
@@ -72,6 +74,8 @@ describe('DossiesService', () => {
       countDocumentsByDossie: jest.fn().mockResolvedValue(new Map()),
       reclassificar: jest.fn(),
       temDocumentoForaDaFaseCorrente: jest.fn().mockResolvedValue(false),
+      encerrar: jest.fn(),
+      reabrir: jest.fn(),
     };
     mockClassesService = { resolverClassificacao: jest.fn() };
 
@@ -339,12 +343,12 @@ describe('DossiesService', () => {
       expect(mockRepository.create).not.toHaveBeenCalled();
     });
 
-    it('should throw BadRequestException when arquivo is FECHADO', async () => {
+    it('should throw BadRequestException when arquivo is ENCERRADO', async () => {
       mockDepartmentRepository.findOne.mockResolvedValue(makeDepartment());
       mockArquivoRepository.findOne.mockResolvedValue({
         id: 'arquivo-1',
         departamentoId: 'dept-1',
-        status: 'FECHADO',
+        status: 'ENCERRADO',
       });
 
       await expect(

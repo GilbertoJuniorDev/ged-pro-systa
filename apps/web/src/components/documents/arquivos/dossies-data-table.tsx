@@ -15,6 +15,8 @@ import { Pagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useClasses } from '@/hooks/use-classes';
 import { rotuloClassePorId } from '@/lib/classes';
+import { DossieStatusBadge } from '../dossie-status-badge';
+import { DossieEncerramentoAcao } from '../dossie-encerramento-acao';
 
 const ACTION_BTN =
   'cursor-pointer rounded-lg border px-3 py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50';
@@ -92,15 +94,7 @@ export function DossiesDataTable({
                 <DataTableTd className="text-muted-foreground">{d.descricao ?? '—'}</DataTableTd>
                 <DataTableTd className="text-muted-foreground">{rotuloClassePorId(classes, d.classeId)}</DataTableTd>
                 <DataTableTd>
-                  <span
-                    className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
-                      d.isActive
-                        ? 'ring-1 ring-inset ring-success/40 text-success'
-                        : 'bg-foreground/5 text-muted-foreground'
-                    }`}
-                  >
-                    {d.isActive ? 'Ativo' : 'Inativo'}
-                  </span>
+                  <DossieStatusBadge status={d.status} />
                 </DataTableTd>
                 <DataTableTd align="right" className="tabular-nums text-muted-foreground">
                   {d.documentsCount}
@@ -114,6 +108,10 @@ export function DossiesDataTable({
                       >
                         Editar
                       </button>
+                      <DossieEncerramentoAcao
+                        dossie={d}
+                        className={`${ACTION_BTN} border-border text-muted-foreground hover:border-muted-foreground hover:text-foreground`}
+                      />
                       <button
                         onClick={() => onDelete(d)}
                         className={`${ACTION_BTN} border-danger/40 text-danger hover:border-danger`}

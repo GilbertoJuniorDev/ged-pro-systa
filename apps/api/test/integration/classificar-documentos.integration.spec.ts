@@ -125,7 +125,9 @@ class InMemoryDossieRepository implements IDossieRepository {
       id: this.banco.novoId('44444444-4444-4444-8444'),
       nome: data.nome,
       descricao: data.descricao ?? null,
-      isActive: data.isActive ?? true,
+      status: 'ABERTO',
+      dataAbertura: new Date(),
+      dataEncerramento: null,
       departamentoId: data.departamentoId,
       arquivoId: data.arquivoId ?? null,
       classeId: data.classeId ?? null,
@@ -161,6 +163,14 @@ class InMemoryDossieRepository implements IDossieRepository {
     return [...this.banco.documents.values()].some(
       (d) => d.dossieId === id && d['fase'] !== DOCUMENT_FASE.CORRENTE,
     );
+  }
+
+  async encerrar(): Promise<Dossie> {
+    throw new Error('not used');
+  }
+
+  async reabrir(): Promise<Dossie> {
+    throw new Error('not used');
   }
 
   async reclassificar(id: string, classeId: string, temporalidadeId: string | null): Promise<void> {
@@ -289,7 +299,9 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
       id: banco.novoId('44444444-4444-4444-8444'),
       nome: 'Processo',
       descricao: null,
-      isActive: true,
+      status: 'ABERTO',
+      dataAbertura: new Date('2020-01-01T00:00:00Z'),
+      dataEncerramento: null,
       departamentoId: DEPT,
       arquivoId: null,
       classeId: null,

@@ -193,7 +193,8 @@ export class DashboardRepository implements IDashboardRepository {
   // (e, como todas as contagens, fora da Lixeira).
   // Premissas iguais às do DocumentsService.toResponseDto: sempre a versão de Temporalidade
   // fixada no Documento; a contagem por DATA_DOCUMENTO parte de data_documento, e por
-  // ENCERRAMENTO_DOSSIE ainda não começa (o Dossiê não tem encerramento até o #42).
+  // ENCERRAMENTO_DOSSIE do encerramento do Dossiê ou, com ele aberto, do seu Arquivo
+  // (sem encerramento, ou documento avulso, ainda não começa).
   // O teste HTTP (test/integration/dashboard-kpis.integration.spec.ts) valida o contrato
   // contra o próprio módulo de ciclo de vida.
 
@@ -205,15 +206,19 @@ export class DashboardRepository implements IDashboardRepository {
   }
 
   // `aptoTransferencia`: na FASE_APTA_TRANSFERENCIA e com início da contagem + prazo
-  // corrente (na unidade da versão) <= agora.
+  // corrente (na unidade da versão) <= agora. Início nulo (NULL + intervalo) nunca conta.
   async countAptosTransferencia(scope: AccessScope | null): Promise<number> {
+    const inicioCorrente = `(CASE WHEN temporalidade.evento_inicio = :dataDocumento
+        THEN document.data_documento
+        ELSE COALESCE(dossie.data_encerramento, dossieArquivo.data_encerramento::date)
+      END)`;
     const qb = this.documentsForaDaLixeira()
       .innerJoin('document.temporalidade', 'temporalidade')
+      .leftJoin('document.dossie', 'dossie')
+      .leftJoin('dossie.arquivo', 'dossieArquivo')
       .andWhere('document.fase = :fase', { fase: FASE_APTA_TRANSFERENCIA })
-      .andWhere('temporalidade.evento_inicio = :eventoInicio', {
-        eventoInicio: EVENTO_INICIO.DATA_DOCUMENTO,
-      })
-      .andWhere(`document.data_documento + ${PRAZO_SQL('prazo_corrente')} <= NOW()`, {
+      .andWhere(`${inicioCorrente} + ${PRAZO_SQL('prazo_corrente')} <= NOW()`, {
+        dataDocumento: EVENTO_INICIO.DATA_DOCUMENTO,
         anos: UNIDADE_PRAZO.ANOS,
       });
     this.applyAccessScope(qb, 'document', scope);

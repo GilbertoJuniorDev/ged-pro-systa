@@ -8,7 +8,6 @@ import { NIVEL_ACESSO, type DossieDto } from '@/types';
 import { useUpdateDossie } from '@/hooks/use-dossies';
 import { useArquivos } from '@/hooks/use-arquivos';
 import { useDepartments } from '@/hooks/use-departments';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Combobox } from '@/components/ui/combobox';
 import { NivelAcessoField } from './nivel-acesso-field';
 import {
@@ -22,7 +21,6 @@ import { ClasseField } from './classe-field';
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
   descricao: z.string().max(500).optional().or(z.literal('')),
-  isActive: z.boolean().optional(),
   arquivoId: z.string().uuid().optional().or(z.literal('')),
   classeId: z.string().uuid().optional().or(z.literal('')),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
@@ -54,7 +52,6 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
     reset({
       nome: dossie.nome,
       descricao: dossie.descricao ?? '',
-      isActive: dossie.isActive,
       arquivoId: dossie.arquivoId ?? '',
       classeId: dossie.classeId ?? '',
       nivelAcesso: dossie.nivelAcesso,
@@ -80,7 +77,6 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
         payload: {
           nome: data.nome,
           descricao: data.descricao ?? null,
-          isActive: data.isActive,
           arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
           // Só reenvia a Classe quando muda: reclassificar refixa a Temporalidade.
           classeId: data.classeId && data.classeId !== dossie.classeId ? data.classeId : undefined,
@@ -184,15 +180,6 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
               />
             )}
           />
-          <div className="flex items-center gap-3">
-            <Checkbox
-              id="edit-isActive"
-              {...register('isActive')}
-            />
-            <label className="text-sm text-muted-foreground cursor-pointer" htmlFor="edit-isActive">
-              Dossiê ativo
-            </label>
-          </div>
           <div className="flex gap-3 justify-end pt-2">
             <button
               type="button"

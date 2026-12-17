@@ -22,6 +22,8 @@ import { Pagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EditDossieDialog } from '../edit-dossie-dialog';
+import { DossieStatusBadge } from '../dossie-status-badge';
+import { DossieEncerramentoAcao } from '../dossie-encerramento-acao';
 import { ClasseFilter } from '../classe-filter';
 import { useClasses } from '@/hooks/use-classes';
 import { rotuloClassePorId } from '@/lib/classes';
@@ -60,8 +62,8 @@ export function DossiesPanel() {
 
   const dossies = data?.data ?? [];
   const total = data?.total ?? 0;
-  const ativos = dossies.filter((d) => d.isActive).length;
-  const inativos = dossies.filter((d) => !d.isActive).length;
+  const abertos = dossies.filter((d) => d.status === 'ABERTO').length;
+  const encerrados = dossies.filter((d) => d.status === 'ENCERRADO').length;
   const filtersActive = Boolean(params.q) || Boolean(params.depto) || Boolean(params.classe);
 
   return (
@@ -84,8 +86,8 @@ export function DossiesPanel() {
       {!isLoading && total > 0 && (
         <div className="mb-6 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-3">
           <StatTile label="Total" value={total} accent="text-foreground" />
-          <StatTile label="Ativos (página)" value={ativos} accent="text-success" />
-          <StatTile label="Inativos (página)" value={inativos} accent="text-muted-foreground" />
+          <StatTile label="Abertos (página)" value={abertos} accent="text-success" />
+          <StatTile label="Encerrados (página)" value={encerrados} accent="text-muted-foreground" />
         </div>
       )}
 
@@ -130,15 +132,7 @@ export function DossiesPanel() {
                   {d.arquivoId ? (arquivoLabelById.get(d.arquivoId) ?? '—') : <span className="italic text-muted-foreground">Avulso</span>}
                 </DataTableTd>
                 <DataTableTd>
-                  <span
-                    className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
-                      d.isActive
-                        ? 'ring-1 ring-inset ring-success/40 text-success'
-                        : 'bg-foreground/5 text-muted-foreground'
-                    }`}
-                  >
-                    {d.isActive ? 'Ativo' : 'Inativo'}
-                  </span>
+                  <DossieStatusBadge status={d.status} />
                 </DataTableTd>
                 <DataTableTd align="right" className="tabular-nums text-muted-foreground">
                   {d.documentsCount}
@@ -151,6 +145,10 @@ export function DossiesPanel() {
                     >
                       Editar
                     </button>
+                    <DossieEncerramentoAcao
+                      dossie={d}
+                      className={`${ACTION_BTN} border-border text-muted-foreground hover:border-muted-foreground hover:text-foreground`}
+                    />
                     <button
                       onClick={() => setDeleteTarget(d)}
                       className={`${ACTION_BTN} border-danger/40 text-danger hover:border-danger`}

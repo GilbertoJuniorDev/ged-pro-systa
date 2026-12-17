@@ -91,4 +91,18 @@ describe('Ciclo de vida do Documento', () => {
     expect(screen.queryByText('Destinação')).not.toBeInTheDocument();
     expect(screen.queryByText('Na fase atual desde')).not.toBeInTheDocument();
   });
+
+  it('mostra a Situação Ativo no modo RED', () => {
+    mockIsRed = true;
+    renderCiclo(documento({ situacao: 'ATIVO' }));
+
+    expect(screen.getByText('Ativo')).toBeInTheDocument();
+  });
+
+  it('mostra a Situação Arquivado no modo RED', () => {
+    mockIsRed = true;
+    renderCiclo(documento({ situacao: 'ARQUIVADO' }));
+
+    expect(screen.getByText('Arquivado')).toBeInTheDocument();
+  });
 });

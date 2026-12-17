@@ -50,6 +50,8 @@ interface DocumentoFake {
   readonly fase: DocumentFase;
   readonly faseDesde: string;
   readonly dataDocumento: string;
+  // Encerramento do Dossiê (ou do seu Arquivo); null = aberto ou avulso.
+  readonly dataEncerramento: string | null;
   readonly validade: string | null;
   readonly nivelAcesso: NivelAcesso;
   readonly tamanho: number;
@@ -64,11 +66,14 @@ const TEMPORALIDADE_2_ANOS = {
   destinacao: DESTINACAO_FINAL.ELIMINACAO,
 };
 
+const POR_ENCERRAMENTO = { ...TEMPORALIDADE_2_ANOS, eventoInicio: EVENTO_INICIO.ENCERRAMENTO_DOSSIE };
+
 function documento(overrides: Partial<DocumentoFake> = {}): DocumentoFake {
   return {
     fase: DOCUMENT_FASE.CORRENTE,
     faseDesde: '2026-01-01',
     dataDocumento: '2026-01-01',
+    dataEncerramento: null,
     validade: null,
     nivelAcesso: NIVEL_ACESSO.PUBLICO,
     tamanho: 100,
@@ -92,7 +97,7 @@ class InMemoryDashboardRepository implements IDashboardRepository {
   }
 
   private ciclo(doc: DocumentoFake) {
-    return calcularCicloDeVida({ ...doc, dataEncerramento: null }, this.agora);
+    return calcularCicloDeVida(doc, this.agora);
   }
 
   countTotal(_scope: AccessScope | null): Promise<number> {
@@ -293,6 +298,10 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
         documento(),
         // Corrente em curso.
         documento({ dataDocumento: '2029-01-01' }),
+        // Por ENCERRAMENTO_DOSSIE: Dossiê encerrado em 2027-01-01 + 2 anos < agora: apto.
+        documento({ temporalidade: POR_ENCERRAMENTO, dataEncerramento: '2027-01-01' }),
+        // Por ENCERRAMENTO_DOSSIE com o Dossiê aberto: a contagem não começou.
+        documento({ temporalidade: POR_ENCERRAMENTO }),
         // Intermediária desde 2026-06-01 + 3 anos < agora: aguardando destinação.
         documento({ fase: DOCUMENT_FASE.INTERMEDIARIA, faseDesde: '2026-06-01' }),
         // Intermediária em curso.
@@ -306,10 +315,10 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
       expect(body.data).toMatchObject({
         modoUso: 'GED',
         totalArquivos: 2,
-        totalDocumentos: 7,
-        armazenamentoTotalBytes: 700,
+        totalDocumentos: 9,
+        armazenamentoTotalBytes: 900,
         documentosPendentesClassificacao: 2,
-        documentosAptosTransferencia: 1,
+        documentosAptosTransferencia: 2,
         documentosAguardandoDestinacao: 1,
       });
       expect(body.data).not.toHaveProperty('documentosVencidos');

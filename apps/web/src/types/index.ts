@@ -52,6 +52,9 @@ export type {
   UnidadePrazo,
   EventoInicio,
   DossieDto,
+  DossieStatus,
+  ReabrirInput,
+  SituacaoDocumento,
   UpsertDossieInput,
   DossieQuery,
   ArquivoDto,
@@ -103,6 +106,8 @@ export {
   DOCUMENT_FASE,
   ORIGEM_DOCUMENTO,
   ARQUIVO_STATUS,
+  DOSSIE_STATUS,
+  SITUACAO_DOCUMENTO,
 } from '@ged/types';
 
 export interface SystemVersionDto {

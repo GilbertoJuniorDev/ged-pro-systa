@@ -1,4 +1,5 @@
 import type { DestinacaoFinal, NivelAcesso, DocumentFase, OrigemDocumento } from '@ged/database';
+import type { SituacaoDocumento } from '../ciclo-de-vida';
 
 // Pedido de exclusão aguardando aprovação (GED) — o selo "Exclusão pendente".
 export interface ExclusaoPendenteResponse {
@@ -56,6 +57,8 @@ interface DocumentResponseInput {
   updatedAt: Date;
   // `null` = modo RED: campos do ciclo de vida omitidos.
   cicloDeVida: CicloDeVidaResponseInput | null;
+  // `null` = modo GED: a Situação não existe (vale a Fase).
+  situacao: SituacaoDocumento | null;
   destaque: boolean;
   exigeCadastro: boolean;
   acessoDepartamentoIds: string[];
@@ -95,6 +98,8 @@ export class DocumentResponseDto {
   readonly vencimentoIntermediario?: string | null;
   readonly aptoTransferencia?: boolean;
   readonly aguardandoDestinacao?: boolean;
+  // Só no RED: Ativo, ou Arquivado com o Dossiê/Arquivo encerrado.
+  readonly situacao?: SituacaoDocumento;
   readonly arquivoNome!: string;
   readonly arquivoMimeType!: string;
   readonly arquivoTamanho!: number;
@@ -134,6 +139,9 @@ export class DocumentResponseDto {
       this.vencimentoIntermediario = toIsoDate(ciclo.vencimentoIntermediario);
       this.aptoTransferencia = ciclo.aptoTransferencia;
       this.aguardandoDestinacao = ciclo.aguardandoDestinacao;
+    }
+    if (input.situacao !== null) {
+      this.situacao = input.situacao;
     }
     this.arquivoNome = input.arquivoNome;
     this.arquivoMimeType = input.arquivoMimeType;
