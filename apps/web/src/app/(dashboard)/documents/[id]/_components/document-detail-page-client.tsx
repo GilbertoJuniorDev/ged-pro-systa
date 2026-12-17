@@ -6,12 +6,16 @@ import { useRouter } from 'next/navigation';
 import type { NivelAcesso } from '@/types';
 import { useDocument, useDownloadDocument } from '@/hooks/use-documents';
 import { ExcluirDocumentoDialog } from '@/components/documents/excluir-documento-dialog';
+import { ExclusaoPendenteBadge } from '@/components/documents/exclusao-pendente-badge';
+import { useCancelarPedidoExclusao } from '@/hooks/use-exclusao-pendente';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { useDepartments } from '@/hooks/use-departments';
 import { rotuloClasse } from '@/lib/classes';
 import { useDossieOptions } from '@/hooks/use-dossies';
 import { useUsers } from '@/hooks/use-users';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAuth } from '@/hooks/use-auth';
 import { formatBytes } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
@@ -61,9 +65,12 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
   const canManageConfidentiality = hasPermission('DOCUMENTS_MANAGE_CONFIDENTIALITY');
   const canEdit = hasPermission('DOCUMENTS_EDIT');
   const { isGed } = useModoUso();
-  // No GED a exclusão direta não existe (pedido de exclusão aprovado, #44).
-  const canExcluir = !isGed && hasPermission('DOCUMENTS_DELETE');
+  // No GED a exclusão direta não existe: pede-se a exclusão, aprovada por outro usuário.
+  const canExcluir = hasPermission('DOCUMENTS_DELETE');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showCancelarPedido, setShowCancelarPedido] = useState(false);
+  const cancelarPedido = useCancelarPedidoExclusao();
+  const { user } = useAuth();
   const [showEditConfidentiality, setShowEditConfidentiality] = useState(false);
   const [showEditClassification, setShowEditClassification] = useState(false);
 
@@ -140,7 +147,14 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
                 {NIVEL_ACESSO_LABEL[document.nivelAcesso]}
               </span>
               <CicloDeVidaBadges document={document} />
+              <ExclusaoPendenteBadge document={document} />
             </div>
+            {document.exclusaoPendente && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Motivo do pedido de exclusão:{' '}
+                <span className="text-foreground">{document.exclusaoPendente.motivo}</span>
+              </p>
+            )}
             {extraAccessNames.length > 0 && (
               <p className="mt-2 text-xs text-muted-foreground">
                 Também visível para: <span className="text-foreground">{extraAccessNames.join(', ')}</span>
@@ -171,12 +185,23 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
                 Alterar classificação
               </button>
             )}
-            {canExcluir && (
+            {canExcluir && !document.exclusaoPendente && (
               <button
                 onClick={() => setShowDeleteConfirm(true)}
                 className="px-4 py-2 text-sm text-danger border border-danger/40 hover:border-danger rounded-lg transition-colors"
               >
-                Excluir
+                {isGed ? 'Pedir exclusão' : 'Excluir'}
+              </button>
+            )}
+            {/* Só quem pediu desiste do pedido; os demais recusam em Exclusões pendentes. */}
+            {canExcluir &&
+              document.exclusaoPendente &&
+              document.exclusaoPendente.solicitadaPor === (user?.id ?? user?.sub) && (
+              <button
+                onClick={() => setShowCancelarPedido(true)}
+                className="px-4 py-2 text-sm text-foreground hover:text-foreground border border-border hover:border-muted-foreground rounded-lg transition-colors"
+              >
+                Cancelar pedido de exclusão
               </button>
             )}
           </div>
@@ -201,7 +226,22 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
         <ExcluirDocumentoDialog
           documento={document}
           onClose={() => setShowDeleteConfirm(false)}
-          onExcluido={() => router.push('/documents')}
+          // No GED o pedido não tira o documento do Acervo: segue na tela, com o selo.
+          onExcluido={isGed ? undefined : () => router.push('/documents')}
+        />
+      )}
+
+      {showCancelarPedido && (
+        <ConfirmDialog
+          title="Cancelar pedido de exclusão?"
+          description={`O documento "${document.nome}" deixa de ter exclusão pendente e continua no Acervo.`}
+          confirmLabel="Cancelar pedido"
+          pendingLabel="Cancelando…"
+          isPending={cancelarPedido.isPending}
+          onConfirm={() =>
+            cancelarPedido.mutate(document.id, { onSettled: () => setShowCancelarPedido(false) })
+          }
+          onCancel={() => setShowCancelarPedido(false)}
         />
       )}
 

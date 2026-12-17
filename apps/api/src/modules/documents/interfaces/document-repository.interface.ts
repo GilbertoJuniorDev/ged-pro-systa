@@ -56,6 +56,10 @@ export interface UpdateDocumentData {
   readonly excluidoEm?: Date | null;
   readonly motivoExclusao?: string | null;
   readonly excluidoPor?: string | null;
+  // Exclusão pendente (GED): os três juntos — preenchidos ao pedir, limpos ao decidir.
+  readonly exclusaoSolicitadaEm?: Date | null;
+  readonly exclusaoSolicitadaPor?: string | null;
+  readonly motivoExclusaoSolicitada?: string | null;
 }
 
 export interface DocumentQueryFilter {
@@ -73,6 +77,8 @@ export interface DocumentQueryFilter {
   readonly search?: string;
   // Documento na Lixeira nunca aparece nas listas; `true` lista só a Lixeira.
   readonly lixeira?: boolean;
+  // Quando true, só documentos com pedido de exclusão pendente (GED).
+  readonly exclusaoPendente?: boolean;
   // Com accessScope: além de visíveis, só os que o usuário pode alterar (podeAlterarDocumento).
   readonly somenteAlteraveis?: boolean;
   readonly page?: number;
@@ -84,6 +90,11 @@ export interface DocumentQueryFilter {
     readonly userId: string;
     readonly userDepartamentoIds: readonly string[];
   } | null;
+}
+
+export interface PedidoDeExclusaoLido {
+  readonly solicitadaEm: Date;
+  readonly solicitadaPor: string | null;
 }
 
 export interface PaginatedDocuments {
@@ -99,6 +110,14 @@ export interface IDocumentRepository {
   create(data: CreateDocumentData): Promise<Document>;
   update(id: string, data: UpdateDocumentData): Promise<Document>;
   delete(id: string): Promise<void>;
+  // Escrita condicional sobre um pedido de exclusão: só grava se o documento continua fora da
+  // Lixeira com o MESMO pedido pendente que foi lido (mesmo solicitadaEm e solicitadaPor).
+  // `null` = o pedido mudou no meio do caminho (decidido, cancelado ou substituído).
+  atualizarSePedidoPendente(
+    id: string,
+    pedido: PedidoDeExclusaoLido,
+    data: UpdateDocumentData,
+  ): Promise<Document | null>;
   // Na Lixeira desde antes de `limite` — candidatos à purga definitiva.
   findExpiradosNaLixeira(limite: Date): Promise<Document[]>;
 }

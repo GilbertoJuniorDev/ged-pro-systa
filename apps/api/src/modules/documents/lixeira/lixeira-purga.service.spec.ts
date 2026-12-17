@@ -22,6 +22,7 @@ function linha(id: string, excluidoEm: Date | null): Linha {
 function montar(linhas: Linha[], storageDelete: jest.Mock = jest.fn().mockResolvedValue(undefined)) {
   const banco = new Map(linhas.map((l) => [l.id, l]));
   const repo = {
+    atualizarSePedidoPendente: jest.fn(),
     findExpiradosNaLixeira: async (limite: Date) =>
       [...banco.values()].filter((l) => l.excluidoEm !== null && l.excluidoEm < limite) as Document[],
     delete: async (id: string) => {

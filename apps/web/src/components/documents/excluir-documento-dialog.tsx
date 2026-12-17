@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useDeleteDocument } from '@/hooks/use-documents';
+import { useSolicitarExclusao } from '@/hooks/use-exclusao-pendente';
+import { useModoUso } from '@/hooks/use-modo-uso';
 
 const MOTIVO_MAX = 500;
 
@@ -11,9 +13,13 @@ interface Props {
   readonly onExcluido?: () => void;
 }
 
-// Exclusão direta (modo RED): o Documento vai para a Lixeira, com motivo obrigatório.
+// RED: exclusão direta — o Documento vai para a Lixeira, com motivo obrigatório.
+// GED: pedido de exclusão, com motivo — só vai para a Lixeira se outro usuário aprovar.
 export function ExcluirDocumentoDialog({ documento, onClose, onExcluido }: Props) {
-  const excluir = useDeleteDocument();
+  const { isGed } = useModoUso();
+  const excluirDireto = useDeleteDocument();
+  const solicitar = useSolicitarExclusao();
+  const excluir = isGed ? solicitar : excluirDireto;
   const [motivo, setMotivo] = useState('');
   const motivoInformado = motivo.trim();
 
@@ -27,10 +33,12 @@ export function ExcluirDocumentoDialog({ documento, onClose, onExcluido }: Props
 
   function confirmar(): void {
     if (motivoInformado === '') return;
-    excluir.mutate(
-      { id: documento.id, motivo: motivoInformado },
-      { onSuccess: () => onExcluido?.(), onSettled: onClose },
-    );
+    const opcoes = { onSuccess: () => onExcluido?.(), onSettled: onClose };
+    if (isGed) {
+      solicitar.mutate({ id: documento.id, motivo: motivoInformado }, opcoes);
+    } else {
+      excluirDireto.mutate({ id: documento.id, motivo: motivoInformado }, opcoes);
+    }
   }
 
   return (
@@ -42,13 +50,21 @@ export function ExcluirDocumentoDialog({ documento, onClose, onExcluido }: Props
     >
       <div className="mx-4 w-full max-w-md rounded-2xl border border-border bg-surface-elevated p-6 shadow-xl">
         <p id="excluir-documento-titulo" className="mb-1 font-semibold text-foreground">
-          Excluir documento?
+          {isGed ? 'Pedir exclusão do documento?' : 'Excluir documento?'}
         </p>
-        <p className="mb-4 text-sm text-muted-foreground">
-          O documento <span className="font-medium text-foreground">&quot;{documento.nome}&quot;</span>{' '}
-          vai para a Lixeira e pode ser restaurado em até 30 dias. Depois disso, ele e o arquivo
-          enviado são apagados definitivamente.
-        </p>
+        {isGed ? (
+          <p className="mb-4 text-sm text-muted-foreground">
+            Use só para documento protocolado por erro. O documento{' '}
+            <span className="font-medium text-foreground">&quot;{documento.nome}&quot;</span> fica com
+            exclusão pendente e só vai para a Lixeira depois que outro usuário aprovar o pedido.
+          </p>
+        ) : (
+          <p className="mb-4 text-sm text-muted-foreground">
+            O documento <span className="font-medium text-foreground">&quot;{documento.nome}&quot;</span>{' '}
+            vai para a Lixeira e pode ser restaurado em até 30 dias. Depois disso, ele e o arquivo
+            enviado são apagados definitivamente.
+          </p>
+        )}
         <label className="mb-1 block text-sm text-muted-foreground" htmlFor="motivo-exclusao">
           Motivo da exclusão
         </label>
@@ -76,7 +92,13 @@ export function ExcluirDocumentoDialog({ documento, onClose, onExcluido }: Props
             disabled={excluir.isPending || motivoInformado === ''}
             className="cursor-pointer rounded-lg bg-danger px-4 py-2 text-sm text-background transition-colors hover:bg-danger/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {excluir.isPending ? 'Excluindo…' : 'Excluir'}
+            {isGed
+              ? excluir.isPending
+                ? 'Enviando pedido…'
+                : 'Pedir exclusão'
+              : excluir.isPending
+                ? 'Excluindo…'
+                : 'Excluir'}
           </button>
         </div>
       </div>

@@ -89,6 +89,7 @@ function fakeDocumentRepository(rows: Map<string, DocumentRow>): IDocumentReposi
       rows.delete(id);
     },
     findExpiradosNaLixeira: async () => [],
+    atualizarSePedidoPendente: jest.fn(),
   };
 }
 
@@ -148,6 +149,9 @@ describe('Lixeira (integration)', () => {
       excluidoEm: null,
       motivoExclusao: null,
       excluidoPor: null,
+      exclusaoSolicitadaEm: null,
+      exclusaoSolicitadaPor: null,
+      motivoExclusaoSolicitada: null,
       createdAt: new Date('2020-01-01T00:00:00Z'),
       updatedAt: new Date('2020-01-01T00:00:00Z'),
       ...overrides,

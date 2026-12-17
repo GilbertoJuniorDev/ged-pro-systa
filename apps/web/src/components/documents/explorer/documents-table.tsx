@@ -19,6 +19,7 @@ import {
 import { TableSkeletonRows } from '@/components/ui/table-skeleton-rows';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ExcluirDocumentoDialog } from '@/components/documents/excluir-documento-dialog';
+import { ExclusaoPendenteBadge } from '@/components/documents/exclusao-pendente-badge';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
 import { formatBytes } from '@/lib/utils';
 import { rotuloClasseDoDocumento } from '@/lib/classes';
@@ -60,8 +61,8 @@ export function DocumentsTable({
   const canEdit = hasPermission('DOCUMENTS_EDIT');
   // No RED, Fase não existe para o usuário: no lugar dela, a coluna Situação.
   const { isGed } = useModoUso();
-  // No GED a exclusão direta não existe (pedido de exclusão aprovado, #44).
-  const canExcluir = !isGed && hasPermission('DOCUMENTS_DELETE');
+  // No GED a exclusão direta não existe: o botão pede a exclusão (aprovada por outro usuário).
+  const canExcluir = hasPermission('DOCUMENTS_DELETE');
   const [deleteTarget, setDeleteTarget] = useState<DocumentDto | null>(null);
   const [editTarget, setEditTarget] = useState<DocumentDto | null>(null);
 
@@ -103,6 +104,11 @@ export function DocumentsTable({
                   >
                     {doc.nome}
                   </Link>
+                  {doc.exclusaoPendente && (
+                    <div className="mt-1">
+                      <ExclusaoPendenteBadge document={doc} />
+                    </div>
+                  )}
                 </DataTableTd>
                 <DataTableTd className="text-muted-foreground">
                   {doc.departamentoId ? (
@@ -179,12 +185,12 @@ export function DocumentsTable({
                         Editar
                       </button>
                     )}
-                    {canExcluir && (
+                    {canExcluir && !doc.exclusaoPendente && (
                       <button
                         onClick={() => setDeleteTarget(doc)}
                         className="cursor-pointer rounded-lg border border-danger/40 px-3 py-1 text-xs text-danger transition-colors hover:border-danger"
                       >
-                        Excluir
+                        {isGed ? 'Pedir exclusão' : 'Excluir'}
                       </button>
                     )}
                   </div>

@@ -42,6 +42,7 @@ import { CreateClassesAndTemporalidades1782950435000 } from './1782950435000-Cre
 import { FasePermanenteEFaseDesde1782950441000 } from './1782950441000-FasePermanenteEFaseDesde';
 import { EncerramentoDossieArquivo1782950442000 } from './1782950442000-EncerramentoDossieArquivo';
 import { AddLixeiraToDocuments1782950443000 } from './1782950443000-AddLixeiraToDocuments';
+import { AddExclusaoPendenteToDocuments1782950444000 } from './1782950444000-AddExclusaoPendenteToDocuments';
 import { AddProtocoloToDocuments1782950445000 } from './1782950445000-AddProtocoloToDocuments';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
@@ -96,6 +97,7 @@ const dataSource = new DataSource({
     FasePermanenteEFaseDesde1782950441000,
     EncerramentoDossieArquivo1782950442000,
     AddLixeiraToDocuments1782950443000,
+    AddExclusaoPendenteToDocuments1782950444000,
     AddProtocoloToDocuments1782950445000,
   ],
   migrationsTableName: 'migrations',

@@ -96,6 +96,33 @@ describe('Sidebar', () => {
     });
   });
 
+  describe('Exclusões pendentes', () => {
+    it('should show it in GED to who can approve exclusões', () => {
+      mockPermissoes = ['DOCUMENTS_APPROVE_DELETE'];
+      mockUsePathname.mockReturnValue('/documents/exclusoes-pendentes');
+
+      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+
+      expect(screen.getByText('Exclusões pendentes').closest('a')).toHaveAttribute(
+        'href',
+        '/documents/exclusoes-pendentes',
+      );
+    });
+
+    it('should hide it in RED and without the permission to approve exclusões', () => {
+      mockUsePathname.mockReturnValue('/documents');
+      mockPermissoes = ['DOCUMENTS_DELETE'];
+      const { unmount } = render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+      expect(screen.queryByText('Exclusões pendentes')).not.toBeInTheDocument();
+      unmount();
+
+      mockModoUso = 'RED';
+      mockPermissoes = ['DOCUMENTS_APPROVE_DELETE'];
+      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+      expect(screen.queryByText('Exclusões pendentes')).not.toBeInTheDocument();
+    });
+  });
+
   it('should render all navigation links', () => {
     mockUsePathname.mockReturnValue('/');
 
