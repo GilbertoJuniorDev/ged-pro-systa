@@ -1,14 +1,26 @@
-import type { NivelAcesso } from '@ged/database';
+import type { DossieStatus, NivelAcesso } from '@ged/database';
 
-type DossieResponseInput = Omit<DossieResponseDto, 'temporalidadeId'> & {
+// Colunas `date` chegam como 'YYYY-MM-DD'; recém-atribuídas em memória, como Date.
+type DataCalendario = Date | string;
+
+type DossieResponseInput = Omit<
+  DossieResponseDto,
+  'temporalidadeId' | 'dataAbertura' | 'dataEncerramento'
+> & {
   readonly temporalidadeId: string | null;
+  readonly dataAbertura: DataCalendario;
+  readonly dataEncerramento: DataCalendario | null;
 };
 
 export class DossieResponseDto {
   readonly id!: string;
   readonly nome!: string;
   readonly descricao!: string | null;
-  readonly isActive!: boolean;
+  // Muda só por encerrar/reabrir.
+  readonly status!: DossieStatus;
+  readonly dataAbertura!: string;
+  // Encerramento: inicia a contagem por ENCERRAMENTO_DOSSIE; nula enquanto aberto.
+  readonly dataEncerramento!: string | null;
   readonly departamentoId!: string;
   readonly arquivoId!: string | null;
   readonly classeId!: string | null;
@@ -28,7 +40,10 @@ export class DossieResponseDto {
     this.id = partial.id;
     this.nome = partial.nome;
     this.descricao = partial.descricao;
-    this.isActive = partial.isActive;
+    this.status = partial.status;
+    this.dataAbertura = toIsoDate(partial.dataAbertura);
+    this.dataEncerramento =
+      partial.dataEncerramento === null ? null : toIsoDate(partial.dataEncerramento);
     this.departamentoId = partial.departamentoId;
     this.arquivoId = partial.arquivoId;
     this.classeId = partial.classeId;
@@ -42,4 +57,8 @@ export class DossieResponseDto {
     this.createdAt = partial.createdAt;
     this.updatedAt = partial.updatedAt;
   }
+}
+
+function toIsoDate(value: DataCalendario): string {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : value;
 }

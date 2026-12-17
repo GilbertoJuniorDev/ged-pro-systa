@@ -9,6 +9,7 @@ import type {
   DossieQuery,
   NivelAcesso,
   PaginatedResult,
+  ReabrirInput,
   UpsertDossieInput,
 } from '../types';
 
@@ -126,6 +127,55 @@ export function useDeleteDossie() {
     },
     onError: (err) => {
       const message = err instanceof Error ? err.message : 'Erro ao remover dossiê';
+      toast.error(message);
+    },
+  });
+}
+
+// Encerrar/reabrir muda a contagem de prazos e a Situação dos documentos do Dossiê.
+function useInvalidarEncerramento(): () => void {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ['dossies'] });
+    void queryClient.invalidateQueries({ queryKey: ['documents'] });
+  };
+}
+
+export function useEncerrarDossie() {
+  const { data: session } = useSession();
+  const invalidar = useInvalidarEncerramento();
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiClient.patch<DossieDto>(`/dossies/${id}/encerrar`, undefined, {
+        token: session?.user?.accessToken,
+      }),
+    onSuccess: () => {
+      invalidar();
+      toast.success('Dossiê encerrado com sucesso!');
+    },
+    onError: (err) => {
+      const message = err instanceof Error ? err.message : 'Erro ao encerrar dossiê';
+      toast.error(message);
+    },
+  });
+}
+
+export function useReabrirDossie() {
+  const { data: session } = useSession();
+  const invalidar = useInvalidarEncerramento();
+
+  return useMutation({
+    mutationFn: ({ id, motivo }: { readonly id: string } & ReabrirInput) =>
+      apiClient.patch<DossieDto>(`/dossies/${id}/reabrir`, { motivo } satisfies ReabrirInput, {
+        token: session?.user?.accessToken,
+      }),
+    onSuccess: () => {
+      invalidar();
+      toast.success('Dossiê reaberto com sucesso!');
+    },
+    onError: (err) => {
+      const message = err instanceof Error ? err.message : 'Erro ao reabrir dossiê';
       toast.error(message);
     },
   });

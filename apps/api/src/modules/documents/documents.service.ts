@@ -33,7 +33,7 @@ import type { UploadDocumentData } from './use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './use-cases/apply-document-confidentiality.use-case';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import type { ExclusaoPendenteResponse } from './dto/document-response.dto';
-import { calcularCicloDeVida } from './ciclo-de-vida';
+import { calcularCicloDeVida, situacaoDoDocumento } from './ciclo-de-vida';
 import { temporalidadeDoDossie } from './temporalidade-do-dossie';
 import {
   DOCUMENT_RELATIONS,
@@ -656,13 +656,13 @@ export class DocumentsService {
     // Documento em Dossiê não tem Classe própria: vale a do Dossiê.
     const classe = document.dossieId !== null ? (document.dossie?.classe ?? null) : document.classe;
 
+    const dataEncerramento = encerramentoDoDocumento(document);
     const ciclo = calcularCicloDeVida(
       {
         fase: document.fase,
         faseDesde: document.faseDesde,
         dataDocumento: document.dataDocumento,
-        // Dossiê ainda não tem encerramento (#42): a contagem por ENCERRAMENTO_DOSSIE não começa.
-        dataEncerramento: null,
+        dataEncerramento,
         // Sempre a versão fixada no Documento, nunca a vigente da Classe.
         temporalidade: temporalidade ?? null,
       },
@@ -698,6 +698,8 @@ export class DocumentsService {
             aguardandoDestinacao: ciclo.aguardandoDestinacao,
           }
         : null,
+      // Situação só existe no RED; no GED vale a Fase.
+      situacao: exibirCicloDeVida ? null : situacaoDoDocumento(dataEncerramento),
       arquivoNome: document.arquivoNome,
       arquivoMimeType: document.arquivoMimeType,
       arquivoTamanho: document.arquivoTamanho,
@@ -711,6 +713,20 @@ export class DocumentsService {
       exclusaoPendente: exclusaoPendenteDe(document),
     });
   }
+}
+
+// Encerramento que vale para o Documento: o do seu Dossiê ou, com o Dossiê ainda aberto,
+// o do Arquivo que o contém (encerrar/reabrir o Dossiê num Arquivo encerrado é recusado).
+// Documento avulso não tem encerramento. Mesma regra do SQL do Dashboard.
+function encerramentoDoDocumento(document: Document): Date | null {
+  const { dossie } = document;
+  if (!dossie) return null;
+  if (dossie.arquivoId && dossie.arquivo === undefined) {
+    throw new Error(
+      `Documento ${document.id} carregado sem o Arquivo do Dossiê (arquivoId=${dossie.arquivoId})`,
+    );
+  }
+  return dossie.dataEncerramento ?? dossie.arquivo?.dataEncerramento ?? null;
 }
 
 export function exclusaoPendenteDe(document: Document): ExclusaoPendenteResponse | null {

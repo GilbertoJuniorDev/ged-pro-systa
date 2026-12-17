@@ -137,6 +137,14 @@ class InMemoryDossieRepository implements IDossieRepository {
       (d) => d.dossieId === id && d.fase !== DOCUMENT_FASE.CORRENTE,
     );
   }
+
+  async encerrar(): Promise<Dossie> {
+    throw new Error('not used');
+  }
+
+  async reabrir(): Promise<Dossie> {
+    throw new Error('not used');
+  }
 }
 
 function fakeDocumentRepository(banco: Banco): IDocumentRepository {
@@ -269,7 +277,9 @@ describe('Fases do Documento (integration)', () => {
       id: DOSSIE_ID,
       nome: 'Dossiê',
       descricao: null,
-      isActive: true,
+      status: 'ABERTO',
+      dataAbertura: new Date('2020-01-01T00:00:00Z'),
+      dataEncerramento: null,
       departamentoId: DEPT,
       arquivoId: null,
       classeId: null,

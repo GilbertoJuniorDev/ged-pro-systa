@@ -6,9 +6,11 @@ import { ARQUIVO_STATUS, Department, NIVEL_ACESSO, ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
+import { ClassesService } from '../classes/classes.service';
 import type { AlteracaoNivelAcesso } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { CreateArquivoUseCase, type CreateArquivoData } from './use-cases/create-arquivo.use-case';
 import type {
+  FixacaoTemporalidade,
   IArquivoRepository,
   ArquivoQueryFilter,
   PaginatedArquivos,
@@ -47,6 +49,7 @@ export class ArquivosService {
     private readonly userDepartmentsService: UserDepartmentsService,
     private readonly createArquivoUseCase: CreateArquivoUseCase,
     private readonly nivelAcessoCascata: NivelAcessoCascataService,
+    private readonly classesService: ClassesService,
   ) {}
 
   // null = papel privilegiado (sem restrição); caso contrário a lista de departamentoIds
@@ -125,7 +128,7 @@ export class ArquivosService {
 
   async update(id: string, data: UpdateArquivoInput, user: JwtPayload): Promise<ArquivoAtualizado> {
     const current = await this.findOne(id);
-    if (current.status === ARQUIVO_STATUS.FECHADO) {
+    if (current.status === ARQUIVO_STATUS.ENCERRADO) {
       throw new ConflictException('Arquivo encerrado: reabra o arquivo para alterá-lo');
     }
     const mudaNivel = data.nivelAcesso !== undefined && data.nivelAcesso !== current.nivelAcesso;
@@ -165,22 +168,38 @@ export class ArquivosService {
     return { arquivo: await this.findOne(id), alteracoesEmCascata };
   }
 
+  // Encerrar o Arquivo vale como encerramento dos seus Dossiês ainda abertos: inicia a
+  // contagem por ENCERRAMENTO_DOSSIE e fixa nos documentos da Fase Corrente a versão
+  // vigente da Temporalidade da Classe de cada Dossiê.
   async encerrar(id: string, user: JwtPayload): Promise<Arquivo> {
-    const current = await this.findOne(id);
-    if (current.status === ARQUIVO_STATUS.FECHADO) {
+    const current = await this.findOne(id, user);
+    if (current.status === ARQUIVO_STATUS.ENCERRADO) {
       throw new ConflictException('Arquivo já está encerrado');
     }
-    return this.arquivoRepository.update(id, {
-      status: ARQUIVO_STATUS.FECHADO,
+    const dossies = await this.arquivoRepository.findDossiesAbertos(id);
+    const fixacoes: FixacaoTemporalidade[] = [];
+    for (const dossie of dossies) {
+      if (!dossie.classeId) continue;
+      const temporalidadeId = await this.classesService.temporalidadeVigente(dossie.classeId);
+      if (temporalidadeId) fixacoes.push({ dossieId: dossie.id, temporalidadeId });
+    }
+    return this.arquivoRepository.encerrar(id, {
       dataEncerramento: new Date(),
       encerradoPorId: user.sub,
+      fixacoes,
     });
   }
 
-  async reabrir(id: string): Promise<Arquivo> {
-    const current = await this.findOne(id);
+  // Reabrir cancela a contagem; só vale enquanto todos os documentos estão na Corrente.
+  async reabrir(id: string, user: JwtPayload): Promise<Arquivo> {
+    const current = await this.findOne(id, user);
     if (current.status === ARQUIVO_STATUS.ABERTO) {
       throw new ConflictException('Arquivo já está aberto');
+    }
+    if (await this.arquivoRepository.temDocumentoForaDaFaseCorrente(id)) {
+      throw new ConflictException(
+        'Só é possível reabrir o Arquivo com todos os documentos na Fase Corrente',
+      );
     }
     return this.arquivoRepository.update(id, {
       status: ARQUIVO_STATUS.ABERTO,

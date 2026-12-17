@@ -28,6 +28,7 @@ import { CreateArquivoDto } from './dto/create-arquivo.dto';
 import { UpdateArquivoDto } from './dto/update-arquivo.dto';
 import { ArquivoResponseDto } from './dto/arquivo-response.dto';
 import { QueryArquivoDto } from './dto/query-arquivo.dto';
+import { ReabrirDto } from '../../common/dto/reabrir.dto';
 
 interface PaginatedArquivoResponse {
   readonly data: ArquivoResponseDto[];
@@ -182,7 +183,7 @@ export class ArquivosController {
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
   ): Promise<ArquivoResponseDto> {
-    const before = await this.arquivosService.findOne(id);
+    const before = await this.arquivosService.findOne(id, currentUser);
     const arquivo = await this.arquivosService.encerrar(id, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
@@ -201,21 +202,25 @@ export class ArquivosController {
   @Permissions('ARQUIVOS_MANAGE')
   @ApiOperation({ summary: 'Reabrir um arquivo encerrado' })
   @ApiResponse({ status: 200, description: 'Arquivo reaberto com sucesso' })
-  @ApiResponse({ status: 409, description: 'Arquivo já está aberto' })
+  @ApiResponse({
+    status: 409,
+    description: 'Arquivo já está aberto ou tem documento fora da Fase Corrente',
+  })
   async reabrir(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
+    @Body() dto: ReabrirDto,
   ): Promise<ArquivoResponseDto> {
-    const before = await this.arquivosService.findOne(id);
-    const arquivo = await this.arquivosService.reabrir(id);
+    const before = await this.arquivosService.findOne(id, currentUser);
+    const arquivo = await this.arquivosService.reabrir(id, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'REABRIR_ARQUIVO',
       entidade: 'Arquivo',
       entidadeId: arquivo.id,
-      dadosAnteriores: { status: before.status },
-      dadosNovos: { status: arquivo.status },
+      dadosAnteriores: { status: before.status, dataEncerramento: before.dataEncerramento },
+      dadosNovos: { status: arquivo.status, motivo: dto.motivo },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });

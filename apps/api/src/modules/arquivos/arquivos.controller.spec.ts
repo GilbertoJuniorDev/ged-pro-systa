@@ -184,21 +184,23 @@ describe('ArquivosController', () => {
   describe('encerrar / reabrir', () => {
     it('should encerrar an arquivo and log the action', async () => {
       arquivosService.findOne.mockResolvedValue(makeArquivo());
-      arquivosService.encerrar.mockResolvedValue(makeArquivo({ status: ARQUIVO_STATUS.FECHADO }));
+      arquivosService.encerrar.mockResolvedValue(makeArquivo({ status: ARQUIVO_STATUS.ENCERRADO }));
 
       const result = await controller.encerrar(makeHttpRequest(), makeJwtPayload(), 'arquivo-1');
 
-      expect(result.status).toBe(ARQUIVO_STATUS.FECHADO);
+      expect(result.status).toBe(ARQUIVO_STATUS.ENCERRADO);
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({ acao: 'ENCERRAR_ARQUIVO', entidadeId: 'arquivo-1' }),
       );
     });
 
     it('should reabrir an arquivo and log the action', async () => {
-      arquivosService.findOne.mockResolvedValue(makeArquivo({ status: ARQUIVO_STATUS.FECHADO }));
+      arquivosService.findOne.mockResolvedValue(makeArquivo({ status: ARQUIVO_STATUS.ENCERRADO }));
       arquivosService.reabrir.mockResolvedValue(makeArquivo({ status: ARQUIVO_STATUS.ABERTO }));
 
-      const result = await controller.reabrir(makeHttpRequest(), makeJwtPayload(), 'arquivo-1');
+      const result = await controller.reabrir(makeHttpRequest(), makeJwtPayload(), 'arquivo-1', {
+        motivo: 'Juntada',
+      });
 
       expect(result.status).toBe(ARQUIVO_STATUS.ABERTO);
       expect(auditLogsService.log).toHaveBeenCalledWith(

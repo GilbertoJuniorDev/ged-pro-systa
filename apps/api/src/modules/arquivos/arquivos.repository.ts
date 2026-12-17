@@ -1,10 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { Arquivo, ArquivoDepartment, Dossie } from '@ged/database';
+import {
+  ARQUIVO_STATUS,
+  Arquivo,
+  ArquivoDepartment,
+  Document,
+  DOCUMENT_FASE,
+  DOSSIE_STATUS,
+  Dossie,
+} from '@ged/database';
 import type {
   IArquivoRepository,
   ArquivoQueryFilter,
+  DossieDoArquivo,
+  EncerramentoArquivo,
   PaginatedArquivos,
   UpdateArquivoData,
 } from './interfaces/arquivo-repository.interface';
@@ -18,6 +28,8 @@ export class ArquivosRepository implements IArquivoRepository {
     private readonly arquivoDepartmentRepo: Repository<ArquivoDepartment>,
     @InjectRepository(Dossie)
     private readonly dossieRepo: Repository<Dossie>,
+    @InjectRepository(Document)
+    private readonly documentRepo: Repository<Document>,
   ) {}
 
   async findAll(filter: ArquivoQueryFilter): Promise<PaginatedArquivos> {
@@ -119,6 +131,41 @@ export class ArquivosRepository implements IArquivoRepository {
       .groupBy('dossie.arquivo_id')
       .getRawMany<{ arquivoId: string; count: string }>();
     return new Map(rows.map((row) => [row.arquivoId, Number(row.count)]));
+  }
+
+  findDossiesAbertos(arquivoId: string): Promise<DossieDoArquivo[]> {
+    return this.dossieRepo.find({
+      select: { id: true, classeId: true },
+      where: { arquivoId, status: DOSSIE_STATUS.ABERTO },
+    });
+  }
+
+  async encerrar(id: string, encerramento: EncerramentoArquivo): Promise<Arquivo> {
+    await this.repo.manager.transaction(async (manager) => {
+      await manager.update(Arquivo, id, {
+        status: ARQUIVO_STATUS.ENCERRADO,
+        dataEncerramento: encerramento.dataEncerramento,
+        encerradoPorId: encerramento.encerradoPorId,
+      });
+      for (const { dossieId, temporalidadeId } of encerramento.fixacoes) {
+        // Documento fora da Corrente mantém a versão: adotar a nova é ato explícito.
+        await manager.update(
+          Document,
+          { dossieId, fase: DOCUMENT_FASE.CORRENTE },
+          { temporalidadeId },
+        );
+      }
+    });
+    return this.repo.findOneOrFail({ where: { id } });
+  }
+
+  temDocumentoForaDaFaseCorrente(arquivoId: string): Promise<boolean> {
+    return this.documentRepo
+      .createQueryBuilder('document')
+      .innerJoin('document.dossie', 'dossie')
+      .where('dossie.arquivo_id = :arquivoId', { arquivoId })
+      .andWhere('document.fase <> :corrente', { corrente: DOCUMENT_FASE.CORRENTE })
+      .getExists();
   }
 
   async syncDepartamentos(arquivoId: string, departamentoIds: readonly string[]): Promise<void> {

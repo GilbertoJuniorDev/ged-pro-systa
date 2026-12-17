@@ -3,7 +3,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { Dossie, NivelAcesso, Role } from '@ged/database';
 import { assertInteressadoComNome } from '../../common/validators/cpf-cnpj';
-import { ARQUIVO_STATUS, Arquivo, Department, MODO_USO, NIVEL_ACESSO, ROLE } from '@ged/database';
+import {
+  ARQUIVO_STATUS,
+  Arquivo,
+  Department,
+  DOSSIE_STATUS,
+  MODO_USO,
+  NIVEL_ACESSO,
+  ROLE,
+} from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { resolveAccessScope } from '../documents/access-scope';
@@ -69,7 +77,7 @@ export class DossiesService {
     if (arquivo.departamentoId !== departamentoId) {
       throw new BadRequestException('O arquivo deve pertencer ao mesmo departamento do dossiê');
     }
-    if (arquivo.status === ARQUIVO_STATUS.FECHADO) {
+    if (arquivo.status === ARQUIVO_STATUS.ENCERRADO) {
       throw new BadRequestException('Não é possível vincular dossiês a um arquivo encerrado');
     }
     return arquivo;
@@ -184,6 +192,10 @@ export class DossiesService {
     }
 
     const arquivoAlvoId = data.arquivoId !== undefined ? data.arquivoId : current.arquivoId;
+    if (arquivoAlvoId !== current.arquivoId || (classeId !== undefined && classeId !== current.classeId)) {
+      // Classe e Arquivo decidem a versão fixada e a data de início da contagem.
+      await this.assertPodeMudarClassificacao(current);
+    }
     if (arquivoAlvoId) {
       const arquivo =
         data.arquivoId && data.arquivoId !== current.arquivoId
@@ -222,6 +234,52 @@ export class DossiesService {
     }
     const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoDossie(id, nivelAlvo, user);
     return { dossie: await this.findOne(id), alteracoesEmCascata };
+  }
+
+  // Encerrar inicia a contagem por ENCERRAMENTO_DOSSIE e fixa a versão vigente da
+  // Temporalidade da Classe no Dossiê e nos seus documentos da Fase Corrente.
+  async encerrar(id: string, user: JwtPayload): Promise<Dossie> {
+    const current = await this.findOne(id, user);
+    if (current.status === DOSSIE_STATUS.ENCERRADO) {
+      throw new ConflictException('Dossiê já está encerrado');
+    }
+    await this.assertArquivoAberto(current);
+    const temporalidadeId = current.classeId
+      ? await this.classesService.temporalidadeVigente(current.classeId)
+      : null;
+    return this.dossieRepository.encerrar(id, { dataEncerramento: new Date(), temporalidadeId });
+  }
+
+  // Reabrir cancela a contagem; só vale enquanto todos os documentos estão na Corrente.
+  async reabrir(id: string, user: JwtPayload): Promise<Dossie> {
+    const current = await this.findOne(id, user);
+    if (current.status === DOSSIE_STATUS.ABERTO) {
+      throw new ConflictException('Dossiê já está aberto');
+    }
+    await this.assertArquivoAberto(current);
+    if (await this.dossieRepository.temDocumentoForaDaFaseCorrente(id)) {
+      throw new ConflictException(
+        'Só é possível reabrir o Dossiê com todos os documentos na Fase Corrente',
+      );
+    }
+    return this.dossieRepository.reabrir(id);
+  }
+
+  // Num Arquivo encerrado, o encerramento do Arquivo vale para o Dossiê: encerrar ou
+  // reabrir só o Dossiê exige reabrir o Arquivo antes.
+  private async assertArquivoAberto(dossie: Dossie): Promise<void> {
+    if (!dossie.arquivoId) return;
+    const arquivo = await this.findArquivo(dossie.arquivoId);
+    if (arquivo.status === ARQUIVO_STATUS.ENCERRADO) {
+      throw new ConflictException('Dossiê em Arquivo encerrado: reabra o Arquivo antes');
+    }
+  }
+
+  private async assertPodeMudarClassificacao(dossie: Dossie): Promise<void> {
+    if (dossie.status === DOSSIE_STATUS.ENCERRADO) {
+      throw new ConflictException('Dossiê encerrado: reabra o Dossiê para mudar Classe ou Arquivo');
+    }
+    await this.assertArquivoAberto(dossie);
   }
 
   async remove(id: string): Promise<void> {

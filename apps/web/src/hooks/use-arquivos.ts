@@ -9,6 +9,7 @@ import type {
   ArquivoQuery,
   CreateArquivoInput,
   PaginatedResult,
+  ReabrirInput,
   UpdateArquivoInput,
 } from '../types';
 
@@ -102,7 +103,10 @@ export function useEncerrarArquivo() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
+      // Encerrar/reabrir muda a contagem de prazos e a Situação dos documentos.
       void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
+      void queryClient.invalidateQueries({ queryKey: ['dossies'] });
+      void queryClient.invalidateQueries({ queryKey: ['documents'] });
       toast.success('Arquivo encerrado com sucesso!');
     },
     onError: (err) => {
@@ -117,12 +121,15 @@ export function useReabrirArquivo() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) =>
-      apiClient.patch<ArquivoDto>(`/arquivos/${id}/reabrir`, undefined, {
+    mutationFn: ({ id, motivo }: { readonly id: string } & ReabrirInput) =>
+      apiClient.patch<ArquivoDto>(`/arquivos/${id}/reabrir`, { motivo } satisfies ReabrirInput, {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
+      // Encerrar/reabrir muda a contagem de prazos e a Situação dos documentos.
       void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
+      void queryClient.invalidateQueries({ queryKey: ['dossies'] });
+      void queryClient.invalidateQueries({ queryKey: ['documents'] });
       toast.success('Arquivo reaberto com sucesso!');
     },
     onError: (err) => {

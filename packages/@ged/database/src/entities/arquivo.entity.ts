@@ -16,7 +16,7 @@ import { NIVEL_ACESSO, type NivelAcesso } from './nivel-acesso';
 // (que descrevem o binário anexado ao documento).
 export const ARQUIVO_STATUS = {
   ABERTO: 'ABERTO',
-  FECHADO: 'FECHADO',
+  ENCERRADO: 'ENCERRADO',
 } as const;
 
 export type ArquivoStatus = (typeof ARQUIVO_STATUS)[keyof typeof ARQUIVO_STATUS];
@@ -45,7 +45,7 @@ export class Arquivo {
   @Column({
     name: 'status',
     type: 'enum',
-    enum: ['ABERTO', 'FECHADO'],
+    enum: ['ABERTO', 'ENCERRADO'],
     default: ARQUIVO_STATUS.ABERTO,
   })
   status!: ArquivoStatus;

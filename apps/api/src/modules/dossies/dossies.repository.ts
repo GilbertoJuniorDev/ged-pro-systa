@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Document, DOCUMENT_FASE, Dossie } from '@ged/database';
+import { Document, DOCUMENT_FASE, DOSSIE_STATUS, Dossie } from '@ged/database';
 import { accessScopeSqlFragment } from '../documents/access-scope';
 import type {
   IDossieRepository,
   DossieQueryFilter,
   PaginatedDossies,
   CreateDossieData,
+  EncerramentoDossie,
   UpdateDossieData,
 } from './interfaces/dossie-repository.interface';
 
@@ -99,6 +100,35 @@ export class DossiesRepository implements IDossieRepository {
       .where('document.dossie_id = :id', { id })
       .andWhere('document.fase <> :corrente', { corrente: DOCUMENT_FASE.CORRENTE })
       .getExists();
+  }
+
+  async encerrar(id: string, encerramento: EncerramentoDossie): Promise<Dossie> {
+    const { dataEncerramento, temporalidadeId } = encerramento;
+    await this.repo.manager.transaction(async (manager) => {
+      await manager.update(Dossie, id, {
+        status: DOSSIE_STATUS.ENCERRADO,
+        dataEncerramento,
+        temporalidadeId,
+      });
+      if (temporalidadeId !== null) {
+        // Documento fora da Corrente mantém a versão: adotar a nova é ato explícito.
+        await manager.update(
+          Document,
+          { dossieId: id, fase: DOCUMENT_FASE.CORRENTE },
+          { temporalidadeId },
+        );
+      }
+    });
+    return this.repo.findOneOrFail({ where: { id } });
+  }
+
+  async reabrir(id: string): Promise<Dossie> {
+    await this.repo.update(id, {
+      status: DOSSIE_STATUS.ABERTO,
+      dataEncerramento: null,
+      temporalidadeId: null,
+    });
+    return this.repo.findOneOrFail({ where: { id } });
   }
 
   async countDocumentsByDossie(

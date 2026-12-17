@@ -31,6 +31,7 @@ export class DocumentsRepository implements IDocumentRepository {
       .leftJoinAndSelect('document.temporalidade', 'temporalidade')
       .leftJoinAndSelect('document.dossie', 'dossie')
       .leftJoinAndSelect('dossie.classe', 'dossieClasse')
+      .leftJoinAndSelect('dossie.arquivo', 'dossieArquivo')
       .orderBy('document.createdAt', 'DESC')
       .addOrderBy('document.id', 'DESC')
       .skip(skip)

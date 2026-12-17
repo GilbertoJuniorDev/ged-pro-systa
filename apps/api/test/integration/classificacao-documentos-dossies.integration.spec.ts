@@ -127,7 +127,9 @@ class InMemoryDossieRepository implements IDossieRepository {
       id: `44444444-4444-4444-8444-${String(this.seq).padStart(12, '0')}`,
       nome: data.nome,
       descricao: data.descricao ?? null,
-      isActive: data.isActive ?? true,
+      status: 'ABERTO',
+      dataAbertura: new Date(),
+      dataEncerramento: null,
       departamentoId: data.departamentoId,
       arquivoId: data.arquivoId ?? null,
       classeId: data.classeId ?? null,
@@ -163,6 +165,14 @@ class InMemoryDossieRepository implements IDossieRepository {
     return [...this.banco.documents.values()].some(
       (d) => d.dossieId === id && d.fase !== DOCUMENT_FASE.CORRENTE,
     );
+  }
+
+  async encerrar(): Promise<Dossie> {
+    throw new Error('not used');
+  }
+
+  async reabrir(): Promise<Dossie> {
+    throw new Error('not used');
   }
 
   async reclassificar(id: string, classeId: string, temporalidadeId: string | null): Promise<void> {
