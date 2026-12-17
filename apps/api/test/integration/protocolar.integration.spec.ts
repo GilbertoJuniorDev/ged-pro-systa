@@ -1,3 +1,4 @@
+import { anoNoFusoDaInstancia } from '@ged/utils';
 import { createHash } from 'node:crypto';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
@@ -235,7 +236,7 @@ describe('Protocolar (integration)', () => {
   });
 
   it('should give the Documento a Número de protocolo and the SHA-256 of the Conteúdo', async () => {
-    const ano = new Date().getUTCFullYear();
+    const ano = anoNoFusoDaInstancia();
 
     const { body } = await protocolar().expect(201);
 
@@ -248,7 +249,7 @@ describe('Protocolar (integration)', () => {
   });
 
   it('should number protocolos sequentially without collision when protocoled at the same time', async () => {
-    const ano = new Date().getUTCFullYear();
+    const ano = anoNoFusoDaInstancia();
 
     const respostas = await Promise.all([protocolar(), protocolar(), protocolar()]);
 
@@ -258,10 +259,23 @@ describe('Protocolar (integration)', () => {
 
   it('should restart the sequência in a new ano', async () => {
     banco.sequencias.set(2026, 41);
-    jest.useFakeTimers({ now: new Date('2027-01-01T00:00:01Z'), doNotFake: notDate() });
+    // Meia-noite em São Paulo (UTC-3).
+    jest.useFakeTimers({ now: new Date('2027-01-01T03:00:01Z'), doNotFake: notDate() });
     try {
       const { body } = await protocolar().expect(201);
       expect(body.data.numeroProtocolo).toBe('2027/000001');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('should keep the ano of São Paulo on New Year eve night', async () => {
+    banco.sequencias.set(2026, 41);
+    // 31/12/2026 22:00 em São Paulo: o UTC já está em 2027.
+    jest.useFakeTimers({ now: new Date('2027-01-01T01:00:00Z'), doNotFake: notDate() });
+    try {
+      const { body } = await protocolar().expect(201);
+      expect(body.data.numeroProtocolo).toBe('2026/000042');
     } finally {
       jest.useRealTimers();
     }
