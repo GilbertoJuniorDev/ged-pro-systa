@@ -25,6 +25,7 @@ import { ClassesModule } from './modules/classes/classes.module';
 import { DossiesModule } from './modules/dossies/dossies.module';
 import { ClassificarDocumentosModule } from './modules/classificar-documentos/classificar-documentos.module';
 import { ArquivosModule } from './modules/arquivos/arquivos.module';
+import { EnderecamentoModule } from './modules/enderecamento/enderecamento.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { PublicModule } from './modules/public/public.module';
@@ -74,6 +75,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     StorageModule,
     ClassesModule,
     ArquivosModule,
+    EnderecamentoModule,
     DossiesModule,
     ClassificarDocumentosModule,
     DocumentsModule,

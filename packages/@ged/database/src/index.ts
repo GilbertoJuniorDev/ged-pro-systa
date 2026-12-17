@@ -35,7 +35,18 @@ export {
   type DestinacaoFinal,
 } from './entities/temporalidade.entity';
 export { Dossie, DOSSIE_STATUS, type DossieStatus } from './entities/dossie.entity';
-export { Arquivo, ARQUIVO_STATUS, type ArquivoStatus } from './entities/arquivo.entity';
+export {
+  Arquivo,
+  ARQUIVO_STATUS,
+  type ArquivoStatus,
+  SUPORTE_ARQUIVO,
+  type SuporteArquivo,
+} from './entities/arquivo.entity';
+export {
+  Enderecamento,
+  NIVEL_ENDERECAMENTO,
+  type NivelEnderecamento,
+} from './entities/enderecamento.entity';
 export { ArquivoDepartment } from './entities/arquivo-department.entity';
 export {
   Document,

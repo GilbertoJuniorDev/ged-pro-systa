@@ -29,6 +29,7 @@ import { UpdateArquivoDto } from './dto/update-arquivo.dto';
 import { ArquivoResponseDto } from './dto/arquivo-response.dto';
 import { QueryArquivoDto } from './dto/query-arquivo.dto';
 import { ReabrirDto } from '../../common/dto/reabrir.dto';
+import type { ResponsavelArquivo } from './interfaces/arquivo-repository.interface';
 
 interface PaginatedArquivoResponse {
   readonly data: ArquivoResponseDto[];
@@ -53,7 +54,7 @@ export class ArquivosController {
       this.arquivosService.countDossiesByArquivo([arquivo.id]),
     ]);
     return new ArquivoResponseDto({
-      ...arquivo,
+      arquivo,
       departamentoIds,
       dossiesCount: dossiesCount.get(arquivo.id) ?? 0,
     });
@@ -75,12 +76,21 @@ export class ArquivosController {
     const data = result.data.map(
       (arquivo) =>
         new ArquivoResponseDto({
-          ...arquivo,
+          arquivo,
           departamentoIds: departamentoIdsByArquivo.get(arquivo.id) ?? [],
           dossiesCount: dossiesCountByArquivo.get(arquivo.id) ?? 0,
         }),
     );
     return { data, total: result.total, page: result.page, limit: result.limit };
+  }
+
+  // Antes de ':id' para não ser capturada como id.
+  @Get('responsaveis')
+  @Permissions('ARQUIVOS_MANAGE')
+  @ApiOperation({ summary: 'Usuários ativos que podem ser responsáveis por um Arquivo' })
+  @ApiResponse({ status: 200, description: 'Opções de responsável, por nome' })
+  findResponsaveis(): Promise<ResponsavelArquivo[]> {
+    return this.arquivosService.findResponsaveisDisponiveis();
   }
 
   @Get(':id')
@@ -119,6 +129,10 @@ export class ArquivosController {
         nome: arquivo.nome,
         departamentoId: arquivo.departamentoId,
         nivelAcesso: arquivo.nivelAcesso,
+        enderecamentoId: arquivo.enderecamentoId,
+        suporte: arquivo.suporte,
+        responsavelId: arquivo.responsavelId,
+        dataAbertura: arquivo.dataAbertura,
       },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
@@ -138,7 +152,7 @@ export class ArquivosController {
     @Param('id') id: string,
     @Body() dto: UpdateArquivoDto,
   ): Promise<ArquivoResponseDto> {
-    const before = await this.arquivosService.findOne(id);
+    const before = await this.arquivosService.findOne(id, currentUser);
     const { arquivo, alteracoesEmCascata } = await this.arquivosService.update(id, dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
@@ -150,12 +164,20 @@ export class ArquivosController {
         nome: before.nome,
         descricao: before.descricao,
         nivelAcesso: before.nivelAcesso,
+        enderecamentoId: before.enderecamentoId,
+        suporte: before.suporte,
+        responsavelId: before.responsavelId,
+        dataAbertura: before.dataAbertura,
       },
       dadosNovos: {
         id: arquivo.id,
         nome: arquivo.nome,
         descricao: arquivo.descricao,
         nivelAcesso: arquivo.nivelAcesso,
+        enderecamentoId: arquivo.enderecamentoId,
+        suporte: arquivo.suporte,
+        responsavelId: arquivo.responsavelId,
+        dataAbertura: arquivo.dataAbertura,
       },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
@@ -238,8 +260,8 @@ export class ArquivosController {
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
   ): Promise<void> {
-    const before = await this.arquivosService.findOne(id);
-    await this.arquivosService.remove(id);
+    const before = await this.arquivosService.findOne(id, currentUser);
+    await this.arquivosService.remove(id, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'REMOVER_ARQUIVO',

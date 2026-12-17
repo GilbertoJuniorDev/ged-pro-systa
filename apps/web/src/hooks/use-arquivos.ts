@@ -10,6 +10,7 @@ import type {
   CreateArquivoInput,
   PaginatedResult,
   ReabrirInput,
+  ResponsavelArquivoDto,
   UpdateArquivoInput,
 } from '../types';
 
@@ -19,6 +20,7 @@ export type UpdateArquivoPayload = UpdateArquivoInput;
 function buildQueryString(query: ArquivoQuery): string {
   const params = new URLSearchParams();
   if (query.departamentoId) params.set('departamentoId', query.departamentoId);
+  if (query.enderecamentoId) params.set('enderecamentoId', query.enderecamentoId);
   if (query.status) params.set('status', query.status);
   if (query.ano) params.set('ano', String(query.ano));
   if (query.search) params.set('search', query.search);
@@ -35,6 +37,35 @@ export function useArquivos(query: ArquivoQuery = {}) {
     queryKey: ['arquivos', query],
     queryFn: () =>
       apiClient.get<PaginatedResult<ArquivoDto>>(`/arquivos${buildQueryString(query)}`, {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
+  });
+}
+
+// Arquivos guardados no local e nos sublocais; sem local selecionado não busca.
+export function useArquivosNoLocal(enderecamentoId: string | null) {
+  const { data: session } = useSession();
+  const query: ArquivoQuery = { enderecamentoId: enderecamentoId ?? undefined, limit: 100 };
+
+  return useQuery({
+    queryKey: ['arquivos', query],
+    queryFn: () =>
+      apiClient.get<PaginatedResult<ArquivoDto>>(`/arquivos${buildQueryString(query)}`, {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken && !!enderecamentoId,
+  });
+}
+
+// Usuários ativos que podem responder por um Arquivo (exige ARQUIVOS_MANAGE).
+export function useResponsaveisArquivo() {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['arquivos', 'responsaveis'],
+    queryFn: () =>
+      apiClient.get<ResponsavelArquivoDto[]>('/arquivos/responsaveis', {
         token: session?.user?.accessToken,
       }),
     enabled: !!session?.user?.accessToken,

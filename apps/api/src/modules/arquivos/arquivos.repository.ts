@@ -9,6 +9,7 @@ import {
   DOCUMENT_FASE,
   DOSSIE_STATUS,
   Dossie,
+  User,
 } from '@ged/database';
 import type {
   IArquivoRepository,
@@ -16,6 +17,7 @@ import type {
   DossieDoArquivo,
   EncerramentoArquivo,
   PaginatedArquivos,
+  ResponsavelArquivo,
   UpdateArquivoData,
 } from './interfaces/arquivo-repository.interface';
 
@@ -30,6 +32,8 @@ export class ArquivosRepository implements IArquivoRepository {
     private readonly dossieRepo: Repository<Dossie>,
     @InjectRepository(Document)
     private readonly documentRepo: Repository<Document>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
   ) {}
 
   async findAll(filter: ArquivoQueryFilter): Promise<PaginatedArquivos> {
@@ -39,6 +43,7 @@ export class ArquivosRepository implements IArquivoRepository {
 
     const qb = this.repo
       .createQueryBuilder('arquivo')
+      .leftJoinAndSelect('arquivo.responsavel', 'responsavel')
       .orderBy('arquivo.createdAt', 'DESC')
       .addOrderBy('arquivo.id', 'DESC')
       .skip(skip)
@@ -65,6 +70,11 @@ export class ArquivosRepository implements IArquivoRepository {
         search: `%${filter.search}%`,
       });
     }
+    if (filter.enderecamentoIds) {
+      qb.andWhere('arquivo.enderecamento_id = ANY(:enderecamentoIds)', {
+        enderecamentoIds: [...filter.enderecamentoIds],
+      });
+    }
     if (filter.allowedDepartamentoIds) {
       qb.andWhere(
         `(arquivo.departamento_id = ANY(:allowedDepartamentoIds)
@@ -81,12 +91,12 @@ export class ArquivosRepository implements IArquivoRepository {
   }
 
   findById(id: string): Promise<Arquivo | null> {
-    return this.repo.findOne({ where: { id } });
+    return this.repo.findOne({ where: { id }, relations: { responsavel: true } });
   }
 
   async update(id: string, data: UpdateArquivoData): Promise<Arquivo> {
     await this.repo.update(id, data);
-    return this.repo.findOneOrFail({ where: { id } });
+    return this.repo.findOneOrFail({ where: { id }, relations: { responsavel: true } });
   }
 
   async delete(id: string): Promise<void> {
@@ -156,7 +166,7 @@ export class ArquivosRepository implements IArquivoRepository {
         );
       }
     });
-    return this.repo.findOneOrFail({ where: { id } });
+    return this.repo.findOneOrFail({ where: { id }, relations: { responsavel: true } });
   }
 
   temDocumentoForaDaFaseCorrente(arquivoId: string): Promise<boolean> {
@@ -166,6 +176,23 @@ export class ArquivosRepository implements IArquivoRepository {
       .where('dossie.arquivo_id = :arquivoId', { arquivoId })
       .andWhere('document.fase <> :corrente', { corrente: DOCUMENT_FASE.CORRENTE })
       .getExists();
+  }
+
+  async findResponsavel(id: string): Promise<ResponsavelArquivo | null> {
+    const user = await this.userRepo.findOne({
+      select: { id: true, name: true },
+      where: { id, isActive: true },
+    });
+    return user ? { id: user.id, nome: user.name } : null;
+  }
+
+  async findResponsaveisDisponiveis(): Promise<ResponsavelArquivo[]> {
+    const users = await this.userRepo.find({
+      select: { id: true, name: true },
+      where: { isActive: true },
+      order: { name: 'ASC' },
+    });
+    return users.map((user) => ({ id: user.id, nome: user.name }));
   }
 
   async syncDepartamentos(arquivoId: string, departamentoIds: readonly string[]): Promise<void> {

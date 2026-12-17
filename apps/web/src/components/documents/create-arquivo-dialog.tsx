@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { NIVEL_ACESSO } from '@/types';
+import { NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@/types';
 import { useCreateArquivo } from '@/hooks/use-arquivos';
 import { useDepartments } from '@/hooks/use-departments';
 import { useAuth } from '@/hooks/use-auth';
@@ -12,15 +12,16 @@ import { isFullAccessRole } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
 import { NivelAcessoField } from './nivel-acesso-field';
+import {
+  ArquivoGuardaFields,
+  hojeLocal,
+  vazioParaNull,
+  type GuardaDoArquivo,
+} from './arquivo-guarda-fields';
 
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
   descricao: z.string().max(500, 'Máximo 500 caracteres').optional().or(z.literal('')),
-  predio: z.string().max(150).optional().or(z.literal('')),
-  sala: z.string().max(150).optional().or(z.literal('')),
-  estante: z.string().max(150).optional().or(z.literal('')),
-  prateleira: z.string().max(150).optional().or(z.literal('')),
-  caixa: z.string().max(150).optional().or(z.literal('')),
   departamentoId: z.string().uuid('Selecione um departamento'),
   departamentoIds: z.array(z.string().uuid()).optional(),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
@@ -45,6 +46,13 @@ export function CreateArquivoDialog({ onClose }: Props) {
     watch,
     formState: { errors },
   } = useForm<FormData>({ resolver: zodResolver(schema), defaultValues: { departamentoIds: [] } });
+  // Por padrão quem cadastra responde pelo Arquivo, aberto hoje.
+  const [guarda, setGuarda] = useState<GuardaDoArquivo>({
+    enderecamentoId: '',
+    suporte: SUPORTE_ARQUIVO.FISICO,
+    responsavelId: user?.id ?? '',
+    dataAbertura: hojeLocal(),
+  });
 
   useEffect(() => {
     if (user?.selectedDepartmentId) {
@@ -68,11 +76,10 @@ export function CreateArquivoDialog({ onClose }: Props) {
       {
         nome: data.nome,
         descricao: data.descricao ?? null,
-        predio: data.predio ?? null,
-        sala: data.sala ?? null,
-        estante: data.estante ?? null,
-        prateleira: data.prateleira ?? null,
-        caixa: data.caixa ?? null,
+        enderecamentoId: vazioParaNull(guarda.enderecamentoId),
+        suporte: guarda.suporte,
+        responsavelId: vazioParaNull(guarda.responsavelId),
+        ...(guarda.dataAbertura ? { dataAbertura: guarda.dataAbertura } : {}),
         departamentoId: data.departamentoId,
         departamentoIds: data.departamentoIds ?? [],
         nivelAcesso: data.nivelAcesso,
@@ -165,25 +172,7 @@ export function CreateArquivoDialog({ onClose }: Props) {
             />
           </div>
 
-          <fieldset className="rounded-lg border border-border p-3">
-            <legend className="px-1 text-xs font-medium text-muted-foreground">
-              Localização física
-            </legend>
-            <div className="grid grid-cols-2 gap-3">
-              {(['predio', 'sala', 'estante', 'prateleira', 'caixa'] as const).map((field) => (
-                <div key={field}>
-                  <label className="mb-1 block text-xs capitalize text-muted-foreground" htmlFor={field}>
-                    {field}
-                  </label>
-                  <input
-                    id={field}
-                    {...register(field)}
-                    className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                  />
-                </div>
-              ))}
-            </div>
-          </fieldset>
+          <ArquivoGuardaFields value={guarda} onChange={setGuarda} />
 
           <Controller
             name="nivelAcesso"

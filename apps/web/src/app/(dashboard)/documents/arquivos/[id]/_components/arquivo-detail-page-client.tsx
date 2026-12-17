@@ -13,7 +13,9 @@ import { useDossies, useDeleteDossie } from '@/hooks/use-dossies';
 import { useDepartments } from '@/hooks/use-departments';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePermissions } from '@/hooks/use-permissions';
-import { localizacaoArquivo } from '@/lib/utils';
+import { LocalDoArquivo } from '@/components/documents/local-do-arquivo';
+import { SUPORTE_ARQUIVO_LABEL } from '@/lib/enderecamento';
+import { formatarData } from '@/components/admin/plano-classificacao/plano-classificacao-labels';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SearchInput } from '@/components/ui/search-input';
@@ -182,7 +184,12 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
 
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 border-t border-border pt-6 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Departamento (dono)">{departamentoNome}</Field>
-          <Field label="Localização física">{localizacaoArquivo(arquivo)}</Field>
+          <Field label="Localização física">
+            <LocalDoArquivo enderecamentoId={arquivo.enderecamentoId} />
+          </Field>
+          <Field label="Suporte">{SUPORTE_ARQUIVO_LABEL[arquivo.suporte]}</Field>
+          <Field label="Responsável">{arquivo.responsavel?.nome ?? '—'}</Field>
+          <Field label="Data de abertura">{formatarData(arquivo.dataAbertura)}</Field>
           <Field label="Dossiês vinculados">{arquivo.dossiesCount}</Field>
           <Field label="Encerrado em">{formatDate(arquivo.dataEncerramento)}</Field>
           <Field label="Criado em">{formatDate(arquivo.createdAt)}</Field>

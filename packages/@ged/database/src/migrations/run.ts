@@ -46,6 +46,7 @@ import { AddLixeiraToDocuments1782950443000 } from './1782950443000-AddLixeiraTo
 import { AddExclusaoPendenteToDocuments1782950444000 } from './1782950444000-AddExclusaoPendenteToDocuments';
 import { AddProtocoloToDocuments1782950445000 } from './1782950445000-AddProtocoloToDocuments';
 import { AddSiglaToDepartments1782950447000 } from './1782950447000-AddSiglaToDepartments';
+import { CreateEnderecamento1782950448000 } from './1782950448000-CreateEnderecamento';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -103,6 +104,7 @@ const dataSource = new DataSource({
     AddExclusaoPendenteToDocuments1782950444000,
     AddProtocoloToDocuments1782950445000,
     AddSiglaToDepartments1782950447000,
+    CreateEnderecamento1782950448000,
   ],
   migrationsTableName: 'migrations',
 });

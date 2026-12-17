@@ -1,4 +1,4 @@
-import type { Arquivo, ArquivoStatus } from '@ged/database';
+import type { Arquivo, ArquivoStatus, SuporteArquivo } from '@ged/database';
 
 export interface ArquivoQueryFilter {
   readonly departamentoId?: string;
@@ -10,6 +10,8 @@ export interface ArquivoQueryFilter {
   // Quando definido, restringe a listagem aos arquivos visíveis a um usuário não-privilegiado
   // (dono OU vinculado via arquivo_departments). Ausente = papel privilegiado, sem restrição.
   readonly allowedDepartamentoIds?: readonly string[];
+  // Arquivos guardados num destes locais do Endereçamento (um local e seus sublocais).
+  readonly enderecamentoIds?: readonly string[];
 }
 
 export interface PaginatedArquivos {
@@ -22,11 +24,10 @@ export interface PaginatedArquivos {
 export interface UpdateArquivoData {
   readonly nome?: string;
   readonly descricao?: string | null;
-  readonly predio?: string | null;
-  readonly sala?: string | null;
-  readonly estante?: string | null;
-  readonly prateleira?: string | null;
-  readonly caixa?: string | null;
+  readonly enderecamentoId?: string | null;
+  readonly suporte?: SuporteArquivo;
+  readonly responsavelId?: string | null;
+  readonly dataAbertura?: string;
   readonly status?: ArquivoStatus;
   readonly dataEncerramento?: Date | null;
   readonly encerradoPorId?: string | null;
@@ -50,6 +51,12 @@ export interface DossieDoArquivo {
   readonly classeId: string | null;
 }
 
+// Usuário ativo que pode responder por um Arquivo.
+export interface ResponsavelArquivo {
+  readonly id: string;
+  readonly nome: string;
+}
+
 export interface IArquivoRepository {
   findAll(filter: ArquivoQueryFilter): Promise<PaginatedArquivos>;
   findById(id: string): Promise<Arquivo | null>;
@@ -68,4 +75,8 @@ export interface IArquivoRepository {
   encerrar(id: string, encerramento: EncerramentoArquivo): Promise<Arquivo>;
   // Algum documento de um Dossiê do Arquivo já saiu da Fase Corrente?
   temDocumentoForaDaFaseCorrente(arquivoId: string): Promise<boolean>;
+  // Usuário ativo com este id, ou null.
+  findResponsavel(id: string): Promise<ResponsavelArquivo | null>;
+  // Usuários ativos, por nome: as opções de responsável.
+  findResponsaveisDisponiveis(): Promise<ResponsavelArquivo[]>;
 }

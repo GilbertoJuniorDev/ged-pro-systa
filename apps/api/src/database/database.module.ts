@@ -33,6 +33,7 @@ import {
   DocumentAccessUser,
   Arquivo,
   ArquivoDepartment,
+  Enderecamento,
 } from '@ged/database';
 
 @Module({
@@ -75,6 +76,7 @@ import {
           DocumentAccessUser,
           Arquivo,
           ArquivoDepartment,
+          Enderecamento,
         ],
         synchronize: false,
         migrationsRun: false,

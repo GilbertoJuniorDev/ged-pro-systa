@@ -499,6 +499,39 @@ export interface DossieQuery {
   readonly limit?: number;
 }
 
+// ── GED — Endereçamento ─────────────────────────────────────────────────
+
+// Do nível mais externo para o mais interno.
+export const NIVEL_ENDERECAMENTO = {
+  PREDIO: 'PREDIO',
+  SALA: 'SALA',
+  ESTANTE: 'ESTANTE',
+  PRATELEIRA: 'PRATELEIRA',
+  CAIXA: 'CAIXA',
+} as const;
+
+export type NivelEnderecamento = (typeof NIVEL_ENDERECAMENTO)[keyof typeof NIVEL_ENDERECAMENTO];
+
+export interface EnderecamentoDto {
+  readonly id: string;
+  readonly nivel: NivelEnderecamento;
+  readonly nome: string;
+  readonly paiId: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface CreateEnderecamentoInput {
+  readonly nivel: NivelEnderecamento;
+  readonly nome: string;
+  readonly paiId?: string | null;
+}
+
+export interface UpdateEnderecamentoInput {
+  readonly nome?: string;
+  readonly paiId?: string | null;
+}
+
 // ── GED — Arquivo ───────────────────────────────────────────────────────
 
 export const ARQUIVO_STATUS = {
@@ -507,6 +540,20 @@ export const ARQUIVO_STATUS = {
 } as const;
 
 export type ArquivoStatus = (typeof ARQUIVO_STATUS)[keyof typeof ARQUIVO_STATUS];
+
+export const SUPORTE_ARQUIVO = {
+  FISICO: 'FISICO',
+  DIGITAL: 'DIGITAL',
+  HIBRIDO: 'HIBRIDO',
+} as const;
+
+export type SuporteArquivo = (typeof SUPORTE_ARQUIVO)[keyof typeof SUPORTE_ARQUIVO];
+
+// Usuário que responde pelo Arquivo (também a lista de opções do campo).
+export interface ResponsavelArquivoDto {
+  readonly id: string;
+  readonly nome: string;
+}
 
 export interface ArquivoDto {
   readonly id: string;
@@ -519,11 +566,10 @@ export interface ArquivoDto {
   readonly nivelAcesso: NivelAcesso;
   readonly dataEncerramento: string | null;
   readonly encerradoPorId: string | null;
-  readonly predio: string | null;
-  readonly sala: string | null;
-  readonly estante: string | null;
-  readonly prateleira: string | null;
-  readonly caixa: string | null;
+  readonly enderecamentoId: string | null;
+  readonly suporte: SuporteArquivo;
+  readonly responsavel: ResponsavelArquivoDto | null;
+  readonly dataAbertura: string;
   readonly departamentoId: string;
   readonly departamentoIds: readonly string[];
   readonly dossiesCount: number;
@@ -534,11 +580,10 @@ export interface ArquivoDto {
 export interface CreateArquivoInput {
   readonly nome: string;
   readonly descricao?: string | null;
-  readonly predio?: string | null;
-  readonly sala?: string | null;
-  readonly estante?: string | null;
-  readonly prateleira?: string | null;
-  readonly caixa?: string | null;
+  readonly enderecamentoId?: string | null;
+  readonly suporte?: SuporteArquivo;
+  readonly responsavelId?: string | null;
+  readonly dataAbertura?: string;
   readonly departamentoId: string;
   readonly departamentoIds?: readonly string[];
   readonly nivelAcesso?: NivelAcesso;
@@ -547,17 +592,18 @@ export interface CreateArquivoInput {
 export interface UpdateArquivoInput {
   readonly nome?: string;
   readonly descricao?: string | null;
-  readonly predio?: string | null;
-  readonly sala?: string | null;
-  readonly estante?: string | null;
-  readonly prateleira?: string | null;
-  readonly caixa?: string | null;
+  readonly enderecamentoId?: string | null;
+  readonly suporte?: SuporteArquivo;
+  readonly responsavelId?: string | null;
+  readonly dataAbertura?: string;
   readonly departamentoIds?: readonly string[];
   readonly nivelAcesso?: NivelAcesso;
 }
 
 export interface ArquivoQuery {
   readonly departamentoId?: string;
+  // Arquivos guardados neste local do Endereçamento ou em qualquer sublocal.
+  readonly enderecamentoId?: string;
   readonly status?: ArquivoStatus;
   readonly ano?: number;
   readonly search?: string;

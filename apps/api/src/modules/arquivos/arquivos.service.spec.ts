@@ -7,6 +7,7 @@ import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '../classes/classes.service';
+import { EnderecamentoService } from '../enderecamento/enderecamento.service';
 import { ArquivosService, ARQUIVO_REPOSITORY } from './arquivos.service';
 import { CreateArquivoUseCase } from './use-cases/create-arquivo.use-case';
 import type { IArquivoRepository } from './interfaces/arquivo-repository.interface';
@@ -32,11 +33,12 @@ const makeArquivo = (overrides: Partial<Arquivo> = {}): Arquivo =>
     status: ARQUIVO_STATUS.ABERTO,
     dataEncerramento: null,
     encerradoPorId: null,
-    predio: null,
-    sala: null,
-    estante: null,
-    prateleira: null,
-    caixa: null,
+    enderecamentoId: null,
+    enderecamento: null,
+    suporte: 'FISICO',
+    responsavelId: null,
+    responsavel: null,
+    dataAbertura: '2026-01-01',
     departamentoId: 'dept-1',
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -64,6 +66,8 @@ describe('ArquivosService', () => {
       findDossiesAbertos: jest.fn().mockResolvedValue([]),
       encerrar: jest.fn(),
       temDocumentoForaDaFaseCorrente: jest.fn().mockResolvedValue(false),
+      findResponsavel: jest.fn().mockResolvedValue(null),
+      findResponsaveisDisponiveis: jest.fn().mockResolvedValue([]),
     };
 
     mockDepartmentRepository = { find: jest.fn() };
@@ -79,6 +83,7 @@ describe('ArquivosService', () => {
         { provide: CreateArquivoUseCase, useValue: mockCreateArquivoUseCase },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoArquivo: jest.fn() } },
         { provide: ClassesService, useValue: { temporalidadeVigente: jest.fn() } },
+        { provide: EnderecamentoService, useValue: { assertExiste: jest.fn(), idsDaSubarvore: jest.fn() } },
       ],
     }).compile();
 
@@ -134,7 +139,7 @@ describe('ArquivosService', () => {
     it('should throw NotFoundException when arquivo not found', async () => {
       mockRepository.findById.mockResolvedValue(null);
 
-      await expect(service.findOne('non-existent')).rejects.toThrow(NotFoundException);
+      await expect(service.findOne('non-existent', makeJwtPayload())).rejects.toThrow(NotFoundException);
     });
 
     it('should allow access when user departamento matches the arquivo owner', async () => {
@@ -212,14 +217,14 @@ describe('ArquivosService', () => {
       mockRepository.findById.mockResolvedValue(makeArquivo());
       mockRepository.delete.mockResolvedValue(undefined);
 
-      await expect(service.remove('arquivo-1')).resolves.toBeUndefined();
+      await expect(service.remove('arquivo-1', makeJwtPayload())).resolves.toBeUndefined();
     });
 
     it('should throw ConflictException when removal violates a foreign key', async () => {
       mockRepository.findById.mockResolvedValue(makeArquivo());
       mockRepository.delete.mockRejectedValue({ code: '23503' });
 
-      await expect(service.remove('arquivo-1')).rejects.toThrow(ConflictException);
+      await expect(service.remove('arquivo-1', makeJwtPayload())).rejects.toThrow(ConflictException);
     });
   });
 });
