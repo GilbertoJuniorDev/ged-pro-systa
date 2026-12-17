@@ -276,6 +276,7 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
     update: jest.fn(),
     delete: jest.fn(),
     findExpiradosNaLixeira: jest.fn(),
+    atualizarSePedidoPendente: jest.fn(),
   };
 }
 
@@ -403,6 +404,9 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
       excluidoEm: null,
       motivoExclusao: null,
       excluidoPor: null,
+      exclusaoSolicitadaEm: null,
+      exclusaoSolicitadaPor: null,
+      motivoExclusaoSolicitada: null,
       createdAt: new Date('2020-01-01T00:00:00Z'),
       updatedAt: new Date('2020-01-01T00:00:00Z'),
       ...overrides,
