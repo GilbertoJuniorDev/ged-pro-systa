@@ -55,7 +55,12 @@ import {
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { ClassificarDocumentosController } from '@/modules/classificar-documentos/classificar-documentos.controller';
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
+import {
+  TiposDocumentaisService,
+  TIPO_DOCUMENTAL_REPOSITORY,
+} from '@/modules/tipos-documentais/tipos-documentais.service';
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
+import { InMemoryTipoDocumentalRepository } from '../fakes/tipos-documentais.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -78,6 +83,7 @@ class Banco {
   readonly temporalidades = new InMemoryTemporalidadeRepository();
   readonly dossies = new Map<string, DossieRow>();
   readonly documents = new Map<string, DocumentRow>();
+  readonly tiposDocumentais = new InMemoryTipoDocumentalRepository();
   private seq = 0;
 
   novoId(prefixo: string): string {
@@ -99,7 +105,11 @@ class Banco {
           classe: dossieRow.classeId ? await this.classes.findById(dossieRow.classeId) : null,
         }
       : null;
-    return { ...row, classe, temporalidade, dossie } as unknown as Document;
+    const tipoDocumental =
+      typeof row['tipoDocumentalId'] === 'string'
+        ? await this.tiposDocumentais.findById(row['tipoDocumentalId'])
+        : null;
+    return { ...row, classe, temporalidade, dossie, tipoDocumental } as unknown as Document;
   }
 }
 
@@ -256,6 +266,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
   let modoAtual: ModoUso;
   let permissoes: string[];
   let departamentosDoUsuario: string[];
+  let tipoDocumentalId: string;
 
   function token(role: 'ADMIN' | 'VIEWER' = 'ADMIN'): string {
     return `Bearer ${jwtService.sign({ sub: USUARIO, email: 'u@ged.local', role })}`;
@@ -273,7 +284,8 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         filename: 'contrato.pdf',
         contentType: 'application/pdf',
       });
-    for (const [nome, valor] of Object.entries({ origem: 'NATO_DIGITAL', ...campos })) {
+    const todos = { origem: 'NATO_DIGITAL', tipoDocumentalId, ...campos };
+    for (const [nome, valor] of Object.entries(todos)) {
       req.field(nome, valor);
     }
     return req;
@@ -358,6 +370,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
 
   beforeEach(async () => {
     banco = new Banco();
+    tipoDocumentalId = (await banco.tiposDocumentais.create({ nome: 'Ofício' })).id;
     modoAtual = MODO_USO.GED;
     permissoes = [];
     departamentosDoUsuario = [DEPT];
@@ -375,6 +388,8 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         DocumentsService,
         UploadDocumentUseCase,
         ClassificarDocumentosService,
+        TiposDocumentaisService,
+        { provide: TIPO_DOCUMENTAL_REPOSITORY, useValue: banco.tiposDocumentais },
         { provide: CLASSE_REPOSITORY, useValue: banco.classes },
         { provide: TEMPORALIDADE_REPOSITORY, useValue: banco.temporalidades },
         { provide: DOSSIE_REPOSITORY, useValue: new InMemoryDossieRepository(banco) },

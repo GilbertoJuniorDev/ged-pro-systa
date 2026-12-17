@@ -422,6 +422,7 @@ describe('DocumentsService', () => {
         departamentoId: 'dept-1',
         classeId: 'classe-1',
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
+        tipoDocumentalId: 'tipo-1',
         actingUser: makeJwtPayload(),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -443,6 +444,7 @@ describe('DocumentsService', () => {
         destaque: true,
         exigeCadastro: true,
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
+        tipoDocumentalId: 'tipo-1',
         actingUser: makeJwtPayload(),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -462,6 +464,7 @@ describe('DocumentsService', () => {
         departamentoId: 'dept-1',
         classeId: 'classe-1',
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
+        tipoDocumentalId: 'tipo-1',
         actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -480,6 +483,7 @@ describe('DocumentsService', () => {
         departamentoId: 'dept-1',
         classeId: 'classe-1',
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
+        tipoDocumentalId: 'tipo-1',
         actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
@@ -496,6 +500,7 @@ describe('DocumentsService', () => {
       uploadDocumentUseCase.execute.mockResolvedValue(created);
       const dto = {
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
+        tipoDocumentalId: 'tipo-1',
         actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;

@@ -11,6 +11,7 @@ import { SubscriptionCard } from './_components/subscription-card';
 import { DepartmentsCard } from './_components/departments-card';
 import { EnderecamentoCard } from './_components/enderecamento-card';
 import { PlanoClassificacaoCard } from './_components/plano-classificacao-card';
+import { TiposDocumentaisCard } from './_components/tipos-documentais-card';
 import { SystemAppearanceCard } from './_components/system-appearance-card';
 import { PortalAppearanceCard } from './_components/portal-appearance-card';
 
@@ -41,6 +42,7 @@ export default async function AdminSettingsPage() {
         <DepartmentsCard />
         <EnderecamentoCard />
         <PlanoClassificacaoCard />
+        <TiposDocumentaisCard />
         <UserPermissionsCard />
         <PerformanceMonitor />
       </div>

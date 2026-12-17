@@ -32,7 +32,10 @@ import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import type { UploadDocumentData } from './use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './use-cases/apply-document-confidentiality.use-case';
 import { DocumentResponseDto } from './dto/document-response.dto';
-import type { ExclusaoPendenteResponse } from './dto/document-response.dto';
+import type {
+  ExclusaoPendenteResponse,
+  TipoDocumentalResumo,
+} from './dto/document-response.dto';
 import { calcularCicloDeVida, situacaoDoDocumento } from './ciclo-de-vida';
 import { temporalidadeDoDossie } from './temporalidade-do-dossie';
 import {
@@ -683,6 +686,8 @@ export class DocumentsService {
       hashSha256: document.hashSha256,
       dataDocumento: document.dataDocumento,
       origem: document.origem,
+      tipoDocumentalId: document.tipoDocumentalId ?? null,
+      tipoDocumental: tipoDocumentalDe(document),
       interessadoNome: document.interessadoNome,
       interessadoDocumento: document.interessadoDocumento,
       cicloDeVida: exibirCicloDeVida
@@ -727,6 +732,18 @@ function encerramentoDoDocumento(document: Document): Date | null {
     );
   }
   return dossie.dataEncerramento ?? dossie.arquivo?.dataEncerramento ?? null;
+}
+
+// Tipo documental do Documento; nulo em documento antigo ("não informado").
+function tipoDocumentalDe(document: Document): TipoDocumentalResumo | null {
+  if (!document.tipoDocumentalId) return null;
+  const { tipoDocumental } = document;
+  if (!tipoDocumental) {
+    throw new Error(
+      `Documento ${document.id} carregado sem o Tipo documental (tipoDocumentalId=${document.tipoDocumentalId})`,
+    );
+  }
+  return { id: tipoDocumental.id, nome: tipoDocumental.nome };
 }
 
 export function exclusaoPendenteDe(document: Document): ExclusaoPendenteResponse | null {

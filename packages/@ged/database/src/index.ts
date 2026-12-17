@@ -24,6 +24,7 @@ export { SystemSetting } from './entities/system-setting.entity';
 export { AppearanceSetting } from './entities/appearance-setting.entity';
 export { PortalAppearance } from './entities/portal-appearance.entity';
 export { Classe } from './entities/classe.entity';
+export { TipoDocumental } from './entities/tipo-documental.entity';
 export { ClasseDepartment } from './entities/classe-department.entity';
 export {
   Temporalidade,

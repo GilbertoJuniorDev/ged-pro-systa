@@ -46,8 +46,10 @@ export interface UploadDocumentPayload {
   exigeCadastro?: boolean;
   accessDepartamentoIds?: string[];
   accessUserIds?: string[];
-  // Protocolo: data do documento ('YYYY-MM-DD'), origem e Interessado (CPF/CNPJ só dígitos).
+  // Protocolo: data do documento ('YYYY-MM-DD'), Tipo documental, origem e Interessado
+  // (CPF/CNPJ só dígitos).
   dataDocumento?: string;
+  tipoDocumentalId: string;
   origem: OrigemDocumento;
   interessadoNome?: string;
   interessadoDocumento?: string;
@@ -112,6 +114,7 @@ export function useUploadDocument() {
       if (payload.destaque !== undefined) formData.append('destaque', String(payload.destaque));
       if (payload.exigeCadastro !== undefined) formData.append('exigeCadastro', String(payload.exigeCadastro));
       formData.append('origem', payload.origem);
+      formData.append('tipoDocumentalId', payload.tipoDocumentalId);
       if (payload.dataDocumento) formData.append('dataDocumento', payload.dataDocumento);
       if (payload.interessadoNome) formData.append('interessadoNome', payload.interessadoNome);
       if (payload.interessadoDocumento) {

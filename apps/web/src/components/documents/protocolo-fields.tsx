@@ -5,6 +5,7 @@ import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
 import { ORIGEM_LABEL } from './protocolo-details';
 import { InteressadoFields } from './interessado-fields';
+import { useTiposDocumentais } from '@/hooks/use-tipos-documentais';
 import type { ProtocoloValue } from './protocolo-schema';
 
 const ORIGEM_OPTIONS: readonly ComboboxOption[] = [
@@ -22,8 +23,14 @@ interface Props {
   readonly errors?: Partial<Record<keyof ProtocoloValue, string>>;
 }
 
-/** Data do documento, origem e Interessado, informados ao Protocolar. */
+/** Data do documento, Tipo documental, origem e Interessado, informados ao Protocolar. */
 export function ProtocoloFields({ value, onChange, errors = {} }: Props) {
+  const { data: tiposDocumentais } = useTiposDocumentais();
+  // Só os ativos podem ser escolhidos; os inativos seguem nos documentos que já os usam.
+  const tipoOptions: ComboboxOption[] = (tiposDocumentais ?? [])
+    .filter((tipo) => tipo.isActive)
+    .map((tipo) => ({ value: tipo.id, label: tipo.nome }));
+
   function set<K extends keyof ProtocoloValue>(campo: K, novo: ProtocoloValue[K]) {
     onChange({ ...value, [campo]: novo });
   }
@@ -47,6 +54,22 @@ export function ProtocoloFields({ value, onChange, errors = {} }: Props) {
             <p className="mt-1 text-xs text-muted-foreground">
               Data em que o documento foi produzido, não a do protocolo.
             </p>
+          )}
+        </div>
+        <div>
+          <label className="block text-sm text-muted-foreground mb-1">
+            Tipo documental <span className="text-danger">*</span>
+          </label>
+          <Combobox
+            value={value.tipoDocumentalId ?? ''}
+            onValueChange={(tipoDocumentalId) => set('tipoDocumentalId', tipoDocumentalId)}
+            options={tipoOptions}
+            placeholder="Selecione o Tipo documental"
+            searchPlaceholder="Buscar tipo..."
+            error={!!errors.tipoDocumentalId}
+          />
+          {errors.tipoDocumentalId && (
+            <p className="text-danger text-xs mt-1">{errors.tipoDocumentalId}</p>
           )}
         </div>
         <div>

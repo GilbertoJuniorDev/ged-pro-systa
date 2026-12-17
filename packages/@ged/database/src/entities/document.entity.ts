@@ -11,6 +11,7 @@ import { Department } from './department.entity';
 import { Dossie } from './dossie.entity';
 import { Classe } from './classe.entity';
 import { Temporalidade } from './temporalidade.entity';
+import { TipoDocumental } from './tipo-documental.entity';
 
 import { NIVEL_ACESSO, type NivelAcesso } from './nivel-acesso';
 
@@ -114,6 +115,14 @@ export class Document {
   // Obrigatória em novos documentos; nula nos antigos ("não informado").
   @Column({ name: 'origem', type: 'enum', enum: ['NATO_DIGITAL', 'DIGITALIZADO'], nullable: true })
   origem!: OrigemDocumento | null;
+
+  // Obrigatório em novos documentos; nulo nos antigos ("não informado").
+  @Column({ name: 'tipo_documental_id', type: 'uuid', nullable: true })
+  tipoDocumentalId!: string | null;
+
+  @ManyToOne(() => TipoDocumental, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'tipo_documental_id' })
+  tipoDocumental!: TipoDocumental | null;
 
   @Column({ name: 'interessado_nome', type: 'varchar', length: 200, nullable: true })
   interessadoNome!: string | null;
