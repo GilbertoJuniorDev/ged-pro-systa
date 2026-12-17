@@ -59,7 +59,7 @@ const HOJE = new Date().toISOString().slice(0, 10);
 type DossieRow = Omit<Dossie, 'departamento' | 'arquivo' | 'classe' | 'temporalidade'>;
 type DocumentRow = Omit<
   Document,
-  'departamento' | 'serie' | 'classe' | 'temporalidade' | 'dossie' | 'faseDesde' | 'dataDocumento' | 'serieId'
+  'departamento' | 'classe' | 'temporalidade' | 'dossie' | 'faseDesde' | 'dataDocumento'
 > & {
   faseDesde: Date | string;
   dataDocumento: Date | string;

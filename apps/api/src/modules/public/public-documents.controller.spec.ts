@@ -14,7 +14,7 @@ const makePublicDocumentDto = (overrides: Partial<PublicDocumentDto> = {}): Publ
   arquivoNome: 'edital.pdf',
   arquivoMimeType: 'application/pdf',
   arquivoTamanho: 2048,
-  serie: { id: 'serie-1', codigo: 'FIN-01', nome: 'Contratos financeiros' },
+  classe: { id: 'classe-1', codigo: '01.01', nome: 'Contratos financeiros' },
   destaque: false,
   exigeCadastro: false,
   createdAt: '2026-01-01T00:00:00.000Z',
@@ -37,7 +37,7 @@ describe('PublicDocumentsController', () => {
       | 'listar'
       | 'destaques'
       | 'recentes'
-      | 'series'
+      | 'classes'
       | 'buscarPorId'
       | 'registrarAcesso'
       | 'getDownload'
@@ -49,7 +49,7 @@ describe('PublicDocumentsController', () => {
       listar: jest.fn(),
       destaques: jest.fn(),
       recentes: jest.fn(),
-      series: jest.fn(),
+      classes: jest.fn(),
       buscarPorId: jest.fn(),
       registrarAcesso: jest.fn(),
       getDownload: jest.fn(),
@@ -107,15 +107,15 @@ describe('PublicDocumentsController', () => {
     });
   });
 
-  describe('series', () => {
+  describe('classes', () => {
     it('should delegate to the service', async () => {
-      const series = [{ id: 'serie-1', codigo: 'FIN-01', nome: 'Contratos financeiros' }];
-      publicDocumentsService.series.mockResolvedValue(series);
+      const classes = [{ id: 'classe-1', codigo: '01.01', nome: 'Contratos financeiros' }];
+      publicDocumentsService.classes.mockResolvedValue(classes);
 
-      const result = await controller.series();
+      const result = await controller.classes();
 
-      expect(publicDocumentsService.series).toHaveBeenCalled();
-      expect(result).toBe(series);
+      expect(publicDocumentsService.classes).toHaveBeenCalled();
+      expect(result).toBe(classes);
     });
   });
 

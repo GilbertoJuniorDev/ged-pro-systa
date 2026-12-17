@@ -7,7 +7,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { VISUAL_OUT_DIR } from './support/visual-check';
 
 /**
- * O portal público é sempre claro (ADR 0002). A Combobox compartilhada do filtro de série
+ * O portal público é sempre claro (ADR 0002). A Combobox compartilhada do filtro de Classe
  * pinta-se com os tokens semânticos, e o wrapper `.light` a torna um trecho de Tema claro —
  * então ela continua clara mesmo com o usuário em Tema escuro.
  */
@@ -36,7 +36,7 @@ test('a Combobox do portal continua clara com o usuário em Tema escuro', async 
     .poll(() => page.evaluate(() => document.documentElement.classList.contains('dark')))
     .toBe(true);
 
-  const trigger = page.getByRole('button', { name: /Todas as séries/ });
+  const trigger = page.getByRole('button', { name: /Todas as classes/ });
   const triggerColors = await colorsOf(trigger);
   expect(luminanceOf(triggerColors.background)).toBeGreaterThan(0.8);
   expect(luminanceOf(triggerColors.color)).toBeLessThan(0.1);

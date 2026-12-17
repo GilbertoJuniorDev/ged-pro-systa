@@ -30,9 +30,14 @@ export function PortalDocumentCard({ document, onDownload }: PortalDocumentCardP
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
-          {document.serie.codigo}
-        </span>
+        {document.classe && (
+          <span
+            title={document.classe.nome}
+            className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600"
+          >
+            {document.classe.codigo}
+          </span>
+        )}
         <span>{formatBytes(document.arquivoTamanho)}</span>
       </div>
 

@@ -241,7 +241,6 @@ describe('UploadDocumentForm', () => {
       departamentoId: 'dept-1',
       classeId: 'classe-fin',
     });
-    expect(payload).not.toHaveProperty('serieId');
   });
 
   it('documento em Dossiê usa a Classe do Dossiê: não envia classeId', async () => {

@@ -343,7 +343,7 @@ export interface SubscriptionPaymentDto {
   readonly createdAt: string;
 }
 
-// ── GED — Document Series (Classificação/Temporalidade) ────────────────
+// ── GED — Plano de Classificação (Classe) e Temporalidade versionada ──
 
 export const DESTINACAO_FINAL = {
   GUARDA_PERMANENTE: 'GUARDA_PERMANENTE',
@@ -351,37 +351,6 @@ export const DESTINACAO_FINAL = {
 } as const;
 
 export type DestinacaoFinal = (typeof DESTINACAO_FINAL)[keyof typeof DESTINACAO_FINAL];
-
-export interface DocumentSeriesDto {
-  readonly id: string;
-  readonly codigo: string;
-  readonly nome: string;
-  readonly descricao: string | null;
-  readonly prazoCorrenteMeses: number;
-  readonly prazoIntermediarioMeses: number;
-  readonly destinacaoFinal: DestinacaoFinal;
-  readonly baseLegal: string | null;
-  readonly isActive: boolean;
-  readonly departamentoId: string;
-  readonly seriePaiId: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-export interface UpsertDocumentSeriesInput {
-  readonly codigo: string;
-  readonly nome: string;
-  readonly descricao?: string | null;
-  readonly prazoCorrenteMeses: number;
-  readonly prazoIntermediarioMeses: number;
-  readonly destinacaoFinal: DestinacaoFinal;
-  readonly baseLegal?: string | null;
-  readonly isActive?: boolean;
-  readonly departamentoId: string;
-  readonly seriePaiId?: string | null;
-}
-
-// ── GED — Plano de Classificação (Classe) e Temporalidade versionada ──
 
 export const UNIDADE_PRAZO = {
   MESES: 'MESES',
@@ -747,7 +716,8 @@ export interface PublicDocumentDto {
   readonly arquivoNome: string;
   readonly arquivoMimeType: string;
   readonly arquivoTamanho: number;
-  readonly serie: { readonly id: string; readonly codigo: string; readonly nome: string };
+  // Classe do Documento avulso ou do seu Dossiê; nula quando não classificado.
+  readonly classe: ClasseResumo | null;
   readonly destaque: boolean;
   readonly exigeCadastro: boolean;
   readonly createdAt: string;
@@ -909,7 +879,7 @@ export const DEFAULT_PORTAL_APPEARANCE = {
   logoVersion: 0,
   heroTitle: 'Portal de Documentos Públicos',
   heroSubtitle:
-    'Consulte e baixe documentos disponibilizados publicamente. Busque por nome, filtre por série e acesse o conteúdo em poucos cliques.',
+    'Consulte e baixe documentos disponibilizados publicamente. Busque por nome, filtre por classe e acesse o conteúdo em poucos cliques.',
   footerMessage:
     'Portal público de consulta e download de documentos. Alguns arquivos exigem um cadastro rápido antes do download.',
 } as const satisfies Omit<PortalAppearanceDto, 'updatedAt'>;

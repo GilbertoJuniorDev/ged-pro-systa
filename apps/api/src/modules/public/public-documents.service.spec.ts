@@ -4,18 +4,19 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import type { Repository } from 'typeorm';
 import { NIVEL_ACESSO, DocumentLead } from '@ged/database';
-import type { Document, DocumentSeries } from '@ged/database';
+import type { Classe, Document, Dossie } from '@ged/database';
 import { STORAGE_SERVICE, type IStorageService } from '../storage/interfaces/storage.interface';
 import { PublicDocumentsRepository } from './public-documents.repository';
 import { PublicDocumentsService } from './public-documents.service';
 
-const makeSerie = (overrides: Partial<DocumentSeries> = {}): DocumentSeries =>
+const makeClasse = (overrides: Partial<Classe> = {}): Classe =>
   ({
-    id: 'serie-1',
-    codigo: 'FIN-01',
+    id: 'classe-1',
+    codigo: '01.01',
     nome: 'Contratos financeiros',
+    descricao: 'interna',
     ...overrides,
-  }) as DocumentSeries;
+  }) as Classe;
 
 const makeDocument = (overrides: Partial<Document> = {}): Document =>
   ({
@@ -24,8 +25,10 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
     descricao: 'Descrição pública',
     nivelAcesso: NIVEL_ACESSO.PUBLICO,
     departamentoId: 'dept-secreto',
-    serieId: 'serie-1',
-    serie: makeSerie(),
+    classeId: 'classe-1',
+    classe: makeClasse(),
+    dossieId: null,
+    dossie: null,
     arquivoNome: 'edital.pdf',
     arquivoChave: 'drive-file-id-secreto',
     arquivoMimeType: 'application/pdf',
@@ -43,7 +46,7 @@ describe('PublicDocumentsService', () => {
   let publicDocumentsRepository: jest.Mocked<
     Pick<
       PublicDocumentsRepository,
-      'listar' | 'destaques' | 'recentes' | 'findById' | 'listarSeriesDisponiveis'
+      'listar' | 'destaques' | 'recentes' | 'findById' | 'listarClassesDisponiveis'
     >
   >;
   let documentLeadRepo: jest.Mocked<Repository<DocumentLead>>;
@@ -56,7 +59,7 @@ describe('PublicDocumentsService', () => {
       destaques: jest.fn(),
       recentes: jest.fn(),
       findById: jest.fn(),
-      listarSeriesDisponiveis: jest.fn(),
+      listarClassesDisponiveis: jest.fn(),
     };
     documentLeadRepo = {
       create: jest.fn((input: Partial<DocumentLead>) => input),
@@ -122,7 +125,7 @@ describe('PublicDocumentsService', () => {
           'exigeCadastro',
           'id',
           'nome',
-          'serie',
+          'classe',
         ].sort(),
       );
     });
@@ -151,18 +154,56 @@ describe('PublicDocumentsService', () => {
     });
   });
 
-  describe('series', () => {
+  describe('classe do documento público', () => {
+    it('should expose only id, código and nome of the avulso document Classe', async () => {
+      publicDocumentsRepository.findById.mockResolvedValue(makeDocument());
+
+      const result = await service.buscarPorId('doc-1');
+
+      expect(result.classe).toEqual({ id: 'classe-1', codigo: '01.01', nome: 'Contratos financeiros' });
+    });
+
+    it('should expose the Dossiê Classe for a document inside a Dossiê', async () => {
+      publicDocumentsRepository.findById.mockResolvedValue(
+        makeDocument({
+          classeId: null,
+          classe: null,
+          dossieId: 'dossie-1',
+          dossie: {
+            id: 'dossie-1',
+            classe: makeClasse({ id: 'classe-2', codigo: '02.01', nome: 'Admissões' }),
+          } as Dossie,
+        }),
+      );
+
+      const result = await service.buscarPorId('doc-1');
+
+      expect(result.classe).toEqual({ id: 'classe-2', codigo: '02.01', nome: 'Admissões' });
+    });
+
+    it('should expose classe null for a document without Classe', async () => {
+      publicDocumentsRepository.findById.mockResolvedValue(
+        makeDocument({ classeId: null, classe: null }),
+      );
+
+      const result = await service.buscarPorId('doc-1');
+
+      expect(result.classe).toBeNull();
+    });
+  });
+
+  describe('classes', () => {
     it('should delegate to the repository and return the list unchanged', async () => {
-      const series = [
-        { id: 'serie-1', codigo: 'FIN-01', nome: 'Contratos financeiros' },
-        { id: 'serie-2', codigo: 'RH-01', nome: 'Documentos de RH' },
+      const classes = [
+        { id: 'classe-1', codigo: '01.01', nome: 'Contratos financeiros' },
+        { id: 'classe-2', codigo: '02.01', nome: 'Admissões' },
       ];
-      publicDocumentsRepository.listarSeriesDisponiveis.mockResolvedValue(series);
+      publicDocumentsRepository.listarClassesDisponiveis.mockResolvedValue(classes);
 
-      const result = await service.series();
+      const result = await service.classes();
 
-      expect(publicDocumentsRepository.listarSeriesDisponiveis).toHaveBeenCalled();
-      expect(result).toEqual(series);
+      expect(publicDocumentsRepository.listarClassesDisponiveis).toHaveBeenCalled();
+      expect(result).toEqual(classes);
     });
   });
 

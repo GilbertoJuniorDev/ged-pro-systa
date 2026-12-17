@@ -41,7 +41,7 @@ export class PortalAppearance {
     type: 'varchar',
     length: 400,
     default:
-      'Consulte e baixe documentos disponibilizados publicamente. Busque por nome, filtre por série e acesse o conteúdo em poucos cliques.',
+      'Consulte e baixe documentos disponibilizados publicamente. Busque por nome, filtre por classe e acesse o conteúdo em poucos cliques.',
   })
   heroSubtitle!: string;
 
