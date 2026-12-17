@@ -463,14 +463,6 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
         .expect(400);
     });
 
-    it('should no longer accept série', async () => {
-      await http()
-        .post('/dossies')
-        .set('Authorization', token())
-        .send({ nome: 'Contratos', departamentoId: DEPT, serieId: DEPT })
-        .expect(400);
-    });
-
     it('should fix the vigente Temporalidade of the new Classe on the documents when the Dossiê is reclassified', async () => {
       const classeId = await classeFolha('030', { prazoCorrente: 3, unidade: 'ANOS' });
       const { body: criado } = await http()
@@ -525,7 +517,6 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
           aptoTransferencia: true,
         }),
       );
-      expect(body.data).not.toHaveProperty('serieId');
     });
 
     it('should classify a documento avulso, fixing the vigente versão', async () => {
@@ -565,16 +556,6 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
           aptoTransferencia: false,
         }),
       );
-    });
-
-    it('should no longer accept série when classifying', async () => {
-      documento();
-
-      await http()
-        .patch(`/documents/${DOC_ID}`)
-        .set('Authorization', token())
-        .send({ serieId: DEPT })
-        .expect(400);
     });
   });
 });

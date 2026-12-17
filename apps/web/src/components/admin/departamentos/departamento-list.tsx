@@ -49,7 +49,7 @@ function DeleteConfirm({ departamento, onConfirm, onCancel, isPending }: DeleteC
 function SkeletonRow() {
   return (
     <tr className="border-b border-border">
-      {Array.from({ length: 4 }).map((_, i) => (
+      {Array.from({ length: 5 }).map((_, i) => (
         <td key={i} className="px-4 py-3">
           <div className="h-4 rounded bg-border animate-pulse" style={{ width: i === 1 ? '50%' : '70%' }} />
         </td>
@@ -102,6 +102,7 @@ export function DepartamentoList() {
           <thead>
             <tr className="border-b border-border bg-foreground/5">
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Nome</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Sigla</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Descrição</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Status</th>
               <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">Ações</th>
@@ -113,7 +114,7 @@ export function DepartamentoList() {
               : total === 0
                 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-10 text-center">
+                    <td colSpan={5} className="px-4 py-10 text-center">
                       <div className="flex flex-col items-center gap-2 text-muted-foreground">
                         <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4M9 9v.01M9 12v.01M9 15v.01" />
@@ -127,6 +128,7 @@ export function DepartamentoList() {
                 : departamentos?.map((d) => (
                   <tr key={d.id} className="hover:bg-foreground/5 transition-colors">
                     <td className="px-4 py-3 text-foreground font-medium">{d.nome}</td>
+                    <td className="px-4 py-3 font-mono text-muted-foreground">{d.sigla}</td>
                     <td className="px-4 py-3 text-muted-foreground">{d.descricao ?? '—'}</td>
                     <td className="px-4 py-3">
                       <span

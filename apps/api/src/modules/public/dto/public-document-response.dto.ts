@@ -1,4 +1,4 @@
-import type { PublicDocumentDto } from '@ged/types';
+import type { ClasseResumo, PublicDocumentDto } from '@ged/types';
 
 // Input construído campo-a-campo pelo service (nunca um spread da entidade Document) —
 // só os campos explicitamente listados aqui podem chegar à resposta pública. Em
@@ -11,7 +11,7 @@ interface PublicDocumentResponseInput {
   readonly arquivoNome: string;
   readonly arquivoMimeType: string;
   readonly arquivoTamanho: number;
-  readonly serie: { readonly id: string; readonly codigo: string; readonly nome: string };
+  readonly classe: ClasseResumo | null;
   readonly destaque: boolean;
   readonly exigeCadastro: boolean;
   readonly createdAt: Date;
@@ -24,7 +24,7 @@ export class PublicDocumentResponseDto implements PublicDocumentDto {
   readonly arquivoNome: string;
   readonly arquivoMimeType: string;
   readonly arquivoTamanho: number;
-  readonly serie: { readonly id: string; readonly codigo: string; readonly nome: string };
+  readonly classe: ClasseResumo | null;
   readonly destaque: boolean;
   readonly exigeCadastro: boolean;
   readonly createdAt: string;
@@ -36,7 +36,11 @@ export class PublicDocumentResponseDto implements PublicDocumentDto {
     this.arquivoNome = input.arquivoNome;
     this.arquivoMimeType = input.arquivoMimeType;
     this.arquivoTamanho = input.arquivoTamanho;
-    this.serie = { id: input.serie.id, codigo: input.serie.codigo, nome: input.serie.nome };
+    this.classe = input.classe && {
+      id: input.classe.id,
+      codigo: input.classe.codigo,
+      nome: input.classe.nome,
+    };
     this.destaque = input.destaque;
     this.exigeCadastro = input.exigeCadastro;
     this.createdAt = input.createdAt.toISOString();

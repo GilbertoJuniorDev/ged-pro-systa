@@ -9,7 +9,7 @@ export class QueryPublicDocumentsDto {
 
   @IsOptional()
   @IsUUID()
-  readonly serieId?: string;
+  readonly classeId?: string;
 
   @IsOptional()
   @Type(() => Number)

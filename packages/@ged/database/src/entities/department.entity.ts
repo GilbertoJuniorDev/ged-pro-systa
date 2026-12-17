@@ -15,6 +15,10 @@ export class Department {
   @Column({ name: 'nome', unique: true })
   nome!: string;
 
+  // Sigla única do departamento, usada no código dos Arquivos novos ("FIN-2026-001").
+  @Column({ name: 'sigla', type: 'varchar', length: 10, unique: true })
+  sigla!: string;
+
   @Column({ name: 'descricao', type: 'varchar', nullable: true })
   descricao!: string | null;
 

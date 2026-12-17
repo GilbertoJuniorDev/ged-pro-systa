@@ -47,7 +47,7 @@ const OUTRO_DOC_ID = '33333333-3333-4333-8333-000000000002';
 
 type DocumentRow = Omit<
   Document,
-  'departamento' | 'serie' | 'classe' | 'temporalidade' | 'dossie' | 'faseDesde' | 'dataDocumento' | 'serieId'
+  'departamento' | 'classe' | 'temporalidade' | 'dossie' | 'faseDesde' | 'dataDocumento'
 > & {
   faseDesde: Date | string;
   dataDocumento: Date | string;

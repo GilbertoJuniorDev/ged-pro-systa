@@ -21,9 +21,9 @@ function renderFilter() {
     <PortalSearchFilter
       search=""
       onSearchChange={jest.fn()}
-      serieId=""
-      onSerieChange={jest.fn()}
-      serieOptions={[{ label: 'Série A', value: 'a' }]}
+      classeId=""
+      onClasseChange={jest.fn()}
+      classeOptions={[{ label: '01.01 — Contratos', value: 'a' }]}
     />,
   );
 }
@@ -34,7 +34,7 @@ describe('PortalSearchFilter', () => {
     document.documentElement.className = '';
   });
 
-  it('forces the série Combobox into a light-theme subtree', () => {
+  it('forces the Classe Combobox into a light-theme subtree', () => {
     renderFilter();
 
     expect(screen.getByRole('button').closest('.light')).not.toBeNull();

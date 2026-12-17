@@ -7,7 +7,7 @@ import {
   usePublicDestaques,
   usePublicRecentes,
   usePublicDocument,
-  usePublicSeries,
+  usePublicClasses,
   useRegisterAccess,
 } from './use-public-documents';
 import { apiClient } from '../lib/api-client';
@@ -38,7 +38,7 @@ function makePublicDocumentDto(overrides: Partial<PublicDocumentDto> = {}): Publ
     arquivoNome: 'documento.pdf',
     arquivoMimeType: 'application/pdf',
     arquivoTamanho: 1024,
-    serie: { id: 'serie-1', codigo: 'S1', nome: 'Série 1' },
+    classe: { id: 'classe-1', codigo: '01.01', nome: 'Contratos' },
     destaque: false,
     exigeCadastro: false,
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -75,6 +75,18 @@ describe('usePublicDocuments', () => {
     // Garante que nenhum { token } foi passado (assinatura pública, sem 2º argumento).
     expect(mockedApiClient.get).toHaveBeenCalledTimes(1);
     expect(mockedApiClient.get.mock.calls[0]).toHaveLength(1);
+  });
+
+  it('should filter by Classe through the classeId query param', async () => {
+    mockedApiClient.get.mockResolvedValue({ data: [], total: 0, page: 1, limit: 12 });
+
+    const { result } = renderHook(() => usePublicDocuments({ classeId: 'classe-1' }), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(mockedApiClient.get).toHaveBeenCalledWith('/public/documents?classeId=classe-1');
   });
 
   it('should set isError when fetch fails', async () => {
@@ -154,21 +166,21 @@ describe('usePublicDocument', () => {
   });
 });
 
-describe('usePublicSeries', () => {
+describe('usePublicClasses', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('should fetch the full list of available séries without a token', async () => {
-    const series = [{ id: 'serie-1', codigo: 'FIN-01', nome: 'Contratos financeiros' }];
-    mockedApiClient.get.mockResolvedValue(series);
+  it('should fetch the full list of available Classes without a token', async () => {
+    const classes = [{ id: 'classe-1', codigo: '01.01', nome: 'Contratos financeiros' }];
+    mockedApiClient.get.mockResolvedValue(classes);
 
-    const { result } = renderHook(() => usePublicSeries(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => usePublicClasses(), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(result.current.data).toEqual(series);
-    expect(mockedApiClient.get).toHaveBeenCalledWith('/public/documents/series');
+    expect(result.current.data).toEqual(classes);
+    expect(mockedApiClient.get).toHaveBeenCalledWith('/public/documents/classes');
     expect(mockedApiClient.get.mock.calls[0]).toHaveLength(1);
   });
 });

@@ -7,9 +7,9 @@ import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 interface PortalSearchFilterProps {
   readonly search: string;
   readonly onSearchChange: (value: string) => void;
-  readonly serieId: string;
-  readonly onSerieChange: (value: string) => void;
-  readonly serieOptions: readonly ComboboxOption[];
+  readonly classeId: string;
+  readonly onClasseChange: (value: string) => void;
+  readonly classeOptions: readonly ComboboxOption[];
 }
 
 const DEBOUNCE_MS = 400;
@@ -19,9 +19,9 @@ const DEBOUNCE_MS = 400;
 export function PortalSearchFilter({
   search,
   onSearchChange,
-  serieId,
-  onSerieChange,
-  serieOptions,
+  classeId,
+  onClasseChange,
+  classeOptions,
 }: PortalSearchFilterProps) {
   const [draft, setDraft] = useState(search);
 
@@ -52,10 +52,10 @@ export function PortalSearchFilter({
             `--ged-*` são redeclarados no próprio wrapper, então ela fica clara mesmo com
             <html class="dark"> — o portal público é sempre claro. */}
         <Combobox
-          value={serieId}
-          onValueChange={onSerieChange}
-          options={serieOptions}
-          placeholder="Todas as séries"
+          value={classeId}
+          onValueChange={onClasseChange}
+          options={classeOptions}
+          placeholder="Todas as classes"
           className="light"
         />
       </div>

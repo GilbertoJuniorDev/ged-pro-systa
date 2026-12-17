@@ -72,8 +72,6 @@ type ArquivoRow = Omit<Arquivo, 'departamento'>;
 type DocumentRow = Omit<
   Document,
   | 'departamento'
-  | 'serie'
-  | 'serieId'
   | 'classe'
   | 'temporalidade'
   | 'dossie'

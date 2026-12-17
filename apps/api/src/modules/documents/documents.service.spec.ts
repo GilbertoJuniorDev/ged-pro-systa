@@ -1224,12 +1224,11 @@ describe('DocumentsService', () => {
       expect(dto.classe).toEqual({ id: 'classe-2', codigo: '020', nome: 'Processos' });
     });
 
-    it('returns the Classe (id, código e nome) and no série', () => {
+    it('returns the Classe (id, código e nome)', () => {
       const dto = service.toResponseDto(makeDocument());
 
       expect(dto.classeId).toBe('classe-1');
       expect(dto.classe).toEqual({ id: 'classe-1', codigo: '010.1', nome: 'Contratos' });
-      expect(dto).not.toHaveProperty('serieId');
     });
 
     it('never includes arquivoChave in the response', () => {

@@ -21,7 +21,6 @@ import { SystemModule } from './modules/system/system.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { AppearanceModule } from './modules/appearance/appearance.module';
 import { StorageModule } from './modules/storage/storage.module';
-import { DocumentSeriesModule } from './modules/document-series/document-series.module';
 import { ClassesModule } from './modules/classes/classes.module';
 import { TiposDocumentaisModule } from './modules/tipos-documentais/tipos-documentais.module';
 import { DossiesModule } from './modules/dossies/dossies.module';
@@ -74,7 +73,6 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     SystemSettingsModule,
     AppearanceModule,
     StorageModule,
-    DocumentSeriesModule,
     ClassesModule,
     TiposDocumentaisModule,
     ArquivosModule,

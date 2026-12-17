@@ -8,7 +8,6 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { Department } from './department.entity';
-import { DocumentSeries } from './document-series.entity';
 import { Dossie } from './dossie.entity';
 import { Classe } from './classe.entity';
 import { Temporalidade } from './temporalidade.entity';
@@ -62,13 +61,6 @@ export class Document {
   @ManyToOne(() => Department, { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'departamento_id' })
   departamento!: Department | null;
-
-  @Column({ name: 'serie_id', type: 'uuid', nullable: true })
-  serieId!: string | null;
-
-  @ManyToOne(() => DocumentSeries, { onDelete: 'RESTRICT', nullable: true })
-  @JoinColumn({ name: 'serie_id' })
-  serie!: DocumentSeries | null;
 
   // Classe própria só para Documento avulso; em Dossiê vale a Classe do Dossiê.
   @Column({ name: 'classe_id', type: 'uuid', nullable: true })

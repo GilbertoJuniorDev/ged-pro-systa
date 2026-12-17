@@ -39,6 +39,7 @@ export class DepartmentsService {
     if (existing) {
       throw new ConflictException('Já existe um departamento com este nome');
     }
+    await this.assertSiglaDisponivel(data.sigla);
 
     return this.departmentRepository.create(data);
   }
@@ -52,8 +53,19 @@ export class DepartmentsService {
         throw new ConflictException('Já existe um departamento com este nome');
       }
     }
+    if (data.sigla) {
+      await this.assertSiglaDisponivel(data.sigla, id);
+    }
 
     return this.departmentRepository.update(id, data);
+  }
+
+  // A sigla entra no código dos Arquivos novos; trocá-la não altera códigos já emitidos.
+  private async assertSiglaDisponivel(sigla: string, departamentoId?: string): Promise<void> {
+    const existing = await this.departmentRepository.findBySigla(sigla);
+    if (existing && existing.id !== departamentoId) {
+      throw new ConflictException('Já existe um departamento com esta sigla');
+    }
   }
 
   async remove(id: string): Promise<void> {

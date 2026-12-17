@@ -8,7 +8,13 @@ import {
   Unique,
 } from 'typeorm';
 import { Classe } from './classe.entity';
-import type { DestinacaoFinal } from './document-series.entity';
+
+export const DESTINACAO_FINAL = {
+  GUARDA_PERMANENTE: 'GUARDA_PERMANENTE',
+  ELIMINACAO: 'ELIMINACAO',
+} as const;
+
+export type DestinacaoFinal = (typeof DESTINACAO_FINAL)[keyof typeof DESTINACAO_FINAL];
 
 export const UNIDADE_PRAZO = {
   MESES: 'MESES',
