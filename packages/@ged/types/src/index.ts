@@ -472,6 +472,23 @@ export interface DossieDto {
   readonly updatedAt: string;
 }
 
+// ── GED — Fila Classificar documentos ───────────────────────────────────
+// Dossiês e Documentos avulsos sem Classe: no GED não contam prazo nem podem ser
+// transferidos. GET /classificar-documentos/{dossies,documentos}; POST /classificar-documentos.
+
+export interface ClassificarDocumentosInput {
+  readonly classeId: string;
+  readonly dossieIds?: readonly string[];
+  readonly documentIds?: readonly string[];
+  // Adotado só por Documentos ainda sem departamento.
+  readonly departamentoId?: string;
+}
+
+export interface ClassificacaoEmLoteResult {
+  readonly dossiesClassificados: number;
+  readonly documentosClassificados: number;
+}
+
 export interface UpsertDossieInput {
   readonly nome: string;
   readonly descricao?: string | null;
@@ -593,7 +610,7 @@ export interface DocumentDto {
   readonly validade: string | null;
   readonly nivelAcesso: NivelAcesso;
   readonly departamentoId: string | null;
-  // Classe própria (só documento avulso; em Dossiê vale a Classe do Dossiê).
+  // Classe própria (documento avulso) ou, para documento em Dossiê, a Classe do Dossiê.
   readonly classeId: string | null;
   readonly classe: ClasseResumo | null;
   // Versão da Temporalidade fixada no Documento — base dos vencimentos.

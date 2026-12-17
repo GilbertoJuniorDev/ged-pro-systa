@@ -20,12 +20,11 @@ export function rotuloClasse(classe: ClasseResumo | null | undefined): string {
   return classe ? `${classe.codigo} — ${classe.nome}` : 'Não classificado';
 }
 
-// Documento em Dossiê não tem Classe própria: vale a Classe do Dossiê.
+// Documento em Dossiê não tem Classe própria: a API já devolve nele a Classe do Dossiê.
 export function rotuloClasseDoDocumento(
   documento: Pick<DocumentDto, 'classe' | 'dossieId'>,
 ): string {
-  if (documento.classe) return rotuloClasse(documento.classe);
-  return documento.dossieId ? 'Classe do Dossiê' : 'Não classificado';
+  return rotuloClasse(documento.classe);
 }
 
 // Para respostas que trazem só o classeId (ex.: Dossiê).

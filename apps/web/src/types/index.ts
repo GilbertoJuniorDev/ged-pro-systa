@@ -86,6 +86,8 @@ export type {
   PortalAppearanceDto,
   UpdatePortalAppearanceInput,
   PortalAppearanceAdminDto,
+  ClassificarDocumentosInput,
+  ClassificacaoEmLoteResult,
 } from '@ged/types';
 export {
   SUBSCRIPTION_STATUS,
