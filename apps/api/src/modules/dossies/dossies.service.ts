@@ -18,6 +18,9 @@ import { resolveAccessScope } from '../documents/access-scope';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { hojeComoData } from '../../common/datas/data-civil';
+import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
+import type { IPermissionChecker } from '../../common/guards/permissions.guard';
+import { assertPodeClassificar } from '../documents/authorization/can-classify';
 import {
   DOSSIE_NO_ARQUIVO,
   assertNaoMenosRestritoQueOPai,
@@ -63,6 +66,8 @@ export class DossiesService {
     private readonly classesService: ClassesService,
     private readonly nivelAcessoCascata: NivelAcessoCascataService,
     private readonly modoUsoService: ModoUsoService,
+    @Inject(USER_PERMISSIONS_SERVICE)
+    private readonly permissionChecker: IPermissionChecker,
   ) {}
 
   private async findArquivo(arquivoId: string): Promise<Arquivo> {
@@ -134,9 +139,8 @@ export class DossiesService {
     return this.dossieRepository.countDocumentsByDossie(dossieIds, accessScope);
   }
 
-  // `user` opcional: o caminho de escrita (update/remove, já restrito por @Permissions via
-  // PermissionsGuard) carrega o dossiê sem checagem de escopo. Na leitura, `user` é
-  // fornecido e o acesso é validado.
+  // `user` omitido só para recarregar um dossiê já validado na mesma operação; leitura e
+  // escrita a pedido do usuário sempre passam `user`, e fora do escopo dele dá 404.
   async findOne(id: string, user?: JwtPayload): Promise<Dossie> {
     const dossie = await this.dossieRepository.findById(id);
     if (!dossie) throw new NotFoundException('Dossiê não encontrado');
@@ -178,8 +182,12 @@ export class DossiesService {
   }
 
   async update(id: string, data: UpdateDossieInput, user: JwtPayload): Promise<DossieAtualizado> {
-    const current = await this.findOne(id);
+    const current = await this.findOne(id, user);
     const { nivelAcesso, classeId, ...dados } = data;
+    const reclassificar = classeId !== undefined && classeId !== current.classeId;
+    if (reclassificar) {
+      await assertPodeClassificar(user, this.permissionChecker);
+    }
     assertInteressadoComNome(
       data.interessadoNome !== undefined ? data.interessadoNome : current.interessadoNome,
       data.interessadoDocumento !== undefined
@@ -193,7 +201,7 @@ export class DossiesService {
     }
 
     const arquivoAlvoId = data.arquivoId !== undefined ? data.arquivoId : current.arquivoId;
-    if (arquivoAlvoId !== current.arquivoId || (classeId !== undefined && classeId !== current.classeId)) {
+    if (arquivoAlvoId !== current.arquivoId || reclassificar) {
       // Classe e Arquivo decidem a versão fixada e a data de início da contagem.
       await this.assertPodeMudarClassificacao(current);
     }
@@ -205,12 +213,8 @@ export class DossiesService {
       assertNaoMenosRestritoQueOPai(nivelAlvo, arquivo.nivelAcesso, DOSSIE_NO_ARQUIVO);
     }
 
-    const reclassificar = classeId !== undefined && classeId !== current.classeId;
-    if (reclassificar && (await this.dossieRepository.temDocumentoForaDaFaseCorrente(id))) {
-      // Reclassificar refixaria a Temporalidade de documentos já transferidos ou recolhidos.
-      throw new ConflictException(
-        'Dossiê com documento fora da Fase Corrente não pode mudar de Classe',
-      );
+    if (reclassificar) {
+      await this.assertSemDocumentoForaDaCorrente(id);
     }
     const classificacao = reclassificar
       ? await this.classesService.resolverClassificacao(classeId, current.departamentoId)
@@ -283,8 +287,31 @@ export class DossiesService {
     await this.assertArquivoAberto(dossie);
   }
 
-  async remove(id: string): Promise<void> {
-    await this.findOne(id);
+  // Reclassificar refixaria a Temporalidade de documentos já transferidos ou recolhidos.
+  private async assertSemDocumentoForaDaCorrente(id: string): Promise<void> {
+    if (await this.dossieRepository.temDocumentoForaDaFaseCorrente(id)) {
+      throw new ConflictException(
+        'Dossiê com documento fora da Fase Corrente não pode mudar de Classe',
+      );
+    }
+  }
+
+  // Validação de um Dossiê da fila antes da classificação em lote: as mesmas regras de
+  // trocar a Classe no update (aberto, Arquivo aberto, documentos na Corrente).
+  async assertPodeReceberClasse(dossie: Dossie): Promise<void> {
+    await this.assertPodeMudarClassificacao(dossie);
+    await this.assertSemDocumentoForaDaCorrente(dossie.id);
+  }
+
+  // Os documentos saem do Dossiê (FK SET NULL) e voltam à fila Classificar documentos, sem
+  // a Temporalidade que vinha dele. Documento já transferido ou recolhido não volta: 409.
+  async remove(id: string, user: JwtPayload): Promise<void> {
+    await this.findOne(id, user);
+    if (await this.dossieRepository.temDocumentoForaDaFaseCorrente(id)) {
+      throw new ConflictException(
+        'Dossiê com documento fora da Fase Corrente não pode ser excluído',
+      );
+    }
     return this.dossieRepository.delete(id);
   }
 }

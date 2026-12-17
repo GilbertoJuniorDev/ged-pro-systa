@@ -26,6 +26,9 @@ import { UserDepartmentsService } from '../user-departments/user-departments.ser
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { hojeComoData } from '../../common/datas/data-civil';
+import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
+import type { IPermissionChecker } from '../../common/guards/permissions.guard';
+import { assertPodeClassificar } from './authorization/can-classify';
 import { podeAlterarDocumento, resolveAccessScope } from './access-scope';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
@@ -38,7 +41,7 @@ import type {
   TipoDocumentalResumo,
 } from './dto/document-response.dto';
 import { calcularCicloDeVida, situacaoDoDocumento } from './ciclo-de-vida';
-import { temporalidadeDoDossie } from './temporalidade-do-dossie';
+import { assertDossieRecebeDocumentos, temporalidadeDoDossie } from './temporalidade-do-dossie';
 import {
   DOCUMENT_RELATIONS,
   DOCUMENT_REPOSITORY,
@@ -130,6 +133,8 @@ export class DocumentsService {
     private readonly dataSource: DataSource,
     private readonly applyConfidentiality: ApplyDocumentConfidentialityUseCase,
     private readonly modoUsoService: ModoUsoService,
+    @Inject(USER_PERMISSIONS_SERVICE)
+    private readonly permissionChecker: IPermissionChecker,
   ) {}
 
   // No RED, respostas de Documento omitem Fase, prazos e Destinação. Consultado uma vez por
@@ -383,6 +388,9 @@ export class DocumentsService {
     actingUser: JwtPayload,
   ): Promise<Document> {
     const current = await this.findOneParaAlterar(id, actingUser);
+    if (data.classeId !== undefined && data.classeId !== current.classeId) {
+      await assertPodeClassificar(actingUser, this.permissionChecker);
+    }
     const departamentoAdotado = await this.resolverDepartamentoAdotado(
       current,
       data.departamentoId,
@@ -402,20 +410,24 @@ export class DocumentsService {
       );
     }
 
-    // Invariante filho ≥ pai: vale ao entrar num Dossiê e, no mesmo Dossiê, se o nível mudar.
-    const dossieAlvoId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
-    if (dossieAlvoId && (data.nivelAcesso !== undefined || data.dossieId !== undefined)) {
-      const dossieAlvo = await this.dossieRepo.findOne({ where: { id: dossieAlvoId } });
-      if (dossieAlvo) {
-        assertNaoMenosRestritoQueOPai(
-          data.nivelAcesso ?? current.nivelAcesso,
-          dossieAlvo.nivelAcesso,
-          DOCUMENTO_NO_DOSSIE,
-        );
-      }
-    }
-
     return this.dataSource.transaction(async (manager) => {
+      // Invariante filho ≥ pai: vale ao entrar num Dossiê e, no mesmo Dossiê, se o nível
+      // mudar. Lido na transação da escrita, com trava, para não correr com a cascata.
+      const dossieAlvoId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
+      if (dossieAlvoId && (data.nivelAcesso !== undefined || data.dossieId !== undefined)) {
+        const dossieAlvo = await manager.findOne(Dossie, {
+          where: { id: dossieAlvoId },
+          lock: { mode: 'pessimistic_read' },
+        });
+        if (dossieAlvo) {
+          assertNaoMenosRestritoQueOPai(
+            data.nivelAcesso ?? current.nivelAcesso,
+            dossieAlvo.nivelAcesso,
+            DOCUMENTO_NO_DOSSIE,
+          );
+        }
+      }
+
       const managesConfidentiality =
         data.nivelAcesso !== undefined ||
         data.accessDepartamentoIds !== undefined ||
@@ -518,6 +530,7 @@ export class DocumentsService {
           'O dossiê deve pertencer ao mesmo departamento do documento',
         );
       }
+      assertDossieRecebeDocumentos(dossie);
       return {
         classeId: null,
         temporalidadeId: await temporalidadeDoDossie(dossie, this.classesService),
@@ -758,3 +771,4 @@ export function exclusaoPendenteDe(document: Document): ExclusaoPendenteResponse
     motivo: motivoExclusaoSolicitada,
   };
 }
+

@@ -1,3 +1,4 @@
+import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
@@ -98,6 +99,7 @@ describe('DossiesController', () => {
         { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
+        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
       ],
     })
       .overrideGuard(PermissionsGuard)
@@ -229,7 +231,7 @@ describe('DossiesController', () => {
       await expect(
         controller.remove(makeHttpRequest(), makeJwtPayload(), 'dossie-1'),
       ).resolves.toBeUndefined();
-      expect(dossiesService.remove).toHaveBeenCalledWith('dossie-1');
+      expect(dossiesService.remove).toHaveBeenCalledWith('dossie-1', makeJwtPayload());
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           acao: 'DELETAR_DOSSIE',

@@ -28,7 +28,7 @@ import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidenti
 import { ClassesService } from '../../classes/classes.service';
 import { ModoUsoService } from '../../modo-uso/modo-uso.service';
 import { TiposDocumentaisService } from '../../tipos-documentais/tipos-documentais.service';
-import { temporalidadeDoDossie } from '../temporalidade-do-dossie';
+import { assertDossieRecebeDocumentos, temporalidadeDoDossie } from '../temporalidade-do-dossie';
 import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-protocolo';
 import { dataCivil, hojeComoData } from '../../../common/datas/data-civil';
 import { hashSha256 } from '../protocolo/hash-conteudo';
@@ -155,6 +155,7 @@ export class UploadDocumentUseCase {
           'O dossiê deve pertencer ao mesmo departamento do documento',
         );
       }
+      assertDossieRecebeDocumentos(dossie);
       assertNaoMenosRestritoQueOPai(
         data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO,
         dossie.nivelAcesso,
