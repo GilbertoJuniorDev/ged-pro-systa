@@ -5,6 +5,7 @@ import { useUploadDocument } from '../../hooks/use-documents';
 import { useDepartments } from '../../hooks/use-departments';
 import { useClasses } from '../../hooks/use-classes';
 import { useDossieOptions } from '../../hooks/use-dossies';
+import { useTiposDocumentais } from '../../hooks/use-tipos-documentais';
 
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
@@ -28,6 +29,10 @@ jest.mock('../../hooks/use-classes', () => ({
 
 jest.mock('../../hooks/use-dossies', () => ({
   useDossieOptions: jest.fn(),
+}));
+
+jest.mock('../../hooks/use-tipos-documentais', () => ({
+  useTiposDocumentais: jest.fn(),
 }));
 
 jest.mock('../../hooks/use-users', () => ({
@@ -62,6 +67,23 @@ const PLANO = [
   classe('classe-rh', '01.2', 'Admissões', { departamentoIds: ['dept-rh'] }),
 ];
 
+function tipoDocumental(id: string, nome: string, isActive = true) {
+  return {
+    id,
+    nome,
+    descricao: null,
+    isActive,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
+
+const TIPOS_DOCUMENTAIS = [
+  tipoDocumental('tipo-contrato', 'Contrato'),
+  tipoDocumental('tipo-memorando', 'Memorando', false),
+  tipoDocumental('tipo-oficio', 'Ofício'),
+];
+
 const mockPush = jest.fn();
 const mockMutate = jest.fn();
 
@@ -77,6 +99,7 @@ function setup({
     data: [{ id: 'dept-1', nome: 'Financeiro' }],
   });
   (useClasses as jest.Mock).mockReturnValue({ data: PLANO });
+  (useTiposDocumentais as jest.Mock).mockReturnValue({ data: TIPOS_DOCUMENTAIS });
   (useDossieOptions as jest.Mock).mockReturnValue({
     data: [{ id: 'dossie-1', nome: 'Processo 123' }],
   });
@@ -107,6 +130,17 @@ function escolherOrigem(label: 'Nato-digital' | 'Digitalizado') {
   fireEvent.click(screen.getByRole('option', { name: label }));
 }
 
+function escolherTipoDocumental(label: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'Selecione o Tipo documental' }));
+  fireEvent.click(screen.getByRole('option', { name: label }));
+}
+
+// Campos obrigatórios do Protocolar além do arquivo.
+function preencherObrigatorios(origem: 'Nato-digital' | 'Digitalizado' = 'Nato-digital') {
+  escolherTipoDocumental('Ofício');
+  escolherOrigem(origem);
+}
+
 function hojeLocal(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -117,11 +151,11 @@ describe('UploadDocumentForm', () => {
     jest.clearAllMocks();
   });
 
-  it('submits with only the file and the origem when no other field is filled (upload só repositório)', async () => {
+  it('submits with only the file, the Tipo documental and the origem when no other field is filled (upload só repositório)', async () => {
     setup();
     const { container } = render(<UploadDocumentForm />);
     const file = attachFile(container);
-    escolherOrigem('Nato-digital');
+    preencherObrigatorios('Nato-digital');
 
     fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
 
@@ -141,15 +175,40 @@ describe('UploadDocumentForm', () => {
       accessUserIds: [],
       dataDocumento: hojeLocal(),
       origem: 'NATO_DIGITAL',
+      tipoDocumentalId: 'tipo-oficio',
       interessadoNome: undefined,
       interessadoDocumento: undefined,
     });
+  });
+
+  it('exige o Tipo documental', async () => {
+    setup();
+    const { container } = render(<UploadDocumentForm />);
+    attachFile(container);
+    escolherOrigem('Nato-digital');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
+
+    expect(await screen.findByText('Selecione o Tipo documental')).toBeInTheDocument();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+
+  it('oferece só os Tipos documentais ativos', () => {
+    setup();
+    render(<UploadDocumentForm />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Selecione o Tipo documental' }));
+
+    expect(screen.getByRole('option', { name: 'Contrato' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Ofício' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Memorando' })).not.toBeInTheDocument();
   });
 
   it('exige a origem do documento', async () => {
     setup();
     const { container } = render(<UploadDocumentForm />);
     attachFile(container);
+    escolherTipoDocumental('Ofício');
 
     fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
 
@@ -161,7 +220,7 @@ describe('UploadDocumentForm', () => {
     setup();
     const { container } = render(<UploadDocumentForm />);
     attachFile(container);
-    escolherOrigem('Digitalizado');
+    preencherObrigatorios('Digitalizado');
     fireEvent.change(screen.getByLabelText('Interessado'), { target: { value: 'Maria da Silva' } });
     fireEvent.change(screen.getByLabelText('CPF/CNPJ do Interessado'), {
       target: { value: '529.982.247-25' },
@@ -185,7 +244,7 @@ describe('UploadDocumentForm', () => {
     setup();
     const { container } = render(<UploadDocumentForm />);
     attachFile(container);
-    escolherOrigem('Digitalizado');
+    preencherObrigatorios('Digitalizado');
     fireEvent.change(screen.getByLabelText('Interessado'), { target: { value: nome } });
     fireEvent.change(screen.getByLabelText('CPF/CNPJ do Interessado'), { target: { value: documento } });
 
@@ -230,7 +289,7 @@ describe('UploadDocumentForm', () => {
     expect(screen.queryByRole('option', { name: '01 — Administração' })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: '01.2 — Admissões' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('option', { name: '01.1 — Contratos' }));
-    escolherOrigem('Nato-digital');
+    preencherObrigatorios('Nato-digital');
 
     fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
 
@@ -255,7 +314,7 @@ describe('UploadDocumentForm', () => {
     fireEvent.click(screen.getByRole('option', { name: '01.1 — Contratos' }));
     fireEvent.click(screen.getByRole('button', { name: 'Nenhum (avulso)' }));
     fireEvent.click(screen.getByRole('option', { name: 'Processo 123' }));
-    escolherOrigem('Nato-digital');
+    preencherObrigatorios('Nato-digital');
 
     expect(screen.getByText('O documento usa a Classe do Dossiê.')).toBeInTheDocument();
 
@@ -273,7 +332,7 @@ describe('UploadDocumentForm', () => {
       attachFile(container);
       fireEvent.click(screen.getByRole('button', { name: 'Selecione o departamento' }));
       fireEvent.click(screen.getByRole('option', { name: 'Financeiro' }));
-      escolherOrigem('Nato-digital');
+      preencherObrigatorios('Nato-digital');
 
       fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
 
@@ -301,7 +360,7 @@ describe('UploadDocumentForm', () => {
       fireEvent.click(screen.getByRole('option', { name: 'Financeiro' }));
       fireEvent.click(screen.getByRole('button', { name: 'Nenhum (avulso)' }));
       fireEvent.click(screen.getByRole('option', { name: 'Processo 123' }));
-      escolherOrigem('Nato-digital');
+      preencherObrigatorios('Nato-digital');
 
       fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
 

@@ -11,6 +11,7 @@ type ProtocoloDocument = Pick<
   | 'numeroProtocolo'
   | 'hashSha256'
   | 'dataDocumento'
+  | 'tipoDocumental'
   | 'origem'
   | 'interessadoNome'
   | 'interessadoDocumento'
@@ -47,6 +48,9 @@ export function ProtocoloDetails({ document }: { document: ProtocoloDocument }) 
         <span className="font-mono">{document.numeroProtocolo}</span>
       </Item>
       <Item label="Data do documento">{formatarDia(document.dataDocumento)}</Item>
+      <Item label="Tipo documental">
+        {document.tipoDocumental ? document.tipoDocumental.nome : <NaoInformado />}
+      </Item>
       <Item label="Origem">
         {document.origem ? ORIGEM_LABEL[document.origem] : <NaoInformado />}
       </Item>
