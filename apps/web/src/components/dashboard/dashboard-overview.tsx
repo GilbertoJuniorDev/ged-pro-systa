@@ -1,13 +1,27 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRightLeft, Files, FolderOpen, HardDrive, Upload } from 'lucide-react';
+import {
+  Archive,
+  ArrowRightLeft,
+  CalendarX,
+  Files,
+  HardDrive,
+  Hourglass,
+  Lock,
+  Tags,
+  Upload,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { MODO_USO } from '@ged/types';
+import type { DashboardSummaryDto } from '@/types';
 import { formatBytes } from '@/lib/utils';
 import { useDocuments } from '@/hooks/use-documents';
 import { useDashboardAdminSummary, useDashboardSummary } from '@/hooks/use-dashboard';
 import { DashboardGreeting } from './dashboard-greeting';
 import { DashboardSkeleton } from './dashboard-skeleton';
 import { StatCard } from './stat-card';
+import type { StatCardTone } from './stat-card';
 import { DocumentosPorFaseChart } from './documentos-por-fase-chart';
 import { DocumentosPorNivelAcessoChart } from './documentos-por-nivel-acesso-chart';
 import { DocumentosPorDestinacaoChart } from './documentos-por-destinacao-chart';
@@ -73,54 +87,98 @@ function EmptyState() {
 }
 
 interface DashboardContentProps {
-  readonly summary: NonNullable<ReturnType<typeof useDashboardSummary>['data']>;
+  readonly summary: DashboardSummaryDto;
   readonly departamentos: ReturnType<typeof useDashboardAdminSummary>['data'];
 }
 
-function DashboardContent({ summary, departamentos }: DashboardContentProps) {
-  const temTransferenciasPendentes = summary.documentosElegiveisTransferencia > 0;
+interface Kpi {
+  readonly title: string;
+  readonly value: string | number;
+  readonly icon: LucideIcon;
+  readonly tone: StatCardTone;
+  readonly hint?: string;
+}
 
+/** KPIs do Modo de uso ativo: no RED não há Fase, prazo nem Destinação. */
+function kpisDoModo(summary: DashboardSummaryDto): Kpi[] {
+  const comuns: Kpi[] = [
+    { title: 'Arquivos', value: summary.totalArquivos, icon: Archive, tone: 'secondary' },
+    { title: 'Documentos', value: summary.totalDocumentos, icon: Files, tone: 'primary' },
+    {
+      title: 'Armazenamento',
+      value: formatBytes(summary.armazenamentoTotalBytes),
+      icon: HardDrive,
+      tone: 'info',
+    },
+  ];
+
+  if (summary.modoUso === MODO_USO.RED) {
+    return [
+      ...comuns,
+      {
+        title: 'Vencidos',
+        value: summary.documentosVencidos,
+        icon: CalendarX,
+        tone: summary.documentosVencidos > 0 ? 'danger' : 'success',
+        hint: 'Validade expirada',
+      },
+      {
+        title: 'Confidenciais',
+        value: summary.documentosConfidenciais,
+        icon: Lock,
+        tone: 'warning',
+        hint: 'Restritos e Sigilosos',
+      },
+    ];
+  }
+
+  return [
+    ...comuns,
+    {
+      title: 'Pendentes de classificação',
+      value: summary.documentosPendentesClassificacao,
+      icon: Tags,
+      tone: summary.documentosPendentesClassificacao > 0 ? 'warning' : 'success',
+      hint: 'Sem Classe atribuída',
+    },
+    {
+      title: 'Aptos para transferência',
+      value: summary.documentosAptosTransferencia,
+      icon: ArrowRightLeft,
+      tone: summary.documentosAptosTransferencia > 0 ? 'warning' : 'success',
+      hint: 'Prazo da fase corrente cumprido',
+    },
+    {
+      title: 'Aguardando destinação',
+      value: summary.documentosAguardandoDestinacao,
+      icon: Hourglass,
+      tone: summary.documentosAguardandoDestinacao > 0 ? 'warning' : 'success',
+      hint: 'Prazo da fase intermediária cumprido',
+    },
+  ];
+}
+
+function DashboardContent({ summary, departamentos }: DashboardContentProps) {
   return (
     <>
-      <div className="mb-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="animate-slide-up" style={{ animationDelay: '0ms' }}>
-          <StatCard title="Total de documentos" value={summary.totalDocumentos} icon={Files} tone="primary" />
-        </div>
-        <div className="animate-slide-up" style={{ animationDelay: '75ms' }}>
-          <StatCard
-            title="Armazenamento utilizado"
-            value={formatBytes(summary.armazenamentoTotalBytes)}
-            icon={HardDrive}
-            tone="info"
-          />
-        </div>
-        <div className="animate-slide-up" style={{ animationDelay: '150ms' }}>
-          <StatCard
-            title="Aptos para transferência"
-            value={summary.documentosElegiveisTransferencia}
-            icon={ArrowRightLeft}
-            tone={temTransferenciasPendentes ? 'warning' : 'success'}
-            hint={
-              temTransferenciasPendentes
-                ? 'Prazo da fase corrente vencido'
-                : 'Nenhum documento pendente'
-            }
-          />
-        </div>
-        <div className="animate-slide-up" style={{ animationDelay: '225ms' }}>
-          <StatCard
-            title="Documentos na fase corrente"
-            value={summary.documentosPorFase.corrente}
-            icon={FolderOpen}
-            tone="secondary"
-          />
-        </div>
+      <div className="mb-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {kpisDoModo(summary).map((kpi, index) => (
+          <div
+            key={kpi.title}
+            className="animate-slide-up"
+            style={{ animationDelay: `${index * 75}ms` }}
+          >
+            <StatCard {...kpi} />
+          </div>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <DocumentosPorFaseChart data={summary.documentosPorFase} />
+        {summary.modoUso === MODO_USO.GED && <DocumentosPorFaseChart data={summary.documentosPorFase} />}
         <DocumentosPorNivelAcessoChart data={summary.documentosPorNivelAcesso} />
-        <DocumentosPorDestinacaoChart data={summary.documentosPorDestinacaoFinal} />
+        {summary.modoUso === MODO_USO.GED && (
+          <DocumentosPorDestinacaoChart data={summary.documentosPorDestinacaoFinal} />
+        )}
         <DocumentosPorMesChart data={summary.documentosCriadosPorMes} />
         {departamentos && departamentos.documentosPorDepartamento.length > 0 && (
           <DocumentosPorDepartamentoChart data={departamentos.documentosPorDepartamento} />

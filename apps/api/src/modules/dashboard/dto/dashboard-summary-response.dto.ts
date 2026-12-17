@@ -3,20 +3,45 @@ import type {
   DashboardDestinacaoFinalCounts,
   DashboardDocumentosPorMes,
   DashboardFaseCounts,
-  DashboardSummaryDto,
+  DashboardSummaryGedDto,
+  DashboardSummaryRedDto,
 } from '@ged/types';
+import { MODO_USO } from '@ged/database';
 
-export class DashboardSummaryResponseDto implements DashboardSummaryDto {
+// O conjunto de KPIs depende do Modo de uso: no RED não há Fase, prazo nem Destinação.
+export class DashboardSummaryRedResponseDto implements DashboardSummaryRedDto {
+  readonly modoUso = MODO_USO.RED;
+  readonly totalArquivos!: number;
   readonly totalDocumentos!: number;
-  readonly documentosPorFase!: DashboardFaseCounts;
-  readonly documentosPorNivelAcesso!: DashboardNivelAcessoCounts;
-  readonly documentosConfidenciais!: number;
-  readonly documentosPorDestinacaoFinal!: DashboardDestinacaoFinalCounts;
-  readonly documentosElegiveisTransferencia!: number;
   readonly armazenamentoTotalBytes!: number;
+  readonly documentosVencidos!: number;
+  readonly documentosConfidenciais!: number;
+  readonly documentosPorNivelAcesso!: DashboardNivelAcessoCounts;
   readonly documentosCriadosPorMes!: readonly DashboardDocumentosPorMes[];
 
-  constructor(partial: DashboardSummaryDto) {
+  constructor(partial: Omit<DashboardSummaryRedDto, 'modoUso'>) {
     Object.assign(this, partial);
   }
 }
+
+export class DashboardSummaryGedResponseDto implements DashboardSummaryGedDto {
+  readonly modoUso = MODO_USO.GED;
+  readonly totalArquivos!: number;
+  readonly totalDocumentos!: number;
+  readonly armazenamentoTotalBytes!: number;
+  readonly documentosPendentesClassificacao!: number;
+  readonly documentosAptosTransferencia!: number;
+  readonly documentosAguardandoDestinacao!: number;
+  readonly documentosPorFase!: DashboardFaseCounts;
+  readonly documentosPorDestinacaoFinal!: DashboardDestinacaoFinalCounts;
+  readonly documentosPorNivelAcesso!: DashboardNivelAcessoCounts;
+  readonly documentosCriadosPorMes!: readonly DashboardDocumentosPorMes[];
+
+  constructor(partial: Omit<DashboardSummaryGedDto, 'modoUso'>) {
+    Object.assign(this, partial);
+  }
+}
+
+export type DashboardSummaryResponseDto =
+  | DashboardSummaryRedResponseDto
+  | DashboardSummaryGedResponseDto;
