@@ -10,6 +10,7 @@ export type CreateDepartmentPayload = UpsertDepartmentInput;
 
 export interface UpdateDepartmentPayload {
   nome?: string;
+  sigla?: string;
   descricao?: string | null;
   isActive?: boolean;
 }

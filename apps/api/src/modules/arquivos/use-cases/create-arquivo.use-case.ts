@@ -68,7 +68,7 @@ export class CreateArquivoUseCase {
             .andWhere('arquivo.ano = :ano', { ano })
             .getRawOne<{ max: number | null }>();
           const sequencia = (raw?.max ?? 0) + 1;
-          const codigo = formatArquivoCodigo(ano, sequencia);
+          const codigo = formatArquivoCodigo(departamento.sigla, ano, sequencia);
 
           const arquivo = manager.create(Arquivo, {
             codigo,

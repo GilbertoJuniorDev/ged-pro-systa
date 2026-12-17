@@ -1,4 +1,5 @@
 import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsSiglaDepartamento } from './sigla';
 
 export class UpdateDepartmentDto {
   @IsOptional()
@@ -6,6 +7,10 @@ export class UpdateDepartmentDto {
   @MinLength(2)
   @MaxLength(100)
   readonly nome?: string;
+
+  @IsOptional()
+  @IsSiglaDepartamento()
+  readonly sigla?: string;
 
   @IsOptional()
   @IsString()
