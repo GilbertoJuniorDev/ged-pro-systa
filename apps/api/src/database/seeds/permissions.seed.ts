@@ -44,6 +44,10 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
         nome: 'SETTINGS_EDIT',
         descricao: 'Editar configurações do sistema',
       },
+      {
+        nome: 'MODO_USO_CHANGE',
+        descricao: 'Trocar o Modo de uso de RED para GED (GED para RED só o Super Admin)',
+      },
     ],
   },
   {
