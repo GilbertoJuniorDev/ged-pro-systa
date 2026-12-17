@@ -8,8 +8,15 @@ import type { NivelAcesso, Document, DocumentFase } from '@ged/database';
 export const DOCUMENT_REPOSITORY = 'DOCUMENT_REPOSITORY';
 
 // Relações que toda resposta de Documento precisa: a Classe própria (avulso), a do
-// Dossiê (documento em Dossiê) e a versão de Temporalidade aplicada (base dos vencimentos).
-export const DOCUMENT_RELATIONS = ['classe', 'temporalidade', 'dossie', 'dossie.classe'];
+// Dossiê (documento em Dossiê), a versão de Temporalidade aplicada (base dos vencimentos)
+// e o Arquivo do Dossiê (seu encerramento também inicia a contagem e arquiva no RED).
+export const DOCUMENT_RELATIONS = [
+  'classe',
+  'temporalidade',
+  'dossie',
+  'dossie.classe',
+  'dossie.arquivo',
+];
 
 export interface CreateDocumentData {
   readonly nome: string;

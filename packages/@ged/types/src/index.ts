@@ -458,11 +458,22 @@ export interface PublishTemporalidadeInput {
 
 // ── GED — Dossiê ────────────────────────────────────────────────────────
 
+export const DOSSIE_STATUS = {
+  ABERTO: 'ABERTO',
+  ENCERRADO: 'ENCERRADO',
+} as const;
+
+export type DossieStatus = (typeof DOSSIE_STATUS)[keyof typeof DOSSIE_STATUS];
+
 export interface DossieDto {
   readonly id: string;
   readonly nome: string;
   readonly descricao: string | null;
-  readonly isActive: boolean;
+  // Muda só por PATCH /dossies/:id/encerrar e /reabrir.
+  readonly status: DossieStatus;
+  readonly dataAbertura: string;
+  // Encerramento: inicia a contagem por ENCERRAMENTO_DOSSIE; nula enquanto aberto.
+  readonly dataEncerramento: string | null;
   readonly departamentoId: string;
   readonly arquivoId: string | null;
   readonly nivelAcesso: NivelAcesso;
@@ -497,7 +508,6 @@ export interface ClassificacaoEmLoteResult {
 export interface UpsertDossieInput {
   readonly nome: string;
   readonly descricao?: string | null;
-  readonly isActive?: boolean;
   readonly departamentoId: string;
   readonly arquivoId?: string | null;
   readonly nivelAcesso?: NivelAcesso;
@@ -521,7 +531,7 @@ export interface DossieQuery {
 
 export const ARQUIVO_STATUS = {
   ABERTO: 'ABERTO',
-  FECHADO: 'FECHADO',
+  ENCERRADO: 'ENCERRADO',
 } as const;
 
 export type ArquivoStatus = (typeof ARQUIVO_STATUS)[keyof typeof ARQUIVO_STATUS];
@@ -609,6 +619,19 @@ export const ORIGEM_DOCUMENTO = {
 
 export type OrigemDocumento = (typeof ORIGEM_DOCUMENTO)[keyof typeof ORIGEM_DOCUMENTO];
 
+// Situação (só no RED): Arquivado quando o Dossiê ou o Arquivo do Documento foi encerrado.
+export const SITUACAO_DOCUMENTO = {
+  ATIVO: 'ATIVO',
+  ARQUIVADO: 'ARQUIVADO',
+} as const;
+
+export type SituacaoDocumento = (typeof SITUACAO_DOCUMENTO)[keyof typeof SITUACAO_DOCUMENTO];
+
+// Reabrir Dossiê ou Arquivo exige motivo (fica na auditoria).
+export interface ReabrirInput {
+  readonly motivo: string;
+}
+
 export interface DocumentDto {
   readonly id: string;
   readonly nome: string;
@@ -641,6 +664,8 @@ export interface DocumentDto {
   // Estado derivado pelo módulo de ciclo de vida.
   readonly aptoTransferencia?: boolean;
   readonly aguardandoDestinacao?: boolean;
+  // Situação: presente só no modo RED (a API a omite no GED, onde vale a Fase).
+  readonly situacao?: SituacaoDocumento;
   readonly arquivoNome: string;
   readonly arquivoMimeType: string;
   readonly arquivoTamanho: number;

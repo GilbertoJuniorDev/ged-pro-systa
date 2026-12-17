@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 import { IsCpfOuCnpj, emptyToNull, somenteDigitos } from '../../../common/validators/cpf-cnpj';
@@ -14,10 +14,6 @@ export class UpdateDossieDto {
   @IsString()
   @MaxLength(500)
   readonly descricao?: string | null;
-
-  @IsOptional()
-  @IsBoolean()
-  readonly isActive?: boolean;
 
   @IsOptional()
   @IsUUID()

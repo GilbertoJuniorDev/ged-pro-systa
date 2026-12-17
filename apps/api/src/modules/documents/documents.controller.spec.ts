@@ -80,6 +80,7 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
     },
     destaque: false,
     exigeCadastro: false,
+    situacao: null,
     acessoDepartamentoIds: [],
     acessoUsuarioIds: [],
     ...overrides,

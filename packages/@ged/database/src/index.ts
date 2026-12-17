@@ -37,7 +37,7 @@ export {
   EVENTO_INICIO,
   type EventoInicio,
 } from './entities/temporalidade.entity';
-export { Dossie } from './entities/dossie.entity';
+export { Dossie, DOSSIE_STATUS, type DossieStatus } from './entities/dossie.entity';
 export { Arquivo, ARQUIVO_STATUS, type ArquivoStatus } from './entities/arquivo.entity';
 export { ArquivoDepartment } from './entities/arquivo-department.entity';
 export {

@@ -38,8 +38,8 @@ export interface CicloDeVidaInput {
   // transferência, início do prazo intermediário.
   readonly faseDesde: DataCalendario;
   readonly dataDocumento: DataCalendario;
-  // Encerramento do Dossiê; `null` enquanto aberto (ou depois de reaberto): a contagem por
-  // ENCERRAMENTO_DOSSIE ainda não começou.
+  // Encerramento do Dossiê (ou, num Dossiê ainda aberto, o do seu Arquivo); `null` enquanto
+  // aberto (ou depois de reaberto): a contagem por ENCERRAMENTO_DOSSIE ainda não começou.
   readonly dataEncerramento: DataCalendario | null;
   // `null` = documento sem Classe/Temporalidade: na fila, sem contagem de prazo.
   readonly temporalidade: TemporalidadeAplicada | null;
@@ -51,6 +51,19 @@ export interface CicloDeVida {
   readonly vencimentoIntermediario: Date | null;
   readonly aptoTransferencia: boolean;
   readonly aguardandoDestinacao: boolean;
+}
+
+// Situação (RED): no lugar da Fase, o Documento é Arquivado quando seu Dossiê ou o Arquivo
+// desse Dossiê foi encerrado, e Ativo caso contrário. Derivada; não é coluna.
+export const SITUACAO_DOCUMENTO = {
+  ATIVO: 'ATIVO',
+  ARQUIVADO: 'ARQUIVADO',
+} as const;
+
+export type SituacaoDocumento = (typeof SITUACAO_DOCUMENTO)[keyof typeof SITUACAO_DOCUMENTO];
+
+export function situacaoDoDocumento(dataEncerramento: DataCalendario | null): SituacaoDocumento {
+  return dataEncerramento === null ? SITUACAO_DOCUMENTO.ATIVO : SITUACAO_DOCUMENTO.ARQUIVADO;
 }
 
 export function calcularCicloDeVida(input: CicloDeVidaInput, agora: Date): CicloDeVida {

@@ -3,7 +3,6 @@ import type { Dossie, NivelAcesso } from '@ged/database';
 export interface CreateDossieData {
   readonly nome: string;
   readonly descricao?: string | null;
-  readonly isActive?: boolean;
   readonly departamentoId: string;
   readonly arquivoId?: string | null;
   readonly classeId?: string | null;
@@ -15,10 +14,14 @@ export interface CreateDossieData {
 export interface UpdateDossieData {
   readonly nome?: string;
   readonly descricao?: string | null;
-  readonly isActive?: boolean;
   readonly arquivoId?: string | null;
   readonly interessadoNome?: string | null;
   readonly interessadoDocumento?: string | null;
+}
+
+export interface EncerramentoDossie {
+  readonly dataEncerramento: Date;
+  readonly temporalidadeId: string | null;
 }
 
 export interface DossieQueryFilter {
@@ -55,6 +58,14 @@ export interface IDossieRepository {
   reclassificar(id: string, classeId: string, temporalidadeId: string | null): Promise<void>;
   // Algum documento do Dossiê já saiu da Fase Corrente (Intermediária ou Permanente)?
   temDocumentoForaDaFaseCorrente(id: string): Promise<boolean>;
+  // Encerra o Dossiê e, numa única transação, fixa nele e nos seus documentos da Fase
+  // Corrente a versão de Temporalidade informada (a vigente da Classe; null = sem versão
+  // a fixar, e os documentos ficam como estão).
+  encerrar(id: string, encerramento: EncerramentoDossie): Promise<Dossie>;
+  // Reabre: limpa a data de encerramento (a contagem por ENCERRAMENTO_DOSSIE para) e a
+  // versão do Dossiê, que volta a ser fixada só no próximo encerramento. Os documentos
+  // mantêm a versão fixada.
+  reabrir(id: string): Promise<Dossie>;
   // Conta documentos por dossiê, respeitando o escopo de acesso (null = sem restrição).
   // Chaves ausentes do Map significam contagem 0.
   countDocumentsByDossie(

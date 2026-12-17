@@ -13,6 +13,13 @@ import { NIVEL_ACESSO, type NivelAcesso } from './nivel-acesso';
 import { Classe } from './classe.entity';
 import { Temporalidade } from './temporalidade.entity';
 
+export const DOSSIE_STATUS = {
+  ABERTO: 'ABERTO',
+  ENCERRADO: 'ENCERRADO',
+} as const;
+
+export type DossieStatus = (typeof DOSSIE_STATUS)[keyof typeof DOSSIE_STATUS];
+
 @Entity('dossies')
 export class Dossie {
   @PrimaryGeneratedColumn('uuid')
@@ -24,8 +31,21 @@ export class Dossie {
   @Column({ name: 'descricao', type: 'varchar', nullable: true })
   descricao!: string | null;
 
-  @Column({ name: 'is_active', default: true })
-  isActive!: boolean;
+  @Column({
+    name: 'status',
+    type: 'enum',
+    enum: ['ABERTO', 'ENCERRADO'],
+    default: DOSSIE_STATUS.ABERTO,
+  })
+  status!: DossieStatus;
+
+  @Column({ name: 'data_abertura', type: 'date', default: () => 'CURRENT_DATE' })
+  dataAbertura!: Date;
+
+  // Encerramento: inicia a contagem dos prazos por ENCERRAMENTO_DOSSIE. Nula enquanto aberto
+  // (e depois de reaberto).
+  @Column({ name: 'data_encerramento', type: 'date', nullable: true })
+  dataEncerramento!: Date | null;
 
   @Column({
     name: 'nivel_acesso',

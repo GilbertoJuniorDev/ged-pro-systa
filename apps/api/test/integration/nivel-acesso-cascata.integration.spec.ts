@@ -470,7 +470,7 @@ describe('Nível de acesso em cascata (integration)', () => {
 
     it('should reject changing the level of a closed arquivo', async () => {
       criarArquivo('PUBLICO');
-      banco.atualizar('Arquivo', { id: ARQUIVO_1 }, { status: 'FECHADO' });
+      banco.atualizar('Arquivo', { id: ARQUIVO_1 }, { status: 'ENCERRADO' });
 
       await request(app.getHttpServer())
         .patch(`/arquivos/${ARQUIVO_1}`)
