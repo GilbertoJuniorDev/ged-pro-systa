@@ -90,6 +90,7 @@ describe('UploadDocumentUseCase', () => {
       update: jest.fn(),
       delete: jest.fn(),
       findExpiradosNaLixeira: jest.fn(),
+      atualizarSePedidoPendente: jest.fn(),
     };
 
     storageService = {

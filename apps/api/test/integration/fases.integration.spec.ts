@@ -160,6 +160,7 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
     },
     delete: jest.fn(),
     findExpiradosNaLixeira: jest.fn(),
+    atualizarSePedidoPendente: jest.fn(),
   };
 }
 

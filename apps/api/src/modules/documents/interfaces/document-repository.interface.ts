@@ -85,6 +85,11 @@ export interface DocumentQueryFilter {
   } | null;
 }
 
+export interface PedidoDeExclusaoLido {
+  readonly solicitadaEm: Date;
+  readonly solicitadaPor: string | null;
+}
+
 export interface PaginatedDocuments {
   readonly data: Document[];
   readonly total: number;
@@ -98,6 +103,14 @@ export interface IDocumentRepository {
   create(data: CreateDocumentData): Promise<Document>;
   update(id: string, data: UpdateDocumentData): Promise<Document>;
   delete(id: string): Promise<void>;
+  // Escrita condicional sobre um pedido de exclusão: só grava se o documento continua fora da
+  // Lixeira com o MESMO pedido pendente que foi lido (mesmo solicitadaEm e solicitadaPor).
+  // `null` = o pedido mudou no meio do caminho (decidido, cancelado ou substituído).
+  atualizarSePedidoPendente(
+    id: string,
+    pedido: PedidoDeExclusaoLido,
+    data: UpdateDocumentData,
+  ): Promise<Document | null>;
   // Na Lixeira desde antes de `limite` — candidatos à purga definitiva.
   findExpiradosNaLixeira(limite: Date): Promise<Document[]>;
 }

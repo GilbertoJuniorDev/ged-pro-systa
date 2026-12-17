@@ -89,6 +89,7 @@ function fakeDocumentRepository(rows: Map<string, DocumentRow>): IDocumentReposi
       rows.delete(id);
     },
     findExpiradosNaLixeira: async () => [],
+    atualizarSePedidoPendente: jest.fn(),
   };
 }
 

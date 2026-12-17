@@ -15,6 +15,7 @@ import { rotuloClasse } from '@/lib/classes';
 import { useDossieOptions } from '@/hooks/use-dossies';
 import { useUsers } from '@/hooks/use-users';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAuth } from '@/hooks/use-auth';
 import { formatBytes } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
@@ -69,6 +70,7 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showCancelarPedido, setShowCancelarPedido] = useState(false);
   const cancelarPedido = useCancelarPedidoExclusao();
+  const { user } = useAuth();
   const [showEditConfidentiality, setShowEditConfidentiality] = useState(false);
   const [showEditClassification, setShowEditClassification] = useState(false);
 
@@ -191,7 +193,10 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
                 {isGed ? 'Pedir exclusão' : 'Excluir'}
               </button>
             )}
-            {canExcluir && document.exclusaoPendente && (
+            {/* Só quem pediu desiste do pedido; os demais recusam em Exclusões pendentes. */}
+            {canExcluir &&
+              document.exclusaoPendente &&
+              document.exclusaoPendente.solicitadaPor === (user?.id ?? user?.sub) && (
               <button
                 onClick={() => setShowCancelarPedido(true)}
                 className="px-4 py-2 text-sm text-foreground hover:text-foreground border border-border hover:border-muted-foreground rounded-lg transition-colors"

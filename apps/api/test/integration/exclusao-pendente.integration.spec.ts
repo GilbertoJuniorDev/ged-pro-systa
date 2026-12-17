@@ -60,7 +60,12 @@ function carregar(rows: Map<string, DocumentRow>, id: string): Document | null {
 
 // Fake do repositório: espelha o contrato de DocumentQueryFilter.lixeira (fora da Lixeira por
 // padrão; só a Lixeira quando `lixeira: true`) e de somenteAlteraveis (escopo de escrita).
-function fakeDocumentRepository(rows: Map<string, DocumentRow>): IDocumentRepository {
+// `aoLer` simula outra requisição que altera o documento logo depois desta o carregar
+// (corrida entre decisões sobre o mesmo pedido).
+function fakeDocumentRepository(
+  rows: Map<string, DocumentRow>,
+  aoLer: { fn: ((id: string) => void) | null },
+): IDocumentRepository {
   return {
     findAll: async (filter: DocumentQueryFilter) => {
       const docs = [...rows.keys()]
@@ -76,7 +81,27 @@ function fakeDocumentRepository(rows: Map<string, DocumentRow>): IDocumentReposi
         );
       return { data: docs, total: docs.length, page: 1, limit: 20 };
     },
-    findById: async (id: string) => carregar(rows, id),
+    findById: async (id: string) => {
+      const loaded = carregar(rows, id);
+      const hook = aoLer.fn;
+      aoLer.fn = null;
+      hook?.(id);
+      return loaded;
+    },
+    atualizarSePedidoPendente: async (id, pedido, data) => {
+      const current = rows.get(id);
+      if (
+        !current ||
+        current.excluidoEm !== null ||
+        current.exclusaoSolicitadaEm === null ||
+        new Date(current.exclusaoSolicitadaEm).getTime() !== pedido.solicitadaEm.getTime() ||
+        current.exclusaoSolicitadaPor !== pedido.solicitadaPor
+      ) {
+        return null;
+      }
+      rows.set(id, { ...current, ...data });
+      return carregar(rows, id);
+    },
     create: jest.fn(),
     update: async (id: string, data: UpdateDocumentData) => {
       const current = rows.get(id);
@@ -97,6 +122,7 @@ describe('Exclusão pendente (integration)', () => {
   let app: INestApplication;
   let jwtService: JwtService;
   let rows: Map<string, DocumentRow>;
+  let aoLer: { fn: ((id: string) => void) | null };
   let modoAtual: ModoUso;
   let auditLog: jest.Mock;
   let storageDelete: jest.Mock;
@@ -182,6 +208,7 @@ describe('Exclusão pendente (integration)', () => {
 
   beforeEach(async () => {
     rows = new Map();
+    aoLer = { fn: null };
     modoAtual = MODO_USO.GED;
     auditLog = jest.fn().mockResolvedValue(undefined);
     storageDelete = jest.fn().mockResolvedValue(undefined);
@@ -197,7 +224,7 @@ describe('Exclusão pendente (integration)', () => {
       providers: [
         DocumentsService,
         { provide: ClassesService, useValue: {} },
-        { provide: DOCUMENT_REPOSITORY, useValue: fakeDocumentRepository(rows) },
+        { provide: DOCUMENT_REPOSITORY, useValue: fakeDocumentRepository(rows, aoLer) },
         { provide: getRepositoryToken(Dossie), useValue: { findOne: jest.fn() } },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
@@ -436,6 +463,54 @@ describe('Exclusão pendente (integration)', () => {
         .expect(204);
     });
 
+    it('should answer 409 when the pedido is decided or cancelled concurrently', async () => {
+      comExclusaoPendente();
+      // Outra requisição recusa o pedido logo depois desta o carregar.
+      aoLer.fn = (id) => {
+        const row = rows.get(id);
+        if (row) {
+          rows.set(id, {
+            ...row,
+            exclusaoSolicitadaEm: null,
+            exclusaoSolicitadaPor: null,
+            motivoExclusaoSolicitada: null,
+          });
+        }
+      };
+
+      await http()
+        .post(`/documents/${DOC_ID}/pedido-exclusao/aprovar`)
+        .set('Authorization', tokenAprovador())
+        .expect(409);
+
+      expect(rows.get(DOC_ID)?.excluidoEm).toBeNull();
+      expect(auditLog).not.toHaveBeenCalledWith(
+        expect.objectContaining({ acao: 'APROVAR_EXCLUSAO_DOCUMENTO' }),
+      );
+    });
+
+    it('should answer 409 when the pedido is replaced by a new one concurrently', async () => {
+      comExclusaoPendente();
+      aoLer.fn = (id) => {
+        const row = rows.get(id);
+        if (row) {
+          rows.set(id, {
+            ...row,
+            exclusaoSolicitadaEm: new Date('2026-12-11T12:00:00Z'),
+            exclusaoSolicitadaPor: 'viewer-do-dept',
+            motivoExclusaoSolicitada: 'Outro pedido',
+          });
+        }
+      };
+
+      await http()
+        .post(`/documents/${DOC_ID}/pedido-exclusao/aprovar`)
+        .set('Authorization', tokenAprovador())
+        .expect(409);
+
+      expect(rows.get(DOC_ID)?.excluidoEm).toBeNull();
+    });
+
     it('should answer 409 when there is no pending pedido', async () => {
       documento();
 
@@ -483,6 +558,34 @@ describe('Exclusão pendente (integration)', () => {
           }),
           dadosNovos: { motivoRecusa: 'Documento válido' },
         }),
+      );
+    });
+
+    it('should answer 409 when the pedido is approved concurrently', async () => {
+      comExclusaoPendente();
+      aoLer.fn = (id) => {
+        const row = rows.get(id);
+        if (row) {
+          rows.set(id, {
+            ...row,
+            excluidoEm: new Date(),
+            motivoExclusao: 'Protocolado por erro',
+            excluidoPor: 'aprovador-do-dept',
+            exclusaoSolicitadaEm: null,
+            exclusaoSolicitadaPor: null,
+            motivoExclusaoSolicitada: null,
+          });
+        }
+      };
+
+      await http()
+        .post(`/documents/${DOC_ID}/pedido-exclusao/recusar`)
+        .set('Authorization', tokenAprovador())
+        .send({ motivo: 'Documento válido' })
+        .expect(409);
+
+      expect(auditLog).not.toHaveBeenCalledWith(
+        expect.objectContaining({ acao: 'RECUSAR_EXCLUSAO_DOCUMENTO' }),
       );
     });
 
@@ -547,6 +650,46 @@ describe('Exclusão pendente (integration)', () => {
         .expect(404);
 
       expect(rows.get(DOC_ID)?.exclusaoSolicitadaEm).not.toBeNull();
+    });
+
+    it('should let only the solicitante cancel; others must recusar (403)', async () => {
+      comExclusaoPendente();
+
+      await http()
+        .post(`/documents/${DOC_ID}/restaurar`)
+        .set('Authorization', tokenAprovador())
+        .expect(403);
+      await http()
+        .post(`/documents/${DOC_ID}/restaurar`)
+        .set('Authorization', tokenViewerDoDept())
+        .expect(403);
+
+      expect(rows.get(DOC_ID)?.exclusaoSolicitadaEm).not.toBeNull();
+      expect(auditLog).not.toHaveBeenCalledWith(
+        expect.objectContaining({ acao: 'CANCELAR_PEDIDO_EXCLUSAO_DOCUMENTO' }),
+      );
+    });
+
+    it('should answer 409 when the pedido is approved concurrently with the cancelamento', async () => {
+      comExclusaoPendente();
+      aoLer.fn = (id) => {
+        const row = rows.get(id);
+        if (row) {
+          rows.set(id, {
+            ...row,
+            excluidoEm: new Date(),
+            motivoExclusao: 'Protocolado por erro',
+            excluidoPor: 'aprovador-uuid',
+            exclusaoSolicitadaEm: null,
+            exclusaoSolicitadaPor: null,
+            motivoExclusaoSolicitada: null,
+          });
+        }
+      };
+
+      await http().post(`/documents/${DOC_ID}/restaurar`).set('Authorization', token()).expect(409);
+
+      expect(rows.get(DOC_ID)?.excluidoEm).not.toBeNull();
     });
 
     it('should still answer 404 for a document neither in the Lixeira nor with a pedido', async () => {

@@ -10,6 +10,7 @@ import type {
   UpdateDocumentData,
   DocumentQueryFilter,
   PaginatedDocuments,
+  PedidoDeExclusaoLido,
 } from './interfaces/document-repository.interface';
 
 @Injectable()
@@ -107,6 +108,35 @@ export class DocumentsRepository implements IDocumentRepository {
 
   async update(id: string, data: UpdateDocumentData): Promise<Document> {
     await this.repo.update(id, data);
+    return this.repo.findOneOrFail({ where: { id }, relations: DOCUMENT_RELATIONS });
+  }
+
+  async atualizarSePedidoPendente(
+    id: string,
+    pedido: PedidoDeExclusaoLido,
+    data: UpdateDocumentData,
+  ): Promise<Document | null> {
+    const qb = this.repo
+      .createQueryBuilder()
+      .update(Document)
+      .set(data)
+      .where('id = :id', { id })
+      .andWhere('excluido_em IS NULL')
+      // Date do JS tem milissegundos; timestamptz, microssegundos.
+      .andWhere("date_trunc('milliseconds', exclusao_solicitada_em) = :solicitadaEm", {
+        solicitadaEm: pedido.solicitadaEm,
+      });
+    if (pedido.solicitadaPor === null) {
+      qb.andWhere('exclusao_solicitada_por IS NULL');
+    } else {
+      qb.andWhere('exclusao_solicitada_por = :solicitadaPor', {
+        solicitadaPor: pedido.solicitadaPor,
+      });
+    }
+    const { affected } = await qb.execute();
+    if (affected !== 1) {
+      return null;
+    }
     return this.repo.findOneOrFail({ where: { id }, relations: DOCUMENT_RELATIONS });
   }
 

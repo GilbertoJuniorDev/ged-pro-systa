@@ -145,6 +145,7 @@ describe('Protocolar (integration)', () => {
       update: jest.fn(),
       delete: jest.fn(),
       findExpiradosNaLixeira: jest.fn(),
+      atualizarSePedidoPendente: jest.fn(),
     };
 
     const moduleRef: TestingModule = await Test.createTestingModule({
