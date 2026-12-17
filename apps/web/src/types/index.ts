@@ -120,6 +120,7 @@ export {
   NIVEL_ENDERECAMENTO,
   DOSSIE_STATUS,
   SITUACAO_DOCUMENTO,
+  isNivelAcesso,
 } from '@ged/types';
 
 export interface SystemVersionDto {

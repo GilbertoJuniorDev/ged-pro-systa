@@ -33,6 +33,7 @@ import { MODO_USO } from '@ged/database';
 import type { Document } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DocumentsService, toIsoDate } from './documents.service';
+import type { LiberacoesDeAcesso } from './documents.service';
 import type { MudancaDeFase } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
@@ -148,13 +149,7 @@ export class DocumentsController {
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,
   ): Promise<DocumentResponseDto> {
-    const document = await this.documentsService.findOne(id, user);
-    const grants = await this.documentsService.getAccessGrants(id);
-    return this.documentsService.toResponseDto(
-      document,
-      grants,
-      await this.documentsService.exibeCicloDeVida(),
-    );
+    return this.respostaCompleta(await this.documentsService.findOne(id, user));
   }
 
   @Get(':id/download')
@@ -274,11 +269,7 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.documentsService.toResponseDto(
-      document,
-      grantsAfter,
-      await this.documentsService.exibeCicloDeVida(),
-    );
+    return this.respostaCompleta(document, grantsAfter);
   }
 
   @Patch(':id/transferir')
@@ -354,6 +345,19 @@ export class DocumentsController {
       userAgent: req.headers['user-agent'] ?? null,
     });
     return this.documentsService.toResponseDto(document);
+  }
+
+  // Resposta de um Documento único: com as liberações de acesso (lidas agora, se não
+  // vierem prontas) e o ciclo de vida conforme o Modo de uso.
+  private async respostaCompleta(
+    document: Document,
+    grants?: LiberacoesDeAcesso,
+  ): Promise<DocumentResponseDto> {
+    return this.documentsService.toResponseDto(
+      document,
+      grants ?? (await this.documentsService.getAccessGrants(document.id)),
+      await this.documentsService.exibeCicloDeVida(),
+    );
   }
 
   // O histórico de Fases do Documento é a trilha destes registros de auditoria.
@@ -445,11 +449,7 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.documentsService.toResponseDto(
-      document,
-      await this.documentsService.getAccessGrants(id),
-      await this.documentsService.exibeCicloDeVida(),
-    );
+    return this.respostaCompleta(document);
   }
 
   @Post(':id/pedido-exclusao/aprovar')
@@ -510,11 +510,7 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.documentsService.toResponseDto(
-      document,
-      await this.documentsService.getAccessGrants(id),
-      await this.documentsService.exibeCicloDeVida(),
-    );
+    return this.respostaCompleta(document);
   }
 
   @Post(':id/restaurar')
@@ -554,11 +550,7 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.documentsService.toResponseDto(
-      document,
-      await this.documentsService.getAccessGrants(id),
-      await this.documentsService.exibeCicloDeVida(),
-    );
+    return this.respostaCompleta(document);
   }
 }
 

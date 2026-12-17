@@ -1,12 +1,13 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import { Department, Document, Dossie, NIVEL_ACESSO, ROLE } from '@ged/database';
+import { DOSSIE_STATUS, Department, Document, Dossie, NIVEL_ACESSO, ROLE } from '@ged/database';
 import { ClassesService } from '../../classes/classes.service';
 import { STORAGE_SERVICE, type IStorageService } from '../../storage/interfaces/storage.interface';
 import { DOCUMENT_REPOSITORY } from '../interfaces/document-repository.interface';
@@ -374,6 +375,18 @@ describe('UploadDocumentUseCase', () => {
       await expect(
         useCase.execute(makeUploadData({ dossieId: 'dossie-1' }), makeFile()),
       ).rejects.toThrow(new BadRequestException('Documento em Dossiê usa a Classe do Dossiê'));
+      expect(storageService.save).not.toHaveBeenCalled();
+    });
+
+    it('should refuse with 409 when protocolando into an encerrado Dossiê', async () => {
+      departmentRepo.findOne.mockResolvedValue(makeDepartment());
+      dossieRepo.findOne.mockResolvedValue(makeDossie({ status: DOSSIE_STATUS.ENCERRADO }));
+
+      await expect(
+        useCase.execute(makeUploadData({ classeId: undefined, dossieId: 'dossie-1' }), makeFile()),
+      ).rejects.toThrow(
+        new ConflictException('Dossiê encerrado não recebe documentos: reabra o Dossiê antes'),
+      );
       expect(storageService.save).not.toHaveBeenCalled();
     });
 

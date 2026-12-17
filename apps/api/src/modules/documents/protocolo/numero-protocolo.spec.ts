@@ -13,8 +13,9 @@ describe('Número de protocolo', () => {
     expect(() => formatarNumeroProtocolo(2026, 1_000_000)).toThrow();
   });
 
-  it('should take the ano in UTC, like created_at in the backfill', () => {
-    expect(anoDoProtocolo(new Date('2026-12-31T23:59:59Z'))).toBe(2026);
-    expect(anoDoProtocolo(new Date('2027-01-01T00:00:00Z'))).toBe(2027);
+  it('should take the ano in the instance time zone when UTC already turned the year', () => {
+    // 31/12 22:30 em São Paulo ainda é o ano que termina.
+    expect(anoDoProtocolo(new Date('2027-01-01T01:30:00Z'))).toBe(2026);
+    expect(anoDoProtocolo(new Date('2027-01-01T03:00:00Z'))).toBe(2027);
   });
 });

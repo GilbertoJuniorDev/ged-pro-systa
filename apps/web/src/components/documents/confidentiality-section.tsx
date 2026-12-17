@@ -1,7 +1,7 @@
 'use client';
 
 import { Lock } from 'lucide-react';
-import { NIVEL_ACESSO, type NivelAcesso } from '@/types';
+import { NIVEL_ACESSO, isNivelAcesso, type NivelAcesso } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useDepartments } from '@/hooks/use-departments';
 import { useUsers } from '@/hooks/use-users';
@@ -77,8 +77,8 @@ export function ConfidentialitySection({ value, onChange, canManage, errors }: C
   // SIGILOSO, accessUserIds não fica vazio — já nasce com o usuário atual (o chip
   // "Você" é exibido como já concedido, então o valor precisa refletir isso de imediato,
   // sem depender de uma interação extra na MultiCombobox de usuários).
-  function handleLevelChange(nextValue: string) {
-    const next = nextValue as NivelAcesso;
+  function handleLevelChange(next: string) {
+    if (!isNivelAcesso(next)) return;
     const staysPublico = next === NIVEL_ACESSO.PUBLICO;
     const entersSigiloso = next === NIVEL_ACESSO.SIGILOSO;
     onChange({
@@ -102,7 +102,7 @@ export function ConfidentialitySection({ value, onChange, canManage, errors }: C
     <div className="space-y-4">
       <div className="max-w-xs">
         <label className="mb-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-          NivelAcesso
+          Nível de acesso
           {!canManage && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
         </label>
         <Combobox

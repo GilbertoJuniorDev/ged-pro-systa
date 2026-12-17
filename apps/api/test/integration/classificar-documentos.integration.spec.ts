@@ -55,6 +55,7 @@ import {
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { ClassificarDocumentosController } from '@/modules/classificar-documentos/classificar-documentos.controller';
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
+import { ClassificarEmLoteUseCase } from '@/modules/classificar-documentos/use-cases/classificar-em-lote.use-case';
 import {
   TiposDocumentaisService,
   TIPO_DOCUMENTAL_REPOSITORY,
@@ -245,12 +246,28 @@ function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
       banco.documents.set(row.id, row);
       return row;
     },
-    update: async (_entity: unknown, id: string, data: Record<string, unknown>) => {
-      const current = banco.documents.get(id);
-      if (current) banco.documents.set(id, { ...current, ...data });
+    // Critério por id (string) ou por igualdade de campos ({ dossieId }).
+    update: async (
+      entity: unknown,
+      criterio: string | Record<string, unknown>,
+      data: Record<string, unknown>,
+    ) => {
+      const tabela: Map<string, Record<string, unknown>> =
+        entity === Dossie ? banco.dossies : banco.documents;
+      for (const [id, row] of tabela) {
+        const casa =
+          typeof criterio === 'string'
+            ? id === criterio
+            : Object.entries(criterio).every(([campo, valor]) => row[campo] === valor);
+        if (casa) tabela.set(id, { ...row, ...data });
+      }
     },
-    findOneOrFail: async (_entity: unknown, { where }: { where: { id: string } }) =>
-      banco.carregarDocumento(where.id),
+    findOne: async (entity: unknown, { where }: { where: { id: string } }) =>
+      entity === Dossie
+        ? (banco.dossies.get(where.id) ?? null)
+        : banco.carregarDocumento(where.id),
+    findOneOrFail: async (entity: unknown, { where }: { where: { id: string } }) =>
+      entity === Dossie ? banco.dossies.get(where.id) : banco.carregarDocumento(where.id),
   };
   return { transaction: jest.fn((cb: (m: typeof manager) => unknown) => cb(manager)) };
 }
@@ -388,6 +405,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         DocumentsService,
         UploadDocumentUseCase,
         ClassificarDocumentosService,
+        ClassificarEmLoteUseCase,
         TiposDocumentaisService,
         { provide: TIPO_DOCUMENTAL_REPOSITORY, useValue: banco.tiposDocumentais },
         { provide: CLASSE_REPOSITORY, useValue: banco.classes },
@@ -728,6 +746,92 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         .set('Authorization', token())
         .send({ classeId, dossieIds: [], documentIds: [] })
         .expect(400);
+    });
+
+    describe('permissão "classificar" fora da fila', () => {
+      // Usuário que edita documentos e gerencia dossiês, mas não classifica.
+      beforeEach(() => {
+        permissoes = ['DOCUMENTS_EDIT', 'DOSSIES_MANAGE', 'DOCUMENTS_CREATE'];
+      });
+
+      function editar(id: string, corpo: Record<string, unknown>): request.Test {
+        return http().patch(`/documents/${id}`).set('Authorization', token('VIEWER')).send(corpo);
+      }
+
+      it('should refuse setting the Classe of a Documento with only DOCUMENTS_EDIT', async () => {
+        const classeId = await classeFolha('010');
+        const avulso = documento();
+
+        await editar(avulso.id, { classeId }).expect(403);
+        expect(banco.documents.get(avulso.id)?.classeId).toBeNull();
+      });
+
+      it('should refuse moving a Documento into a Dossiê of another Classe', async () => {
+        const classeA = await classeFolha('010');
+        const classeB = await classeFolha('020');
+        const avulso = documento({
+          classeId: classeA,
+          temporalidadeId: banco.temporalidades.rows[0]?.id ?? null,
+        });
+        const pasta = dossie({ classeId: classeB });
+
+        await editar(avulso.id, { dossieId: pasta.id }).expect(403);
+        expect(banco.documents.get(avulso.id)?.dossieId).toBeNull();
+      });
+
+      it('should refuse taking a Documento out of its Dossiê', async () => {
+        const classeId = await classeFolha('010');
+        const pasta = dossie({ classeId });
+        const doc = documento({
+          dossieId: pasta.id,
+          temporalidadeId: banco.temporalidades.rows[0]?.id ?? null,
+        });
+
+        await editar(doc.id, { dossieId: null }).expect(403);
+        expect(banco.documents.get(doc.id)?.dossieId).toBe(pasta.id);
+      });
+
+      it('should move the Documento when the user also holds DOCUMENTS_CLASSIFY', async () => {
+        permissoes = [...permissoes, 'DOCUMENTS_CLASSIFY'];
+        const classeId = await classeFolha('010');
+        const pasta = dossie({ classeId });
+        const avulso = documento();
+
+        await editar(avulso.id, { dossieId: pasta.id }).expect(200);
+        expect(banco.documents.get(avulso.id)?.dossieId).toBe(pasta.id);
+      });
+
+      it('should refuse changing the Classe of a Dossiê with only DOSSIES_MANAGE', async () => {
+        const classeA = await classeFolha('010');
+        const classeB = await classeFolha('020');
+        const pasta = dossie({ classeId: classeA });
+
+        await http()
+          .patch(`/dossies/${pasta.id}`)
+          .set('Authorization', token('VIEWER'))
+          .send({ classeId: classeB })
+          .expect(403);
+        expect(banco.dossies.get(pasta.id)?.classeId).toBe(classeA);
+      });
+
+      // Decisão: a Classe é obrigatória ao Protocolar no GED; quem protocola classifica o
+      // que está criando. A permissão "classificar" vale para itens já existentes.
+      it('should still Protocolar with a Classe without DOCUMENTS_CLASSIFY', async () => {
+        const classeId = await classeFolha('010');
+
+        await http()
+          .post('/documents')
+          .set('Authorization', token('VIEWER'))
+          .attach('arquivo', Buffer.from('conteúdo'), {
+            filename: 'contrato.pdf',
+            contentType: 'application/pdf',
+          })
+          .field('origem', 'NATO_DIGITAL')
+          .field('tipoDocumentalId', tipoDocumentalId)
+          .field('departamentoId', DEPT)
+          .field('classeId', classeId)
+          .expect(201);
+      });
     });
 
     it('should be controlled by the permissão "classificar"', async () => {

@@ -38,9 +38,10 @@ export interface IDashboardRepository {
   countByNivelAcesso(scope: AccessScope | null): Promise<DashboardNivelAcessoCounts>;
   countByDestinacaoFinal(scope: AccessScope | null): Promise<DashboardDestinacaoFinalCounts>;
   countArquivos(scope: AccessScope | null): Promise<number>;
-  // Equivalentes ao módulo de ciclo de vida (`../documents/ciclo-de-vida.ts`): estado
-  // NA_FILA, `aptoTransferencia` e `aguardandoDestinacao`, respectivamente.
+  // Itens da fila Classificar documentos: Dossiês sem Classe + Documentos avulsos sem Classe.
   countPendentesClassificacao(scope: AccessScope | null): Promise<number>;
+  // Equivalentes ao módulo de ciclo de vida (`../documents/ciclo-de-vida.ts`):
+  // `aptoTransferencia` e `aguardandoDestinacao`.
   countAptosTransferencia(scope: AccessScope | null): Promise<number>;
   countAguardandoDestinacao(scope: AccessScope | null): Promise<number>;
   // Validade anterior a hoje (no próprio dia o documento ainda vale).

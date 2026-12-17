@@ -3,6 +3,7 @@
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { DESTINACAO_FINAL, EVENTO_INICIO, UNIDADE_PRAZO, type ClasseDto } from '@/types';
 import { usePublishTemporalidade } from '@/hooks/use-classes';
 import { Combobox } from '@/components/ui/combobox';
@@ -49,7 +50,7 @@ export function PublicarTemporalidadeDialog({ classe, onClose }: Props) {
   const publish = usePublishTemporalidade();
   const { register, handleSubmit, control, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { unidade: UNIDADE_PRAZO.ANOS, vigenteDesde: new Date().toISOString().slice(0, 10) },
+    defaultValues: { unidade: UNIDADE_PRAZO.ANOS, vigenteDesde: hojeNoFusoDaInstancia() },
   });
 
   function onSubmit(data: FormData) {

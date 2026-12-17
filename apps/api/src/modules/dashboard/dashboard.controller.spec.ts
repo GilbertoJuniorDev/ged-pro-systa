@@ -18,7 +18,7 @@ const makeSummaryDto = (): DashboardSummaryGedResponseDto =>
     totalArquivos: 3,
     totalDocumentos: 10,
     armazenamentoTotalBytes: 2048,
-    documentosPendentesClassificacao: 1,
+    itensPendentesClassificacao: 1,
     documentosAptosTransferencia: 2,
     documentosAguardandoDestinacao: 0,
     documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },

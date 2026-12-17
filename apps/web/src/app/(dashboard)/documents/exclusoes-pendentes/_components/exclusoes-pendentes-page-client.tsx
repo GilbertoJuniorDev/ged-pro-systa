@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import type { DocumentDto } from '@/types';
 import {
   useAprovarExclusao,
@@ -16,23 +15,10 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchInput } from '@/components/ui/search-input';
-import { TableSkeletonRows } from '@/components/ui/table-skeleton-rows';
-import {
-  DataTable,
-  DataTableBody,
-  DataTableHead,
-  DataTableRow,
-  DataTableTd,
-  DataTableTh,
-} from '@/components/ui/data-table';
 import { RecusarExclusaoDialog } from './recusar-exclusao-dialog';
+import { ExclusoesPendentesTable } from './exclusoes-pendentes-table';
 
 const PAGE_LIMIT = 20;
-const COLUMNS = 5;
-
-function formatarData(iso: string): string {
-  return new Date(iso).toLocaleDateString('pt-BR');
-}
 
 // Pedidos de exclusão (GED) aguardando decisão. Ninguém decide o próprio pedido.
 export function ExclusoesPendentesPageClient() {
@@ -91,76 +77,14 @@ export function ExclusoesPendentesPageClient() {
               placeholder="Buscar por nome ou arquivo…"
             />
           </div>
-          <DataTable>
-            <DataTableHead>
-              <DataTableTh>Documento</DataTableTh>
-              <DataTableTh>Departamento</DataTableTh>
-              <DataTableTh>Motivo</DataTableTh>
-              <DataTableTh>Pedido em</DataTableTh>
-              <DataTableTh align="right">Ações</DataTableTh>
-            </DataTableHead>
-            <DataTableBody>
-              {isLoading ? (
-                <TableSkeletonRows columns={COLUMNS} />
-              ) : itens.length === 0 ? (
-                <tr>
-                  <td colSpan={COLUMNS}>
-                    <EmptyState title="Nenhum pedido de exclusão pendente" />
-                  </td>
-                </tr>
-              ) : (
-                itens.map((doc) => {
-                  const pedido = doc.exclusaoPendente;
-                  if (!pedido) return null;
-                  const proprioPedido = pedido.solicitadaPor === usuarioId;
-                  return (
-                    <DataTableRow key={doc.id}>
-                      <DataTableTd>
-                        <Link
-                          href={`/documents/${doc.id}`}
-                          className="font-medium text-foreground transition-colors hover:text-primary-hover"
-                        >
-                          {doc.nome}
-                        </Link>
-                        <p className="text-xs text-muted-foreground">{doc.numeroProtocolo}</p>
-                      </DataTableTd>
-                      <DataTableTd className="text-muted-foreground">
-                        {nomeDepartamento(doc.departamentoId)}
-                      </DataTableTd>
-                      <DataTableTd className="max-w-xs text-muted-foreground">
-                        {pedido.motivo}
-                      </DataTableTd>
-                      <DataTableTd className="text-muted-foreground">
-                        {formatarData(pedido.solicitadaEm)}
-                      </DataTableTd>
-                      <DataTableTd align="right">
-                        {proprioPedido ? (
-                          <span className="text-xs italic text-muted-foreground">
-                            Seu pedido — outro usuário decide
-                          </span>
-                        ) : (
-                          <div className="flex justify-end gap-2">
-                            <button
-                              onClick={() => setAprovarAlvo(doc)}
-                              className="cursor-pointer rounded-lg border border-danger/40 px-3 py-1 text-xs text-danger transition-colors hover:border-danger"
-                            >
-                              Aprovar
-                            </button>
-                            <button
-                              onClick={() => setRecusarAlvo(doc)}
-                              className="cursor-pointer rounded-lg border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground"
-                            >
-                              Recusar
-                            </button>
-                          </div>
-                        )}
-                      </DataTableTd>
-                    </DataTableRow>
-                  );
-                })
-              )}
-            </DataTableBody>
-          </DataTable>
+          <ExclusoesPendentesTable
+            itens={itens}
+            isLoading={isLoading}
+            usuarioId={usuarioId}
+            nomeDepartamento={nomeDepartamento}
+            onAprovar={setAprovarAlvo}
+            onRecusar={setRecusarAlvo}
+          />
           <Pagination
             total={data?.total ?? 0}
             page={data?.page ?? page}

@@ -1,5 +1,7 @@
 import { DOCUMENT_FASE, EVENTO_INICIO, UNIDADE_PRAZO } from '@ged/database';
 import type { DocumentFase, EventoInicio, UnidadePrazo } from '@ged/database';
+import { SITUACAO_DOCUMENTO } from '@ged/types';
+import type { SituacaoDocumento } from '@ged/types';
 
 // Módulo de ciclo de vida (seam S1 da spec #30): funções puras, sem acesso a banco nem a
 // relógio. Recebe os dados do documento e devolve vencimentos e estado derivado.
@@ -54,13 +56,10 @@ export interface CicloDeVida {
 }
 
 // Situação (RED): no lugar da Fase, o Documento é Arquivado quando seu Dossiê ou o Arquivo
-// desse Dossiê foi encerrado, e Ativo caso contrário. Derivada; não é coluna.
-export const SITUACAO_DOCUMENTO = {
-  ATIVO: 'ATIVO',
-  ARQUIVADO: 'ARQUIVADO',
-} as const;
-
-export type SituacaoDocumento = (typeof SITUACAO_DOCUMENTO)[keyof typeof SITUACAO_DOCUMENTO];
+// desse Dossiê foi encerrado, e Ativo caso contrário. Derivada; não é coluna. Os valores
+// vêm de @ged/types (fonte única, compartilhada com o web).
+export { SITUACAO_DOCUMENTO };
+export type { SituacaoDocumento };
 
 export function situacaoDoDocumento(dataEncerramento: DataCalendario | null): SituacaoDocumento {
   return dataEncerramento === null ? SITUACAO_DOCUMENTO.ATIVO : SITUACAO_DOCUMENTO.ARQUIVADO;

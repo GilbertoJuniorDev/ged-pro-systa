@@ -25,7 +25,7 @@ function makeDashboardSummary(): DashboardSummaryDto {
     totalArquivos: 2,
     totalDocumentos: 10,
     armazenamentoTotalBytes: 1024,
-    documentosPendentesClassificacao: 0,
+    itensPendentesClassificacao: 0,
     documentosAptosTransferencia: 1,
     documentosAguardandoDestinacao: 0,
     documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },

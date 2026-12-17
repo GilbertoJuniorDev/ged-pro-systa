@@ -11,6 +11,7 @@ import type { DataSource, EntityManager, Repository } from 'typeorm';
 import {
   NIVEL_ACESSO,
   DOCUMENT_FASE,
+  DOSSIE_STATUS,
   Document,
   DocumentAccessDepartment,
   DocumentAccessUser,
@@ -31,6 +32,7 @@ import type { IDocumentRepository } from './interfaces/document-repository.inter
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './use-cases/apply-document-confidentiality.use-case';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
+import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
 
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
@@ -125,7 +127,9 @@ describe('DocumentsService', () => {
     Pick<Repository<DocumentAccessDepartment>, 'exists' | 'find'>
   >;
   let documentAccessUserRepo: jest.Mocked<Pick<Repository<DocumentAccessUser>, 'exists' | 'find'>>;
-  let manager: { update: jest.Mock; findOneOrFail: jest.Mock };
+  let manager: { update: jest.Mock; findOneOrFail: jest.Mock; findOne: jest.Mock };
+  let permissionChecker: { hasPermission: jest.Mock };
+  let modoUso: { permite: jest.Mock };
   let dataSource: jest.Mocked<Pick<DataSource, 'transaction'>>;
 
   beforeEach(async () => {
@@ -155,7 +159,14 @@ describe('DocumentsService', () => {
     applyConfidentiality = { execute: jest.fn() };
     documentAccessDepartmentRepo = { exists: jest.fn(), find: jest.fn() };
     documentAccessUserRepo = { exists: jest.fn(), find: jest.fn() };
-    manager = { update: jest.fn(), findOneOrFail: jest.fn() };
+    // Leituras de Dossiê dentro da transação caem no mesmo mock do repositório.
+    manager = {
+      update: jest.fn(),
+      findOneOrFail: jest.fn(),
+      findOne: jest.fn((_entity: unknown, options: unknown) => dossieRepo.findOne(options as never)),
+    };
+    permissionChecker = { hasPermission: jest.fn().mockResolvedValue(false) };
+    modoUso = { permite: jest.fn().mockResolvedValue(true) };
     dataSource = {
       transaction: jest.fn(
         async (cb: (manager: EntityManager) => Promise<unknown>) =>
@@ -179,7 +190,8 @@ describe('DocumentsService', () => {
         { provide: UserDepartmentsService, useValue: userDepartmentsService },
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
-        { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
+        { provide: ModoUsoService, useValue: modoUso },
+        { provide: USER_PERMISSIONS_SERVICE, useValue: permissionChecker },
       ],
     }).compile();
 
@@ -336,6 +348,25 @@ describe('DocumentsService', () => {
 
   describe('findAll', () => {
     const emptyPage = { data: [], total: 0, page: 1, limit: 20 };
+
+    it('should refuse the Fase filter with 400 in modo RED', async () => {
+      modoUso.permite.mockResolvedValue(false);
+
+      await expect(
+        service.findAll({ fase: DOCUMENT_FASE.CORRENTE }, makeJwtPayload()),
+      ).rejects.toThrow(new BadRequestException('O filtro por Fase existe apenas no modo GED'));
+      expect(documentRepository.findAll).not.toHaveBeenCalled();
+    });
+
+    it('should accept the Fase filter in modo GED', async () => {
+      documentRepository.findAll.mockResolvedValue(emptyPage);
+
+      await service.findAll({ fase: DOCUMENT_FASE.CORRENTE }, makeJwtPayload());
+
+      expect(documentRepository.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({ fase: DOCUMENT_FASE.CORRENTE }),
+      );
+    });
 
     it('passes accessScope: null (no restriction) for an ADMIN', async () => {
       documentRepository.findAll.mockResolvedValue(emptyPage);
@@ -513,6 +544,137 @@ describe('DocumentsService', () => {
   });
 
   describe('update', () => {
+    it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY sets the Classe', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      classesService.resolverClassificacao.mockResolvedValue({
+        classeId: 'classe-2',
+        temporalidadeId: 'temporalidade-2',
+      });
+
+      await expect(
+        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.VIEWER })),
+      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar documentos'));
+      expect(permissionChecker.hasPermission).toHaveBeenCalledWith('user-1', 'DOCUMENTS_CLASSIFY');
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('should reclassify when the user holds DOCUMENTS_CLASSIFY', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      permissionChecker.hasPermission.mockResolvedValue(true);
+      classesService.resolverClassificacao.mockResolvedValue({
+        classeId: 'classe-2',
+        temporalidadeId: 'temporalidade-2',
+      });
+      manager.findOneOrFail.mockResolvedValue(makeDocument({ classeId: 'classe-2' }));
+
+      await service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.VIEWER }));
+
+      expect(manager.update).toHaveBeenCalledWith(
+        Document,
+        'doc-1',
+        expect.objectContaining({ classeId: 'classe-2' }),
+      );
+    });
+
+    it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY moves the document into a Dossiê of another Classe', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      dossieRepo.findOne.mockResolvedValue({
+        id: 'dossie-1',
+        departamentoId: 'dept-1',
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
+        status: DOSSIE_STATUS.ABERTO,
+        classeId: 'classe-2',
+        temporalidadeId: 'temporalidade-2',
+      } as Dossie);
+
+      await expect(
+        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.VIEWER })),
+      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar documentos'));
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY takes the document out of its Dossiê', async () => {
+      documentRepository.findById.mockResolvedValue(
+        makeDocument({ dossieId: 'dossie-1', classeId: null, dossie: makeDossieComClasse() }),
+      );
+      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+
+      await expect(
+        service.update('doc-1', { dossieId: null }, makeJwtPayload({ role: ROLE.VIEWER })),
+      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar documentos'));
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('should let a user without DOCUMENTS_CLASSIFY move the document into a Dossiê of the same Classe and version', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      dossieRepo.findOne.mockResolvedValue({
+        id: 'dossie-1',
+        departamentoId: 'dept-1',
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
+        status: DOSSIE_STATUS.ABERTO,
+        classeId: 'classe-1',
+        temporalidadeId: 'temporalidade-1',
+      } as Dossie);
+      manager.findOneOrFail.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
+
+      await service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.VIEWER }));
+
+      expect(permissionChecker.hasPermission).not.toHaveBeenCalled();
+      expect(manager.update).toHaveBeenCalled();
+    });
+
+    it('should not ask for DOCUMENTS_CLASSIFY when the Classe sent is the current one', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      manager.findOneOrFail.mockResolvedValue(makeDocument());
+
+      await service.update(
+        'doc-1',
+        { classeId: 'classe-1', nome: 'Outro' },
+        makeJwtPayload({ role: ROLE.VIEWER }),
+      );
+
+      expect(permissionChecker.hasPermission).not.toHaveBeenCalled();
+    });
+
+    it('should refuse with 409 when moving the document into an encerrado Dossiê', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      dossieRepo.findOne.mockResolvedValue({
+        id: 'dossie-1',
+        departamentoId: 'dept-1',
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
+        status: DOSSIE_STATUS.ENCERRADO,
+      } as Dossie);
+
+      await expect(
+        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.ADMIN })),
+      ).rejects.toThrow(
+        new ConflictException('Dossiê encerrado não recebe documentos: reabra o Dossiê antes'),
+      );
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
+    it('should check the Dossiê level inside the write transaction', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
+      const dossie = { id: 'dossie-1', departamentoId: 'dept-1', nivelAcesso: NIVEL_ACESSO.RESTRITO };
+      // Fora da transação o Dossiê ainda estaria Restrito; dentro dela já subiu para Sigiloso.
+      dossieRepo.findOne.mockResolvedValue(dossie as Dossie);
+      manager.findOne.mockResolvedValue({ ...dossie, nivelAcesso: NIVEL_ACESSO.SIGILOSO });
+
+      await expect(
+        service.update(
+          'doc-1',
+          { nivelAcesso: NIVEL_ACESSO.RESTRITO },
+          makeJwtPayload({ role: ROLE.ADMIN }),
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(manager.update).not.toHaveBeenCalled();
+    });
+
     it('throws NotFoundException when the document does not exist', async () => {
       documentRepository.findById.mockResolvedValue(null);
 

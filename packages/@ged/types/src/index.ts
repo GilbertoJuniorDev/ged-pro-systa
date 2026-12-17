@@ -648,6 +648,12 @@ export const NIVEL_ACESSO = {
 
 export type NivelAcesso = (typeof NIVEL_ACESSO)[keyof typeof NIVEL_ACESSO];
 
+const NIVEIS_ACESSO: readonly string[] = Object.values(NIVEL_ACESSO);
+
+export function isNivelAcesso(value: string): value is NivelAcesso {
+  return NIVEIS_ACESSO.includes(value);
+}
+
 export const DOCUMENT_FASE = {
   CORRENTE: 'CORRENTE',
   INTERMEDIARIA: 'INTERMEDIARIA',
@@ -886,7 +892,8 @@ export interface DashboardSummaryRedDto extends DashboardSummaryBaseDto {
 /** Modo GED: KPIs do ciclo de vida (mesmas regras do módulo de ciclo de vida da API). */
 export interface DashboardSummaryGedDto extends DashboardSummaryBaseDto {
   readonly modoUso: typeof MODO_USO.GED;
-  readonly documentosPendentesClassificacao: number;
+  // Itens da fila Classificar documentos: Dossiês sem Classe + Documentos avulsos sem Classe.
+  readonly itensPendentesClassificacao: number;
   readonly documentosAptosTransferencia: number;
   readonly documentosAguardandoDestinacao: number;
   readonly documentosPorFase: DashboardFaseCounts;

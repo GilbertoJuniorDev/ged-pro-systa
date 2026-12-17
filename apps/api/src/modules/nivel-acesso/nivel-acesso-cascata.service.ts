@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
 import type { EntityManager } from 'typeorm';
@@ -48,6 +48,8 @@ export class NivelAcessoCascataService {
     }
   }
 
+  // Quem chama já carregou o contêiner no escopo do usuário (findOne(id, user)); aqui ele é
+  // relido na transação, com trava, para a cascata não correr com outra escrita.
   async aplicarAoArquivo(
     arquivoId: string,
     nivel: NivelAcesso,
@@ -55,6 +57,11 @@ export class NivelAcessoCascataService {
   ): Promise<AlteracaoNivelAcesso[]> {
     await this.assertPodeGerenciar(user);
     return this.dataSource.transaction(async (manager) => {
+      const arquivo = await manager.findOne(Arquivo, {
+        where: { id: arquivoId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!arquivo) throw new NotFoundException('Arquivo não encontrado');
       await manager.update(Arquivo, { id: arquivoId }, { nivelAcesso: nivel });
       const dossies = await manager.find(Dossie, { where: { arquivoId } });
       const alteracoesDossies = await this.elevarDossies(manager, dossies, nivel);
@@ -74,6 +81,11 @@ export class NivelAcessoCascataService {
   ): Promise<AlteracaoNivelAcesso[]> {
     await this.assertPodeGerenciar(user);
     return this.dataSource.transaction(async (manager) => {
+      const dossie = await manager.findOne(Dossie, {
+        where: { id: dossieId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!dossie) throw new NotFoundException('Dossiê não encontrado');
       await manager.update(Dossie, { id: dossieId }, { nivelAcesso: nivel });
       const documentos = await manager.find(Document, { where: { dossieId } });
       return this.elevarDocumentos(manager, documentos, nivel);

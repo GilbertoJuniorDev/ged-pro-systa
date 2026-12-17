@@ -136,10 +136,10 @@ function kpisDoModo(summary: DashboardSummaryDto): Kpi[] {
     ...comuns,
     {
       title: 'Pendentes de classificação',
-      value: summary.documentosPendentesClassificacao,
+      value: summary.itensPendentesClassificacao,
       icon: Tags,
-      tone: summary.documentosPendentesClassificacao > 0 ? 'warning' : 'success',
-      hint: 'Sem Classe atribuída',
+      tone: summary.itensPendentesClassificacao > 0 ? 'warning' : 'success',
+      hint: 'Dossiês e documentos avulsos sem Classe',
     },
     {
       title: 'Aptos para transferência',

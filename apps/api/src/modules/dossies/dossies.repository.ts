@@ -79,7 +79,11 @@ export class DossiesRepository implements IDossieRepository {
   }
 
   async delete(id: string): Promise<void> {
-    await this.repo.delete(id);
+    await this.repo.manager.transaction(async (manager) => {
+      // A FK solta o documento (SET NULL); a Temporalidade vinha do Dossiê e sai junto.
+      await manager.update(Document, { dossieId: id }, { classeId: null, temporalidadeId: null });
+      await manager.delete(Dossie, id);
+    });
   }
 
   async reclassificar(

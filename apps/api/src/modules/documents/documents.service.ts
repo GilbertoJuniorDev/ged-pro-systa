@@ -25,6 +25,10 @@ import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
+import { hojeComoData } from '../../common/datas/data-civil';
+import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
+import type { IPermissionChecker } from '../../common/guards/permissions.guard';
+import { assertPodeClassificar } from './authorization/can-classify';
 import { podeAlterarDocumento, resolveAccessScope } from './access-scope';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
@@ -37,7 +41,7 @@ import type {
   TipoDocumentalResumo,
 } from './dto/document-response.dto';
 import { calcularCicloDeVida, situacaoDoDocumento } from './ciclo-de-vida';
-import { temporalidadeDoDossie } from './temporalidade-do-dossie';
+import { assertDossieRecebeDocumentos, temporalidadeDoDossie } from './temporalidade-do-dossie';
 import {
   DOCUMENT_RELATIONS,
   DOCUMENT_REPOSITORY,
@@ -74,6 +78,12 @@ const SEM_PEDIDO_DE_EXCLUSAO = {
   exclusaoSolicitadaPor: null,
   motivoExclusaoSolicitada: null,
 } as const satisfies UpdateDocumentData;
+
+// Liberações individuais de acesso do Documento (departamentos e usuários).
+export interface LiberacoesDeAcesso {
+  readonly acessoDepartamentoIds: string[];
+  readonly acessoUsuarioIds: string[];
+}
 
 export interface AdocaoDeTemporalidade {
   readonly document: Document;
@@ -129,6 +139,8 @@ export class DocumentsService {
     private readonly dataSource: DataSource,
     private readonly applyConfidentiality: ApplyDocumentConfidentialityUseCase,
     private readonly modoUsoService: ModoUsoService,
+    @Inject(USER_PERMISSIONS_SERVICE)
+    private readonly permissionChecker: IPermissionChecker,
   ) {}
 
   // No RED, respostas de Documento omitem Fase, prazos e Destinação. Consultado uma vez por
@@ -182,6 +194,10 @@ export class DocumentsService {
     if (filter.dossieId !== undefined && filter.semDossie === true) {
       throw new BadRequestException('Informe dossieId ou semDossie, não ambos');
     }
+    // No RED não há Fase: o filtro é recusado em vez de filtrar por um campo invisível.
+    if (filter.fase !== undefined && !(await this.exibeCicloDeVida())) {
+      throw new BadRequestException('O filtro por Fase existe apenas no modo GED');
+    }
     const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
     return this.documentRepository.findAll({
       ...filter,
@@ -204,12 +220,26 @@ export class DocumentsService {
   // 404) E escopo de escrita (ver podeAlterarDocumento; Público ou grant de outro
   // departamento → 404).
   async findOneParaAlterar(id: string, user: JwtPayload): Promise<Document> {
-    const document = await this.findOne(id, user);
-    const scope = await resolveAccessScope(user, this.userDepartmentsService);
-    if (!podeAlterarDocumento(document, scope)) {
+    const document = await this.documentRepository.findById(id);
+    if (!document || document.excluidoEm !== null) {
       throw new NotFoundException('Documento não encontrado');
     }
+    await this.assertPodeAlterar(document, user, 'Documento não encontrado');
     return document;
+  }
+
+  // Portão de escrita: leitura E escrita no mesmo escopo (resolvido uma vez); fora de
+  // qualquer um, 404 com a mensagem do caso.
+  private async assertPodeAlterar(
+    document: Document,
+    user: JwtPayload,
+    mensagem: string,
+  ): Promise<void> {
+    const scope = await resolveAccessScope(user, this.userDepartmentsService);
+    if (scope === null) return;
+    if (!podeAlterarDocumento(document, scope) || !(await this.canAccessWithScope(document, scope))) {
+      throw new NotFoundException(mensagem);
+    }
   }
 
   async findAllNaLixeira(
@@ -336,12 +366,8 @@ export class DocumentsService {
     if (!anterior || (anterior.excluidoEm === null && pedido === null)) {
       throw new NotFoundException('Documento não encontrado na Lixeira');
     }
-    // Mesmo portão de findOneParaAlterar: leitura e escrita, 404 fora de qualquer um.
-    await this.assertCanAccess(anterior, user);
-    const scope = await resolveAccessScope(user, this.userDepartmentsService);
-    if (!podeAlterarDocumento(anterior, scope)) {
-      throw new NotFoundException('Documento não encontrado na Lixeira');
-    }
+    // Mesmo portão de findOneParaAlterar (o Documento pode estar na Lixeira).
+    await this.assertPodeAlterar(anterior, user, 'Documento não encontrado na Lixeira');
     if (pedido !== null) {
       // Segregação de funções: só o solicitante desiste do próprio pedido; os demais
       // decidem pela recusa (permissão de aprovar exclusão + motivo).
@@ -391,6 +417,15 @@ export class DocumentsService {
     const classificacao = await this.resolverClassificacao(current, data, targetDepartamentoId);
     if (
       classificacao !== null &&
+      (classificacao.classeEfetivaId !== classeEfetivaDe(current) ||
+        classificacao.temporalidadeId !== current.temporalidadeId)
+    ) {
+      // Classificar é atribuir a Classe — a própria ou a de um Dossiê, ao entrar nele ou
+      // sair dele — e com ela a versão de Temporalidade fixada.
+      await assertPodeClassificar(actingUser, this.permissionChecker);
+    }
+    if (
+      classificacao !== null &&
       classificacao.temporalidadeId !== current.temporalidadeId &&
       current.fase !== DOCUMENT_FASE.CORRENTE
     ) {
@@ -401,20 +436,24 @@ export class DocumentsService {
       );
     }
 
-    // Invariante filho ≥ pai: vale ao entrar num Dossiê e, no mesmo Dossiê, se o nível mudar.
-    const dossieAlvoId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
-    if (dossieAlvoId && (data.nivelAcesso !== undefined || data.dossieId !== undefined)) {
-      const dossieAlvo = await this.dossieRepo.findOne({ where: { id: dossieAlvoId } });
-      if (dossieAlvo) {
-        assertNaoMenosRestritoQueOPai(
-          data.nivelAcesso ?? current.nivelAcesso,
-          dossieAlvo.nivelAcesso,
-          DOCUMENTO_NO_DOSSIE,
-        );
-      }
-    }
-
     return this.dataSource.transaction(async (manager) => {
+      // Invariante filho ≥ pai: vale ao entrar num Dossiê e, no mesmo Dossiê, se o nível
+      // mudar. Lido na transação da escrita, com trava, para não correr com a cascata.
+      const dossieAlvoId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
+      if (dossieAlvoId && (data.nivelAcesso !== undefined || data.dossieId !== undefined)) {
+        const dossieAlvo = await manager.findOne(Dossie, {
+          where: { id: dossieAlvoId },
+          lock: { mode: 'pessimistic_read' },
+        });
+        if (dossieAlvo) {
+          assertNaoMenosRestritoQueOPai(
+            data.nivelAcesso ?? current.nivelAcesso,
+            dossieAlvo.nivelAcesso,
+            DOCUMENTO_NO_DOSSIE,
+          );
+        }
+      }
+
       const managesConfidentiality =
         data.nivelAcesso !== undefined ||
         data.accessDepartamentoIds !== undefined ||
@@ -488,7 +527,7 @@ export class DocumentsService {
     current: Document,
     data: UpdateDocumentInputData,
     departamentoId: string | null,
-  ): Promise<{ classeId: string | null; temporalidadeId: string | null } | null> {
+  ): Promise<Classificacao | null> {
     const dossieId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
     const entrandoEmDossie = !!data.dossieId && data.dossieId !== current.dossieId;
     const saindoDoDossie = data.dossieId === null && current.dossieId !== null;
@@ -500,7 +539,8 @@ export class DocumentsService {
       if (departamentoId === null) {
         throw new BadRequestException('Informe o departamento ao classificar o documento');
       }
-      return this.classesService.resolverClassificacao(data.classeId, departamentoId);
+      const propria = await this.classesService.resolverClassificacao(data.classeId, departamentoId);
+      return { ...propria, classeEfetivaId: propria.classeId };
     }
     if (entrandoEmDossie && data.dossieId) {
       if (departamentoId === null) {
@@ -517,21 +557,28 @@ export class DocumentsService {
           'O dossiê deve pertencer ao mesmo departamento do documento',
         );
       }
+      assertDossieRecebeDocumentos(dossie);
       return {
         classeId: null,
         temporalidadeId: await temporalidadeDoDossie(dossie, this.classesService),
+        classeEfetivaId: dossie.classeId,
       };
     }
     if (saindoDoDossie) {
-      return { classeId: null, temporalidadeId: null };
+      return { classeId: null, temporalidadeId: null, classeEfetivaId: null };
     }
     return null;
   }
 
+  // Campo ausente do pedido não vai ao UPDATE (undefined ≠ null, que limpa o campo).
   private stripUndefined<T extends object>(obj: T): Partial<T> {
-    return Object.fromEntries(
-      Object.entries(obj).filter(([, value]) => value !== undefined),
-    ) as Partial<T>;
+    const definidos: Partial<T> = { ...obj };
+    for (const campo in definidos) {
+      if (definidos[campo] === undefined) {
+        delete definidos[campo];
+      }
+    }
+    return definidos;
   }
 
   // Fase só muda por ato humano (transferir, recolher), auditado pelo controller. Nenhum
@@ -570,7 +617,7 @@ export class DocumentsService {
     const anterior = { fase: document.fase, faseDesde: toIsoDate(document.faseDesde) };
     const atualizado = await this.documentRepository.update(document.id, {
       fase,
-      faseDesde: new Date(),
+      faseDesde: hojeComoData(),
     });
     return { document: atualizado, anterior };
   }
@@ -623,9 +670,7 @@ export class DocumentsService {
     return { document, stream };
   }
 
-  async getAccessGrants(
-    documentId: string,
-  ): Promise<{ acessoDepartamentoIds: string[]; acessoUsuarioIds: string[] }> {
+  async getAccessGrants(documentId: string): Promise<LiberacoesDeAcesso> {
     const [departmentGrants, userGrants] = await Promise.all([
       this.documentAccessDepartmentRepo.find({ where: { documentId } }),
       this.documentAccessUserRepo.find({ where: { documentId } }),
@@ -638,7 +683,7 @@ export class DocumentsService {
 
   toResponseDto(
     document: Document,
-    grants: { acessoDepartamentoIds: string[]; acessoUsuarioIds: string[] } = {
+    grants: LiberacoesDeAcesso = {
       acessoDepartamentoIds: [],
       acessoUsuarioIds: [],
     },
@@ -720,6 +765,19 @@ export class DocumentsService {
   }
 }
 
+// Classe e versão de Temporalidade a gravar no Documento, e a Classe que passa a valer
+// para ele (a própria, se avulso; a do Dossiê, se contido).
+interface Classificacao {
+  readonly classeId: string | null;
+  readonly temporalidadeId: string | null;
+  readonly classeEfetivaId: string | null;
+}
+
+// Classe que vale hoje para o Documento: a própria (avulso) ou a do Dossiê.
+function classeEfetivaDe(document: Document): string | null {
+  return document.dossieId !== null ? (document.dossie?.classeId ?? null) : document.classeId;
+}
+
 // Encerramento que vale para o Documento: o do seu Dossiê ou, com o Dossiê ainda aberto,
 // o do Arquivo que o contém (encerrar/reabrir o Dossiê num Arquivo encerrado é recusado).
 // Documento avulso não tem encerramento. Mesma regra do SQL do Dashboard.
@@ -757,3 +815,4 @@ export function exclusaoPendenteDe(document: Document): ExclusaoPendenteResponse
     motivo: motivoExclusaoSolicitada,
   };
 }
+

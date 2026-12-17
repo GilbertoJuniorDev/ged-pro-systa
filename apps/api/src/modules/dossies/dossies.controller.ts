@@ -145,7 +145,7 @@ export class DossiesController {
     @Param('id') id: string,
     @Body() dto: UpdateDossieDto,
   ): Promise<DossieResponseDto> {
-    const before = await this.dossiesService.findOne(id);
+    const before = await this.dossiesService.findOne(id, currentUser);
     const { dossie, alteracoesEmCascata } = await this.dossiesService.update(id, dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
@@ -258,8 +258,8 @@ export class DossiesController {
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
   ): Promise<void> {
-    const before = await this.dossiesService.findOne(id);
-    await this.dossiesService.remove(id);
+    const before = await this.dossiesService.findOne(id, currentUser);
+    await this.dossiesService.remove(id, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'DELETAR_DOSSIE',

@@ -1,6 +1,12 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
 import { Arquivo, Department, ROLE } from '@ged/database';
 import type { Dossie, UserDepartment } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
@@ -63,6 +69,7 @@ describe('DossiesService', () => {
   let mockArquivoRepository: { findOne: jest.Mock };
   let mockUserDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
   let mockClassesService: jest.Mocked<Pick<ClassesService, 'resolverClassificacao'>>;
+  let permissionChecker: { hasPermission: jest.Mock };
 
   beforeEach(async () => {
     mockRepository = {
@@ -88,6 +95,7 @@ describe('DossiesService', () => {
     };
 
     mockUserDepartmentsService = { findByUserId: jest.fn() };
+    permissionChecker = { hasPermission: jest.fn().mockResolvedValue(false) };
 
     const testModule: TestingModule = await Test.createTestingModule({
       providers: [
@@ -99,6 +107,7 @@ describe('DossiesService', () => {
         { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },
         { provide: ClassesService, useValue: mockClassesService },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
+        { provide: USER_PERMISSIONS_SERVICE, useValue: permissionChecker },
       ],
     }).compile();
 
@@ -389,6 +398,16 @@ describe('DossiesService', () => {
       expect(mockRepository.update).not.toHaveBeenCalled();
     });
 
+    it('should throw NotFoundException when a VIEWER updates a dossiê outside their departamentos', async () => {
+      mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-2' }));
+      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+
+      await expect(
+        service.update('dossie-1', { nome: 'Outro' }, makeJwtPayload({ role: ROLE.VIEWER })),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockRepository.update).not.toHaveBeenCalled();
+    });
+
     it('should validate arquivoId against the dossiê current departamento on update', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-1' }));
       mockArquivoRepository.findOne.mockResolvedValue({
@@ -458,6 +477,31 @@ describe('DossiesService', () => {
       expect(mockRepository.reclassificar).toHaveBeenCalledWith('dossie-1', 'classe-2', 't-2-v3');
     });
 
+    it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY changes the Classe', async () => {
+      mockRepository.findById.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
+      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+
+      await expect(
+        service.update('dossie-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.VIEWER })),
+      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar documentos'));
+      expect(permissionChecker.hasPermission).toHaveBeenCalledWith('user-1', 'DOCUMENTS_CLASSIFY');
+      expect(mockRepository.reclassificar).not.toHaveBeenCalled();
+    });
+
+    it('should reclassify for a user holding DOCUMENTS_CLASSIFY', async () => {
+      mockRepository.findById.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
+      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      permissionChecker.hasPermission.mockResolvedValue(true);
+      mockClassesService.resolverClassificacao.mockResolvedValue({
+        classeId: 'classe-2',
+        temporalidadeId: 't-2',
+      });
+
+      await service.update('dossie-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.VIEWER }));
+
+      expect(mockRepository.reclassificar).toHaveBeenCalledWith('dossie-1', 'classe-2', 't-2');
+    });
+
     it('should not reclassify when the Classe is unchanged', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
       mockRepository.update.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
@@ -475,14 +519,36 @@ describe('DossiesService', () => {
       mockRepository.findById.mockResolvedValue(makeDossie());
       mockRepository.delete.mockResolvedValue(undefined);
 
-      await expect(service.remove('dossie-1')).resolves.toBeUndefined();
+      await expect(service.remove('dossie-1', makeJwtPayload())).resolves.toBeUndefined();
       expect(mockRepository.delete).toHaveBeenCalledWith('dossie-1');
     });
 
     it('should throw NotFoundException when dossiê does not exist', async () => {
       mockRepository.findById.mockResolvedValue(null);
 
-      await expect(service.remove('non-existent')).rejects.toThrow(NotFoundException);
+      await expect(service.remove('non-existent', makeJwtPayload())).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it('should throw NotFoundException when a VIEWER removes a dossiê outside their departamentos', async () => {
+      mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-2' }));
+      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+
+      await expect(
+        service.remove('dossie-1', makeJwtPayload({ role: ROLE.VIEWER })),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it('should refuse with 409 when a document of the dossiê left the Fase Corrente', async () => {
+      mockRepository.findById.mockResolvedValue(makeDossie());
+      mockRepository.temDocumentoForaDaFaseCorrente.mockResolvedValue(true);
+
+      await expect(service.remove('dossie-1', makeJwtPayload())).rejects.toThrow(
+        new ConflictException('Dossiê com documento fora da Fase Corrente não pode ser excluído'),
+      );
       expect(mockRepository.delete).not.toHaveBeenCalled();
     });
   });

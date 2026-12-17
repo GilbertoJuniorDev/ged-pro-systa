@@ -29,7 +29,7 @@ export class DashboardSummaryGedResponseDto implements DashboardSummaryGedDto {
   readonly totalArquivos!: number;
   readonly totalDocumentos!: number;
   readonly armazenamentoTotalBytes!: number;
-  readonly documentosPendentesClassificacao!: number;
+  readonly itensPendentesClassificacao!: number;
   readonly documentosAptosTransferencia!: number;
   readonly documentosAguardandoDestinacao!: number;
   readonly documentosPorFase!: DashboardFaseCounts;
