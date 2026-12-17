@@ -886,7 +886,8 @@ export interface DashboardSummaryRedDto extends DashboardSummaryBaseDto {
 /** Modo GED: KPIs do ciclo de vida (mesmas regras do módulo de ciclo de vida da API). */
 export interface DashboardSummaryGedDto extends DashboardSummaryBaseDto {
   readonly modoUso: typeof MODO_USO.GED;
-  readonly documentosPendentesClassificacao: number;
+  // Itens da fila Classificar documentos: Dossiês sem Classe + Documentos avulsos sem Classe.
+  readonly itensPendentesClassificacao: number;
   readonly documentosAptosTransferencia: number;
   readonly documentosAguardandoDestinacao: number;
   readonly documentosPorFase: DashboardFaseCounts;

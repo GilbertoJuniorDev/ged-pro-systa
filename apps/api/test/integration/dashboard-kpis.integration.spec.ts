@@ -56,6 +56,8 @@ interface DocumentoFake {
   readonly nivelAcesso: NivelAcesso;
   readonly tamanho: number;
   readonly temporalidade: (TemporalidadeAplicada & { destinacao: DestinacaoFinal }) | null;
+  // Dentro de Dossiê: sem Classe, conta pelo Dossiê na fila, não por si.
+  readonly emDossie: boolean;
 }
 
 const TEMPORALIDADE_2_ANOS = {
@@ -78,6 +80,7 @@ function documento(overrides: Partial<DocumentoFake> = {}): DocumentoFake {
     nivelAcesso: NIVEL_ACESSO.PUBLICO,
     tamanho: 100,
     temporalidade: TEMPORALIDADE_2_ANOS,
+    emDossie: false,
     ...overrides,
   };
 }
@@ -90,6 +93,7 @@ function documento(overrides: Partial<DocumentoFake> = {}): DocumentoFake {
 class InMemoryDashboardRepository implements IDashboardRepository {
   documentos: DocumentoFake[] = [];
   arquivos = 0;
+  dossiesSemClasse = 0;
   readonly agora: Date;
 
   constructor(agora: Date) {
@@ -135,10 +139,12 @@ class InMemoryDashboardRepository implements IDashboardRepository {
     });
   }
 
+  // Itens da fila Classificar documentos: Dossiês sem Classe + avulsos sem Classe.
   countPendentesClassificacao(_scope: AccessScope | null): Promise<number> {
-    return Promise.resolve(
-      this.documentos.filter((d) => this.ciclo(d).estado === ESTADO_CICLO_DE_VIDA.NA_FILA).length,
-    );
+    const avulsos = this.documentos.filter(
+      (d) => !d.emDossie && this.ciclo(d).estado === ESTADO_CICLO_DE_VIDA.NA_FILA,
+    ).length;
+    return Promise.resolve(avulsos + this.dossiesSemClasse);
   }
 
   countAptosTransferencia(_scope: AccessScope | null): Promise<number> {
@@ -278,7 +284,7 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
       for (const campo of [
         'documentosPorFase',
         'documentosPorDestinacaoFinal',
-        'documentosPendentesClassificacao',
+        'itensPendentesClassificacao',
         'documentosAptosTransferencia',
         'documentosAguardandoDestinacao',
       ]) {
@@ -290,10 +296,12 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
   describe('modo GED', () => {
     it('should return Arquivos, Documentos, Armazenamento and the ciclo de vida KPIs', async () => {
       repo.arquivos = 2;
+      // Fila Classificar documentos: 1 Dossiê sem Classe (com 1 documento) + 2 avulsos.
+      repo.dossiesSemClasse = 1;
       repo.documentos = [
-        // Na fila: sem Classe/Temporalidade.
         documento({ temporalidade: null }),
         documento({ temporalidade: null }),
+        documento({ temporalidade: null, emDossie: true }),
         // Corrente vencido (2 anos desde 2026-01-01 < 2030-06-15): apto para transferência.
         documento(),
         // Corrente em curso.
@@ -315,9 +323,9 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
       expect(body.data).toMatchObject({
         modoUso: 'GED',
         totalArquivos: 2,
-        totalDocumentos: 9,
-        armazenamentoTotalBytes: 900,
-        documentosPendentesClassificacao: 2,
+        totalDocumentos: 10,
+        armazenamentoTotalBytes: 1000,
+        itensPendentesClassificacao: 3,
         documentosAptosTransferencia: 2,
         documentosAguardandoDestinacao: 1,
       });

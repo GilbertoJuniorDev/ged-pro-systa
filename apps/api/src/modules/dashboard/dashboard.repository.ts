@@ -10,6 +10,7 @@ import {
   UNIDADE_PRAZO,
   Document,
   DOCUMENT_FASE,
+  Dossie,
   User,
 } from '@ged/database';
 import type { NivelAcesso, DestinacaoFinal, DocumentFase } from '@ged/database';
@@ -67,6 +68,8 @@ export class DashboardRepository implements IDashboardRepository {
     private readonly departmentRepo: Repository<Department>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @InjectRepository(Dossie)
+    private readonly dossieRepo: Repository<Dossie>,
   ) {}
 
   // Toda contagem do Dashboard ignora documentos na Lixeira.
@@ -198,11 +201,22 @@ export class DashboardRepository implements IDashboardRepository {
   // O teste HTTP (test/integration/dashboard-kpis.integration.spec.ts) valida o contrato
   // contra o próprio módulo de ciclo de vida.
 
-  // Estado NA_FILA: sem Temporalidade aplicada (sem Classe, ou em Dossiê sem Classe).
+  // Itens da fila Classificar documentos, com o mesmo critério e escopo dela: Documentos
+  // avulsos sem Classe (escopo de leitura) + Dossiês sem Classe (departamentos do usuário).
+  // Documento dentro de Dossiê sem Classe conta pelo Dossiê.
   async countPendentesClassificacao(scope: AccessScope | null): Promise<number> {
-    const qb = this.documentsForaDaLixeira().andWhere('document.temporalidade_id IS NULL');
-    this.applyAccessScope(qb, 'document', scope);
-    return qb.getCount();
+    const documentos = this.documentsForaDaLixeira()
+      .andWhere('document.dossie_id IS NULL')
+      .andWhere('document.classe_id IS NULL');
+    this.applyAccessScope(documentos, 'document', scope);
+    const dossies = this.dossieRepo.createQueryBuilder('dossie').where('dossie.classe_id IS NULL');
+    if (scope !== null) {
+      dossies.andWhere('dossie.departamento_id = ANY(:userDepartamentoIds)', {
+        userDepartamentoIds: [...scope.userDepartamentoIds],
+      });
+    }
+    const [avulsos, semClasse] = await Promise.all([documentos.getCount(), dossies.getCount()]);
+    return avulsos + semClasse;
   }
 
   // `aptoTransferencia`: na FASE_APTA_TRANSFERENCIA e com início da contagem + prazo

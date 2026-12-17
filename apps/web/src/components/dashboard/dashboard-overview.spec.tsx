@@ -48,7 +48,7 @@ const resumoRed: DashboardSummaryRedDto = {
 const resumoGed: DashboardSummaryGedDto = {
   ...comuns,
   modoUso: 'GED',
-  documentosPendentesClassificacao: 5,
+  itensPendentesClassificacao: 5,
   documentosAptosTransferencia: 3,
   documentosAguardandoDestinacao: 2,
   documentosPorFase: { corrente: 300, intermediaria: 30, permanente: 10 },

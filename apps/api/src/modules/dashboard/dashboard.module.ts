@@ -1,6 +1,6 @@
 import { Module as NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Arquivo, Department, Document, User } from '@ged/database';
+import { Arquivo, Department, Document, Dossie, User } from '@ged/database';
 import { DashboardRepository } from './dashboard.repository';
 import { DashboardService } from './dashboard.service';
 import { DashboardController } from './dashboard.controller';
@@ -9,7 +9,7 @@ import { UserDepartmentsModule } from '../user-departments/user-departments.modu
 
 @NestModule({
   imports: [
-    TypeOrmModule.forFeature([Document, Arquivo, Department, User]),
+    TypeOrmModule.forFeature([Document, Arquivo, Department, User, Dossie]),
     UserDepartmentsModule,
   ],
   controllers: [DashboardController],

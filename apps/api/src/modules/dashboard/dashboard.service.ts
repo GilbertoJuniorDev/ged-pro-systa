@@ -67,7 +67,7 @@ export class DashboardService {
     }
 
     const [
-      documentosPendentesClassificacao,
+      itensPendentesClassificacao,
       documentosAptosTransferencia,
       documentosAguardandoDestinacao,
       documentosPorFase,
@@ -81,7 +81,7 @@ export class DashboardService {
     ]);
     return new DashboardSummaryGedResponseDto({
       ...comuns,
-      documentosPendentesClassificacao,
+      itensPendentesClassificacao,
       documentosAptosTransferencia,
       documentosAguardandoDestinacao,
       documentosPorFase,
