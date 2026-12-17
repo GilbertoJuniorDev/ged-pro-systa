@@ -19,17 +19,19 @@ jest.mock('../lib/api-client', () => ({
 const mockedUseSession = useSession as jest.Mock;
 const mockedApiClient = apiClient as jest.Mocked<typeof apiClient>;
 
-function makeDashboardSummary(overrides: Partial<DashboardSummaryDto> = {}): DashboardSummaryDto {
+function makeDashboardSummary(): DashboardSummaryDto {
   return {
+    modoUso: 'GED',
+    totalArquivos: 2,
     totalDocumentos: 10,
+    armazenamentoTotalBytes: 1024,
+    documentosPendentesClassificacao: 0,
+    documentosAptosTransferencia: 1,
+    documentosAguardandoDestinacao: 0,
     documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },
     documentosPorNivelAcesso: { publico: 5, restrito: 3, sigiloso: 2 },
-    documentosConfidenciais: 5,
     documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },
-    documentosElegiveisTransferencia: 1,
-    armazenamentoTotalBytes: 1024,
     documentosCriadosPorMes: [{ mes: '2026-01', total: 10 }],
-    ...overrides,
   };
 }
 

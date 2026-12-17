@@ -37,7 +37,14 @@ export interface IDashboardRepository {
   countByFase(scope: AccessScope | null): Promise<DashboardFaseCounts>;
   countByNivelAcesso(scope: AccessScope | null): Promise<DashboardNivelAcessoCounts>;
   countByDestinacaoFinal(scope: AccessScope | null): Promise<DashboardDestinacaoFinalCounts>;
-  countElegiveisTransferencia(scope: AccessScope | null): Promise<number>;
+  countArquivos(scope: AccessScope | null): Promise<number>;
+  // Equivalentes ao módulo de ciclo de vida (`../documents/ciclo-de-vida.ts`): estado
+  // NA_FILA, `aptoTransferencia` e `aguardandoDestinacao`, respectivamente.
+  countPendentesClassificacao(scope: AccessScope | null): Promise<number>;
+  countAptosTransferencia(scope: AccessScope | null): Promise<number>;
+  countAguardandoDestinacao(scope: AccessScope | null): Promise<number>;
+  // Validade anterior a hoje (no próprio dia o documento ainda vale).
+  countVencidos(scope: AccessScope | null): Promise<number>;
   sumArmazenamentoBytes(scope: AccessScope | null): Promise<number>;
   countCriadosPorMes(
     scope: AccessScope | null,

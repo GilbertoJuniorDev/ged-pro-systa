@@ -1,14 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { DashboardDocumentosPorMes } from '@ged/types';
 import type { JwtPayload } from '@ged/types';
+import { MODO_USO } from '@ged/database';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { resolveAccessScope } from '../documents/access-scope';
 import { DASHBOARD_REPOSITORY } from './interfaces/dashboard-repository.interface';
 import type {
   DashboardDocumentosPorMesRow,
   IDashboardRepository,
 } from './interfaces/dashboard-repository.interface';
-import { DashboardSummaryResponseDto } from './dto/dashboard-summary-response.dto';
+import {
+  DashboardSummaryGedResponseDto,
+  DashboardSummaryRedResponseDto,
+} from './dto/dashboard-summary-response.dto';
+import type { DashboardSummaryResponseDto } from './dto/dashboard-summary-response.dto';
 import { DashboardAdminSummaryResponseDto } from './dto/dashboard-admin-summary-response.dto';
 
 // Janela do gráfico "documentos criados por mês" no summary: mês atual + 5 anteriores.
@@ -20,40 +26,66 @@ export class DashboardService {
     @Inject(DASHBOARD_REPOSITORY)
     private readonly dashboardRepository: IDashboardRepository,
     private readonly userDepartmentsService: UserDepartmentsService,
+    private readonly modoUsoService: ModoUsoService,
   ) {}
 
   async getSummary(user: JwtPayload): Promise<DashboardSummaryResponseDto> {
-    const scope = await resolveAccessScope(user, this.userDepartmentsService);
+    const [scope, { modoUso }] = await Promise.all([
+      resolveAccessScope(user, this.userDepartmentsService),
+      this.modoUsoService.obterModoAtual(),
+    ]);
     const since = this.firstDayOfMonthsAgo(MESES_HISTORICO - 1);
 
     const [
+      totalArquivos,
       totalDocumentos,
-      documentosPorFase,
-      documentosPorNivelAcesso,
-      documentosPorDestinacaoFinal,
-      documentosElegiveisTransferencia,
       armazenamentoTotalBytes,
+      documentosPorNivelAcesso,
       criadosPorMes,
     ] = await Promise.all([
+      this.dashboardRepository.countArquivos(scope),
       this.dashboardRepository.countTotal(scope),
-      this.dashboardRepository.countByFase(scope),
-      this.dashboardRepository.countByNivelAcesso(scope),
-      this.dashboardRepository.countByDestinacaoFinal(scope),
-      this.dashboardRepository.countElegiveisTransferencia(scope),
       this.dashboardRepository.sumArmazenamentoBytes(scope),
+      this.dashboardRepository.countByNivelAcesso(scope),
       this.dashboardRepository.countCriadosPorMes(scope, since),
     ]);
-
-    return new DashboardSummaryResponseDto({
+    const comuns = {
+      totalArquivos,
       totalDocumentos,
-      documentosPorFase,
-      documentosPorNivelAcesso,
-      // KPI "Confidenciais": tudo que não é Público (Restrito + Sigiloso).
-      documentosConfidenciais: documentosPorNivelAcesso.restrito + documentosPorNivelAcesso.sigiloso,
-      documentosPorDestinacaoFinal,
-      documentosElegiveisTransferencia,
       armazenamentoTotalBytes,
+      documentosPorNivelAcesso,
       documentosCriadosPorMes: this.fillMesesComZeros(criadosPorMes),
+    };
+
+    if (modoUso === MODO_USO.RED) {
+      return new DashboardSummaryRedResponseDto({
+        ...comuns,
+        documentosVencidos: await this.dashboardRepository.countVencidos(scope),
+        // KPI "Confidenciais": tudo que não é Público (Restrito + Sigiloso).
+        documentosConfidenciais: documentosPorNivelAcesso.restrito + documentosPorNivelAcesso.sigiloso,
+      });
+    }
+
+    const [
+      documentosPendentesClassificacao,
+      documentosAptosTransferencia,
+      documentosAguardandoDestinacao,
+      documentosPorFase,
+      documentosPorDestinacaoFinal,
+    ] = await Promise.all([
+      this.dashboardRepository.countPendentesClassificacao(scope),
+      this.dashboardRepository.countAptosTransferencia(scope),
+      this.dashboardRepository.countAguardandoDestinacao(scope),
+      this.dashboardRepository.countByFase(scope),
+      this.dashboardRepository.countByDestinacaoFinal(scope),
+    ]);
+    return new DashboardSummaryGedResponseDto({
+      ...comuns,
+      documentosPendentesClassificacao,
+      documentosAptosTransferencia,
+      documentosAguardandoDestinacao,
+      documentosPorFase,
+      documentosPorDestinacaoFinal,
     });
   }
 

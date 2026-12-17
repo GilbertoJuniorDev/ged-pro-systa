@@ -3,7 +3,7 @@ import { ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
-import { DashboardSummaryResponseDto } from './dto/dashboard-summary-response.dto';
+import { DashboardSummaryGedResponseDto } from './dto/dashboard-summary-response.dto';
 import { DashboardAdminSummaryResponseDto } from './dto/dashboard-admin-summary-response.dto';
 
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
@@ -13,15 +13,17 @@ const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   ...overrides,
 });
 
-const makeSummaryDto = (): DashboardSummaryResponseDto =>
-  new DashboardSummaryResponseDto({
+const makeSummaryDto = (): DashboardSummaryGedResponseDto =>
+  new DashboardSummaryGedResponseDto({
+    totalArquivos: 3,
     totalDocumentos: 10,
+    armazenamentoTotalBytes: 2048,
+    documentosPendentesClassificacao: 1,
+    documentosAptosTransferencia: 2,
+    documentosAguardandoDestinacao: 0,
     documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },
     documentosPorNivelAcesso: { publico: 5, restrito: 4, sigiloso: 1 },
-    documentosConfidenciais: 5,
     documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },
-    documentosElegiveisTransferencia: 2,
-    armazenamentoTotalBytes: 2048,
     documentosCriadosPorMes: [{ mes: '2026-07', total: 4 }],
   });
 

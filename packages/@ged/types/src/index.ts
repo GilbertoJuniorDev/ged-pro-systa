@@ -777,17 +777,36 @@ export interface DashboardDocumentosPorMes {
   readonly total: number;
 }
 
-export interface DashboardSummaryDto {
+/** KPIs comuns aos dois Modos de uso. */
+interface DashboardSummaryBaseDto {
+  readonly totalArquivos: number;
   readonly totalDocumentos: number;
-  readonly documentosPorFase: DashboardFaseCounts;
-  readonly documentosPorNivelAcesso: DashboardNivelAcessoCounts;
-  /** KPI "Confidenciais": documentos Restritos + Sigilosos. */
-  readonly documentosConfidenciais: number;
-  readonly documentosPorDestinacaoFinal: DashboardDestinacaoFinalCounts;
-  readonly documentosElegiveisTransferencia: number;
   readonly armazenamentoTotalBytes: number;
+  readonly documentosPorNivelAcesso: DashboardNivelAcessoCounts;
   readonly documentosCriadosPorMes: readonly DashboardDocumentosPorMes[];
 }
+
+/** Modo RED: sem Fase, prazo nem Destinação. */
+export interface DashboardSummaryRedDto extends DashboardSummaryBaseDto {
+  readonly modoUso: typeof MODO_USO.RED;
+  /** KPI "Vencidos": documentos com validade anterior a hoje. */
+  readonly documentosVencidos: number;
+  /** KPI "Confidenciais": documentos Restritos + Sigilosos. */
+  readonly documentosConfidenciais: number;
+}
+
+/** Modo GED: KPIs do ciclo de vida (mesmas regras do módulo de ciclo de vida da API). */
+export interface DashboardSummaryGedDto extends DashboardSummaryBaseDto {
+  readonly modoUso: typeof MODO_USO.GED;
+  readonly documentosPendentesClassificacao: number;
+  readonly documentosAptosTransferencia: number;
+  readonly documentosAguardandoDestinacao: number;
+  readonly documentosPorFase: DashboardFaseCounts;
+  readonly documentosPorDestinacaoFinal: DashboardDestinacaoFinalCounts;
+}
+
+/** Resumo do Dashboard: o conjunto de KPIs depende do Modo de uso (`modoUso`). */
+export type DashboardSummaryDto = DashboardSummaryRedDto | DashboardSummaryGedDto;
 
 export interface DashboardDepartamentoCount {
   readonly departamentoId: string;
