@@ -129,6 +129,7 @@ describe('DocumentsService', () => {
   let documentAccessUserRepo: jest.Mocked<Pick<Repository<DocumentAccessUser>, 'exists' | 'find'>>;
   let manager: { update: jest.Mock; findOneOrFail: jest.Mock; findOne: jest.Mock };
   let permissionChecker: { hasPermission: jest.Mock };
+  let modoUso: { permite: jest.Mock };
   let dataSource: jest.Mocked<Pick<DataSource, 'transaction'>>;
 
   beforeEach(async () => {
@@ -165,6 +166,7 @@ describe('DocumentsService', () => {
       findOne: jest.fn((_entity: unknown, options: unknown) => dossieRepo.findOne(options as never)),
     };
     permissionChecker = { hasPermission: jest.fn().mockResolvedValue(false) };
+    modoUso = { permite: jest.fn().mockResolvedValue(true) };
     dataSource = {
       transaction: jest.fn(
         async (cb: (manager: EntityManager) => Promise<unknown>) =>
@@ -188,7 +190,7 @@ describe('DocumentsService', () => {
         { provide: UserDepartmentsService, useValue: userDepartmentsService },
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
-        { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
+        { provide: ModoUsoService, useValue: modoUso },
         { provide: USER_PERMISSIONS_SERVICE, useValue: permissionChecker },
       ],
     }).compile();
@@ -346,6 +348,25 @@ describe('DocumentsService', () => {
 
   describe('findAll', () => {
     const emptyPage = { data: [], total: 0, page: 1, limit: 20 };
+
+    it('should refuse the Fase filter with 400 in modo RED', async () => {
+      modoUso.permite.mockResolvedValue(false);
+
+      await expect(
+        service.findAll({ fase: DOCUMENT_FASE.CORRENTE }, makeJwtPayload()),
+      ).rejects.toThrow(new BadRequestException('O filtro por Fase existe apenas no modo GED'));
+      expect(documentRepository.findAll).not.toHaveBeenCalled();
+    });
+
+    it('should accept the Fase filter in modo GED', async () => {
+      documentRepository.findAll.mockResolvedValue(emptyPage);
+
+      await service.findAll({ fase: DOCUMENT_FASE.CORRENTE }, makeJwtPayload());
+
+      expect(documentRepository.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({ fase: DOCUMENT_FASE.CORRENTE }),
+      );
+    });
 
     it('passes accessScope: null (no restriction) for an ADMIN', async () => {
       documentRepository.findAll.mockResolvedValue(emptyPage);
