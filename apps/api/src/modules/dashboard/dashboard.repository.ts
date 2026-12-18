@@ -224,12 +224,15 @@ export class DashboardRepository implements IDashboardRepository {
   async countAptosTransferencia(scope: AccessScope | null): Promise<number> {
     const inicioCorrente = `(CASE WHEN temporalidade.evento_inicio = :dataDocumento
         THEN document.data_documento
-        ELSE COALESCE(dossie.data_encerramento, dossieArquivo.data_encerramento::date)
+        ELSE COALESCE(dossie.data_encerramento, dossie_arquivo.data_encerramento::date)
       END)`;
+    // Alias em minúsculas: o TypeORM não reescreve `alias.coluna` seguido de `::date`, então
+    // ele vai cru e o Postgres dobraria `dossieArquivo` para `dossiearquivo` (o JOIN usa
+    // "dossieArquivo") → "missing FROM-clause entry".
     const qb = this.documentsForaDaLixeira()
       .innerJoin('document.temporalidade', 'temporalidade')
       .leftJoin('document.dossie', 'dossie')
-      .leftJoin('dossie.arquivo', 'dossieArquivo')
+      .leftJoin('dossie.arquivo', 'dossie_arquivo')
       .andWhere('document.fase = :fase', { fase: FASE_APTA_TRANSFERENCIA })
       .andWhere(`${inicioCorrente} + ${PRAZO_SQL('prazo_corrente')} <= NOW()`, {
         dataDocumento: EVENTO_INICIO.DATA_DOCUMENTO,

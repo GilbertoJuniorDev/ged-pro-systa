@@ -1,0 +1,17 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": ".",
+  "testEnvironment": "node",
+  "testRegex": ".db-spec.ts$",
+  "testTimeout": 60000,
+  "maxWorkers": 1,
+  "transform": {
+    "^.+\\.(t|j)s$": ["ts-jest", { "tsconfig": "<rootDir>/../tsconfig.spec.json" }]
+  },
+  "moduleNameMapper": {
+    "^@ged/database$": "<rootDir>/../../../packages/@ged/database/src/index.ts",
+    "^@ged/types$": "<rootDir>/../../../packages/@ged/types/src/index.ts",
+    "^@ged/utils$": "<rootDir>/../../../packages/@ged/utils/src/index.ts",
+    "^@/(.*)$": "<rootDir>/../src/$1"
+  }
+}
