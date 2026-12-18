@@ -4,7 +4,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator } from '@playwright/test';
 
-import { VISUAL_OUT_DIR } from './support/visual-check';
+import { VISUAL_OUT_DIR } from './support/visual-state';
 
 /**
  * O portal público é sempre claro (ADR 0002). A Combobox compartilhada do filtro de Classe
