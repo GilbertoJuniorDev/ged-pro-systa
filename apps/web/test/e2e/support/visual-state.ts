@@ -1,8 +1,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-/** Arquivos que passam do setup para os testes e o teardown (ignorada pelo git e pelo Tailwind:
- * reescrever um arquivo que ele varre recompilaria a web no meio da verificação). */
+/**
+ * Arquivos que passam do setup para os testes e o teardown. Ficam numa pasta que o git e o
+ * Tailwind ignoram: reescrever um arquivo que ele varre recompilaria a web no meio da
+ * verificação.
+ */
 const WEB_ROOT = path.resolve(__dirname, '../../..');
 const STATE_DIR = path.join(WEB_ROOT, 'node_modules/.cache/visual');
 
