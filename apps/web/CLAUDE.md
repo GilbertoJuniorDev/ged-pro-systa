@@ -59,3 +59,6 @@ react-hook-form + Zod + `zodResolver`. Mensagem de erro: `text-xs text-danger`; 
 ## Testes
 
 Jest + Testing Library, `*.spec.ts(x)` co-localizado; E2E Playwright em `test/e2e/*.e2e.spec.ts`. Antes de finalizar, aplicar [`docs/agents/code-review.md`](../../docs/agents/code-review.md).
+
+- **jsdom não faz layout.** `getByRole(...)` + `fireEvent.click` passa mesmo quando o usuário não consegue clicar (input `sr-only`, elemento coberto, `pointer-events-none`). Em controle interativo novo ou alterado (checkbox, toggle, input customizado), não confie só em teste de componente: confirme com clique real no navegador/Playwright (que falha se o alvo não é visível/clicável).
+- **Controle customizado = input real clicável.** Em `Checkbox` & cia., o `<input>` nativo precisa cobrir a área visual (`absolute inset-0 opacity-0`), nunca `sr-only` ao lado de um `span` decorativo. Não dependa de `<label>` do chamador para o clique funcionar. Ao usar um controle `ui/*` em lugar novo (ex.: célula de tabela), cheque se ele funciona sem label em volta.
