@@ -1,7 +1,6 @@
-import type { DataSource, QueryRunner } from 'typeorm';
+import type { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
 import { AppearanceSetting, PortalAppearance } from '@ged/database';
 import { DEFAULT_PALETTE } from '@ged/types';
-import { PaletaPadraoSysta1782950502000 } from '../../../../packages/@ged/database/src/migrations/1782950502000-PaletaPadraoSysta';
 import { createTestDataSource } from './test-database';
 
 // Migração de cores (spec #50, #52) contra Postgres real. Cada teste roda numa transação
@@ -17,12 +16,15 @@ const TABLES = [
 ] as const;
 
 describe('PaletaPadraoSysta', () => {
-  const migration = new PaletaPadraoSysta1782950502000();
+  let migration: MigrationInterface;
   let dataSource: DataSource;
   let runner: QueryRunner;
 
   beforeAll(async () => {
     dataSource = await createTestDataSource();
+    const found = dataSource.migrations.find((m) => m.name === 'PaletaPadraoSysta1782950502000');
+    if (!found) throw new Error('Migration PaletaPadraoSysta não carregada.');
+    migration = found;
   });
 
   afterAll(async () => {

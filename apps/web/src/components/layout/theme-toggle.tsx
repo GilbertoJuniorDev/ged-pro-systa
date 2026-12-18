@@ -7,7 +7,7 @@ import { useTheme } from 'next-themes';
 export function ThemeToggle() {
   const [mounted, setMounted] = useState(false);
   const { resolvedTheme, setTheme } = useTheme();
-  const isDarkTheme = resolvedTheme === 'dark';
+  const isDarkTheme = mounted && resolvedTheme === 'dark';
   const nextTheme = isDarkTheme ? 'light' : 'dark';
   const label = isDarkTheme ? 'Ativar tema claro' : 'Ativar tema escuro';
 
