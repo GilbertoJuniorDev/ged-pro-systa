@@ -28,7 +28,7 @@ export function DocumentosPorDepartamentoChart({ data }: DocumentosPorDepartamen
   const chartHeight = Math.max(MIN_CHART_HEIGHT_PX, rows.length * ROW_HEIGHT_PX);
 
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all hover:shadow-lg">
+    <div className="flex flex-col rounded-card border border-border glass p-6 shadow-sm transition-all hover:shadow-lg">
       <h3 className="mb-4 font-bold text-foreground">Documentos por Departamento</h3>
 
       {rows.length === 0 ? (

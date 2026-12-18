@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 export function DataTable({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border">
+    <div className="overflow-x-auto rounded-card border border-border bg-surface">
       <table className="w-full text-sm">{children}</table>
     </div>
   );

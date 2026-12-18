@@ -170,7 +170,7 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
             <button
               type="submit"
               disabled={update.isPending}
-              className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
+              className="rounded-pill bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
             >
               {update.isPending ? 'Salvando…' : 'Salvar'}
             </button>

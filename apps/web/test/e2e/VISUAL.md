@@ -68,112 +68,22 @@ Em `apps/web/visual-results/` (ignorada no git):
 
 **Abra os prints.** O harness não mede:
 
-- texto sobre degradê ou vidro (coberto por funções puras e revisão);
+- texto sobre degradê ou vidro: para o axe, o vidro vira sólido e `bg-canvas` perde o degradê
+  (o print mostra os dois). O contraste sobre eles é provado em
+  `packages/@ged/utils/src/theme-brand.spec.ts`, só para os tokens de texto;
+- texto em gráficos (SVG) e sobre degradês que não são `bg-canvas`, como o painel de marca do
+  login: o axe os dá como inconclusivos, e o relatório não os mostra;
 - texto coberto por outro elemento ou cortado por `overflow: hidden`;
 - janelas, menus abertos, foco e hover;
 - o menu de quem escolheu um departamento: a sessão entra como "Visualização Admin".
 
 As animações são congeladas no estado final, e o Tema e a largura mudam sem recarregar a página.
 
-## Linha de base (2026-12-18, antes da spec #50)
+## Linha de base (2026-12-18, depois do ticket #52)
 
-Contagens das telas antes de qualquer mudança visual, com os 688 prints conferidos por amostra.
-Contraste: nós com violação em 375/768/1024/1440 px. Rolagem lateral: px além da largura da
-página. As contagens dependem dos itens do banco; compare sempre com a mesma massa de dados.
-
-Falham no modo estrito: o Portal no Tema escuro (texto do rodapé, 2,44:1) e, por rolagem
-lateral, Detalhe do Documento, Aparência do Sistema, Aparência do Portal, Classificar documentos
-(GED) e Sobre.
+As 43 telas passam no modo estrito em RED e GED, nas 4 larguras e nos dois Temas: nenhuma falha
+de contraste nem rolagem lateral. Qualquer falha nova é regressão.
 
 **A 375 px os números autenticados estão subestimados.** O menu lateral fica sempre aberto por
 cima do conteúdo, e o axe não mede texto coberto. Quando a gaveta for corrigida, violações que
 hoje estão escondidas podem aparecer.
-
-| Tela | Rota | Modo | Contraste claro | Contraste escuro | Rolagem lateral |
-| --- | --- | --- | --- | --- | --- |
-| admin-aparencia-portal | `/admin/aparencia-portal` | GED | 0/0/0/0 | 0/0/0/0 | 375: +59px, 1024: +87px |
-| admin-aparencia-portal | `/admin/aparencia-portal` | RED | 0/0/0/0 | 0/0/0/0 | 375: +59px, 1024: +87px |
-| admin-aparencia-sistema | `/admin/aparencia-sistema` | GED | 0/0/0/0 | 0/0/0/0 | 375: +59px, 1024: +87px |
-| admin-aparencia-sistema | `/admin/aparencia-sistema` | RED | 0/0/0/0 | 0/0/0/0 | 375: +59px, 1024: +87px |
-| admin-assinatura | `/admin/assinatura` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-assinatura | `/admin/assinatura` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-audit-logs | `/admin/audit-logs` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-audit-logs | `/admin/audit-logs` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-departamentos | `/admin/departamentos` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-departamentos | `/admin/departamentos` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-empresa | `/admin/empresa` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-empresa | `/admin/empresa` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-enderecamento | `/admin/enderecamento` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-enderecamento | `/admin/enderecamento` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-logs | `/admin/logs` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-logs | `/admin/logs` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-modulos | `/admin/modulos` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-modulos | `/admin/modulos` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-permissoes | `/admin/permissoes` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-permissoes | `/admin/permissoes` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-plano-classificacao | `/admin/plano-classificacao` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-plano-classificacao | `/admin/plano-classificacao` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-settings | `/admin/settings` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-settings | `/admin/settings` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-sobre | `/admin/sobre` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-sobre | `/admin/sobre` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-tipos-documentais | `/admin/tipos-documentais` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-tipos-documentais | `/admin/tipos-documentais` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-users | `/admin/users` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-users | `/admin/users` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-users-new | `/admin/users/new` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-users-new | `/admin/users/new` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-users-usuarioid | `/admin/users/[usuarioId]` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| admin-users-usuarioid | `/admin/users/[usuarioId]` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| configuracoes-assinatura | `/configuracoes/assinatura` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| configuracoes-assinatura | `/configuracoes/assinatura` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents | `/documents` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents | `/documents` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-arquivo-arquivoid | `/documents?arquivo=[arquivoId]` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-arquivo-arquivoid | `/documents?arquivo=[arquivoId]` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-arquivos | `/documents/arquivos` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-arquivos | `/documents/arquivos` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-arquivos-arquivoid | `/documents/arquivos/[arquivoId]` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-arquivos-arquivoid | `/documents/arquivos/[arquivoId]` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-classificacao | `/documents/classificacao` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-classificacao | `/documents/classificacao` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-classificar-documentos | `/documents/classificar-documentos` | GED | 0/0/0/0 | 0/0/0/0 | 375: +74px |
-| documents-classificar-documentos | `/documents/classificar-documentos` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-documentoid | `/documents/[documentoId]` | GED | 0/0/0/0 | 0/0/0/0 | 375: +240px, 768: +111px |
-| documents-documentoid | `/documents/[documentoId]` | RED | 0/0/0/0 | 0/0/0/0 | 375: +187px, 768: +58px |
-| documents-dossie-dossieid | `/documents?dossie=[dossieId]` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-dossie-dossieid | `/documents?dossie=[dossieId]` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-dossies | `/documents/dossies` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-dossies | `/documents/dossies` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-exclusoes-pendentes | `/documents/exclusoes-pendentes` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-exclusoes-pendentes | `/documents/exclusoes-pendentes` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-lixeira | `/documents/lixeira` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-lixeira | `/documents/lixeira` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-temporalidade | `/documents/temporalidade` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-temporalidade | `/documents/temporalidade` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-transferencias | `/documents/transferencias` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-transferencias | `/documents/transferencias` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-upload | `/documents/upload` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-upload | `/documents/upload` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-view-avulsos | `/documents?view=avulsos` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-view-avulsos | `/documents?view=avulsos` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-view-documentos | `/documents?view=documentos` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-view-documentos | `/documents?view=documentos` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-view-dossies | `/documents?view=dossies` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| documents-view-dossies | `/documents?view=dossies` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| home | `/` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| home | `/` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| login | `/login` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| login | `/login` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| portal | `/portal` | GED | 0/0/0/0 | 1/1/1/1 | — |
-| portal | `/portal` | RED | 0/0/0/0 | 1/1/1/1 | — |
-| reset-password | `/reset-password` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| reset-password | `/reset-password` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| reset-password-token-visual | `/reset-password?token=visual` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| reset-password-token-visual | `/reset-password?token=visual` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| selecionar-departamento | `/selecionar-departamento` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| selecionar-departamento | `/selecionar-departamento` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| sessao-expirada | `/sessao-expirada` | GED | 0/0/0/0 | 0/0/0/0 | — |
-| sessao-expirada | `/sessao-expirada` | RED | 0/0/0/0 | 0/0/0/0 | — |
-| sobre | `/sobre` | GED | 0/0/0/0 | 0/0/0/0 | 768: +30px |
-| sobre | `/sobre` | RED | 0/0/0/0 | 0/0/0/0 | 768: +30px |

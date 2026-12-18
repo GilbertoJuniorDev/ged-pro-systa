@@ -88,7 +88,7 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
 
   if (isLoading) {
     return (
-      <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+      <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
         <div className="mb-6">{backLink}</div>
         <div className="rounded-2xl border border-border bg-surface p-6">
           <Skeleton className="mb-4 h-7 w-64" />
@@ -104,7 +104,7 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
 
   if (isError || !arquivo) {
     return (
-      <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+      <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
         <div className="mb-6">{backLink}</div>
         <p className="text-sm text-danger">Arquivo não encontrado.</p>
       </main>
@@ -120,7 +120,7 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
   const dossiesTotal = dossiesData?.total ?? 0;
 
   return (
-    <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <Breadcrumb
         items={[
           { label: 'Arquivos', href: '/documents/arquivos' },
@@ -153,13 +153,13 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
                 <>
                   <button
                     onClick={() => setShowEdit(true)}
-                    className="cursor-pointer rounded-lg border border-primary/40 px-4 py-2 text-sm text-primary transition-colors hover:border-primary hover:text-primary-hover"
+                    className="cursor-pointer rounded-pill border border-primary/40 px-4 py-2 text-sm text-primary transition-colors hover:border-primary hover:text-primary-hover"
                   >
                     Editar
                   </button>
                   <button
                     onClick={() => setShowEncerrar(true)}
-                    className="cursor-pointer rounded-lg border border-border px-4 py-2 text-sm text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground"
+                    className="cursor-pointer rounded-pill border border-border px-4 py-2 text-sm text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground"
                   >
                     Encerrar
                   </button>
@@ -167,14 +167,14 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
               ) : (
                 <button
                   onClick={() => setShowReabrir(true)}
-                  className="cursor-pointer rounded-lg border border-success/40 px-4 py-2 text-sm text-success transition-colors hover:border-success"
+                  className="cursor-pointer rounded-pill border border-success/40 px-4 py-2 text-sm text-success transition-colors hover:border-success"
                 >
                   Reabrir
                 </button>
               )}
               <button
                 onClick={() => setShowDelete(true)}
-                className="cursor-pointer rounded-lg border border-danger/40 px-4 py-2 text-sm text-danger transition-colors hover:border-danger"
+                className="cursor-pointer rounded-pill border border-danger/40 px-4 py-2 text-sm text-danger transition-colors hover:border-danger"
               >
                 Remover
               </button>
@@ -220,7 +220,7 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
             {canManageDossies && (
               <button
                 onClick={() => setShowCreateDossie(true)}
-                className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+                className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
               >
                 + Vincular dossiê
               </button>

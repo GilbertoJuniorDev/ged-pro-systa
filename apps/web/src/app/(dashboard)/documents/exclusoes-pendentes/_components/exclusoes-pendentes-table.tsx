@@ -89,13 +89,13 @@ export function ExclusoesPendentesTable({
                     <div className="flex justify-end gap-2">
                       <button
                         onClick={() => onAprovar(doc)}
-                        className="cursor-pointer rounded-lg border border-danger/40 px-3 py-1 text-xs text-danger transition-colors hover:border-danger"
+                        className="cursor-pointer rounded-pill border border-danger/40 px-3 py-1 text-xs text-danger transition-colors hover:border-danger"
                       >
                         Aprovar
                       </button>
                       <button
                         onClick={() => onRecusar(doc)}
-                        className="cursor-pointer rounded-lg border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground"
+                        className="cursor-pointer rounded-pill border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground"
                       >
                         Recusar
                       </button>

@@ -173,14 +173,14 @@ export function DocumentsTable({
                     <button
                       onClick={() => downloadDocument.mutate({ id: doc.id, filename: doc.arquivoNome })}
                       disabled={downloadDocument.isPending}
-                      className="cursor-pointer rounded-lg border border-primary/40 px-3 py-1 text-xs text-primary transition-colors hover:border-primary hover:text-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+                      className="cursor-pointer rounded-pill border border-primary/40 px-3 py-1 text-xs text-primary transition-colors hover:border-primary hover:text-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Baixar
                     </button>
                     {canEdit && (
                       <button
                         onClick={() => setEditTarget(doc)}
-                        className="cursor-pointer rounded-lg border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground"
+                        className="cursor-pointer rounded-pill border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground"
                       >
                         Editar
                       </button>
@@ -188,7 +188,7 @@ export function DocumentsTable({
                     {canExcluir && !doc.exclusaoPendente && (
                       <button
                         onClick={() => setDeleteTarget(doc)}
-                        className="cursor-pointer rounded-lg border border-danger/40 px-3 py-1 text-xs text-danger transition-colors hover:border-danger"
+                        className="cursor-pointer rounded-pill border border-danger/40 px-3 py-1 text-xs text-danger transition-colors hover:border-danger"
                       >
                         {isGed ? 'Pedir exclusão' : 'Excluir'}
                       </button>

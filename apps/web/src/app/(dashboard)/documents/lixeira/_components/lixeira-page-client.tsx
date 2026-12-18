@@ -52,7 +52,7 @@ export function LixeiraPageClient() {
   const itens = data?.data ?? [];
 
   return (
-    <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-foreground">Lixeira</h2>
         <p className="text-muted-foreground">
@@ -117,7 +117,7 @@ export function LixeiraPageClient() {
                     <DataTableTd align="right">
                       <button
                         onClick={() => setRestaurarAlvo(doc)}
-                        className="cursor-pointer rounded-lg border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground"
+                        className="cursor-pointer rounded-pill border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground"
                       >
                         Restaurar
                       </button>

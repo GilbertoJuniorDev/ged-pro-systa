@@ -70,7 +70,7 @@ export function PortalDocumentsGrid({
               type="button"
               onClick={() => onPageChange(Math.max(1, page - 1))}
               disabled={page <= 1}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 transition-colors hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-pill border border-slate-300 px-3 py-1.5 transition-colors hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Anterior
             </button>
@@ -78,7 +78,7 @@ export function PortalDocumentsGrid({
               type="button"
               onClick={() => onPageChange(Math.min(totalPages, page + 1))}
               disabled={page >= totalPages}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 transition-colors hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-pill border border-slate-300 px-3 py-1.5 transition-colors hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Próxima
             </button>

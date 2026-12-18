@@ -90,7 +90,7 @@ export function ExcluirDocumentoDialog({ documento, onClose, onExcluido }: Props
             type="button"
             onClick={confirmar}
             disabled={excluir.isPending || motivoInformado === ''}
-            className="cursor-pointer rounded-lg bg-danger px-4 py-2 text-sm text-background transition-colors hover:bg-danger/90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-pill bg-danger px-4 py-2 text-sm text-background transition-colors hover:bg-danger/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isGed
               ? excluir.isPending

@@ -66,7 +66,7 @@ export function EnderecamentoPageClient() {
   const caminho = selecionado ? caminhoDoLocal(selecionado.id, locais ?? []) : null;
 
   return (
-    <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h2 className="text-2xl font-bold text-foreground">Endereçamento</h2>

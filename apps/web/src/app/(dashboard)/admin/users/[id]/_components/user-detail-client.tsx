@@ -106,7 +106,7 @@ function DadosTab({ user }: { user: UserDto }) {
         <button
           type="submit"
           disabled={updateUser.isPending || isSelf}
-          className="px-5 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-lg transition-colors disabled:opacity-50"
+          className="px-5 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-pill transition-colors disabled:opacity-50"
         >
           {updateUser.isPending ? 'Salvando…' : 'Salvar alterações'}
         </button>
@@ -128,7 +128,7 @@ function DadosTab({ user }: { user: UserDto }) {
           <button
             onClick={() => toggleActive.mutate({ id: user.id, isActive: !user.isActive })}
             disabled={isSelf || toggleActive.isPending}
-            className={`text-sm px-4 py-1.5 rounded-lg border transition-colors disabled:opacity-40 ${
+            className={`text-sm px-4 py-1.5 rounded-pill border transition-colors disabled:opacity-40 ${
               user.isActive
                 ? 'border-warning/30 text-warning hover:bg-warning/20'
                 : 'border-success/30 text-success hover:bg-success/20'

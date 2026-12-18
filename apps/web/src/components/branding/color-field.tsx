@@ -28,9 +28,9 @@ export function ColorField({ label, value, onChange, error, disabled }: ColorFie
           value={value}
           onChange={(e) => onChange(e.target.value)}
           maxLength={7}
-          placeholder="#4f46e5"
+          placeholder="#RRGGBB"
           disabled={disabled}
-          className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         />
       </div>
       {error && <span className="text-xs text-danger">{error}</span>}

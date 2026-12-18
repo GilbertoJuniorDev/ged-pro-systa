@@ -140,7 +140,7 @@ export function ErrorLogTable({ initialFilters }: Props) {
         />
         <button
           type="submit"
-          className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover"
+          className="rounded-pill bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover"
         >
           Filtrar
         </button>
@@ -153,7 +153,7 @@ export function ErrorLogTable({ initialFilters }: Props) {
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className="overflow-x-auto rounded-card border border-border bg-surface">
         <table className="w-full min-w-[900px] text-sm">
           <thead>
             <tr className="border-b border-border bg-foreground/5">
@@ -247,7 +247,7 @@ export function ErrorLogTable({ initialFilters }: Props) {
               type="button"
               onClick={() => goToPage(currentPage - 1)}
               disabled={currentPage <= 1}
-              className="rounded-lg border border-border px-3 py-1.5 transition-colors hover:border-muted-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-pill border border-border px-3 py-1.5 transition-colors hover:border-muted-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
               Anterior
             </button>
@@ -255,7 +255,7 @@ export function ErrorLogTable({ initialFilters }: Props) {
               type="button"
               onClick={() => goToPage(currentPage + 1)}
               disabled={currentPage >= totalPages}
-              className="rounded-lg border border-border px-3 py-1.5 transition-colors hover:border-muted-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-pill border border-border px-3 py-1.5 transition-colors hover:border-muted-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
               Próxima
             </button>

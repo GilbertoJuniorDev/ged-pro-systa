@@ -2,7 +2,7 @@ import { NavLinkButton } from '@/components/ui/nav-link-button';
 
 export function SubscriptionCard() {
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all hover:border-muted-foreground hover:shadow-lg">
+    <div className="flex flex-col rounded-card border border-border glass p-6 shadow-sm transition-all hover:border-muted-foreground hover:shadow-lg">
       <div className="flex items-center mb-4">
         <div className="mr-4 flex h-12 w-12 items-center justify-center rounded-xl ring-1 ring-inset ring-success/40 text-success">
           <svg
@@ -33,7 +33,7 @@ export function SubscriptionCard() {
       <div className="mt-auto">
         <NavLinkButton
           href="/admin/assinatura"
-          className="block w-full rounded-lg ring-1 ring-inset ring-success/40 px-4 py-2 text-left text-sm font-medium text-success transition-colors hover:bg-success/20"
+          className="block w-full rounded-pill ring-1 ring-inset ring-success/40 px-4 py-2 text-left text-sm font-medium text-success transition-colors hover:bg-success/20"
         >
           Gerenciar Assinatura
         </NavLinkButton>

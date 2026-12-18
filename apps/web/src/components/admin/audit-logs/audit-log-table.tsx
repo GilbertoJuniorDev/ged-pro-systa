@@ -66,7 +66,7 @@ export function AuditLogTable({ initialFilters }: Props) {
         />
         <button
           type="submit"
-          className="px-4 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-lg transition-colors"
+          className="px-4 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-pill transition-colors"
         >
           Filtrar
         </button>
@@ -80,7 +80,7 @@ export function AuditLogTable({ initialFilters }: Props) {
       </form>
 
       {/* Tabela */}
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className="overflow-x-auto rounded-card border border-border bg-surface">
         <table className="w-full text-sm min-w-[700px]">
           <thead>
             <tr className="border-b border-border bg-foreground/5">
@@ -164,14 +164,14 @@ export function AuditLogTable({ initialFilters }: Props) {
             <button
               onClick={() => goToPage(currentPage - 1)}
               disabled={currentPage <= 1}
-              className="px-3 py-1.5 rounded-lg border border-border hover:border-muted-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="px-3 py-1.5 rounded-pill border border-border hover:border-muted-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               Anterior
             </button>
             <button
               onClick={() => goToPage(currentPage + 1)}
               disabled={currentPage >= totalPages}
-              className="px-3 py-1.5 rounded-lg border border-border hover:border-muted-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="px-3 py-1.5 rounded-pill border border-border hover:border-muted-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               Próxima
             </button>

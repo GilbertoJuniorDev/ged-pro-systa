@@ -48,6 +48,8 @@ const STABLE_CSS = `
     animation-iteration-count: 1 !important;
   }`;
 
+const FLAT_CANVAS_CSS = '.bg-canvas { background-image: none !important; }';
+
 const ITEM_NAMES = {
   documentoId: 'Documento',
   arquivoId: 'Arquivo',
@@ -110,20 +112,57 @@ async function fitViewport(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: await fullContentHeight(page) });
 }
 
+interface TransparencyEmulation {
+  /** `true` = o usuário pediu menos transparência no sistema operacional. */
+  readonly reduce: (value: boolean) => Promise<void>;
+  readonly stop: () => Promise<void>;
+}
+
+/**
+ * O axe não mede texto sobre degradê ou vidro. Para ele, o vidro vira sólido (transparência
+ * reduzida) e o fundo da página perde o degradê; o contraste sobre os dois é provado em
+ * `theme-brand.spec.ts`. O print sai com ambos, e é preciso pedir: sem emulação, vale a
+ * configuração do computador que roda o harness.
+ */
+async function emulateTransparency(page: Page): Promise<TransparencyEmulation> {
+  const cdp = await page.context().newCDPSession(page);
+  return {
+    reduce: async (value) => {
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [
+          { name: 'prefers-reduced-transparency', value: value ? 'reduce' : 'no-preference' },
+          { name: 'prefers-reduced-motion', value: 'reduce' },
+        ],
+      });
+      const applied = await page.evaluate(
+        () => window.matchMedia('(prefers-reduced-transparency: reduce)').matches,
+      );
+      expect(applied, 'o navegador não emulou a preferência de transparência').toBe(value);
+    },
+    stop: () => cdp.detach(),
+  };
+}
+
 async function capture(
   page: Page,
   target: Pick<CaptureResult, 'screen' | 'path' | 'mode' | 'width' | 'theme'>,
 ): Promise<CaptureResult> {
+  const transparency = await emulateTransparency(page);
+  await transparency.reduce(false);
   await waitForSettledLayout(page);
   const overflow = await measureOverflow(page);
   const file = path.join(VISUAL_OUT_DIR, captureFileName(target));
   await page.screenshot({ path: file, fullPage: true });
+  await transparency.reduce(true);
+  const flatCanvas = await page.addStyleTag({ content: FLAT_CANVAS_CSS });
   // Modo "legacy": sem iframes nas telas, dispensa a aba extra que o axe abre por análise.
   const axe = await new AxeBuilder({ page })
     .setLegacyMode(true)
     .withRules(['color-contrast'])
     .exclude(NEXT_DEV_OVERLAY)
     .analyze();
+  await flatCanvas.evaluate((style) => style.parentNode?.removeChild(style));
+  await transparency.stop();
 
   const result: CaptureResult = { ...target, violations: summarizeViolations(axe.violations), overflow };
   writeJson(file.replace(/\.png$/, '.json'), result);

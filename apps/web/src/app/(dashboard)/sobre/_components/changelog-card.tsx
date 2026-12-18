@@ -20,7 +20,7 @@ const CHANGELOG: readonly ChangelogEntry[] = [
 
 export function ChangelogCard() {
   return (
-    <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm md:col-span-2 lg:col-span-1">
+    <div className="rounded-card border border-border glass p-6 shadow-sm lg:col-span-2 xl:col-span-1">
       <div className="flex items-center mb-6">
         <div className="mr-4 flex h-12 w-12 items-center justify-center rounded-xl bg-warning/10 text-warning">
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

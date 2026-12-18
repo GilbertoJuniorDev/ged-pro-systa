@@ -29,7 +29,7 @@ export function DocumentosPorFaseChart({ data }: DocumentosPorFaseChartProps) {
   ];
 
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all hover:shadow-lg">
+    <div className="flex flex-col rounded-card border border-border glass p-6 shadow-sm transition-all hover:shadow-lg">
       <h3 className="mb-4 font-bold text-foreground">Documentos por Fase</h3>
 
       {total === 0 ? (
@@ -62,7 +62,12 @@ export function DocumentosPorFaseChart({ data }: DocumentosPorFaseChartProps) {
                 itemStyle={{ color: chrome.tooltipText }}
                 formatter={(value) => [value, 'Documentos']}
               />
-              <Legend iconType="circle" wrapperStyle={{ color: chrome.axis, fontSize: 13 }} />
+              {/* O Recharts pinta o texto com a cor da fatia, que não garante 4,5:1; o círculo já a mostra. */}
+              <Legend
+                iconType="circle"
+                wrapperStyle={{ fontSize: 13 }}
+                formatter={(name) => <span style={{ color: chrome.axis }}>{name}</span>}
+              />
             </PieChart>
           </ResponsiveContainer>
         </div>

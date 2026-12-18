@@ -70,7 +70,7 @@ export function RecoveryForm({ onBack }: RecoveryFormProps) {
           <button
             type="submit"
             disabled={isPending}
-            className="w-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold py-3 px-4 rounded-lg transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface flex justify-center items-center disabled:opacity-60 disabled:cursor-not-allowed"
+            className="w-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold py-3 px-4 rounded-pill transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface flex justify-center items-center disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isPending ? (
               <>

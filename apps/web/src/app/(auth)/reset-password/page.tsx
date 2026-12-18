@@ -34,8 +34,8 @@ export default function ResetPasswordPage() {
       <div className="dark hidden md:flex flex-1 bg-background relative overflow-hidden items-center justify-center">
         <div className="absolute inset-0 bg-gradient-to-br from-primary-soft via-background to-background opacity-90" />
 
-        <div className="absolute -top-24 -right-24 w-96 h-96 bg-primary rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob" />
-        <div className="absolute bottom-10 -left-10 w-72 h-72 bg-secondary rounded-full mix-blend-multiply filter blur-3xl opacity-15 animate-blob delay-150" />
+        <div className="absolute -top-24 -right-24 w-96 h-96 bg-primary rounded-full mix-blend-multiply filter blur-3xl opacity-20" />
+        <div className="absolute bottom-10 -left-10 w-72 h-72 bg-secondary rounded-full mix-blend-multiply filter blur-3xl opacity-15" />
 
         <div className="relative z-10 max-w-lg px-12 text-center">
           <div className="mb-8 flex justify-center">

@@ -531,7 +531,7 @@ export function CreateUserForm() {
       <button
         type="submit"
         disabled={isPending}
-        className="w-full py-2.5 px-4 text-sm font-semibold rounded-lg bg-primary hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        className="w-full py-2.5 px-4 text-sm font-semibold rounded-pill bg-primary hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
       >
         {isPending ? 'Criando…' : 'Criar Usuário'}
       </button>

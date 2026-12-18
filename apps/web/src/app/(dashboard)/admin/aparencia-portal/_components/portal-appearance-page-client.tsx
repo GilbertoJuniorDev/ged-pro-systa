@@ -114,7 +114,7 @@ export function PortalAppearancePageClient() {
   const logoSrc = previewUrl ?? currentLogoUrl;
 
   return (
-    <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-foreground">Aparência do Portal</h2>
         <p className="text-muted-foreground">
@@ -158,7 +158,7 @@ export function PortalAppearancePageClient() {
               <p className="mb-4 text-sm text-muted-foreground">
                 Escolha 1 cor por campo — as variações são calculadas automaticamente.
               </p>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
                 <Controller
                   name="primaryColor"
                   control={control}
@@ -247,7 +247,7 @@ export function PortalAppearancePageClient() {
               <button
                 type="submit"
                 disabled={update.isPending}
-                className="rounded-xl bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
+                className="rounded-pill bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
               >
                 {update.isPending ? 'Salvando...' : 'Salvar alterações'}
               </button>
@@ -267,13 +267,13 @@ export function PortalAppearancePageClient() {
                     <span className="text-xs text-muted-foreground">Sem logo</span>
                   )}
                 </div>
-                <div className="flex flex-col gap-2">
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <input
                     ref={fileInputRef}
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
                     onChange={handleLogoSelected}
-                    className="text-sm text-muted-foreground"
+                    className="w-full min-w-0 text-sm text-muted-foreground"
                   />
                   {data?.hasLogo && (
                     <button

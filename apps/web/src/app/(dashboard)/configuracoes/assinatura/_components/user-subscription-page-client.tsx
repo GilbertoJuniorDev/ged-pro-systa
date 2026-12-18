@@ -25,14 +25,14 @@ export function UserSubscriptionPageClient() {
 
   if (loadingSub || loadingCompany) {
     return (
-      <main className="flex flex-1 items-center justify-center bg-background">
+      <main className="flex flex-1 items-center justify-center">
         <Spinner />
       </main>
     );
   }
 
   return (
-    <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-foreground">Minha Assinatura</h2>
         <p className="text-muted-foreground">

@@ -36,7 +36,7 @@ function DeleteConfirm({ departamento, onConfirm, onCancel, isPending }: DeleteC
           <button
             onClick={onConfirm}
             disabled={isPending}
-            className="px-4 py-2 text-sm bg-danger hover:bg-danger/90 text-background rounded-lg transition-colors disabled:opacity-50"
+            className="px-4 py-2 text-sm bg-danger hover:bg-danger/90 text-background rounded-pill transition-colors disabled:opacity-50"
           >
             {isPending ? 'Removendo…' : 'Remover'}
           </button>
@@ -97,7 +97,7 @@ export function DepartamentoList() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className="overflow-x-auto rounded-card border border-border bg-surface">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-foreground/5">
@@ -145,13 +145,13 @@ export function DepartamentoList() {
                       <div className="flex justify-end gap-2">
                         <button
                           onClick={() => setEditTarget(d)}
-                          className="px-3 py-1 text-xs text-primary hover:text-primary-hover border border-primary/40 hover:border-primary rounded-lg transition-colors"
+                          className="px-3 py-1 text-xs text-primary hover:text-primary-hover border border-primary/40 hover:border-primary rounded-pill transition-colors"
                         >
                           Editar
                         </button>
                         <button
                           onClick={() => setDeleteTarget(d)}
-                          className="px-3 py-1 text-xs text-danger border border-danger/30 hover:border-danger rounded-lg transition-colors"
+                          className="px-3 py-1 text-xs text-danger border border-danger/30 hover:border-danger rounded-pill transition-colors"
                         >
                           Remover
                         </button>

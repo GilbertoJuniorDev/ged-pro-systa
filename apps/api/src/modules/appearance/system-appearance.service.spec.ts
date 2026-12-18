@@ -222,9 +222,9 @@ describe('SystemAppearanceService', () => {
 
       expect(result).toEqual({
         ...setting,
-        primaryColor: '#4f46e5',
-        secondaryColor: '#0ea5e9',
-        backgroundColor: '#0f172a',
+        primaryColor: '#5b1fa6',
+        secondaryColor: '#e6339f',
+        backgroundColor: '#f6f1fd',
       });
       expect(result.id).toBe('appearance-1');
       expect(result.logoPath).toBe('system/logo.png');

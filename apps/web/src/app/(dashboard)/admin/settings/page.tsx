@@ -24,7 +24,7 @@ export default async function AdminSettingsPage() {
   const isSuperAdmin = session?.user?.role === 'SUPER_ADMIN';
 
   return (
-    <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-foreground">Configurações Administrativas</h2>
         <p className="text-muted-foreground">Gerencie a infraestrutura, integrações e segurança do sistema.</p>

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Logo } from '@/components/branding/logo';
 
 // Cabeçalho do portal público — tema claro explícito (sem `dark:`), independente do tema
-// (dark-first) do resto do app. Cores vêm de --portal-color-* (ver portal/layout.tsx),
+// do resto do app. Cores vêm de --portal-color-* (ver portal/layout.tsx),
 // totalmente separadas de --color-* (tema do sistema/dashboard).
 export function PortalHeader() {
   return (
@@ -20,7 +20,7 @@ export function PortalHeader() {
 
         <Link
           href="/login"
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-[var(--portal-color-primary)] hover:text-[var(--portal-color-primary)]"
+          className="rounded-pill border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-[var(--portal-color-primary)] hover:text-[var(--portal-color-primary)]"
         >
           Área restrita
         </Link>

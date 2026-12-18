@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { DEFAULT_PALETTE } from '@ged/types';
 
 /**
  * AppearanceSetting — singleton entity.
@@ -12,13 +13,13 @@ export class AppearanceSetting {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  @Column({ name: 'primary_color', type: 'varchar', length: 7, default: '#4f46e5' })
+  @Column({ name: 'primary_color', type: 'varchar', length: 7, default: DEFAULT_PALETTE.primaryColor })
   primaryColor!: string;
 
-  @Column({ name: 'secondary_color', type: 'varchar', length: 7, default: '#0ea5e9' })
+  @Column({ name: 'secondary_color', type: 'varchar', length: 7, default: DEFAULT_PALETTE.secondaryColor })
   secondaryColor!: string;
 
-  @Column({ name: 'background_color', type: 'varchar', length: 7, default: '#0f172a' })
+  @Column({ name: 'background_color', type: 'varchar', length: 7, default: DEFAULT_PALETTE.backgroundColor })
   backgroundColor!: string;
 
   @Column({ name: 'use_default_theme', default: false })

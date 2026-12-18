@@ -43,7 +43,7 @@ export function ModoUsoSection() {
           <button
             type="button"
             onClick={() => setConfirmando(true)}
-            className="rounded-xl bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+            className="rounded-pill bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
           >
             Trocar para GED
           </button>

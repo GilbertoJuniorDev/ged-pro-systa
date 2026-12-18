@@ -113,7 +113,7 @@ export function CadastroDownloadModal({ document: doc, onClose }: CadastroDownlo
             <button
               type="submit"
               disabled={registerAccess.isPending}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+              className="rounded-pill bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
             >
               {registerAccess.isPending ? 'Enviando…' : 'Cadastrar e baixar'}
             </button>

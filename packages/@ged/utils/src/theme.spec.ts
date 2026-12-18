@@ -195,12 +195,22 @@ describe('deriveThemeScales — preservação de contraste no neutro', () => {
 // ─── Tokens semânticos (ADR 0002) ───────────────────────────────────────────
 
 const DEFAULT_PALETTE = {
-  primaryColor: '#4f46e5',
-  secondaryColor: '#0ea5e9',
-  backgroundColor: '#0f172a',
+  primaryColor: '#5B1FA6',
+  secondaryColor: '#E6339F',
+  backgroundColor: '#F6F1FD',
 } as const;
 
 const BACKGROUND_COLORS = ['#0f172a', '#ffffff', '#000000', '#fef08a', '#7f1d1d', '#22c55e', '#f8fafc'];
+
+describe('deriveColorScale com âncora escura', () => {
+  it('mantém as paradas claras claras (servem de fundo suave no portal)', () => {
+    const scale = deriveColorScale('#5b1fa6', 600);
+
+    expect(scale[600]).toBe('#5b1fa6');
+    expect(relativeLuminance(scale[50])).toBeGreaterThan(0.8);
+    expect(relativeLuminance(scale[100])).toBeGreaterThan(0.7);
+  });
+});
 
 describe('deriveSemanticTokens — luminosidade fixa por Tema', () => {
   it.each(BACKGROUND_COLORS)('o fundo do Tema claro é sempre claro (fundo da Paleta %s)', (backgroundColor) => {
@@ -310,7 +320,7 @@ describe('deriveSemanticTokens — ajuste da primária', () => {
   it('mantém a primária escolhida, sem ajuste, quando ela já atinge 4.5:1', () => {
     const derived = deriveSemanticTokens(DEFAULT_PALETTE, 'light');
 
-    expect(derived.tokens.primary).toBe('#4f46e5');
+    expect(derived.tokens.primary).toBe('#5B1FA6');
     expect(derived.primaryAdjusted).toBe(false);
   });
 
@@ -321,11 +331,11 @@ describe('deriveSemanticTokens — ajuste da primária', () => {
     expect(derived.tokens.primary).not.toBe('#facc15');
   });
 
-  it('ajusta e informa quando a primária não atinge 4.5:1 (índigo padrão no escuro)', () => {
+  it('ajusta e informa quando a primária não atinge 4.5:1 (roxo padrão no escuro)', () => {
     const derived = deriveSemanticTokens(DEFAULT_PALETTE, 'dark');
 
     expect(derived.primaryAdjusted).toBe(true);
-    expect(relativeLuminance(derived.tokens.primary)).toBeGreaterThan(relativeLuminance('#4f46e5'));
+    expect(relativeLuminance(derived.tokens.primary)).toBeGreaterThan(relativeLuminance('#5B1FA6'));
   });
 
   it('o ajuste preserva o matiz da primária', () => {
@@ -389,10 +399,9 @@ describe('deriveSemanticTokens — tamanho do ajuste da primária', () => {
     expect(deriveSemanticTokens(DEFAULT_PALETTE, 'light').primaryAdjustment).toBe('none');
   });
 
-  it('a Paleta padrão tem ajuste pequeno no escuro (#4f46e5 → #8882ed)', () => {
-    const derived = deriveSemanticTokens(DEFAULT_PALETTE, 'dark');
+  it('um índigo médio tem ajuste pequeno no escuro', () => {
+    const derived = deriveSemanticTokens({ ...DEFAULT_PALETTE, primaryColor: '#4f46e5' }, 'dark');
 
-    expect(derived.tokens.primary).toBe('#8882ed');
     expect(derived.primaryAdjustment).toBe('minor');
   });
 

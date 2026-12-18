@@ -42,6 +42,21 @@ react-hook-form + Zod + `zodResolver`. Mensagem de erro: `text-xs text-danger`; 
   - texto `text-foreground`, secundário/ícones `text-muted-foreground`, bordas `border-border`, foco `focus-visible:ring-ring`;
   - botão primário `bg-primary hover:bg-primary-hover text-primary-foreground`; item selecionado `bg-primary-soft text-primary`;
   - hover neutro sobre superfícies `hover:bg-foreground/5`; erro `text-danger`, caixa de erro `bg-danger/10 border-danger/30 text-danger`.
+- **Degradê, vidro e barra lateral** (ADR 0004) saem da mesma Paleta; o contraste de 4,5:1 é provado em `packages/@ged/utils/src/theme-brand.spec.ts`:
+
+  | Utility | Use em | Não use em |
+  |---|---|---|
+  | `bg-canvas` | fundo da página, **uma vez**, na casca (`DashboardShell`, telas sem menu). O `<main>` fica sem cor de fundo. | dentro de cartão |
+  | `glass` (com `rounded-card border border-border`) | cartão, Tarja, janela, login. Todo token de texto é legível nele, com qualquer coisa atrás. | tabela, lista e formulário longo: `bg-surface` |
+  | `bg-brand-gradient` + `text-brand-foreground` | faixa ou painel de marca **com** texto | texto com outro token |
+  | `bg-brand-gradient-vivid` | decoração **sem** texto por cima (cores puras da Paleta) | qualquer área com texto |
+  | `bg-sidebar`, `bg-sidebar-accent`, `border-sidebar-border`, `text-sidebar-foreground`, `text-sidebar-muted-foreground`, `text-sidebar-highlight`, `ring-sidebar-highlight` | só a barra lateral (escura nos dois Temas). `accent` = item ativo ou hover; `highlight` = ícone ativo e foco. | resto da tela |
+
+  - `glass` cria contexto de empilhamento e vira referência de `position: fixed`: menu suspenso ou janela aberta **dentro** dele fica preso. Monte-os fora do cartão.
+  - Com transparência reduzida no sistema, ou sem suporte a desfoque, `glass` vira `surface` sólida sozinho. Se não vir o vidro, confira "Efeitos de transparência" no Windows.
+- **Cantos**: `rounded-pill` em botões, `rounded-control` em campos, `rounded-card` em cartões, `rounded-dialog` em janelas. `rounded-lg` e `rounded-2xl` equivalem a controle e cartão nas telas antigas.
+- **Movimento**: `duration-(--motion-fast|base|slow)` (150, 200 e 300 ms), só em opacidade e transformação, ou as classes `animate-*` de `globals.css`. Movimento reduzido já é tratado lá: transições desligam sozinhas; uma animação nova entra na lista do bloco `prefers-reduced-motion`.
+- **Paleta padrão**: `DEFAULT_PALETTE` de `@ged/types`. O Tema inicial é o claro.
 - **Chips de status: padrão ring**, `ring-1 ring-inset ring-success/40 text-success` (idem `warning`/`info`/`danger`). **Não** usar `bg-success/10 text-success` nem `bg-warning/10 text-warning`: reprovam 4.5:1 no Tema claro.
 - **Proibido** (a regra de lint `ged/no-raw-color-classes` — `eslint-rules/raw-color-classes.js` — barra): rampas cruas (`slate-*`, `indigo-*`, `rose-*`…), `white`/`black`, arbitrários `[#…]`/`[rgb…]`/`[var(--color-…)]` e qualquer variante `dark:` — os tokens já trocam por Tema. Também não criar overrides `.light .x` em `globals.css`. Exceção temporária: `app/(public)/portal/**` (ainda no modelo antigo de rampas, até migrar).
 - **Tema por trecho da tela**: um wrapper com `className="light"` (ou `"dark"`) força aquele Tema na subárvore — o ancestral marcado mais próximo vence. Ex.: painel de marca sempre escuro no login; Combobox clara no portal.

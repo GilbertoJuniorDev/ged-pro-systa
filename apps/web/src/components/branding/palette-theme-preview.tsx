@@ -1,11 +1,13 @@
 'use client';
 
 import type { CSSProperties } from 'react';
+import { DEFAULT_PALETTE } from '@ged/types';
 import {
   deriveSemanticTokens,
   THEME_MODES,
   type DerivedTheme,
   type Palette,
+  type PrimaryAdjustment,
   type ThemeMode,
 } from '@ged/utils';
 import { semanticTokenVars, type SemanticTokenVars } from '@/lib/theme-style';
@@ -25,6 +27,15 @@ const STATUS_SAMPLES = [
 ] as const;
 
 type DerivedThemes = Readonly<Record<ThemeMode, DerivedTheme>>;
+
+/**
+ * A primária da Systa muda bastante no Tema escuro, mas é o padrão do produto: aparece como
+ * nota, nunca como alerta (decisão da #28).
+ */
+function noticeLevel(palette: Palette, adjustment: PrimaryAdjustment): PrimaryAdjustment {
+  const isDefault = palette.primaryColor.toLowerCase() === DEFAULT_PALETTE.primaryColor;
+  return isDefault && adjustment === 'large' ? 'minor' : adjustment;
+}
 
 /** `null` quando alguma cor ainda não é `#RRGGBB` (o admin está digitando). */
 function deriveBothThemes(palette: Palette): DerivedThemes | null {
@@ -63,7 +74,7 @@ function ThemePanel({ mode, theme }: { readonly mode: ThemeMode; readonly theme:
         <button
           type="button"
           tabIndex={-1}
-          className="w-full rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+          className="w-full rounded-pill bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
         >
           Botão primário
         </button>
@@ -109,8 +120,8 @@ export function PaletteThemePreview({ palette }: PaletteThemePreviewProps) {
   }
 
   const adjustments = {
-    light: themes.light.primaryAdjustment,
-    dark: themes.dark.primaryAdjustment,
+    light: noticeLevel(palette, themes.light.primaryAdjustment),
+    dark: noticeLevel(palette, themes.dark.primaryAdjustment),
   };
 
   return (

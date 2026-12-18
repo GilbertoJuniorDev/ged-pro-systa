@@ -66,7 +66,7 @@ function DeleteConfirmDialog({ user, onConfirm, onCancel, isPending }: DeleteCon
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 bg-background hover:bg-foreground/5 text-foreground font-medium rounded-lg py-2.5 text-sm transition-colors"
+            className="flex-1 bg-background hover:bg-foreground/5 text-foreground font-medium rounded-pill py-2.5 text-sm transition-colors"
           >
             Cancelar
           </button>
@@ -74,7 +74,7 @@ function DeleteConfirmDialog({ user, onConfirm, onCancel, isPending }: DeleteCon
             type="button"
             onClick={onConfirm}
             disabled={isPending}
-            className="flex-1 bg-danger hover:bg-danger/90 disabled:opacity-60 disabled:cursor-not-allowed text-background font-medium rounded-lg py-2.5 text-sm transition-colors"
+            className="flex-1 bg-danger hover:bg-danger/90 disabled:opacity-60 disabled:cursor-not-allowed text-background font-medium rounded-pill py-2.5 text-sm transition-colors"
           >
             {isPending ? 'Excluindo…' : 'Excluir'}
           </button>
@@ -142,7 +142,7 @@ export function UserList() {
           </div>
           <Link
             href="/admin/users/new"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-surface"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-pill bg-primary hover:bg-primary-hover text-primary-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-surface"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
