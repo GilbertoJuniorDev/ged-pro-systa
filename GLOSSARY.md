@@ -36,7 +36,7 @@ _Avoid_: Cliente, requerente, dono
 
 **Nível de acesso**:
 Grau de restrição de um Documento, Dossiê ou Arquivo: Público, Restrito ou Sigiloso.
-_Avoid_: Confidencialidade, Confidencial
+_Avoid_: Confidencialidade, Confidencial (exceto no rótulo do indicador "Confidenciais", que soma Restritos e Sigilosos)
 
 **Endereçamento**:
 Cadastro hierárquico dos locais físicos (prédio, sala, estante, prateleira, caixa) onde um Arquivo pode estar guardado.
@@ -68,6 +68,16 @@ _Avoid_: GED como nome do produto (o produto é o GED Pro)
 No RED, o estado de um Documento: Ativo, ou Arquivado quando seu Dossiê ou Arquivo foi encerrado.
 _Avoid_: Fase (no RED), status
 
+### Contexto de trabalho
+
+**Departamento ativo**:
+O departamento em que o usuário escolheu trabalhar; listas, indicadores e cadastros das telas de trabalho se referem só a ele.
+_Avoid_: Departamento atual, filtro de departamento
+
+**Tarja**:
+A faixa no topo das telas internas que mostra o Departamento ativo e o Modo de uso, e permite trocar de departamento.
+_Avoid_: Banner, cabeçalho, barra superior
+
 ### Classificação e ciclo de vida
 
 **Plano de Classificação**:
@@ -76,7 +86,7 @@ _Avoid_: Séries, categorias (no GED)
 
 **Classe**:
 Um nó do Plano de Classificação; só Classes folha recebem Dossiês e Documentos avulsos e têm Temporalidade. No RED é opcional, no GED obrigatória.
-_Avoid_: Série, série documental, categoria
+_Avoid_: Série, série documental, categoria (exceto como rótulo de tela no RED)
 
 **Temporalidade**:
 Os prazos de guarda e a Destinação de uma Classe, com base legal, mantidos em versões.
@@ -127,5 +137,5 @@ A escolha de cada usuário entre claro e escuro; muda a luminosidade da interfac
 _Avoid_: aparência, paleta, modo
 
 **Logo**:
-A imagem de marca enviada pelo admin para uma Aparência; na ausência dela, vale a marca padrão do GED.
+A imagem de marca enviada pelo admin para uma Aparência, com uma versão para fundo claro e outra para fundo escuro; na ausência dela, vale a marca padrão do GED.
 _Avoid_: ícone, avatar, imagem
