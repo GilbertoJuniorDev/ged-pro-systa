@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PRODUCT_NAME } from '@ged/types';
 
 export class DependencyDto {
   @ApiProperty({ example: '@nestjs/core' })
@@ -18,7 +19,7 @@ export class DependencyDto {
 }
 
 export class SystemVersionDto {
-  @ApiProperty({ example: 'GED Pro' })
+  @ApiProperty({ example: PRODUCT_NAME })
   readonly appName: string;
 
   @ApiProperty({ example: '0.0.1' })

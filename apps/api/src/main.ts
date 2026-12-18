@@ -6,6 +6,7 @@ import { randomUUID } from 'crypto';
 import helmet from 'helmet';
 import type { NextFunction, Request, Response } from 'express';
 import { runMigrationsWithLock } from '@ged/database';
+import { PRODUCT_NAME } from '@ged/types';
 import { AppModule } from './app.module';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { seedAdmin } from './database/seeds/admin.seed';
@@ -61,7 +62,7 @@ async function bootstrap() {
 
   if (process.env.NODE_ENV !== 'production') {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('GED Pro API')
+      .setTitle(`${PRODUCT_NAME} API`)
       .setDescription(
         'API do Sistema de Gerenciamento Eletrônico de Documentos',
       )
@@ -82,7 +83,7 @@ async function bootstrap() {
   }
 
   const logger = new Logger('Bootstrap');
-  logger.log(`GED Pro API rodando na porta ${port}`);
+  logger.log(`${PRODUCT_NAME} API rodando na porta ${port}`);
 }
 
 void bootstrap().catch((err) => {

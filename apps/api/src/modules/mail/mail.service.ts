@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
+import { COPYRIGHT_NOTICE, PRODUCT_NAME } from '@ged/types';
+
+/** Marca usada por todos os templates (`templates/*.hbs`). */
+const BRAND_CONTEXT = { productName: PRODUCT_NAME, copyright: COPYRIGHT_NOTICE } as const;
 
 export interface CriticalErrorAlertData {
   readonly level: string;
@@ -26,9 +30,9 @@ export class MailService {
   ): Promise<void> {
     await this.mailerService.sendMail({
       to,
-      subject: 'Redefinição de senha — GED Pro',
+      subject: `Redefinição de senha — ${PRODUCT_NAME}`,
       template: 'reset-password',
-      context: { name, resetUrl },
+      context: { ...BRAND_CONTEXT, name, resetUrl },
     });
   }
 
@@ -38,9 +42,10 @@ export class MailService {
   ): Promise<void> {
     await this.mailerService.sendMail({
       to,
-      subject: `[GED Pro] Erro crítico detectado — ${data.level.toUpperCase()} ${data.statusCode ?? ''} ${data.code ?? ''}`.trimEnd(),
+      subject: `[${PRODUCT_NAME}] Erro crítico detectado — ${data.level.toUpperCase()} ${data.statusCode ?? ''} ${data.code ?? ''}`.trimEnd(),
       template: 'critical-error',
       context: {
+        ...BRAND_CONTEXT,
         ...data,
         statusCode: data.statusCode ?? 'N/A',
         code: data.code ?? 'N/A',

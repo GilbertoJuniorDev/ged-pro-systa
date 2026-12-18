@@ -1,6 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { PRODUCT_NAME } from '@ged/types';
 import type { RedisClientType } from 'redis';
 import * as os from 'node:os';
 import { statfs } from 'node:fs/promises';
@@ -20,7 +21,6 @@ const CPU_SAMPLE_INTERVAL_MS = 100;
 
 export const REDIS_CLIENT = 'REDIS_CLIENT';
 
-const APP_NAME = 'GED Pro';
 const BUILD_DATE = new Date().toISOString();
 
 const MAIN_DEPENDENCIES: readonly DependencyDto[] = [
@@ -42,7 +42,7 @@ export class SystemService {
 
   getVersion(): SystemVersionDto {
     return new SystemVersionDto({
-      appName: APP_NAME,
+      appName: PRODUCT_NAME,
       version: process.env['npm_package_version'] ?? '0.0.1',
       environment: process.env['NODE_ENV'] ?? 'development',
       buildDate: BUILD_DATE,
