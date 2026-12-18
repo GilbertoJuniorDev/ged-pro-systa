@@ -42,6 +42,14 @@ describe('DocumentosPorFaseChart', () => {
     expect(screen.queryByText('Nenhum documento cadastrado.')).not.toBeInTheDocument();
   });
 
+  it('should paint the legend text with a readable token, not with the slice color', async () => {
+    render(<DocumentosPorFaseChart data={{ corrente: 8, intermediaria: 3, permanente: 1 }} />);
+
+    for (const fase of ['Corrente', 'Intermediária', 'Permanente']) {
+      expect((await screen.findByText(fase)).style.color).toBe('var(--ged-muted-foreground)');
+    }
+  });
+
   it('should render the empty state and no chart when all counts are zero', () => {
     const { container } = render(<DocumentosPorFaseChart data={{ corrente: 0, intermediaria: 0, permanente: 0 }} />);
 

@@ -62,7 +62,12 @@ export function DocumentosPorFaseChart({ data }: DocumentosPorFaseChartProps) {
                 itemStyle={{ color: chrome.tooltipText }}
                 formatter={(value) => [value, 'Documentos']}
               />
-              <Legend iconType="circle" wrapperStyle={{ color: chrome.axis, fontSize: 13 }} />
+              {/* O Recharts pinta o texto com a cor da fatia, que não garante 4,5:1; o círculo já a mostra. */}
+              <Legend
+                iconType="circle"
+                wrapperStyle={{ fontSize: 13 }}
+                formatter={(name) => <span style={{ color: chrome.axis }}>{name}</span>}
+              />
             </PieChart>
           </ResponsiveContainer>
         </div>

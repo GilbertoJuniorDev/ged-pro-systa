@@ -12,7 +12,7 @@ export function SessionExpiredClient() {
 
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-canvas">
-      {/* Fundo decorativo — mesmos orbes do seletor de departamento, sem */}
+      {/* Fundo decorativo — mesmos orbes do seletor de departamento */}
       <div className="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-primary opacity-10 mix-blend-multiply blur-3xl" />
       <div className="pointer-events-none absolute -left-24 bottom-0 h-96 w-96 rounded-full bg-secondary opacity-10 mix-blend-multiply blur-3xl" />
 

@@ -70,7 +70,9 @@ Em `apps/web/visual-results/` (ignorada no git):
 
 - texto sobre degradê ou vidro: para o axe, o vidro vira sólido e `bg-canvas` perde o degradê
   (o print mostra os dois). O contraste sobre eles é provado em
-  `packages/@ged/utils/src/theme-brand.spec.ts`;
+  `packages/@ged/utils/src/theme-brand.spec.ts`, só para os tokens de texto;
+- texto em gráficos (SVG) e sobre degradês que não são `bg-canvas`, como o painel de marca do
+  login: o axe os dá como inconclusivos, e o relatório não os mostra;
 - texto coberto por outro elemento ou cortado por `overflow: hidden`;
 - janelas, menus abertos, foco e hover;
 - o menu de quem escolheu um departamento: a sessão entra como "Visualização Admin".
