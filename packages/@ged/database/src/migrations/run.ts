@@ -48,6 +48,7 @@ import { AddProtocoloToDocuments1782950445000 } from './1782950445000-AddProtoco
 import { CreateTiposDocumentais1782950446000 } from './1782950446000-CreateTiposDocumentais';
 import { AddSiglaToDepartments1782950447000 } from './1782950447000-AddSiglaToDepartments';
 import { CreateEnderecamento1782950448000 } from './1782950448000-CreateEnderecamento';
+import { PaletaPadraoSysta1782950502000 } from './1782950502000-PaletaPadraoSysta';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -107,6 +108,7 @@ const dataSource = new DataSource({
     CreateTiposDocumentais1782950446000,
     AddSiglaToDepartments1782950447000,
     CreateEnderecamento1782950448000,
+    PaletaPadraoSysta1782950502000,
   ],
   migrationsTableName: 'migrations',
 });

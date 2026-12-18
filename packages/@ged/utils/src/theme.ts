@@ -356,8 +356,8 @@ export interface ThemeScalesInput {
 }
 
 /**
- * Paradas em que cada cor configurada pelo admin é ancorada — batem 1:1 com os defaults
- * atuais: #4f46e5 = indigo-600, #0ea5e9 = sky-500, #0f172a = slate-900.
+ * Paradas em que cada cor configurada pelo admin é ancorada. Com as cores do Tailwind
+ * (#4f46e5 = indigo-600, #0ea5e9 = sky-500, #0f172a = slate-900) a rampa é a original.
  */
 export const PRIMARY_ANCHOR_SHADE = 600;
 export const SECONDARY_ANCHOR_SHADE = 500;
@@ -397,7 +397,8 @@ export function deriveThemeScales(input: ThemeScalesInput): ThemeScales {
 // - a cor de fundo da Paleta define só o MATIZ dos neutros; a luminosidade é fixa por Tema;
 // - a primária é ajustada por Tema quando não atinge 4.5:1 contra os fundos, e a derivação
 //   informa o ajuste (`primaryAdjusted`) para o formulário de Aparência poder avisar;
-// - status (`success`/`warning`/`danger`/`info`) são fixos, independentes da Paleta.
+// - status (`success`/`warning`/`danger`/`info`) são fixos, independentes da Paleta;
+// - degradê, vidro e barra lateral saem da mesma Paleta (ADR 0004).
 
 export const THEME_MODES = ['light', 'dark'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
@@ -422,6 +423,20 @@ export const SEMANTIC_TOKEN_NAMES = [
   'warning',
   'danger',
   'info',
+  'canvas-from',
+  'canvas-to',
+  'glass',
+  'brand-from',
+  'brand-to',
+  'brand-foreground',
+  'brand-vivid-from',
+  'brand-vivid-to',
+  'sidebar',
+  'sidebar-accent',
+  'sidebar-border',
+  'sidebar-foreground',
+  'sidebar-muted-foreground',
+  'sidebar-highlight',
 ] as const;
 export type SemanticTokenName = (typeof SEMANTIC_TOKEN_NAMES)[number];
 export type SemanticTokens = Readonly<Record<SemanticTokenName, string>>;
@@ -437,8 +452,7 @@ export type PrimaryAdjustment = 'none' | 'minor' | 'large';
 /**
  * Contraste entre a primária escolhida e a final a partir do qual o ajuste é "grande".
  * 3:1 é o mínimo do WCAG 1.4.11 para duas cores serem distinguíveis entre si — acima dele
- * o admin veria, no app, uma cor claramente diferente da que escolheu. A Paleta padrão
- * fica abaixo (#4f46e5 → #8882ed no escuro ≈ 1.9:1).
+ * o admin veria, no app, uma cor claramente diferente da que escolheu.
  */
 export const LARGE_PRIMARY_ADJUSTMENT_CONTRAST = 3;
 
@@ -482,17 +496,94 @@ const NEUTRAL_SHADES: Readonly<Record<ThemeMode, Readonly<Record<NeutralRole, Co
   },
 };
 
-/** Status fixos (Tailwind green/amber/red/sky): -400 no escuro, -700 no claro. */
+/**
+ * Status fixos (Tailwind green/amber/red/sky): -400 no escuro; no claro, -800 (-700 no
+ * vermelho), o primeiro tom que atinge 4.5:1 também sobre o vidro (ver `GLASS_ALPHA`).
+ */
 const STATUS_COLORS: Readonly<Record<ThemeMode, Readonly<Record<StatusRole, string>>>> = {
   dark: { success: '#4ade80', warning: '#fbbf24', danger: '#f87171', info: '#38bdf8' },
-  light: { success: '#15803d', warning: '#b45309', danger: '#b91c1c', info: '#0369a1' },
+  light: { success: '#166534', warning: '#92400e', danger: '#b91c1c', info: '#075985' },
 };
 
 const WHITE = '#ffffff';
+const BLACK = '#000000';
 const LIGHTNESS_SEARCH_STEPS = 32;
 const HOVER_LIGHTNESS_STEP = 8;
 const SOFT_LIGHTNESS: Readonly<Record<ThemeMode, number>> = { light: 96, dark: 14 };
 const SOFT_SATURATION_RATIO: Readonly<Record<ThemeMode, number>> = { light: 1, dark: 0.6 };
+
+// ─── Degradê, vidro e barra lateral (ADR 0004) ──────────────────────────────
+
+/**
+ * Opacidade do vidro (a superfície do Tema). É o mínimo, com folga, para todo token de texto
+ * atingir 4.5:1 sobre QUALQUER fundo: preto no Tema claro e branco no escuro são os piores
+ * casos. Por isso não depende da Paleta nem do que rola por trás.
+ */
+const GLASS_ALPHA: Readonly<Record<ThemeMode, number>> = { light: 0.86, dark: 0.88 };
+
+/**
+ * Quanto as cores da Paleta tingem as pontas do fundo da página. Menor que a transparência do
+ * vidro, então o fundo nunca é pior para o texto do que o vidro.
+ */
+const CANVAS_TINT: Readonly<Record<ThemeMode, number>> = { light: 0.1, dark: 0.12 };
+
+/** Luminância fixa da barra lateral: escura nos dois Temas, com qualquer Paleta. */
+const SIDEBAR_LUMINANCE = { sidebar: 0.012, accent: 0.04, border: 0.05 } as const;
+const SIDEBAR_MAX_SATURATION = 65;
+
+/** Mistura linear em sRGB: o que o navegador pinta com `top` a `alpha` sobre `bottom`. */
+function mixColors(top: string, bottom: string, alpha: number): string {
+  const channel = (start: number): string => {
+    const a = parseInt(top.slice(start, start + 2), 16);
+    const b = parseInt(bottom.slice(start, start + 2), 16);
+    return Math.round(a * alpha + b * (1 - alpha)).toString(16).padStart(2, '0');
+  };
+  return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
+function withAlpha(hex: string, alpha: number): string {
+  return `${hex}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`;
+}
+
+type SidebarTokenName = Extract<SemanticTokenName, `sidebar${string}`>;
+type BrandTokenName = Extract<SemanticTokenName, `brand-${string}`>;
+
+/**
+ * Degradê da primária para a secundária. `brand-from`/`brand-to` levam texto: cada ponta é
+ * escurecida até 4.5:1 com branco, e como a luminância ao longo da mistura sRGB é convexa, o
+ * pior ponto é sempre uma ponta. `brand-vivid-*` são as cores puras, só para áreas sem texto.
+ */
+function deriveBrandTokens(palette: Palette): Readonly<Record<BrandTokenName, string>> {
+  return {
+    'brand-from': ensureContrast(palette.primaryColor, [WHITE], 'light').color,
+    'brand-to': ensureContrast(palette.secondaryColor, [WHITE], 'light').color,
+    'brand-foreground': WHITE,
+    'brand-vivid-from': palette.primaryColor,
+    'brand-vivid-to': palette.secondaryColor,
+  };
+}
+
+/** Barra lateral no matiz da primária; não recebe o Tema porque é igual nos dois. */
+function deriveSidebarTokens(
+  palette: Palette,
+  neutral: ColorScale,
+): Readonly<Record<SidebarTokenName, string>> {
+  const { h, s, l } = hexToHsl(palette.primaryColor);
+  const saturation = Math.min(s, SIDEBAR_MAX_SATURATION);
+  const shade = (luminance: number): string =>
+    solveLightnessForLuminance(h, saturation, l, luminance);
+  const sidebar = shade(SIDEBAR_LUMINANCE.sidebar);
+  const accent = shade(SIDEBAR_LUMINANCE.accent);
+
+  return {
+    sidebar,
+    'sidebar-accent': accent,
+    'sidebar-border': shade(SIDEBAR_LUMINANCE.border),
+    'sidebar-foreground': neutral[50],
+    'sidebar-muted-foreground': neutral[300],
+    'sidebar-highlight': ensureContrast(palette.secondaryColor, [sidebar, accent], 'dark').color,
+  };
+}
 
 /** true quando `hex` atinge 4.5:1 (AA) contra todos os `canvases`. */
 export function meetsContrast(hex: string, canvases: readonly string[]): boolean {
@@ -559,7 +650,11 @@ export function deriveSemanticTokens(palette: Palette, mode: ThemeMode): Derived
   const background = neutralOf('background');
   const surface = neutralOf('surface');
   const surfaceElevated = neutralOf('surface-elevated');
-  const canvases = [background, surface, surfaceElevated];
+  const canvasFrom = mixColors(palette.primaryColor, background, CANVAS_TINT[mode]);
+  const canvasTo = mixColors(palette.secondaryColor, background, CANVAS_TINT[mode]);
+  const worstBehindGlass = mode === 'dark' ? WHITE : BLACK;
+  const worstGlass = mixColors(surface, worstBehindGlass, GLASS_ALPHA[mode]);
+  const canvases = [background, surface, surfaceElevated, canvasFrom, canvasTo, worstGlass];
 
   const primary = ensureContrast(palette.primaryColor, canvases, mode);
   const secondary = ensureContrast(palette.secondaryColor, canvases, mode);
@@ -583,6 +678,11 @@ export function deriveSemanticTokens(palette: Palette, mode: ThemeMode): Derived
       'primary-foreground': readableForeground(primary.color),
       secondary: secondary.color,
       ...STATUS_COLORS[mode],
+      'canvas-from': canvasFrom,
+      'canvas-to': canvasTo,
+      glass: withAlpha(surface, GLASS_ALPHA[mode]),
+      ...deriveBrandTokens(palette),
+      ...deriveSidebarTokens(palette, neutral),
     },
   };
 }

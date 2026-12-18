@@ -970,23 +970,28 @@ export interface UpdatePortalAppearanceInput {
 }
 
 
-// Defaults da aparência — fonte única compartilhada entre o fallback de SSR
-// (apps/web/src/lib/appearance.ts), os formulários do admin e o CSS estático de
-// globals.css. Batem 1:1 com paradas do Tailwind: #4f46e5=indigo-600,
-// #0ea5e9=sky-500, #0f172a=slate-900, #f8fafc=slate-50.
+/**
+ * Paleta padrão (marca Systa, ADR 0004), do Sistema e do Portal. Fonte única: API, entidades
+ * do banco, fallback de SSR e formulários do admin leem daqui. Só as migrations repetem os
+ * valores, porque uma migration é um registro do passado. Do fundo só o matiz (violeta) é usado.
+ */
+export const DEFAULT_PALETTE = {
+  primaryColor: '#5b1fa6',
+  secondaryColor: '#e6339f',
+  backgroundColor: '#f6f1fd',
+} as const;
+
+// Defaults da aparência — compartilhados entre o fallback de SSR
+// (apps/web/src/lib/appearance.ts), a API e os formulários do admin.
 
 export const DEFAULT_SYSTEM_APPEARANCE = {
-  primaryColor: '#4f46e5',
-  secondaryColor: '#0ea5e9',
-  backgroundColor: '#0f172a',
+  ...DEFAULT_PALETTE,
   hasLogo: false,
   logoVersion: 0,
 } as const satisfies Omit<SystemAppearanceDto, 'updatedAt'>;
 
 export const DEFAULT_PORTAL_APPEARANCE = {
-  primaryColor: '#4f46e5',
-  secondaryColor: '#0ea5e9',
-  backgroundColor: '#f8fafc',
+  ...DEFAULT_PALETTE,
   hasLogo: false,
   logoVersion: 0,
   heroTitle: 'Portal de Documentos Públicos',
