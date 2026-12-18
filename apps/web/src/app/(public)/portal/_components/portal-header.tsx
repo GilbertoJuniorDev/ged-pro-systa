@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Logo } from '@/components/branding/logo';
 
 // Cabeçalho do portal público — tema claro explícito (sem `dark:`), independente do tema
-// (dark-first) do resto do app. Cores vêm de --portal-color-* (ver portal/layout.tsx),
+// do resto do app. Cores vêm de --portal-color-* (ver portal/layout.tsx),
 // totalmente separadas de --color-* (tema do sistema/dashboard).
 export function PortalHeader() {
   return (

@@ -7,6 +7,6 @@ export const DIALOG_OVERLAY_CLASS =
 export const DIALOG_PANEL_CLASS =
   'bg-surface-elevated border border-border rounded-2xl shadow-xl w-full max-w-lg mx-4 p-6 max-h-[90vh] overflow-y-auto';
 export const BUTTON_PRIMARY_CLASS =
-  'px-4 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-lg transition-colors disabled:opacity-50';
+  'px-4 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-pill transition-colors disabled:opacity-50';
 export const BUTTON_SECONDARY_CLASS =
-  'px-4 py-2 text-sm text-foreground hover:bg-foreground/5 rounded-lg transition-colors disabled:opacity-50';
+  'px-4 py-2 text-sm text-foreground hover:bg-foreground/5 rounded-pill transition-colors disabled:opacity-50';

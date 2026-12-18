@@ -80,7 +80,7 @@ export function AuditLogTable({ initialFilters }: Props) {
       </form>
 
       {/* Tabela */}
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className="overflow-x-auto rounded-card border border-border bg-surface">
         <table className="w-full text-sm min-w-[700px]">
           <thead>
             <tr className="border-b border-border bg-foreground/5">

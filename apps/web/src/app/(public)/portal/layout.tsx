@@ -7,7 +7,7 @@ import { PortalFooter } from './_components/portal-footer';
 
 // Chrome próprio do portal público — NÃO usa DashboardShell nem checagem de auth (a rota é
 // liberada em middleware.ts para visitantes anônimos e usuários logados). Tema claro
-// explícito (bg-slate-50/bg-white, sem `dark:`) para não herdar o dark-first do resto do app.
+// explícito (bg-slate-50/bg-white, sem `dark:`) para não herdar o Tema do resto do app.
 export default async function PortalLayout({ children }: { children: ReactNode }) {
   const appearance = await getPortalAppearance();
   const themeCss = buildPortalThemeCss(appearance);

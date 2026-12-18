@@ -67,7 +67,8 @@
 
 /* ─── Degradê e vidro (ADR 0004) ─────────────────────────────
    Com transparência reduzida no sistema operacional, ou sem suporte a desfoque, o vidro vira
-   a superfície sólida; os degradês são opacos e ficam. O contraste é garantido na derivação (packages/@ged/utils, theme.ts). */
+   a superfície sólida; os degradês são opacos e ficam. O contraste é garantido na derivação
+   (packages/@ged/utils, theme.ts). */
 
 /* Fundo da página: um por tela, na casca. */
 @utility bg-canvas {
