@@ -68,7 +68,8 @@ test.describe('Preferências do sistema operacional', () => {
     expect(style.background).toMatch(/^rgba\(255, 255, 255, 0\.\d+\)$/);
     expect(style.blur).toContain('blur');
     expect(style.animation).toBe('fadeIn');
-    expect(style.transitionSeconds).toBeCloseTo(0.15);
+    // O next-themes suspende as transições por um instante ao aplicar o Tema.
+    await expect.poll(async () => (await cardStyle(page)).transitionSeconds).toBeCloseTo(0.15);
   });
 
   test('com transparência reduzida, o vidro vira fundo sólido', async ({ page }) => {
