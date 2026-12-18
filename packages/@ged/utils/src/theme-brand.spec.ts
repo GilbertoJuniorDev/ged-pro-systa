@@ -78,6 +78,20 @@ function expectAllTextReadable(tokens: SemanticTokens, backgrounds: readonly str
   }
 }
 
+describe('item selecionado', () => {
+  it.each(CASES)('Tema %s, %s: a primária atinge 4,5:1 sobre o fundo suave', (mode, _label, palette) => {
+    const { tokens } = deriveSemanticTokens(palette, mode);
+
+    expect(worst(tokens.primary, [tokens['primary-soft']])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('com a Paleta da Systa, o fundo suave se destaca do cartão no Tema escuro', () => {
+    const { tokens } = deriveSemanticTokens(SYSTA, 'dark');
+
+    expect(contrastRatio(tokens['primary-soft'], tokens.surface)).toBeGreaterThan(1.1);
+  });
+});
+
 describe('degradê da marca', () => {
   it.each(CASES)('Tema %s, %s: o texto atinge 4,5:1 em todo o degradê', (mode, _label, palette) => {
     const { tokens } = deriveSemanticTokens(palette, mode);

@@ -19,14 +19,13 @@ describe('PaletteThemePreview', () => {
     const light = themePanel(/tema claro/i);
     const dark = themePanel(/tema escuro/i);
 
-    // Valores conhecidos da Paleta padrão (notes/20): no escuro a primária #4f46e5
-    // não atinge 4.5:1 e vira #8882ed; no claro ela fica intacta.
+    // Paleta padrão da Systa: no claro a primária fica intacta; no escuro é clareada.
     expect(light).toHaveClass('light');
-    expect(light.style.getPropertyValue('--ged-primary')).toBe('#4f46e5');
-    expect(light.style.getPropertyValue('--ged-background')).toBe('#f8fafc');
+    expect(light.style.getPropertyValue('--ged-primary')).toBe('#5b1fa6');
+    expect(light.style.getPropertyValue('--ged-background')).toBe('#faf9fd');
     expect(dark).toHaveClass('dark');
-    expect(dark.style.getPropertyValue('--ged-primary')).toBe('#8882ed');
-    expect(dark.style.getPropertyValue('--ged-background')).toBe('#020617');
+    expect(dark.style.getPropertyValue('--ged-primary')).toBe('#b287e8');
+    expect(dark.style.getPropertyValue('--ged-background')).toBe('#0e021a');
   });
 
   it('mostra superfícies, texto, primária, secundária e status', () => {
@@ -46,8 +45,7 @@ describe('PaletteThemePreview', () => {
     expect(themePanel(/tema claro/i).style.getPropertyValue('--ged-primary')).toBe('#1d4ed8');
   });
 
-  // Decisão do usuário (#28): a Paleta padrão (#4f46e5 → #8882ed no escuro) é um ajuste
-  // pequeno e aparece como nota neutra — nunca como alerta.
+  // Decisão do usuário (#28): a Paleta padrão aparece como nota neutra — nunca como alerta.
   it('should show the neutral note, not a warning, when the Paleta is the default', () => {
     render(<PaletteThemePreview palette={DEFAULT_PALETTE} />);
 

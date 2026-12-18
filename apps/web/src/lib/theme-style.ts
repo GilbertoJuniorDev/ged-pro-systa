@@ -112,19 +112,19 @@ function declareSemanticTokens(palette: Palette, mode: ThemeMode): string {
 /**
  * Tokens semânticos (ADR 0002) por Tema, com **Tema por trecho da tela**.
  *
- * Os valores são hex literais (sem `var()`) declarados no próprio elemento marcado com
+ * Os valores são hex literais (sem `var()`; o vidro é `#RRGGBBAA`) declarados no próprio elemento marcado com
  * `.dark`/`.light`, então cada elemento herda os tokens do ancestral marcado mais próximo —
  * não só do `<html>`. É o que deixa um trecho `.light` (ex.: a Combobox do portal) claro
  * dentro de um `<html class="dark">`, e vice-versa.
  *
- * Especificidade: `:root:root` (0-2-0) é o padrão escuro (antes do next-themes pôr a
- * classe); `:root:root.light` (0-3-0) vence-o no `<html>`; `.dark.dark`/`.light.light`
+ * Especificidade: `:root:root` (0-2-0) é o padrão claro (antes do next-themes pôr a
+ * classe); `:root:root.dark` (0-3-0) vence-o no `<html>`; `.dark.dark`/`.light.light`
  * (0-2-0) marcam trechos. Sem `@layer` (ver regras de cascata no topo do arquivo).
  */
 function renderSemanticTokensCss(palette: Palette): string {
   return (
-    `:root:root,.dark.dark{${declareSemanticTokens(palette, 'dark')}}` +
-    `:root:root.light,.light.light{${declareSemanticTokens(palette, 'light')}}`
+    `:root:root,.light.light{${declareSemanticTokens(palette, 'light')}}` +
+    `:root:root.dark,.dark.dark{${declareSemanticTokens(palette, 'dark')}}`
   );
 }
 

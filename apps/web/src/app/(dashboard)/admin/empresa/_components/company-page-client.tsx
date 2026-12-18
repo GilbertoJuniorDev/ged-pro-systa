@@ -104,7 +104,7 @@ export function CompanyPageClient() {
   };
 
   return (
-    <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-foreground">Empresa e modo de uso</h2>
         <p className="text-muted-foreground">
@@ -178,7 +178,7 @@ export function CompanyPageClient() {
               <button
                 type="submit"
                 disabled={upsert.isPending}
-                className="rounded-xl bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
+                className="rounded-pill bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60"
               >
                 {upsert.isPending ? 'Salvando...' : data ? 'Salvar alterações' : 'Cadastrar empresa'}
               </button>

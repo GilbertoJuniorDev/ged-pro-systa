@@ -32,8 +32,81 @@
   --color-danger: var(--ged-danger);
   --color-info: var(--ged-info);
 
+  /* Vidro, degradê e barra lateral (ADR 0004). Use o vidro e os degradês pelas utilities
+     `glass`, `bg-canvas`, `bg-brand-gradient` e `bg-brand-gradient-vivid`, abaixo. */
+  --color-brand-foreground: var(--ged-brand-foreground);
+  --color-sidebar: var(--ged-sidebar);
+  --color-sidebar-accent: var(--ged-sidebar-accent);
+  --color-sidebar-border: var(--ged-sidebar-border);
+  --color-sidebar-foreground: var(--ged-sidebar-foreground);
+  --color-sidebar-muted-foreground: var(--ged-sidebar-muted-foreground);
+  --color-sidebar-highlight: var(--ged-sidebar-highlight);
+
+  /* Cantos por papel. A escala do Tailwind aponta para os mesmos valores, então telas que
+     ainda usam `rounded-lg` (controle) e `rounded-2xl` (cartão) já seguem a identidade. */
+  --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
+  --radius-dialog: 1.5rem;
+  --radius-pill: 9999px;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+
   /* Fonte sans única — `--font-ged-sans` vem do next/font em app/fonts.ts. */
   --font-sans: var(--font-ged-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ─── Movimento ──────────────────────────────────────────────
+   Entre 150 e 300 ms, só em opacidade e transformação (cor em hover também pode).
+   Uso: `duration-(--motion-base)`. */
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 300ms;
+}
+
+/* ─── Degradê e vidro (ADR 0004) ─────────────────────────────
+   Com transparência reduzida no sistema operacional, ou sem suporte a desfoque, o vidro vira
+   a superfície sólida; os degradês são opacos e ficam. O contraste é garantido na derivação (packages/@ged/utils, theme.ts). */
+
+/* Fundo da página: um por tela, na casca. */
+@utility bg-canvas {
+  background-color: var(--ged-background);
+  background-image: linear-gradient(
+    135deg,
+    var(--ged-canvas-from),
+    var(--ged-background) 50%,
+    var(--ged-canvas-to)
+  );
+}
+
+/* Degradê com texto por cima: sempre com `text-brand-foreground`. Não trocar a interpolação
+   (sRGB, o padrão do CSS): é nela que o contraste foi provado. */
+@utility bg-brand-gradient {
+  background-color: var(--ged-brand-from);
+  background-image: linear-gradient(135deg, var(--ged-brand-from), var(--ged-brand-to));
+}
+
+/* Cores puras da Paleta: só decoração, nunca com texto por cima. */
+@utility bg-brand-gradient-vivid {
+  background-color: var(--ged-brand-vivid-from);
+  background-image: linear-gradient(
+    135deg,
+    var(--ged-brand-vivid-from),
+    var(--ged-brand-vivid-to)
+  );
+}
+
+@utility glass {
+  background-color: var(--ged-surface);
+
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    @media not (prefers-reduced-transparency: reduce) {
+      background-color: var(--ged-glass);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+    }
+  }
 }
 
 /* Fallback estático do tema do portal — sobrescrito em runtime pelo <style> de
@@ -69,17 +142,12 @@
   to   { transform: scale(1)    translateY(0); }
 }
 
-@keyframes blobFloat {
-  0%, 100% { transform: translate(0, 0) scale(1);          }
-  33%       { transform: translate(15px, -15px) scale(1.05); }
-  66%       { transform: translate(-10px, 10px) scale(0.97); }
-}
-
+/* Feedback de navegação em curso, não transição: por isso dura mais que 300 ms. */
 @keyframes progressBar {
-  0%   { width: 0%;  }
-  20%  { width: 35%; }
-  60%  { width: 65%; }
-  100% { width: 90%; }
+  0%   { transform: scaleX(0);    }
+  20%  { transform: scaleX(0.35); }
+  60%  { transform: scaleX(0.65); }
+  100% { transform: scaleX(0.9);  }
 }
 
 /* ─── Scrollbar ─────────────────────────────────────────── */
@@ -108,12 +176,11 @@
 
 /* ─── Utility classes ────────────────────────────────────── */
 @layer utilities {
-  .animate-fade-in  { animation: fadeIn  0.35s ease-out both; }
-  .animate-slide-up { animation: slideUp 0.35s ease-out both; }
-  .animate-scale-in   { animation: scaleIn    0.2s  ease-out both; }
-  .animate-dropdown-in { animation: dropdownIn 0.15s ease-out both; }
-  .animate-blob     { animation: blobFloat 8s ease-in-out infinite; }
-  .animate-progress-bar { animation: progressBar 2.5s cubic-bezier(0.1, 0.4, 0.6, 1) forwards; }
+  .animate-fade-in  { animation: fadeIn  var(--motion-slow) ease-out both; }
+  .animate-slide-up { animation: slideUp var(--motion-slow) ease-out both; }
+  .animate-scale-in   { animation: scaleIn    var(--motion-base) ease-out both; }
+  .animate-dropdown-in { animation: dropdownIn var(--motion-fast) ease-out both; }
+  .animate-progress-bar { transform-origin: left; animation: progressBar 2.5s cubic-bezier(0.1, 0.4, 0.6, 1) forwards; }
 
   /* Portal público (ainda no modelo antigo, fora dos tokens): com o Tema claro do usuário
      no <html>, o texto `slate-400` do portal escurecia para `slate-600` pelo antigo override
@@ -145,13 +212,16 @@
   .animate-slide-up,
   .animate-scale-in,
   .animate-dropdown-in,
-  .animate-blob {
+  .animate-progress-bar {
     animation: none;
   }
 
-  /* Sem os keyframes a barra ficaria com `width: 0` (invisível) — deixa cheia. */
-  .animate-progress-bar {
-    animation: none;
-    width: 100%;
+  /* Duração mínima em vez de `none`, para `transitionend` continuar disparando. */
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }

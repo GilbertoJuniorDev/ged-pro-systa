@@ -56,7 +56,7 @@ function CnaeForm({ editing, onDone }: { editing?: CompanyCnaeDto; onDone: () =>
       </label>
       <div className="flex gap-2 justify-end pt-1">
         <button type="button" onClick={onDone} disabled={isPending} className="px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50">Cancelar</button>
-        <button type="submit" disabled={isPending} className="px-3 py-1.5 text-xs bg-primary hover:bg-primary-hover text-primary-foreground rounded-lg disabled:opacity-50">{isPending ? 'Salvando…' : editing ? 'Atualizar' : 'Adicionar'}</button>
+        <button type="submit" disabled={isPending} className="px-3 py-1.5 text-xs bg-primary hover:bg-primary-hover text-primary-foreground rounded-pill disabled:opacity-50">{isPending ? 'Salvando…' : editing ? 'Atualizar' : 'Adicionar'}</button>
       </div>
     </form>
   );

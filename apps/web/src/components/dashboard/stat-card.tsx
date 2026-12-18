@@ -26,7 +26,7 @@ const TONE_CHIP: Record<StatCardTone, string> = {
 /** KPI card following the `backup-card.tsx` shell: rounded-2xl surface, colored icon chip, bold value. */
 export function StatCard({ title, value, icon: Icon, tone, hint }: StatCardProps) {
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all hover:shadow-lg">
+    <div className="flex flex-col rounded-card border border-border glass p-6 shadow-sm transition-all hover:shadow-lg">
       <div className="mb-4 flex items-center gap-4">
         <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${TONE_CHIP[tone]}`}>
           <Icon className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />

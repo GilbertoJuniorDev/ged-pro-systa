@@ -66,14 +66,14 @@ export function RecordPaymentDialog({ subscription, onClose }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-foreground/5"
+            className="rounded-pill border border-border px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-foreground/5"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={recordPayment.isPending}
-            className="rounded-xl bg-success px-4 py-2 text-sm font-medium text-background hover:bg-success/90 disabled:opacity-60"
+            className="rounded-pill bg-success px-4 py-2 text-sm font-medium text-background hover:bg-success/90 disabled:opacity-60"
           >
             {recordPayment.isPending ? 'Salvando...' : 'Registrar'}
           </button>

@@ -67,39 +67,41 @@ export function ListaFila({
       {!isLoading && itens.length === 0 ? (
         <EmptyState title={vazio} />
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-muted-foreground">
-              <th className="w-10 px-4 py-2">
-                <Checkbox
-                  aria-label={rotuloTodos}
-                  checked={todosMarcados}
-                  indeterminate={algumMarcado && !todosMarcados}
-                  onChange={alternarTodos}
-                />
-              </th>
-              <th className="px-4 py-2 font-medium">Nome</th>
-              <th className="px-4 py-2 font-medium">Departamento</th>
-              <th className="px-4 py-2 font-medium">{colunaDetalhe}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {itens.map((item) => (
-              <tr key={item.id} className="border-b border-border last:border-0">
-                <td className="px-4 py-2">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-muted-foreground">
+                <th className="w-10 px-4 py-2">
                   <Checkbox
-                    aria-label={`Selecionar ${item.nome}`}
-                    checked={selecionados.includes(item.id)}
-                    onChange={() => alternar(item.id)}
+                    aria-label={rotuloTodos}
+                    checked={todosMarcados}
+                    indeterminate={algumMarcado && !todosMarcados}
+                    onChange={alternarTodos}
                   />
-                </td>
-                <td className="px-4 py-2 text-foreground">{item.nome}</td>
-                <td className="px-4 py-2 text-muted-foreground">{item.departamento}</td>
-                <td className="px-4 py-2 text-muted-foreground tabular-nums">{item.detalhe}</td>
+                </th>
+                <th className="px-4 py-2 font-medium">Nome</th>
+                <th className="px-4 py-2 font-medium">Departamento</th>
+                <th className="px-4 py-2 font-medium">{colunaDetalhe}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {itens.map((item) => (
+                <tr key={item.id} className="border-b border-border last:border-0">
+                  <td className="px-4 py-2">
+                    <Checkbox
+                      aria-label={`Selecionar ${item.nome}`}
+                      checked={selecionados.includes(item.id)}
+                      onChange={() => alternar(item.id)}
+                    />
+                  </td>
+                  <td className="px-4 py-2 text-foreground">{item.nome}</td>
+                  <td className="px-4 py-2 text-muted-foreground">{item.departamento}</td>
+                  <td className="px-4 py-2 text-muted-foreground tabular-nums">{item.detalhe}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <div className="px-4 pb-3">
         <Pagination

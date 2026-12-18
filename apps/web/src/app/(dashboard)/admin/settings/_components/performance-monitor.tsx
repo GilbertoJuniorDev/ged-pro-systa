@@ -60,7 +60,7 @@ export function PerformanceMonitor() {
   const isOnline = !isError && (isLoading || !!data);
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm md:col-span-2 lg:col-span-3">
+    <div className="rounded-card border border-border glass p-6 shadow-sm md:col-span-2 lg:col-span-3">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center">
           <div className="mr-4 flex h-12 w-12 items-center justify-center rounded-xl bg-danger/10 text-danger">

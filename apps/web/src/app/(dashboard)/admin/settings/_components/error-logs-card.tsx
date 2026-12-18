@@ -42,7 +42,7 @@ export function ErrorLogsCard() {
   }
 
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all hover:border-muted-foreground hover:shadow-lg">
+    <div className="flex flex-col rounded-card border border-border glass p-6 shadow-sm transition-all hover:border-muted-foreground hover:shadow-lg">
       <div className="mb-4 flex items-center">
         <div className="mr-4 flex h-12 w-12 items-center justify-center rounded-xl bg-danger/10 text-danger">
           <svg
@@ -111,7 +111,7 @@ export function ErrorLogsCard() {
           <button
             type="submit"
             disabled={isSettingLoading || updateSetting.isPending}
-            className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-background transition-colors hover:bg-danger/90 disabled:opacity-50"
+            className="rounded-pill bg-danger px-3 py-1.5 text-xs font-semibold text-background transition-colors hover:bg-danger/90 disabled:opacity-50"
           >
             {updateSetting.isPending ? 'Salvando…' : 'Salvar'}
           </button>

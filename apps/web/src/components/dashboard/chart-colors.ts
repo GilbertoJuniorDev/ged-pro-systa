@@ -13,7 +13,8 @@ import { tokenVar } from '@/lib/theme-style';
  * (`node scripts/validate_palette.js`): every slot below passes the
  * lightness band, chroma floor, CVD (Machado-2009) adjacent-pair separation
  * and contrast checks against this app's actual card surfaces
- * (white #ffffff light / slate-900 #0f172a dark).
+ * (white light / a neutral with the luminance of slate-900 dark: the Paleta only
+ * changes its hue, so the contrast holds).
  */
 
 export interface ChartColorSet {
@@ -90,10 +91,10 @@ export interface ChartPalette {
   readonly chrome: ChartChrome;
 }
 
-/** Theme-aware chart palette. Defaults to dark when the theme hasn't resolved yet (app is dark-first). */
+/** Theme-aware chart palette. Defaults to light while the theme hasn't resolved (the app's initial Tema). */
 export function useChartPalette(): ChartPalette {
   const { resolvedTheme } = useTheme();
-  const isLight = resolvedTheme === 'light';
+  const isLight = resolvedTheme !== 'dark';
 
   const categorical = isLight ? CATEGORICAL_LIGHT : CATEGORICAL_DARK;
 

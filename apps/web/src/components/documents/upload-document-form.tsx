@@ -290,7 +290,7 @@ export function UploadDocumentForm() {
         <button
           type="submit"
           disabled={upload.isPending}
-          className="px-4 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-lg transition-colors disabled:opacity-50"
+          className="px-4 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-pill transition-colors disabled:opacity-50"
         >
           {upload.isPending ? 'Protocolando…' : 'Protocolar Documento'}
         </button>

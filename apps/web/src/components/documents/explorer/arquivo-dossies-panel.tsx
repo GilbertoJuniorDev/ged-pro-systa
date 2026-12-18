@@ -42,7 +42,7 @@ export function ArquivoDossiesPanel({ arquivoId }: { arquivoId: string }) {
         <div className="mb-4 flex justify-end">
           <button
             onClick={() => setShowCreate(true)}
-            className="cursor-pointer rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+            className="cursor-pointer rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
           >
             + Vincular dossiê
           </button>

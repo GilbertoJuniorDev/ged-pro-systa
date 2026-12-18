@@ -217,14 +217,14 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 bg-background hover:bg-foreground/5 text-foreground font-medium rounded-lg py-2.5 text-sm transition-colors"
+              className="flex-1 bg-background hover:bg-foreground/5 text-foreground font-medium rounded-pill py-2.5 text-sm transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isPending}
-              className="flex-1 bg-primary hover:bg-primary-hover disabled:opacity-60 disabled:cursor-not-allowed text-primary-foreground font-medium rounded-lg py-2.5 text-sm transition-colors"
+              className="flex-1 bg-primary hover:bg-primary-hover disabled:opacity-60 disabled:cursor-not-allowed text-primary-foreground font-medium rounded-pill py-2.5 text-sm transition-colors"
             >
               {isPending ? 'Salvando…' : 'Salvar'}
             </button>

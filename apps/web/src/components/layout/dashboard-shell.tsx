@@ -27,7 +27,7 @@ export function DashboardShell({
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-screen overflow-hidden bg-canvas">
       <NavigationProgress />
       <Sidebar
         user={user}

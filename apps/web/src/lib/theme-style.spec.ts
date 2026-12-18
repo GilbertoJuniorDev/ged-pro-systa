@@ -64,8 +64,8 @@ describe('buildSystemThemeCss', () => {
     expect(buildSystemThemeCss(systemAppearance())).toContain(':root:root,');
   });
 
-  it('usa :root:root.light no bloco claro, que fica no mesmo elemento que :root', () => {
-    expect(buildSystemThemeCss(systemAppearance())).toContain(':root:root.light,');
+  it('usa :root:root.dark no bloco escuro, que fica no mesmo elemento que :root', () => {
+    expect(buildSystemThemeCss(systemAppearance())).toContain(':root:root.dark,');
   });
 
   it('nunca envolve o CSS em @layer, que perderia para regras sem layer', () => {
@@ -118,7 +118,7 @@ describe('buildPortalThemeCss', () => {
   it('cai nos defaults quando a cor salva está corrompida', () => {
     const css = buildPortalThemeCss(portalAppearance({ backgroundColor: 'nao-e-cor' }));
 
-    expect(css).toContain('--color-slate-50:#f8fafc;');
+    expect(css).toContain('--color-indigo-600:#5b1fa6;');
   });
 });
 
@@ -162,10 +162,10 @@ describe('buildSystemThemeCss — tokens semânticos por Tema', () => {
     }
   });
 
-  it('sem classe no <html>, vale o Tema escuro (padrão)', () => {
+  it('sem classe no <html>, vale o Tema claro (padrão)', () => {
     mountTheme(systemAppearance(palette));
 
-    expect(tokenAt(document.documentElement, 'background')).toBe(dark.background);
+    expect(tokenAt(document.documentElement, 'background')).toBe(light.background);
   });
 
   it.each([

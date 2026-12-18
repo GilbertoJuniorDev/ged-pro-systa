@@ -1,6 +1,6 @@
 export function BackupCard() {
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all hover:border-muted-foreground hover:shadow-lg">
+    <div className="flex flex-col rounded-card border border-border glass p-6 shadow-sm transition-all hover:border-muted-foreground hover:shadow-lg">
       <div className="flex items-center mb-4">
         <div className="mr-4 flex h-12 w-12 items-center justify-center rounded-xl ring-1 ring-inset ring-warning/40 text-warning">
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -16,7 +16,7 @@ export function BackupCard() {
       <div className="mt-auto">
         <button
           type="button"
-          className="w-full rounded-lg bg-primary-soft px-4 py-2 text-left text-sm font-medium text-primary transition-colors hover:bg-primary/15"
+          className="w-full rounded-pill bg-primary-soft px-4 py-2 text-left text-sm font-medium text-primary transition-colors hover:bg-primary/15"
         >
           Executar Backup Agora
         </button>

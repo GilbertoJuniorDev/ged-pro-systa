@@ -62,7 +62,7 @@ function renderizarCom(resumo: DashboardSummaryRedDto | DashboardSummaryGedDto) 
 
 /** Valor exibido no cartão de KPI com o título dado. */
 function valorDoKpi(titulo: string): string | null {
-  const cartao = screen.getByText(titulo).closest('div.rounded-2xl');
+  const cartao = screen.getByText(titulo).closest('div.rounded-card');
   if (!(cartao instanceof HTMLElement)) throw new Error(`KPI "${titulo}" sem cartão`);
   return within(cartao).getByText(/^\d|B$/).textContent;
 }

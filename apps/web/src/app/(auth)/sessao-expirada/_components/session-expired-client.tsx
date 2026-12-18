@@ -11,8 +11,8 @@ export function SessionExpiredClient() {
   const progress = ((COUNTDOWN_SECONDS - secondsLeft) / COUNTDOWN_SECONDS) * 100;
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-background">
-      {/* Fundo decorativo — mesmos orbes do seletor de departamento, sem animate-blob */}
+    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-canvas">
+      {/* Fundo decorativo — mesmos orbes do seletor de departamento, sem */}
       <div className="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-primary opacity-10 mix-blend-multiply blur-3xl" />
       <div className="pointer-events-none absolute -left-24 bottom-0 h-96 w-96 rounded-full bg-secondary opacity-10 mix-blend-multiply blur-3xl" />
 
@@ -91,7 +91,7 @@ export function SessionExpiredClient() {
                 type="button"
                 onClick={redirectNow}
                 disabled={isRedirecting}
-                className="mt-6 w-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold py-3 px-4 rounded-lg transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-60 disabled:cursor-not-allowed"
+                className="mt-6 w-full bg-primary hover:bg-primary-hover text-primary-foreground font-semibold py-3 px-4 rounded-pill transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {isRedirecting ? (
                   <span className="flex items-center justify-center gap-2">

@@ -62,7 +62,7 @@ export function ReabrirDialog({ title, description, isPending, onConfirm, onCanc
             type="button"
             onClick={() => onConfirm(motivoInformado)}
             disabled={isPending || motivoInformado === ''}
-            className="cursor-pointer rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-pill bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending ? 'Reabrindo…' : 'Reabrir'}
           </button>

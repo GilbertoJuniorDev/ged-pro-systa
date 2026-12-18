@@ -20,7 +20,7 @@ export function PortalHeader() {
 
         <Link
           href="/login"
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-[var(--portal-color-primary)] hover:text-[var(--portal-color-primary)]"
+          className="rounded-pill border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-[var(--portal-color-primary)] hover:text-[var(--portal-color-primary)]"
         >
           Área restrita
         </Link>

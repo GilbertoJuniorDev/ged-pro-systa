@@ -202,6 +202,16 @@ const DEFAULT_PALETTE = {
 
 const BACKGROUND_COLORS = ['#0f172a', '#ffffff', '#000000', '#fef08a', '#7f1d1d', '#22c55e', '#f8fafc'];
 
+describe('deriveColorScale com âncora escura', () => {
+  it('mantém as paradas claras claras (servem de fundo suave no portal)', () => {
+    const scale = deriveColorScale('#5b1fa6', 600);
+
+    expect(scale[600]).toBe('#5b1fa6');
+    expect(relativeLuminance(scale[50])).toBeGreaterThan(0.8);
+    expect(relativeLuminance(scale[100])).toBeGreaterThan(0.7);
+  });
+});
+
 describe('deriveSemanticTokens — luminosidade fixa por Tema', () => {
   it.each(BACKGROUND_COLORS)('o fundo do Tema claro é sempre claro (fundo da Paleta %s)', (backgroundColor) => {
     const { tokens } = deriveSemanticTokens({ ...DEFAULT_PALETTE, backgroundColor }, 'light');

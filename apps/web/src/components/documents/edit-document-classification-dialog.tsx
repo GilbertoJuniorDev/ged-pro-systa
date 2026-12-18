@@ -178,7 +178,7 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
             <button
               type="submit"
               disabled={updateDocument.isPending}
-              className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
+              className="rounded-pill bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
             >
               {updateDocument.isPending ? 'Salvando…' : 'Salvar'}
             </button>

@@ -66,7 +66,7 @@ export function RecusarExclusaoDialog({ documento, isPending, onConfirm, onClose
               if (motivoInformado !== '') onConfirm(motivoInformado);
             }}
             disabled={isPending || motivoInformado === ''}
-            className="cursor-pointer rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="cursor-pointer rounded-pill bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending ? 'Recusando…' : 'Recusar pedido'}
           </button>

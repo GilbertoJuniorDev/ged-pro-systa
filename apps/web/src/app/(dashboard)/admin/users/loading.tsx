@@ -2,7 +2,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export default function UsersLoading() {
   return (
-    <main className="flex-1 bg-background p-4 sm:p-6 lg:p-8">
+    <main className="flex-1 p-4 sm:p-6 lg:p-8">
       {/* Header */}
       <div className="mb-8">
         <Skeleton className="h-4 w-40 mb-3" />

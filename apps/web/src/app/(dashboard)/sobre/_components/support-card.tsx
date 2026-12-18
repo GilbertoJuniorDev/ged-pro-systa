@@ -1,6 +1,6 @@
 export function SupportCard() {
   return (
-    <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
+    <div className="rounded-card border border-border glass p-6 shadow-sm">
       <div className="flex items-center mb-6">
         <div className="mr-4 flex h-12 w-12 items-center justify-center rounded-xl bg-success/10 text-success">
           <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

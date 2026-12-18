@@ -299,7 +299,11 @@ export function deriveColorScale(
   // `anchorL` é o que impede a ponta de ultrapassar a âncora e inverter a rampa.
   const lightEnd = Math.max(
     anchorL,
-    Math.min(MAX_LIGHTNESS, Math.max(refLightestL + delta, anchorL + MIN_LIGHTNESS_SPAN)),
+    Math.min(
+      MAX_LIGHTNESS,
+      // Uma âncora escura não arrasta a ponta clara: 50/100 servem de fundo suave.
+      Math.max(refLightestL + Math.max(delta, 0), anchorL + MIN_LIGHTNESS_SPAN),
+    ),
   );
   const darkEnd = Math.min(
     anchorL,
@@ -509,7 +513,7 @@ const WHITE = '#ffffff';
 const BLACK = '#000000';
 const LIGHTNESS_SEARCH_STEPS = 32;
 const HOVER_LIGHTNESS_STEP = 8;
-const SOFT_LIGHTNESS: Readonly<Record<ThemeMode, number>> = { light: 96, dark: 14 };
+const SOFT_LIGHTNESS: Readonly<Record<ThemeMode, number>> = { light: 96, dark: 20 };
 const SOFT_SATURATION_RATIO: Readonly<Record<ThemeMode, number>> = { light: 1, dark: 0.6 };
 
 // ─── Degradê, vidro e barra lateral (ADR 0004) ──────────────────────────────

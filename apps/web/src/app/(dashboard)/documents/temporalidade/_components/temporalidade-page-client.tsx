@@ -18,7 +18,7 @@ export function TemporalidadePageClient() {
   const selecionada = folhas.find((c) => c.id === selecionadaId) ?? null;
 
   return (
-    <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-foreground">Temporalidade</h2>
         <p className="text-muted-foreground">

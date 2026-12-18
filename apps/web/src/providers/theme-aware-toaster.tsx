@@ -5,7 +5,7 @@ import { Toaster } from 'sonner';
 
 export function ThemeAwareToaster() {
   const { resolvedTheme } = useTheme();
-  const toasterTheme = resolvedTheme === 'light' ? 'light' : 'dark';
+  const toasterTheme = resolvedTheme === 'dark' ? 'dark' : 'light';
 
   return <Toaster theme={toasterTheme} richColors position="top-right" />;
 }
