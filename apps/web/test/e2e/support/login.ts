@@ -18,15 +18,10 @@ export async function loginAsAdmin(page: Page): Promise<void> {
   await page.fill('[data-testid="email"]', ADMIN_EMAIL);
   await page.fill('[data-testid="password"]', ADMIN_PASSWORD);
   await page.click('[data-testid="submit"]');
-  await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 });
-
-  // Admin cai em /selecionar-departamento antes do dashboard; "Visualização Admin"
-  // é o atalho que ignora o escopo de departamento.
-  const adminView = page.getByRole('button', { name: /visualização admin/i });
-  if (await adminView.isVisible().catch(() => false)) {
-    await adminView.click();
-    await page.waitForURL((url) => !url.pathname.includes('selecionar-departamento'), {
-      timeout: 30_000,
-    });
-  }
+  // Todo login passa por /selecionar-departamento; "Visualização Admin" é o atalho que ignora
+  // o escopo de departamento. O clique espera o botão: checar só se ele já está visível
+  // deixaria a sessão sem contexto quando a tela demora.
+  await page.waitForURL('**/selecionar-departamento', { timeout: 30_000 });
+  await page.getByRole('button', { name: /visualização admin/i }).click();
+  await page.waitForURL((url) => !url.pathname.includes('selecionar-departamento'), { timeout: 30_000 });
 }

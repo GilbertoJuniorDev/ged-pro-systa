@@ -46,7 +46,7 @@ react-hook-form + Zod + `zodResolver`. Mensagem de erro: `text-xs text-danger`; 
 - **Proibido** (a regra de lint `ged/no-raw-color-classes` — `eslint-rules/raw-color-classes.js` — barra): rampas cruas (`slate-*`, `indigo-*`, `rose-*`…), `white`/`black`, arbitrários `[#…]`/`[rgb…]`/`[var(--color-…)]` e qualquer variante `dark:` — os tokens já trocam por Tema. Também não criar overrides `.light .x` em `globals.css`. Exceção temporária: `app/(public)/portal/**` (ainda no modelo antigo de rampas, até migrar).
 - **Tema por trecho da tela**: um wrapper com `className="light"` (ou `"dark"`) força aquele Tema na subárvore — o ancestral marcado mais próximo vence. Ex.: painel de marca sempre escuro no login; Combobox clara no portal.
 - Em TS (SVG/Recharts, estilo inline), referenciar token com `tokenVar('primary')` de `lib/theme-style` — nunca hex nem `'var(--ged-…)'` escrito à mão. Hex só para cores de *dados* de gráfico (`components/dashboard/chart-colors.ts`).
-- Verificação visual nos dois Temas (screenshot + axe `color-contrast`): `test/e2e/VISUAL.md`.
+- Verificação visual (dois Temas, RED e GED, 4 larguras; contraste e rolagem lateral): `test/e2e/VISUAL.md`. Página nova entra no catálogo `test/e2e/support/visual-screens.ts`.
 - Reusar primitives de `components/ui/*`. **Proibido** `<select>` / `<input type="date">` / `<input type="checkbox">` nativos → usar `Combobox` / `DatePicker` / `Checkbox`.
 - `next/image` (nunca `<img>`), `next/link` (nunca `<a>`). Copy em **PT-BR**.
 

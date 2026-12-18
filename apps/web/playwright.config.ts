@@ -21,6 +21,9 @@ export default defineConfig({
   /* Extensão dos arquivos de teste */
   testMatch: ['**/*.e2e.spec.ts'],
 
+  /* A verificação visual tem config própria (playwright.visual.config.ts) */
+  testIgnore: ['**/visual.e2e.spec.ts'],
+
   /* Timeout por teste (30s) e por asserção (5s) */
   timeout: 30_000,
   expect: { timeout: 5_000 },
