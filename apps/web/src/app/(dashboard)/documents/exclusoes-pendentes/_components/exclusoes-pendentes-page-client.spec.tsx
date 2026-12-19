@@ -129,6 +129,22 @@ describe('ExclusoesPendentesPageClient', () => {
     );
   });
 
+  it('mantém a janela e o motivo quando a recusa falha, e fecha quando dá certo', () => {
+    render(<ExclusoesPendentesPageClient />);
+    fireEvent.click(screen.getByRole('button', { name: 'Recusar' }));
+    const motivo = screen.getByLabelText('Motivo da recusa');
+    fireEvent.change(motivo, { target: { value: 'Documento válido' } });
+
+    mockRecusar.mockImplementationOnce((_input, opcoes) => opcoes.onSettled?.());
+    fireEvent.click(screen.getByRole('button', { name: 'Recusar pedido' }));
+    expect(motivo).toBeInTheDocument();
+    expect(motivo).toHaveValue('Documento válido');
+
+    mockRecusar.mockImplementationOnce((_input, opcoes) => opcoes.onSuccess?.());
+    fireEvent.click(screen.getByRole('button', { name: 'Recusar pedido' }));
+    expect(motivo).not.toBeInTheDocument();
+  });
+
   it('não deixa decidir o próprio pedido', () => {
     listar([pedido({ exclusaoPendente: { solicitadaEm: '2026-12-10T12:00:00.000Z', solicitadaPor: 'eu', motivo: 'Erro' } })]);
 

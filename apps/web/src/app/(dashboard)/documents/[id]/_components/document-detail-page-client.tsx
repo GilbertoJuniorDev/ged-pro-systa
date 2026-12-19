@@ -239,7 +239,7 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
           pendingLabel="Cancelando…"
           isPending={cancelarPedido.isPending}
           onConfirm={() =>
-            cancelarPedido.mutate(document.id, { onSettled: () => setShowCancelarPedido(false) })
+            cancelarPedido.mutate(document.id, { onSuccess: () => setShowCancelarPedido(false) })
           }
           onCancel={() => setShowCancelarPedido(false)}
         />

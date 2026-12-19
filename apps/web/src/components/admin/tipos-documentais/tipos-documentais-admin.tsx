@@ -65,7 +65,7 @@ export function TiposDocumentaisAdmin() {
           pendingLabel="Excluindo…"
           tone="danger"
           isPending={remove.isPending}
-          onConfirm={() => remove.mutate(deleteTarget.id, { onSettled: () => setDeleteTarget(null) })}
+          onConfirm={() => remove.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(null) })}
           onCancel={() => setDeleteTarget(null)}
         />
       )}
