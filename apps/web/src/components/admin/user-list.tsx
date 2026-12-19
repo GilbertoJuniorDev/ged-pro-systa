@@ -7,6 +7,7 @@ import { ROLE } from '@ged/types';
 import type { UserDto } from '@/types';
 import { useUsers, useToggleUserActive, useDeleteUser } from '@/hooks/use-users';
 import { ROLE_LABELS } from '@/lib/role-labels';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EditUserDialog } from './edit-user-dialog';
 import { UsuarioPermissoesModal } from './usuario-permissoes/usuario-permissoes-modal';
 
@@ -31,64 +32,11 @@ function UserInitials({ name }: { name: string }) {
   );
 }
 
-interface DeleteConfirmDialogProps {
-  user: UserDto;
-  onConfirm: () => void;
-  onCancel: () => void;
-  isPending: boolean;
-}
-
-function DeleteConfirmDialog({ user, onConfirm, onCancel, isPending }: DeleteConfirmDialogProps) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm overscroll-contain"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="delete-dialog-title"
-    >
-      <div className="bg-surface-elevated border border-border rounded-2xl shadow-xl w-full max-w-sm mx-4 p-6">
-        <div className="flex items-start gap-4 mb-6">
-          <div className="flex-shrink-0 flex h-10 w-10 items-center justify-center rounded-full bg-danger/10 ring-1 ring-danger/40">
-            <svg className="w-5 h-5 text-danger" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.5 0L4.268 16.5c-.77.833.192 2.5 1.732 2.5z" />
-            </svg>
-          </div>
-          <div>
-            <h2 id="delete-dialog-title" className="text-base font-semibold text-foreground">
-              Excluir usuário
-            </h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              Tem certeza que deseja excluir <span className="text-foreground font-medium">{user.name}</span>? Esta ação não pode ser desfeita.
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="flex-1 bg-background hover:bg-foreground/5 text-foreground font-medium rounded-pill py-2.5 text-sm transition-colors"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={isPending}
-            className="flex-1 bg-danger hover:bg-danger/90 disabled:opacity-60 disabled:cursor-not-allowed text-background font-medium rounded-pill py-2.5 text-sm transition-colors"
-          >
-            {isPending ? 'Excluindo…' : 'Excluir'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function UserList() {
   const { data: session } = useSession();
   const { data: users, isLoading, isError } = useUsers();
   const { mutateAsync: toggleActive } = useToggleUserActive();
-  const { mutateAsync: deleteUser, isPending: isDeleting } = useDeleteUser();
+  const deleteUser = useDeleteUser();
 
   const [editingUser, setEditingUser] = useState<UserDto | null>(null);
   const [deletingUser, setDeletingUser] = useState<UserDto | null>(null);
@@ -104,12 +52,6 @@ export function UserList() {
     } finally {
       setTogglingId(null);
     }
-  };
-
-  const handleDeleteConfirm = async () => {
-    if (!deletingUser) return;
-    await deleteUser(deletingUser.id);
-    setDeletingUser(null);
   };
 
   if (isLoading) {
@@ -441,11 +383,21 @@ export function UserList() {
       )}
 
       {deletingUser && (
-        <DeleteConfirmDialog
-          user={deletingUser}
-          onConfirm={handleDeleteConfirm}
+        <ConfirmDialog
+          title="Excluir usuário"
+          description={
+            <>
+              Tem certeza que deseja excluir{' '}
+              <span className="font-medium text-foreground">{deletingUser.name}</span>? Esta ação não
+              pode ser desfeita.
+            </>
+          }
+          confirmLabel="Excluir"
+          pendingLabel="Excluindo…"
+          tone="danger"
+          isPending={deleteUser.isPending}
+          onConfirm={() => deleteUser.mutate(deletingUser.id, { onSuccess: () => setDeletingUser(null) })}
           onCancel={() => setDeletingUser(null)}
-          isPending={isDeleting}
         />
       )}
     </>
