@@ -10,7 +10,7 @@ interface Props {
 }
 
 /**
- * Página de gestão documental (Temporalidade, Transferências, Classificar documentos,
+ * Página de gestão documental (Tabela de Temporalidade, Transferências, Classificar documentos,
  * Exclusões pendentes): no RED a página não é montada — nada é carregado da API, que
  * recusaria no RED — e o usuário vê por quê.
  */
@@ -26,7 +26,7 @@ export function SomenteGed({ children }: Props) {
       ]}
       action={
         <Link href="/documents" className="text-sm text-primary hover:underline">
-          Ir para o Explorador
+          Ir para o Acervo
         </Link>
       }
     />

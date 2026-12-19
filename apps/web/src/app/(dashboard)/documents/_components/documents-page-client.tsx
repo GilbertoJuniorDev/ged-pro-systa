@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { useArquivo } from '@/hooks/use-arquivos';
 import { useDossie } from '@/hooks/use-dossies';
+import { usePermissions } from '@/hooks/use-permissions';
 import { DocumentsExplorer } from '@/components/documents/explorer/documents-explorer';
 import { EXPLORER_VIEW_LABELS } from '@/components/documents/explorer/explorer-tabs';
 import { CreateArquivoDialog } from '@/components/documents/create-arquivo-dialog';
@@ -13,6 +14,7 @@ import { CreateDossieDialog } from '@/components/documents/create-dossie-dialog'
 
 export function DocumentsPageClient() {
   const { params, mode } = useExplorerParams();
+  const { hasPermission } = usePermissions();
   const [showCreateArquivo, setShowCreateArquivo] = useState(false);
   const [showCreateDossie, setShowCreateDossie] = useState(false);
   // Mesmas queries do DocumentsExplorer — o React Query compartilha o cache.
@@ -38,31 +40,42 @@ export function DocumentsPageClient() {
             Explore arquivos, dossiês e documentos em um só lugar.
           </p>
         </div>
-        {params.view === 'arquivos' ? (
-          <button
-            onClick={() => setShowCreateArquivo(true)}
-            className="flex cursor-pointer items-center gap-2 self-start rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover sm:self-auto"
-          >
-            <Plus className="h-4 w-4" />
-            Novo Arquivo
-          </button>
-        ) : params.view === 'dossies' ? (
-          <button
-            onClick={() => setShowCreateDossie(true)}
-            className="flex cursor-pointer items-center gap-2 self-start rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover sm:self-auto"
-          >
-            <Plus className="h-4 w-4" />
-            Novo Dossiê
-          </button>
-        ) : (
-          <Link
-            href="/documents/upload"
-            className="flex items-center gap-2 self-start rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover sm:self-auto"
-          >
-            <Plus className="h-4 w-4" />
-            Protocolar
-          </Link>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {hasPermission('DOCUMENTS_DELETE') && (
+            <Link
+              href="/documents/lixeira"
+              className="flex items-center gap-2 rounded-pill border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Lixeira
+            </Link>
+          )}
+          {params.view === 'arquivos' ? (
+            <button
+              onClick={() => setShowCreateArquivo(true)}
+              className="flex cursor-pointer items-center gap-2 rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+            >
+              <Plus className="h-4 w-4" />
+              Novo Arquivo
+            </button>
+          ) : params.view === 'dossies' ? (
+            <button
+              onClick={() => setShowCreateDossie(true)}
+              className="flex cursor-pointer items-center gap-2 rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+            >
+              <Plus className="h-4 w-4" />
+              Novo Dossiê
+            </button>
+          ) : (
+            <Link
+              href="/documents/upload"
+              className="flex items-center gap-2 rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+            >
+              <Plus className="h-4 w-4" />
+              Protocolar
+            </Link>
+          )}
+        </div>
       </div>
 
       <DocumentsExplorer />

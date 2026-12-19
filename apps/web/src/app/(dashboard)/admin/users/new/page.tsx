@@ -15,7 +15,7 @@ export default function AdminUserNewPage() {
             href="/admin/users"
             className="text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            ← Gerenciar Usuários
+            ← Usuários
           </Link>
         </div>
         <h1 className="text-2xl font-bold text-foreground">Novo Usuário</h1>

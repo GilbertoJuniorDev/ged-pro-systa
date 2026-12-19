@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import { PerformanceMonitor } from './_components/performance-monitor';
 import { ServiceStatusCard } from './_components/service-status-card';
 import { ServiceVersionsCard } from './_components/service-versions-card';
 import { DependenciesCard } from './_components/dependencies-card';
 
 export const metadata: Metadata = {
-  title: 'Versão do Sistema (Admin)',
+  title: 'Versão do Sistema',
 };
 
 export default function AdminSobrePage() {
@@ -19,6 +20,7 @@ export default function AdminSobrePage() {
         <ServiceStatusCard />
         <ServiceVersionsCard />
         <DependenciesCard />
+        <PerformanceMonitor />
       </div>
     </main>
   );

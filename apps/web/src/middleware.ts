@@ -17,6 +17,15 @@ const SUPER_ADMIN_ROUTES_PREFIX = [
 ];
 
 /**
+ * Endereços que mudaram de lugar. O desvio vem depois das regras de acesso: quem não abria o
+ * endereço antigo continua sem abrir. Nenhum destino é, ele mesmo, um endereço antigo.
+ */
+const MOVED_ROUTES: Readonly<Record<string, string>> = {
+  '/admin/settings': '/configuracoes',
+  '/admin/plano-classificacao': '/documents/classificacao',
+};
+
+/**
  * Mapeamento de prefixo de rota → slug do módulo exigido.
  * Basta ter qualquer permissão vinculada ao módulo para o acesso ser liberado.
  * ADMIN sempre bypassa essa checagem.
@@ -95,6 +104,13 @@ export default auth((req) => {
     ) {
       return NextResponse.redirect(new URL('/', nextUrl));
     }
+  }
+
+  const movedTo = MOVED_ROUTES[nextUrl.pathname];
+  if (movedTo) {
+    const target = nextUrl.clone(); // mantém os parâmetros
+    target.pathname = movedTo;
+    return NextResponse.redirect(target);
   }
 
   return NextResponse.next();

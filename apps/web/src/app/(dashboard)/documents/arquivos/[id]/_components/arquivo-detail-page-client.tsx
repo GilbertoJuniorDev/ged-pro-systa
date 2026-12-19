@@ -204,7 +204,7 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
               Dossiês deste arquivo
             </h2>
             <p className="text-sm text-muted-foreground">
-              Clique num dossiê para abrir seus documentos no Explorador.
+              Clique num dossiê para abrir seus documentos no Acervo.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
