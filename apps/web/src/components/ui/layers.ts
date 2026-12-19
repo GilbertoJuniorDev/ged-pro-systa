@@ -15,7 +15,7 @@ interface Layer {
 const layers: Layer[] = [];
 let toasterHost: HTMLElement | null = null;
 
-// Captura: chega antes do `cancel` nativo do <dialog> e dos handlers de Esc das telas antigas.
+// Captura: chega antes do `cancel` nativo do <dialog>.
 function handleKeyDown(event: KeyboardEvent): void {
   const top = layers.at(-1);
   if (event.key !== 'Escape' || event.isComposing || !top) return;

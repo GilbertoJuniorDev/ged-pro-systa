@@ -281,7 +281,7 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
           description={`O arquivo "${arquivo.codigo} — ${arquivo.nome}" voltará a aceitar edições e novos dossiês.`}
           isPending={reabrirArquivo.isPending}
           onConfirm={(motivo) =>
-            reabrirArquivo.mutate({ id: arquivo.id, motivo }, { onSettled: () => setShowReabrir(false) })
+            reabrirArquivo.mutate({ id: arquivo.id, motivo }, { onSuccess: () => setShowReabrir(false) })
           }
           onCancel={() => setShowReabrir(false)}
         />

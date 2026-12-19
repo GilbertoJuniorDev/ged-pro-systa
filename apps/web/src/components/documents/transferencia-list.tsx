@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { isFullAccessRole } from '@/hooks/use-permissions';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 const PAGE_LIMIT = 20;
 const TABLE_COLUMN_COUNT = 7;
@@ -26,50 +27,37 @@ interface TransferConfirmProps {
 
 function TransferConfirm({ document, classeLabel, onConfirm, onCancel, isPending }: TransferConfirmProps) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="bg-surface-elevated border border-border rounded-2xl shadow-xl w-full max-w-sm mx-4 p-6">
-        <p className="text-foreground font-semibold mb-1">Transferir documento?</p>
-        <p className="text-muted-foreground text-sm mb-4">
-          O documento <span className="text-foreground font-medium">&quot;{document.nome}&quot;</span> será
-          movido da Fase Corrente para a Intermediária. Esta ação registra a data de transferência e
-          não pode ser desfeita por aqui.
-        </p>
-        <dl className="mb-6 space-y-1.5 text-sm rounded-lg bg-foreground/10 px-3 py-2.5">
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Classe</dt>
-            <dd className="text-foreground text-right">{classeLabel}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Vencimento</dt>
-            <dd className="text-foreground text-right">
-              {document.vencimentoCorrente
-                ? new Date(document.vencimentoCorrente).toLocaleDateString('pt-BR')
-                : '—'}
-            </dd>
-          </div>
-        </dl>
-        <div className="flex gap-3 justify-end">
-          <button
-            onClick={onCancel}
-            disabled={isPending}
-            className="px-4 py-2 text-sm text-foreground hover:text-foreground transition-colors disabled:opacity-50"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={onConfirm}
-            disabled={isPending}
-            className="px-4 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-pill transition-colors disabled:opacity-50"
-          >
-            {isPending ? 'Transferindo…' : 'Transferir'}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ConfirmDialog
+      title="Transferir documento?"
+      description={
+        <>
+          <p className="mb-4">
+            O documento <span className="font-medium text-foreground">&quot;{document.nome}&quot;</span>{' '}
+            será movido da Fase Corrente para a Intermediária. Esta ação registra a data de
+            transferência e não pode ser desfeita por aqui.
+          </p>
+          <dl className="space-y-1.5 rounded-control bg-foreground/10 px-3 py-2.5">
+            <div className="flex justify-between gap-4">
+              <dt>Classe</dt>
+              <dd className="min-w-0 break-words text-right text-foreground">{classeLabel}</dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt>Vencimento</dt>
+              <dd className="text-right text-foreground">
+                {document.vencimentoCorrente
+                  ? new Date(document.vencimentoCorrente).toLocaleDateString('pt-BR')
+                  : '—'}
+              </dd>
+            </div>
+          </dl>
+        </>
+      }
+      confirmLabel="Transferir"
+      pendingLabel="Transferindo…"
+      isPending={isPending}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }
 
@@ -317,7 +305,7 @@ export function TransferenciaList() {
           isPending={transferDocument.isPending}
           onConfirm={() => {
             transferDocument.mutate(transferTarget.id, {
-              onSettled: () => setTransferTarget(null),
+              onSuccess: () => setTransferTarget(null),
             });
           }}
           onCancel={() => setTransferTarget(null)}

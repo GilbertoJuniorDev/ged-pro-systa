@@ -117,7 +117,7 @@ export function ExclusoesPendentesPageClient() {
           onConfirm={(motivo) =>
             recusar.mutate(
               { id: recusarAlvo.id, motivo },
-              { onSettled: () => setRecusarAlvo(null) },
+              { onSuccess: () => setRecusarAlvo(null) },
             )
           }
           onClose={() => setRecusarAlvo(null)}

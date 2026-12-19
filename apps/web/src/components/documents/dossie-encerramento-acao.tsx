@@ -49,7 +49,7 @@ export function DossieEncerramentoAcao({ dossie, className }: Props) {
           description={`O dossiê "${dossie.nome}" volta a ficar aberto. ${efeitoReabrir}`}
           isPending={reabrir.isPending}
           onConfirm={(motivo) =>
-            reabrir.mutate({ id: dossie.id, motivo }, { onSettled: () => setAberto(false) })
+            reabrir.mutate({ id: dossie.id, motivo }, { onSuccess: () => setAberto(false) })
           }
           onCancel={() => setAberto(false)}
         />

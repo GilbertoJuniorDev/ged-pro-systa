@@ -119,3 +119,12 @@ export function hojeLocal(): string {
 export function vazioParaNull(value: string): string | null {
   return value === '' ? null : value;
 }
+
+export function guardaMudou(atual: GuardaDoArquivo, inicial: GuardaDoArquivo): boolean {
+  return (
+    atual.enderecamentoId !== inicial.enderecamentoId ||
+    atual.suporte !== inicial.suporte ||
+    atual.responsavelId !== inicial.responsavelId ||
+    atual.dataAbertura !== inicial.dataAbertura
+  );
+}

@@ -131,7 +131,7 @@ export function ArquivosPanel() {
           description={`O arquivo "${reabrirTarget.codigo} — ${reabrirTarget.nome}" voltará a aceitar edições e novos dossiês.`}
           isPending={reabrirArquivo.isPending}
           onConfirm={(motivo) =>
-            reabrirArquivo.mutate({ id: reabrirTarget.id, motivo }, { onSettled: () => setReabrirTarget(null) })
+            reabrirArquivo.mutate({ id: reabrirTarget.id, motivo }, { onSuccess: () => setReabrirTarget(null) })
           }
           onCancel={() => setReabrirTarget(null)}
         />
