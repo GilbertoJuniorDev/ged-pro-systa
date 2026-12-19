@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
@@ -36,36 +36,48 @@ export function useDepartmentSwitch(): DepartmentSwitch & {
   const [awaitingDiscard, setAwaitingDiscard] = useState<SessionDepartment | null>(null);
   const [isResetting, startReset] = useTransition();
   const activeId = department?.id ?? '';
+  const [shownId, setShownId] = useState(activeId);
+  const [confirmedId, setConfirmedId] = useState<string | null>(null);
   const [contentVersion, setContentVersion] = useState(0);
-  const shownId = useRef(activeId);
-  const canDiscard = useRef(false);
+  const [isUrlStale, setIsUrlStale] = useState(false);
+  const [keptUnder, setKeptUnder] = useState<string | null>(null);
 
-  useLayoutEffect(() => {
-    if (shownId.current === activeId) return;
-    const isFirstChoice = shownId.current === '';
-    shownId.current = activeId;
-    const discard = canDiscard.current;
-    canDiscard.current = false;
-    if (activeId === '' || isFirstChoice || isSettingsPath(pathname)) return;
-
-    // Trocado em outra aba: o que foi digitado aqui não se perde sem aviso.
-    if (!discard && hasUnsavedChanges()) {
-      toast.info(`O Departamento ativo agora é ${department?.nome}, trocado em outra aba.`);
-      return;
+  // Decidido na renderização, não em efeito: a tela antiga nunca chega a consultar o novo
+  // departamento com a página e os filtros do anterior.
+  if (shownId !== activeId) {
+    setShownId(activeId);
+    setConfirmedId(null);
+    setKeptUnder(null);
+    if (activeId !== '' && shownId !== '' && !isSettingsPath(pathname)) {
+      // Trocado em outra aba: o que foi digitado aqui não se perde sem aviso.
+      if (confirmedId !== activeId && hasUnsavedChanges()) {
+        setKeptUnder(department?.nome ?? null);
+      } else {
+        setContentVersion((version) => version + 1);
+        setIsUrlStale(true);
+      }
     }
-    setContentVersion((version) => version + 1);
-    const search = new URLSearchParams(window.location.search);
-    const target = pathAfterDepartmentSwitch(pathname, search);
-    if (target !== pathname + window.location.search) startReset(() => router.replace(target));
-  }, [activeId, department?.nome, pathname, router]);
+  }
+
+  useEffect(() => {
+    if (keptUnder) toast.info(`O Departamento ativo agora é ${keptUnder}, trocado em outra aba.`);
+  }, [keptUnder]);
+
+  useEffect(() => {
+    if (!isUrlStale) return;
+    const { search } = window.location;
+    const target = pathAfterDepartmentSwitch(pathname, new URLSearchParams(search));
+    setIsUrlStale(false);
+    if (target !== pathname + search) startReset(() => router.replace(target));
+  }, [isUrlStale, pathname, router]);
 
   async function apply({ id }: SessionDepartment): Promise<void> {
     setAwaitingDiscard(null);
     setPendingId(id);
-    canDiscard.current = true;
+    setConfirmedId(id);
     const session = await update({ selectedDepartmentId: id }).catch(() => null);
     if (session?.user?.selectedDepartmentId !== id) {
-      canDiscard.current = false;
+      setConfirmedId(null);
       toast.error('Não foi possível trocar de departamento. Tente novamente.');
     }
     setPendingId(null);
@@ -73,7 +85,7 @@ export function useDepartmentSwitch(): DepartmentSwitch & {
 
   return {
     contentVersion,
-    isResetting,
+    isResetting: isUrlStale || isResetting,
     pendingId,
     awaitingDiscard,
     request: (target) => {
