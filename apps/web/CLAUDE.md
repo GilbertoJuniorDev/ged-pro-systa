@@ -151,7 +151,10 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 ## Convenções
 
 - Tipos/DTOs sempre de `@ged/types` — nunca redefinir no front.
-- Navegação: adicionar item em `components/layout/sidebar-nav-items.ts` (`NAV_ITEMS`/`ADMIN_NAV_ITEMS`) com `moduloSlug` para gating por módulo — não hardcodar no sidebar.
+- **Navegação**: `components/layout/sidebar-nav-items.ts` é a definição única do menu completo, da barra de ícones, da gaveta e da página de entrada `/configuracoes` (todos leem `useNavSections()`). Nome, ordem, descrição do cartão e regra de quem vê mudam só lá; não escreva item na tela.
+  - Um item só aparece para quem abre o endereço: `requiredRole`, `moduloSlug`, `requiredPermission` e `requiredModo` repetem o que o `middleware.ts` e a página já aplicam. `src/acesso-rotas.spec.tsx` prova que todo item visível abre; rota nova entra na tabela dele.
+  - Tela que sai do lugar: ponha o endereço antigo em `MOVED_ROUTES` (`middleware.ts`), que desvia **depois** das regras de acesso, e apague a página antiga. Telas de Configurações que não administradores abrem ficam fora de `/admin`.
+  - `alsoActiveAt` marca o item também em telas que pertencem a ele; `opensNewTab` abre em nova aba com o ícone de link externo.
 - Barra lateral (`components/layout/sidebar.tsx`), escura nos dois Temas: gaveta abaixo de 1024 px (`SidebarDrawer`), só ícones até 1279 px (`SidebarRail`) e completa a partir de 1280 px (`SidebarPanel`, também dentro da gaveta). As duas fixas vão sempre no HTML e o CSS mostra uma: não escolha a forma em JavaScript, senão a página salta ao abrir. Em teste de componente as duas existem, então procure dentro de uma delas. Clique real: `test/e2e/barra-lateral.e2e.spec.ts`.
 - Vocabulário PT/EN: combinar com o módulo vizinho (existe `use-permissoes` e `use-permissions`; `empresa` e `company`).
 
