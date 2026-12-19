@@ -83,7 +83,7 @@
       "**/eslint-rules/**/*.spec.ts"
     ],
     "setupFilesAfterEnv": [
-      "@testing-library/jest-dom"
+      "<rootDir>/jest.setup.ts"
     ]
   }
 }

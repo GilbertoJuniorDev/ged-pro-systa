@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePopover } from './use-popover';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -47,7 +48,7 @@ export function MultiCombobox({
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  const { containerRef, popoverRef } = usePopover(open, () => setOpen(false));
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -68,18 +69,6 @@ export function MultiCombobox({
       setActiveIndex(0);
       requestAnimationFrame(() => searchRef.current?.focus());
     }
-  }, [open]);
-
-  // Close on click outside
-  useEffect(() => {
-    if (!open) return;
-    function handle(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handle);
-    return () => document.removeEventListener('mousedown', handle);
   }, [open]);
 
   // Scroll active item into view
@@ -119,9 +108,6 @@ export function MultiCombobox({
       case 'Enter':
         e.preventDefault();
         if (filtered[activeIndex]) toggle(filtered[activeIndex]);
-        break;
-      case 'Escape':
-        setOpen(false);
         break;
     }
   }
@@ -182,6 +168,8 @@ export function MultiCombobox({
       {/* Popover */}
       {open && (
         <div
+          ref={popoverRef}
+          popover="manual"
           className={cn(
             'absolute z-50 mt-2 w-max min-w-full overflow-hidden rounded-xl border border-border',
             'animate-dropdown-in bg-surface-elevated shadow-lg',
