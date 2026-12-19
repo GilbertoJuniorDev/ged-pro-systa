@@ -166,6 +166,22 @@ test('cabe de 375 a 1440 px com o nome mais comprido, e os alvos têm 44 px', as
     await expect(tarja().getByText(maior, { exact: true })).toBeInViewport({ ratio: 1 });
     await expect(tarja().getByText(/^Modo (RED|GED)$/)).toBeInViewport({ ratio: 1 });
     await dentroDaTela(botao(), width);
+    // Da esquerda para a direita: ícone, rótulo em cima do nome, modo e botão.
+    const [icone, rotulo, nome, modo, troca] = await Promise.all(
+      [
+        tarja().locator('svg').first(),
+        tarja().getByText('Departamento', { exact: true }),
+        tarja().getByText(maior, { exact: true }),
+        tarja().getByText(/^Modo (RED|GED)$/),
+        botao(),
+      ].map((alvo) => alvo.boundingBox()),
+    );
+    if (!icone || !rotulo || !nome || !modo || !troca) throw new Error('Falta uma parte da Tarja.');
+    expect(icone.x + icone.width).toBeLessThanOrEqual(nome.x);
+    expect(rotulo.x).toBe(nome.x);
+    expect(rotulo.y + rotulo.height).toBeLessThanOrEqual(nome.y + 1);
+    expect(nome.x).toBeLessThan(modo.x);
+    expect(modo.x + modo.width).toBeLessThanOrEqual(troca.x);
     const alvo = await botao().boundingBox();
     expect(Math.min(alvo?.width ?? 0, alvo?.height ?? 0)).toBeGreaterThanOrEqual(44);
 

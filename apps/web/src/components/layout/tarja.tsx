@@ -28,17 +28,17 @@ export function Tarja({ departmentSwitch }: TarjaProps) {
       aria-label="Departamento ativo"
       className="glass grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 border-b border-border px-4 py-2 sm:px-6 lg:px-8"
     >
-      <div className="row-span-2">
+      <div className="col-start-1 row-start-1 row-end-3">
         <DepartmentIcon />
       </div>
-      <p className="text-xs text-muted-foreground">Departamento</p>
+      <p className="col-start-2 row-start-1 text-xs text-muted-foreground">Departamento</p>
       {/* No celular o modo sobe para a linha do rótulo e deixa a de baixo para o nome. */}
-      <span className="col-start-3 row-start-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold text-primary ring-1 ring-inset ring-primary/40 sm:row-span-2 sm:px-3 sm:py-1">
+      <span className="col-start-3 row-start-1 row-end-2 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold text-primary ring-1 ring-inset ring-primary/40 sm:row-end-3 sm:px-3 sm:py-1">
         Modo {modoUso}
       </span>
       <p
         title={department?.nome}
-        className="col-span-2 col-start-2 row-start-2 line-clamp-2 break-words text-sm font-semibold leading-5 text-foreground sm:col-span-1 sm:text-base"
+        className="col-start-2 col-end-4 row-start-2 line-clamp-2 break-words text-sm font-semibold leading-5 text-foreground sm:col-end-3 sm:text-base"
       >
         {department?.nome ?? 'Nenhum departamento disponível'}
       </p>
@@ -70,7 +70,7 @@ function DepartmentPicker({ pendingId, request }: DepartmentSwitch) {
   return (
     <div
       ref={containerRef}
-      className="relative col-start-4 row-span-2 row-start-1"
+      className="relative col-start-4 row-start-1 row-end-3"
       onBlur={(event) => {
         const next = event.relatedTarget;
         if (next instanceof Node && !event.currentTarget.contains(next)) setIsOpen(false);
