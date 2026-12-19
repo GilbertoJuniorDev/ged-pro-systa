@@ -8,6 +8,8 @@ interface Props {
   readonly description: ReactNode;
   readonly confirmLabel: string;
   readonly pendingLabel: string;
+  /** Troque quando "Cancelar" se confundir com a própria ação. */
+  readonly cancelLabel?: string;
   readonly tone?: 'danger' | 'default';
   readonly isPending: boolean;
   readonly onConfirm: () => void;

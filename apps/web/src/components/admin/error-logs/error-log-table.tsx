@@ -10,6 +10,7 @@ import {
 } from '@/hooks/use-error-logs';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
+import { ErrorLogDetail, SOURCE_LABELS } from './error-log-detail';
 
 interface Props {
   initialFilters?: ErrorLogFilters;
@@ -19,12 +20,6 @@ const LEVEL_COLORS: Record<ErrorLogLevel, string> = {
   warn: 'bg-surface text-warning border-warning/30',
   error: 'bg-danger/10 text-danger border-danger/30',
   fatal: 'bg-primary-soft text-primary border-primary/40',
-};
-
-const SOURCE_LABELS: Record<ErrorLogSource, string> = {
-  api: 'API',
-  'web-client': 'Web (browser)',
-  'web-server': 'Web (SSR)',
 };
 
 const SOURCE_OPTIONS: readonly ComboboxOption[] = [
@@ -266,90 +261,6 @@ export function ErrorLogTable({ initialFilters }: Props) {
       {selected && (
         <ErrorLogDetail log={selected} onClose={() => setSelected(null)} />
       )}
-    </div>
-  );
-}
-
-interface DetailProps {
-  readonly log: ErrorLogDto;
-  readonly onClose: () => void;
-}
-
-function ErrorLogDetail({ log, onClose }: DetailProps): React.JSX.Element {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-stretch justify-end bg-background/80"
-      onClick={onClose}
-    >
-      <div
-        className="flex h-full w-full max-w-2xl flex-col overflow-y-auto bg-surface-elevated p-6 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h3 className="text-lg font-semibold text-foreground">
-              {SOURCE_LABELS[log.source]} · {log.level.toUpperCase()}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {new Date(log.createdAt).toLocaleString('pt-BR')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground"
-            aria-label="Fechar"
-          >
-            ✕
-          </button>
-        </div>
-
-        <Field label="Mensagem">{log.message}</Field>
-        {log.code && <Field label="Código">{log.code}</Field>}
-        {log.statusCode !== null && (
-          <Field label="Status HTTP">{log.statusCode}</Field>
-        )}
-        {log.method && log.url && (
-          <Field label="Requisição">{`${log.method} ${log.url}`}</Field>
-        )}
-        {log.userEmail && <Field label="Usuário">{log.userEmail}</Field>}
-        {log.userId && <Field label="User ID">{log.userId}</Field>}
-        {log.requestId && <Field label="Request ID">{log.requestId}</Field>}
-        {log.ip && <Field label="IP">{log.ip}</Field>}
-        {log.userAgent && <Field label="User Agent">{log.userAgent}</Field>}
-        {log.stack && (
-          <Field label="Stack trace">
-            <pre className="max-h-96 overflow-auto rounded bg-foreground/5 p-3 text-xs text-foreground">
-              {log.stack}
-            </pre>
-          </Field>
-        )}
-        {log.context && Object.keys(log.context).length > 0 && (
-          <Field label="Contexto">
-            <pre className="max-h-64 overflow-auto rounded bg-foreground/5 p-3 text-xs text-foreground">
-              {JSON.stringify(log.context, null, 2)}
-            </pre>
-          </Field>
-        )}
-      </div>
-    </div>
-  );
-}
-
-interface FieldProps {
-  readonly label: string;
-  readonly children: React.ReactNode;
-}
-
-function Field({ label, children }: FieldProps): React.JSX.Element {
-  return (
-    <div className="mb-3">
-      <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-        {label}
-      </div>
-      <div className="mt-1 break-words text-sm text-foreground">
-        {children}
-      </div>
     </div>
   );
 }

@@ -179,7 +179,7 @@ export function AuditLogTable({ initialFilters }: Props) {
         </div>
       )}
 
-      <AuditLogDetailSheet log={selectedLog} onClose={() => setSelectedLog(null)} />
+      {selectedLog && <AuditLogDetailSheet log={selectedLog} onClose={() => setSelectedLog(null)} />}
     </div>
   );
 }

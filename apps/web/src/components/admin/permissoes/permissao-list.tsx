@@ -4,48 +4,8 @@ import { useState } from 'react';
 import type { PermissionDto } from '@/types';
 import { usePermissionsManagement, useDeletePermission } from '@/hooks/use-permission-management';
 import { permissionLabel } from '@/lib/permission-labels';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EditPermissaoDialog } from './edit-permissao-dialog';
-
-interface DeleteConfirmProps {
-  permissao: PermissionDto;
-  onConfirm: () => void;
-  onCancel: () => void;
-  isPending: boolean;
-}
-
-function DeleteConfirm({ permissao, onConfirm, onCancel, isPending }: DeleteConfirmProps) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="bg-surface-elevated border border-border rounded-2xl shadow-xl w-full max-w-sm mx-4 p-6">
-        <p className="text-foreground font-semibold mb-1">Remover permissão?</p>
-        <p className="text-muted-foreground text-sm mb-6">
-          A permissão <span className="text-foreground font-medium">&quot;{permissao.nome}&quot;</span> será removida
-          e todos os usuários perderão este acesso.
-        </p>
-        <div className="flex gap-3 justify-end">
-          <button
-            onClick={onCancel}
-            disabled={isPending}
-            className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={onConfirm}
-            disabled={isPending}
-            className="px-4 py-2 text-sm bg-danger hover:bg-danger/90 text-background rounded-pill transition-colors disabled:opacity-50"
-          >
-            {isPending ? 'Removendo…' : 'Remover'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function SkeletonRow() {
   return (
@@ -144,15 +104,20 @@ export function PermissaoList() {
       )}
 
       {deleteTarget && (
-        <DeleteConfirm
-          permissao={deleteTarget}
+        <ConfirmDialog
+          title="Remover permissão?"
+          description={
+            <>
+              A permissão <span className="font-medium text-foreground">&quot;{deleteTarget.nome}&quot;</span> será removida e todos
+              os usuários perderão este acesso.
+            </>
+          }
+          confirmLabel="Remover"
+          pendingLabel="Removendo…"
+          tone="danger"
           isPending={deletePermissao.isPending}
+          onConfirm={() => deletePermissao.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(null) })}
           onCancel={() => setDeleteTarget(null)}
-          onConfirm={() => {
-            deletePermissao.mutate(deleteTarget.id, {
-              onSuccess: () => setDeleteTarget(null),
-            });
-          }}
         />
       )}
     </>

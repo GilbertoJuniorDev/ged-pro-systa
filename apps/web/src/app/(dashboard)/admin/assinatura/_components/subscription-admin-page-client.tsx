@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { Spinner } from '@/components/ui/spinner';
 import { SUBSCRIPTION_STATUS } from '@/types';
 import type { SubscriptionStatus } from '@/types';
@@ -16,6 +17,7 @@ import { RecordPaymentDialog } from './record-payment-dialog';
 import { PaymentHistory } from './payment-history';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Combobox } from '@/components/ui/combobox';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface FormState {
   status: SubscriptionStatus;
@@ -29,18 +31,16 @@ interface FormState {
   armazenamentoContratado: string;
 }
 
-const TODAY = () => new Date().toISOString().slice(0, 10);
-
-const EMPTY: FormState = {
+const formVazio = (): FormState => ({
   status: SUBSCRIPTION_STATUS.ACTIVE,
   planName: '',
   valor: '0.00',
-  startDate: TODAY(),
+  startDate: hojeNoFusoDaInstancia(),
   endDate: '',
   nextBillingDate: '',
   notes: '',
   armazenamentoContratado: '',
-};
+});
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: SubscriptionStatus; label: string }> = [
   { value: SUBSCRIPTION_STATUS.ACTIVE, label: 'Ativa' },
@@ -57,8 +57,9 @@ export function SubscriptionAdminPageClient() {
   const reactivate = useReactivateSubscription();
   const cancel = useCancelSubscription();
 
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const [form, setForm] = useState<FormState>(formVazio);
   const [showPayment, setShowPayment] = useState(false);
+  const [showCancel, setShowCancel] = useState(false);
 
   useEffect(() => {
     if (data) {
@@ -229,9 +230,7 @@ export function SubscriptionAdminPageClient() {
                 <button
                   type="button"
                   disabled={cancel.isPending}
-                  onClick={() => {
-                    if (confirm('Confirma o cancelamento da assinatura?')) cancel.mutate();
-                  }}
+                  onClick={() => setShowCancel(true)}
                   className="rounded-pill border border-danger/30 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 disabled:opacity-60"
                 >
                   Cancelar
@@ -253,6 +252,20 @@ export function SubscriptionAdminPageClient() {
 
       {data && showPayment && (
         <RecordPaymentDialog subscription={data} onClose={() => setShowPayment(false)} />
+      )}
+
+      {showCancel && (
+        <ConfirmDialog
+          title="Cancelar assinatura?"
+          description="Confirma o cancelamento da assinatura?"
+          confirmLabel="Cancelar assinatura"
+          pendingLabel="Cancelando…"
+          cancelLabel="Voltar"
+          tone="danger"
+          isPending={cancel.isPending}
+          onConfirm={() => cancel.mutate(undefined, { onSuccess: () => setShowCancel(false) })}
+          onCancel={() => setShowCancel(false)}
+        />
       )}
 
       {data && (
