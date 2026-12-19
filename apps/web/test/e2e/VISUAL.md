@@ -29,6 +29,7 @@ VISUAL_STRICT=1 VISUAL_ROUTES='/documents*' pnpm test:visual   # só o que mudou
 | `VISUAL_THEMES` | `light`, `dark` | os dois |
 | `VISUAL_STRICT` | `1` falha com contraste insuficiente, rolagem lateral ou tela sem item | só relata |
 | `VISUAL_OUT_DIR` | Pasta de saída, **apagada** no início de cada execução | `apps/web/visual-results/` |
+| `E2E_DEPARTMENT` | Nome do departamento em que a sessão entra | o primeiro da seleção |
 | `BASE_URL` | Endereço da web | `http://localhost:3000` |
 | `NEXT_PUBLIC_API_URL` ou `API_INTERNAL_URL` | Endereço da API | `http://localhost:3333` |
 
@@ -53,7 +54,10 @@ testes falhando. Se a execução for morta no meio, a próxima restaura o modo a
 O catálogo está em `support/visual-screens.ts`. Página nova no app sem entrada nele quebra o
 teste `visual-screens.spec.ts`.
 
-Rotas de detalhe usam itens que já existem, achados pela API: `[documentoId]`, `[arquivoId]`,
+A sessão entra num departamento de verdade, que vira o Departamento ativo de todas as telas. Se ela
+não sair da seleção, a execução para no login, com o motivo.
+
+Rotas de detalhe usam itens desse departamento que já existem, achados pela API: `[documentoId]`, `[arquivoId]`,
 `[dossieId]` e `[usuarioId]`. O harness não cria nada. Se faltar item, a tela aparece em
 "Telas não verificadas" no relatório e, no modo estrito, falha. Para uma tela num estado
 específico, passe a rota pronta: `VISUAL_ROUTES='/documents?view=avulsos&page=2'`.
@@ -76,7 +80,7 @@ Em `apps/web/visual-results/` (ignorada no git):
 - texto coberto por outro elemento ou cortado por `overflow: hidden`;
 - janelas (veja `janelas.e2e.spec.ts` e `janelas-admin.e2e.spec.ts`), gaveta, dicas e menus da
   barra lateral (veja `barra-lateral.e2e.spec.ts`), outros menus abertos, foco e hover;
-- o menu de quem escolheu um departamento: a sessão entra como "Visualização Admin".
+- a troca de departamento pela Tarja (veja `tarja.e2e.spec.ts`).
 
 As animações são congeladas no estado final, e o Tema e a largura mudam sem recarregar a página.
 

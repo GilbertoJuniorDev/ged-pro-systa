@@ -237,7 +237,8 @@ test('a confirmação começa no Cancelar, fecha de todas as formas e fica compa
   expect(caixa?.height).toBeLessThan(500);
 });
 
-for (const viewport of [{ width: 375, height: 667 }, { width: 1440, height: 900 }]) {
+// Altura baixa no desktop: a página precisa rolar mesmo num departamento com poucos itens.
+for (const viewport of [{ width: 375, height: 667 }, { width: 1440, height: 600 }]) {
   test(`fora de janela, o suspenso segue o campo e escolher não rola a página (${viewport.width} px)`, async () => {
     await page.setViewportSize(viewport);
     const suspenso = page.locator('[popover]');

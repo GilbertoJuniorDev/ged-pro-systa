@@ -110,6 +110,8 @@ Toda janela usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa `Confi
 
 - Tipos/DTOs sempre de `@ged/types` — nunca redefinir no front.
 - Navegação: adicionar item em `components/layout/sidebar-nav-items.ts` (`NAV_ITEMS`/`ADMIN_NAV_ITEMS`) com `moduloSlug` para gating por módulo — não hardcodar no sidebar.
+- **Departamento ativo**: `useActiveDepartment()` (`hooks/use-active-department.ts`) é a única fonte do departamento nas telas de trabalho. Toda lista passa `departmentId` como filtro (assim ele entra na `queryKey`) e todo cadastro o usa, com `DepartamentoField` só para mostrar. Não crie seletor de departamento nem "Todos os departamentos" fora de Configurações. Nome de um departamento: `useDepartmentName()`.
+- **Tarja** (`components/layout/tarja.tsx`): a troca remonta a tela de trabalho e limpa filtros, página e item aberto; Configurações não mudam. Formulário fora de `Dialog` avisa que tem dados digitados com `useUnsavedChanges(isDirty)`, e a Tarja pergunta antes de descartar (`Dialog` já faz isso). Clique real: `test/e2e/tarja.e2e.spec.ts`.
 - Barra lateral (`components/layout/sidebar.tsx`), escura nos dois Temas: gaveta abaixo de 1024 px (`SidebarDrawer`), só ícones até 1279 px (`SidebarRail`) e completa a partir de 1280 px (`SidebarPanel`, também dentro da gaveta). As duas fixas vão sempre no HTML e o CSS mostra uma: não escolha a forma em JavaScript, senão a página salta ao abrir. Em teste de componente as duas existem, então procure dentro de uma delas. Clique real: `test/e2e/barra-lateral.e2e.spec.ts`.
 - Vocabulário PT/EN: combinar com o módulo vizinho (existe `use-permissoes` e `use-permissions`; `empresa` e `company`).
 

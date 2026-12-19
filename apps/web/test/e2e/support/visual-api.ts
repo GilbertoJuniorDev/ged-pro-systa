@@ -65,6 +65,8 @@ interface Credentials {
   readonly token: string;
   readonly userId: string;
   readonly role: string;
+  /** Departamento ativo da sessão; a reserva por login não tem um. */
+  readonly departmentId?: string;
 }
 
 /**
@@ -74,11 +76,16 @@ interface Credentials {
 async function fromSession(web: APIRequestContext): Promise<Credentials> {
   const session = (await (await web.get('/api/auth/session')).json()) as {
     error?: string;
-    user?: { sub?: string; role?: string; accessToken?: string };
+    user?: {
+      sub?: string;
+      role?: string;
+      accessToken?: string;
+      selectedDepartmentId?: string | null;
+    };
   } | null;
-  const { sub, role, accessToken } = session?.user ?? {};
+  const { sub, role, accessToken, selectedDepartmentId } = session?.user ?? {};
   if (session?.error || !sub || !role || !accessToken) throw new Error('A sessão web não vale mais.');
-  return { token: accessToken, userId: sub, role };
+  return { token: accessToken, userId: sub, role, departmentId: selectedDepartmentId ?? undefined };
 }
 
 /** Reserva para quando a sessão se perdeu (ex.: worker morto antes de gravar o cookie novo). */
@@ -90,7 +97,7 @@ async function fromLogin(): Promise<Credentials> {
 }
 
 export async function connectApi(web: APIRequestContext): Promise<VisualApi> {
-  const { token, userId, role } = await fromSession(web).catch(fromLogin);
+  const { token, userId, role, departmentId } = await fromSession(web).catch(fromLogin);
 
   return {
     url: API_URL,
@@ -100,10 +107,12 @@ export async function connectApi(web: APIRequestContext): Promise<VisualApi> {
       await request<ModoUsoDto>('PATCH', '/modo-uso', { token, body: { modoUso } });
     },
     findItems: async () => {
+      // Só itens do Departamento ativo: os de outro abririam um aviso no lugar da lista.
+      const lista = `limit=100${departmentId ? `&departamentoId=${departmentId}` : ''}`;
       const [documentos, arquivos, dossies, usuarios] = await Promise.all([
-        request<Page<Item & { dossieId?: string | null }>>('GET', '/documents?limit=100', { token }),
-        request<Page<Item & { dossiesCount?: number }>>('GET', '/arquivos?limit=100', { token }),
-        request<Page<Item>>('GET', '/dossies?limit=100', { token }),
+        request<Page<Item & { dossieId?: string | null }>>('GET', `/documents?${lista}`, { token }),
+        request<Page<Item & { dossiesCount?: number }>>('GET', `/arquivos?${lista}`, { token }),
+        request<Page<Item>>('GET', `/dossies?${lista}`, { token }),
         request<readonly Item[]>('GET', '/users', { token }),
       ]);
       const documento = documentos.data.find((d) => d.dossieId) ?? documentos.data[0];
