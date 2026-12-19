@@ -247,6 +247,7 @@ for (const viewport of [{ width: 375, height: 667 }, { width: 1440, height: 900 
     ] as const;
     for (const [rota, icone, opcao] of casos) {
       await page.goto(rota);
+      await page.waitForLoadState('networkidle'); // opções carregadas: a mais longa define a largura
       const campo = page.locator(`main button:has(${icone})`).first();
       await campo.click();
       await expect(suspenso).toBeInViewport({ ratio: 1 });
@@ -255,13 +256,16 @@ for (const viewport of [{ width: 375, height: 667 }, { width: 1440, height: 900 
         expect(await suspenso.evaluate((el: HTMLElement) => el.offsetWidth)).toBe(288);
       }
 
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      const rolagem = await page.evaluate(() => window.scrollY);
+      const pagina = page.locator('div.overflow-y-auto:has(main)'); // quem rola é a área do shell
+      const rolagem = await pagina.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+      });
       expect(rolagem).toBeGreaterThan(0);
       await suspenso.locator(opcao).first().click();
       await expect(suspenso).toHaveCount(0);
       await expect(campo).toBeFocused();
-      expect(await page.evaluate(() => window.scrollY)).toBe(rolagem);
+      expect(await pagina.evaluate((el) => el.scrollTop)).toBe(rolagem);
     }
   });
 }

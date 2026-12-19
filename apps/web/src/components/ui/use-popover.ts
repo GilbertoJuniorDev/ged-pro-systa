@@ -14,6 +14,7 @@ function place(anchor: HTMLElement, popover: HTMLElement): void {
   const { top, bottom, left, width } = anchor.getBoundingClientRect();
 
   popover.style.setProperty('--anchor-width', `${width}px`);
+  popover.style.maxWidth = `${viewRight - 2 * GAP}px`; // opção longa não sai da tela
   popover.style.maxHeight = `${viewBottom - viewTop}px`;
   const { offsetWidth, offsetHeight } = popover;
   const below = bottom + GAP;
