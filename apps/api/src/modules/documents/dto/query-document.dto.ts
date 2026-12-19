@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
+import { ArrayNotEmpty, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import {
   NIVEL_ACESSO,
@@ -6,7 +6,10 @@ import {
   DOCUMENT_FASE,
   type DocumentFase,
 } from '@ged/database';
+import { FILTRO_VALIDADE, type FiltroValidade } from '@ged/types';
+import { OmitType } from '@nestjs/swagger';
 import { toBoolean } from '../../../common/transforms/to-boolean';
+import { toList } from '../../../common/transforms/to-list';
 
 export class QueryDocumentDto {
   @IsOptional()
@@ -36,9 +39,16 @@ export class QueryDocumentDto {
   @IsIn(Object.values(DOCUMENT_FASE))
   readonly fase?: DocumentFase;
 
+  // Um nível, ou vários separados por vírgula (RESTRITO,SIGILOSO).
   @IsOptional()
-  @IsIn(Object.values(NIVEL_ACESSO))
-  readonly nivelAcesso?: NivelAcesso;
+  @Transform(toList)
+  @ArrayNotEmpty()
+  @IsIn(Object.values(NIVEL_ACESSO), { each: true })
+  readonly nivelAcesso?: readonly NivelAcesso[];
+
+  @IsOptional()
+  @IsIn(Object.values(FILTRO_VALIDADE))
+  readonly validade?: FiltroValidade;
 
   @IsOptional()
   @IsString()
@@ -57,3 +67,6 @@ export class QueryDocumentDto {
   @Min(1)
   readonly limit?: number;
 }
+
+// Os mesmos filtros da lista, sem página: os totais são de todas.
+export class QueryIndicadoresDto extends OmitType(QueryDocumentDto, ['page', 'limit'] as const) {}

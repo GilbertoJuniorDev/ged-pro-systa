@@ -104,6 +104,17 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Seleção em lote**: `selection={{ selected, onChange, allLabel }}`, com ids de `rowKey`; os de outras páginas são preservados.
 - **Destaque**: `isHighlighted` põe uma faixa de atenção, só visual. Diga o motivo em texto numa coluna.
 - Ordenação não existe: nenhuma tabela ordena hoje. Filtros e `Pagination` ficam na tela, fora da tabela.
+- **Foco quando a linha some** (excluída, restaurada, classificada): a base o leva à linha que ocupou o lugar ou, sem linhas, à tabela. Não trate isso na tela.
+- `Pagination` pede a última página quando a atual não existe mais.
+
+**Listas do Acervo** (Documentos e Avulsos são o modelo, em `components/documents/explorer/`):
+
+- **Indicadores**: `StatFilters`. Cada um é um link, e o número é o total da lista que ele abre, com a busca e os demais filtros mantidos. Os totais vêm da API, com os filtros da lista e sem a página: nunca os conte em `data`. Com filtro ligado, passe `note` dizendo o que contam.
+- **Filtros**: `FilterBar` com `FilterSelect` (`onSearch` quando as opções passam de uma página). O estado é o endereço, por `useExplorerParams`: `setParams` para mudar, `hrefFor` para links. Valor inválido no endereço vale como nenhum. Filtro novo entra em `ExplorerParams`, em `FILTROS` e em `setTab`.
+- **Menu da linha**: `rowActions` (`components/documents/row-actions.ts`) fixa ordem, nomes e ícones. Documento só oferece escrita com a permissão **e** `podeAlterar`, que a API informa por item.
+- **Trilha**: `ExplorerBreadcrumb`, no topo da página.
+- **Validade**: mostre com `ValidadeDoDocumento`. Quem decide se venceu é a API (`vencido`); não compare datas na web. Data sem hora se formata com `formatarDataCivil`.
+- **Classe no RED** chama-se "Categoria" e só aparece se algum item da lista inteira a usa (`usaClasse` nos totais), nunca olhando só a página.
 
 **Migrar uma tabela antiga:**
 

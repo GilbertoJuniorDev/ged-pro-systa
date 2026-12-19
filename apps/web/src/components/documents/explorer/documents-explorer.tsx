@@ -10,12 +10,11 @@ import { arquivoEhDoDepartamento } from '@/lib/arquivos';
 import { SearchInput } from '@/components/ui/search-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ExplorerTabs } from './explorer-tabs';
-import { ExplorerBreadcrumb } from './explorer-breadcrumb';
 import { ArquivosPanel } from './arquivos-panel';
 import { ArquivoDossiesPanel } from './arquivo-dossies-panel';
 import { DossiesPanel } from './dossies-panel';
 import { DossieDocumentsPanel } from './dossie-documents-panel';
-import { DocumentsPanel } from './documents-panel';
+import { DocumentsList } from './documents-list';
 import { AvulsosPanel } from './avulsos-panel';
 import { OutroDepartamentoNotice } from './outro-departamento-notice';
 
@@ -24,10 +23,11 @@ export function DocumentsExplorer() {
   const [searchInput, setSearchInput] = useState(params.q);
   const debouncedSearch = useDebouncedValue(searchInput, 300);
 
-  // URL search term changed elsewhere (tab switch, browser back) — resync the input.
+  // URL search term changed elsewhere (tab switch, browser back), or an item was opened before
+  // the typed text reached the URL — resync the input.
   useEffect(() => {
     setSearchInput(params.q);
-  }, [params.q]);
+  }, [params.q, params.arquivo, params.dossie]);
 
   useEffect(() => {
     if (debouncedSearch !== params.q) {
@@ -52,8 +52,6 @@ export function DocumentsExplorer() {
         />
       </div>
 
-      {mode !== 'view' && <ExplorerBreadcrumb arquivo={arquivo} dossie={dossie} />}
-
       {mode === 'dossie-drill' && params.dossie ? (
         carregandoDossie ? (
           <Skeleton className="h-40 w-full" />
@@ -73,7 +71,7 @@ export function DocumentsExplorer() {
       ) : params.view === 'dossies' ? (
         <DossiesPanel />
       ) : params.view === 'documentos' ? (
-        <DocumentsPanel />
+        <DocumentsList />
       ) : params.view === 'avulsos' ? (
         <AvulsosPanel />
       ) : (

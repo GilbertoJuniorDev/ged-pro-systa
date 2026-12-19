@@ -28,7 +28,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import type { JwtPayload } from '@ged/types';
+import type { DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 import type { Document } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
@@ -38,7 +38,7 @@ import type { MudancaDeFase } from './documents.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { DocumentResponseDto } from './dto/document-response.dto';
-import { QueryDocumentDto } from './dto/query-document.dto';
+import { QueryDocumentDto, QueryIndicadoresDto } from './dto/query-document.dto';
 import { ExigeModoUso, SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
 import { ExcluirDocumentDto } from './dto/excluir-document.dto';
 import { QueryLixeiraDto } from './dto/query-lixeira.dto';
@@ -67,8 +67,15 @@ interface PaginatedLixeiraResponse {
   readonly limit: number;
 }
 
-interface PaginatedDocumentResponse {
-  readonly data: DocumentResponseDto[];
+// Na listagem, cada item diz também se o usuário pode alterá-lo, que é o que libera as ações, e o
+// nome do seu Dossiê, só para quem pode alterá-lo: o mesmo alcance de GET /dossies/:id.
+type DocumentoListadoResponse = DocumentResponseDto & {
+  readonly podeAlterar: boolean;
+  readonly dossie: { readonly id: string; readonly nome: string } | null;
+};
+
+interface PaginatedDocumentResponse<T = DocumentResponseDto> {
+  readonly data: T[];
   readonly total: number;
   readonly page: number;
   readonly limit: number;
@@ -90,17 +97,36 @@ export class DocumentsController {
   async findAll(
     @Query() query: QueryDocumentDto,
     @CurrentUser() user: JwtPayload,
-  ): Promise<PaginatedDocumentResponse> {
+  ): Promise<PaginatedDocumentResponse<DocumentoListadoResponse>> {
     const { data, total, page, limit } = await this.documentsService.findAll(query, user);
     const exibirCicloDeVida = await this.documentsService.exibeCicloDeVida();
+    const podeAlterar = await this.documentsService.alteravelPor(user);
     return {
-      data: data.map((document) =>
-        this.documentsService.toResponseDto(document, undefined, exibirCicloDeVida),
-      ),
+      data: data.map((document) => {
+        const { dossie } = document;
+        const alteravel = podeAlterar(document);
+        return {
+          ...this.documentsService.toResponseDto(document, undefined, exibirCicloDeVida),
+          podeAlterar: alteravel,
+          dossie: alteravel && dossie ? { id: dossie.id, nome: dossie.nome } : null,
+        };
+      }),
       total,
       page,
       limit,
     };
+  }
+
+  // Antes de `:id` para não ser capturada como id.
+  @Get('indicadores')
+  @ApiOperation({ summary: 'Totais gerais dos filtros da lista de documentos, sem página' })
+  @ApiResponse({ status: 200, description: 'Total, válidos, vencidos e confidenciais' })
+  @ApiResponse({ status: 400, description: 'Invalid filter, or Fase in modo RED' })
+  indicadores(
+    @Query() query: QueryIndicadoresDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<DocumentosIndicadoresDto> {
+    return this.documentsService.indicadores(query, user);
   }
 
   // Antes de `:id` para não ser capturada como id.

@@ -1,5 +1,6 @@
 import type { DestinacaoFinal, NivelAcesso, DocumentFase, OrigemDocumento } from '@ged/database';
 import type { SituacaoDocumento } from '../ciclo-de-vida';
+import { estaVencido } from '../validade';
 
 // Pedido de exclusão aguardando aprovação (GED) — o selo "Exclusão pendente".
 export interface ExclusaoPendenteResponse {
@@ -78,6 +79,7 @@ export class DocumentResponseDto {
   readonly nome!: string;
   readonly descricao!: string | null;
   readonly validade!: string | null;
+  readonly vencido!: boolean;
   readonly nivelAcesso!: NivelAcesso;
   readonly departamentoId!: string | null;
   // Classe própria (documento avulso) ou, para documento em Dossiê, a Classe do Dossiê.
@@ -127,6 +129,7 @@ export class DocumentResponseDto {
     this.nome = input.nome;
     this.descricao = input.descricao;
     this.validade = toIsoDate(input.validade);
+    this.vencido = estaVencido(this.validade);
     this.nivelAcesso = input.nivelAcesso;
     this.departamentoId = input.departamentoId;
     this.classeId = input.classeId;

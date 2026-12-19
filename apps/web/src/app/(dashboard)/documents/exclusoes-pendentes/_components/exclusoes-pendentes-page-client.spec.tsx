@@ -40,6 +40,7 @@ function pedido(overrides: Partial<DocumentDto> = {}): DocumentDto {
     nome: 'Contrato de locação',
     descricao: null,
     validade: null,
+    vencido: false,
     nivelAcesso: 'RESTRITO',
     departamentoId: 'dept-1',
     classeId: null,

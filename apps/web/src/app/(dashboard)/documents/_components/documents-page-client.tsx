@@ -8,6 +8,7 @@ import { useArquivo } from '@/hooks/use-arquivos';
 import { useDossie } from '@/hooks/use-dossies';
 import { usePermissions } from '@/hooks/use-permissions';
 import { DocumentsExplorer } from '@/components/documents/explorer/documents-explorer';
+import { ExplorerBreadcrumb } from '@/components/documents/explorer/explorer-breadcrumb';
 import { EXPLORER_VIEW_LABELS } from '@/components/documents/explorer/explorer-tabs';
 import { CreateArquivoDialog } from '@/components/documents/create-arquivo-dialog';
 import { CreateDossieDialog } from '@/components/documents/create-dossie-dialog';
@@ -18,8 +19,9 @@ export function DocumentsPageClient() {
   const [showCreateArquivo, setShowCreateArquivo] = useState(false);
   const [showCreateDossie, setShowCreateDossie] = useState(false);
   // Mesmas queries do DocumentsExplorer — o React Query compartilha o cache.
-  const { data: arquivo } = useArquivo(params.arquivo);
   const { data: dossie } = useDossie(params.dossie);
+  // Um Dossiê aberto por fora do Arquivo também mostra na trilha o Arquivo em que está.
+  const { data: arquivo } = useArquivo(params.arquivo ?? dossie?.arquivoId ?? undefined);
 
   const selectionTitle =
     mode === 'dossie-drill' && dossie
@@ -32,9 +34,10 @@ export function DocumentsPageClient() {
     <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Acervo
-          </p>
+          <ExplorerBreadcrumb
+            arquivo={mode === 'view' ? undefined : arquivo}
+            dossie={mode === 'dossie-drill' ? dossie : undefined}
+          />
           <h2 className="truncate text-2xl font-bold text-foreground">{selectionTitle}</h2>
           <p className="text-muted-foreground">
             Explore arquivos, dossiês e documentos em um só lugar.

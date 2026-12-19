@@ -81,7 +81,7 @@ describe('LixeiraPageClient', () => {
   it('restaura o documento após confirmação', () => {
     render(<LixeiraPageClient />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Restaurar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restaurar: Contrato de locação' }));
     fireEvent.click(screen.getByRole('button', { name: 'Restaurar documento' }));
 
     expect(mockRestaurar).toHaveBeenCalledWith('doc-1', expect.anything());

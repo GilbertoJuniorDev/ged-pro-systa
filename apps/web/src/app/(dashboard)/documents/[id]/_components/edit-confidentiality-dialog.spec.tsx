@@ -45,6 +45,7 @@ function baseDocument(overrides?: Partial<DocumentDto>): DocumentDto {
     nome: 'Contrato de Prestação de Serviços',
     descricao: null,
     validade: null,
+    vencido: false,
     nivelAcesso: 'RESTRITO',
     departamentoId: DEPARTAMENTO_ID,
     classeId: CLASSE_ID,

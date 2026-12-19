@@ -1,26 +1,35 @@
 'use client';
 
 import { useClasses } from '@/hooks/use-classes';
+import { useModoUso } from '@/hooks/use-modo-uso';
 import { rotuloClasse } from '@/lib/classes';
-import { Combobox } from '@/components/ui/combobox';
+import { FilterSelect } from '@/components/ui/filter-bar';
 
 interface Props {
   readonly value: string;
   readonly onChange: (classeId: string) => void;
 }
 
-/** Filtro por Classe folha (só folhas recebem Dossiês e Documentos). */
+/** Filtro por Classe folha (só folhas recebem Dossiês e Documentos); no RED, "Categoria". */
 export function ClasseFilter({ value, onChange }: Props) {
+  const { isGed } = useModoUso();
   const { data: classes } = useClasses();
-  const options = [
-    { value: '', label: 'Todas as Classes' },
-    ...(classes ?? [])
-      .filter((c) => c.folha)
-      .sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }))
-      .map((c) => ({ value: c.id, label: rotuloClasse(c) })),
-  ];
+  const options = (classes ?? [])
+    .filter((c) => c.folha)
+    .sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }))
+    .map((c) => ({ value: c.id, label: rotuloClasse(c) }));
+  // Filtro vindo do endereço com uma Classe que não existe mais: continua visível.
+  if (value !== '' && classes && !options.some((option) => option.value === value)) {
+    options.unshift({ value, label: isGed ? 'Classe não encontrada' : 'Categoria não encontrada' });
+  }
 
   return (
-    <Combobox value={value} onValueChange={onChange} options={options} placeholder="Todas as Classes" />
+    <FilterSelect
+      label={isGed ? 'Classe' : 'Categoria'}
+      allLabel={isGed ? 'Todas as Classes' : 'Todas as categorias'}
+      value={value}
+      onChange={onChange}
+      options={options}
+    />
   );
 }

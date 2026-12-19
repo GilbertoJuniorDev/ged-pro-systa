@@ -88,6 +88,7 @@ describe('UploadDocumentUseCase', () => {
   beforeEach(async () => {
     documentRepository = {
       findAll: jest.fn(),
+      count: jest.fn(),
       findById: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -187,7 +188,7 @@ describe('UploadDocumentUseCase', () => {
       expect(result).toEqual(makeDocument());
     });
 
-    it('converts validade string to a Date', async () => {
+    it('should store the very day informed as validade, whatever the process time zone', async () => {
       departmentRepo.findOne.mockResolvedValue(makeDepartment());
       classesService.resolverClassificacao.mockResolvedValue(CLASSIFICACAO);
       storageService.save.mockResolvedValue({ chave: 'drive-file-id', tamanho: 8 });
@@ -196,7 +197,7 @@ describe('UploadDocumentUseCase', () => {
 
       expect(manager.create).toHaveBeenCalledWith(
         Document,
-        expect.objectContaining({ validade: new Date('2030-01-01') }),
+        expect.objectContaining({ validade: new Date(2030, 0, 1) }),
       );
     });
 

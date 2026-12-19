@@ -32,6 +32,8 @@ export interface DossieQueryFilter {
   readonly classeId?: string;
   // Quando true, só dossiês sem Classe (fila Classificar documentos).
   readonly semClasse?: boolean;
+  // Quando true, só dossiês com Classe.
+  readonly comClasse?: boolean;
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;

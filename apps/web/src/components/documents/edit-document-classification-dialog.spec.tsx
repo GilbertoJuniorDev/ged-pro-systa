@@ -42,6 +42,7 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     nome: 'Contrato',
     descricao: null,
     validade: null,
+    vencido: false,
     nivelAcesso: 'RESTRITO',
     departamentoId: 'dept-fin',
     classeId: null,
@@ -135,5 +136,16 @@ describe('EditDocumentClassificationDialog', () => {
 
     await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
     expect(mutate.mock.calls[0][0]).toEqual({ id: 'doc-1', payload: { dossieId: 'dossie-1' } });
+  });
+
+  it('sem a permissão de classificar, a Classe fica travada e explica o motivo', () => {
+    useSession.mockReturnValue({
+      data: { user: { role: 'EDITOR', permissoes: ['DOCUMENTS_EDIT'], accessToken: 't', departamentos: [] } },
+      status: 'authenticated',
+    });
+    render(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
+
+    expect(screen.getByRole('button', { name: /^(Classe|Categoria)$/ })).toBeDisabled();
+    expect(screen.getByText(/Só quem pode classificar documentos muda a/)).toBeInTheDocument();
   });
 });

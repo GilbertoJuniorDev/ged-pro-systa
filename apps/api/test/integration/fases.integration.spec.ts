@@ -150,6 +150,7 @@ class InMemoryDossieRepository implements IDossieRepository {
 
 function fakeDocumentRepository(banco: Banco): IDocumentRepository {
   return {
+    count: jest.fn(),
     findAll: async () => {
       const data = await Promise.all(
         [...banco.documents.keys()].map((id) => banco.carregarDocumento(id)),

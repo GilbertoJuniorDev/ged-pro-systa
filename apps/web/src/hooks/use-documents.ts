@@ -2,13 +2,15 @@
 
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
 import { downloadFile } from '../lib/download';
 import type {
   NivelAcesso,
   DocumentDto,
   DocumentFase,
+  DocumentosIndicadoresDto,
+  FiltroValidade,
   ExcluirDocumentInput,
   OrigemDocumento,
   UpdateDocumentInput,
@@ -22,7 +24,9 @@ export interface DocumentFilters {
   incluirSemDepartamento?: boolean;
   classeId?: string;
   fase?: DocumentFase;
-  nivelAcesso?: NivelAcesso;
+  /** Um ou mais níveis. */
+  nivelAcesso?: readonly NivelAcesso[];
+  validade?: FiltroValidade;
   search?: string;
   page?: number;
   limit?: number;
@@ -65,7 +69,8 @@ function buildQueryString(filters: DocumentFilters): string {
   if (filters.incluirSemDepartamento) params.set('incluirSemDepartamento', 'true');
   if (filters.classeId) params.set('classeId', filters.classeId);
   if (filters.fase) params.set('fase', filters.fase);
-  if (filters.nivelAcesso) params.set('nivelAcesso', filters.nivelAcesso);
+  if (filters.nivelAcesso) params.set('nivelAcesso', filters.nivelAcesso.join(','));
+  if (filters.validade) params.set('validade', filters.validade);
   if (filters.search) params.set('search', filters.search);
   if (filters.page) params.set('page', String(filters.page));
   if (filters.limit) params.set('limit', String(filters.limit));
@@ -83,6 +88,24 @@ export function useDocuments(filters: DocumentFilters = {}) {
         token: session?.user?.accessToken,
       }),
     enabled: !!session?.user?.accessToken,
+  });
+}
+
+/**
+ * Totais gerais dos filtros da lista, iguais em qualquer página. Ao trocar de filtro, `data` segue
+ * com os anteriores (`isPlaceholderData`) até os novos chegarem: não os mostre como atuais.
+ */
+export function useDocumentosIndicadores(filters: Omit<DocumentFilters, 'page' | 'limit'>) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['documents', 'indicadores', filters],
+    queryFn: () =>
+      apiClient.get<DocumentosIndicadoresDto>(`/documents/indicadores${buildQueryString(filters)}`, {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
+    placeholderData: keepPreviousData,
   });
 }
 

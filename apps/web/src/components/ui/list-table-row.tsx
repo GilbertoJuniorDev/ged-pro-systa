@@ -62,6 +62,7 @@ function Cell({ column, isTitle, children }: CellProps) {
 }
 
 interface RowProps<T> extends Pick<ListTableProps<T>, 'rowHref' | 'onRowOpen' | 'actions'> {
+  readonly id: string;
   readonly row: T;
   readonly columns: readonly ListColumn<T>[];
   readonly label: string;
@@ -70,6 +71,7 @@ interface RowProps<T> extends Pick<ListTableProps<T>, 'rowHref' | 'onRowOpen' | 
 }
 
 export function ListTableRow<T>({
+  id,
   row,
   columns,
   label,
@@ -101,6 +103,7 @@ export function ListTableRow<T>({
   return (
     <tr
       role="row"
+      data-row-id={id}
       onClick={opens ? openFromRow : undefined}
       className={cn(
         CARD,
@@ -135,6 +138,7 @@ export function ListTableRow<T>({
         // Última no DOM, como na tabela; no cartão, no canto de cima.
         <td
           role="cell"
+          data-row-actions
           className="text-right max-md:col-start-[-2] max-md:row-start-1 max-md:-mt-2 max-md:-mr-2 md:px-4 md:py-1"
         >
           <ActionMenu target={label} actions={actions(row)} />

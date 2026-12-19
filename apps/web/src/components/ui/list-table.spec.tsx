@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ListTable, type ListTableProps } from './list-table';
 
@@ -171,5 +172,54 @@ describe('ListTable', () => {
     const faixas = ['max-md:border-l-warning', 'md:[&>td:first-child]:inset-shadow-warning'];
     expect(linha('Ofício')).toHaveClass(...faixas);
     for (const faixa of faixas) expect(linha('Contrato')).not.toHaveClass(faixa);
+  });
+});
+
+describe('ListTable — foco quando a linha some', () => {
+  const menu = { actions: () => [{ label: 'Excluir', onSelect: jest.fn() }] };
+  const tabela = (rows: readonly Item[] | undefined, extra?: ReactNode) => (
+    <>
+      <ListTable
+        label="Documentos"
+        columns={[{ header: 'Nome', cell: (i: Item) => i.nome }]}
+        rows={rows}
+        rowKey={(i) => i.id}
+        rowLabel={(i) => i.nome}
+        empty={{ title: 'Nenhum documento.' }}
+        {...menu}
+      />
+      {extra}
+    </>
+  );
+  const botao = (nome: string) => screen.getByRole('button', { name: `Excluir: ${nome}` });
+
+  it('should move to the row that took its place', () => {
+    const { rerender } = render(tabela(ITENS));
+    botao('Contrato').focus();
+    rerender(tabela(ITENS.slice(1)));
+    expect(botao('Ofício')).toHaveFocus();
+  });
+
+  it('should wait for the new list when it reloads, and use the last row when it was the last', () => {
+    const { rerender } = render(tabela(ITENS));
+    botao('Ofício').focus();
+    rerender(tabela(undefined));
+    rerender(tabela(ITENS.slice(0, 1)));
+    expect(botao('Contrato')).toHaveFocus();
+  });
+
+  it('should move to the table itself when no row is left', () => {
+    const { rerender } = render(tabela(ITENS.slice(0, 1)));
+    botao('Contrato').focus();
+    rerender(tabela([]));
+    expect(screen.getByRole('table')).toHaveFocus();
+  });
+
+  it('should leave the focus alone when it is already somewhere else', () => {
+    const { rerender } = render(tabela(ITENS, <button type="button">Fora</button>));
+    botao('Contrato').focus();
+    screen.getByRole('button', { name: 'Fora' }).focus();
+    rerender(tabela(ITENS.slice(1), <button type="button">Fora</button>));
+    expect(screen.getByRole('button', { name: 'Fora' })).toHaveFocus();
   });
 });

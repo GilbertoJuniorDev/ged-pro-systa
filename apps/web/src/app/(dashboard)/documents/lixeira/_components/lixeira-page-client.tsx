@@ -8,20 +8,11 @@ import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-depar
 import { SemDepartamentoBadge } from '@/components/documents/sem-departamento-badge';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ListTable } from '@/components/ui/list-table';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchInput } from '@/components/ui/search-input';
-import { TableSkeletonRows } from '@/components/ui/table-skeleton-rows';
-import {
-  DataTable,
-  DataTableBody,
-  DataTableHead,
-  DataTableRow,
-  DataTableTd,
-  DataTableTh,
-} from '@/components/ui/data-table';
 
 const PAGE_LIMIT = 20;
-const COLUMNS = 6;
 
 function formatarData(iso: string): string {
   return new Date(iso).toLocaleDateString('pt-BR');
@@ -34,7 +25,7 @@ export function LixeiraPageClient() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [restaurarAlvo, setRestaurarAlvo] = useState<DocumentoNaLixeiraDto | null>(null);
-  const { data, isLoading, isError } = useLixeira({
+  const { data, isError } = useLixeira({
     departamentoId: departmentId,
     incluirSemDepartamento: true,
     search: search || undefined,
@@ -44,8 +35,6 @@ export function LixeiraPageClient() {
   });
   const nomeDepartamento = useDepartmentName();
   const restaurar = useRestaurarDocumento();
-
-  const itens = data?.data ?? [];
 
   return (
     <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
@@ -59,8 +48,6 @@ export function LixeiraPageClient() {
 
       {!podeExcluir ? (
         <EmptyState title="Você não tem permissão para ver a Lixeira." />
-      ) : isError ? (
-        <p className="py-4 text-sm text-danger">Erro ao carregar a Lixeira.</p>
       ) : (
         <>
           <div className="mb-4 max-w-sm">
@@ -73,60 +60,40 @@ export function LixeiraPageClient() {
               placeholder="Buscar por nome ou arquivo…"
             />
           </div>
-          <DataTable>
-            <DataTableHead>
-              <DataTableTh>Documento</DataTableTh>
-              <DataTableTh>Departamento</DataTableTh>
-              <DataTableTh>Motivo</DataTableTh>
-              <DataTableTh>Excluído em</DataTableTh>
-              <DataTableTh>Apagado em</DataTableTh>
-              <DataTableTh align="right">Ações</DataTableTh>
-            </DataTableHead>
-            <DataTableBody>
-              {isLoading ? (
-                <TableSkeletonRows columns={COLUMNS} />
-              ) : itens.length === 0 ? (
-                <tr>
-                  <td colSpan={COLUMNS}>
-                    <EmptyState title="A Lixeira está vazia" />
-                  </td>
-                </tr>
-              ) : (
-                itens.map((doc) => (
-                  <DataTableRow key={doc.id}>
-                    <DataTableTd>
-                      <p className="font-medium text-foreground">{doc.nome}</p>
-                      <p className="text-xs text-muted-foreground">{doc.numeroProtocolo}</p>
-                    </DataTableTd>
-                    <DataTableTd className="text-muted-foreground">
-                      {doc.departamentoId === null ? (
-                        <SemDepartamentoBadge />
-                      ) : (
-                        nomeDepartamento(doc.departamentoId)
-                      )}
-                    </DataTableTd>
-                    <DataTableTd className="max-w-xs text-muted-foreground">
-                      {doc.motivoExclusao}
-                    </DataTableTd>
-                    <DataTableTd className="text-muted-foreground">
-                      {formatarData(doc.excluidoEm)}
-                    </DataTableTd>
-                    <DataTableTd className="text-muted-foreground">
-                      {formatarData(doc.purgaEm)}
-                    </DataTableTd>
-                    <DataTableTd align="right">
-                      <button
-                        onClick={() => setRestaurarAlvo(doc)}
-                        className="cursor-pointer rounded-pill border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground"
-                      >
-                        Restaurar
-                      </button>
-                    </DataTableTd>
-                  </DataTableRow>
-                ))
-              )}
-            </DataTableBody>
-          </DataTable>
+          <ListTable
+            label="Documentos na Lixeira"
+            columns={[
+              {
+                header: 'Documento',
+                cell: (doc) => doc.nome,
+                note: (doc) => (
+                  <span className="text-xs font-normal text-muted-foreground">{doc.numeroProtocolo}</span>
+                ),
+              },
+              {
+                header: 'Departamento',
+                cell: (doc) =>
+                  doc.departamentoId === null ? (
+                    <SemDepartamentoBadge />
+                  ) : (
+                    nomeDepartamento(doc.departamentoId)
+                  ),
+              },
+              { header: 'Motivo', cell: (doc) => doc.motivoExclusao, className: 'md:max-w-xs' },
+              { header: 'Excluído em', cell: (doc) => formatarData(doc.excluidoEm) },
+              { header: 'Apagado em', cell: (doc) => formatarData(doc.purgaEm) },
+            ]}
+            rows={data?.data}
+            rowKey={(doc) => doc.id}
+            rowLabel={(doc) => doc.nome}
+            error={isError && 'Erro ao carregar a Lixeira.'}
+            empty={
+              search
+                ? { title: 'Nenhum documento encontrado na Lixeira.' }
+                : { title: 'A Lixeira está vazia' }
+            }
+            actions={(doc) => [{ label: 'Restaurar', onSelect: () => setRestaurarAlvo(doc) }]}
+          />
           <Pagination
             total={data?.total ?? 0}
             page={data?.page ?? page}
