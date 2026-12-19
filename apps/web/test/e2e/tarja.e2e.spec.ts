@@ -80,7 +80,6 @@ test('mostra o departamento e o Modo de uso em todas as áreas internas', async 
 
 test('trocar atualiza a lista e larga página, busca e filtros do departamento anterior', async () => {
   const [a, b] = dois();
-  await page.goto('/documents?view=documentos&page=2&q=nota&depto=00000000-0000-4000-8000-000000000000');
   await garantir(a);
 
   const consultas: URLSearchParams[] = [];
@@ -88,7 +87,10 @@ test('trocar atualiza a lista e larga página, busca e filtros do departamento a
     const { pathname, searchParams } = new URL(req.url());
     if (pathname === '/documents' && searchParams.has('departamentoId')) consultas.push(searchParams);
   });
-  await page.waitForLoadState('networkidle');
+  // A consulta do departamento anterior sai antes da troca, para não se misturar às do novo.
+  const anterior = page.waitForResponse((res) => new URL(res.url()).searchParams.get('search') === 'nota');
+  await page.goto('/documents?view=documentos&page=2&q=nota&depto=00000000-0000-4000-8000-000000000000');
+  await anterior;
   consultas.length = 0;
   await trocarPara(b);
 
