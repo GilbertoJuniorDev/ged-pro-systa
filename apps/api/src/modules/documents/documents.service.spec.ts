@@ -556,6 +556,17 @@ describe('DocumentsService', () => {
       });
     });
 
+    it('should leave the saved validade alone when other fields change', async () => {
+      documentRepository.findById.mockResolvedValue(
+        makeDocument({ validade: '2030-01-01' as unknown as Date }),
+      );
+      manager.findOneOrFail.mockResolvedValue(makeDocument());
+
+      await service.update('doc-1', { nome: 'Outro nome' }, makeJwtPayload({ role: ROLE.ADMIN }));
+
+      expect(manager.update).toHaveBeenCalledWith(Document, 'doc-1', { nome: 'Outro nome' });
+    });
+
     it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY sets the Classe', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument());
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
