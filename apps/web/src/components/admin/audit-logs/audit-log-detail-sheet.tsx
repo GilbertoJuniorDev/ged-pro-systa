@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect } from 'react';
 import type { AuditLogDto } from '@/types';
+import { Dialog } from '@/components/ui/dialog';
 
 interface Props {
-  log: AuditLogDto | null;
-  onClose: () => void;
+  readonly log: AuditLogDto;
+  readonly onClose: () => void;
 }
 
 const ACTION_BADGE: Record<string, string> = {
@@ -79,134 +79,76 @@ function buildDiff(
 }
 
 export function AuditLogDetailSheet({ log, onClose }: Props) {
-  const isOpen = log !== null;
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
-
-  const diff = log !== null ? buildDiff(log.dadosAnteriores, log.dadosNovos) : [];
+  const diff = buildDiff(log.dadosAnteriores, log.dadosNovos);
   const hasDiff = diff.length > 0;
   const changedCount = diff.filter((d) => d.kind !== 'unchanged').length;
 
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        aria-hidden="true"
-        onClick={onClose}
-        className={`fixed inset-0 z-40 bg-background/80 transition-opacity duration-300 ${
-          isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
-      />
+    <Dialog
+      title="Detalhes do log"
+      description={
+        <div className="flex flex-col gap-1.5">
+          <span
+            className={`inline-flex w-fit items-center rounded-md border px-2.5 py-0.5 font-mono text-xs font-medium ${actionBadgeClass(log.acao)}`}
+          >
+            {log.acao}
+          </span>
+          <span className="text-xs">
+            {new Date(log.createdAt).toLocaleString('pt-BR', {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            })}
+          </span>
+        </div>
+      }
+      onClose={onClose}
+    >
+      {/* Metadados */}
+      <section>
+        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Metadados
+        </h3>
+        <dl className="space-y-2.5">
+          <MetaRow label="ID do log" value={log.id} mono />
+          <MetaRow label="Entidade" value={log.entidade} />
+          <MetaRow label="ID da entidade" value={log.entidadeId} mono />
+          <MetaRow label="Usuário (ID)" value={log.usuarioId} mono />
+          <MetaRow label="IP cliente" value={log.ipCliente} mono />
+          <MetaRow label="User-Agent" value={log.userAgent} />
+        </dl>
+      </section>
 
-      {/* Panel */}
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Detalhes do log"
-        className={`fixed inset-y-0 right-0 z-50 flex w-full max-w-[480px] flex-col bg-surface-elevated border-l border-border shadow-2xl transition-transform duration-300 ease-in-out ${
-          isOpen ? 'translate-x-0' : 'translate-x-full'
-        }`}
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-5">
-          <div className="flex flex-col gap-1.5">
-            {log && (
-              <span
-                className={`inline-flex w-fit items-center rounded-md border px-2.5 py-0.5 font-mono text-xs font-medium ${actionBadgeClass(log.acao)}`}
-              >
-                {log.acao}
+      {/* Diff */}
+      {hasDiff ? (
+        <section>
+          <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Dados alterados
+            {changedCount > 0 && (
+              <span className="rounded ring-1 ring-inset ring-warning/40 px-1.5 py-0.5 text-[10px] normal-case text-warning">
+                {changedCount} campo{changedCount !== 1 ? 's' : ''}
               </span>
             )}
-            <p className="text-xs text-muted-foreground">
-              {log
-                ? new Date(log.createdAt).toLocaleString('pt-BR', {
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    second: '2-digit',
-                  })
-                : ''}
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="Fechar detalhes"
-            className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="18"
-              height="18"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-              aria-hidden="true"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        {/* Scrollable body */}
-        <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
-          {log && (
-            <>
-              {/* Metadados */}
-              <section>
-                <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Metadados
-                </h3>
-                <dl className="space-y-2.5">
-                  <MetaRow label="ID do log" value={log.id} mono />
-                  <MetaRow label="Entidade" value={log.entidade} />
-                  <MetaRow label="ID da entidade" value={log.entidadeId} mono />
-                  <MetaRow label="Usuário (ID)" value={log.usuarioId} mono />
-                  <MetaRow label="IP cliente" value={log.ipCliente} mono />
-                  <MetaRow label="User-Agent" value={log.userAgent} />
-                </dl>
-              </section>
-
-              {/* Diff */}
-              {hasDiff ? (
-                <section>
-                  <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Dados alterados
-                    {changedCount > 0 && (
-                      <span className="rounded ring-1 ring-inset ring-warning/40 px-1.5 py-0.5 text-[10px] normal-case text-warning">
-                        {changedCount} campo{changedCount !== 1 ? 's' : ''}
-                      </span>
-                    )}
-                  </h3>
-                  {diff.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Nenhum campo registrado.</p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {diff.map((item) => (
-                        <DiffRow key={item.field} item={item} />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              ) : (
-                <p className="text-sm italic text-muted-foreground">
-                  Nenhum dado de alteração registrado para esta ação.
-                </p>
-              )}
-            </>
+          </h3>
+          {diff.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum campo registrado.</p>
+          ) : (
+            <div className="space-y-1.5">
+              {diff.map((item) => (
+                <DiffRow key={item.field} item={item} />
+              ))}
+            </div>
           )}
-        </div>
-      </div>
-    </>
+        </section>
+      ) : (
+        <p className="text-sm italic text-muted-foreground">
+          Nenhum dado de alteração registrado para esta ação.
+        </p>
+      )}
+    </Dialog>
   );
 }
 
