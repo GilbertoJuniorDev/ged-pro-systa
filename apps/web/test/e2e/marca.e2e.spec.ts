@@ -74,6 +74,23 @@ test.describe('Versão do logotipo por fundo', () => {
     await expect(page.locator(COLOR_MARK)).toBeHidden();
   });
 
+  test('a versão branca é vazada: o fundo aparece no meio do símbolo', async ({ page }) => {
+    await page.goto('/login');
+    const alpha = await page.evaluate(async () => {
+      const image = new Image();
+      image.src = '/brand/isotipo-branco.png';
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d');
+      context?.drawImage(image, 0, 0);
+      return context?.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3];
+    });
+
+    expect(alpha).toBe(0);
+  });
+
   test('Portal: sempre colorido, porque o fundo é sempre claro', async ({ page }) => {
     await chooseTheme(page, 'dark');
     await page.goto('/portal');
@@ -101,9 +118,13 @@ test.describe('Fontes', () => {
     expect([...fontHosts]).toEqual([new URL(baseURL ?? '').origin]);
   });
 
-  for (const path of ['/login', '/portal']) {
-    test(`${path} não salta quando as fontes chegam atrasadas`, async ({ page, browserName }) => {
-      test.skip(browserName !== 'chromium', 'layout-shift só existe no Chromium.');
+  // O salto vem de a fonte reserva ter outra largura: as linhas quebram em outro lugar. Medir a
+  // largura pega isso mesmo quando, por acaso, nenhum texto da tela muda de linha.
+  for (const { role, tag, family } of [
+    { role: 'títulos', tag: 'h2', family: 'Sora' },
+    { role: 'textos', tag: 'p', family: 'Plus Jakarta Sans' },
+  ]) {
+    test(`${role} ocupam quase o mesmo espaço antes e depois de a fonte chegar`, async ({ page }) => {
       let releaseFonts: () => void = () => undefined;
       const fontsReleased = new Promise<void>((resolve) => (releaseFonts = resolve));
       await page.route('**/*.woff2', async (route) => {
@@ -111,23 +132,34 @@ test.describe('Fontes', () => {
         await route.continue();
       });
 
-      await page.goto(path, { waitUntil: 'domcontentloaded' });
-      await expect(page.locator('h1, h2').first()).toBeVisible();
-      // As animações de entrada acabam antes da medida: só a troca de fonte conta.
-      await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)));
-      await page.evaluate(() => {
-        const state = window as unknown as { shift: number };
-        state.shift = 0;
-        new PerformanceObserver((list) => {
-          for (const entry of list.getEntries()) state.shift += (entry as unknown as { value: number }).value;
-        }).observe({ type: 'layout-shift' });
-      });
+      const isLoaded = () =>
+        page.evaluate(
+          (name) =>
+            [...document.fonts].some((f) => f.family.replace(/["']/g, '') === name && f.status === 'loaded'),
+          family,
+        );
+      const probeWidth = () =>
+        page.evaluate((name) => {
+          const probe = document.createElement(name);
+          probe.textContent = 'Gestão Inteligente de Documentos, protocolo e classificação';
+          probe.style.cssText = 'position:absolute;white-space:nowrap;font-size:40px';
+          document.body.append(probe);
+          const { width } = probe.getBoundingClientRect();
+          probe.remove();
+          return width;
+        }, tag);
+
+      await page.goto('/login', { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('h2').first()).toBeVisible();
+      const before = await probeWidth();
+      expect(await isLoaded(), 'a medida de antes precisa usar a fonte reserva').toBe(false);
 
       releaseFonts();
-      await page.waitForFunction(() => [...document.fonts].some((f) => f.family.includes('Sora') && f.status === 'loaded'));
-      await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
+      await expect.poll(isLoaded).toBe(true);
+      const after = await probeWidth();
 
-      expect(await page.evaluate(() => (window as unknown as { shift: number }).shift)).toBeLessThan(0.02);
+      expect(after).not.toBe(before);
+      expect(Math.abs(after - before) / after).toBeLessThan(0.04);
     });
   }
 });
