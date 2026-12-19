@@ -151,6 +151,17 @@ describe('troca de departamento', () => {
     expect(screen.getByLabelText('Campo')).toHaveValue('');
   });
 
+  it('should change nothing when the active department is chosen again', () => {
+    abrir();
+    fireEvent.change(screen.getByLabelText('Campo'), { target: { value: 'Contrato' } });
+    escolher('Financeiro');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Campo')).toHaveValue('Contrato');
+    expect(mounted).toHaveBeenCalledTimes(1);
+  });
+
   it('should stay and tell when the session refuses the switch', async () => {
     abrir();
     update.mockResolvedValue({ user: sessionUser });
