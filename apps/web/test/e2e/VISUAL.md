@@ -74,16 +74,13 @@ Em `apps/web/visual-results/` (ignorada no git):
 - texto em gráficos (SVG) e sobre degradês que não são `bg-canvas`, como o painel de marca do
   login: o axe os dá como inconclusivos, e o relatório não os mostra;
 - texto coberto por outro elemento ou cortado por `overflow: hidden`;
-- janelas (veja `janelas.e2e.spec.ts` e `janelas-admin.e2e.spec.ts`), menus abertos, foco e hover;
+- janelas (veja `janelas.e2e.spec.ts` e `janelas-admin.e2e.spec.ts`), gaveta, dicas e menus da
+  barra lateral (veja `barra-lateral.e2e.spec.ts`), outros menus abertos, foco e hover;
 - o menu de quem escolheu um departamento: a sessão entra como "Visualização Admin".
 
 As animações são congeladas no estado final, e o Tema e a largura mudam sem recarregar a página.
 
-## Linha de base (2026-12-18, depois do ticket #52)
+## Linha de base (2026-12-19, depois do ticket #54)
 
 As 43 telas passam no modo estrito em RED e GED, nas 4 larguras e nos dois Temas: nenhuma falha
 de contraste nem rolagem lateral. Qualquer falha nova é regressão.
-
-**A 375 px os números autenticados estão subestimados.** O menu lateral fica sempre aberto por
-cima do conteúdo, e o axe não mede texto coberto. Quando a gaveta for corrigida, violações que
-hoje estão escondidas podem aparecer.
