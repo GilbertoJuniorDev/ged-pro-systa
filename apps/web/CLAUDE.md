@@ -54,10 +54,11 @@ Toda janela usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa `Confi
 
 - A base já faz: X, Esc, toque fora e Cancelar; aviso de descarte (também no voltar e ao recarregar); foco que entra, fica e volta; rolagem do fundo travada; tela cheia abaixo de 768 px com rodapé fixo acima do teclado virtual; nome e descrição acessíveis. Não refaça nada disso na tela.
 - `onClose` só é chamado quando pode mesmo fechar. Depois de salvar, feche mudando o estado direto, sem passar pelo aviso. Se o envio falhar, deixe a janela aberta: o aviso (toast) aparece por cima dela.
+- Outras props: `description` (texto ou JSX, lido pelo leitor de tela ao abrir; em `ConfirmDialog` é obrigatória), `tone="danger"` em ato destrutivo, `submitDisabled` quando falta algo obrigatório, `cancelLabel`. Em `ConfirmDialog` os nomes são `confirmLabel`, `onConfirm` e `onCancel`.
 - Sem `onSubmit` a janela é de leitura: só o X, sem rodapé. `size`: `sm`, `md` (padrão) ou `lg`. `compact` mantém pequena no celular; use só em pergunta curta, nunca com formulário.
 - O foco inicial vai para o primeiro campo; para outro elemento, `data-autofocus` nele.
 - O foco volta a quem o tinha ao abrir. Aberta por um item de menu, feche o menu devolvendo o foco ao botão dele **antes** de montar a janela.
-- Esc e toque fora valem só para a camada de cima (`components/ui/layers.ts`). Suspenso novo: `usePopover`, como em `Combobox` e `DatePicker`. Não registre `keydown` de Esc no `document`.
+- Esc e toque fora valem só para a camada de cima (`components/ui/layers.ts`). Suspenso novo: `usePopover`, como em `Combobox` e `DatePicker`. Para ter ao menos a largura do campo: `min-w-[var(--anchor-width,100%)]`, nunca `min-w-full`. Não registre `keydown` de Esc no `document`.
 - `<dialog>` e suspensos abrem na camada superior do navegador **sem sair do lugar no DOM**: herdam o Tema do trecho (Portal incluído) e não ficam presos em `glass`. Não use `createPortal` para janela. Não monte uma janela dentro do `<form>` de outra: ponha-as lado a lado.
 
 **Migrar uma janela antiga:**

@@ -218,3 +218,56 @@ describe('Dialog com camadas por cima', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe('Tab dentro da janela', () => {
+  // O jsdom não tem layout: sem isto, todo elemento conta como invisível.
+  beforeEach(() => {
+    jest
+      .spyOn(Element.prototype, 'getClientRects')
+      .mockReturnValue([{}] as unknown as DOMRectList);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const tab = (shiftKey = false) =>
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Tab', shiftKey });
+
+  it('should wrap at both ends and leave the middle to the browser, native select and file included', () => {
+    renderDialog(
+      {},
+      <>
+        <select aria-label="Tipo" />
+        <input type="file" aria-label="Arquivo" />
+      </>,
+    );
+    expect(screen.getByLabelText('Tipo')).toHaveFocus();
+    for (const campo of ['Tipo', 'Arquivo']) {
+      screen.getByLabelText(campo).focus();
+      expect(tab(true)).toBe(true); // não interceptado
+      expect(screen.getByLabelText(campo)).toHaveFocus();
+    }
+
+    screen.getByRole('button', { name: 'Salvar' }).focus();
+    tab();
+    expect(screen.getByRole('button', { name: 'Fechar' })).toHaveFocus();
+    tab(true);
+    expect(screen.getByRole('button', { name: 'Salvar' })).toHaveFocus();
+  });
+
+  it('should keep the focus inside when everything is disabled by a pending submit', () => {
+    renderDialog({ isPending: true }, <p>Só texto</p>);
+    expect(tab()).toBe(false);
+    expect(janela()).toContainElement(document.activeElement as HTMLElement);
+  });
+});
+
+it('should return the focus to the field without scrolling the page', () => {
+  render(<Combobox onValueChange={jest.fn()} options={[{ label: 'Contratos', value: '1' }]} placeholder="Classe" />);
+  const gatilho = screen.getByRole('button', { name: 'Classe' });
+  const focus = jest.spyOn(gatilho, 'focus');
+  fireEvent.click(gatilho);
+  fireEvent.click(screen.getByRole('option', { name: 'Contratos' }));
+
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  expect(gatilho).toHaveFocus();
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+});

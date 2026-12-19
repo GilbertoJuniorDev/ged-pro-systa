@@ -13,7 +13,7 @@ function place(anchor: HTMLElement, popover: HTMLElement): void {
   const viewRight = document.documentElement.clientWidth;
   const { top, bottom, left, width } = anchor.getBoundingClientRect();
 
-  popover.style.minWidth = `${width}px`;
+  popover.style.setProperty('--anchor-width', `${width}px`);
   popover.style.maxHeight = `${viewBottom - viewTop}px`;
   const { offsetWidth, offsetHeight } = popover;
   const below = bottom + GAP;
@@ -32,7 +32,8 @@ function place(anchor: HTMLElement, popover: HTMLElement): void {
  * sem fechar a janela em volta.
  *
  * `containerRef` envolve gatilho e suspenso; o gatilho é o primeiro botão. O suspenso recebe
- * `popoverRef` e `popover="manual"`.
+ * `popoverRef` e `popover="manual"`; para ter ao menos a largura do campo, use
+ * `min-w-[var(--anchor-width,100%)]` (`100%` seria a largura da tela).
  */
 export function usePopover(
   open: boolean,
@@ -51,7 +52,8 @@ export function usePopover(
 
   function closeAndRefocus(): void {
     onClose();
-    containerRef.current?.querySelector('button')?.focus();
+    // Sem rolar: a página pode ter rolado com o suspenso aberto.
+    containerRef.current?.querySelector('button')?.focus({ preventScroll: true });
   }
   useLayer(open, closeAndRefocus);
 

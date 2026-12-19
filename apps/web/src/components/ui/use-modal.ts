@@ -3,8 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useLayer } from './layers';
 
-const FIELD = 'input:not([type="file"], [type="hidden"], :disabled), textarea:not(:disabled), button:not(:disabled)';
-const FOCUSABLE = `${FIELD}, a[href], [tabindex="0"]`;
+const FIELD =
+  'input:not([type="file"], [type="hidden"], :disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)';
+const FOCUSABLE = `${FIELD}, input[type="file"]:not(:disabled), summary, a[href], [tabindex="0"]`;
 
 /** Primeiro campo do corpo; sem campos, o Cancelar do rodapé; sem rodapé, a própria janela. */
 function initialFocus(dialog: HTMLElement): HTMLElement | null {
@@ -75,7 +76,8 @@ export function wrapTab(event: React.KeyboardEvent<HTMLElement>): void {
   const edge = event.shiftKey ? items.at(0) : items.at(-1);
   const active = document.activeElement;
   const atStart = event.shiftKey && !items.some((item) => item === active);
-  if (active !== edge && !atStart) return;
+  // Sem nenhum item (confirmação em envio), o foco fica na própria janela.
+  if (items.length > 0 && active !== edge && !atStart) return;
   event.preventDefault();
   (event.shiftKey ? items.at(-1) : items.at(0))?.focus();
 }

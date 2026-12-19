@@ -171,7 +171,7 @@ export function MultiCombobox({
           ref={popoverRef}
           popover="manual"
           className={cn(
-            'absolute z-50 mt-2 w-max min-w-full overflow-hidden rounded-xl border border-border',
+            'absolute z-50 mt-2 w-max min-w-[var(--anchor-width,100%)] overflow-hidden rounded-xl border border-border',
             'animate-dropdown-in bg-surface-elevated shadow-lg',
           )}
         >

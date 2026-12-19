@@ -236,3 +236,32 @@ test('a confirmação começa no Cancelar, fecha de todas as formas e fica compa
   expect(caixa?.width).toBeLessThan(375);
   expect(caixa?.height).toBeLessThan(500);
 });
+
+for (const viewport of [{ width: 375, height: 667 }, { width: 1440, height: 900 }]) {
+  test(`fora de janela, o suspenso segue o campo e escolher não rola a página (${viewport.width} px)`, async () => {
+    await page.setViewportSize(viewport);
+    const suspenso = page.locator('[popover]');
+    const casos = [
+      ['/documents?view=documentos', 'svg.lucide-chevron-down', '[role="option"]'],
+      ['/documents/upload', 'svg.lucide-calendar', 'button:text-is("Hoje")'],
+    ] as const;
+    for (const [rota, icone, opcao] of casos) {
+      await page.goto(rota);
+      const campo = page.locator(`main button:has(${icone})`).first();
+      await campo.click();
+      await expect(suspenso).toBeInViewport({ ratio: 1 });
+      if (rota === '/documents/upload') {
+        // O calendário tem largura própria: não estica com o campo. offsetWidth ignora a animação.
+        expect(await suspenso.evaluate((el: HTMLElement) => el.offsetWidth)).toBe(288);
+      }
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const rolagem = await page.evaluate(() => window.scrollY);
+      expect(rolagem).toBeGreaterThan(0);
+      await suspenso.locator(opcao).first().click();
+      await expect(suspenso).toHaveCount(0);
+      await expect(campo).toBeFocused();
+      expect(await page.evaluate(() => window.scrollY)).toBe(rolagem);
+    }
+  });
+}
