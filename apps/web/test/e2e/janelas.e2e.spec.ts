@@ -43,10 +43,8 @@ test.beforeAll(async ({ browser }) => {
   await loginAsAdmin(page);
 
   await page.goto('/documents?view=documentos');
-  const linha = page
-    .getByRole('row')
-    .filter({ has: page.getByRole('button', { name: /^(Pedir exclusão|Excluir)$/ }) })
-    .first();
+  // Com um pedido de exclusão pendente, o Detalhe não oferece outro.
+  const linha = page.locator('tbody').getByRole('row').filter({ hasNotText: 'Exclusão pendente' }).first();
   await linha.getByRole('link').first().click();
   await page.waitForURL(/\/documents\/[0-9a-f-]{36}$/, { timeout: 60_000 });
 

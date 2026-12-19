@@ -121,12 +121,18 @@ async function trocarDepartamento(): Promise<void> {
   await expect(tarja).toContainText(nome);
 }
 
+/** A linha que tinha o foco saiu: ele vai para a linha seguinte ou, sem linhas, para a tabela. */
+async function focoContinuaNaLista(): Promise<void> {
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest('table') !== null)).toBe(true);
+}
+
 async function restaurarNaLixeira(): Promise<void> {
   await abrir('/documents/lixeira');
-  await linha().getByRole('button', { name: 'Restaurar' }).click();
+  await linha().getByRole('button', { name: `Restaurar: ${documento.nome}` }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Restaurar documento' }).click();
   await expect(aviso('Documento restaurado')).toBeVisible();
   await expect(linha()).toHaveCount(0);
+  await focoContinuaNaLista();
   await abrir('/documents?view=avulsos');
   await expect(linha()).toContainText('Sem departamento');
 }
@@ -160,11 +166,14 @@ test.afterAll(async () => {
 test('RED: é excluído, aparece na Lixeira em qualquer Departamento ativo e é restaurado', async () => {
   test.setTimeout(180_000);
   await abrir('/documents?view=avulsos');
-  await linha().getByRole('button', { name: 'Excluir' }).click();
+  await linha().getByRole('button', { name: `Ações de ${documento.nome}` }).click();
+  await page.getByRole('menuitem', { name: 'Excluir' }).click();
   const janela = page.getByRole('dialog', { name: 'Excluir documento?' });
   await janela.getByLabel('Motivo da exclusão').fill(MOTIVO);
   await janela.getByRole('button', { name: 'Excluir' }).click();
   await expect(janela).toBeHidden();
+  await expect(linha()).toHaveCount(0);
+  await focoContinuaNaLista();
 
   await vistoEmQualquerDepartamento('/documents/lixeira');
   await restaurarNaLixeira();
