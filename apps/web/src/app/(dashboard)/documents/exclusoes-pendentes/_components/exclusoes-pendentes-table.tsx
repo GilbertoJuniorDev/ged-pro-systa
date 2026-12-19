@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { DocumentDto } from '@/types';
+import { SemDepartamentoBadge } from '@/components/documents/sem-departamento-badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeletonRows } from '@/components/ui/table-skeleton-rows';
 import {
@@ -72,7 +73,11 @@ export function ExclusoesPendentesTable({
                   <p className="text-xs text-muted-foreground">{doc.numeroProtocolo}</p>
                 </DataTableTd>
                 <DataTableTd className="text-muted-foreground">
-                  {nomeDepartamento(doc.departamentoId)}
+                  {doc.departamentoId === null ? (
+                    <SemDepartamentoBadge />
+                  ) : (
+                    nomeDepartamento(doc.departamentoId)
+                  )}
                 </DataTableTd>
                 <DataTableTd className="max-w-xs text-muted-foreground">
                   {pedido.motivo}

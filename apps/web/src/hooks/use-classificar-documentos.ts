@@ -15,12 +15,20 @@ import type {
 const FILA_KEY = 'classificar-documentos';
 
 export interface FiltroFila {
+  departamentoId?: string;
   page?: number;
   limit?: number;
 }
 
-function query(filtro: FiltroFila): string {
+export interface FiltroFilaDocumentos extends FiltroFila {
+  /** Junto com `departamentoId`: traz também os Documentos sem departamento. */
+  incluirSemDepartamento?: boolean;
+}
+
+function query(filtro: FiltroFilaDocumentos): string {
   const params = new URLSearchParams();
+  if (filtro.departamentoId) params.set('departamentoId', filtro.departamentoId);
+  if (filtro.incluirSemDepartamento) params.set('incluirSemDepartamento', 'true');
   if (filtro.page) params.set('page', String(filtro.page));
   if (filtro.limit) params.set('limit', String(filtro.limit));
   const qs = params.toString();
@@ -41,7 +49,7 @@ export function useFilaDossies(filtro: FiltroFila = {}) {
 }
 
 /** Documentos avulsos sem Classe — fila Classificar documentos (só GED). */
-export function useFilaDocumentos(filtro: FiltroFila = {}) {
+export function useFilaDocumentos(filtro: FiltroFilaDocumentos = {}) {
   const { data: session } = useSession();
   return useQuery({
     queryKey: [FILA_KEY, 'documentos', filtro],

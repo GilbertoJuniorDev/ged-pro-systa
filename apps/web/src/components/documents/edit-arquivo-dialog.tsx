@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { NIVEL_ACESSO, type ArquivoDto } from '@/types';
 import { useUpdateArquivo } from '@/hooks/use-arquivos';
+import { useDepartmentName } from '@/hooks/use-active-department';
 import { useDepartments } from '@/hooks/use-departments';
 import { Dialog } from '@/components/ui/dialog';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
@@ -43,6 +44,7 @@ interface Props {
 export function EditArquivoDialog({ arquivo, onClose }: Props) {
   const update = useUpdateArquivo();
   const { data: departamentos } = useDepartments();
+  const nomeDepartamento = useDepartmentName();
   const {
     register,
     handleSubmit,
@@ -60,8 +62,7 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
   const [guardaInicial] = useState(() => guardaDe(arquivo));
   const [guarda, setGuarda] = useState(guardaInicial);
 
-  const departamentoNome =
-    departamentos?.find((d) => d.id === arquivo.departamentoId)?.nome ?? '—';
+  const departamentoNome = nomeDepartamento(arquivo.departamentoId);
   const extraDepartmentOptions = (departamentos ?? []).filter(
     (d) => d.id !== arquivo.departamentoId,
   );

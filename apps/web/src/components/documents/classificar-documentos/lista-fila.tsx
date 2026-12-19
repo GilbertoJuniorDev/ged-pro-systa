@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
@@ -7,7 +8,7 @@ import { Pagination } from '@/components/ui/pagination';
 export interface ItemFila {
   readonly id: string;
   readonly nome: string;
-  readonly departamento: string;
+  readonly departamento: ReactNode;
   readonly detalhe: string;
 }
 

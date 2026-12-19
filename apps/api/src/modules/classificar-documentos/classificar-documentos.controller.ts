@@ -19,7 +19,7 @@ import {
   ClassificacaoEmLoteResponseDto,
   ClassificarDocumentosDto,
 } from './dto/classificar-documentos.dto';
-import { QueryFilaDto } from './dto/query-fila.dto';
+import { QueryFilaDocumentosDto, QueryFilaDto } from './dto/query-fila.dto';
 
 interface Pagina<T> {
   readonly data: T[];
@@ -73,7 +73,7 @@ export class ClassificarDocumentosController {
   @ApiResponse({ status: 200, description: 'Documentos na fila' })
   @ApiResponse({ status: 403, description: 'Modo RED or missing permission' })
   async listarDocumentos(
-    @Query() query: QueryFilaDto,
+    @Query() query: QueryFilaDocumentosDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<Pagina<DocumentResponseDto>> {
     const { data, total, page, limit } = await this.classificarDocumentosService.listarDocumentos(

@@ -53,7 +53,7 @@ export function ArquivoGuardaFields({ value, onChange, responsavelAtual = null }
   ];
 
   return (
-    <fieldset className="space-y-3 rounded-lg border border-border p-3">
+    <fieldset className="min-w-0 space-y-3 rounded-lg border border-border p-3">
       <legend className="px-1 text-xs font-medium text-muted-foreground">Guarda</legend>
       <div>
         <label className={LABEL_CLASS} htmlFor="arquivo-enderecamento">

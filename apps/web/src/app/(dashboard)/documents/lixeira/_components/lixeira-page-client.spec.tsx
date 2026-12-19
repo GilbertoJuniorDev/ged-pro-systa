@@ -19,7 +19,7 @@ jest.mock('@/hooks/use-departments', () => ({
 }));
 
 jest.mock('@/hooks/use-auth', () => ({
-  useAuth: jest.fn().mockReturnValue({ user: { role: 'ADMIN', departamentos: [] } }),
+  useAuth: jest.fn().mockReturnValue({ user: { role: 'ADMIN', selectedDepartmentId: 'dept-1', departamentos: [{ id: 'dept-1', nome: 'Financeiro' }] } }),
 }));
 
 const mockRestaurar = jest.fn();
@@ -64,6 +64,18 @@ describe('LixeiraPageClient', () => {
     expect(screen.getByText('Protocolado em duplicidade')).toBeInTheDocument();
     expect(screen.getByText('01/12/2026')).toBeInTheDocument();
     expect(screen.getByText('31/12/2026')).toBeInTheDocument();
+  });
+
+  it('marca o documento sem departamento', () => {
+    (useLixeira as jest.Mock).mockReturnValue({
+      data: { data: [item({ departamentoId: null })], total: 1, page: 1, limit: 20 },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(<LixeiraPageClient />);
+
+    expect(screen.getByRole('row', { name: /Contrato de locação/ })).toHaveTextContent('Sem departamento');
   });
 
   it('restaura o documento após confirmação', () => {

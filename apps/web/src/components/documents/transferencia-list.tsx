@@ -1,14 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { DocumentDto } from '@/types';
 import { useDocuments, useTransferDocument } from '@/hooks/use-documents';
-import { useDepartments } from '@/hooks/use-departments';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { rotuloClasseDoDocumento } from '@/lib/classes';
 import { ClasseFilter } from './classe-filter';
-import { useAuth } from '@/hooks/use-auth';
-import { isFullAccessRole } from '@/hooks/use-permissions';
-import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
@@ -94,47 +91,21 @@ function StatTile({ label, value, accent }: StatTileProps) {
 // ─── Componente principal ──────────────────────────────────────────────────
 
 export function TransferenciaList() {
-  const [departamentoId, setDepartamentoId] = useState('');
+  const { departmentId } = useActiveDepartment();
+  const nomeDepartamento = useDepartmentName();
   const [classeId, setClasseId] = useState('');
   const [onlyEligible, setOnlyEligible] = useState(false);
   const [page, setPage] = useState(1);
   const [transferTarget, setTransferTarget] = useState<DocumentDto | null>(null);
 
-  const { user } = useAuth();
-  const isAdmin = isFullAccessRole(user?.role);
-  const { data: departamentos } = useDepartments(isAdmin);
   const { data, isLoading, isError } = useDocuments({
     fase: 'CORRENTE',
-    departamentoId: departamentoId || undefined,
+    departamentoId: departmentId,
     classeId: classeId || undefined,
     page,
     limit: PAGE_LIMIT,
   });
   const transferDocument = useTransferDocument();
-
-  useEffect(() => {
-    if (!isAdmin && user?.selectedDepartmentId) {
-      setDepartamentoId(user.selectedDepartmentId);
-    }
-  }, [isAdmin, user?.selectedDepartmentId]);
-
-  const departamentoOptions: ComboboxOption[] = useMemo(
-    () =>
-      isAdmin
-        ? [
-            { value: '', label: 'Todos os departamentos' },
-            ...(departamentos?.map((d) => ({ value: d.id, label: d.nome })) ?? []),
-          ]
-        : (user?.departamentos ?? [])
-            .filter((d) => d.id === user?.selectedDepartmentId)
-            .map((d) => ({ value: d.id, label: d.nome })),
-    [isAdmin, departamentos, user?.departamentos, user?.selectedDepartmentId],
-  );
-
-  function resolveDepartamentoNome(id: string | null): string {
-    if (!id) return '—';
-    return (departamentos ?? user?.departamentos)?.find((d) => d.id === id)?.nome ?? '—';
-  }
 
   if (isError) {
     return <p className="text-danger text-sm py-4">Erro ao carregar documentos.</p>;
@@ -154,7 +125,7 @@ export function TransferenciaList() {
   const totalPages = total > 0 ? Math.ceil(total / limit) : 1;
   const currentPage = data?.page ?? page;
 
-  const filtersActive = Boolean(departamentoId) || Boolean(classeId) || onlyEligible;
+  const filtersActive = Boolean(classeId) || onlyEligible;
 
   return (
     <>
@@ -166,19 +137,6 @@ export function TransferenciaList() {
       )}
 
       <div className="mb-4 flex flex-wrap items-end gap-4">
-        <div className="w-56">
-          <label className="block text-sm text-muted-foreground mb-1">Departamento</label>
-          <Combobox
-            value={departamentoId}
-            onValueChange={(value) => {
-              setDepartamentoId(value);
-              setPage(1);
-            }}
-            options={departamentoOptions}
-            placeholder="Todos os departamentos"
-            disabled={!isAdmin}
-          />
-        </div>
         <div className="w-64">
           <label className="block text-sm text-muted-foreground mb-1">Classe</label>
           <ClasseFilter
@@ -241,7 +199,7 @@ export function TransferenciaList() {
                 <tr key={doc.id} className="hover:bg-foreground/5 transition-colors">
                   <td className="px-4 py-3 text-foreground font-medium">{doc.nome}</td>
                   <td className="px-4 py-3 text-muted-foreground">{rotuloClasseDoDocumento(doc)}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{resolveDepartamentoNome(doc.departamentoId)}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{nomeDepartamento(doc.departamentoId)}</td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {doc.faseDesde ? new Date(doc.faseDesde).toLocaleDateString('pt-BR') : '—'}
                   </td>

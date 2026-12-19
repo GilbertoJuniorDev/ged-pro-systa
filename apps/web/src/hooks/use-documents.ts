@@ -18,6 +18,8 @@ export interface DocumentFilters {
   departamentoId?: string;
   dossieId?: string;
   semDossie?: boolean;
+  /** Junto com `departamentoId`: traz também os Documentos sem departamento. */
+  incluirSemDepartamento?: boolean;
   classeId?: string;
   fase?: DocumentFase;
   nivelAcesso?: NivelAcesso;
@@ -60,6 +62,7 @@ function buildQueryString(filters: DocumentFilters): string {
   if (filters.departamentoId) params.set('departamentoId', filters.departamentoId);
   if (filters.dossieId) params.set('dossieId', filters.dossieId);
   if (filters.semDossie) params.set('semDossie', 'true');
+  if (filters.incluirSemDepartamento) params.set('incluirSemDepartamento', 'true');
   if (filters.classeId) params.set('classeId', filters.classeId);
   if (filters.fase) params.set('fase', filters.fase);
   if (filters.nivelAcesso) params.set('nivelAcesso', filters.nivelAcesso);

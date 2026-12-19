@@ -13,6 +13,12 @@ export class QueryDocumentDto {
   @IsUUID()
   readonly departamentoId?: string;
 
+  // Com departamentoId: traz também os documentos sem departamento que o usuário pode ver.
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  readonly incluirSemDepartamento?: boolean;
+
   @IsOptional()
   @IsUUID()
   readonly dossieId?: string;

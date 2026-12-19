@@ -10,10 +10,11 @@ import {
   useReabrirArquivo,
 } from '@/hooks/use-arquivos';
 import { useDossies, useDeleteDossie } from '@/hooks/use-dossies';
-import { useDepartments } from '@/hooks/use-departments';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePermissions } from '@/hooks/use-permissions';
 import { LocalDoArquivo } from '@/components/documents/local-do-arquivo';
+import { arquivoEhDoDepartamento } from '@/lib/arquivos';
 import { SUPORTE_ARQUIVO_LABEL } from '@/lib/enderecamento';
 import { formatarData } from '@/components/admin/plano-classificacao/plano-classificacao-labels';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
@@ -25,6 +26,7 @@ import { ArquivoStatusBadge } from '@/components/documents/arquivo-status-badge'
 import { EditArquivoDialog } from '@/components/documents/edit-arquivo-dialog';
 import { CreateDossieDialog } from '@/components/documents/create-dossie-dialog';
 import { EditDossieDialog } from '@/components/documents/edit-dossie-dialog';
+import { OutroDepartamentoNotice } from '@/components/documents/explorer/outro-departamento-notice';
 import { DossiesDataTable } from '@/components/documents/arquivos/dossies-data-table';
 
 const PAGE_LIMIT = 20;
@@ -48,7 +50,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 export function ArquivoDetailPageClient({ id }: { id: string }) {
   const router = useRouter();
   const { data: arquivo, isLoading, isError } = useArquivo(id);
-  const { data: departamentos } = useDepartments();
+  const { departmentId = '' } = useActiveDepartment();
+  const nomeDepartamento = useDepartmentName();
   const { hasPermission } = usePermissions();
   const canManageArquivo = hasPermission('ARQUIVOS_MANAGE');
   const canManageDossies = hasPermission('DOSSIES_MANAGE');
@@ -71,6 +74,7 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
 
   const { data: dossiesData, isLoading: isLoadingDossies } = useDossies({
     arquivoId: id,
+    departamentoId: departmentId,
     search: debouncedDossieSearch || undefined,
     page: dossiePage,
     limit: PAGE_LIMIT,
@@ -111,11 +115,12 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
     );
   }
 
-  const departamentoNome = departamentos?.find((d) => d.id === arquivo.departamentoId)?.nome ?? '—';
+  const departamentoNome = nomeDepartamento(arquivo.departamentoId);
   const extraDepartmentNames = arquivo.departamentoIds
-    .map((depId) => departamentos?.find((d) => d.id === depId)?.nome)
-    .filter((nome): nome is string => Boolean(nome));
+    .map(nomeDepartamento)
+    .filter((nome) => nome !== '—');
 
+  const doDepartamento = arquivoEhDoDepartamento(arquivo, departmentId);
   const dossies = dossiesData?.data ?? [];
   const dossiesTotal = dossiesData?.total ?? 0;
 
@@ -217,7 +222,7 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
               placeholder="Buscar dossiê…"
               className="w-full sm:w-56"
             />
-            {canManageDossies && (
+            {canManageDossies && doDepartamento && (
               <button
                 onClick={() => setShowCreateDossie(true)}
                 className="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
@@ -228,19 +233,23 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
           </div>
         </div>
 
-        <DossiesDataTable
-          dossies={dossies}
-          isLoading={isLoadingDossies}
-          total={dossiesTotal}
-          page={dossiePage}
-          limit={PAGE_LIMIT}
-          searchActive={Boolean(debouncedDossieSearch)}
-          canManage={canManageDossies}
-          onRowClick={(d) => router.push(`/documents?arquivo=${id}&dossie=${d.id}`)}
-          onPageChange={setDossiePage}
-          onEdit={setEditDossieTarget}
-          onDelete={setDeleteDossieTarget}
-        />
+        {doDepartamento ? (
+          <DossiesDataTable
+            dossies={dossies}
+            isLoading={isLoadingDossies}
+            total={dossiesTotal}
+            page={dossiePage}
+            limit={PAGE_LIMIT}
+            searchActive={Boolean(debouncedDossieSearch)}
+            canManage={canManageDossies}
+            onRowClick={(d) => router.push(`/documents?arquivo=${id}&dossie=${d.id}`)}
+            onPageChange={setDossiePage}
+            onEdit={setEditDossieTarget}
+            onDelete={setDeleteDossieTarget}
+          />
+        ) : (
+          <OutroDepartamentoNotice item="Este arquivo" departamentoId={arquivo.departamentoId} />
+        )}
       </div>
 
       {showEdit && <EditArquivoDialog arquivo={arquivo} onClose={() => setShowEdit(false)} />}

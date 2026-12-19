@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { usePermissions, isFullAccessRole } from '@/hooks/use-permissions';
-import { useAuth } from '@/hooks/use-auth';
-import { useDepartments } from '@/hooks/use-departments';
+import { usePermissions } from '@/hooks/use-permissions';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import {
   useClassificarEmLote,
   useFilaDocumentos,
   useFilaDossies,
 } from '@/hooks/use-classificar-documentos';
+import { SemDepartamentoBadge } from '@/components/documents/sem-departamento-badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListaFila } from './lista-fila';
 import { LoteClassificacao } from './lote-classificacao';
@@ -25,34 +25,32 @@ export function FilaClassificarDocumentos() {
 }
 
 function Fila() {
-  const { user } = useAuth();
-  const isAdmin = isFullAccessRole(user?.role);
-  const { data: departamentos } = useDepartments(isAdmin);
+  const { departmentId } = useActiveDepartment();
+  const nomeDepartamento = useDepartmentName();
   const [paginaDossies, setPaginaDossies] = useState(1);
   const [paginaDocumentos, setPaginaDocumentos] = useState(1);
   const [dossieIds, setDossieIds] = useState<readonly string[]>([]);
   const [documentIds, setDocumentIds] = useState<readonly string[]>([]);
-  const [departamentoId, setDepartamentoId] = useState('');
-  const filaDossies = useFilaDossies({ page: paginaDossies, limit: LIMIT });
-  const filaDocumentos = useFilaDocumentos({ page: paginaDocumentos, limit: LIMIT });
+  const filaDossies = useFilaDossies({
+    departamentoId: departmentId,
+    page: paginaDossies,
+    limit: LIMIT,
+  });
+  const filaDocumentos = useFilaDocumentos({
+    departamentoId: departmentId,
+    incluirSemDepartamento: true,
+    page: paginaDocumentos,
+    limit: LIMIT,
+  });
   const classificar = useClassificarEmLote();
 
-  const listaDepartamentos = isAdmin ? (departamentos ?? []) : (user?.departamentos ?? []);
-  const nomeDepartamento = (id: string | null) =>
-    id ? (listaDepartamentos.find((d) => d.id === id)?.nome ?? '—') : 'Sem departamento';
   const dossies = filaDossies.data?.data ?? [];
   const documentos = filaDocumentos.data?.data ?? [];
 
-  const selecionados = [
-    ...dossies.filter((d) => dossieIds.includes(d.id)),
-    ...documentos.filter((d) => documentIds.includes(d.id)),
-  ];
-  const precisaDepartamento = selecionados.some((item) => item.departamentoId === null);
-  const departamentosDoLote = new Set(
-    selecionados.map((item) => item.departamentoId ?? departamentoId).filter((id) => id !== ''),
-  );
-  const departamentoComum =
-    departamentosDoLote.size === 1 ? [...departamentosDoLote][0] : undefined;
+  // Classificados, os Documentos sem departamento entram no Departamento ativo.
+  const semDepartamento = documentos.filter(
+    (d) => d.departamentoId === null && documentIds.includes(d.id),
+  ).length;
 
   function onClassificar(classeId: string) {
     classificar.mutate(
@@ -60,7 +58,7 @@ function Fila() {
         classeId,
         dossieIds: [...dossieIds],
         documentIds: [...documentIds],
-        departamentoId: precisaDepartamento ? departamentoId : undefined,
+        ...(semDepartamento > 0 ? { departamentoId: departmentId } : {}),
       },
       {
         onSuccess: () => {
@@ -75,11 +73,8 @@ function Fila() {
     <div className="space-y-6">
       <LoteClassificacao
         quantidade={dossieIds.length + documentIds.length}
-        departamentoComum={departamentoComum}
-        precisaDepartamento={precisaDepartamento}
-        departamentoOptions={listaDepartamentos.map((d) => ({ value: d.id, label: d.nome }))}
-        departamentoId={departamentoId}
-        onDepartamentoChange={setDepartamentoId}
+        departamentoId={departmentId}
+        semDepartamento={semDepartamento}
         isPending={classificar.isPending}
         onClassificar={onClassificar}
       />
@@ -115,7 +110,12 @@ function Fila() {
         itens={documentos.map((d) => ({
           id: d.id,
           nome: d.nome,
-          departamento: nomeDepartamento(d.departamentoId),
+          departamento:
+            d.departamentoId === null ? (
+              <SemDepartamentoBadge />
+            ) : (
+              nomeDepartamento(d.departamentoId)
+            ),
           detalhe: d.numeroProtocolo,
         }))}
         total={filaDocumentos.data?.total ?? 0}

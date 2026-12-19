@@ -16,6 +16,7 @@ import type { LucideIcon } from 'lucide-react';
 import { MODO_USO } from '@ged/types';
 import type { DashboardSummaryDto } from '@/types';
 import { formatBytes } from '@/lib/utils';
+import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useDocuments } from '@/hooks/use-documents';
 import { useDashboardAdminSummary, useDashboardSummary } from '@/hooks/use-dashboard';
 import { DashboardGreeting } from './dashboard-greeting';
@@ -35,7 +36,11 @@ const RECENT_DOCUMENTS_LIMIT = 5;
 export function DashboardOverview() {
   const summaryQuery = useDashboardSummary();
   const adminSummaryQuery = useDashboardAdminSummary();
-  const recentDocumentsQuery = useDocuments({ limit: RECENT_DOCUMENTS_LIMIT });
+  const { departmentId } = useActiveDepartment();
+  const recentDocumentsQuery = useDocuments({
+    departamentoId: departmentId,
+    limit: RECENT_DOCUMENTS_LIMIT,
+  });
 
   if (summaryQuery.isLoading) {
     return <DashboardSkeleton />;

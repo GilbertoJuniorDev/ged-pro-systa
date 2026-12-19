@@ -23,6 +23,11 @@ export interface FiltroFila {
   readonly limit?: number;
 }
 
+export interface FiltroFilaDocumentos extends FiltroFila {
+  // Com departamentoId: traz também os Documentos sem departamento.
+  readonly incluirSemDepartamento?: boolean;
+}
+
 export interface ClassificacaoEmLote {
   readonly classeId: string;
   readonly dossieIds?: readonly string[];
@@ -59,7 +64,10 @@ export class ClassificarDocumentosService {
     return this.dossiesService.findAll({ ...filtro, semClasse: true }, user);
   }
 
-  listarDocumentos(filtro: FiltroFila, user: JwtPayload): Promise<PaginatedDocuments> {
+  listarDocumentos(
+    filtro: FiltroFilaDocumentos,
+    user: JwtPayload,
+  ): Promise<PaginatedDocuments> {
     return this.documentsService.findAll({ ...filtro, semDossie: true, semClasse: true }, user);
   }
 

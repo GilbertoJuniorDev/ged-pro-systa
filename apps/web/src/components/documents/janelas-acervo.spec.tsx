@@ -310,11 +310,13 @@ it('should keep the typed values when the Arquivo is refreshed behind the window
   nomeDigitado();
 });
 
-it('should keep the Classe when the same department is chosen again', async () => {
-  await abrir(<EditDocumentClassificationDialog document={{ ...DOCUMENTO, departamentoId: null }} onClose={onClose} />);
-  escolher('Selecione o departamento', 'Financeiro');
+it('should keep the Classe, and offer no other department, for a Documento without one', async () => {
+  const semDepartamento = { ...DOCUMENTO, departamentoId: null };
+  const atualizar = await abrir(<EditDocumentClassificationDialog document={semDepartamento} onClose={onClose} />);
+  expect(screen.getByText('Financeiro')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /departamento|Financeiro/i })).not.toBeInTheDocument();
   escolher('Classe', '010 — Pessoal');
-  escolher('Financeiro', 'Financeiro');
+  atualizar(<EditDocumentClassificationDialog document={{ ...semDepartamento }} onClose={onClose} />);
   expect(screen.getByRole('button', { name: 'Classe' })).toHaveTextContent('010 — Pessoal');
 });
 

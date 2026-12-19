@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { DossieDto } from '@/types';
 import { useDossies, useDeleteDossie } from '@/hooks/use-dossies';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
+import { useActiveDepartment } from '@/hooks/use-active-department';
 import { usePermissions } from '@/hooks/use-permissions';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DossiesDataTable } from '../arquivos/dossies-data-table';
@@ -15,11 +16,13 @@ const PAGE_LIMIT = 20;
 export function ArquivoDossiesPanel({ arquivoId }: { arquivoId: string }) {
   const { params, setParams, drillDossie } = useExplorerParams();
   const { hasPermission } = usePermissions();
+  const { departmentId } = useActiveDepartment();
   const canManage = hasPermission('DOSSIES_MANAGE');
   const [showCreate, setShowCreate] = useState(false);
 
   const { data, isLoading, isError } = useDossies({
     arquivoId,
+    departamentoId: departmentId,
     search: params.q || undefined,
     page: params.page,
     limit: PAGE_LIMIT,

@@ -1,4 +1,9 @@
 import { redirect } from 'next/navigation';
+import {
+  canWorkWithoutDepartment,
+  DEPARTMENT_SELECTION_ROUTE,
+  findActiveDepartment,
+} from '@/lib/active-department';
 import { auth } from '@/lib/auth';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 
@@ -19,8 +24,9 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
     redirect('/login');
   }
 
-  if (!session.user?.viewMode && !session.user?.selectedDepartmentId) {
-    redirect('/selecionar-departamento');
+  // Por rota quem decide é o middleware; aqui, o caso em que nenhuma tela pode abrir.
+  if (!findActiveDepartment(session.user) && !canWorkWithoutDepartment(session.user)) {
+    redirect(DEPARTMENT_SELECTION_ROUTE);
   }
 
   const user: SessionUser = {
@@ -30,13 +36,6 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
   };
 
   return (
-    <DashboardShell
-      user={user}
-      viewMode={session.user?.viewMode}
-      selectedDepartmentId={session.user?.selectedDepartmentId}
-      departamentos={session.user?.departamentos}
-    >
-      {children}
-    </DashboardShell>
+    <DashboardShell user={user}>{children}</DashboardShell>
   );
 }

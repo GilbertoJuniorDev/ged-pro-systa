@@ -11,7 +11,7 @@ import {
   useEncerrarArquivo,
   useReabrirArquivo,
 } from '@/hooks/use-arquivos';
-import { useDepartmentFilter } from '@/hooks/use-department-filter';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { usePermissions } from '@/hooks/use-permissions';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
@@ -46,23 +46,17 @@ export function ArquivosPageClient() {
   const { hasPermission } = usePermissions();
   const canManage = hasPermission('ARQUIVOS_MANAGE');
 
-  const [departamentoId, setDepartamentoId] = useState('');
   const [status, setStatus] = useState('');
   const [ano, setAno] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [page, setPage] = useState(1);
   const debouncedSearch = useDebouncedValue(searchInput, 300);
 
-  const { isAdmin, options: departmentOptions, nomeById } = useDepartmentFilter(
-    departamentoId,
-    (v) => {
-      setDepartamentoId(v);
-      setPage(1);
-    },
-  );
+  const { departmentId } = useActiveDepartment();
+  const nomeById = useDepartmentName();
 
   const { data, isLoading, isError } = useArquivos({
-    departamentoId: departamentoId || undefined,
+    departamentoId: departmentId,
     status: (status || undefined) as ArquivoStatus | undefined,
     ano: ano ? Number(ano) : undefined,
     search: debouncedSearch || undefined,
@@ -83,7 +77,7 @@ export function ArquivosPageClient() {
   const arquivos = data?.data ?? [];
   const total = data?.total ?? 0;
   const filtersActive =
-    Boolean(debouncedSearch) || Boolean(status) || Boolean(departamentoId) || Boolean(ano);
+    Boolean(debouncedSearch) || Boolean(status) || Boolean(ano);
 
   return (
     <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
@@ -125,18 +119,6 @@ export function ArquivosPageClient() {
           placeholder="Buscar por nome, código…"
           className="w-full sm:max-w-xs"
         />
-        <div className="max-w-xs">
-          <Combobox
-            value={departamentoId}
-            onValueChange={(v) => {
-              setDepartamentoId(v);
-              setPage(1);
-            }}
-            options={departmentOptions}
-            placeholder="Todos os departamentos"
-            disabled={!isAdmin}
-          />
-        </div>
         <div className="max-w-xs">
           <Combobox
             value={status}

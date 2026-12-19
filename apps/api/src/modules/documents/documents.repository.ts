@@ -53,9 +53,12 @@ export class DocumentsRepository implements IDocumentRepository {
     }
 
     if (filter.departamentoId) {
-      qb.andWhere('document.departamento_id = :departamentoId', {
-        departamentoId: filter.departamentoId,
-      });
+      qb.andWhere(
+        filter.incluirSemDepartamento
+          ? '(document.departamento_id = :departamentoId OR document.departamento_id IS NULL)'
+          : 'document.departamento_id = :departamentoId',
+        { departamentoId: filter.departamentoId },
+      );
     }
     if (filter.dossieId !== undefined) {
       qb.andWhere('document.dossie_id = :dossieId', { dossieId: filter.dossieId });

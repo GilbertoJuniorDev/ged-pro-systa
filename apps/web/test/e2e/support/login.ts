@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /**
  * Login compartilhado dos e2e. Usa os `data-testid` que `auth.e2e.spec.ts` documenta como
@@ -12,16 +12,45 @@ export const hasAdminCredentials = ADMIN_EMAIL !== '' && ADMIN_PASSWORD !== '';
 
 export const MISSING_CREDENTIALS_REASON = 'Requer SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD no ambiente';
 
-/** Entra como admin e passa pela seleção de departamento ("Visualização Admin"). */
+/** Departamento com que os e2e trabalham. Sem ele, vale o primeiro da seleção. */
+const DEPARTMENT = process.env['E2E_DEPARTMENT'] ?? '';
+
+/**
+ * Entra como admin num Departamento ativo de verdade. Com um departamento só, o app entra
+ * direto; com vários, escolhe na tela de seleção. Falha, dizendo o motivo, se a sessão não sair
+ * da seleção: sem departamento as telas de trabalho não abrem, e cada teste falharia por outra
+ * razão, ou passaria olhando a tela errada.
+ */
 export async function loginAsAdmin(page: Page): Promise<void> {
   await page.goto('/login');
   await page.fill('[data-testid="email"]', ADMIN_EMAIL);
   await page.fill('[data-testid="password"]', ADMIN_PASSWORD);
   await page.click('[data-testid="submit"]');
-  // Todo login passa por /selecionar-departamento; "Visualização Admin" é o atalho que ignora
-  // o escopo de departamento. O clique espera o botão: checar só se ele já está visível
-  // deixaria a sessão sem contexto quando a tela demora.
-  await page.waitForURL('**/selecionar-departamento', { timeout: 30_000 });
-  await page.getByRole('button', { name: /visualização admin/i }).click();
-  await page.waitForURL((url) => !url.pathname.includes('selecionar-departamento'), { timeout: 30_000 });
+  await page.waitForURL((url) => url.pathname !== '/login', { timeout: 30_000 });
+
+  const tarja = page.getByRole('region', { name: 'Departamento ativo' });
+  const titulo = page.getByRole('heading', { level: 1, name: /^Olá, / });
+  await tarja.or(titulo).first().waitFor({ timeout: 30_000 });
+
+  if (await titulo.isVisible()) {
+    const opcoes = page.getByRole('main').getByRole('button');
+    const nomes = (await opcoes.allInnerTexts()).map((nome) => nome.trim());
+    const indice = DEPARTMENT === '' ? 0 : nomes.indexOf(DEPARTMENT);
+    if (indice < 0 || nomes.length === 0) {
+      throw new Error(
+        nomes.length === 0
+          ? 'O admin não tem departamento ativo. Cadastre um antes de rodar os e2e.'
+          : `E2E_DEPARTMENT="${DEPARTMENT}" não está na seleção. Disponíveis: ${nomes.join(', ')}.`,
+      );
+    }
+    await opcoes.nth(indice).click();
+    await page
+      .waitForURL((url) => url.pathname !== '/selecionar-departamento', { timeout: 30_000 })
+      .catch((cause: unknown) => {
+        throw new Error(`"${nomes[indice]}" não foi aceito: a sessão ficou na seleção.`, { cause });
+      });
+    await expect(tarja).toContainText(nomes[indice] ?? '', { timeout: 30_000 });
+  } else if (DEPARTMENT !== '') {
+    await expect(tarja).toContainText(DEPARTMENT);
+  }
 }

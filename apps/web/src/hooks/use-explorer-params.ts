@@ -11,7 +11,6 @@ export interface ExplorerParams {
   readonly arquivo?: string;
   readonly dossie?: string;
   readonly page: number;
-  readonly depto: string;
   readonly status: string;
   readonly fase: string;
   readonly conf: string;
@@ -60,7 +59,6 @@ export function useExplorerParams(): {
     arquivo: searchParams.get('arquivo') ?? undefined,
     dossie: searchParams.get('dossie') ?? undefined,
     page: Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1,
-    depto: searchParams.get('depto') ?? '',
     status: searchParams.get('status') ?? '',
     fase: searchParams.get('fase') ?? '',
     conf: searchParams.get('conf') ?? '',
@@ -72,6 +70,7 @@ export function useExplorerParams(): {
 
   function setParams(patch: ParamPatch, opts: { mode: 'push' | 'replace' } = { mode: 'replace' }): void {
     const next = new URLSearchParams(searchParams.toString());
+    next.delete('depto'); // filtro de links antigos: o departamento vem da Tarja
     for (const key of Object.keys(patch) as (keyof ExplorerParams)[]) {
       const value = patch[key];
       if (isDefault(key, value)) {

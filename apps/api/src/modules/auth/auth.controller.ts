@@ -26,12 +26,12 @@ import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import type { JwtPayload, MeResponseDto } from '@ged/types';
-import { ROLE } from '@ged/database';
 import { UserPermissionsService } from '../user-permissions/user-permissions.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DepartmentsService } from '../departments/departments.service';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
+import { PRIVILEGED_ROLES } from '../documents/access-scope';
 
 @ApiTags('auth')
 @UseGuards(JwtAuthGuard)
@@ -140,16 +140,14 @@ export class AuthController {
       ),
     ];
 
-    const departamentos =
-      user.role === ROLE.SUPER_ADMIN
-        ? (await this.departmentsService.findAllActive()).map((department) => ({
-            id: department.id,
-            nome: department.nome,
-          }))
-        : (await this.userDepartmentsService.findByUserId(user.sub)).map((ud) => ({
-            id: ud.departamento.id,
-            nome: ud.departamento.nome,
-          }));
+    // Departamentos que podem ser o Departamento ativo: só os ativos. Papéis privilegiados já
+    // têm acesso irrestrito na API, então recebem todos; os demais, os seus vínculos.
+    const disponiveis = PRIVILEGED_ROLES.includes(user.role)
+      ? await this.departmentsService.findAllActive()
+      : (await this.userDepartmentsService.findByUserId(user.sub))
+          .map((ud) => ud.departamento)
+          .filter((departamento) => departamento.isActive);
+    const departamentos = disponiveis.map(({ id, nome }) => ({ id, nome }));
 
     const { modoUso } = await this.modoUsoService.obterModoAtual();
 

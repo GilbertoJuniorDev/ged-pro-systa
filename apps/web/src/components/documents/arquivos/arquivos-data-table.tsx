@@ -92,7 +92,7 @@ export function ArquivosDataTable({
                   }
                   suggestions={
                     filtersActive
-                      ? ['Verifique a ortografia', 'Remova o filtro de status ou departamento']
+                      ? ['Verifique a ortografia', 'Remova algum filtro']
                       : ['Crie o primeiro arquivo para organizar a guarda física dos documentos.']
                   }
                 />

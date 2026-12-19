@@ -90,7 +90,7 @@ beforeEach(() => {
     ],
   });
   useSession.mockReturnValue({
-    data: { user: { role: 'ADMIN', accessToken: 't', departamentos: [] } },
+    data: { user: { role: 'ADMIN', accessToken: 't', selectedDepartmentId: 'dept-rh', departamentos: [{ id: 'dept-rh', nome: 'RH' }] } },
     status: 'authenticated',
   });
 });
@@ -108,13 +108,12 @@ describe('EditDocumentClassificationDialog', () => {
     expect(mutate.mock.calls[0][0]).toEqual({ id: 'doc-1', payload: { classeId: 'contratos' } });
   });
 
-  it('documento sem departamento: envia o departamento escolhido junto com a Classe', async () => {
+  it('documento sem departamento: vai para o Departamento ativo junto com a Classe', async () => {
     render(
       <EditDocumentClassificationDialog document={documento({ departamentoId: null })} onClose={jest.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Selecione o departamento' }));
-    fireEvent.click(screen.getByRole('option', { name: 'RH' }));
+    expect(screen.getByText('RH')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Classe' }));
     fireEvent.click(screen.getByRole('option', { name: '01.2 — Admissões' }));
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
