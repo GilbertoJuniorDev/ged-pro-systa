@@ -111,4 +111,65 @@ describe('ListTable', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar todos desta página' }));
     expect(onChange).toHaveBeenLastCalledWith(['outra-pagina']);
   });
+
+  it('should let a row that links, selects and acts keep each control apart', () => {
+    const onChange = jest.fn();
+    const onSelect = jest.fn();
+    const abertas: boolean[] = [];
+    // Segura a navegação, que o jsdom não faz, e anota se o Ctrl chegou ao link da linha.
+    const anotar = (event: MouseEvent): void => {
+      if (!(event.target instanceof Element) || !event.target.closest('a')) return;
+      event.preventDefault();
+      if (event.target.closest('[data-row-opener]')) abertas.push(event.ctrlKey);
+    };
+    document.addEventListener('click', anotar, true);
+    montar({
+      columns: [
+        { header: 'Nome', cell: (i) => i.nome, note: () => <a href="/pedido">Exclusão pendente</a> },
+        { header: 'Fase', cell: (i) => i.fase },
+      ],
+      rowHref: (i) => `/documents/${i.id}`,
+      selection: { selected: [], onChange, allLabel: 'Selecionar todos' },
+      actions: () => [
+        { label: 'Baixar', onSelect },
+        { label: 'Excluir', tone: 'danger', onSelect },
+      ],
+    });
+    const contrato = within(linha('Contrato'));
+
+    fireEvent.click(contrato.getByRole('checkbox'));
+    expect(onChange).toHaveBeenCalledWith(['a']);
+    fireEvent.click(contrato.getByRole('link', { name: 'Exclusão pendente' }));
+    fireEvent.click(contrato.getByRole('button', { name: 'Ações de Contrato' }));
+    fireEvent.click(contrato.getByRole('separator'));
+    fireEvent.click(contrato.getByRole('menuitem', { name: 'Baixar' }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(abertas).toEqual([]);
+
+    fireEvent.click(contrato.getByText('Corrente'), { ctrlKey: true });
+    fireEvent.click(contrato.getByText('Corrente'));
+    expect(abertas).toEqual([true, false]);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(contrato.getByRole('link', { name: 'Contrato' }).querySelector('a, button, input')).toBeNull();
+    document.removeEventListener('click', anotar, true);
+  });
+
+  it('should not open the row while its text is being selected', () => {
+    const onRowOpen = jest.fn();
+    montar({ onRowOpen });
+    window.getSelection()?.selectAllChildren(screen.getByText('Corrente'));
+    fireEvent.click(screen.getByText('Corrente'));
+    expect(onRowOpen).not.toHaveBeenCalled();
+
+    window.getSelection()?.removeAllRanges();
+    fireEvent.click(screen.getByText('Corrente'));
+    expect(onRowOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('should mark only the highlighted rows, in the card and in the table', () => {
+    montar({ isHighlighted: (i) => i.id === 'b' });
+    const faixas = ['max-md:border-l-warning', 'md:[&>td:first-child]:inset-shadow-warning'];
+    expect(linha('Ofício')).toHaveClass(...faixas);
+    for (const faixa of faixas) expect(linha('Contrato')).not.toHaveClass(faixa);
+  });
 });
