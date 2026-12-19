@@ -71,7 +71,7 @@ for (const alvo of JANELAS_ADMIN) {
         if (!(await janela.isVisible())) await abrirJanela(page, alvo);
         await fechar();
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        if (!alvo.origemSemFoco) await expect(alvo.origem(page)).toBeFocused();
+        await expect(alvo.origem(page)).toBeFocused();
       }
     }
   });

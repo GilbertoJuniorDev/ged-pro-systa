@@ -37,6 +37,12 @@ async function abrir(lista: ReactElement, dados: unknown): Promise<void> {
   await waitFor(() => expect(client.isFetching()).toBe(0));
 }
 
+/** Abre o menu da linha e escolhe a ação. */
+function escolher(linha: string, acao: string): void {
+  fireEvent.click(screen.getByRole('button', { name: `Ações de ${linha}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: acao }));
+}
+
 const esc = () => fireEvent.keyDown(document.body, { key: 'Escape' });
 
 beforeEach(() => {
@@ -56,8 +62,7 @@ describe.each([
     api.delete.mockRejectedValueOnce(new Error('Falha simulada')).mockResolvedValueOnce(undefined);
     await abrir(lista, [{ id: 'x1', ...DATAS, ...item }]);
     const abrirJanela = () => {
-      const [botao] = screen.getAllByRole('button', { name: abrirPor });
-      if (botao) fireEvent.click(botao);
+      escolher('Alvo', abrirPor);
       return screen.getByRole('dialog', { name: titulo });
     };
 
@@ -78,6 +83,24 @@ describe.each([
   });
 });
 
+it('should explain why the signed-in admin cannot edit, deactivate or delete themselves', async () => {
+  await abrir(<UserList />, [{ ...USUARIO, id: 'admin', role: 'SUPER_ADMIN' }]);
+  fireEvent.click(screen.getByRole('button', { name: 'Ações de Alvo' }));
+  for (const [acao, verbo] of [['Editar usuário', 'editar'], ['Desativar usuário', 'desativar'], ['Excluir usuário', 'excluir']]) {
+    const item = screen.getByRole('menuitem', { name: acao });
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item).toHaveAccessibleDescription(`Você não pode ${verbo} o próprio usuário.`);
+  }
+  expect(screen.getByRole('menuitem', { name: 'Ver detalhes' })).toHaveAttribute('href', '/admin/users/admin');
+});
+
+it('should return focus to the audit row after its window closes', async () => {
+  await abrir(<AuditLogTable />, { data: [AUDITORIA], total: 1, page: 1, limit: 20 });
+  fireEvent.click(screen.getByText('UPDATE_PERMISSION'));
+  esc();
+  await waitFor(() => expect(screen.getByRole('button', { name: /, UPDATE_PERMISSION/ })).toHaveFocus());
+});
+
 it('should show the audit log in a read-only window that closes with Esc', async () => {
   await abrir(<AuditLogTable />, { data: [AUDITORIA], total: 1, page: 1, limit: 20 });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -93,7 +116,7 @@ it('should show the audit log in a read-only window that closes with Esc', async
 
 it('should show the error log in a read-only window that closes with Esc', async () => {
   await abrir(<ErrorLogTable />, { data: [ERRO], total: 1, page: 1, limit: 20 });
-  fireEvent.click(screen.getByRole('button', { name: 'Detalhes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Detalhes: Falha ao gravar' }));
 
   const janela = screen.getByRole('dialog', { name: 'API · ERROR' });
   expect(within(janela).getByText('Falha ao gravar')).toBeInTheDocument();
@@ -104,8 +127,7 @@ it('should show the error log in a read-only window that closes with Esc', async
 
 it('should open the user permissions in a read-only window that closes with Esc', async () => {
   await abrir(<UserList />, [USUARIO]);
-  const [botao] = screen.getAllByRole('button', { name: 'Gerenciar permissões' });
-  if (botao) fireEvent.click(botao);
+  escolher('Alvo', 'Gerenciar permissões');
 
   expect(screen.getByRole('dialog', { name: 'Permissões' })).toHaveAccessibleDescription('Alvo');
   esc();

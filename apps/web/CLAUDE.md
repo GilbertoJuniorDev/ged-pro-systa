@@ -70,6 +70,48 @@ Toda janela usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa `Confi
 4. Confirmação própria (`DeleteConfirm` e afins) vira `ConfirmDialog`; `description` aceita JSX.
 5. Prove no navegador, com clique real: abrir, fechar, descartar e salvar. Base: `test/e2e/janelas.e2e.spec.ts`. No Jest, `showModal` vem de `jest.setup.ts`.
 
+## Tabelas
+
+Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a partir de 768 px, cartões abaixo. `DataTable`, `TableSkeletonRows` e `<table>` escrita na tela são o modelo antigo.
+
+```tsx
+<ListTable
+  label="Arquivos"
+  columns={[
+    { header: 'Nome', cell: (a) => a.nome, note: (a) => a.pendente && <PendenteBadge /> },
+    isGed && { header: 'Fase', cell: (a) => <FaseBadge fase={a.fase} /> },
+    { header: 'Dossiês', cell: (a) => a.dossiesCount, align: 'right', className: 'tabular-nums' },
+  ]}
+  rows={data?.data}                        // undefined = carregando; [] = vazio
+  rowKey={(a) => a.id}
+  rowLabel={(a) => a.nome}                 // "Ações de {nome}", "Selecionar {nome}"
+  error={isError && 'Erro ao carregar os arquivos.'}
+  empty={{ icon: <Archive className="size-8" aria-hidden="true" />, title: 'Nenhum arquivo.' }}
+  rowHref={(a) => `/documents/arquivos/${a.id}`}
+  actions={(a) => [
+    canEdit && { label: 'Editar', icon: Pencil, onSelect: () => setEditTarget(a) },
+    { label: 'Remover', icon: Trash2, tone: 'danger', onSelect: () => setDeleteTarget(a),
+      disabledReason: a.dossiesCount > 0 ? 'Este Arquivo tem Dossiês.' : undefined },
+  ]}
+/>
+{data && <Pagination total={data.total} page={data.page} limit={data.limit} onPageChange={setPage} itemLabel={['arquivo', 'arquivos']} />}
+```
+
+- A base já faz: cartão com o nome de cada campo, espera, vazio e erro na mesma moldura, fundo sólido, alvos de 44 px e semântica de tabela nas duas formas. A linha existe **uma vez** no HTML e o CSS decide a forma: não escolha em JavaScript nem escreva uma lista à parte para o celular.
+- **Colunas**: a primeira é o título do cartão; `header` é único. `className` estiliza só o valor; corte de texto só na tabela (`md:max-w-xs md:truncate`), para o cartão mostrar tudo. `note` fica abaixo do valor e fora do link da linha: selo com link vai nele, nunca dentro de `cell` da primeira coluna.
+- **Abrir a linha**: `rowHref` (página) ou `onRowOpen` (janela). A linha toda é clicável, e o primeiro campo vira o link ou botão que recebe o foco. Não ponha `onClick` em `<tr>`.
+- **Ações** (`ActionMenu`, também fora de tabela): menu com teclado e toque; `tone: 'danger'` vai para o fim, separada. Com uma ação só aparece o botão dela, sem menu. Para desabilitar, `disabledReason`, sempre com o motivo. O foco volta ao botão do menu antes de `onSelect`, então a janela aberta o devolve para lá.
+- **Seleção em lote**: `selection={{ selected, onChange, allLabel }}`, com ids de `rowKey`; os de outras páginas são preservados.
+- **Destaque**: `isHighlighted` põe uma faixa de atenção, só visual. Diga o motivo em texto numa coluna.
+- Ordenação não existe: nenhuma tabela ordena hoje. Filtros e `Pagination` ficam na tela, fora da tabela.
+
+**Migrar uma tabela antiga:**
+
+1. Cada `<th>`/`<td>` vira uma coluna; os botões da linha viram `actions`, com as mesmas condições de permissão. Status repetido nos cadastros: `AtivoBadge`.
+2. Apague o esqueleto, o `return` antecipado de erro, a linha de vazio e a lista só do celular. Com valor padrão `[]` no hook, passe `rows={isLoading ? undefined : itens}`.
+3. Se a tabela estava dentro de um cartão com título, ponha o título acima dela: a moldura é da base.
+4. No Jest, as ações ficam em `menuitem` depois de abrir "Ações de …". No navegador, inclua a tela em `test/e2e/tabelas-admin.e2e.spec.ts` ou num teste como ele.
+
 ## Estilo
 
 - Tailwind **v4 CSS-first** (sem `tailwind.config`). Merge de classes: `cn()` de `lib/utils`.

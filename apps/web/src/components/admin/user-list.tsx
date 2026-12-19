@@ -3,11 +3,24 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
+import {
+  CircleCheck,
+  CircleOff,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  SquareArrowOutUpRight,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { ROLE } from '@ged/types';
 import type { UserDto } from '@/types';
 import { useUsers, useToggleUserActive, useDeleteUser } from '@/hooks/use-users';
 import { ROLE_LABELS } from '@/lib/role-labels';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import type { MenuAction } from '@/components/ui/action-menu';
+import { ListTable } from '@/components/ui/list-table';
+import { AtivoBadge } from './ativo-badge';
 import { EditUserDialog } from './edit-user-dialog';
 import { UsuarioPermissoesModal } from './usuario-permissoes/usuario-permissoes-modal';
 
@@ -26,7 +39,7 @@ function UserInitials({ name }: { name: string }) {
     .toUpperCase();
 
   return (
-    <span aria-hidden="true" className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary ring-1 ring-ring/30 flex-shrink-0">
+    <span aria-hidden="true" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-primary ring-1 ring-ring/30">
       {initials}
     </span>
   );
@@ -34,7 +47,7 @@ function UserInitials({ name }: { name: string }) {
 
 export function UserList() {
   const { data: session } = useSession();
-  const { data: users, isLoading, isError } = useUsers();
+  const { data: users, isError } = useUsers();
   const { mutateAsync: toggleActive } = useToggleUserActive();
   const deleteUser = useDeleteUser();
 
@@ -54,321 +67,98 @@ export function UserList() {
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="bg-surface rounded-2xl border border-border p-6">
-        <div className="animate-pulse space-y-3">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-14 bg-background rounded-lg" />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <div className="bg-surface rounded-2xl border border-border p-6 text-center">
-        <p className="text-danger text-sm">Erro ao carregar usuários.</p>
-      </div>
-    );
+  function acoes(user: UserDto): readonly MenuAction[] {
+    const isSelf = user.id === currentUserId;
+    const isAdmin = user.role === ROLE.ADMIN || user.role === ROLE.SUPER_ADMIN;
+    const proprio = (verbo: string) => (isSelf ? `Você não pode ${verbo} o próprio usuário.` : undefined);
+    return [
+      { label: 'Ver detalhes', icon: SquareArrowOutUpRight, href: `/admin/users/${user.id}` },
+      { label: 'Gerenciar permissões', icon: ShieldCheck, onSelect: () => setPermissoesUser(user) },
+      {
+        label: 'Editar usuário',
+        icon: Pencil,
+        disabledReason: isAdmin ? proprio('editar') : undefined,
+        onSelect: () => setEditingUser(user),
+      },
+      {
+        label: user.isActive ? 'Desativar usuário' : 'Ativar usuário',
+        icon: user.isActive ? CircleOff : CircleCheck,
+        disabledReason:
+          togglingId === user.id ? 'Alteração em andamento…' : proprio(user.isActive ? 'desativar' : 'ativar'),
+        onSelect: () => void handleToggleActive(user),
+      },
+      {
+        label: 'Excluir usuário',
+        icon: Trash2,
+        tone: 'danger',
+        disabledReason: proprio('excluir'),
+        onSelect: () => setDeletingUser(user),
+      },
+    ];
   }
 
   return (
     <>
-      <div className="bg-surface rounded-2xl border border-border overflow-hidden">
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-semibold text-foreground">Usuários do sistema</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">{users?.length ?? 0} usuários cadastrados</p>
-          </div>
-          <Link
-            href="/admin/users/new"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-pill bg-primary hover:bg-primary-hover text-primary-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-surface"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            Novo Usuário
-          </Link>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-base font-semibold text-foreground">Usuários do sistema</h3>
+          {users && <p className="mt-0.5 text-xs text-muted-foreground">{users.length} usuários cadastrados</p>}
         </div>
-
-        {!users?.length ? (
-          <div className="p-8 text-center text-muted-foreground text-sm">Nenhum usuário cadastrado.</div>
-        ) : (
-          <>
-            {/* Mobile card list */}
-            <div className="block sm:hidden divide-y divide-border">
-              {users.map((user) => {
-                const isSelf = user.id === currentUserId;
-                const isToggling = togglingId === user.id;
-
-                return (
-                  <div key={user.id} className="px-4 py-4 flex flex-col gap-3">
-                    {/* Top row: avatar + info + role */}
-                    <div className="flex items-center gap-3">
-                      <UserInitials name={user.name} />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-foreground truncate">
-                          {user.name}
-                          {isSelf && (
-                            <span className="ml-2 text-xs text-muted-foreground">(você)</span>
-                          )}
-                        </p>
-                        <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-                      </div>
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium flex-shrink-0 ${ROLE_COLORS[user.role] ?? ROLE_COLORS.VIEWER}`}
-                      >
-                        {ROLE_LABELS[user.role] ?? user.role}
-                      </span>
-                    </div>
-
-                    {/* Middle row: status */}
-                    <div>
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          user.isActive
-                            ? 'bg-surface text-success ring-1 ring-success/40'
-                            : 'bg-foreground/10 text-muted-foreground ring-1 ring-border'
-                        }`}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${user.isActive ? 'bg-success' : 'bg-foreground/10'}`}
-                        />
-                        {user.isActive ? 'Ativo' : 'Inativo'}
-                      </span>
-                    </div>
-
-                    {/* Bottom row: actions */}
-                    <div className="flex items-center justify-between border-t border-border pt-3">
-                      <Link
-                        href={`/admin/users/${user.id}`}
-                        aria-label="Ver detalhes"
-                        className="p-2 rounded-lg text-muted-foreground hover:text-info hover:bg-info/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                        </svg>
-                      </Link>
-
-                      <button
-                        type="button"
-                        onClick={() => setPermissoesUser(user)}
-                        aria-label="Gerenciar permissões"
-                        className="p-2 rounded-lg text-muted-foreground hover:text-primary-hover hover:bg-primary/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                        </svg>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setEditingUser(user)}
-                        disabled={isSelf && (user.role === ROLE.ADMIN || user.role === ROLE.SUPER_ADMIN)}
-                        aria-label="Editar usuário"
-                        className="p-2 rounded-lg text-muted-foreground hover:text-primary-hover hover:bg-primary/15 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
-                        </svg>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleToggleActive(user)}
-                        disabled={isSelf || isToggling}
-                        aria-label={user.isActive ? 'Desativar usuário' : 'Ativar usuário'}
-                        className={`p-2 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning ${
-                          user.isActive
-                            ? 'text-muted-foreground hover:text-warning hover:bg-warning/20'
-                            : 'text-muted-foreground hover:text-success hover:bg-success/20'
-                        }`}
-                      >
-                        {isToggling ? (
-                          <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                          </svg>
-                        ) : user.isActive ? (
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                          </svg>
-                        ) : (
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                          </svg>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setDeletingUser(user)}
-                        disabled={isSelf}
-                        aria-label="Excluir usuário"
-                        className="p-2 rounded-lg text-muted-foreground hover:text-danger hover:bg-danger/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
-                      >
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Desktop table */}
-            <div className="hidden sm:block overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-border bg-foreground/5">
-                  <th className="text-left px-5 py-3 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Usuário
-                  </th>
-                  <th className="text-left px-5 py-3 text-xs font-medium text-muted-foreground uppercase tracking-wider hidden sm:table-cell">
-                    Função
-                  </th>
-                  <th className="text-left px-5 py-3 text-xs font-medium text-muted-foreground uppercase tracking-wider hidden md:table-cell">
-                    Status
-                  </th>
-                  <th className="text-right px-5 py-3 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Ações
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {users.map((user) => {
-                  const isSelf = user.id === currentUserId;
-                  const isToggling = togglingId === user.id;
-
-                  return (
-                    <tr key={user.id} className="hover:bg-foreground/5 transition-colors">
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <UserInitials name={user.name} />
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-foreground truncate">
-                              {user.name}
-                              {isSelf && (
-                                <span className="ml-2 text-xs text-muted-foreground">(você)</span>
-                              )}
-                            </p>
-                            <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3.5 hidden sm:table-cell">
-                        <span
-                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_COLORS[user.role] ?? ROLE_COLORS.VIEWER}`}
-                        >
-                          {ROLE_LABELS[user.role] ?? user.role}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 hidden md:table-cell">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                            user.isActive
-                              ? 'bg-surface text-success ring-1 ring-success/40'
-                              : 'bg-foreground/10 text-muted-foreground ring-1 ring-border'
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${user.isActive ? 'bg-success' : 'bg-foreground/10'}`}
-                          />
-                          {user.isActive ? 'Ativo' : 'Inativo'}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center justify-end gap-1">
-                          {/* Ver Detalhes */}
-                          <Link
-                            href={`/admin/users/${user.id}`}
-                            aria-label="Ver detalhes"
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-info hover:bg-info/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                            </svg>
-                          </Link>
-
-                          {/* Permissões */}
-                          <button
-                            type="button"
-                            onClick={() => setPermissoesUser(user)}
-                            aria-label="Gerenciar permissões"
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-primary-hover hover:bg-primary/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-                            </svg>
-                          </button>
-
-                          {/* Edit */}
-                          <button
-                            type="button"
-                            onClick={() => setEditingUser(user)}
-                            disabled={isSelf && (user.role === ROLE.ADMIN || user.role === ROLE.SUPER_ADMIN)}
-                            aria-label="Editar usuário"
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-primary-hover hover:bg-primary/15 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
-                            </svg>
-                          </button>
-
-                          {/* Toggle active */}
-                          <button
-                            type="button"
-                            onClick={() => handleToggleActive(user)}
-                            disabled={isSelf || isToggling}
-                            aria-label={user.isActive ? 'Desativar usuário' : 'Ativar usuário'}
-                            className={`p-1.5 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning ${
-                              user.isActive
-                                ? 'text-muted-foreground hover:text-warning hover:bg-warning/20'
-                                : 'text-muted-foreground hover:text-success hover:bg-success/20'
-                            }`}
-                          >
-                            {isToggling ? (
-                              <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                              </svg>
-                            ) : user.isActive ? (
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                              </svg>
-                            ) : (
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                              </svg>
-                            )}
-                          </button>
-
-                          {/* Delete */}
-                          <button
-                            type="button"
-                            onClick={() => setDeletingUser(user)}
-                            disabled={isSelf}
-                            aria-label="Excluir usuário"
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-danger hover:bg-danger/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-                            </svg>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            </div>
-          </>
-        )}
+        <Link
+          href="/admin/users/new"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          Novo Usuário
+        </Link>
       </div>
+
+      <ListTable
+        label="Usuários do sistema"
+        columns={[
+          {
+            header: 'Usuário',
+            cell: (user) => (
+              <div className="flex items-center gap-3">
+                <UserInitials name={user.name} />
+                <div className="min-w-0">
+                  <p>
+                    {user.name}
+                    {user.id === currentUserId && (
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">(você)</span>
+                    )}
+                  </p>
+                  <p className="text-xs font-normal text-muted-foreground">{user.email}</p>
+                </div>
+              </div>
+            ),
+          },
+          {
+            header: 'Função',
+            cell: (user) => (
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_COLORS[user.role] ?? ROLE_COLORS.VIEWER}`}
+              >
+                {ROLE_LABELS[user.role] ?? user.role}
+              </span>
+            ),
+          },
+          {
+            header: 'Status',
+            cell: (user) =>
+              togglingId === user.id ? 'Alterando…' : <AtivoBadge isActive={user.isActive} />,
+          },
+        ]}
+        rows={users}
+        rowKey={(user) => user.id}
+        rowLabel={(user) => user.name}
+        error={isError && 'Erro ao carregar usuários.'}
+        empty={{
+          icon: <Users className="size-8" strokeWidth={1.5} aria-hidden="true" />,
+          title: 'Nenhum usuário cadastrado.',
+        }}
+        actions={acoes}
+      />
 
       {editingUser && (
         <EditUserDialog user={editingUser} onClose={() => setEditingUser(null)} />
