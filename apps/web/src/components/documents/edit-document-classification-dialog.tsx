@@ -7,6 +7,8 @@ import type { DocumentDto, UpdateDocumentInput } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
 import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { useDossieOptions } from '@/hooks/use-dossies';
+import { useModoUso } from '@/hooks/use-modo-uso';
+import { usePermissions } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
 import { ClasseField } from './classe-field';
@@ -28,6 +30,9 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   const updateDocument = useUpdateDocument();
   const { departmentId } = useActiveDepartment();
   const nomeDepartamento = useDepartmentName();
+  const { isGed } = useModoUso();
+  const rotulo = isGed ? 'Classe' : 'Categoria';
+  const podeClassificar = usePermissions().hasPermission('DOCUMENTS_CLASSIFY');
 
   // Documento ainda sem departamento: a classificação o leva para o Departamento ativo.
   const semDepartamento = document.departamentoId === null;
@@ -73,7 +78,11 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   return (
     <Dialog
       title="Alterar classificação"
-      description={`"${document.nome}"`}
+      description={
+        semDepartamento
+          ? `"${document.nome}" está sem departamento. Ao salvar, ele vai para ${nomeDepartamento(departamentoId ?? null)}, o Departamento ativo.`
+          : `"${document.nome}"`
+      }
       onClose={onClose}
       onSubmit={handleSubmit(onSubmit)}
       submitLabel="Salvar"
@@ -98,12 +107,20 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
         render={({ field }) => (
           <ClasseField
             id="classificacao-classeId"
+            label={rotulo}
+            placeholder={`Selecione a ${rotulo}`}
             departamentoId={departamentoId}
             value={emDossie ? '' : field.value}
             onChange={field.onChange}
-            disabled={emDossie}
+            disabled={emDossie || !podeClassificar}
             error={errors.classeId?.message}
-            hint={emDossie ? 'O documento usa a Classe do Dossiê.' : undefined}
+            hint={
+              emDossie
+                ? `O documento usa a ${rotulo} do Dossiê.`
+                : podeClassificar
+                  ? undefined
+                  : `Só quem pode classificar documentos muda a ${rotulo}.`
+            }
           />
         )}
       />

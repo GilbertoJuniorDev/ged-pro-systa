@@ -15,6 +15,12 @@ export class QueryDossieDto {
   @IsUUID()
   readonly classeId?: string;
 
+  // Só Dossiês com Classe.
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  readonly comClasse?: boolean;
+
   @IsOptional()
   @Transform(toBoolean)
   @IsBoolean()

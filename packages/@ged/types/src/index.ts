@@ -520,6 +520,8 @@ export interface DossieQuery {
   readonly departamentoId?: string;
   readonly arquivoId?: string;
   readonly classeId?: string;
+  // Só Dossiês com Classe.
+  readonly comClasse?: boolean;
   readonly semArquivo?: boolean;
   readonly search?: string;
   readonly page?: number;
@@ -683,11 +685,39 @@ export interface ReabrirInput {
   readonly motivo: string;
 }
 
+// Filtro por Validade: no dia do vencimento ainda é válido; sem Validade, também.
+export const FILTRO_VALIDADE = {
+  VALIDOS: 'VALIDOS',
+  VENCIDOS: 'VENCIDOS',
+} as const;
+
+export type FiltroValidade = (typeof FILTRO_VALIDADE)[keyof typeof FILTRO_VALIDADE];
+
+// GET /documents/indicadores: totais gerais dos mesmos filtros e acesso da lista, sem página.
+// Cada um conta o que a lista traz ao ser filtrada por ele, com os demais filtros mantidos:
+// Total, Válidos e Vencidos trocam o filtro de Validade; Confidenciais, o de Nível de acesso.
+export interface DocumentosIndicadoresDto {
+  readonly total: number;
+  readonly validos: number;
+  readonly vencidos: number;
+  // Restritos e Sigilosos.
+  readonly confidenciais: number;
+  // Algum Documento do departamento (ou dos avulsos) tem Classe, com ou sem filtros: no RED é
+  // o que faz a coluna "Categoria" existir, sem ir e vir a cada página ou busca.
+  readonly usaClasse: boolean;
+}
+
 export interface DocumentDto {
   readonly id: string;
   readonly nome: string;
   readonly descricao: string | null;
   readonly validade: string | null;
+  // Validade anterior a hoje, pela regra do servidor. Não a recalcule na tela.
+  readonly vencido: boolean;
+  // Só na listagem: o usuário pode alterar este Documento (além da permissão de cada ação).
+  readonly podeAlterar?: boolean;
+  // Só na listagem: o Dossiê, se o usuário pode abri-lo.
+  readonly dossie?: { readonly id: string; readonly nome: string } | null;
   readonly nivelAcesso: NivelAcesso;
   readonly departamentoId: string | null;
   // Classe própria (documento avulso) ou, para documento em Dossiê, a Classe do Dossiê.

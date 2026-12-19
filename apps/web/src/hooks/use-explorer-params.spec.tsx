@@ -40,6 +40,8 @@ describe('useExplorerParams — defaults and parsing', () => {
       fase: '',
       conf: '',
       classe: '',
+      validade: '',
+      filtroDossie: '',
       avulsos: 'documentos',
     });
     expect(result.current.mode).toBe('view');
@@ -57,16 +59,36 @@ describe('useExplorerParams — defaults and parsing', () => {
     expect(result.current.params.page).toBe(1);
   });
 
-  it('reads q, status, fase, conf and classe verbatim', () => {
-    setup('q=contrato&status=ABERTO&fase=CORRENTE&conf=RESTRITO&classe=classe-1');
+  it('reads q and every valid filter', () => {
+    setup('q=contrato&status=ABERTO&fase=CORRENTE&conf=RESTRITO&classe=b7f1a1de-0000-4000-8000-000000000001&validade=VENCIDOS&filtroDossie=b7f1a1de-0000-4000-8000-000000000002');
     const { result } = renderHook(() => useExplorerParams());
     expect(result.current.params).toMatchObject({
       q: 'contrato',
       status: 'ABERTO',
       fase: 'CORRENTE',
       conf: 'RESTRITO',
-      classe: 'classe-1',
+      classe: 'b7f1a1de-0000-4000-8000-000000000001',
+      validade: 'VENCIDOS',
+      filtroDossie: 'b7f1a1de-0000-4000-8000-000000000002',
     });
+  });
+
+  it('treats an invalid filter in a shared address as no filter, and drops it from the next ones', () => {
+    setup('view=documentos&validade=ontem&fase=X&conf=secreto&classe=1&filtroDossie=abc&page=2.5');
+    const { result } = renderHook(() => useExplorerParams());
+
+    expect(result.current.params).toMatchObject({
+      validade: '', fase: '', conf: '', classe: '', filtroDossie: '', page: 1,
+    });
+    expect(result.current.hrefFor({ validade: 'VENCIDOS', page: undefined })).toBe(
+      '/documents?view=documentos&validade=VENCIDOS',
+    );
+  });
+
+  it('cuts a search longer than the API accepts', () => {
+    setup(`q=${'a'.repeat(300)}`);
+    const { result } = renderHook(() => useExplorerParams());
+    expect(result.current.params.q).toHaveLength(200);
   });
 });
 
@@ -187,5 +209,40 @@ describe('useExplorerParams — drillArquivo / drillDossie / goToRoot', () => {
     result.current.goToRoot();
 
     expect(push).toHaveBeenCalledWith('/documents?view=dossies');
+  });
+});
+
+describe('useExplorerParams — a search per level', () => {
+  const at = (search: string) => {
+    setup(search);
+    return renderHook(() => useExplorerParams()).result.current;
+  };
+  const opened = () => (push.mock.calls.at(-1)?.[0] as string).split('?')[1] ?? '';
+
+  it('enters an Arquivo and then a Dossiê without the search, and the trail restores each one', () => {
+    at('view=arquivos&q=contrato').drillArquivo('a1');
+    expect(at(opened())).toMatchObject({ mode: 'arquivo-drill', params: { q: '' } });
+
+    at(opened()).setParams({ q: 'nota' }, { mode: 'push' });
+    const inArquivo = opened();
+    expect(at(inArquivo).params.q).toBe('nota');
+
+    at(inArquivo).drillDossie('a1', 'd1');
+    const inDossie = opened();
+    expect(at(inDossie)).toMatchObject({ mode: 'dossie-drill', params: { q: '' } });
+
+    const toArquivo = at(inDossie).hrefFor({ arquivo: 'a1', dossie: undefined, page: undefined });
+    expect(at(toArquivo.split('?')[1] ?? '').params).toMatchObject({ arquivo: 'a1', q: 'nota' });
+    const toTab = at(inDossie).hrefFor({ arquivo: undefined, dossie: undefined, page: undefined });
+    expect(toTab).toBe('/documents?view=arquivos&q=contrato');
+  });
+
+  it('drops the search made inside an item when another one opens', () => {
+    expect(at('q=lista&dossie=d1&qDossie=nota').hrefFor({ dossie: 'd2' })).toBe('/documents?q=lista&dossie=d2');
+    expect(at('arquivo=a1&qArquivo=nota').hrefFor({ arquivo: 'a2' })).toBe('/documents?arquivo=a2');
+  });
+
+  it('keeps the search inside the item when only its page changes', () => {
+    expect(at('dossie=d1&qDossie=nota').hrefFor({ page: 2 })).toBe('/documents?dossie=d1&qDossie=nota&page=2');
   });
 });

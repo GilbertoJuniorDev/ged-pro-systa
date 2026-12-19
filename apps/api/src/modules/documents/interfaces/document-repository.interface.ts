@@ -1,4 +1,5 @@
 import type { NivelAcesso, Document, DocumentFase } from '@ged/database';
+import type { FiltroValidade } from '@ged/types';
 
 // Declared here (a leaf module) rather than in documents.service.ts to avoid a circular
 // require: upload-document.use-case.ts needs this token but documents.service.ts also
@@ -75,8 +76,13 @@ export interface DocumentQueryFilter {
   readonly classeId?: string;
   // Quando true, só documentos sem Classe própria (com semDossie: fila Classificar documentos).
   readonly semClasse?: boolean;
+  // Quando true, só documentos com Classe, própria ou do Dossiê.
+  readonly comClasse?: boolean;
   readonly fase?: DocumentFase;
-  readonly nivelAcesso?: NivelAcesso;
+  // Um ou mais níveis.
+  readonly nivelAcesso?: readonly NivelAcesso[];
+  // Ver validade.ts.
+  readonly validade?: FiltroValidade;
   readonly search?: string;
   // Documento na Lixeira nunca aparece nas listas; `true` lista só a Lixeira.
   readonly lixeira?: boolean;
@@ -109,6 +115,8 @@ export interface PaginatedDocuments {
 
 export interface IDocumentRepository {
   findAll(filter: DocumentQueryFilter): Promise<PaginatedDocuments>;
+  // Quantos documentos `findAll` traz, em todas as páginas, com o mesmo filtro.
+  count(filter: DocumentQueryFilter): Promise<number>;
   findById(id: string): Promise<Document | null>;
   create(data: CreateDocumentData): Promise<Document>;
   update(id: string, data: UpdateDocumentData): Promise<Document>;

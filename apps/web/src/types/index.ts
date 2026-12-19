@@ -76,6 +76,8 @@ export type {
   DocumentFase,
   OrigemDocumento,
   DocumentDto,
+  DocumentosIndicadoresDto,
+  FiltroValidade,
   DocumentoNaLixeiraDto,
   ExcluirDocumentInput,
   ExclusaoPendenteDto,

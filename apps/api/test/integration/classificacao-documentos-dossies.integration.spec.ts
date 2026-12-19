@@ -189,6 +189,7 @@ class InMemoryDossieRepository implements IDossieRepository {
 
 function fakeDocumentRepository(banco: Banco): IDocumentRepository {
   return {
+    count: jest.fn(),
     findAll: jest.fn(),
     findById: (id: string) => banco.carregarDocumento(id),
     create: jest.fn(),

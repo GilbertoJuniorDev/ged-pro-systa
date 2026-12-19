@@ -22,6 +22,8 @@ interface ComboboxProps {
   readonly disabled?: boolean;
   readonly className?: string;
   readonly error?: boolean;
+  /** Para buscar as opções no servidor: recebe o que se digita, e vazio ao abrir. */
+  readonly onSearch?: (query: string) => void;
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -36,6 +38,7 @@ export function Combobox({
   disabled = false,
   className,
   error = false,
+  onSearch,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -53,13 +56,19 @@ export function Combobox({
       )
     : options;
 
+  function search(text: string): void {
+    setQuery(text);
+    onSearch?.(text);
+  }
+
   // Focus search on open
   useEffect(() => {
     if (open) {
-      setQuery('');
+      search('');
       setActiveIndex(0);
       requestAnimationFrame(() => searchRef.current?.focus());
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir
   }, [open]);
 
   // Scroll active item into view
@@ -102,7 +111,7 @@ export function Combobox({
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          'w-full flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm transition-colors',
+          'min-h-11 w-full flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm transition-colors',
           'border bg-background text-left',
           error
             ? 'border-danger focus:ring-danger'
@@ -140,7 +149,7 @@ export function Combobox({
               ref={searchRef}
               type="text"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => search(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={searchPlaceholder}
               className={cn(

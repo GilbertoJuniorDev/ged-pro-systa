@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 interface Props {
   total: number;
   page: number;
@@ -7,9 +9,17 @@ interface Props {
 }
 
 export function Pagination({ total, page, limit, onPageChange, itemLabel }: Props) {
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+
+  // Página que já não existe (último item dela excluído, ou endereço antigo): vai para a última.
+  const isBeyondLast = total > 0 && page > totalPages;
+  useEffect(() => {
+    if (isBeyondLast) onPageChange(totalPages);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onPageChange muda a cada render
+  }, [isBeyondLast, totalPages]);
+
   if (total === 0) return null;
 
-  const totalPages = Math.max(1, Math.ceil(total / limit));
   const label = total === 1 ? itemLabel[0] : itemLabel[1];
 
   return (

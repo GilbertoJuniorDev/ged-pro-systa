@@ -110,6 +110,7 @@ describe('DocumentsController', () => {
   beforeEach(async () => {
     const mockDocumentsService = {
       findAll: jest.fn(),
+      alteravelPor: jest.fn().mockResolvedValue((document: Document) => document.departamentoId === 'dept-1'),
       findOne: jest.fn(),
       upload: jest.fn(),
       update: jest.fn(),
@@ -146,9 +147,30 @@ describe('DocumentsController', () => {
 
       const result = await controller.findAll({}, makeJwtPayload());
 
-      expect(result).toEqual({ data: [makeResponseDto()], total: 1, page: 1, limit: 20 });
+      expect(result).toEqual({ data: [{ ...makeResponseDto(), podeAlterar: true, dossie: null }], total: 1, page: 1, limit: 20 });
       expect(documentsService.findAll).toHaveBeenCalledWith({}, makeJwtPayload());
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(documents[0], undefined, true);
+    });
+
+    it('tells who can change each document, and the Dossiê name only to them', async () => {
+      const dossie = { id: 'dossie-1', nome: 'Fornecedores' } as Document['dossie'];
+      documentsService.findAll.mockResolvedValue({
+        data: [
+          makeDocument({ dossieId: 'dossie-1', dossie }),
+          makeDocument({ departamentoId: 'dept-2', dossieId: 'dossie-1', dossie }),
+        ],
+        total: 2,
+        page: 1,
+        limit: 20,
+      });
+      documentsService.toResponseDto.mockReturnValue(makeResponseDto({ dossieId: 'dossie-1' }));
+
+      const { data } = await controller.findAll({}, makeJwtPayload());
+
+      expect(data.map(({ podeAlterar, dossie: resumo }) => [podeAlterar, resumo])).toEqual([
+        [true, { id: 'dossie-1', nome: 'Fornecedores' }],
+        [false, null],
+      ]);
     });
 
     it('forwards search and semDossie query params to the service untouched', async () => {

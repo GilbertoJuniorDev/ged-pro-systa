@@ -62,6 +62,7 @@ function carregar(rows: Map<string, DocumentRow>, id: string): Document | null {
 // padrão; só a Lixeira quando `lixeira: true`) e de somenteAlteraveis (escopo de escrita).
 function fakeDocumentRepository(rows: Map<string, DocumentRow>): IDocumentRepository {
   return {
+    count: jest.fn(),
     findAll: async (filter: DocumentQueryFilter) => {
       const docs = [...rows.keys()]
         .map((id) => carregar(rows, id))

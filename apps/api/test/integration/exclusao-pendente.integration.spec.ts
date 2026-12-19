@@ -67,6 +67,7 @@ function fakeDocumentRepository(
   aoLer: { fn: ((id: string) => void) | null },
 ): IDocumentRepository {
   return {
+    count: jest.fn(),
     findAll: async (filter: DocumentQueryFilter) => {
       const docs = [...rows.keys()]
         .map((id) => carregar(rows, id))

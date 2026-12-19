@@ -36,6 +36,8 @@ describe('Documentos por Departamento ativo (integration)', () => {
   let app: INestApplication;
   let jwtService: JwtService;
   const findAll = jest.fn<Promise<unknown>, [DocumentQueryFilter]>();
+  const count = jest.fn<Promise<number>, [DocumentQueryFilter]>();
+  let isGed = true;
 
   const get = (path: string, role: string, sub: string) =>
     request(app.getHttpServer())
@@ -53,7 +55,7 @@ describe('Documentos por Departamento ativo (integration)', () => {
       providers: [
         DocumentsService,
         { provide: ClassesService, useValue: {} },
-        { provide: DOCUMENT_REPOSITORY, useValue: { findAll } },
+        { provide: DOCUMENT_REPOSITORY, useValue: { findAll, count } },
         { provide: getRepositoryToken(Dossie), useValue: {} },
         { provide: getRepositoryToken(DocumentAccessDepartment), useValue: {} },
         { provide: getRepositoryToken(DocumentAccessUser), useValue: {} },
@@ -70,7 +72,7 @@ describe('Documentos por Departamento ativo (integration)', () => {
               Promise.resolve(userId === 'vinculado' ? [{ departamentoId: DEPT }] : []),
           },
         },
-        { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(true) } },
+        { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(isGed) } },
         JwtStrategy,
         Reflector,
         RolesGuard,
@@ -96,6 +98,8 @@ describe('Documentos por Departamento ativo (integration)', () => {
   afterAll(() => app.close());
 
   beforeEach(() => {
+    isGed = true;
+    count.mockReset().mockResolvedValue(0);
     findAll.mockReset().mockResolvedValue({ data: [], total: 0, page: 1, limit: 20 });
   });
 
@@ -124,6 +128,68 @@ describe('Documentos por Departamento ativo (integration)', () => {
 
     it('should require a session', async () => {
       await request(app.getHttpServer()).get(AVULSOS).expect(401);
+    });
+  });
+
+  describe('filtros e indicadores', () => {
+    const CLASSE = '22222222-2222-4222-8222-222222222222';
+
+    it('should accept Validade and one or more Níveis de acesso in the list', async () => {
+      await get('/documents?validade=VENCIDOS&nivelAcesso=RESTRITO,SIGILOSO', 'ADMIN', 'admin').expect(200);
+      await get('/documents?nivelAcesso=PUBLICO', 'ADMIN', 'admin').expect(200);
+
+      expect(findAll.mock.calls.map(([filtro]) => filtro)).toEqual([
+        { validade: 'VENCIDOS', nivelAcesso: ['RESTRITO', 'SIGILOSO'], accessScope: null },
+        { nivelAcesso: ['PUBLICO'], accessScope: null },
+      ]);
+    });
+
+    it.each(['validade=TALVEZ', 'nivelAcesso=SECRETO', 'nivelAcesso=RESTRITO,SECRETO', 'nivelAcesso=', 'classeId=x'])(
+      'should refuse ?%s in the list and in the indicators',
+      async (query) => {
+        await get(`/documents?${query}`, 'ADMIN', 'admin').expect(400);
+        await get(`/documents/indicadores?${query}`, 'ADMIN', 'admin').expect(400);
+      },
+    );
+
+    it('should count each indicator with the filter its own list would receive', async () => {
+      count.mockImplementation(({ validade, nivelAcesso, comClasse }) => {
+        if (comClasse) return Promise.resolve(7);
+        if (validade === 'VALIDOS') return Promise.resolve(10);
+        // Confidenciais, com o filtro Vencidos mantido, traz os dois níveis.
+        return Promise.resolve(nivelAcesso?.length === 2 ? 2 : 3);
+      });
+
+      const { body } = await get(
+        `/documents/indicadores?departamentoId=${DEPT}&classeId=${CLASSE}&validade=VENCIDOS&nivelAcesso=PUBLICO`,
+        'VIEWER',
+        'vinculado',
+      ).expect(200);
+
+      expect(body).toEqual({ total: 13, validos: 10, vencidos: 3, confidenciais: 2, usaClasse: true });
+      const accessScope = { userId: 'vinculado', userDepartamentoIds: [DEPT] };
+      const filtros = { departamentoId: DEPT, classeId: CLASSE, accessScope };
+      expect(count.mock.calls.map(([filtro]) => filtro)).toEqual([
+        { ...filtros, nivelAcesso: ['PUBLICO'], validade: 'VALIDOS' },
+        { ...filtros, nivelAcesso: ['PUBLICO'], validade: 'VENCIDOS' },
+        { ...filtros, nivelAcesso: ['RESTRITO', 'SIGILOSO'], validade: 'VENCIDOS' },
+        // O uso de Classe não depende dos filtros, só do departamento e do acesso.
+        { departamentoId: DEPT, accessScope, comClasse: true },
+      ]);
+    });
+
+    it('should refuse a page, which the indicators do not have', async () => {
+      await get('/documents/indicadores?page=2', 'ADMIN', 'admin').expect(400);
+    });
+
+    it('should refuse Fase in modo RED, like the list', async () => {
+      isGed = false;
+      await get('/documents/indicadores?fase=CORRENTE', 'ADMIN', 'admin').expect(400);
+      expect(count).not.toHaveBeenCalled();
+    });
+
+    it('should require a session', async () => {
+      await request(app.getHttpServer()).get('/documents/indicadores').expect(401);
     });
   });
 

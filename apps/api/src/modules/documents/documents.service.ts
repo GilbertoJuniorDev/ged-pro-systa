@@ -19,7 +19,8 @@ import {
   Dossie,
 } from '@ged/database';
 import type { DocumentFase, NivelAcesso } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import { FILTRO_VALIDADE } from '@ged/types';
+import type { DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
@@ -30,6 +31,7 @@ import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard'
 import type { IPermissionChecker } from '../../common/guards/permissions.guard';
 import { assertPodeClassificar } from './authorization/can-classify';
 import { podeAlterarDocumento, resolveAccessScope } from './access-scope';
+import { validadeComoData } from './validade';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
@@ -90,6 +92,9 @@ export interface LiberacoesDeAcesso {
   readonly acessoDepartamentoIds: string[];
   readonly acessoUsuarioIds: string[];
 }
+
+// Rótulo de tela "Confidenciais": tudo que não é Público.
+const NIVEIS_CONFIDENCIAIS = [NIVEL_ACESSO.RESTRITO, NIVEL_ACESSO.SIGILOSO] as const;
 
 export interface AdocaoDeTemporalidade {
   readonly document: Document;
@@ -197,6 +202,43 @@ export class DocumentsService {
   // modelo antigo, restrito a departamento). A query sempre é executada, e o repositório
   // avalia PUBLICO/SIGILOSO de forma independente de userDepartamentoIds estar vazio.
   async findAll(filter: DocumentQueryFilter, user: JwtPayload): Promise<PaginatedDocuments> {
+    return this.documentRepository.findAll(await this.filtroComAcesso(filter, user));
+  }
+
+  // Totais gerais dos filtros da lista (ver DocumentosIndicadoresDto): cada um é a contagem do
+  // filtro que a lista recebe quando o usuário o escolhe, então um nunca diverge da outra.
+  async indicadores(
+    filter: DocumentQueryFilter,
+    user: JwtPayload,
+  ): Promise<DocumentosIndicadoresDto> {
+    const filtro = await this.filtroComAcesso(filter, user);
+    const { departamentoId, incluirSemDepartamento, semDossie, accessScope } = filtro;
+    const [validos, vencidos, confidenciais, comClasse] = await Promise.all([
+      this.documentRepository.count({ ...filtro, validade: FILTRO_VALIDADE.VALIDOS }),
+      this.documentRepository.count({ ...filtro, validade: FILTRO_VALIDADE.VENCIDOS }),
+      this.documentRepository.count({ ...filtro, nivelAcesso: NIVEIS_CONFIDENCIAIS }),
+      this.documentRepository.count({
+        departamentoId,
+        incluirSemDepartamento,
+        semDossie,
+        accessScope,
+        comClasse: true,
+      }),
+    ]);
+    return {
+      total: validos + vencidos,
+      validos,
+      vencidos,
+      confidenciais,
+      usaClasse: comClasse > 0,
+    };
+  }
+
+  // Valida os filtros e acrescenta o escopo de leitura do usuário: lista e indicadores.
+  private async filtroComAcesso(
+    filter: DocumentQueryFilter,
+    user: JwtPayload,
+  ): Promise<DocumentQueryFilter> {
     if (filter.dossieId !== undefined && filter.semDossie === true) {
       throw new BadRequestException('Informe dossieId ou semDossie, não ambos');
     }
@@ -205,10 +247,13 @@ export class DocumentsService {
       throw new BadRequestException('O filtro por Fase existe apenas no modo GED');
     }
     const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
-    return this.documentRepository.findAll({
-      ...filter,
-      accessScope,
-    });
+    return { ...filter, accessScope };
+  }
+
+  // Quais documentos da lista o usuário pode alterar, com o escopo lido uma vez só.
+  async alteravelPor(user: JwtPayload): Promise<(document: Document) => boolean> {
+    const scope = await resolveAccessScope(user, this.userDepartmentsService);
+    return (document) => podeAlterarDocumento(document, scope);
   }
 
   // Visibilidade: fora do escopo de leitura do usuário, ou na Lixeira, 404 — igual a
@@ -489,7 +534,7 @@ export class DocumentsService {
         nome: data.nome,
         descricao: data.descricao,
         validade:
-          data.validade !== undefined ? (data.validade ? new Date(data.validade) : null) : undefined,
+          data.validade !== undefined ? validadeComoData(data.validade) : undefined,
         nivelAcesso: managesConfidentiality ? nivelAcesso : undefined,
         departamentoId: departamentoAdotado,
         classeId: classificacao?.classeId,
