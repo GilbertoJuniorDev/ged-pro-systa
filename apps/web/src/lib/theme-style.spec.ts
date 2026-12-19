@@ -210,6 +210,20 @@ describe('buildSystemThemeCss — tokens semânticos por Tema', () => {
     expect(tokenAt(document.getElementById('alvo')!, 'surface')).toBe(dark.surface);
   });
 
+  it('o Portal fica claro e com a Paleta dele, mesmo com o Sistema em Tema escuro', () => {
+    const portal = { primaryColor: '#b91c1c', secondaryColor: '#0ea5e9', backgroundColor: '#fff7ed' };
+    const esperado = deriveSemanticTokens(portal, 'light').tokens;
+    document.head.innerHTML =
+      `<style>${buildSystemThemeCss(systemAppearance(palette))}</style>` +
+      `<style>${buildPortalThemeCss(portal)}</style>`;
+    document.documentElement.className = 'dark';
+    document.body.innerHTML = `<div class="${PORTAL_THEME_CLASS}"><dialog id="janela"></dialog></div>`;
+
+    for (const token of SEMANTIC_TOKEN_NAMES) {
+      expect(tokenAt(document.getElementById('janela')!, token)).toBe(esperado[token]);
+    }
+  });
+
   it('Paleta corrompida cai nos tokens da Paleta padrão', () => {
     const css = buildSystemThemeCss(systemAppearance({ backgroundColor: 'nao-e-cor' }));
     const fallback = deriveSemanticTokens(DEFAULT_SYSTEM_APPEARANCE, 'light').tokens;

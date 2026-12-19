@@ -21,6 +21,7 @@ import { DEFAULT_PORTAL_APPEARANCE, DEFAULT_SYSTEM_APPEARANCE } from '@ged/types
  *   regra de lint `ged/no-raw-color-classes` proíbe rampas cruas.
  * - **Portal** (`buildPortalThemeCss`): ainda no modelo antigo — retinge as rampas
  *   `indigo`/`sky`/`slate` com escopo em `.ged-portal` até o portal migrar para os tokens.
+ *   Já emite também os `--ged-*` da Paleta dele, para os componentes compartilhados.
  *
  * Duas regras de cascata sustentam isso e NÃO podem ser afrouxadas:
  *
@@ -140,6 +141,9 @@ function renderSemanticTokensCss(palette: Palette): string {
  * `var()` é resolvido no elemento onde a declaração se aplica e só o valor já resolvido é
  * herdado. Declarados em `:root`, resolveriam contra a rampa do sistema e herdariam esse
  * valor congelado para dentro do portal.
+ *
+ * Os tokens `--ged-*` daqui são os que a janela base usa dentro do portal: da Paleta dele e
+ * sempre claros, qualquer que seja o Tema do sistema.
  */
 export function buildPortalThemeCss(palette: Palette): string {
   try {
@@ -153,7 +157,7 @@ function renderPortalCss(palette: Palette): string {
   const scales = deriveThemeScales(palette);
 
   return (
-    `.${PORTAL_THEME_CLASS}.${PORTAL_THEME_CLASS}{${declareAllRamps(scales)}` +
+    `.${PORTAL_THEME_CLASS}.${PORTAL_THEME_CLASS}{${declareSemanticTokens(palette, 'light')}${declareAllRamps(scales)}` +
     `--portal-color-primary:var(--color-indigo-700);` +
     `--portal-color-primary-hover:var(--color-indigo-800);` +
     `--portal-color-primary-soft:var(--color-indigo-50);` +

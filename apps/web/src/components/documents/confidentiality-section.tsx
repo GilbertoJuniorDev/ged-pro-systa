@@ -155,7 +155,7 @@ export function ConfidentialitySection({ value, onChange, canManage, errors }: C
                         )}
                       >
                         <span className="font-medium">{option.label}</span>
-                        <span className="text-xs opacity-80">{option.description}</span>
+                        <span className="text-xs">{option.description}</span>
                       </button>
                     );
                   })}

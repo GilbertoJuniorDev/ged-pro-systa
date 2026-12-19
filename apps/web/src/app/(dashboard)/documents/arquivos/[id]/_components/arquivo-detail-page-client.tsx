@@ -264,8 +264,10 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
           isPending={deleteArquivo.isPending}
           onConfirm={() =>
             deleteArquivo.mutate(arquivo.id, {
-              onSuccess: () => router.push('/documents/arquivos'),
-              onSettled: () => setShowDelete(false),
+              onSuccess: () => {
+                setShowDelete(false);
+                router.push('/documents/arquivos');
+              },
             })
           }
           onCancel={() => setShowDelete(false)}
@@ -279,7 +281,7 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
           confirmLabel="Encerrar"
           pendingLabel="Encerrando…"
           isPending={encerrarArquivo.isPending}
-          onConfirm={() => encerrarArquivo.mutate(arquivo.id, { onSettled: () => setShowEncerrar(false) })}
+          onConfirm={() => encerrarArquivo.mutate(arquivo.id, { onSuccess: () => setShowEncerrar(false) })}
           onCancel={() => setShowEncerrar(false)}
         />
       )}
@@ -290,7 +292,7 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
           description={`O arquivo "${arquivo.codigo} — ${arquivo.nome}" voltará a aceitar edições e novos dossiês.`}
           isPending={reabrirArquivo.isPending}
           onConfirm={(motivo) =>
-            reabrirArquivo.mutate({ id: arquivo.id, motivo }, { onSettled: () => setShowReabrir(false) })
+            reabrirArquivo.mutate({ id: arquivo.id, motivo }, { onSuccess: () => setShowReabrir(false) })
           }
           onCancel={() => setShowReabrir(false)}
         />
@@ -310,7 +312,7 @@ export function ArquivoDetailPageClient({ id }: { id: string }) {
           tone="danger"
           isPending={deleteDossie.isPending}
           onConfirm={() =>
-            deleteDossie.mutate(deleteDossieTarget.id, { onSettled: () => setDeleteDossieTarget(null) })
+            deleteDossie.mutate(deleteDossieTarget.id, { onSuccess: () => setDeleteDossieTarget(null) })
           }
           onCancel={() => setDeleteDossieTarget(null)}
         />

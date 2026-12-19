@@ -169,7 +169,7 @@ export function DossiesPanel() {
           pendingLabel="Removendo…"
           tone="danger"
           isPending={deleteDossie.isPending}
-          onConfirm={() => deleteDossie.mutate(deleteTarget.id, { onSettled: () => setDeleteTarget(null) })}
+          onConfirm={() => deleteDossie.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(null) })}
           onCancel={() => setDeleteTarget(null)}
         />
       )}

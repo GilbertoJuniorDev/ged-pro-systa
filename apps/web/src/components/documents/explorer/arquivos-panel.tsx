@@ -97,7 +97,7 @@ export function ArquivosPanel() {
           pendingLabel="Removendo…"
           tone="danger"
           isPending={deleteArquivo.isPending}
-          onConfirm={() => deleteArquivo.mutate(deleteTarget.id, { onSettled: () => setDeleteTarget(null) })}
+          onConfirm={() => deleteArquivo.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(null) })}
           onCancel={() => setDeleteTarget(null)}
         />
       )}
@@ -109,7 +109,7 @@ export function ArquivosPanel() {
           confirmLabel="Encerrar"
           pendingLabel="Encerrando…"
           isPending={encerrarArquivo.isPending}
-          onConfirm={() => encerrarArquivo.mutate(encerrarTarget.id, { onSettled: () => setEncerrarTarget(null) })}
+          onConfirm={() => encerrarArquivo.mutate(encerrarTarget.id, { onSuccess: () => setEncerrarTarget(null) })}
           onCancel={() => setEncerrarTarget(null)}
         />
       )}
@@ -120,7 +120,7 @@ export function ArquivosPanel() {
           description={`O arquivo "${reabrirTarget.codigo} — ${reabrirTarget.nome}" voltará a aceitar edições e novos dossiês.`}
           isPending={reabrirArquivo.isPending}
           onConfirm={(motivo) =>
-            reabrirArquivo.mutate({ id: reabrirTarget.id, motivo }, { onSettled: () => setReabrirTarget(null) })
+            reabrirArquivo.mutate({ id: reabrirTarget.id, motivo }, { onSuccess: () => setReabrirTarget(null) })
           }
           onCancel={() => setReabrirTarget(null)}
         />

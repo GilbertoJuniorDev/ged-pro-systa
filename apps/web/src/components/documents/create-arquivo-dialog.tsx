@@ -7,15 +7,16 @@ import { z } from 'zod';
 import { NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@/types';
 import { useCreateArquivo } from '@/hooks/use-arquivos';
 import { useActiveDepartment } from '@/hooks/use-active-department';
-import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useDepartments } from '@/hooks/use-departments';
 import { useAuth } from '@/hooks/use-auth';
 import { isFullAccessRole } from '@/hooks/use-permissions';
+import { Dialog } from '@/components/ui/dialog';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
 import { DepartamentoField } from './departamento-field';
 import { NivelAcessoField } from './nivel-acesso-field';
 import {
   ArquivoGuardaFields,
+  guardaMudou,
   hojeLocal,
   vazioParaNull,
   type GuardaDoArquivo,
@@ -47,16 +48,21 @@ export function CreateArquivoDialog({ onClose }: Props) {
     formState: { errors, isDirty },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { nome: '', descricao: '', departamentoIds: [] },
+    defaultValues: {
+      nome: '',
+      descricao: '',
+      departamentoIds: [],
+      nivelAcesso: undefined,
+    },
   });
-  useUnsavedChanges(isDirty);
   // Por padrão quem cadastra responde pelo Arquivo, aberto hoje.
-  const [guarda, setGuarda] = useState<GuardaDoArquivo>({
+  const [guardaInicial] = useState<GuardaDoArquivo>(() => ({
     enderecamentoId: '',
     suporte: SUPORTE_ARQUIVO.FISICO,
     responsavelId: user?.id ?? '',
     dataAbertura: hojeLocal(),
-  });
+  }));
+  const [guarda, setGuarda] = useState(guardaInicial);
 
   const extraDepartmentOptions = (departamentos ?? user?.departamentos ?? []).filter(
     (d) => d.id !== departmentId,
@@ -81,101 +87,79 @@ export function CreateArquivoDialog({ onClose }: Props) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
+    <Dialog
+      title="Novo Arquivo"
+      description="O código (ex.: 2026-001) é gerado automaticamente a partir do departamento e do ano."
+      onClose={onClose}
+      onSubmit={handleSubmit(onSubmit)}
+      submitLabel="Criar Arquivo"
+      pendingLabel="Criando…"
+      isPending={create.isPending}
+      isDirty={isDirty || guardaMudou(guarda, guardaInicial)}
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface-elevated p-6 shadow-xl">
-        <h2 className="mb-1 text-base font-semibold text-foreground">
-          Novo Arquivo
-        </h2>
-        <p className="mb-5 text-xs text-muted-foreground">
-          O código (ex.: 2026-001) é gerado automaticamente a partir do departamento e do ano.
-        </p>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div>
-            <label className="mb-1 block text-sm text-muted-foreground" htmlFor="nome">
-              Nome <span className="text-danger">*</span>
-            </label>
-            <input
-              id="nome"
-              {...register('nome')}
-              placeholder="ex: Contratos Administrativos"
-              className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            />
-            {errors.nome && <p className="mt-1 text-xs text-danger">{errors.nome.message}</p>}
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm text-muted-foreground" htmlFor="descricao">
-              Descrição
-            </label>
-            <textarea
-              id="descricao"
-              {...register('descricao')}
-              rows={2}
-              placeholder="Descreva o conteúdo deste arquivo…"
-              className="w-full resize-none rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            />
-            {errors.descricao && (
-              <p className="mt-1 text-xs text-danger">{errors.descricao.message}</p>
-            )}
-          </div>
-
-          <DepartamentoField label="Departamento (dono)" />
-
-          <div>
-            <label className="mb-1 block text-sm text-muted-foreground">
-              Setores adicionais com acesso
-            </label>
-            <Controller
-              name="departamentoIds"
-              control={control}
-              render={({ field }) => (
-                <MultiCombobox
-                  values={field.value ?? []}
-                  onValuesChange={field.onChange}
-                  options={extraDepartmentOptions.map((d) => ({ value: d.id, label: d.nome }))}
-                  placeholder="Nenhum setor adicional"
-                />
-              )}
-            />
-          </div>
-
-          <ArquivoGuardaFields value={guarda} onChange={setGuarda} />
-
-          <Controller
-            name="nivelAcesso"
-            control={control}
-            render={({ field }) => (
-              <NivelAcessoField
-                id="nivelAcesso"
-                value={field.value}
-                onChange={field.onChange}
-                placeholder="Restrito (padrão)"
-              />
-            )}
-          />
-          <div className="flex justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={create.isPending}
-              className="px-4 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={create.isPending}
-              className="rounded-pill bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
-            >
-              {create.isPending ? 'Criando…' : 'Criar Arquivo'}
-            </button>
-          </div>
-        </form>
+      <div>
+        <label className="mb-1 block text-sm text-muted-foreground" htmlFor="nome">
+          Nome <span className="text-danger">*</span>
+        </label>
+        <input
+          id="nome"
+          {...register('nome')}
+          placeholder="ex: Contratos Administrativos"
+          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        />
+        {errors.nome && <p className="mt-1 text-xs text-danger">{errors.nome.message}</p>}
       </div>
-    </div>
+
+      <div>
+        <label className="mb-1 block text-sm text-muted-foreground" htmlFor="descricao">
+          Descrição
+        </label>
+        <textarea
+          id="descricao"
+          {...register('descricao')}
+          rows={2}
+          placeholder="Descreva o conteúdo deste arquivo…"
+          className="w-full resize-none rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        />
+        {errors.descricao && (
+          <p className="mt-1 text-xs text-danger">{errors.descricao.message}</p>
+        )}
+      </div>
+
+      <DepartamentoField label="Departamento (dono)" />
+
+      <div>
+        <label className="mb-1 block text-sm text-muted-foreground">
+          Setores adicionais com acesso
+        </label>
+        <Controller
+          name="departamentoIds"
+          control={control}
+          render={({ field }) => (
+            <MultiCombobox
+              values={field.value ?? []}
+              onValuesChange={field.onChange}
+              options={extraDepartmentOptions.map((d) => ({ value: d.id, label: d.nome }))}
+              placeholder="Nenhum setor adicional"
+            />
+          )}
+        />
+      </div>
+
+      <ArquivoGuardaFields value={guarda} onChange={setGuarda} />
+
+      <Controller
+        name="nivelAcesso"
+        control={control}
+        render={({ field }) => (
+          <NivelAcessoField
+            id="nivelAcesso"
+            value={field.value}
+            onChange={field.onChange}
+            placeholder="Restrito (padrão)"
+          />
+        )}
+      />
+    </Dialog>
   );
 }

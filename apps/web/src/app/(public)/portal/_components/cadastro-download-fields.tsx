@@ -32,7 +32,6 @@ export function CadastroDownloadFields({ register, control, errors }: CadastroDo
         <input
           id="cadastro-nome"
           {...register('nome')}
-          autoFocus
           placeholder="Seu nome completo"
           className={fieldClass(!!errors.nome)}
         />

@@ -93,9 +93,8 @@ describe('EditConfidentialityDialog', () => {
   it('renders as a modal dialog pre-filled with the document current confidentiality state', () => {
     render(<EditConfidentialityDialog document={baseDocument()} onClose={jest.fn()} />);
 
-    const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByText('Alterar nível de acesso')).toBeInTheDocument();
+    // Ser modal (fundo inerte) é da janela base, provado em test/e2e/janelas.e2e.spec.ts.
+    expect(screen.getByRole('dialog', { name: 'Alterar nível de acesso' })).toHaveAttribute('open');
     expect(screen.getByText('"Contrato de Prestação de Serviços"')).toBeInTheDocument();
 
     // Nível pré-selecionado: Restrito.

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
@@ -36,7 +37,9 @@ async function abrir(): Promise<void> {
 test.beforeAll(async ({ browser }) => {
   test.skip(!hasAdminCredentials, MISSING_CREDENTIALS_REASON);
   test.setTimeout(120_000); // a primeira visita a cada rota compila no servidor de desenvolvimento
-  page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  // O axe exige um contexto próprio.
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  page = await context.newPage();
   await loginAsAdmin(page);
 
   await page.goto('/documents?view=documentos');
@@ -54,7 +57,17 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  await page?.close();
+  await page?.context().close();
+});
+
+test('é modal: a página atrás fica inerte, sem foco nem clique', async () => {
+  await abrir();
+  expect(await janela.evaluate((el) => el.matches(':modal'))).toBe(true);
+  await origem.evaluate((el: HTMLElement) => el.focus());
+  await expect(origem).not.toBeFocused();
+  await expect(origem.click({ timeout: 1_000 })).rejects.toThrow(/intercepts pointer events/);
+  await page.keyboard.press('Escape');
+  await expect(janela).toBeHidden();
 });
 
 test('o foco entra, dá a volta dentro da janela e volta ao botão de origem', async () => {
@@ -235,6 +248,61 @@ test('a confirmação começa no Cancelar, fecha de todas as formas e fica compa
   const caixa = await confirmacao.locator('form').boundingBox();
   expect(caixa?.width).toBeLessThan(375);
   expect(caixa?.height).toBeLessThan(500);
+});
+
+test('a confirmação continua aberta quando o envio falha, e todo tipo de aviso é legível nos dois Temas', async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/documents/arquivos');
+  const rota = /\/arquivos\/[0-9a-f-]{36}$/;
+  await page.route(rota, (route) =>
+    route.request().method() === 'DELETE'
+      ? route.fulfill({
+          status: 500,
+          headers: { 'access-control-allow-origin': '*' },
+          json: { success: false, error: { code: 'X', message: 'Falha simulada', statusCode: 500 } },
+        })
+      : route.fallback(),
+  );
+  await page.getByRole('button', { name: 'Remover' }).first().click();
+  const confirmacao = page.getByRole('dialog', { name: 'Remover arquivo?' });
+  await confirmacao.getByRole('button', { name: 'Remover' }).click();
+
+  const erro = page.locator('[data-sonner-toast]').filter({ hasText: 'Falha simulada' });
+  await erro.hover(); // com o mouse em cima, o aviso não some durante a medição
+  await expect(erro).toHaveCSS('opacity', '1');
+  await expect(confirmacao).toBeVisible();
+
+  await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
+  const temaOriginal = await page.evaluate(() => document.documentElement.className);
+  const fundos = new Set<string>();
+  for (const tema of ['light', 'dark']) {
+    // O sonner pinta pelo tipo e pelo Tema: trocá-los no aviso visível mede todos eles.
+    for (const tipo of ['error', 'success', 'warning', 'info', 'normal']) {
+      await erro.evaluate(
+        (el, novo) => {
+          document.documentElement.classList.remove('light', 'dark');
+          document.documentElement.classList.add(novo.tema);
+          el.closest('[data-sonner-toaster]')?.setAttribute('data-theme', novo.tema);
+          el.setAttribute('data-type', novo.tipo);
+        },
+        { tema, tipo },
+      );
+      const axe = await new AxeBuilder({ page })
+        .withRules(['color-contrast'])
+        .include('[data-sonner-toast]')
+        .analyze();
+      expect(axe.violations.flatMap((v) => v.nodes.map((n) => n.html)), `${tipo}, ${tema}`).toEqual([]);
+      expect(axe.passes.length, `o axe mediu: ${tipo}, ${tema}`).toBeGreaterThan(0);
+      fundos.add(await erro.evaluate((el) => getComputedStyle(el).backgroundColor));
+    }
+  }
+  expect(fundos.size).toBe(2); // um por Tema: a troca teve efeito
+  await page.evaluate((classe) => {
+    document.documentElement.className = classe;
+  }, temaOriginal);
+  await page.unroute(rota);
+  await page.keyboard.press('Escape');
+  await expect(confirmacao).toBeHidden();
 });
 
 // Altura baixa no desktop: a página precisa rolar mesmo num departamento com poucos itens.
