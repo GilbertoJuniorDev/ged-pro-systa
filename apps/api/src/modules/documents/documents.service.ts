@@ -60,6 +60,12 @@ export interface MudancaDeFase {
   readonly anterior: { readonly fase: DocumentFase; readonly faseDesde: string };
 }
 
+// Filtros da Lixeira e das Exclusões pendentes.
+type FiltroDeExclusao = Pick<
+  DocumentQueryFilter,
+  'departamentoId' | 'incluirSemDepartamento' | 'search' | 'page' | 'limit'
+>;
+
 // RESTAURADO: saiu da Lixeira; PEDIDO_CANCELADO: tinha Exclusão pendente, que foi cancelada.
 export interface Restauracao {
   readonly tipo: 'RESTAURADO' | 'PEDIDO_CANCELADO';
@@ -243,7 +249,7 @@ export class DocumentsService {
   }
 
   async findAllNaLixeira(
-    filter: Pick<DocumentQueryFilter, 'departamentoId' | 'search' | 'page' | 'limit'>,
+    filter: FiltroDeExclusao,
     user: JwtPayload,
   ): Promise<PaginatedDocuments> {
     const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
@@ -258,7 +264,7 @@ export class DocumentsService {
 
   // Pedidos de exclusão que o usuário pode decidir: leitura E escrita, como na Lixeira.
   async findAllComExclusaoPendente(
-    filter: Pick<DocumentQueryFilter, 'departamentoId' | 'search' | 'page' | 'limit'>,
+    filter: FiltroDeExclusao,
     user: JwtPayload,
   ): Promise<PaginatedDocuments> {
     const accessScope = await resolveAccessScope(user, this.userDepartmentsService);

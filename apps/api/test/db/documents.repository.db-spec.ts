@@ -58,11 +58,23 @@ describe('DocumentsRepository (Postgres)', () => {
     let rh: string;
     let autor: string;
     let outro: string;
+    let leitor: string;
     let sequencia: number;
 
     async function documento(
       nome: string,
-      campos: Partial<Pick<Document, 'departamentoId' | 'criadoPor' | 'nivelAcesso' | 'excluidoEm' | 'motivoExclusao'>>,
+      campos: Partial<
+        Pick<
+          Document,
+          | 'departamentoId'
+          | 'criadoPor'
+          | 'nivelAcesso'
+          | 'excluidoEm'
+          | 'motivoExclusao'
+          | 'exclusaoSolicitadaEm'
+          | 'motivoExclusaoSolicitada'
+        >
+      >,
     ): Promise<void> {
       sequencia += 1;
       await queryRunner.manager.save(Document, {
@@ -77,6 +89,25 @@ describe('DocumentsRepository (Postgres)', () => {
         arquivoMimeType: 'application/pdf',
         arquivoTamanho: 100,
         ...campos,
+      });
+    }
+
+    /** Um Documento de cada tipo, todos com o mesmo estado (ex.: todos na Lixeira). */
+    async function umDeCada(estado: Parameters<typeof documento>[1] = {}): Promise<void> {
+      await documento('do FIN', { departamentoId: fin, criadoPor: outro, ...estado });
+      await documento('do RH', { departamentoId: rh, criadoPor: outro, ...estado });
+      const semDepto = { departamentoId: null, ...estado };
+      await documento('sem depto do autor', { criadoPor: autor, ...semDepto });
+      await documento('sem depto de outro', { criadoPor: outro, ...semDepto });
+      await documento('sem depto público', {
+        criadoPor: outro,
+        nivelAcesso: NIVEL_ACESSO.PUBLICO,
+        ...semDepto,
+      });
+      await documento('sem depto sigiloso', {
+        criadoPor: autor,
+        nivelAcesso: NIVEL_ACESSO.SIGILOSO,
+        ...semDepto,
       });
     }
 
@@ -98,21 +129,9 @@ describe('DocumentsRepository (Postgres)', () => {
       rh = await salvarDepartamento('RH de teste', 'TSTRH');
       autor = await salvarUsuario('autor@teste.local');
       outro = await salvarUsuario('outro@teste.local');
+      leitor = await salvarUsuario('leitor@teste.local');
 
-      await documento('do FIN', { departamentoId: fin, criadoPor: outro });
-      await documento('do RH', { departamentoId: rh, criadoPor: outro });
-      await documento('sem depto do autor', { departamentoId: null, criadoPor: autor });
-      await documento('sem depto de outro', { departamentoId: null, criadoPor: outro });
-      await documento('sem depto público', {
-        departamentoId: null,
-        criadoPor: outro,
-        nivelAcesso: NIVEL_ACESSO.PUBLICO,
-      });
-      await documento('sem depto sigiloso', {
-        departamentoId: null,
-        criadoPor: autor,
-        nivelAcesso: NIVEL_ACESSO.SIGILOSO,
-      });
+      await umDeCada();
     });
 
     const SEM_DEPTO = ['sem depto de outro', 'sem depto do autor', 'sem depto público', 'sem depto sigiloso'];
@@ -150,6 +169,69 @@ describe('DocumentsRepository (Postgres)', () => {
       expect(await nomes({ lixeira: true, departamentoId: fin, accessScope: null })).toEqual([
         'excluído do FIN',
       ]);
+    });
+
+    // Lixeira e Exclusões pendentes mostram só o que o usuário pode alterar (sem
+    // departamento, o autor); Classificar, tudo o que ele pode ver.
+    const PEDIDO = { exclusaoSolicitadaEm: new Date(), motivoExclusaoSolicitada: 'Duplicado' };
+    describe.each<[string, DocumentQueryFilter, Parameters<typeof documento>[1] | null, readonly string[]]>([
+      [
+        'Lixeira',
+        { lixeira: true, somenteAlteraveis: true },
+        { excluidoEm: new Date(), motivoExclusao: 'Duplicado' },
+        [],
+      ],
+      ['Exclusões pendentes', { exclusaoPendente: true, somenteAlteraveis: true }, PEDIDO, []],
+      ['Classificar documentos', { semDossie: true, semClasse: true }, null, ['sem depto público']],
+    ])('%s com incluirSemDepartamento', (_lista, lista, estado, visiveisATodos) => {
+      beforeEach(async () => {
+        // Classificar usa os que o beforeEach de fora já criou, sem Classe.
+        if (estado !== null) await umDeCada(estado);
+      });
+
+      it('should list every one of them for SUPER_ADMIN and ADMIN', async () => {
+        const filtro = { ...lista, departamentoId: fin, accessScope: null };
+
+        expect(await nomes({ ...filtro, incluirSemDepartamento: true })).toEqual([
+          'do FIN',
+          ...SEM_DEPTO,
+        ]);
+        expect(await nomes(filtro)).toEqual(['do FIN']);
+      });
+
+      it.each([
+        ['a linked user', () => ({ userId: leitor, userDepartamentoIds: [fin] }), ['do FIN']],
+        ['an unlinked user', () => ({ userId: leitor, userDepartamentoIds: [] }), []],
+        ['the author', () => ({ userId: autor, userDepartamentoIds: [] }), ['sem depto do autor']],
+      ] as const)('should list for %s only what the same list had without departamento', async (_quem, escopo, proprios) => {
+        const filtro = { ...lista, accessScope: escopo() };
+        const esperado = [...proprios, ...visiveisATodos];
+
+        expect(
+          await nomes({ ...filtro, departamentoId: fin, incluirSemDepartamento: true }),
+        ).toEqual(esperado);
+        // Sem filtro de departamento era como a tela listava antes do Departamento ativo.
+        expect(await nomes(filtro)).toEqual(esperado);
+      });
+
+      it('should count and page them with the others', async () => {
+        const vistos: string[] = [];
+        for (const page of [1, 2, 3]) {
+          const { data, total } = await repository.findAll({
+            ...lista,
+            search: 'ativo-teste',
+            departamentoId: fin,
+            incluirSemDepartamento: true,
+            accessScope: null,
+            page,
+            limit: 2,
+          });
+          expect(total).toBe(5);
+          expect(data).toHaveLength(page === 3 ? 1 : 2);
+          vistos.push(...data.map((d) => d.nome));
+        }
+        expect(vistos.sort()).toEqual(['do FIN', ...SEM_DEPTO]);
+      });
     });
   });
 });

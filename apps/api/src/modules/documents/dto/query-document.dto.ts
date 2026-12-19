@@ -13,7 +13,7 @@ export class QueryDocumentDto {
   @IsUUID()
   readonly departamentoId?: string;
 
-  // Com departamentoId: traz também os documentos sem departamento (aba Avulsos).
+  // Com departamentoId: traz também os documentos sem departamento que o usuário pode ver.
   @IsOptional()
   @Transform(toBoolean)
   @IsBoolean()

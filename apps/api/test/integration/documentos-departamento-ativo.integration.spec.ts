@@ -145,6 +145,43 @@ describe('Documentos por Departamento ativo (integration)', () => {
       it('should refuse a department that is not a UUID', async () => {
         await get(`${path}?departamentoId=financeiro`, 'ADMIN', 'admin').expect(400);
       });
+
+      it.each([
+        ['SUPER_ADMIN', 'super', null],
+        ['ADMIN', 'admin', null],
+        ['VIEWER', 'vinculado', { userId: 'vinculado', userDepartamentoIds: [DEPT] }],
+        ['VIEWER', 'sem-vinculo', { userId: 'sem-vinculo', userDepartamentoIds: [] }],
+        ['VIEWER', 'autor', { userId: 'autor', userDepartamentoIds: [] }],
+      ])(
+        'should include documents without departamento within the write scope of %s (%s)',
+        async (role, sub, accessScope) => {
+          await get(
+            `${path}?departamentoId=${DEPT}&incluirSemDepartamento=true&page=2&limit=5`,
+            role,
+            sub,
+          ).expect(200);
+
+          expect(findAll).toHaveBeenCalledWith({
+            departamentoId: DEPT,
+            incluirSemDepartamento: true,
+            page: 2,
+            limit: 5,
+            [path === '/documents/lixeira' ? 'lixeira' : 'exclusaoPendente']: true,
+            somenteAlteraveis: true,
+            accessScope,
+          });
+        },
+      );
+
+      it('should leave them out unless asked to', async () => {
+        await get(`${path}?departamentoId=${DEPT}`, 'ADMIN', 'admin').expect(200);
+
+        expect(findAll.mock.calls[0]?.[0].incluirSemDepartamento).toBeUndefined();
+      });
+
+      it('should refuse an incluirSemDepartamento that is not a boolean', async () => {
+        await get(`${path}?incluirSemDepartamento=talvez`, 'ADMIN', 'admin').expect(400);
+      });
     },
   );
 });
