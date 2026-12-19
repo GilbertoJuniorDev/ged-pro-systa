@@ -46,9 +46,9 @@ beforeEach(() => {
   // 22:30 de 15/06 em São Paulo: em UTC já é dia 16.
   jest.useFakeTimers({ now: new Date('2026-06-16T01:30:00Z'), advanceTimers: true });
   jest.resetAllMocks();
-  jest.mocked(useSession).mockReturnValue({
+  (useSession as jest.Mock).mockReturnValue({
     data: { user: { id: 'admin', role: 'SUPER_ADMIN', accessToken: 'token' } },
-  } as never);
+  });
 });
 
 afterEach(() => jest.useRealTimers());

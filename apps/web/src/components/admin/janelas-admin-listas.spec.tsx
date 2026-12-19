@@ -41,9 +41,9 @@ const esc = () => fireEvent.keyDown(document.body, { key: 'Escape' });
 
 beforeEach(() => {
   jest.resetAllMocks();
-  jest.mocked(useSession).mockReturnValue({
+  (useSession as jest.Mock).mockReturnValue({
     data: { user: { id: 'admin', role: 'SUPER_ADMIN', accessToken: 'token' } },
-  } as never);
+  });
 });
 
 describe.each([

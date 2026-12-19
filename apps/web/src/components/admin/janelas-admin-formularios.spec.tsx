@@ -214,10 +214,10 @@ beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2026-06-16T01:30:00Z'), advanceTimers: true });
   jest.resetAllMocks();
   Element.prototype.scrollIntoView = jest.fn();
-  jest.mocked(useSession).mockReturnValue({
+  (useSession as jest.Mock).mockReturnValue({
     data: { user: { id: 'admin', role: 'SUPER_ADMIN', accessToken: 'token' } },
     update: jest.fn(),
-  } as never);
+  });
   api.get.mockImplementation(async (caminho: string) => (caminho === '/departments' ? [FIN] : [MODULO]));
 });
 
