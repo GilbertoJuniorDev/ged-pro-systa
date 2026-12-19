@@ -168,6 +168,11 @@
   to   { opacity: 1; transform: scale(1)    translateY(0);   }
 }
 
+@keyframes slideInLeft {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(0);     }
+}
+
 @keyframes dropdownIn {
   from { transform: scale(0.97) translateY(-4px); }
   to   { transform: scale(1)    translateY(0); }
@@ -211,6 +216,7 @@
   .animate-slide-up { animation: slideUp var(--motion-slow) ease-out both; }
   .animate-scale-in   { animation: scaleIn    var(--motion-base) ease-out both; }
   .animate-dropdown-in { animation: dropdownIn var(--motion-fast) ease-out both; }
+  .animate-slide-in-left { animation: slideInLeft var(--motion-base) ease-out both; }
   .animate-progress-bar { transform-origin: left; animation: progressBar 2.5s cubic-bezier(0.1, 0.4, 0.6, 1) forwards; }
 
   /* Portal público (ainda no modelo antigo, fora dos tokens): com o Tema claro do usuário
@@ -243,6 +249,7 @@
   .animate-slide-up,
   .animate-scale-in,
   .animate-dropdown-in,
+  .animate-slide-in-left,
   .animate-progress-bar {
     animation: none;
   }

@@ -1,29 +1,25 @@
-'use client';
-
+import { Menu } from 'lucide-react';
 import { PRODUCT_NAME } from '@ged/types';
-import { ThemeToggle } from './theme-toggle';
 
 interface MobileTopBarProps {
-  readonly onToggle: () => void;
+  readonly onOpenMenu: () => void;
+  readonly isMenuOpen: boolean;
 }
 
-export function MobileTopBar({ onToggle }: MobileTopBarProps) {
+export function MobileTopBar({ onOpenMenu, isMenuOpen }: MobileTopBarProps) {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface px-4 md:hidden">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-2 lg:hidden">
       <button
         type="button"
-        onClick={onToggle}
+        onClick={onOpenMenu}
         aria-label="Abrir menu"
-        className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
+        aria-haspopup="dialog"
+        aria-expanded={isMenuOpen}
+        className="flex size-11 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-        </svg>
+        <Menu className="size-5" aria-hidden="true" />
       </button>
-
-      <span className="text-lg font-heading font-bold tracking-tight text-primary">{PRODUCT_NAME}</span>
-
-      <ThemeToggle />
+      <span className="font-heading text-lg font-bold tracking-tight text-primary">{PRODUCT_NAME}</span>
     </header>
   );
 }

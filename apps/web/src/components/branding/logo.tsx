@@ -12,6 +12,8 @@ import { BrandMark, hasBrandLockup } from './brand-mark';
 interface LogoProps {
   readonly scope: LogoScope;
   readonly variant?: 'mark' | 'mark+wordmark';
+  /** Sobre a barra lateral: o nome usa o texto dela, legível com qualquer Paleta. */
+  readonly onSidebar?: boolean;
   readonly className?: string;
 }
 
@@ -26,7 +28,7 @@ const WORDMARK_COLOR_VAR: Record<LogoScope, string> = {
  * configurado, com fallback para a marca da Systa (`lib/brand-files.ts`). `scope` decide de qual
  * config (sistema ou portal — independentes) ler `hasLogo`/`logoVersion`.
  */
-export function Logo({ scope, variant = 'mark+wordmark', className }: LogoProps) {
+export function Logo({ scope, variant = 'mark+wordmark', onSidebar = false, className }: LogoProps) {
   const systemQuery = usePublicSystemAppearance(scope === 'system');
   const portalQuery = usePublicPortalAppearance(scope === 'portal');
   const { data } = scope === 'system' ? systemQuery : portalQuery;
@@ -78,7 +80,7 @@ export function Logo({ scope, variant = 'mark+wordmark', className }: LogoProps)
       {variant === 'mark+wordmark' && !showLockup && (
         <span
           className="whitespace-nowrap font-heading text-lg font-bold tracking-tight"
-          style={{ color: WORDMARK_COLOR_VAR[scope] }}
+          style={{ color: onSidebar ? tokenVar('sidebar-foreground') : WORDMARK_COLOR_VAR[scope] }}
         >
           {PRODUCT_NAME}
         </span>
