@@ -64,7 +64,7 @@ async function newContext(browser: Browser, storageState?: string): Promise<Brow
 }
 
 /** Recarrega a sessão como `useSession().update()` faz: é dela que a web lê o Modo de uso. */
-async function refreshSession(context: BrowserContext, mode: ModoUso): Promise<void> {
+export async function refreshSession(context: BrowserContext, mode: ModoUso): Promise<void> {
   const csrf = (await (await context.request.get('/api/auth/csrf')).json()) as { csrfToken: string };
   const response = await context.request.post('/api/auth/session', {
     data: { csrfToken: csrf.csrfToken, data: {} },

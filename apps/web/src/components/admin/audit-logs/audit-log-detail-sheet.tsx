@@ -10,7 +10,7 @@ interface Props {
 
 const ACTION_BADGE: Record<string, string> = {
   LOGIN: 'text-success border-success/30',
-  LOGOUT: 'bg-foreground/10 text-muted-foreground border-border',
+  LOGOUT: 'bg-foreground/10 text-foreground border-border',
   CRIAR_USUARIO: 'bg-info/10 text-info border-info/30',
   ATUALIZAR_USUARIO: 'text-warning border-warning/30',
   DELETAR_USUARIO: 'bg-danger/10 text-danger border-danger/30',
@@ -33,7 +33,7 @@ function actionBadgeClass(acao: string): string {
   if (lower.includes('delet') || lower.includes('remov') || lower.includes('revok') || lower.includes('cancel')) {
     return 'bg-danger/10 text-danger border-danger/30';
   }
-  return 'bg-foreground/10 text-muted-foreground border-border';
+  return 'bg-foreground/10 text-foreground border-border';
 }
 
 function formatValue(val: unknown): string {
@@ -176,7 +176,7 @@ function DiffRow({ item }: { readonly item: DiffItem }) {
     return (
       <div className="flex gap-3 rounded-lg bg-foreground/5 px-3 py-1.5">
         <span className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{item.field}</span>
-        <span className="text-xs text-muted-foreground">{formatValue(item.after)}</span>
+        <span className="min-w-0 break-all text-xs text-muted-foreground">{formatValue(item.after)}</span>
       </div>
     );
   }
@@ -185,8 +185,8 @@ function DiffRow({ item }: { readonly item: DiffItem }) {
     return (
       <div className="flex gap-3 rounded-lg border border-success/30 px-3 py-1.5">
         <span className="w-32 shrink-0 font-mono text-xs text-success">{item.field}</span>
-        <span className="text-xs text-success">{formatValue(item.after)}</span>
-        <span className="ml-auto shrink-0 rounded ring-1 ring-inset ring-success/40 px-1.5 py-0.5 text-[10px] text-success">
+        <span className="min-w-0 break-all text-xs text-success">{formatValue(item.after)}</span>
+        <span className="ml-auto shrink-0 self-start rounded ring-1 ring-inset ring-success/40 px-1.5 py-0.5 text-[10px] text-success">
           adicionado
         </span>
       </div>
@@ -197,8 +197,8 @@ function DiffRow({ item }: { readonly item: DiffItem }) {
     return (
       <div className="flex gap-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-1.5">
         <span className="w-32 shrink-0 font-mono text-xs text-danger">{item.field}</span>
-        <span className="text-xs text-danger line-through">{formatValue(item.before)}</span>
-        <span className="ml-auto shrink-0 rounded bg-danger/10 px-1.5 py-0.5 text-[10px] text-danger">
+        <span className="min-w-0 break-all text-xs text-danger line-through">{formatValue(item.before)}</span>
+        <span className="ml-auto shrink-0 self-start rounded ring-1 ring-inset ring-danger/40 px-1.5 py-0.5 text-[10px] text-danger">
           removido
         </span>
       </div>
