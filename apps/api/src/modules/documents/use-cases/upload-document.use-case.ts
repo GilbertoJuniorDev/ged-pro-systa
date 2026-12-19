@@ -31,6 +31,7 @@ import { TiposDocumentaisService } from '../../tipos-documentais/tipos-documenta
 import { assertDossieRecebeDocumentos, temporalidadeDoDossie } from '../temporalidade-do-dossie';
 import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-protocolo';
 import { dataCivil, hojeComoData } from '../../../common/datas/data-civil';
+import { validadeComoData } from '../validade';
 import { hashSha256 } from '../protocolo/hash-conteudo';
 import { PROTOCOLO_REPOSITORY } from '../protocolo/protocolo.repository';
 import type { IProtocoloRepository } from '../protocolo/protocolo.repository';
@@ -179,7 +180,7 @@ export class UploadDocumentUseCase {
         const created = manager.create(Document, {
           nome: data.nome?.trim() ? data.nome.trim() : nomeFromFile(file.originalname),
           descricao: data.descricao ?? null,
-          validade: data.validade ? new Date(data.validade) : null,
+          validade: validadeComoData(data.validade),
           nivelAcesso: 'RESTRITO', // valor provisório, resolvido pelo use-case abaixo
           departamentoId,
           classeId: classificacao.classeId,

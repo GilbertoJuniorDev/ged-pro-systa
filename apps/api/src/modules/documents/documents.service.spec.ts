@@ -135,6 +135,7 @@ describe('DocumentsService', () => {
   beforeEach(async () => {
     documentRepository = {
       findAll: jest.fn(),
+      count: jest.fn(),
       findById: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -544,6 +545,17 @@ describe('DocumentsService', () => {
   });
 
   describe('update', () => {
+    it('should store the very day informed as validade, whatever the process time zone', async () => {
+      documentRepository.findById.mockResolvedValue(makeDocument());
+      manager.findOneOrFail.mockResolvedValue(makeDocument());
+
+      await service.update('doc-1', { validade: '2030-01-01' }, makeJwtPayload({ role: ROLE.ADMIN }));
+
+      expect(manager.update).toHaveBeenCalledWith(Document, 'doc-1', {
+        validade: new Date(2030, 0, 1),
+      });
+    });
+
     it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY sets the Classe', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument());
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
@@ -1242,6 +1254,19 @@ describe('DocumentsService', () => {
         service.getDownload('doc-1', makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER })),
       ).rejects.toThrow(new NotFoundException('Documento não encontrado'));
       expect(storageService.getStream).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('alteravelPor', () => {
+    it('should allow the own departamento and, without one, only the author', async () => {
+      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+
+      const pode = await service.alteravelPor(makeJwtPayload({ sub: 'autor', role: ROLE.VIEWER }));
+
+      expect(pode(makeDocument({ departamentoId: 'dept-1' }))).toBe(true);
+      expect(pode(makeDocument({ departamentoId: 'dept-2' }))).toBe(false);
+      expect(pode(makeDocument({ departamentoId: null, criadoPor: 'autor' }))).toBe(true);
+      expect(pode(makeDocument({ departamentoId: null, criadoPor: 'outro' }))).toBe(false);
     });
   });
 

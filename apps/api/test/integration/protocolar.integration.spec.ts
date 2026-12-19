@@ -156,6 +156,7 @@ describe('Protocolar (integration)', () => {
       delete: jest.fn(),
     };
     const documentRepository: IDocumentRepository = {
+      count: jest.fn(),
       findAll: jest.fn(),
       findById: (id: string) => banco.carregarDocumento(id),
       create: jest.fn(),
