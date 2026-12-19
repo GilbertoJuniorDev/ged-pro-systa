@@ -34,7 +34,7 @@ react-hook-form + Zod + `zodResolver`. Mensagem de erro: `text-xs text-danger`; 
 
 ## Janelas
 
-Toda janela usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa `ConfirmDialog`. Monte para abrir, desmonte em `onClose`:
+Toda janela do app usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa `ConfirmDialog`. Não há mais janela com fundo, foco ou fechamento próprios: não crie outra. Monte para abrir, desmonte em `onClose`:
 
 ```tsx
 {alvo && (
@@ -62,13 +62,13 @@ Toda janela usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa `Confi
 - Suspenso ao lado do botão, em vez de abaixo: `usePopover(open, onClose, { side: 'right' })`. Dica de botão só com ícone: `Tooltip` (`components/ui/tooltip.tsx`), com `aria-label` no botão; a dica é só visual.
 - `<dialog>` e suspensos abrem na camada superior do navegador **sem sair do lugar no DOM**: herdam o Tema do trecho (Portal incluído) e não ficam presos em `glass`. Não use `createPortal` para janela. Não monte uma janela dentro do `<form>` de outra: ponha-as lado a lado.
 
-**Migrar uma janela antiga:**
+**Ao criar ou redesenhar uma janela:**
 
-1. Troque o fundo, o cartão, o título, o X, o `<form>` e os botões por `Dialog`; ficam só os campos. Apague o `useEffect` de Esc.
-2. Ligue `isPending` à mutação e `isDirty` a **todo** o estado editável: o que vive fora do RHF em `useState` entra também (`formState.isDirty || guarda !== inicial`). Dê `defaultValues` completos ao `useForm`; preencher depois com `setValue(..., { shouldDirty: true })` marcaria a janela como alterada sem o usuário mexer, então use `reset`.
-3. Troque `onSettled: onClose` por `onSuccess: onClose` se houver dados digitados.
-4. Confirmação própria (`DeleteConfirm` e afins) vira `ConfirmDialog`; `description` aceita JSX.
-5. Prove no navegador, com clique real: abrir, fechar, descartar e salvar. Base: `test/e2e/janelas.e2e.spec.ts`. No Jest, `showModal` vem de `jest.setup.ts`.
+1. Na tela ficam só os campos: fundo, cartão, título, X, `<form>` e botões são do `Dialog`.
+2. Ligue `isPending` à mutação e `isDirty` a **todo** o estado editável: o que vive fora do RHF em `useState` entra também (`formState.isDirty || guarda !== inicial`). Dê `defaultValues` completos ao `useForm`; preencher depois com `setValue(..., { shouldDirty: true })` marcaria a janela como alterada sem o usuário mexer, então use `reset` ou, para um campo só, `resetField(campo, { defaultValue })`. Não chame `reset` quando o item é recarregado por trás da janela: apagaria o que o usuário digitou.
+3. Feche em `onSuccess`, nunca em `onSettled`, se houver dados digitados.
+4. No Portal a janela sai clara e com a Paleta dele, porque `buildPortalThemeCss` declara os `--ged-*` em `.ged-portal`: monte-a dentro desse wrapper.
+5. Prove no navegador, com clique real: abrir, fechar, descartar e salvar. Inclua a janela no catálogo `test/e2e/support/janelas-admin.ts` ou `janelas-acervo.ts`. No Jest, `showModal` vem de `jest.setup.ts`.
 
 ## Tabelas
 

@@ -74,7 +74,8 @@ Em `apps/web/visual-results/` (ignorada no git):
 - texto em gráficos (SVG) e sobre degradês que não são `bg-canvas`, como o painel de marca do
   login: o axe os dá como inconclusivos, e o relatório não os mostra;
 - texto coberto por outro elemento ou cortado por `overflow: hidden`;
-- janelas (veja `janelas.e2e.spec.ts` e `janelas-admin.e2e.spec.ts`), gaveta, dicas e menus da
+- janelas (veja `janelas.e2e.spec.ts`, `janelas-admin.e2e.spec.ts` e `janelas-acervo.e2e.spec.ts`,
+  que mede o contraste da janela aberta e grava os prints), gaveta, dicas e menus da
   barra lateral (veja `barra-lateral.e2e.spec.ts`), menu de ações e espera, vazio e erro das
   tabelas (veja `tabelas-admin.e2e.spec.ts`), outros menus abertos, foco e hover;
 - o menu de quem escolheu um departamento: a sessão entra como "Visualização Admin".
