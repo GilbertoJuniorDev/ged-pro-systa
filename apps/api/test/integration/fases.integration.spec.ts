@@ -98,6 +98,10 @@ class InMemoryDossieRepository implements IDossieRepository {
     return { data, total: data.length, page: 1, limit: 20 };
   }
 
+  async count(): Promise<number> {
+    throw new Error('not used');
+  }
+
   async findById(id: string): Promise<Dossie | null> {
     return (this.banco.dossies.get(id) as Dossie | undefined) ?? null;
   }

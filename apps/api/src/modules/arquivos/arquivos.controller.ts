@@ -19,7 +19,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import type { JwtPayload } from '@ged/types';
+import type { ArquivosIndicadoresDto, JwtPayload } from '@ged/types';
 import type { Arquivo } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { auditarCascataNivelAcesso } from '../nivel-acesso/auditar-cascata';
@@ -27,7 +27,7 @@ import { ArquivosService } from './arquivos.service';
 import { CreateArquivoDto } from './dto/create-arquivo.dto';
 import { UpdateArquivoDto } from './dto/update-arquivo.dto';
 import { ArquivoResponseDto } from './dto/arquivo-response.dto';
-import { QueryArquivoDto } from './dto/query-arquivo.dto';
+import { QueryArquivoDto, QueryIndicadoresArquivoDto } from './dto/query-arquivo.dto';
 import { ReabrirDto } from '../../common/dto/reabrir.dto';
 import type { ResponsavelArquivo } from './interfaces/arquivo-repository.interface';
 
@@ -48,16 +48,12 @@ export class ArquivosController {
     private readonly auditLogsService: AuditLogsService,
   ) {}
 
-  private async toResponse(arquivo: Arquivo): Promise<ArquivoResponseDto> {
-    const [departamentoIds, dossiesCount] = await Promise.all([
+  private async toResponse(arquivo: Arquivo, user: JwtPayload): Promise<ArquivoResponseDto> {
+    const [departamentoIds, dossies] = await Promise.all([
       this.arquivosService.findDepartamentoIds(arquivo.id),
-      this.arquivosService.countDossiesByArquivo([arquivo.id]),
+      this.arquivosService.countDossiesByArquivo([arquivo.id], user),
     ]);
-    return new ArquivoResponseDto({
-      arquivo,
-      departamentoIds,
-      dossiesCount: dossiesCount.get(arquivo.id) ?? 0,
-    });
+    return new ArquivoResponseDto({ arquivo, departamentoIds, dossies: dossies.get(arquivo.id) });
   }
 
   @Get()
@@ -69,22 +65,32 @@ export class ArquivosController {
   ): Promise<PaginatedArquivoResponse> {
     const result = await this.arquivosService.findAll(query, user);
     const ids = result.data.map((arquivo) => arquivo.id);
-    const [departamentoIdsByArquivo, dossiesCountByArquivo] = await Promise.all([
+    const [departamentoIdsByArquivo, dossiesByArquivo] = await Promise.all([
       this.arquivosService.findDepartamentoIdsByArquivos(ids),
-      this.arquivosService.countDossiesByArquivo(ids),
+      this.arquivosService.countDossiesByArquivo(ids, user),
     ]);
     const data = result.data.map(
       (arquivo) =>
         new ArquivoResponseDto({
           arquivo,
           departamentoIds: departamentoIdsByArquivo.get(arquivo.id) ?? [],
-          dossiesCount: dossiesCountByArquivo.get(arquivo.id) ?? 0,
+          dossies: dossiesByArquivo.get(arquivo.id),
         }),
     );
     return { data, total: result.total, page: result.page, limit: result.limit };
   }
 
   // Antes de ':id' para não ser capturada como id.
+  @Get('indicadores')
+  @ApiOperation({ summary: 'Totais gerais dos filtros da lista de Arquivos, sem página' })
+  @ApiResponse({ status: 200, description: 'Total, abertos, encerrados e confidenciais' })
+  indicadores(
+    @Query() query: QueryIndicadoresArquivoDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ArquivosIndicadoresDto> {
+    return this.arquivosService.indicadores(query, user);
+  }
+
   @Get('responsaveis')
   @Permissions('ARQUIVOS_MANAGE')
   @ApiOperation({ summary: 'Usuários ativos que podem ser responsáveis por um Arquivo' })
@@ -105,7 +111,7 @@ export class ArquivosController {
     @CurrentUser() user: JwtPayload,
   ): Promise<ArquivoResponseDto> {
     const arquivo = await this.arquivosService.findOne(id, user);
-    return this.toResponse(arquivo);
+    return this.toResponse(arquivo, user);
   }
 
   @Post()
@@ -140,7 +146,7 @@ export class ArquivosController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.toResponse(arquivo);
+    return this.toResponse(arquivo, currentUser);
   }
 
   @Patch(':id')
@@ -195,7 +201,7 @@ export class ArquivosController {
         userAgent: req.headers['user-agent'] ?? null,
       },
     );
-    return this.toResponse(arquivo);
+    return this.toResponse(arquivo, currentUser);
   }
 
   @Patch(':id/encerrar')
@@ -220,7 +226,7 @@ export class ArquivosController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.toResponse(arquivo);
+    return this.toResponse(arquivo, currentUser);
   }
 
   @Patch(':id/reabrir')
@@ -249,7 +255,7 @@ export class ArquivosController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.toResponse(arquivo);
+    return this.toResponse(arquivo, currentUser);
   }
 
   @Delete(':id')
@@ -258,6 +264,7 @@ export class ArquivosController {
   @ApiOperation({ summary: 'Delete an arquivo' })
   @ApiResponse({ status: 204, description: 'Arquivo deleted successfully' })
   @ApiResponse({ status: 404, description: 'Arquivo not found' })
+  @ApiResponse({ status: 409, description: 'Arquivo com Dossiês' })
   async remove(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,

@@ -1,4 +1,4 @@
-import type { Dossie, NivelAcesso } from '@ged/database';
+import type { Dossie, DossieStatus, NivelAcesso } from '@ged/database';
 
 export interface CreateDossieData {
   readonly nome: string;
@@ -29,6 +29,7 @@ export interface DossieQueryFilter {
   readonly arquivoId?: string;
   // Quando true, restringe a listagem a dossiês sem arquivo (arquivoId IS NULL).
   readonly semArquivo?: boolean;
+  readonly status?: DossieStatus;
   readonly classeId?: string;
   // Quando true, só dossiês sem Classe (fila Classificar documentos).
   readonly semClasse?: boolean;
@@ -49,7 +50,10 @@ export interface PaginatedDossies {
 }
 
 export interface IDossieRepository {
+  // Cada Dossiê vem com o seu Arquivo, se ele estiver nos departamentos permitidos.
   findAll(filter: DossieQueryFilter): Promise<PaginatedDossies>;
+  // Total do mesmo filtro da listagem; página e limite são ignorados.
+  count(filter: DossieQueryFilter): Promise<number>;
   findById(id: string): Promise<Dossie | null>;
   create(data: CreateDossieData): Promise<Dossie>;
   update(id: string, data: UpdateDossieData): Promise<Dossie>;

@@ -1,9 +1,10 @@
-import type { Arquivo, ArquivoStatus, SuporteArquivo } from '@ged/database';
+import type { Arquivo, ArquivoStatus, NivelAcesso, SuporteArquivo } from '@ged/database';
 
 export interface ArquivoQueryFilter {
   readonly departamentoId?: string;
   readonly status?: ArquivoStatus;
   readonly ano?: number;
+  readonly nivelAcesso?: readonly NivelAcesso[];
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
@@ -12,6 +13,13 @@ export interface ArquivoQueryFilter {
   readonly allowedDepartamentoIds?: readonly string[];
   // Arquivos guardados num destes locais do Endereçamento (um local e seus sublocais).
   readonly enderecamentoIds?: readonly string[];
+}
+
+// Dossiês de um Arquivo, para um usuário. `temDossies` inclui os que ele não pode abrir, sem
+// dizer quantos são: o Arquivo não pode ser removido enquanto houver algum.
+export interface DossiesNoArquivo {
+  readonly visiveis: number;
+  readonly temDossies: boolean;
 }
 
 export interface PaginatedArquivos {
@@ -59,6 +67,8 @@ export interface ResponsavelArquivo {
 
 export interface IArquivoRepository {
   findAll(filter: ArquivoQueryFilter): Promise<PaginatedArquivos>;
+  // Total do mesmo filtro da listagem; página e limite são ignorados.
+  count(filter: ArquivoQueryFilter): Promise<number>;
   findById(id: string): Promise<Arquivo | null>;
   update(id: string, data: UpdateArquivoData): Promise<Arquivo>;
   delete(id: string): Promise<void>;
@@ -67,8 +77,12 @@ export interface IArquivoRepository {
   // Chaves ausentes do Map significam "sem departamentos vinculados".
   findDepartamentoIdsByArquivos(arquivoIds: readonly string[]): Promise<Map<string, string[]>>;
   syncDepartamentos(arquivoId: string, departamentoIds: readonly string[]): Promise<void>;
-  // Conta dossiês por arquivo. Chaves ausentes do Map significam contagem 0.
-  countDossiesByArquivo(arquivoIds: readonly string[]): Promise<Map<string, number>>;
+  // Conta os Dossiês visíveis por Arquivo (null = sem restrição). Chaves ausentes do Map
+  // significam nenhum Dossiê.
+  countDossiesByArquivo(
+    arquivoIds: readonly string[],
+    allowedDepartamentoIds: readonly string[] | null,
+  ): Promise<Map<string, DossiesNoArquivo>>;
   // Dossiês ainda abertos do Arquivo: o encerramento do Arquivo passa a valer para eles.
   findDossiesAbertos(arquivoId: string): Promise<DossieDoArquivo[]>;
   // Encerra o Arquivo e aplica as fixações de Temporalidade numa única transação.

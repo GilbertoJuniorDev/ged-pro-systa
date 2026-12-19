@@ -74,6 +74,7 @@ describe('DossiesService', () => {
   beforeEach(async () => {
     mockRepository = {
       findAll: jest.fn(),
+      count: jest.fn(),
       findById: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),

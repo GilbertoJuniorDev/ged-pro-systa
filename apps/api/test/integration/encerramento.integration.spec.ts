@@ -46,6 +46,7 @@ import { ArquivosController } from '@/modules/arquivos/arquivos.controller';
 import { ArquivosService, ARQUIVO_REPOSITORY } from '@/modules/arquivos/arquivos.service';
 import type {
   EncerramentoArquivo,
+  DossiesNoArquivo,
   FixacaoTemporalidade,
   IArquivoRepository,
   UpdateArquivoData,
@@ -70,7 +71,7 @@ const ARQUIVO_ID = '55555555-5555-4555-8555-000000000001';
 const HOJE = hojeNoFusoDaInstancia();
 
 type DossieRow = Omit<Dossie, 'departamento' | 'arquivo' | 'classe' | 'temporalidade'>;
-type ArquivoRow = Omit<Arquivo, 'departamento' | 'enderecamento'>;
+type ArquivoRow = Omit<Arquivo, 'enderecamento'>;
 type DocumentRow = Omit<
   Document,
   | 'departamento'
@@ -130,6 +131,10 @@ class InMemoryDossieRepository implements IDossieRepository {
   async findAll(): Promise<{ data: Dossie[]; total: number; page: number; limit: number }> {
     const data = [...this.banco.dossies.values()] as Dossie[];
     return { data, total: data.length, page: 1, limit: 20 };
+  }
+
+  async count(): Promise<number> {
+    throw new Error('not used');
   }
 
   async findById(id: string): Promise<Dossie | null> {
@@ -205,6 +210,10 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     return { data, total: data.length, page: 1, limit: 20 };
   }
 
+  async count(): Promise<number> {
+    throw new Error('not used');
+  }
+
   async findById(id: string): Promise<Arquivo | null> {
     return (this.banco.arquivos.get(id) as Arquivo | undefined) ?? null;
   }
@@ -233,9 +242,14 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     return undefined;
   }
 
-  async countDossiesByArquivo(ids: readonly string[]): Promise<Map<string, number>> {
+  async countDossiesByArquivo(ids: readonly string[]): Promise<Map<string, DossiesNoArquivo>> {
     const dossies = [...this.banco.dossies.values()];
-    return new Map(ids.map((id) => [id, dossies.filter((d) => d.arquivoId === id).length]));
+    return new Map(
+      ids.map((id) => {
+        const visiveis = dossies.filter((d) => d.arquivoId === id).length;
+        return [id, { visiveis, temDossies: visiveis > 0 }];
+      }),
+    );
   }
 
   async findDossiesAbertos(
@@ -352,6 +366,7 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
       dataAbertura: '2020-01-01',
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
       departamentoId: DEPT,
+      departamento: { nome: 'Financeiro' } as Department,
       createdAt: new Date('2020-01-01T00:00:00Z'),
       updatedAt: new Date('2020-01-01T00:00:00Z'),
       ...overrides,

@@ -1,4 +1,4 @@
-import type { DossieStatus, NivelAcesso } from '@ged/database';
+import type { Arquivo, DossieStatus, NivelAcesso } from '@ged/database';
 
 // Colunas `date` chegam como 'YYYY-MM-DD'; recém-atribuídas em memória, como Date.
 type DataCalendario = Date | string;
@@ -23,6 +23,8 @@ export class DossieResponseDto {
   readonly dataEncerramento!: string | null;
   readonly departamentoId!: string;
   readonly arquivoId!: string | null;
+  // Só na lista; nulo também quando o usuário não pode abrir o Arquivo.
+  readonly arquivo?: Pick<Arquivo, 'id' | 'codigo' | 'nome'> | null;
   readonly classeId!: string | null;
   // Versão da Temporalidade fixada no encerramento; nula enquanto aberto. Só no GED: no
   // RED a resposta omite a Temporalidade.
@@ -46,6 +48,10 @@ export class DossieResponseDto {
       partial.dataEncerramento === null ? null : toIsoDate(partial.dataEncerramento);
     this.departamentoId = partial.departamentoId;
     this.arquivoId = partial.arquivoId;
+    if (partial.arquivo !== undefined) {
+      const { arquivo } = partial;
+      this.arquivo = arquivo && { id: arquivo.id, codigo: arquivo.codigo, nome: arquivo.nome };
+    }
     this.classeId = partial.classeId;
     if (exibirCicloDeVida) {
       this.temporalidadeId = partial.temporalidadeId;

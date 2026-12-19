@@ -56,6 +56,7 @@ describe('ArquivosService', () => {
   beforeEach(async () => {
     mockRepository = {
       findAll: jest.fn(),
+      count: jest.fn(),
       findById: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),

@@ -2,6 +2,9 @@ import { BadRequestException } from '@nestjs/common';
 import { NIVEL_ACESSO } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
 
+// O que os indicadores "Confidenciais" somam.
+export const NIVEIS_CONFIDENCIAIS = [NIVEL_ACESSO.RESTRITO, NIVEL_ACESSO.SIGILOSO] as const;
+
 // Ordem de restrição: quanto maior, mais restrito.
 const ORDEM: Readonly<Record<NivelAcesso, number>> = {
   [NIVEL_ACESSO.PUBLICO]: 0,
