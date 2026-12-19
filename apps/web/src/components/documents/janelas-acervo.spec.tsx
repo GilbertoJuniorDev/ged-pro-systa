@@ -48,7 +48,7 @@ const DOSSIE: DossieDto = {
   classeId: CLASSE.id, temporalidadeId: null, documentsCount: 0, ...DATAS,
 };
 const DOCUMENTO: DocumentDto = {
-  id: 'doc-1', nome: 'Contrato', descricao: null, validade: null, nivelAcesso: 'PUBLICO', departamentoId: FIN.id,
+  id: 'doc-1', nome: 'Contrato', descricao: null, validade: null, vencido: false, nivelAcesso: 'PUBLICO', departamentoId: FIN.id,
   classeId: null, classe: null, temporalidadeId: null, temporalidadeVersao: null, dossieId: null,
   numeroProtocolo: '2026/000001', hashSha256: null, dataDocumento: '2026-01-01', origem: 'NATO_DIGITAL',
   tipoDocumentalId: null, tipoDocumental: null, interessadoNome: null, interessadoDocumento: null, fase: 'CORRENTE',

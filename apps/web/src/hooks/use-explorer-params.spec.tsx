@@ -40,6 +40,8 @@ describe('useExplorerParams — defaults and parsing', () => {
       fase: '',
       conf: '',
       classe: '',
+      validade: '',
+      filtroDossie: '',
       avulsos: 'documentos',
     });
     expect(result.current.mode).toBe('view');
@@ -57,16 +59,36 @@ describe('useExplorerParams — defaults and parsing', () => {
     expect(result.current.params.page).toBe(1);
   });
 
-  it('reads q, status, fase, conf and classe verbatim', () => {
-    setup('q=contrato&status=ABERTO&fase=CORRENTE&conf=RESTRITO&classe=classe-1');
+  it('reads q and every valid filter', () => {
+    setup('q=contrato&status=ABERTO&fase=CORRENTE&conf=RESTRITO&classe=b7f1a1de-0000-4000-8000-000000000001&validade=VENCIDOS&filtroDossie=b7f1a1de-0000-4000-8000-000000000002');
     const { result } = renderHook(() => useExplorerParams());
     expect(result.current.params).toMatchObject({
       q: 'contrato',
       status: 'ABERTO',
       fase: 'CORRENTE',
       conf: 'RESTRITO',
-      classe: 'classe-1',
+      classe: 'b7f1a1de-0000-4000-8000-000000000001',
+      validade: 'VENCIDOS',
+      filtroDossie: 'b7f1a1de-0000-4000-8000-000000000002',
     });
+  });
+
+  it('treats an invalid filter in a shared address as no filter, and drops it from the next ones', () => {
+    setup('view=documentos&validade=ontem&fase=X&conf=secreto&classe=1&filtroDossie=abc&page=2.5');
+    const { result } = renderHook(() => useExplorerParams());
+
+    expect(result.current.params).toMatchObject({
+      validade: '', fase: '', conf: '', classe: '', filtroDossie: '', page: 1,
+    });
+    expect(result.current.hrefFor({ validade: 'VENCIDOS', page: undefined })).toBe(
+      '/documents?view=documentos&validade=VENCIDOS',
+    );
+  });
+
+  it('cuts a search longer than the API accepts', () => {
+    setup(`q=${'a'.repeat(300)}`);
+    const { result } = renderHook(() => useExplorerParams());
+    expect(result.current.params.q).toHaveLength(200);
   });
 });
 

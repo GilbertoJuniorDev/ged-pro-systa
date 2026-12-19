@@ -6,6 +6,8 @@ import { Combobox } from '@/components/ui/combobox';
 
 interface Props {
   readonly id: string;
+  /** "Categoria" no RED, nas telas em que a Classe aparece assim. */
+  readonly label?: string;
   readonly departamentoId: string | undefined;
   readonly value: string | undefined;
   readonly onChange: (classeId: string) => void;
@@ -18,6 +20,7 @@ interface Props {
 /** Seleção de Classe folha do Plano de Classificação, filtrada pela restrição de departamento. */
 export function ClasseField({
   id,
+  label = 'Classe',
   departamentoId,
   value,
   onChange,
@@ -35,7 +38,7 @@ export function ClasseField({
   return (
     <div>
       <label className="block text-sm text-muted-foreground mb-1" htmlFor={id}>
-        Classe
+        {label}
       </label>
       <Combobox
         id={id}

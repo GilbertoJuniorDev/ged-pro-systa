@@ -31,6 +31,7 @@ function buildQueryString(query: DossieQuery): string {
   if (query.departamentoId) params.set('departamentoId', query.departamentoId);
   if (query.arquivoId) params.set('arquivoId', query.arquivoId);
   if (query.classeId) params.set('classeId', query.classeId);
+  if (query.comClasse) params.set('comClasse', 'true');
   if (query.semArquivo) params.set('semArquivo', 'true');
   if (query.search) params.set('search', query.search);
   if (query.page) params.set('page', String(query.page));
@@ -39,7 +40,7 @@ function buildQueryString(query: DossieQuery): string {
   return qs ? `?${qs}` : '';
 }
 
-export function useDossies(query: DossieQuery = {}) {
+export function useDossies(query: DossieQuery = {}, { enabled = true } = {}) {
   const { data: session } = useSession();
 
   return useQuery({
@@ -48,7 +49,7 @@ export function useDossies(query: DossieQuery = {}) {
       apiClient.get<PaginatedResult<DossieDto>>(`/dossies${buildQueryString(query)}`, {
         token: session?.user?.accessToken,
       }),
-    enabled: !!session?.user?.accessToken,
+    enabled: enabled && !!session?.user?.accessToken,
   });
 }
 
@@ -65,8 +66,8 @@ export function useDossie(id: string | undefined) {
 // Lista simples de dossiês para preencher um Combobox (ex.: formulário de upload, seletor de
 // dossiê ao criar/editar arquivo). Embrulha useDossies e desembrulha `.data` — quem consome só
 // quer o array, não a paginação.
-export function useDossieOptions(departamentoId?: string) {
-  const query = useDossies({ departamentoId, limit: 100 });
+export function useDossieOptions(departamentoId?: string, search?: string) {
+  const query = useDossies({ departamentoId, search: search || undefined, limit: 100 });
   return { ...query, data: query.data?.data };
 }
 

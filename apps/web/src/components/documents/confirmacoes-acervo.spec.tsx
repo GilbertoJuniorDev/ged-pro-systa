@@ -94,7 +94,7 @@ const CASOS: readonly Caso[] = [
   { nome: 'encerrar Dossiê', tela: <DossieEncerramentoAcao dossie={DOSSIE} className="" />, ...encerrar, titulo: 'Encerrar dossiê?', caminho: '/dossies/d1/encerrar' },
   { nome: 'remover Dossiê, no Arquivo', tela: <ArquivoDossiesPanel arquivoId="a1" />, ...removerDossie },
   { nome: 'remover Dossiê, em Dossiês', tela: <DossiesPanel />, ...removerDossie },
-  { nome: 'remover Dossiê, em Avulsos', tela: <AvulsosPanel />, busca: 'avulsos=dossies', ...removerDossie },
+  { nome: 'remover Dossiê, em Avulsos', tela: <AvulsosPanel />, busca: 'avulsos=dossies', menu: 'Ações de Processo 1', ...removerDossie },
   {
     nome: 'aprovar exclusão', tela: <ExclusoesPendentesPageClient />, abrir: 'Aprovar', titulo: 'Aprovar exclusão?',
     confirmar: 'Aprovar exclusão', metodo: 'post', caminho: '/documents/doc-1/pedido-exclusao/aprovar',
@@ -104,7 +104,7 @@ const CASOS: readonly Caso[] = [
     titulo: 'Cancelar pedido de exclusão?', confirmar: 'Cancelar pedido', metodo: 'post', caminho: '/documents/doc-1/restaurar',
   },
   {
-    nome: 'restaurar da Lixeira', tela: <LixeiraPageClient />, abrir: 'Restaurar', titulo: 'Restaurar documento?',
+    nome: 'restaurar da Lixeira', tela: <LixeiraPageClient />, abrir: 'Restaurar: Contrato', titulo: 'Restaurar documento?',
     confirmar: 'Restaurar documento', metodo: 'post', caminho: '/documents/doc-1/restaurar',
   },
   {

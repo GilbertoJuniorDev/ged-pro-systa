@@ -14,6 +14,7 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     nome: 'Contrato',
     descricao: null,
     validade: null,
+    vencido: false,
     nivelAcesso: 'RESTRITO',
     departamentoId: null,
     classeId: null,
