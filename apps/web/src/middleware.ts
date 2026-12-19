@@ -101,5 +101,9 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  // Arquivos da marca (public/brand) abrem sem login: só imagens, direto nessa pasta.
+  // Qualquer outro endereço sob /brand continua protegido (ver middleware.spec.ts).
+  matcher: [
+    '/((?!api|_next/static|_next/image|favicon.ico|brand/[^/]+\\.(?:png|svg|webp)$).*)',
+  ],
 };

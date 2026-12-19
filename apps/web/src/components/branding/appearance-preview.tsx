@@ -1,5 +1,6 @@
 'use client';
 
+import { PRODUCT_NAME } from '@ged/types';
 import {
   COLOR_SHADES,
   deriveThemeScales,
@@ -90,7 +91,7 @@ export function AppearancePreview({
       <div className="flex items-center gap-2 px-4 py-3" style={{ backgroundColor: elevated }}>
         <span className="h-3 w-3 rounded-full" style={{ backgroundColor: primary }} />
         <span className="text-sm font-semibold" style={{ color: text }}>
-          GED Pro
+          {PRODUCT_NAME}
         </span>
       </div>
       <div className="p-4">

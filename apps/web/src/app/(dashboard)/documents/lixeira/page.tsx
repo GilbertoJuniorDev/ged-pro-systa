@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { LixeiraPageClient } from './_components/lixeira-page-client';
 
 export const metadata: Metadata = {
-  title: 'Lixeira — GED Pro',
+  title: 'Lixeira',
 };
 
 export default function LixeiraPage() {

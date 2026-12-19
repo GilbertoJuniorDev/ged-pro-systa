@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { COPYRIGHT_NOTICE } from '@ged/types';
 import { Logo } from '@/components/branding/logo';
 import { LoginForm } from './login-form';
 import { RecoveryForm } from './recovery-form';
@@ -28,7 +29,7 @@ export function LoginPageClient() {
 
         {/* Rodapé */}
         <div className="absolute bottom-8 left-8 sm:left-16 text-xs text-muted-foreground">
-          &copy; 2026 GED Pro. Todos os direitos reservados.
+          {COPYRIGHT_NOTICE}
         </div>
       </div>
 

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { ErrorLogTable } from '@/components/admin/error-logs/error-log-table';
 
 export const metadata: Metadata = {
-  title: 'Logs de Erro — GED Pro',
+  title: 'Logs de Erro',
 };
 
 export default function AdminErrorLogsPage() {

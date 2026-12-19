@@ -1,4 +1,9 @@
+import type { Metadata } from 'next';
 import { ArquivoDetailPageClient } from './_components/arquivo-detail-page-client';
+
+export const metadata: Metadata = {
+  title: 'Detalhe do arquivo',
+};
 
 export default async function ArquivoDetailPage({
   params,

@@ -6,6 +6,12 @@ jest.mock('next-auth/react', () => ({
   signOut: jest.fn(),
 }));
 
+// O Logo busca a Aparência; aqui vale a marca padrão.
+jest.mock('@/hooks/use-public-appearance', () => ({
+  usePublicSystemAppearance: () => ({ data: undefined }),
+  usePublicPortalAppearance: () => ({ data: undefined }),
+}));
+
 const mockSignOut = jest.mocked(signOut);
 
 /** Espelha o `COUNTDOWN_SECONDS` fixo do componente. */
@@ -32,6 +38,13 @@ describe('SessionExpiredClient', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Sua sessão expirou' })).toBeInTheDocument();
     expect(screen.getByText(/Por segurança, sua sessão foi encerrada\./)).toBeInTheDocument();
+  });
+
+  it('should show the product name and the Systa footer when the screen mounts', () => {
+    render(<SessionExpiredClient />);
+
+    expect(screen.getByText('Systa GED Pro')).toBeInTheDocument();
+    expect(screen.getByText('© 2026 Systa Marketing e Tecnologia')).toBeInTheDocument();
   });
 
   it('should announce the message region with role status when the screen mounts', () => {

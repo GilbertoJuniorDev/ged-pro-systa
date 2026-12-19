@@ -1,6 +1,7 @@
 'use client';
 
 import { useSession } from 'next-auth/react';
+import { PRODUCT_NAME } from '@ged/types';
 
 export function DashboardGreeting() {
   const { data: session } = useSession();
@@ -11,7 +12,7 @@ export function DashboardGreeting() {
       <h2 className="text-2xl font-bold text-foreground">
         Olá, {name}
       </h2>
-      <p className="text-muted-foreground">Bem-vindo ao GED Pro.</p>
+      <p className="text-muted-foreground">Bem-vindo ao {PRODUCT_NAME}.</p>
     </>
   );
 }

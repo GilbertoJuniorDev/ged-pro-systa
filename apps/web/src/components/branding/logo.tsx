@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { PRODUCT_NAME } from '@ged/types';
 import { buildLogoUrl, type LogoScope } from '@/lib/appearance';
 import { tokenVar } from '@/lib/theme-style';
+import { cn } from '@/lib/utils';
 import { usePublicPortalAppearance, usePublicSystemAppearance } from '@/hooks/use-public-appearance';
+import { BrandMark, hasBrandLockup } from './brand-mark';
 
 interface LogoProps {
   readonly scope: LogoScope;
@@ -12,25 +15,15 @@ interface LogoProps {
   readonly className?: string;
 }
 
-const WORDMARK: Record<LogoScope, string> = {
-  system: 'GED Pro',
-  portal: 'GED Pro',
-};
-
 // Sistema: tokens semânticos (ADR 0002). Portal: aliases próprios até a fatia do portal.
-const MARK_COLOR_VAR: Record<LogoScope, string> = {
+const WORDMARK_COLOR_VAR: Record<LogoScope, string> = {
   system: tokenVar('primary'),
   portal: 'var(--portal-color-primary)',
 };
 
-const MARK_FOREGROUND_VAR: Record<LogoScope, string> = {
-  system: tokenVar('primary-foreground'),
-  portal: 'var(--portal-color-primary-foreground)',
-};
-
 /**
  * Logo compartilhado do sistema/portal — usa o logo customizado (upload do admin) quando
- * configurado, com fallback para a marca "documento" embutida. `scope` decide de qual
+ * configurado, com fallback para a marca da Systa (`lib/brand-files.ts`). `scope` decide de qual
  * config (sistema ou portal — independentes) ler `hasLogo`/`logoVersion`.
  */
 export function Logo({ scope, variant = 'mark+wordmark', className }: LogoProps) {
@@ -55,13 +48,16 @@ export function Logo({ scope, variant = 'mark+wordmark', className }: LogoProps)
     setFailed(true);
   };
 
+  const showLockup = !hasLogo && variant === 'mark+wordmark' && hasBrandLockup();
+
   return (
-    <span className={`inline-flex items-center gap-3 ${className ?? ''}`}>
+    // O Portal é sempre claro, seja qual for o Tema do usuário: fixa a versão da marca.
+    <span className={cn('inline-flex items-center gap-2.5', scope === 'portal' && 'light', className)}>
       {hasLogo ? (
         <span className="relative block h-8 w-8 shrink-0">
           <Image
             src={logoUrl}
-            alt={WORDMARK[scope]}
+            alt={PRODUCT_NAME}
             fill
             sizes="32px"
             style={{ objectFit: 'contain' }}
@@ -76,27 +72,15 @@ export function Logo({ scope, variant = 'mark+wordmark', className }: LogoProps)
           />
         </span>
       ) : (
-        <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg shadow-md"
-          style={{ backgroundColor: MARK_COLOR_VAR[scope] }}
-        >
-          <svg
-            className="h-5 w-5"
-            style={{ color: MARK_FOREGROUND_VAR[scope] }}
-            fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-            />
-          </svg>
-        </span>
+        <BrandMark kind={showLockup ? 'lockup' : 'mark'} />
       )}
 
-      {variant === 'mark+wordmark' && (
-        <span className="text-xl font-bold tracking-tight" style={{ color: MARK_COLOR_VAR[scope] }}>
-          {WORDMARK[scope]}
+      {variant === 'mark+wordmark' && !showLockup && (
+        <span
+          className="whitespace-nowrap font-heading text-lg font-bold tracking-tight"
+          style={{ color: WORDMARK_COLOR_VAR[scope] }}
+        >
+          {PRODUCT_NAME}
         </span>
       )}
     </span>

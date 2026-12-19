@@ -4,7 +4,7 @@ import { ServiceVersionsCard } from './_components/service-versions-card';
 import { DependenciesCard } from './_components/dependencies-card';
 
 export const metadata: Metadata = {
-  title: 'Versão do Sistema (Admin) — GED Pro',
+  title: 'Versão do Sistema (Admin)',
 };
 
 export default function AdminSobrePage() {

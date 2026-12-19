@@ -1,5 +1,6 @@
 'use client';
 
+import { PRODUCT_NAME } from '@ged/types';
 import { useSystemVersion } from '@/hooks/use-system-version';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -24,7 +25,7 @@ export function VersionCard() {
         <div className="flex justify-between items-center py-2 border-b border-border">
           <dt className="text-sm font-medium text-muted-foreground">Sistema</dt>
           <dd className="text-sm font-semibold text-foreground">
-            {isLoading ? <Skeleton className="h-4 w-20" /> : (data?.appName ?? 'GED Pro')}
+            {isLoading ? <Skeleton className="h-4 w-20" /> : (data?.appName ?? PRODUCT_NAME)}
           </dd>
         </div>
         <div className="flex justify-between items-center py-2 border-b border-border">

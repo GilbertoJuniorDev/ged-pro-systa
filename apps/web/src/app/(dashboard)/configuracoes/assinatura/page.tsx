@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { UserSubscriptionPageClient } from './_components/user-subscription-page-client';
 
 export const metadata: Metadata = {
-  title: 'Minha Assinatura — GED Pro',
+  title: 'Minha Assinatura',
 };
 
 export default function UserSubscriptionPage() {
