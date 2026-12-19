@@ -1,12 +1,15 @@
 'use client';
 
 import { useState } from 'react';
+import { useDepartmentName } from '@/hooks/use-active-department';
 import { ClasseField } from '@/components/documents/classe-field';
 
 interface Props {
   readonly quantidade: number;
-  // Departamento de todos os itens da fila: filtra as Classes disponíveis.
+  // Departamento ativo: filtra as Classes e recebe os Documentos sem departamento.
   readonly departamentoId: string | undefined;
+  /** Quantos dos selecionados são Documentos sem departamento. */
+  readonly semDepartamento: number;
   readonly isPending: boolean;
   readonly onClassificar: (classeId: string) => void;
 }
@@ -20,9 +23,11 @@ function rotuloBotao(quantidade: number): string {
 export function LoteClassificacao({
   quantidade,
   departamentoId,
+  semDepartamento,
   isPending,
   onClassificar,
 }: Props) {
+  const nomeDepartamento = useDepartmentName();
   const [classeId, setClasseId] = useState('');
   const podeClassificar = quantidade > 0 && classeId !== '' && !isPending;
 
@@ -43,6 +48,14 @@ export function LoteClassificacao({
       >
         {isPending ? 'Classificando…' : rotuloBotao(quantidade)}
       </button>
+      {semDepartamento > 0 && (
+        <p role="status" className="text-sm text-muted-foreground sm:col-span-2">
+          {semDepartamento === 1
+            ? '1 documento sem departamento vai'
+            : `${semDepartamento} documentos sem departamento vão`}{' '}
+          para {nomeDepartamento(departamentoId ?? null)}, o Departamento ativo.
+        </p>
+      )}
     </div>
   );
 }

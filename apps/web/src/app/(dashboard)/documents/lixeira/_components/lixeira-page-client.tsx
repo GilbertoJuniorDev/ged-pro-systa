@@ -5,6 +5,7 @@ import type { DocumentoNaLixeiraDto } from '@/types';
 import { useLixeira, useRestaurarDocumento } from '@/hooks/use-lixeira';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
+import { SemDepartamentoBadge } from '@/components/documents/sem-departamento-badge';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
@@ -35,6 +36,7 @@ export function LixeiraPageClient() {
   const [restaurarAlvo, setRestaurarAlvo] = useState<DocumentoNaLixeiraDto | null>(null);
   const { data, isLoading, isError } = useLixeira({
     departamentoId: departmentId,
+    incluirSemDepartamento: true,
     search: search || undefined,
     page,
     limit: PAGE_LIMIT,
@@ -97,7 +99,11 @@ export function LixeiraPageClient() {
                       <p className="text-xs text-muted-foreground">{doc.numeroProtocolo}</p>
                     </DataTableTd>
                     <DataTableTd className="text-muted-foreground">
-                      {nomeDepartamento(doc.departamentoId)}
+                      {doc.departamentoId === null ? (
+                        <SemDepartamentoBadge />
+                      ) : (
+                        nomeDepartamento(doc.departamentoId)
+                      )}
                     </DataTableTd>
                     <DataTableTd className="max-w-xs text-muted-foreground">
                       {doc.motivoExclusao}

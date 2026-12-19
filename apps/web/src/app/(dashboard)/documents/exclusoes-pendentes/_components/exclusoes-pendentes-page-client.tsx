@@ -32,6 +32,7 @@ export function ExclusoesPendentesPageClient() {
   const [recusarAlvo, setRecusarAlvo] = useState<DocumentDto | null>(null);
   const { data, isLoading, isError } = useExclusoesPendentes({
     departamentoId: departmentId,
+    incluirSemDepartamento: true,
     search: search || undefined,
     page,
     limit: PAGE_LIMIT,

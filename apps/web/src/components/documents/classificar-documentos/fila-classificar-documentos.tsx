@@ -8,6 +8,7 @@ import {
   useFilaDocumentos,
   useFilaDossies,
 } from '@/hooks/use-classificar-documentos';
+import { SemDepartamentoBadge } from '@/components/documents/sem-departamento-badge';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListaFila } from './lista-fila';
 import { LoteClassificacao } from './lote-classificacao';
@@ -37,6 +38,7 @@ function Fila() {
   });
   const filaDocumentos = useFilaDocumentos({
     departamentoId: departmentId,
+    incluirSemDepartamento: true,
     page: paginaDocumentos,
     limit: LIMIT,
   });
@@ -45,9 +47,19 @@ function Fila() {
   const dossies = filaDossies.data?.data ?? [];
   const documentos = filaDocumentos.data?.data ?? [];
 
+  // Classificados, os Documentos sem departamento entram no Departamento ativo.
+  const semDepartamento = documentos.filter(
+    (d) => d.departamentoId === null && documentIds.includes(d.id),
+  ).length;
+
   function onClassificar(classeId: string) {
     classificar.mutate(
-      { classeId, dossieIds: [...dossieIds], documentIds: [...documentIds] },
+      {
+        classeId,
+        dossieIds: [...dossieIds],
+        documentIds: [...documentIds],
+        ...(semDepartamento > 0 ? { departamentoId: departmentId } : {}),
+      },
       {
         onSuccess: () => {
           setDossieIds([]);
@@ -62,6 +74,7 @@ function Fila() {
       <LoteClassificacao
         quantidade={dossieIds.length + documentIds.length}
         departamentoId={departmentId}
+        semDepartamento={semDepartamento}
         isPending={classificar.isPending}
         onClassificar={onClassificar}
       />
@@ -97,7 +110,12 @@ function Fila() {
         itens={documentos.map((d) => ({
           id: d.id,
           nome: d.nome,
-          departamento: nomeDepartamento(d.departamentoId),
+          departamento:
+            d.departamentoId === null ? (
+              <SemDepartamentoBadge />
+            ) : (
+              nomeDepartamento(d.departamentoId)
+            ),
           detalhe: d.numeroProtocolo,
         }))}
         total={filaDocumentos.data?.total ?? 0}

@@ -66,6 +66,18 @@ describe('LixeiraPageClient', () => {
     expect(screen.getByText('31/12/2026')).toBeInTheDocument();
   });
 
+  it('marca o documento sem departamento', () => {
+    (useLixeira as jest.Mock).mockReturnValue({
+      data: { data: [item({ departamentoId: null })], total: 1, page: 1, limit: 20 },
+      isLoading: false,
+      isError: false,
+    });
+
+    render(<LixeiraPageClient />);
+
+    expect(screen.getByRole('row', { name: /Contrato de locação/ })).toHaveTextContent('Sem departamento');
+  });
+
   it('restaura o documento após confirmação', () => {
     render(<LixeiraPageClient />);
 

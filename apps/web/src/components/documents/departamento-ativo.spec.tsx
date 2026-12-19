@@ -97,17 +97,18 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
     expect(screen.queryByText('Todos os departamentos')).not.toBeInTheDocument();
   });
 
-  it('pede os Documentos sem departamento só em Avulsos', async () => {
-    for (const [view, esperado] of [
-      ['avulsos', 'true'],
-      ['documentos', null],
-    ] as const) {
-      get.mockClear();
-      const { unmount } = abrir(<DocumentsExplorer />, `view=${view}`);
-      await waitFor(() => expect(consultas('/documents')).toHaveLength(1));
-      expect(consultas('/documents')[0]?.get('incluirSemDepartamento')).toBe(esperado);
-      unmount();
-    }
+  it.each<[string, () => ReactElement, string, string, string | null]>([
+    ['Acervo › Avulsos', () => <DocumentsExplorer />, 'view=avulsos', '/documents', 'true'],
+    ['Lixeira', () => <LixeiraPageClient />, '', '/documents/lixeira', 'true'],
+    ['Exclusões pendentes', () => <ExclusoesPendentesPageClient />, '', '/documents/exclusoes-pendentes', 'true'],
+    ['Classificar documentos', () => <FilaClassificarDocumentos />, '', '/classificar-documentos/documentos', 'true'],
+    ['Classificar documentos, Dossiês', () => <FilaClassificarDocumentos />, '', '/classificar-documentos/dossies', null],
+    ['Acervo › Documentos', () => <DocumentsExplorer />, 'view=documentos', '/documents', null],
+  ])('%s: pede os Documentos sem departamento só onde eles aparecem', async (_tela, tela, search, recurso, esperado) => {
+    abrir(tela(), search);
+
+    await waitFor(() => expect(consultas(recurso)).toHaveLength(1));
+    expect(consultas(recurso)[0]?.get('incluirSemDepartamento')).toBe(esperado);
   });
 
   it.each([

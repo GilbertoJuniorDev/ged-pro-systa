@@ -103,6 +103,16 @@ describe('ExclusoesPendentesPageClient', () => {
     expect(screen.getByText('10/12/2026')).toBeInTheDocument();
   });
 
+  it('marca o documento sem departamento, que também pode ser decidido', () => {
+    listar([pedido({ departamentoId: null })]);
+
+    render(<ExclusoesPendentesPageClient />);
+
+    expect(screen.getByRole('row', { name: /Contrato de locação/ })).toHaveTextContent('Sem departamento');
+    expect(screen.getByRole('button', { name: 'Aprovar' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Recusar' })).toBeEnabled();
+  });
+
   it('aprova o pedido após confirmação', () => {
     render(<ExclusoesPendentesPageClient />);
 

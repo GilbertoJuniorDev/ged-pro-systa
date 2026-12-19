@@ -18,7 +18,7 @@ export interface DocumentFilters {
   departamentoId?: string;
   dossieId?: string;
   semDossie?: boolean;
-  /** Junto com `departamentoId`: traz também os Documentos sem departamento (aba Avulsos). */
+  /** Junto com `departamentoId`: traz também os Documentos sem departamento. */
   incluirSemDepartamento?: boolean;
   classeId?: string;
   fase?: DocumentFase;

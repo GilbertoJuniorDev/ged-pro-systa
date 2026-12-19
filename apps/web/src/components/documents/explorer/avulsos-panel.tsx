@@ -81,7 +81,7 @@ function AvulsosDocumentos({
   const { params, setParams } = useExplorerParams();
   const { data, isLoading, isError } = useDocuments({
     departamentoId,
-    // Documentos sem departamento só aparecem aqui, para quem já pode vê-los.
+    // Documentos sem departamento aparecem aqui para quem já pode vê-los.
     incluirSemDepartamento: true,
     semDossie: true,
     search: search || undefined,

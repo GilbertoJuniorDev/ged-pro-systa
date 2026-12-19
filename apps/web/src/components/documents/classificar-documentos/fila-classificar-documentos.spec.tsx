@@ -154,6 +154,28 @@ describe('FilaClassificarDocumentos', () => {
     });
   });
 
+  it('classifica o Documento sem departamento no Departamento ativo, e avisa antes', () => {
+    setup({ documentos: [documento('doc-1', 'Contrato avulso'), documento('doc-2', 'Sem dono', null)] });
+    render(<FilaClassificarDocumentos />);
+
+    expect(screen.getByRole('row', { name: /Sem dono/ })).toHaveTextContent('Sem departamento');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Contrato avulso' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Sem dono' }));
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '1 documento sem departamento vai para Financeiro, o Departamento ativo.',
+    );
+    escolherClasse('01.1 — Contratos');
+    fireEvent.click(screen.getByRole('button', { name: 'Classificar 2 selecionados' }));
+
+    expect(mutate.mock.calls[0][0]).toEqual({
+      classeId: 'contratos',
+      dossieIds: [],
+      documentIds: ['doc-1', 'doc-2'],
+      departamentoId: DEPT,
+    });
+  });
+
   it('seleciona todos os itens de uma lista de uma vez', () => {
     setup({ dossies: [dossie('dossie-1', 'Processo 123'), dossie('dossie-2', 'Processo 456')] });
     render(<FilaClassificarDocumentos />);
