@@ -1,10 +1,10 @@
 'use client';
 
 import { useAdminSystemVersion } from '@/hooks/use-system-version';
-import { Skeleton } from '@/components/ui/skeleton';
+import { ListTable } from '@/components/ui/list-table';
 
 export function DependenciesCard() {
-  const { data, isLoading } = useAdminSystemVersion();
+  const { data, isError } = useAdminSystemVersion();
 
   return (
     <div className="rounded-card border border-border glass p-6 shadow-sm">
@@ -20,38 +20,27 @@ export function DependenciesCard() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-background">
-              <th className="px-4 py-2.5 text-left font-semibold text-muted-foreground">Pacote</th>
-              <th className="px-4 py-2.5 text-center font-semibold text-muted-foreground">Versão</th>
-              <th className="px-4 py-2.5 text-right font-semibold text-muted-foreground">Licença</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {isLoading
-              ? Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i}>
-                    <td className="px-4 py-2.5"><Skeleton className="h-4 w-32" /></td>
-                    <td className="px-4 py-2.5 text-center"><Skeleton className="h-4 w-14 mx-auto" /></td>
-                    <td className="px-4 py-2.5 text-right"><Skeleton className="h-4 w-10 ml-auto" /></td>
-                  </tr>
-                ))
-              : data?.dependencies.map((dep) => (
-                  <tr key={dep.name} className="hover:bg-foreground/5 transition-colors">
-                    <td className="px-4 py-2.5 font-mono text-xs text-foreground">{dep.name}</td>
-                    <td className="px-4 py-2.5 text-center font-mono text-xs text-muted-foreground">{dep.version}</td>
-                    <td className="px-4 py-2.5 text-right">
-                      <span className="inline-flex items-center rounded-full bg-foreground/5 px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                        {dep.license}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-          </tbody>
-        </table>
-      </div>
+      <ListTable
+        label="Dependências Principais"
+        columns={[
+          { header: 'Pacote', cell: (dep) => dep.name, className: 'font-mono text-xs' },
+          { header: 'Versão', cell: (dep) => dep.version, align: 'center', className: 'font-mono text-xs' },
+          {
+            header: 'Licença',
+            cell: (dep) => (
+              <span className="inline-flex items-center rounded-full bg-foreground/5 px-2 py-0.5 text-xs font-medium">
+                {dep.license}
+              </span>
+            ),
+            align: 'right',
+          },
+        ]}
+        rows={data?.dependencies}
+        rowKey={(dep) => dep.name}
+        rowLabel={(dep) => dep.name}
+        error={isError && 'Erro ao carregar as dependências.'}
+        empty={{ title: 'Nenhuma dependência informada.' }}
+      />
     </div>
   );
 }

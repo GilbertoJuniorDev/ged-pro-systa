@@ -1,22 +1,13 @@
 'use client';
 
 import { useState } from 'react';
+import { Building2, Pencil, Trash2 } from 'lucide-react';
 import type { DepartmentDto } from '@/types';
 import { useDepartments, useDeleteDepartment } from '@/hooks/use-departments';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ListTable } from '@/components/ui/list-table';
+import { AtivoBadge } from '../ativo-badge';
 import { EditDepartamentoDialog } from './edit-departamento-dialog';
-
-function SkeletonRow() {
-  return (
-    <tr className="border-b border-border">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <td key={i} className="px-4 py-3">
-          <div className="h-4 rounded bg-border animate-pulse" style={{ width: i === 1 ? '50%' : '70%' }} />
-        </td>
-      ))}
-    </tr>
-  );
-}
 
 interface StatTileProps {
   label: string;
@@ -34,14 +25,10 @@ function StatTile({ label, value, accent }: StatTileProps) {
 }
 
 export function DepartamentoList() {
-  const { data: departamentos, isLoading, isError } = useDepartments();
+  const { data: departamentos, isError } = useDepartments();
   const deleteDepartamento = useDeleteDepartment();
   const [editTarget, setEditTarget] = useState<DepartmentDto | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DepartmentDto | null>(null);
-
-  if (isError) {
-    return <p className="text-danger text-sm py-4">Erro ao carregar departamentos.</p>;
-  }
 
   const total = departamentos?.length ?? 0;
   const ativos = departamentos?.filter((d) => d.isActive).length ?? 0;
@@ -49,7 +36,7 @@ export function DepartamentoList() {
 
   return (
     <>
-      {!isLoading && total > 0 && (
+      {!isError && total > 0 && (
         <div className="mb-6 grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-xl">
           <StatTile label="Total" value={total} accent="text-foreground" />
           <StatTile label="Ativos" value={ativos} accent="text-success" />
@@ -57,71 +44,28 @@ export function DepartamentoList() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-card border border-border bg-surface">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border bg-foreground/5">
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Nome</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Sigla</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Descrição</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Status</th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">Ações</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {isLoading
-              ? Array.from({ length: 3 }).map((_, i) => <SkeletonRow key={i} />)
-              : total === 0
-                ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-10 text-center">
-                      <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                        <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4M9 9v.01M9 12v.01M9 15v.01" />
-                        </svg>
-                        <p>Nenhum departamento cadastrado.</p>
-                        <p className="text-xs text-muted-foreground">Crie o primeiro departamento para organizar os usuários por setor.</p>
-                      </div>
-                    </td>
-                  </tr>
-                )
-                : departamentos?.map((d) => (
-                  <tr key={d.id} className="hover:bg-foreground/5 transition-colors">
-                    <td className="px-4 py-3 text-foreground font-medium">{d.nome}</td>
-                    <td className="px-4 py-3 font-mono text-muted-foreground">{d.sigla}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{d.descricao ?? '—'}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                          d.isActive
-                            ? 'bg-surface ring-1 ring-inset ring-success/40 text-success'
-                            : 'bg-foreground/10 text-muted-foreground'
-                        }`}
-                      >
-                        {d.isActive ? 'Ativo' : 'Inativo'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => setEditTarget(d)}
-                          className="px-3 py-1 text-xs text-primary hover:text-primary-hover border border-primary/40 hover:border-primary rounded-pill transition-colors"
-                        >
-                          Editar
-                        </button>
-                        <button
-                          onClick={() => setDeleteTarget(d)}
-                          className="px-3 py-1 text-xs text-danger border border-danger/30 hover:border-danger rounded-pill transition-colors"
-                        >
-                          Remover
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-          </tbody>
-        </table>
-      </div>
+      <ListTable
+        label="Departamentos"
+        columns={[
+          { header: 'Nome', cell: (d) => d.nome },
+          { header: 'Sigla', cell: (d) => d.sigla, className: 'font-mono' },
+          { header: 'Descrição', cell: (d) => d.descricao ?? '—' },
+          { header: 'Status', cell: (d) => <AtivoBadge isActive={d.isActive} /> },
+        ]}
+        rows={departamentos}
+        rowKey={(d) => d.id}
+        rowLabel={(d) => d.nome}
+        error={isError && 'Erro ao carregar departamentos.'}
+        empty={{
+          icon: <Building2 className="size-8" strokeWidth={1.5} aria-hidden="true" />,
+          title: 'Nenhum departamento cadastrado.',
+          suggestions: ['Crie o primeiro departamento para organizar os usuários por setor.'],
+        }}
+        actions={(d) => [
+          { label: 'Editar', icon: Pencil, onSelect: () => setEditTarget(d) },
+          { label: 'Remover', icon: Trash2, tone: 'danger', onSelect: () => setDeleteTarget(d) },
+        ]}
+      />
 
       {editTarget && (
         <EditDepartamentoDialog departamento={editTarget} onClose={() => setEditTarget(null)} />

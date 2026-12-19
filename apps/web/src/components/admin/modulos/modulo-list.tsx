@@ -1,98 +1,49 @@
 'use client';
 
 import { useState } from 'react';
+import { Boxes, Pencil, Trash2 } from 'lucide-react';
 import type { ModuleDto } from '@/types';
 import { useModules, useDeleteModule } from '@/hooks/use-modules';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ListTable } from '@/components/ui/list-table';
+import { AtivoBadge } from '../ativo-badge';
 import { EditModuloDialog } from './edit-modulo-dialog';
 
-function SkeletonRow() {
-  return (
-    <tr className="border-b border-border">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <td key={i} className="px-4 py-3">
-          <div className="h-4 rounded bg-border animate-pulse" style={{ width: i === 1 ? '40%' : '70%' }} />
-        </td>
-      ))}
-    </tr>
-  );
-}
-
 export function ModuloList() {
-  const { data: modulos, isLoading, isError } = useModules();
+  const { data: modulos, isError } = useModules();
   const deleteModulo = useDeleteModule();
   const [editTarget, setEditTarget] = useState<ModuleDto | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ModuleDto | null>(null);
 
-  if (isError) {
-    return <p className="text-danger text-sm py-4">Erro ao carregar módulos.</p>;
-  }
-
   return (
     <>
-      <div className="overflow-x-auto rounded-card border border-border bg-surface">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border bg-foreground/5">
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Nome</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Slug</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Descrição</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Status</th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">Ações</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {isLoading
-              ? Array.from({ length: 3 }).map((_, i) => <SkeletonRow key={i} />)
-              : modulos?.length === 0
-                ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                      Nenhum módulo cadastrado. Crie o primeiro módulo para começar.
-                    </td>
-                  </tr>
-                )
-                : modulos?.map((m) => (
-                  <tr key={m.id} className="hover:bg-foreground/5 transition-colors">
-                    <td className="px-4 py-3 text-foreground font-medium">{m.nome}</td>
-                    <td className="px-4 py-3">
-                      <code className="text-xs text-primary bg-primary-soft px-1.5 py-0.5 rounded">
-                        {m.slug}
-                      </code>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{m.descricao ?? '—'}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                          m.isActive
-                            ? 'bg-surface ring-1 ring-inset ring-success/40 text-success'
-                            : 'bg-foreground/10 text-muted-foreground'
-                        }`}
-                      >
-                        {m.isActive ? 'Ativo' : 'Inativo'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => setEditTarget(m)}
-                          className="px-3 py-1 text-xs text-primary hover:text-primary-hover border border-primary/40 hover:border-primary rounded-pill transition-colors"
-                        >
-                          Editar
-                        </button>
-                        <button
-                          onClick={() => setDeleteTarget(m)}
-                          className="px-3 py-1 text-xs text-danger border border-danger/30 hover:border-danger rounded-pill transition-colors"
-                        >
-                          Remover
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-          </tbody>
-        </table>
-      </div>
+      <ListTable
+        label="Módulos"
+        columns={[
+          { header: 'Nome', cell: (m) => m.nome },
+          {
+            header: 'Slug',
+            cell: (m) => (
+              <code className="rounded bg-primary-soft px-1.5 py-0.5 text-xs text-primary">{m.slug}</code>
+            ),
+          },
+          { header: 'Descrição', cell: (m) => m.descricao ?? '—' },
+          { header: 'Status', cell: (m) => <AtivoBadge isActive={m.isActive} /> },
+        ]}
+        rows={modulos}
+        rowKey={(m) => m.id}
+        rowLabel={(m) => m.nome}
+        error={isError && 'Erro ao carregar módulos.'}
+        empty={{
+          icon: <Boxes className="size-8" strokeWidth={1.5} aria-hidden="true" />,
+          title: 'Nenhum módulo cadastrado.',
+          suggestions: ['Crie o primeiro módulo para começar.'],
+        }}
+        actions={(m) => [
+          { label: 'Editar', icon: Pencil, onSelect: () => setEditTarget(m) },
+          { label: 'Remover', icon: Trash2, tone: 'danger', onSelect: () => setDeleteTarget(m) },
+        ]}
+      />
 
       {editTarget && (
         <EditModuloDialog modulo={editTarget} onClose={() => setEditTarget(null)} />

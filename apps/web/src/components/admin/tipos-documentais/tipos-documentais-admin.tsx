@@ -13,7 +13,7 @@ import { TiposDocumentaisTable } from './tipos-documentais-table';
 
 /** Cadastro de Tipos documentais (Configurações): lista, cadastra, edita, desativa e exclui. */
 export function TiposDocumentaisAdmin() {
-  const { data: tipos, isLoading, isError } = useTiposDocumentais();
+  const { data: tipos, isError } = useTiposDocumentais();
   const update = useUpdateTipoDocumental();
   const remove = useDeleteTipoDocumental();
   // `null` = cadastro novo; `undefined` = diálogo fechado.
@@ -39,20 +39,16 @@ export function TiposDocumentaisAdmin() {
         </button>
       </div>
 
-      {isError ? (
-        <p className="text-danger text-sm py-4">Erro ao carregar os Tipos documentais.</p>
-      ) : (
-        <TiposDocumentaisTable
-          tipos={tipos}
-          isLoading={isLoading}
-          alternandoStatus={update.isPending}
-          onEditar={setFormTarget}
-          onAlternarStatus={(tipo) =>
-            update.mutate({ id: tipo.id, payload: { isActive: !tipo.isActive } })
-          }
-          onExcluir={setDeleteTarget}
-        />
-      )}
+      <TiposDocumentaisTable
+        tipos={tipos}
+        isError={isError}
+        alternandoStatus={update.isPending}
+        onEditar={setFormTarget}
+        onAlternarStatus={(tipo) =>
+          update.mutate({ id: tipo.id, payload: { isActive: !tipo.isActive } })
+        }
+        onExcluir={setDeleteTarget}
+      />
 
       {formTarget !== undefined && (
         <TipoDocumentalFormDialog

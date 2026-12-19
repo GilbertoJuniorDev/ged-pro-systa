@@ -1,5 +1,7 @@
 'use client';
 
+import { Receipt } from 'lucide-react';
+import { ListTable } from '@/components/ui/list-table';
 import { useSubscriptionPayments } from '@/hooks/use-subscription';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -11,72 +13,30 @@ function formatDate(iso: string | null): string {
 }
 
 export function PaymentHistory() {
-  const { data: payments, isLoading } = useSubscriptionPayments();
+  const { data: payments, isError } = useSubscriptionPayments();
 
   return (
-    <section className="max-w-3xl rounded-2xl border border-border bg-surface shadow-sm">
-      <div className="border-b border-border px-6 py-4">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Histórico de Pagamentos
-        </h3>
-      </div>
-
-      {isLoading ? (
-        <div className="space-y-2 p-6">
-          {[...Array(3)].map((_, i) => (
-            <div
-              key={i}
-              className="h-10 animate-pulse rounded-lg bg-foreground/5"
-            />
-          ))}
-        </div>
-      ) : !payments?.length ? (
-        <p className="px-6 py-8 text-center text-sm text-muted-foreground">
-          Nenhum pagamento registrado ainda.
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border bg-background">
-                <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Data do Pagamento
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Valor
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Próx. Vencimento
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Obs.
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {payments.map((p) => (
-                <tr
-                  key={p.id}
-                  className="transition-colors hover:bg-foreground/5"
-                >
-                  <td className="px-6 py-3 font-medium text-foreground">
-                    {formatDate(p.paidAt)}
-                  </td>
-                  <td className="px-6 py-3 text-success">
-                    {BRL.format(Number(p.valor))}
-                  </td>
-                  <td className="px-6 py-3 text-muted-foreground">
-                    {formatDate(p.nextBillingDate)}
-                  </td>
-                  <td className="max-w-xs truncate px-6 py-3 text-muted-foreground">
-                    {p.notes ?? '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+    <section className="max-w-3xl">
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        Histórico de Pagamentos
+      </h3>
+      <ListTable
+        label="Histórico de Pagamentos"
+        columns={[
+          { header: 'Data do Pagamento', cell: (p) => formatDate(p.paidAt) },
+          { header: 'Valor', cell: (p) => BRL.format(Number(p.valor)), className: 'text-success' },
+          { header: 'Próx. Vencimento', cell: (p) => formatDate(p.nextBillingDate) },
+          { header: 'Obs.', cell: (p) => p.notes ?? '—', className: 'md:max-w-xs md:truncate' },
+        ]}
+        rows={payments}
+        rowKey={(p) => p.id}
+        rowLabel={(p) => formatDate(p.paidAt)}
+        error={isError && 'Erro ao carregar os pagamentos.'}
+        empty={{
+          icon: <Receipt className="size-8" strokeWidth={1.5} aria-hidden="true" />,
+          title: 'Nenhum pagamento registrado ainda.',
+        }}
+      />
     </section>
   );
 }
