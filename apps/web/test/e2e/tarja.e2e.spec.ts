@@ -70,6 +70,7 @@ test.afterAll(async () => {
 
 test('mostra o departamento e o Modo de uso em todas as áreas internas', async () => {
   test.setTimeout(120_000);
+  await garantir(dois()[0]); // E2E_DEPARTMENT pode ter entrado em outro
   for (const path of ['/', '/documents', '/documents/upload', '/documents/lixeira', '/admin/users', '/sobre']) {
     await page.goto(path);
     await expect(tarja()).toContainText(/Modo (RED|GED)/);
