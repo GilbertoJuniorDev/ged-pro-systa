@@ -7,6 +7,7 @@ import type { MenuAction } from './action-menu';
 import { Checkbox } from './checkbox';
 import { EmptyState, type EmptyStateProps } from './empty-state';
 import { ListTableRow, ListTableSkeletonRow } from './list-table-row';
+import { useRowFocus } from './use-row-focus';
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4] as const;
 const HEADER = 'px-4 py-3 text-xs font-medium tracking-wider text-muted-foreground uppercase';
@@ -77,6 +78,7 @@ export function ListTable<T>({
   const visibleRows = error ? [] : (rows ?? []);
 
   const pageIds = visibleRows.map(rowKey);
+  const { tableRef, onFocus, onBlur } = useRowFocus(error || !rows ? undefined : pageIds);
   const selectedIds = new Set(selection?.selected);
   const selectedOnPage = pageIds.filter((id) => selectedIds.has(id)).length;
   const isPageSelected = pageIds.length > 0 && selectedOnPage === pageIds.length;
@@ -124,6 +126,7 @@ export function ListTable<T>({
       return (
         <ListTableRow
           key={id}
+          id={id}
           row={row}
           columns={columns}
           label={rowLabel(row)}
@@ -142,7 +145,16 @@ export function ListTable<T>({
       <p role="status" className="sr-only">
         {isLoading && 'Carregando…'}
       </p>
-      <table role="table" aria-label={label} aria-busy={isLoading} className="w-full text-sm max-md:block">
+      <table
+        ref={tableRef}
+        role="table"
+        aria-label={label}
+        aria-busy={isLoading}
+        tabIndex={-1} // recebe o foco quando a última linha sai
+        onFocus={onFocus}
+        onBlur={onBlur}
+        className="w-full text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-md:block"
+      >
         {/* No cartão cada valor traz o nome do campo; do cabeçalho sobra só "selecionar todos". */}
         <thead
           role="rowgroup"
