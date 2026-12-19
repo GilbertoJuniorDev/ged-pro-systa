@@ -288,3 +288,19 @@ it('should show the current status of the departamento and send the change', asy
     ),
   );
 });
+
+// A janela base desliga a validação do navegador: a mensagem tem de vir do formulário.
+it.each(['novo módulo', 'editar módulo'])('should explain an invalid order in Portuguese: %s', async (nome) => {
+  const caso = CASOS.find((item) => item.nome === nome);
+  if (!caso) throw new Error('caso ausente');
+  await abrir(caso);
+  preencher(caso.campo, 'Valor novo');
+  caso.completar?.();
+
+  preencher(/^Ordem/, '-1');
+  clicar(caso.enviar);
+  expect(await screen.findByText('Não pode ser negativo')).toBeInTheDocument();
+  preencher(/^Ordem/, '1.5');
+  expect(await screen.findByText('Deve ser um número inteiro')).toBeInTheDocument();
+  expect(api[caso.metodo]).not.toHaveBeenCalled();
+});

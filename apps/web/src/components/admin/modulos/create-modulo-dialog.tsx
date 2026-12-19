@@ -16,7 +16,9 @@ const schema = z.object({
   descricao: z.string().max(255, 'Máximo 255 caracteres').optional().or(z.literal('')),
   icone: z.string().max(255).optional().or(z.literal('')),
   // Texto no campo, número no envio: digitar e desfazer não conta como alteração.
-  ordem: z.string().pipe(z.coerce.number().int().min(0)),
+  ordem: z.string().pipe(
+    z.coerce.number().int('Deve ser um número inteiro').min(0, 'Não pode ser negativo'),
+  ),
 });
 
 type FormInput = z.input<typeof schema>;
