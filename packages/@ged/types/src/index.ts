@@ -970,6 +970,12 @@ export interface UpdatePortalAppearanceInput {
 }
 
 
+/** Nome do produto em telas, títulos de página, e-mails e documentação da API. */
+export const PRODUCT_NAME = 'Systa GED Pro';
+
+/** Aviso de direitos dos rodapés (telas, Portal e e-mails). */
+export const COPYRIGHT_NOTICE = '© 2026 Systa Marketing e Tecnologia';
+
 /**
  * Paleta padrão (marca Systa, ADR 0004), do Sistema e do Portal. Fonte única: API, entidades
  * do banco, fallback de SSR e formulários do admin leem daqui. Só as migrations repetem os

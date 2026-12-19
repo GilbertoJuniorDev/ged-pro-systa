@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { AuditLogTable } from '@/components/admin/audit-logs/audit-log-table';
 
 export const metadata: Metadata = {
-  title: 'Audit Logs — GED Pro',
+  title: 'Audit Logs',
 };
 
 export default function AdminAuditLogsPage() {

@@ -7,6 +7,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { ARQUIVO_STATUS, type Arquivo, Department, NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@ged/database';
+import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
@@ -332,7 +333,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
           enderecamentoId: null,
           suporte: 'FISICO',
           responsavel: { id: ADMIN_ID, nome: 'Ana Admin' },
-          dataAbertura: new Date().toISOString().slice(0, 10),
+          dataAbertura: hojeNoFusoDaInstancia(),
         }),
       );
     });

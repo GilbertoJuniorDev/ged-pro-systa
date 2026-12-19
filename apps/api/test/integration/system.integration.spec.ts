@@ -87,7 +87,7 @@ describe('SystemController (integration)', () => {
         .expect(200);
 
       expect(body.success).toBe(true);
-      expect(body.data.appName).toBe('GED Pro');
+      expect(body.data.appName).toBe('Systa GED Pro');
       expect(body.data.version).toBeDefined();
       expect(body.data.environment).toBeDefined();
     });

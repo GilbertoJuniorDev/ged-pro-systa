@@ -1,4 +1,4 @@
-import { anoNoFusoDaInstancia } from '@ged/utils';
+import { anoNoFusoDaInstancia, hojeNoFusoDaInstancia } from '@ged/utils';
 import { createHash } from 'node:crypto';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
@@ -309,7 +309,7 @@ describe('Protocolar (integration)', () => {
   });
 
   it('should default data do documento to the day of the Protocolo and leave the Interessado empty', async () => {
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = hojeNoFusoDaInstancia();
 
     const { body } = await protocolar().expect(201);
 

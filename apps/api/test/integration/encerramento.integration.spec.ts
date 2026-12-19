@@ -20,6 +20,7 @@ import {
   NIVEL_ACESSO,
 } from '@ged/database';
 import type { EventoInicio, ModoUso } from '@ged/database';
+import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
@@ -66,7 +67,7 @@ const DOC_ID = '33333333-3333-4333-8333-333333333333';
 const DOC_2 = '33333333-3333-4333-8333-333333333334';
 const DOSSIE_ID = '44444444-4444-4444-8444-000000000001';
 const ARQUIVO_ID = '55555555-5555-4555-8555-000000000001';
-const HOJE = new Date().toISOString().slice(0, 10);
+const HOJE = hojeNoFusoDaInstancia();
 
 type DossieRow = Omit<Dossie, 'departamento' | 'arquivo' | 'classe' | 'temporalidade'>;
 type ArquivoRow = Omit<Arquivo, 'departamento' | 'enderecamento'>;

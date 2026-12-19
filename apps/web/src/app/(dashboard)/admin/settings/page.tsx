@@ -16,7 +16,7 @@ import { SystemAppearanceCard } from './_components/system-appearance-card';
 import { PortalAppearanceCard } from './_components/portal-appearance-card';
 
 export const metadata: Metadata = {
-  title: 'Configurações Admin — GED Pro',
+  title: 'Configurações Admin',
 };
 
 export default async function AdminSettingsPage() {

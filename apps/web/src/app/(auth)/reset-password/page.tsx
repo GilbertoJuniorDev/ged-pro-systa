@@ -1,5 +1,12 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { COPYRIGHT_NOTICE } from '@ged/types';
+import { Logo } from '@/components/branding/logo';
 import { ResetPasswordForm } from './_components/reset-password-form';
+
+export const metadata: Metadata = {
+  title: 'Redefinir senha',
+};
 
 export default function ResetPasswordPage() {
   return (
@@ -7,13 +14,8 @@ export default function ResetPasswordPage() {
       {/* Painel esquerdo — formulário */}
       <div className="w-full md:w-1/2 lg:w-5/12 flex flex-col justify-center px-8 sm:px-16 py-12 relative z-10 bg-surface animate-fade-in">
         {/* Logo */}
-        <div className="absolute top-8 left-8 sm:left-16 flex items-center">
-          <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md">
-            <svg className="w-5 h-5 text-primary-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-          </div>
-          <span className="text-xl font-bold text-foreground tracking-tight">GED Pro</span>
+        <div className="absolute top-8 left-8 sm:left-16">
+          <Logo scope="system" />
         </div>
 
         {/* Formulário */}
@@ -25,7 +27,7 @@ export default function ResetPasswordPage() {
 
         {/* Rodapé */}
         <div className="absolute bottom-8 left-8 sm:left-16 text-xs text-muted-foreground">
-          &copy; 2026 GED Pro. Todos os direitos reservados.
+          {COPYRIGHT_NOTICE}
         </div>
       </div>
 

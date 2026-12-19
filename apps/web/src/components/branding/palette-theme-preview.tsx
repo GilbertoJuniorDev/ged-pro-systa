@@ -1,7 +1,7 @@
 'use client';
 
 import type { CSSProperties } from 'react';
-import { DEFAULT_PALETTE } from '@ged/types';
+import { DEFAULT_PALETTE, PRODUCT_NAME } from '@ged/types';
 import {
   deriveSemanticTokens,
   THEME_MODES,
@@ -68,7 +68,7 @@ function ThemePanel({ mode, theme }: { readonly mode: ThemeMode; readonly theme:
       <p className="mb-2 text-xs font-semibold text-muted-foreground">{title}</p>
       <div className="space-y-3 rounded-lg border border-border bg-surface p-3">
         <div>
-          <p className="text-sm font-semibold text-foreground">GED Pro</p>
+          <p className="text-sm font-semibold text-foreground">{PRODUCT_NAME}</p>
           <p className="text-xs text-muted-foreground">Texto de apoio</p>
         </div>
         <button

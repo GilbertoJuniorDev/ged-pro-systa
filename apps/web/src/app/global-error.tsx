@@ -3,6 +3,8 @@
 import { useEffect } from 'react';
 import { reportUnknown } from '@/lib/error-reporter';
 import { buildSystemThemeCss, DEFAULT_SYSTEM_PALETTE } from '@/lib/theme-style';
+import { fontVariables } from './fonts';
+import './globals.css';
 
 // global-error substitui o RootLayout inteiro, então o <style> com os tokens (`--ged-*`)
 // que ele injeta não existe aqui — declara os da Paleta padrão, no Tema claro (sem
@@ -20,11 +22,11 @@ export default function GlobalError({ error, reset }: Props): React.JSX.Element 
   }, [error]);
 
   return (
-    <html lang="pt-BR" className="light">
+    <html lang="pt-BR" className={`light ${fontVariables}`}>
       <head>
         <style dangerouslySetInnerHTML={{ __html: FALLBACK_THEME_CSS }} />
       </head>
-      <body className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-8 text-center text-foreground">
+      <body className="font-sans flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-8 text-center text-foreground">
         <h2 className="text-2xl font-bold text-foreground">
           Erro crítico
         </h2>

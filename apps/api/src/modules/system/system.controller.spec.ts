@@ -8,7 +8,7 @@ import type { SystemResourcesDto } from './dto/system-resources.dto';
 
 function makeVersionDto(): SystemVersionDto {
   return {
-    appName: 'GED Pro',
+    appName: 'Systa GED Pro',
     version: '0.0.1',
     environment: 'test',
     buildDate: '2026-05-21T00:00:00.000Z',

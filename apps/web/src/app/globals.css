@@ -52,8 +52,38 @@
   --radius-xl: 1rem;
   --radius-2xl: 1.25rem;
 
-  /* Fonte sans única — `--font-ged-sans` vem do next/font em app/fonts.ts. */
+  /* Textos e títulos. As variáveis `--font-ged-*` vêm do next/font em app/fonts.ts. */
   --font-sans: var(--font-ged-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-ged-heading), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Títulos em Sora sem classe nas telas; `font-sans` num título o devolve à fonte de texto. */
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-ged-heading), ui-sans-serif, system-ui, sans-serif;
+  }
+}
+
+/* ─── Versão da marca por fundo ──────────────────────────────
+   Mostra o arquivo certo para o Tema do trecho: o ancestral `.light`/`.dark` mais próximo
+   vence, como nos tokens. Usado só por components/branding/brand-mark.tsx. */
+:root,
+.light {
+  --brand-on-light: block;
+  --brand-on-dark: none;
+}
+
+.dark {
+  --brand-on-light: none;
+  --brand-on-dark: block;
+}
+
+@utility on-light-only {
+  display: var(--brand-on-light);
+}
+
+@utility on-dark-only {
+  display: var(--brand-on-dark);
 }
 
 /* ─── Movimento ──────────────────────────────────────────────

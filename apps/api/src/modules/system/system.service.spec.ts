@@ -26,7 +26,7 @@ describe('SystemService', () => {
     it('should return SystemVersionDto with correct shape', () => {
       const result = service.getVersion();
 
-      expect(result.appName).toBe('GED Pro');
+      expect(result.appName).toBe('Systa GED Pro');
       expect(result.version).toBeDefined();
       expect(result.environment).toBeDefined();
       expect(result.buildDate).toBeDefined();

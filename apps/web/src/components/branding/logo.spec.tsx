@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { BRAND_FILES } from '@/lib/brand-files';
 import { Logo } from './logo';
 
 // Em produção o logo sempre aponta para a API por URL absoluta (o binário não é servido
@@ -14,17 +15,51 @@ jest.mock('@/hooks/use-public-appearance', () => ({
   usePublicPortalAppearance: (enabled: boolean) => mockPortal(enabled),
 }));
 
+/** Arquivos da marca padrão na tela, na ordem: fundo claro, fundo escuro. */
+function brandSources(container: HTMLElement): (string | null)[] {
+  return [...container.querySelectorAll('img[src^="/brand/"]')].map((img) => img.getAttribute('src'));
+}
+
 describe('Logo', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   beforeEach(() => {
     mockSystem.mockReset().mockReturnValue({ data: undefined });
     mockPortal.mockReset().mockReturnValue({ data: undefined });
   });
 
   it('usa a marca embutida quando não há logo configurado', () => {
-    render(<Logo scope="system" />);
+    const { container } = render(<Logo scope="system" />);
 
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    expect(screen.getByText('GED Pro')).toBeInTheDocument();
+    expect(brandSources(container)).toEqual(['/brand/isotipo.png', '/brand/isotipo-branco.png']);
+    expect(screen.getByText('Systa GED Pro')).toBeInTheDocument();
+  });
+
+  it('com logotipo oficial completo, mostra o arquivo no lugar do nome em texto', () => {
+    const { light, dark } = BRAND_FILES;
+    jest.replaceProperty(light, 'lockup', { src: '/brand/logotipo-claro.svg', width: 160, height: 40 });
+    jest.replaceProperty(dark, 'lockup', { src: '/brand/logotipo-escuro.svg', width: 160, height: 40 });
+
+    const { container } = render(<Logo scope="system" />);
+
+    expect(brandSources(container)).toEqual([
+      '/brand/logotipo-claro.svg',
+      '/brand/logotipo-escuro.svg',
+    ]);
+    expect(screen.queryByText('Systa GED Pro')).not.toBeInTheDocument();
+    expect(screen.getAllByAltText('Systa GED Pro')).toHaveLength(2);
+  });
+
+  it('o Logo do assinante prevalece sobre a marca embutida', () => {
+    mockSystem.mockReturnValue({ data: { hasLogo: true, logoVersion: 1 } });
+
+    const { container } = render(<Logo scope="system" />);
+
+    expect(brandSources(container)).toEqual([]);
+    expect(screen.getByRole('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('/public/appearance/system/logo'),
+    );
   });
 
   it('busca só o escopo exibido — o outro fica desabilitado', () => {
@@ -72,11 +107,11 @@ describe('Logo', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     mockSystem.mockReturnValue({ data: { hasLogo: true, logoVersion: 2 } });
 
-    render(<Logo scope="system" />);
+    const { container } = render(<Logo scope="system" />);
     fireEvent.error(screen.getByRole('img'));
 
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    expect(screen.getByText('GED Pro')).toBeInTheDocument();
+    expect(brandSources(container)).toEqual(['/brand/isotipo.png', '/brand/isotipo-branco.png']);
+    expect(screen.getByText('Systa GED Pro')).toBeInTheDocument();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('/public/appearance/system/logo'));
     warn.mockRestore();
   });

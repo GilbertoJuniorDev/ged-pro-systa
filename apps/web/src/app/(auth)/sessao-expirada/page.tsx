@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { SessionExpiredClient } from './_components/session-expired-client';
 
 export const metadata: Metadata = {
-  title: 'Sessão expirada — GED Pro',
+  title: 'Sessão expirada',
 };
 
 /**

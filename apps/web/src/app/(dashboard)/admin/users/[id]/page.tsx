@@ -12,7 +12,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  return { title: `Usuário ${id} — GED Pro` };
+  return { title: `Usuário ${id}` };
 }
 
 export default async function AdminUserDetailPage({ params }: Props) {

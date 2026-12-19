@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { CreateUserForm } from '../../../../../components/admin/create-user-form';
 
 export const metadata: Metadata = {
-  title: 'Novo Usuário — GED Pro',
+  title: 'Novo Usuário',
 };
 
 export default function AdminUserNewPage() {
