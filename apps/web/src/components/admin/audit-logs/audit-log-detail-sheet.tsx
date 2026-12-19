@@ -110,8 +110,8 @@ export function AuditLogDetailSheet({ log, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label="Detalhes do log"
-        className={`fixed inset-y-0 right-0 z-50 flex w-full max-w-[480px] flex-col bg-surface-elevated border-l border-border shadow-2xl transition-transform duration-300 ease-in-out ${
-          isOpen ? 'translate-x-0' : 'translate-x-full'
+        className={`fixed inset-y-0 right-0 z-50 flex w-full max-w-[480px] flex-col bg-surface-elevated border-l border-border transition-transform duration-300 ease-in-out ${
+          isOpen ? 'translate-x-0 shadow-2xl' : 'translate-x-full'
         }`}
       >
         {/* Header */}
