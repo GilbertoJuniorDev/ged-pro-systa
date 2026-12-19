@@ -558,7 +558,7 @@ describe('DocumentsService', () => {
 
     it('should leave the saved validade alone when other fields change', async () => {
       documentRepository.findById.mockResolvedValue(
-        makeDocument({ validade: '2030-01-01' as unknown as Date }),
+        makeDocument({ validade: '2030-01-01' }),
       );
       manager.findOneOrFail.mockResolvedValue(makeDocument());
 
