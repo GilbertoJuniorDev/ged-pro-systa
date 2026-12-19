@@ -1,58 +1,50 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { signOut, useSession } from 'next-auth/react';
 import { toast } from 'sonner';
-import { Building2, FolderX, Loader2, ShieldCheck } from 'lucide-react';
+import { Building2, FolderX, Loader2, LogOut, Settings } from 'lucide-react';
 import { Logo } from '@/components/branding/logo';
+import type { SessionDepartment } from '@/lib/active-department';
 import { cn } from '@/lib/utils';
 
-interface Departamento {
-  readonly id: string;
-  readonly nome: string;
-}
+const FOOTER_ACTION =
+  'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 interface DepartmentSelectorClientProps {
-  readonly departamentos: Departamento[];
-  readonly role: string;
+  readonly departamentos: readonly SessionDepartment[];
+  /** Administrador sem departamentos: pode ir cadastrá-los. */
+  readonly canOpenSettings: boolean;
   readonly name: string;
 }
 
 export function DepartmentSelectorClient({
   departamentos,
-  role,
+  canOpenSettings,
   name,
 }: DepartmentSelectorClientProps) {
   const router = useRouter();
   const { update } = useSession();
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [isAdminPending, setIsAdminPending] = useState(false);
 
-  const isBusy = pendingId !== null || isAdminPending;
+  const isBusy = pendingId !== null;
   const firstName = name?.trim().split(' ')[0] || 'usuário';
 
-  async function handleSelectDepartment(departamento: Departamento) {
+  async function handleSelectDepartment(departamento: SessionDepartment) {
     if (isBusy) return;
     setPendingId(departamento.id);
     try {
-      await update({ selectedDepartmentId: departamento.id, viewMode: 'department' });
+      const session = await update({ selectedDepartmentId: departamento.id });
+      if (session?.user?.selectedDepartmentId !== departamento.id) {
+        throw new Error('Departamento recusado pela sessão');
+      }
       router.push('/');
     } catch {
       toast.error('Não foi possível selecionar o departamento. Tente novamente.');
+      router.refresh(); // a lista pode ter mudado
       setPendingId(null);
-    }
-  }
-
-  async function handleAdminAccess() {
-    if (isBusy) return;
-    setIsAdminPending(true);
-    try {
-      await update({ selectedDepartmentId: null, viewMode: 'admin' });
-      router.push('/admin/settings');
-    } catch {
-      toast.error('Não foi possível entrar na visualização admin. Tente novamente.');
-      setIsAdminPending(false);
     }
   }
 
@@ -75,7 +67,9 @@ export function DepartmentSelectorClient({
               Olá, {firstName}
             </h1>
             <p className="text-lg text-muted-foreground">
-              Selecione um departamento para continuar
+              {departamentos.length > 0
+                ? 'Selecione um departamento para continuar'
+                : 'Não há departamento disponível para você'}
             </p>
           </div>
 
@@ -87,11 +81,12 @@ export function DepartmentSelectorClient({
               </span>
               <div>
                 <h2 className="text-lg font-semibold text-foreground">
-                  Nenhum departamento vinculado
+                  Nenhum departamento disponível
                 </h2>
                 <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                  Você ainda não está vinculado a nenhum departamento. Entre em contato com um
-                  administrador para solicitar acesso.
+                  {canOpenSettings
+                    ? 'O sistema ainda não tem departamentos ativos. Cadastre ou reative um em Configurações para começar a trabalhar.'
+                    : 'Você não está vinculado a nenhum departamento ativo. Peça acesso a um administrador.'}
                 </p>
               </div>
             </div>
@@ -139,24 +134,18 @@ export function DepartmentSelectorClient({
         </div>
       </div>
 
-      {/* Escape hatch — apenas SUPER_ADMIN */}
-      {(role === 'SUPER_ADMIN' || role === 'ADMIN') && (
-        <div className="relative z-10 flex justify-end px-6 pb-6 sm:px-10">
-          <button
-            type="button"
-            onClick={handleAdminAccess}
-            disabled={isBusy}
-            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-primary disabled:pointer-events-none disabled:opacity-50"
-          >
-            {isAdminPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <ShieldCheck className="h-3.5 w-3.5" />
-            )}
-            Visualização Admin
-          </button>
-        </div>
-      )}
+      <div className="relative z-10 flex flex-wrap justify-end gap-2 px-6 pb-6 sm:px-10">
+        {canOpenSettings && (
+          <Link href="/admin/departamentos" className={FOOTER_ACTION}>
+            <Settings className="size-4" aria-hidden="true" />
+            Abrir Configurações
+          </Link>
+        )}
+        <button type="button" onClick={() => signOut({ callbackUrl: '/login' })} className={FOOTER_ACTION}>
+          <LogOut className="size-4" aria-hidden="true" />
+          Sair
+        </button>
+      </div>
     </div>
   );
 }

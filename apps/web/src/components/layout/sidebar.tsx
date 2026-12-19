@@ -20,9 +20,6 @@ interface SidebarProps {
   /** Gaveta aberta (só abaixo de 1024 px). */
   readonly isOpen: boolean;
   readonly onClose: () => void;
-  readonly viewMode?: 'department' | 'admin' | null;
-  readonly selectedDepartmentId?: string | null;
-  readonly departamentos?: readonly { id: string; nome: string }[];
 }
 
 function matchesRequiredRole(requiredRole: NavItem['requiredRole'], role?: string): boolean {
@@ -42,25 +39,16 @@ function filterItems(items: readonly NavItem[], isVisible: (item: NavItem) => bo
  * As duas fixas vão sempre no HTML e o CSS mostra uma: o servidor não conhece a largura, e
  * escolher no navegador faria a página saltar ao abrir.
  */
-export function Sidebar({
-  user,
-  isOpen,
-  onClose,
-  viewMode,
-  selectedDepartmentId,
-  departamentos,
-}: SidebarProps) {
+export function Sidebar({ user, isOpen, onClose }: SidebarProps) {
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const pathname = usePathname();
   const { startNavigation } = useNavigation();
   const { hasModuleAccess, hasPermission } = usePermissions();
-  const { modoUso, permite: permiteModo } = useModoUso();
-  const isAdminView = viewMode === 'admin';
+  const { permite: permiteModo } = useModoUso();
   const canSeeAdminNav = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
 
-  const sections: NavSection[] = [];
-  if (!isAdminView) {
-    sections.push({
+  const sections: NavSection[] = [
+    {
       items: filterItems(
         NAV_ITEMS,
         (item) =>
@@ -68,8 +56,8 @@ export function Sidebar({
           permiteModo(item.requiredModo) &&
           (item.requiredPermission == null || hasPermission(item.requiredPermission)),
       ),
-    });
-  }
+    },
+  ];
   if (canSeeAdminNav) {
     sections.push({
       title: 'Sistema',
@@ -96,15 +84,7 @@ export function Sidebar({
   }
 
   const nav = { sections, pathname, pendingHref, onLinkClick: handleLinkClick };
-  const userMenu = {
-    user,
-    departamentos,
-    departmentLabel: isAdminView
-      ? 'Visualização Admin'
-      : departamentos?.find((d) => d.id === selectedDepartmentId)?.nome,
-    modoUso,
-    onLinkClick: handleLinkClick,
-  };
+  const userMenu = { user, onLinkClick: handleLinkClick };
 
   return (
     <>
@@ -113,13 +93,13 @@ export function Sidebar({
           <SidebarRail {...nav} userMenu={userMenu} />
         </div>
         <div className="hidden h-full xl:block">
-          <SidebarPanel {...nav} userMenu={userMenu} isAdminView={isAdminView} />
+          <SidebarPanel {...nav} userMenu={userMenu} />
         </div>
       </aside>
 
       {isOpen && (
         <SidebarDrawer onClose={onClose}>
-          <SidebarPanel {...nav} userMenu={userMenu} isAdminView={isAdminView} onClose={onClose} />
+          <SidebarPanel {...nav} userMenu={userMenu} onClose={onClose} />
         </SidebarDrawer>
       )}
     </>

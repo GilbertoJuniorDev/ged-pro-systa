@@ -2,10 +2,9 @@
 
 import type { KeyboardEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { signOut, useSession } from 'next-auth/react';
+import { signOut } from 'next-auth/react';
 import { useTheme } from 'next-themes';
-import { ArrowLeftRight, CreditCard, LogOut, Moon, Sun } from 'lucide-react';
+import { CreditCard, LogOut, Moon, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const SUBSCRIPTION_HREF = '/configuracoes/assinatura';
@@ -33,30 +32,15 @@ function moveFocus(event: KeyboardEvent<HTMLElement>): void {
 interface UserMenuItemsProps {
   readonly label: string;
   readonly isSuperAdmin: boolean;
-  readonly canSwitchDepartment: boolean;
   /** Fecha o menu e devolve o foco ao botão dele. */
   readonly onDone: () => void;
   readonly onLinkClick?: (href: string) => void;
 }
 
-export function UserMenuItems({
-  label,
-  isSuperAdmin,
-  canSwitchDepartment,
-  onDone,
-  onLinkClick,
-}: UserMenuItemsProps) {
-  const { update } = useSession();
+export function UserMenuItems({ label, isSuperAdmin, onDone, onLinkClick }: UserMenuItemsProps) {
   const { resolvedTheme, setTheme } = useTheme();
-  const router = useRouter();
   const isDark = resolvedTheme === 'dark';
   const ThemeIcon = isDark ? Sun : Moon;
-
-  async function handleSwitchDepartment(): Promise<void> {
-    onDone();
-    await update({ selectedDepartmentId: null, viewMode: null });
-    router.push('/selecionar-departamento');
-  }
 
   return (
     <div
@@ -94,12 +78,6 @@ export function UserMenuItems({
           <CreditCard className={ICON} aria-hidden="true" />
           Minha assinatura
         </Link>
-      )}
-      {canSwitchDepartment && (
-        <button role="menuitem" type="button" onClick={handleSwitchDepartment} className={ITEM_NEUTRAL}>
-          <ArrowLeftRight className={ICON} aria-hidden="true" />
-          Trocar Departamento
-        </button>
       )}
       <button
         role="menuitem"

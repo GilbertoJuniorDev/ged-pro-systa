@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import type { ModoUso } from '@ged/types';
 import { Tooltip } from '@/components/ui/tooltip';
 import { usePopover } from '@/components/ui/use-popover';
 import { cn } from '@/lib/utils';
@@ -15,10 +14,6 @@ export interface UserMenuProps {
     readonly email?: string | null;
     readonly role?: string;
   };
-  readonly departamentos?: readonly { id: string; nome: string }[];
-  /** Departamento em uso. Na barra recolhida ele só aparece aqui. */
-  readonly departmentLabel?: string;
-  readonly modoUso?: ModoUso;
   /** Chamado ao seguir um link do menu. */
   readonly onLinkClick?: (href: string) => void;
   /** Só o avatar, com o menu aberto ao lado (barra recolhida). */
@@ -35,21 +30,12 @@ function getInitials(name?: string | null): string {
     .join('');
 }
 
-export function UserMenu({
-  user,
-  departamentos,
-  departmentLabel,
-  modoUso,
-  onLinkClick,
-  compact = false,
-}: UserMenuProps) {
+export function UserMenu({ user, onLinkClick, compact = false }: UserMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { containerRef, popoverRef, closeAndRefocus } = usePopover(isOpen, () => setIsOpen(false), {
     side: compact ? 'right' : 'bottom',
   });
   const isSuperAdmin = user.role === 'SUPER_ADMIN';
-  const canSwitchDepartment =
-    (departamentos?.length ?? 0) > 0 || isSuperAdmin || user.role === 'ADMIN';
   const menuLabel = user.name ? `Menu de ${user.name}` : 'Menu do usuário';
 
   useEffect(() => {
@@ -105,16 +91,10 @@ export function UserMenu({
           <div className="break-words border-b border-border px-3 py-2">
             <p className="text-sm font-medium">{user.name}</p>
             <p className="text-xs text-muted-foreground">{user.email}</p>
-            {compact && departmentLabel != null && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {departmentLabel} · Modo {modoUso}
-              </p>
-            )}
           </div>
           <UserMenuItems
             label={menuLabel}
             isSuperAdmin={isSuperAdmin}
-            canSwitchDepartment={canSwitchDepartment}
             onDone={closeAndRefocus}
             onLinkClick={onLinkClick}
           />

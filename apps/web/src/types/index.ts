@@ -215,7 +215,6 @@ declare module 'next-auth' {
       departamentos?: { id: string; nome: string }[];
       modoUso?: ModoUso;
       selectedDepartmentId?: string | null;
-      viewMode?: 'department' | 'admin' | null;
     };
   }
 }

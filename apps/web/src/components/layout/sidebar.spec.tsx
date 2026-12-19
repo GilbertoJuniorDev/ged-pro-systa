@@ -292,8 +292,6 @@ describe('Sidebar', () => {
   });
 
   describe('modo de uso', () => {
-    const departamentos = [{ id: 'dep-1', nome: 'Financeiro' }];
-
     it('should show the Gestão documental menu when modo de uso is GED', () => {
       mockModoUso = 'GED';
       mockUsePathname.mockReturnValue('/documents/temporalidade');
@@ -320,41 +318,6 @@ describe('Sidebar', () => {
       expect(screen.queryByText('Transferências')).not.toBeInTheDocument();
       expect(screen.queryByText('Classificar documentos')).not.toBeInTheDocument();
       expect(screen.getByText('Acervo')).toBeInTheDocument();
-    });
-
-    it('should show "Modo RED" in the department tarja when modo de uso is RED', () => {
-      mockModoUso = 'RED';
-      mockUsePathname.mockReturnValue('/');
-
-      render(
-        <Sidebar
-          user={defaultUser}
-          isOpen={false}
-          onClose={jest.fn()}
-          selectedDepartmentId="dep-1"
-          departamentos={departamentos}
-        />,
-      );
-
-      expect(screen.getByText('Financeiro')).toBeInTheDocument();
-      expect(screen.getByText('Modo RED')).toBeInTheDocument();
-    });
-
-    it('should show "Modo GED" in the department tarja when modo de uso is GED', () => {
-      mockModoUso = 'GED';
-      mockUsePathname.mockReturnValue('/');
-
-      render(
-        <Sidebar
-          user={defaultUser}
-          isOpen={false}
-          onClose={jest.fn()}
-          selectedDepartmentId="dep-1"
-          departamentos={departamentos}
-        />,
-      );
-
-      expect(screen.getByText('Modo GED')).toBeInTheDocument();
     });
   });
 });

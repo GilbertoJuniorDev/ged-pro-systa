@@ -6,14 +6,7 @@ import { UserMenu } from './user-menu';
 
 jest.mock('next-themes', () => ({ useTheme: jest.fn() }));
 
-jest.mock('next-auth/react', () => ({
-  signOut: jest.fn(),
-  useSession: jest.fn().mockReturnValue({ update: jest.fn() }),
-}));
-
-jest.mock('next/navigation', () => ({
-  useRouter: jest.fn().mockReturnValue({ push: jest.fn() }),
-}));
+jest.mock('next-auth/react', () => ({ signOut: jest.fn() }));
 
 const mockSignOut = signOut as jest.MockedFunction<typeof signOut>;
 
@@ -44,7 +37,7 @@ describe('UserMenu', () => {
     mockTheme('light');
   });
 
-  it('should offer only Tema and Sair to a user without departments', () => {
+  it('should leave the department switch to the Tarja', () => {
     openMenu();
     expect(itemNames()).toEqual(['Ativar tema escuro', 'Sair']);
   });
@@ -58,11 +51,6 @@ describe('UserMenu', () => {
 
     const link = screen.queryByRole('menuitem', { name: 'Minha assinatura' });
     expect(link?.getAttribute('href') ?? null).toBe(visible ? '/configuracoes/assinatura' : null);
-  });
-
-  it('should keep the department switch for who has departments', () => {
-    openMenu({ departamentos: [{ id: 'dep-1', nome: 'Financeiro' }] });
-    expect(screen.getByRole('menuitem', { name: 'Trocar Departamento' })).toBeInTheDocument();
   });
 
   it.each([
@@ -96,11 +84,10 @@ describe('UserMenu', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('should name the avatar and tell the department when compact', () => {
-    openMenu({ compact: true, departmentLabel: 'Financeiro', modoUso: 'RED' });
+  it('should name the avatar when compact', () => {
+    openMenu({ compact: true });
 
     expect(screen.getByRole('button', { name: 'Menu de João Silva' })).toBeInTheDocument();
-    expect(screen.getByText('Financeiro · Modo RED')).toBeInTheDocument();
   });
 
   it('should display user initials in avatar', () => {
