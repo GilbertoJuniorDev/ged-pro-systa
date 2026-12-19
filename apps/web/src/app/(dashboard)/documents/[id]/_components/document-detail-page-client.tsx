@@ -17,7 +17,7 @@ import { useDossieOptions } from '@/hooks/use-dossies';
 import { useUsers } from '@/hooks/use-users';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAuth } from '@/hooks/use-auth';
-import { formatBytes } from '@/lib/utils';
+import { formatarDataCivil, formatBytes } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
 import { CicloDeVidaBadges, CicloDeVidaCampos } from '@/components/documents/ciclo-de-vida';
@@ -216,7 +216,7 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
           </Field>
           <Field label="Classe">{classeLabel}</Field>
           <Field label="Dossiê">{dossieNome ?? <span className="italic text-muted-foreground">Avulso</span>}</Field>
-          <Field label="Validade">{formatDate(document.validade)}</Field>
+          <Field label="Validade">{document.validade ? formatarDataCivil(document.validade) : '—'}</Field>
           <CicloDeVidaCampos document={document} />
           <Field label="Arquivo">{document.arquivoNome}</Field>
           <Field label="Tipo">{document.arquivoMimeType}</Field>
