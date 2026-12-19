@@ -42,6 +42,11 @@ function linha(nome: string): HTMLElement {
   return row;
 }
 
+function escolher(nome: string, acao: string): void {
+  fireEvent.click(screen.getByRole('button', { name: `Ações de ${nome}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: acao }));
+}
+
 describe('TiposDocumentaisAdmin', () => {
   afterEach(() => {
     jest.clearAllMocks();
@@ -91,7 +96,7 @@ describe('TiposDocumentaisAdmin', () => {
     setup();
     render(<TiposDocumentaisAdmin />);
 
-    fireEvent.click(within(linha('Contrato')).getByRole('button', { name: 'Editar' }));
+    escolher('Contrato', 'Editar');
     fireEvent.change(screen.getByLabelText(/Nome/), { target: { value: 'Contrato administrativo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
@@ -106,8 +111,8 @@ describe('TiposDocumentaisAdmin', () => {
     setup();
     render(<TiposDocumentaisAdmin />);
 
-    fireEvent.click(within(linha('Contrato')).getByRole('button', { name: 'Desativar' }));
-    fireEvent.click(within(linha('Memorando')).getByRole('button', { name: 'Ativar' }));
+    escolher('Contrato', 'Desativar');
+    escolher('Memorando', 'Ativar');
 
     expect(mockUpdate.mock.calls.map((c: unknown[]) => c[0])).toEqual([
       { id: 'tipo-1', payload: { isActive: false } },
@@ -119,7 +124,7 @@ describe('TiposDocumentaisAdmin', () => {
     setup();
     render(<TiposDocumentaisAdmin />);
 
-    fireEvent.click(within(linha('Memorando')).getByRole('button', { name: 'Excluir' }));
+    escolher('Memorando', 'Excluir');
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }));
 
     expect(mockDelete).toHaveBeenCalledWith('tipo-2', expect.anything());

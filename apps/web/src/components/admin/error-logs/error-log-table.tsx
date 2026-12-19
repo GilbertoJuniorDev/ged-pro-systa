@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Bug } from 'lucide-react';
 import {
   useErrorLogs,
   type ErrorLogDto,
@@ -10,6 +11,8 @@ import {
 } from '@/hooks/use-error-logs';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
+import { ListTable } from '@/components/ui/list-table';
+import { Pagination } from '@/components/ui/pagination';
 import { ErrorLogDetail, SOURCE_LABELS } from './error-log-detail';
 
 interface Props {
@@ -67,7 +70,7 @@ export function ErrorLogTable({ initialFilters }: Props) {
   });
   const [selected, setSelected] = useState<ErrorLogDto | null>(null);
 
-  const { data, isLoading, isError } = useErrorLogs(filters);
+  const { data, isError } = useErrorLogs(filters);
 
   function handleFilter(e: React.FormEvent<HTMLFormElement>): void {
     e.preventDefault();
@@ -90,9 +93,6 @@ export function ErrorLogTable({ initialFilters }: Props) {
   function goToPage(page: number): void {
     setFilters((prev) => ({ ...prev, page }));
   }
-
-  const totalPages = data ? Math.ceil(data.total / (data.limit ?? 20)) : 1;
-  const currentPage = data?.page ?? 1;
 
   return (
     <div className="space-y-4">
@@ -148,114 +148,48 @@ export function ErrorLogTable({ initialFilters }: Props) {
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-card border border-border bg-surface">
-        <table className="w-full min-w-[900px] text-sm">
-          <thead>
-            <tr className="border-b border-border bg-foreground/5">
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Data</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Origem</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Nível</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Mensagem</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Usuário</th>
-              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-muted-foreground">Ações</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {isLoading ? (
-              Array.from({ length: 8 }).map((_, i) => (
-                <tr key={i}>
-                  {Array.from({ length: 7 }).map((__, j) => (
-                    <td key={j} className="px-4 py-3">
-                      <div
-                        className="h-4 animate-pulse rounded bg-foreground/10"
-                        style={{ width: `${50 + ((j * 11) % 40)}%` }}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : isError ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-danger">
-                  Erro ao carregar logs.
-                </td>
-              </tr>
-            ) : data?.data.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                  Nenhum log encontrado.
-                </td>
-              </tr>
-            ) : (
-              data?.data.map((log) => (
-                <tr
-                  key={log.id}
-                  className="transition-colors hover:bg-foreground/5"
-                >
-                  <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                    {new Date(log.createdAt).toLocaleString('pt-BR')}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {SOURCE_LABELS[log.source]}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-block rounded border px-2 py-0.5 font-mono text-xs uppercase ${LEVEL_COLORS[log.level]}`}
-                    >
-                      {log.level}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                    {log.statusCode ?? '—'}
-                  </td>
-                  <td className="max-w-md truncate px-4 py-3 text-muted-foreground">
-                    {log.message}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {log.userEmail ?? log.userId ?? '—'}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setSelected(log)}
-                      className="text-xs text-primary hover:underline"
-                    >
-                      Detalhes
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <ListTable
+        label="Erros registrados"
+        columns={[
+          {
+            header: 'Data',
+            cell: (log) => new Date(log.createdAt).toLocaleString('pt-BR'),
+            className: 'md:whitespace-nowrap',
+          },
+          { header: 'Origem', cell: (log) => SOURCE_LABELS[log.source] },
+          {
+            header: 'Nível',
+            cell: (log) => (
+              <span
+                className={`inline-block rounded border px-2 py-0.5 font-mono text-xs uppercase ${LEVEL_COLORS[log.level]}`}
+              >
+                {log.level}
+              </span>
+            ),
+          },
+          { header: 'Status', cell: (log) => log.statusCode ?? '—', className: 'font-mono text-xs' },
+          { header: 'Mensagem', cell: (log) => log.message, className: 'md:max-w-60 md:truncate 2xl:max-w-md' },
+          { header: 'Usuário', cell: (log) => log.userEmail ?? log.userId ?? '—', className: 'text-xs' },
+        ]}
+        rows={data?.data}
+        rowKey={(log) => log.id}
+        rowLabel={(log) => log.message}
+        error={isError && 'Erro ao carregar logs.'}
+        empty={{
+          icon: <Bug className="size-8" strokeWidth={1.5} aria-hidden="true" />,
+          title: 'Nenhum log encontrado.',
+        }}
+        actions={(log) => [{ label: 'Detalhes', onSelect: () => setSelected(log) }]}
+      />
 
-      {data && data.total > 0 && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            {data.total} registro{data.total !== 1 ? 's' : ''} · Página{' '}
-            {currentPage} de {totalPages}
-          </span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => goToPage(currentPage - 1)}
-              disabled={currentPage <= 1}
-              className="rounded-pill border border-border px-3 py-1.5 transition-colors hover:border-muted-foreground disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Anterior
-            </button>
-            <button
-              type="button"
-              onClick={() => goToPage(currentPage + 1)}
-              disabled={currentPage >= totalPages}
-              className="rounded-pill border border-border px-3 py-1.5 transition-colors hover:border-muted-foreground disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Próxima
-            </button>
-          </div>
-        </div>
+      {data && (
+        <Pagination
+          total={data.total}
+          page={data.page ?? 1}
+          limit={data.limit ?? 20}
+          onPageChange={goToPage}
+          itemLabel={['registro', 'registros']}
+        />
       )}
 
       {selected && (
