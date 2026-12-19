@@ -3,8 +3,10 @@ import { useSession } from 'next-auth/react';
 import { DocumentsPageClient } from './documents-page-client';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
-jest.mock('@/hooks/use-explorer-params', () => ({
-  useExplorerParams: () => ({ params: { view: 'arquivos' }, mode: 'list' }),
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({}),
+  usePathname: () => '/documents',
+  useSearchParams: () => new URLSearchParams(),
 }));
 jest.mock('@/hooks/use-arquivos', () => ({ useArquivo: () => ({}) }));
 jest.mock('@/hooks/use-dossies', () => ({ useDossie: () => ({}) }));
