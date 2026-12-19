@@ -27,7 +27,7 @@ export function DashboardShell({
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-canvas">
+    <div className="flex h-dvh overflow-hidden bg-canvas">
       <NavigationProgress />
       <Sidebar
         user={user}
@@ -37,8 +37,8 @@ export function DashboardShell({
         selectedDepartmentId={selectedDepartmentId}
         departamentos={departamentos}
       />
-      <div className="flex h-screen min-w-0 flex-1 flex-col animate-fade-in">
-        <MobileTopBar onToggle={() => setSidebarOpen(true)} />
+      <div className="flex h-full min-w-0 flex-1 flex-col animate-fade-in">
+        <MobileTopBar onOpenMenu={() => setSidebarOpen(true)} isMenuOpen={sidebarOpen} />
         <div className="flex-1 overflow-y-auto">
           {children}
         </div>

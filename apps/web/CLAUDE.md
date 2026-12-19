@@ -59,6 +59,7 @@ Toda janela usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa `Confi
 - O foco inicial vai para o primeiro campo; para outro elemento, `data-autofocus` nele.
 - O foco volta a quem o tinha ao abrir. Aberta por um item de menu, feche o menu devolvendo o foco ao botão dele **antes** de montar a janela.
 - Esc e toque fora valem só para a camada de cima (`components/ui/layers.ts`). Suspenso novo: `usePopover`, como em `Combobox` e `DatePicker`. Para ter ao menos a largura do campo: `min-w-[var(--anchor-width,100%)]`, nunca `min-w-full`. Não registre `keydown` de Esc no `document`.
+- Suspenso ao lado do botão, em vez de abaixo: `usePopover(open, onClose, { side: 'right' })`. Dica de botão só com ícone: `Tooltip` (`components/ui/tooltip.tsx`), com `aria-label` no botão; a dica é só visual.
 - `<dialog>` e suspensos abrem na camada superior do navegador **sem sair do lugar no DOM**: herdam o Tema do trecho (Portal incluído) e não ficam presos em `glass`. Não use `createPortal` para janela. Não monte uma janela dentro do `<form>` de outra: ponha-as lado a lado.
 
 **Migrar uma janela antiga:**
@@ -109,6 +110,7 @@ Toda janela usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa `Confi
 
 - Tipos/DTOs sempre de `@ged/types` — nunca redefinir no front.
 - Navegação: adicionar item em `components/layout/sidebar-nav-items.ts` (`NAV_ITEMS`/`ADMIN_NAV_ITEMS`) com `moduloSlug` para gating por módulo — não hardcodar no sidebar.
+- Barra lateral (`components/layout/sidebar.tsx`), escura nos dois Temas: gaveta abaixo de 1024 px (`SidebarDrawer`), só ícones até 1279 px (`SidebarRail`) e completa a partir de 1280 px (`SidebarPanel`, também dentro da gaveta). As duas fixas vão sempre no HTML e o CSS mostra uma: não escolha a forma em JavaScript, senão a página salta ao abrir. Em teste de componente as duas existem, então procure dentro de uma delas. Clique real: `test/e2e/barra-lateral.e2e.spec.ts`.
 - Vocabulário PT/EN: combinar com o módulo vizinho (existe `use-permissoes` e `use-permissions`; `empresa` e `company`).
 
 ## Testes
