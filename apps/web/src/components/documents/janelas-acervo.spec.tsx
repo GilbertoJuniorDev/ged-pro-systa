@@ -38,9 +38,9 @@ const CLASSE = { id: 'b7f1a1de-0000-4000-8000-000000000002', codigo: '010', nome
 const MARIA = { id: 'b7f1a1de-0000-4000-8000-000000000003', nome: 'Maria' };
 
 const ARQUIVO: ArquivoDto = {
-  id: 'a1', codigo: 'FIN-2026-001', nome: 'Contratos', descricao: null, departamentoId: FIN.id, departamentoIds: [],
-  status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'FISICO', enderecamentoId: null, enderecamentoCaminho: null,
-  responsavel: MARIA, dataAbertura: '2026-01-02', dataEncerramento: null, dossiesCount: 0, ...DATAS,
+  id: 'a1', codigo: 'FIN-2026-001', ano: 2026, sequencia: 1, nome: 'Contratos', descricao: null, departamentoId: FIN.id, departamentoIds: [],
+  status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'FISICO', enderecamentoId: null,
+  responsavel: MARIA, dataAbertura: '2026-01-02', dataEncerramento: null, encerradoPorId: null, dossiesCount: 0, ...DATAS,
 };
 const DOSSIE: DossieDto = {
   id: 'd1', nome: 'Processo 1', descricao: null, status: 'ABERTO', dataAbertura: '2026-01-02', dataEncerramento: null,
