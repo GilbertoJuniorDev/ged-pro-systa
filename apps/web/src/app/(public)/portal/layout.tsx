@@ -23,8 +23,9 @@ export default async function PortalLayout({ children }: { children: ReactNode }
           tingiriam o portal. Custom properties herdam, então redefini-las no wrapper
           sobrescreve só esta subárvore.
 
-          Duas ressalvas: (1) não há `createPortal` no app hoje, mas um overlay futuro
-          montado em document.body escaparia deste escopo; (2) o <ThemeAwareToaster /> é
+          Duas ressalvas: (1) janelas (components/ui/dialog) e suspensos abrem na camada
+          superior do navegador sem sair deste ponto do DOM, então herdam este tema; um
+          `createPortal` em document.body escaparia dele; (2) o <ThemeAwareToaster /> é
           montado na raiz, então toasts disparados aqui usam a rampa do sistema. */}
       <style id="ged-portal-theme-vars" dangerouslySetInnerHTML={{ __html: themeCss }} />
       <PortalAppearanceProvider appearance={appearance}>

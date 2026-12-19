@@ -147,12 +147,12 @@ describe('Sidebar', () => {
     const { rerender } = render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
     const aside = screen.getByRole('complementary');
-    expect(aside.className).toContain('-translate-x-full');
+    expect(aside).toHaveClass('-translate-x-full', 'md:translate-x-0');
 
     rerender(<Sidebar user={defaultUser} isOpen onClose={jest.fn()} />);
 
-    expect(aside.className).not.toContain('-translate-x-full');
-    expect(aside.className).toContain('translate-x-0');
+    expect(aside).not.toHaveClass('-translate-x-full');
+    expect(aside).toHaveClass('translate-x-0', 'md:translate-x-0');
   });
 
   it('should call onClose when the mobile close button is clicked', () => {

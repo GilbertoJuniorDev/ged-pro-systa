@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePopover } from './use-popover';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -40,7 +41,7 @@ export function Combobox({
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  const { containerRef, popoverRef, closeAndRefocus } = usePopover(open, () => setOpen(false));
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -61,18 +62,6 @@ export function Combobox({
     }
   }, [open]);
 
-  // Close on click outside
-  useEffect(() => {
-    if (!open) return;
-    function handle(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handle);
-    return () => document.removeEventListener('mousedown', handle);
-  }, [open]);
-
   // Scroll active item into view
   useEffect(() => {
     const item = listRef.current?.children[activeIndex] as HTMLElement | undefined;
@@ -81,7 +70,7 @@ export function Combobox({
 
   function select(option: ComboboxOption) {
     onValueChange(option.value);
-    setOpen(false);
+    closeAndRefocus();
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -97,9 +86,6 @@ export function Combobox({
       case 'Enter':
         e.preventDefault();
         if (filtered[activeIndex]) select(filtered[activeIndex]);
-        break;
-      case 'Escape':
-        setOpen(false);
         break;
     }
   }
@@ -140,8 +126,10 @@ export function Combobox({
       {/* Popover */}
       {open && (
         <div
+          ref={popoverRef}
+          popover="manual"
           className={cn(
-            'absolute z-50 mt-2 w-max min-w-full overflow-hidden rounded-xl border border-border',
+            'absolute z-50 mt-2 w-max min-w-[var(--anchor-width,100%)] overflow-hidden rounded-xl border border-border',
             'animate-dropdown-in bg-surface-elevated shadow-lg',
           )}
         >

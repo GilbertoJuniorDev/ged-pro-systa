@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarIcon, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePopover } from './use-popover';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -110,7 +111,7 @@ export function DatePicker({
     selected?.getFullYear() ?? today.getFullYear(),
   );
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  const { containerRef, popoverRef, closeAndRefocus } = usePopover(open, () => setOpen(false));
 
   // Sync view when value changes externally
   useEffect(() => {
@@ -127,18 +128,6 @@ export function DatePicker({
     if (!open) setViewMode('days');
   }, [open]);
 
-  // Close on click outside
-  useEffect(() => {
-    if (!open) return;
-    function handle(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handle);
-    return () => document.removeEventListener('mousedown', handle);
-  }, [open]);
-
   function prevMonth() {
     if (viewMonth === 0) { setViewMonth(11); setViewYear((y) => y - 1); }
     else setViewMonth((m) => m - 1);
@@ -151,7 +140,7 @@ export function DatePicker({
 
   function selectDay(day: Date) {
     onChange(toYMD(day));
-    setOpen(false);
+    closeAndRefocus();
   }
 
   function selectMonth(monthIndex: number) {
@@ -204,6 +193,8 @@ export function DatePicker({
       {/* Popover */}
       {open && (
         <div
+          ref={popoverRef}
+          popover="manual"
           className={cn(
             'absolute z-50 mt-2 w-72 rounded-xl border border-border',
             'animate-scale-in bg-surface-elevated p-3 shadow-lg',

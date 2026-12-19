@@ -263,7 +263,7 @@ export function Sidebar({
   return (
     <>
       <aside
-        className={`w-64 border-r border-border bg-surface flex flex-col transition-transform duration-300 absolute z-30 h-full md:relative md:translate-x-0${
+        className={`w-64 border-r border-border bg-surface flex flex-col transition-transform duration-300 absolute z-30 h-full md:relative md:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
