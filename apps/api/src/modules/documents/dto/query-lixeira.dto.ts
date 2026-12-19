@@ -1,7 +1,11 @@
-import { IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class QueryLixeiraDto {
+  @IsOptional()
+  @IsUUID()
+  readonly departamentoId?: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(200)

@@ -243,7 +243,7 @@ export class DocumentsService {
   }
 
   async findAllNaLixeira(
-    filter: Pick<DocumentQueryFilter, 'search' | 'page' | 'limit'>,
+    filter: Pick<DocumentQueryFilter, 'departamentoId' | 'search' | 'page' | 'limit'>,
     user: JwtPayload,
   ): Promise<PaginatedDocuments> {
     const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
@@ -258,7 +258,7 @@ export class DocumentsService {
 
   // Pedidos de exclusão que o usuário pode decidir: leitura E escrita, como na Lixeira.
   async findAllComExclusaoPendente(
-    filter: Pick<DocumentQueryFilter, 'search' | 'page' | 'limit'>,
+    filter: Pick<DocumentQueryFilter, 'departamentoId' | 'search' | 'page' | 'limit'>,
     user: JwtPayload,
   ): Promise<PaginatedDocuments> {
     const accessScope = await resolveAccessScope(user, this.userDepartmentsService);

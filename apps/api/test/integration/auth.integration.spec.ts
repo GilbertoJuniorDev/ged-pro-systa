@@ -272,6 +272,52 @@ describe('AuthController (integration)', () => {
     });
   });
 
+  describe('GET /auth/me: departamentos', () => {
+    const FIN = { id: 'dept-fin', nome: 'Financeiro', isActive: true };
+    const RH = { id: 'dept-rh', nome: 'Recursos Humanos', isActive: true };
+    const ANTIGO = { id: 'dept-antigo', nome: 'Antigo', isActive: false };
+
+    async function departamentosDe(role: string): Promise<unknown> {
+      const token = jwtService.sign(
+        { sub: 'user-uuid-1', email: 'u@ged.local', role },
+        { secret: JWT_SECRET },
+      );
+      const { body } = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      return body.data.departamentos;
+    }
+
+    beforeEach(() => {
+      mockDepartmentsService.findAllActive.mockResolvedValue([FIN, RH] as never);
+      mockUserDepartmentsService.findByUserId.mockResolvedValue([
+        { departamento: RH },
+        { departamento: ANTIGO },
+      ] as never);
+    });
+
+    it.each(['SUPER_ADMIN', 'ADMIN'])(
+      'should return every active department to %s, linked or not',
+      async (role) => {
+        expect(await departamentosDe(role)).toEqual([
+          { id: 'dept-fin', nome: 'Financeiro' },
+          { id: 'dept-rh', nome: 'Recursos Humanos' },
+        ]);
+      },
+    );
+
+    it('should return only the active linked departments to the other users', async () => {
+      expect(await departamentosDe('VIEWER')).toEqual([{ id: 'dept-rh', nome: 'Recursos Humanos' }]);
+    });
+
+    it('should return an empty list to a user without active departments', async () => {
+      mockUserDepartmentsService.findByUserId.mockResolvedValue([{ departamento: ANTIGO }] as never);
+
+      expect(await departamentosDe('VIEWER')).toEqual([]);
+    });
+  });
+
   describe('POST /auth/logout', () => {
     it('should return 401 when no bearer token is provided', async () => {
       const refreshToken = jwtService.sign(
