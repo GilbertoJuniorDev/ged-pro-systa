@@ -57,6 +57,16 @@ test.afterAll(async () => {
   await page?.close();
 });
 
+test('é modal: a página atrás fica inerte, sem foco nem clique', async () => {
+  await abrir();
+  expect(await janela.evaluate((el) => el.matches(':modal'))).toBe(true);
+  await origem.evaluate((el: HTMLElement) => el.focus());
+  await expect(origem).not.toBeFocused();
+  await expect(origem.click({ timeout: 1_000 })).rejects.toThrow(/intercepts pointer events/);
+  await page.keyboard.press('Escape');
+  await expect(janela).toBeHidden();
+});
+
 test('o foco entra, dá a volta dentro da janela e volta ao botão de origem', async () => {
   await abrir();
   await expect(motivo).toBeFocused();

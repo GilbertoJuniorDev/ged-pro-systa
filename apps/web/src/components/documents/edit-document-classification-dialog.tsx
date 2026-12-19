@@ -56,6 +56,7 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
 
   // Classe e Dossiê são do departamento: trocar de um invalida os outros.
   function trocarDepartamento(id: string) {
+    if (id === departamentoId) return;
     setDepartamentoId(id);
     setValue('classeId', '', { shouldDirty: true });
     setValue('dossieId', '', { shouldDirty: true });

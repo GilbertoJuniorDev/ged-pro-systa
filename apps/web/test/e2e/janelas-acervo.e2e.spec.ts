@@ -59,6 +59,7 @@ async function conferirFormato(page: Page, janela: Locator, telaCheia: boolean):
   if (telaCheia && tamanho?.width === CELULAR.width) {
     await expect.poll(() => janela.locator('[data-dialog-panel]').boundingBox()).toEqual({ x: 0, y: 0, ...tamanho });
   }
+  expect(await janela.evaluate((el) => el.matches(':modal'))).toBe(true); // página atrás inerte
   await expect(janela.locator('button[type="submit"]')).toBeInViewport({ ratio: 1 });
 }
 

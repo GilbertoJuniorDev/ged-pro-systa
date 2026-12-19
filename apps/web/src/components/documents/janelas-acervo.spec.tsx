@@ -310,6 +310,14 @@ it('should keep the typed values when the Arquivo is refreshed behind the window
   nomeDigitado();
 });
 
+it('should keep the Classe when the same department is chosen again', async () => {
+  await abrir(<EditDocumentClassificationDialog document={{ ...DOCUMENTO, departamentoId: null }} onClose={onClose} />);
+  escolher('Selecione o departamento', 'Financeiro');
+  escolher('Classe', '010 — Pessoal');
+  escolher('Financeiro', 'Financeiro');
+  expect(screen.getByRole('button', { name: 'Classe' })).toHaveTextContent('010 — Pessoal');
+});
+
 const pagina = (item: unknown) => ({ data: [item], total: 1, page: 1, limit: 20 });
 
 describe.each([
