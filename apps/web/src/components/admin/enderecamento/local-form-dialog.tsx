@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { NIVEL_ENDERECAMENTO, type EnderecamentoDto } from '@/types';
 import { useCreateEnderecamento, useUpdateEnderecamento } from '@/hooks/use-enderecamento';
 import { Combobox } from '@/components/ui/combobox';
+import { Dialog } from '@/components/ui/dialog';
 import {
   caminhoDoLocal,
   montarArvoreEnderecamento,
@@ -40,7 +41,7 @@ export function LocalFormDialog({ locais, local, pai = null, onClose }: Props) {
     register,
     handleSubmit,
     control,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -80,66 +81,59 @@ export function LocalFormDialog({ locais, local, pai = null, onClose }: Props) {
   const titulo = local ? 'Editar local' : pai ? `Novo local em ${pai.nome}` : 'Novo local';
 
   return (
-    <div className={s.DIALOG_OVERLAY_CLASS} role="dialog" aria-modal="true" aria-labelledby="local-form-titulo">
-      <div className={s.DIALOG_PANEL_CLASS}>
-        <h2 id="local-form-titulo" className="mb-5 text-base font-semibold text-foreground">
-          {titulo}
-        </h2>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div>
-            <label className={s.LABEL_CLASS} htmlFor="local-nome">Nome *</label>
-            <input id="local-nome" {...register('nome')} placeholder="ex: Sala 101" className={s.INPUT_CLASS} />
-            {errors.nome && <p className={s.ERROR_CLASS}>{errors.nome.message}</p>}
-          </div>
-          {!local && (
-            <div>
-              <label className={s.LABEL_CLASS} htmlFor="local-nivel">Nível *</label>
-              <Controller
-                name="nivel"
-                control={control}
-                render={({ field }) => (
-                  <Combobox
-                    id="local-nivel"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    options={niveis.map((nivel) => ({ value: nivel, label: NIVEL_ENDERECAMENTO_LABEL[nivel] }))}
-                  />
-                )}
-              />
-              {errors.nivel && <p className={s.ERROR_CLASS}>{errors.nivel.message}</p>}
-            </div>
-          )}
-          {local && (
-            <div>
-              <label className={s.LABEL_CLASS} htmlFor="local-pai">Fica em</label>
-              <Controller
-                name="paiId"
-                control={control}
-                render={({ field }) => (
-                  <Combobox
-                    id="local-pai"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    options={paiOptions}
-                    placeholder="Nenhum (local raiz)"
-                  />
-                )}
-              />
-              <p className="mt-1 text-xs text-muted-foreground">
-                Os sublocais e os Arquivos guardados vão junto.
-              </p>
-            </div>
-          )}
-          <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} disabled={pending} className={s.BUTTON_SECONDARY_CLASS}>
-              Cancelar
-            </button>
-            <button type="submit" disabled={pending} className={s.BUTTON_PRIMARY_CLASS}>
-              {pending ? 'Salvando…' : 'Salvar'}
-            </button>
-          </div>
-        </form>
+    <Dialog
+      title={titulo}
+      onClose={onClose}
+      onSubmit={handleSubmit(onSubmit)}
+      submitLabel="Salvar"
+      pendingLabel="Salvando…"
+      isPending={pending}
+      isDirty={isDirty}
+    >
+      <div>
+        <label className={s.LABEL_CLASS} htmlFor="local-nome">Nome *</label>
+        <input id="local-nome" {...register('nome')} placeholder="ex: Sala 101" className={s.INPUT_CLASS} />
+        {errors.nome && <p className={s.ERROR_CLASS}>{errors.nome.message}</p>}
       </div>
-    </div>
+      {!local && (
+        <div>
+          <label className={s.LABEL_CLASS} htmlFor="local-nivel">Nível *</label>
+          <Controller
+            name="nivel"
+            control={control}
+            render={({ field }) => (
+              <Combobox
+                id="local-nivel"
+                value={field.value}
+                onValueChange={field.onChange}
+                options={niveis.map((nivel) => ({ value: nivel, label: NIVEL_ENDERECAMENTO_LABEL[nivel] }))}
+              />
+            )}
+          />
+          {errors.nivel && <p className={s.ERROR_CLASS}>{errors.nivel.message}</p>}
+        </div>
+      )}
+      {local && (
+        <div>
+          <label className={s.LABEL_CLASS} htmlFor="local-pai">Fica em</label>
+          <Controller
+            name="paiId"
+            control={control}
+            render={({ field }) => (
+              <Combobox
+                id="local-pai"
+                value={field.value}
+                onValueChange={field.onChange}
+                options={paiOptions}
+                placeholder="Nenhum (local raiz)"
+              />
+            )}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Os sublocais e os Arquivos guardados vão junto.
+          </p>
+        </div>
+      )}
+    </Dialog>
   );
 }
