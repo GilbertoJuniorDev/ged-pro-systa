@@ -67,7 +67,7 @@ export function useDossie(id: string | undefined) {
 // dossiê ao criar/editar arquivo). Embrulha useDossies e desembrulha `.data` — quem consome só
 // quer o array, não a paginação.
 export function useDossieOptions(departamentoId?: string, search?: string) {
-  const query = useDossies({ departamentoId, search: search || undefined, limit: 100 });
+  const query = useDossies({ departamentoId, search, limit: 100 });
   return { ...query, data: query.data?.data };
 }
 
