@@ -44,6 +44,11 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - Erro: lançar exceção Nest padrão (`NotFoundException`, `ConflictException`, `BadRequestException`, `ForbiddenException`) com **mensagem em PT-BR**; `AllExceptionsFilter` formata `{ success:false, error:{ code, message, statusCode } }` e persiste em Mongo `error_logs`.
 - Swagger em `/api/docs`: decorar controllers com `@ApiTags`, `@ApiOperation`, `@ApiResponse`.
 
+## Documentos: filtros, totais e Validade
+
+- `DocumentsRepository.aplicarFiltro` é o **único** predicado da lista, do total e dos indicadores. Filtro novo entra só ali, e o `documents.repository.db-spec.ts` compara os três para cada papel.
+- A Validade tem uma regra só, em `modules/documents/validade.ts`: vale até o fim do próprio dia em São Paulo, e sem Validade conta como válido. Não use `CURRENT_DATE` nem `new Date('AAAA-MM-DD')`.
+
 ## Auditoria
 
 Em ações de escrita, disparar (fire-and-forget):
