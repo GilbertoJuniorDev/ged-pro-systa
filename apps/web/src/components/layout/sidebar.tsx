@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useNavigation } from '@/providers/navigation-provider';
-import { useModoUso } from '@/hooks/use-modo-uso';
 import { findActiveHref, type NavLinkItem } from './nav-state';
 import { SidebarDrawer } from './sidebar-drawer';
 import { SidebarPanel } from './sidebar-panel';
@@ -19,9 +18,6 @@ interface SidebarProps {
   /** Gaveta aberta (só abaixo de 1024 px). */
   readonly isOpen: boolean;
   readonly onClose: () => void;
-  readonly viewMode?: 'department' | 'admin' | null;
-  readonly selectedDepartmentId?: string | null;
-  readonly departamentos?: readonly { id: string; nome: string }[];
 }
 
 /**
@@ -29,20 +25,11 @@ interface SidebarProps {
  * As duas fixas vão sempre no HTML e o CSS mostra uma: o servidor não conhece a largura, e
  * escolher no navegador faria a página saltar ao abrir.
  */
-export function Sidebar({
-  user,
-  isOpen,
-  onClose,
-  viewMode,
-  selectedDepartmentId,
-  departamentos,
-}: SidebarProps) {
+export function Sidebar({ user, isOpen, onClose }: SidebarProps) {
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const pathname = usePathname();
   const { startNavigation } = useNavigation();
-  const { modoUso } = useModoUso();
   const sections = useNavSections();
-  const isAdminView = viewMode === 'admin';
 
   // Também no voltar do navegador, que troca a tela sem passar por um item do menu.
   const onCloseRef = useRef(onClose);
@@ -72,15 +59,7 @@ export function Sidebar({
       else handleLinkClick(href);
     },
   };
-  const userMenu = {
-    user,
-    departamentos,
-    departmentLabel: isAdminView
-      ? 'Visualização Admin'
-      : departamentos?.find((d) => d.id === selectedDepartmentId)?.nome,
-    modoUso,
-    onLinkClick: handleLinkClick,
-  };
+  const userMenu = { user, onLinkClick: handleLinkClick };
 
   return (
     <>
@@ -89,13 +68,13 @@ export function Sidebar({
           <SidebarRail {...nav} userMenu={userMenu} />
         </div>
         <div className="hidden h-full xl:block">
-          <SidebarPanel {...nav} userMenu={userMenu} isAdminView={isAdminView} />
+          <SidebarPanel {...nav} userMenu={userMenu} />
         </div>
       </aside>
 
       {isOpen && (
         <SidebarDrawer onClose={onClose}>
-          <SidebarPanel {...nav} userMenu={userMenu} isAdminView={isAdminView} onClose={onClose} />
+          <SidebarPanel {...nav} userMenu={userMenu} onClose={onClose} />
         </SidebarDrawer>
       )}
     </>

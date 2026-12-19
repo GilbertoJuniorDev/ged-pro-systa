@@ -153,6 +153,11 @@ test.describe('ícones, de 1024 a 1279 px', () => {
     await page.mouse.move(800, 400);
     await expect(dica).toBeHidden();
 
+    // Pelo teclado: do item anterior, o Tab chega a Configurações.
+    await grupo.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(grupo).not.toBeFocused();
+    await expect(dica).toBeHidden();
     await page.keyboard.press('Tab');
     await expect(grupo).toBeFocused();
     await expect(dica).toBeVisible();
@@ -192,11 +197,11 @@ test.describe('ícones, de 1024 a 1279 px', () => {
     await expect(itens).toBeHidden();
   });
 
-  test('o menu do usuário abre inteiro na tela, com a assinatura e a troca de departamento', async () => {
+  test('o menu do usuário abre inteiro na tela, com a assinatura e a saída', async () => {
     await irPara(1279);
     expect(await alvosPequenos(barra())).toEqual([]);
     await botaoDoUsuario().click();
-    for (const nome of [/^Ativar tema/, 'Minha assinatura', 'Trocar Departamento', 'Sair']) {
+    for (const nome of [/^Ativar tema/, 'Minha assinatura', 'Sair']) {
       await expect(menuDoUsuario().getByRole('menuitem', { name: nome })).toBeInViewport({ ratio: 1 });
     }
     await page.keyboard.press('ArrowDown');
@@ -286,14 +291,4 @@ test('o HTML do servidor já tem a forma certa em cada largura, sem JavaScript',
     expect(main?.width, `${width} px`).toBe(width - coluna);
   }
   await semJs.close();
-});
-
-// Por último: limpa a seleção da sessão.
-test('no celular, a troca de departamento leva à seleção', async () => {
-  await irPara(375);
-  await abrirMenu().click();
-  await gaveta().locator('[aria-haspopup="menu"]').click();
-  await menuDoUsuario().getByRole('menuitem', { name: 'Trocar Departamento' }).click();
-  await page.waitForURL('**/selecionar-departamento');
-  await expect(page.getByRole('button', { name: /visualização admin/i })).toBeVisible();
 });

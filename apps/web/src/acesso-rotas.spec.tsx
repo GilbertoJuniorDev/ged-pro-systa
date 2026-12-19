@@ -151,6 +151,24 @@ describe.each(['RED', 'GED'])('quem abre cada endereço, no %s', (modoUso) => {
   });
 });
 
+it('administrador de uma instância sem departamentos abre todas as Configurações', () => {
+  const user = { role: 'ADMIN', modoUso: 'GED', departamentos: [], selectedDepartmentId: null };
+  const semDepartamento = [...itensDoMenu(user), ...Object.keys(MUDARAM)].filter(
+    (href) => !['/', '/portal'].includes(href),
+  );
+  const barrados = semDepartamento.filter((href) => destino(href, user) === '/selecionar-departamento');
+
+  // Só as telas de trabalho pedem um Departamento ativo.
+  expect(barrados).toEqual([
+    '/documents',
+    '/documents/arquivos',
+    '/documents/upload',
+    '/documents/classificar-documentos',
+    '/documents/transferencias',
+    '/documents/exclusoes-pendentes',
+  ]);
+});
+
 it('um endereço antigo leva direto ao novo e sem voltar', () => {
   const superAdmin = { role: 'SUPER_ADMIN' };
   for (const [antigo, novo] of Object.entries(MUDARAM)) {

@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { NIVEL_ACESSO, type DossieDto } from '@/types';
 import { useUpdateDossie } from '@/hooks/use-dossies';
 import { useArquivos } from '@/hooks/use-arquivos';
-import { useDepartments } from '@/hooks/use-departments';
+import { useDepartmentName } from '@/hooks/use-active-department';
 import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
 import { NivelAcessoField } from './nivel-acesso-field';
@@ -36,7 +36,7 @@ interface Props {
 
 export function EditDossieDialog({ dossie, onClose }: Props) {
   const update = useUpdateDossie();
-  const { data: departamentos } = useDepartments();
+  const nomeDepartamento = useDepartmentName();
   const {
     register,
     handleSubmit,
@@ -54,7 +54,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
     },
   });
 
-  const departamentoNome = departamentos?.find((d) => d.id === dossie.departamentoId)?.nome ?? '—';
+  const departamentoNome = nomeDepartamento(dossie.departamentoId);
   const { data: arquivosAbertos } = useArquivos({
     departamentoId: dossie.departamentoId,
     status: 'ABERTO',

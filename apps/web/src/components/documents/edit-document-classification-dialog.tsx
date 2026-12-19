@@ -1,18 +1,16 @@
 'use client';
 
-import { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { DocumentDto, UpdateDocumentInput } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
-import { useDepartments } from '@/hooks/use-departments';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { useDossieOptions } from '@/hooks/use-dossies';
-import { useAuth } from '@/hooks/use-auth';
-import { isFullAccessRole } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
 import { ClasseField } from './classe-field';
+import { DepartamentoField } from './departamento-field';
 
 const schema = z.object({
   classeId: z.string().optional().or(z.literal('')),
@@ -28,22 +26,18 @@ interface Props {
 
 export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   const updateDocument = useUpdateDocument();
-  const { user } = useAuth();
-  const isAdmin = isFullAccessRole(user?.role);
-  const { data: departamentos } = useDepartments(isAdmin);
+  const { departmentId } = useActiveDepartment();
+  const nomeDepartamento = useDepartmentName();
 
-  const isDepartamentoLocked = document.departamentoId !== null;
-  const [departamentoId, setDepartamentoId] = useState(document.departamentoId ?? '');
-  const effectiveDepartamentoId = isDepartamentoLocked
-    ? (document.departamentoId ?? undefined)
-    : departamentoId || undefined;
+  // Documento ainda sem departamento: a classificação o leva para o Departamento ativo.
+  const semDepartamento = document.departamentoId === null;
+  const departamentoId = document.departamentoId ?? departmentId;
 
-  const { data: dossies } = useDossieOptions(effectiveDepartamentoId);
+  const { data: dossies } = useDossieOptions(departamentoId);
 
   const {
     handleSubmit,
     control,
-    setValue,
     watch,
     formState: { errors, isDirty },
   } = useForm<FormData>({
@@ -54,22 +48,6 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
     },
   });
 
-  // Classe e Dossiê são do departamento: trocar de um invalida os outros.
-  function trocarDepartamento(id: string) {
-    if (id === departamentoId) return;
-    setDepartamentoId(id);
-    setValue('classeId', '', { shouldDirty: true });
-    setValue('dossieId', '', { shouldDirty: true });
-  }
-
-  const departamentoOptions = isAdmin
-    ? (departamentos ?? []).map((d) => ({ value: d.id, label: d.nome }))
-    : (user?.departamentos ?? [])
-        .filter((d) => d.id === user?.selectedDepartmentId)
-        .map((d) => ({ value: d.id, label: d.nome }));
-  const departamentoNomeAtual = document.departamentoId
-    ? (departamentos?.find((d) => d.id === document.departamentoId)?.nome ?? '—')
-    : null;
   // Documento em Dossiê não tem Classe própria: usa a do Dossiê.
   const emDossie = !!watch('dossieId');
   const dossieOptions = [
@@ -84,11 +62,8 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
       onClose();
       return;
     }
-    // Documento ainda sem departamento: o departamento escolhido vai junto na classificação.
-    const departamentoNovo =
-      !isDepartamentoLocked && effectiveDepartamentoId ? { departamentoId: effectiveDepartamentoId } : {};
     const payload: UpdateDocumentInput = {
-      ...departamentoNovo,
+      ...(semDepartamento ? { departamentoId } : {}),
       ...(classeChanged ? { classeId: data.classeId } : {}),
       ...(dossieChanged ? { dossieId: data.dossieId === '' ? null : data.dossieId } : {}),
     };
@@ -104,23 +79,18 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
       submitLabel="Salvar"
       pendingLabel="Salvando…"
       isPending={updateDocument.isPending}
-      isDirty={isDirty || departamentoId !== (document.departamentoId ?? '')}
+      isDirty={isDirty}
     >
-      <div>
-        <label className="mb-1 block text-sm text-muted-foreground">Departamento</label>
-        {isDepartamentoLocked ? (
+      {semDepartamento ? (
+        <DepartamentoField />
+      ) : (
+        <div>
+          <p className="mb-1 text-sm text-muted-foreground">Departamento</p>
           <p className="rounded-lg border border-border bg-foreground/10 px-3.5 py-2.5 text-sm text-foreground">
-            {departamentoNomeAtual}
+            {nomeDepartamento(document.departamentoId)}
           </p>
-        ) : (
-          <Combobox
-            value={departamentoId}
-            onValueChange={trocarDepartamento}
-            options={departamentoOptions}
-            placeholder="Selecione o departamento"
-          />
-        )}
-      </div>
+        </div>
+      )}
 
       <Controller
         name="classeId"
@@ -128,11 +98,10 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
         render={({ field }) => (
           <ClasseField
             id="classificacao-classeId"
-            departamentoId={effectiveDepartamentoId}
+            departamentoId={departamentoId}
             value={emDossie ? '' : field.value}
             onChange={field.onChange}
-            placeholder={effectiveDepartamentoId ? 'Selecione a Classe' : 'Selecione um departamento primeiro'}
-            disabled={!effectiveDepartamentoId || emDossie}
+            disabled={emDossie}
             error={errors.classeId?.message}
             hint={emDossie ? 'O documento usa a Classe do Dossiê.' : undefined}
           />
@@ -150,7 +119,6 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
               onValueChange={field.onChange}
               options={dossieOptions}
               placeholder="Nenhum (avulso)"
-              disabled={!effectiveDepartamentoId}
             />
           )}
         />

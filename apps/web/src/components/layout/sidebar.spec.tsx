@@ -234,42 +234,4 @@ describe('Sidebar', () => {
 
     expect(screen.getAllByTestId('user-menu-mock')).toHaveLength(2);
   });
-
-  describe('modo de uso', () => {
-    const departamentos = [{ id: 'dep-1', nome: 'Financeiro' }];
-
-    it('should show "Modo RED" in the department tarja when modo de uso is RED', () => {
-      mockUser = { ...mockUser, modoUso: 'RED' };
-      mockUsePathname.mockReturnValue('/');
-
-      render(
-        <Sidebar
-          user={defaultUser}
-          isOpen={false}
-          onClose={jest.fn()}
-          selectedDepartmentId="dep-1"
-          departamentos={departamentos}
-        />,
-      );
-
-      expect(screen.getByText('Financeiro')).toBeInTheDocument();
-      expect(screen.getByText('Modo RED')).toBeInTheDocument();
-    });
-
-    it('should show "Modo GED" in the department tarja when modo de uso is GED', () => {
-      mockUsePathname.mockReturnValue('/');
-
-      render(
-        <Sidebar
-          user={defaultUser}
-          isOpen={false}
-          onClose={jest.fn()}
-          selectedDepartmentId="dep-1"
-          departamentos={departamentos}
-        />,
-      );
-
-      expect(screen.getByText('Modo GED')).toBeInTheDocument();
-    });
-  });
 });

@@ -65,6 +65,8 @@ export interface UpdateDocumentData {
 
 export interface DocumentQueryFilter {
   readonly departamentoId?: string;
+  // Com departamentoId, soma os documentos sem departamento; accessScope continua valendo.
+  readonly incluirSemDepartamento?: boolean;
   readonly dossieId?: string;
   // Quando true, restringe a listagem a documentos sem dossiê (dossieId IS NULL).
   // Mutuamente exclusivo com dossieId — ver DocumentsService.findAll.

@@ -96,8 +96,8 @@ function entrar(user: Record<string, unknown>, pathname = '/') {
   jest.mocked(usePathname).mockReturnValue(pathname);
 }
 
-const abrir = (user: Record<string, unknown>, viewMode?: 'admin') =>
-  render(<Sidebar user={{ role: String(user['role']) }} isOpen onClose={jest.fn()} viewMode={viewMode} />);
+const abrir = (user: Record<string, unknown>) =>
+  render(<Sidebar user={{ role: String(user['role']) }} isOpen onClose={jest.fn()} />);
 
 const nome = (el: HTMLElement) => el.getAttribute('aria-label') ?? el.textContent ?? '';
 const nomes = (els: readonly HTMLElement[]) => els.map(nome);
@@ -162,12 +162,4 @@ describe.each(CASOS)('$nome', ({ user, raiz, gestao, configuracoes }) => {
     const lista = screen.getByRole('list', { name: 'Itens de Configurações' });
     expect(nomes(within(lista).getAllByRole('heading', { level: 2 }))).toEqual(configuracoes);
   });
-});
-
-it('should show the same menu to an administrator whatever the old view mode', () => {
-  const user = { role: 'ADMIN', modoUso: 'GED' };
-  entrar(user);
-  abrir(user, 'admin');
-
-  expect(screen.getAllByRole('link', { name: 'Acervo' })).toHaveLength(3);
 });

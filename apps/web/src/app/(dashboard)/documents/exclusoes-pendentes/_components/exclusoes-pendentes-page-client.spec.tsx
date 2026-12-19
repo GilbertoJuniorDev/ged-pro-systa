@@ -28,7 +28,7 @@ jest.mock('@/hooks/use-departments', () => ({
 }));
 
 jest.mock('@/hooks/use-auth', () => ({
-  useAuth: jest.fn().mockReturnValue({ user: { id: 'eu', role: 'ADMIN', departamentos: [] } }),
+  useAuth: jest.fn().mockReturnValue({ user: { id: 'eu', role: 'ADMIN', selectedDepartmentId: 'dept-1', departamentos: [{ id: 'dept-1', nome: 'Financeiro' }] } }),
 }));
 
 const mockAprovar = jest.fn();
@@ -101,6 +101,16 @@ describe('ExclusoesPendentesPageClient', () => {
     expect(screen.getByText('2026/000042')).toBeInTheDocument();
     expect(screen.getByText('Protocolado por erro')).toBeInTheDocument();
     expect(screen.getByText('10/12/2026')).toBeInTheDocument();
+  });
+
+  it('marca o documento sem departamento, que também pode ser decidido', () => {
+    listar([pedido({ departamentoId: null })]);
+
+    render(<ExclusoesPendentesPageClient />);
+
+    expect(screen.getByRole('row', { name: /Contrato de locação/ })).toHaveTextContent('Sem departamento');
+    expect(screen.getByRole('button', { name: 'Aprovar' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Recusar' })).toBeEnabled();
   });
 
   it('aprova o pedido após confirmação', () => {

@@ -20,6 +20,7 @@ export function ExplorerBreadcrumb({ arquivo, dossie }: Props) {
       else next.set(key, value);
     }
     next.delete('page');
+    next.delete('depto'); // filtro de links antigos: o departamento vem da Tarja
     const qs = next.toString();
     return qs ? `${pathname}?${qs}` : pathname;
   }

@@ -24,6 +24,7 @@ import { EditDocumentClassificationDialog } from '@/components/documents/edit-do
 import { formatBytes } from '@/lib/utils';
 import { rotuloClasseDoDocumento } from '@/lib/classes';
 import { FASE_LABEL } from '@/lib/fases';
+import { SemDepartamentoBadge } from '../sem-departamento-badge';
 import { SituacaoBadge } from '../situacao-badge';
 
 const NIVEL_ACESSO_BADGE: Record<NivelAcesso, string> = {
@@ -41,7 +42,7 @@ const NIVEL_ACESSO_LABEL: Record<NivelAcesso, string> = {
 interface Props {
   documents: readonly DocumentDto[];
   isLoading: boolean;
-  departamentoNomeById: (departamentoId: string) => string;
+  departamentoNomeById: (departamentoId: string | null) => string;
   showDossieColumn?: boolean;
   emptyTitle: string;
   emptySuggestions?: readonly string[];
@@ -114,7 +115,7 @@ export function DocumentsTable({
                   {doc.departamentoId ? (
                     departamentoNomeById(doc.departamentoId)
                   ) : (
-                    <span className="italic text-muted-foreground">Não classificado</span>
+                    <SemDepartamentoBadge />
                   )}
                 </DataTableTd>
                 <DataTableTd className="text-muted-foreground">

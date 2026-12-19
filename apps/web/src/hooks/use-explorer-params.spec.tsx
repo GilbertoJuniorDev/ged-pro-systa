@@ -36,7 +36,6 @@ describe('useExplorerParams — defaults and parsing', () => {
       arquivo: undefined,
       dossie: undefined,
       page: 1,
-      depto: '',
       status: '',
       fase: '',
       conf: '',
@@ -58,12 +57,11 @@ describe('useExplorerParams — defaults and parsing', () => {
     expect(result.current.params.page).toBe(1);
   });
 
-  it('reads q, depto, status, fase, conf and classe verbatim', () => {
-    setup('q=contrato&depto=dept-1&status=ABERTO&fase=CORRENTE&conf=RESTRITO&classe=classe-1');
+  it('reads q, status, fase, conf and classe verbatim', () => {
+    setup('q=contrato&status=ABERTO&fase=CORRENTE&conf=RESTRITO&classe=classe-1');
     const { result } = renderHook(() => useExplorerParams());
     expect(result.current.params).toMatchObject({
       q: 'contrato',
-      depto: 'dept-1',
       status: 'ABERTO',
       fase: 'CORRENTE',
       conf: 'RESTRITO',
@@ -116,21 +114,32 @@ describe('useExplorerParams — setParams', () => {
     setup('');
     const { result } = renderHook(() => useExplorerParams());
 
-    result.current.setParams({ depto: 'dept-1' }, { mode: 'push' });
+    result.current.setParams({ status: 'ABERTO' }, { mode: 'push' });
 
-    expect(push).toHaveBeenCalledWith('/documents?depto=dept-1');
+    expect(push).toHaveBeenCalledWith('/documents?status=ABERTO');
     expect(replace).not.toHaveBeenCalled();
   });
 });
 
+describe('useExplorerParams — old link with ?depto=', () => {
+  it('ignores the department of the link and drops it from the next URLs', () => {
+    setup('view=documentos&depto=dept-1');
+    const { result } = renderHook(() => useExplorerParams());
+
+    expect(result.current.params).not.toHaveProperty('depto');
+    result.current.setParams({ page: 2 });
+    expect(replace).toHaveBeenCalledWith('/documents?view=documentos&page=2', { scroll: false });
+  });
+});
+
 describe('useExplorerParams — setTab', () => {
-  it('clears drill-down and filters but preserves q and depto, and pushes', () => {
+  it('clears drill-down and filters but preserves q, and pushes', () => {
     setup('q=contrato&depto=dept-1&arquivo=a1&dossie=d1&page=3&status=ABERTO&fase=CORRENTE&conf=RESTRITO&classe=c1');
     const { result } = renderHook(() => useExplorerParams());
 
     result.current.setTab('dossies');
 
-    expect(push).toHaveBeenCalledWith('/documents?q=contrato&depto=dept-1&view=dossies');
+    expect(push).toHaveBeenCalledWith('/documents?q=contrato&view=dossies');
   });
 
   it('omits view=arquivos since it is the default', () => {

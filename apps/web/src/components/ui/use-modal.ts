@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useLayer } from './layers';
 
 const FIELD =
@@ -93,6 +94,7 @@ interface TraverseEvent extends Event {
  * a Navigation API, o voltar segue o comportamento de sempre.
  */
 export function useLeaveGuard(active: boolean, onAttempt: () => void): void {
+  useUnsavedChanges(active);
   const onAttemptRef = useRef(onAttempt);
   useLayoutEffect(() => {
     onAttemptRef.current = onAttempt;

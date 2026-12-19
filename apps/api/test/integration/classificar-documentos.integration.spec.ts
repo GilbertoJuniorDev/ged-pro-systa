@@ -67,6 +67,7 @@ const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
 const OUTRO_DEPT = '22222222-2222-4222-8222-222222222222';
 const USUARIO = '55555555-5555-4555-8555-555555555555';
+const OUTRO_USUARIO = '66666666-6666-4666-8666-666666666666';
 
 type DossieRow = Omit<Dossie, 'departamento' | 'arquivo' | 'classe' | 'temporalidade'>;
 type DocumentRow = Record<string, unknown> & {
@@ -202,6 +203,9 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
         (d) =>
           (filter.semDossie !== true || d.dossieId === null) &&
           (filter.semClasse !== true || d.classeId === null) &&
+          (filter.departamentoId === undefined ||
+            d.departamentoId === filter.departamentoId ||
+            (filter.incluirSemDepartamento === true && d.departamentoId === null)) &&
           (!filter.accessScope ||
             (d.departamentoId !== null &&
               filter.accessScope.userDepartamentoIds.includes(d.departamentoId)) ||
@@ -285,7 +289,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
   let departamentosDoUsuario: string[];
   let tipoDocumentalId: string;
 
-  function token(role: 'ADMIN' | 'VIEWER' = 'ADMIN'): string {
+  function token(role: 'SUPER_ADMIN' | 'ADMIN' | 'VIEWER' = 'ADMIN'): string {
     return `Bearer ${jwtService.sign({ sub: USUARIO, email: 'u@ged.local', role })}`;
   }
 
@@ -866,6 +870,49 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
 
       expect(dossies.data.data.map((d: { id: string }) => d.id)).toEqual([meu.id]);
       expect(documentos.data.data.map((d: { id: string }) => d.id)).toEqual([meuDoc.id]);
+    });
+
+    it.each([
+      ['SUPER_ADMIN', [], ['do departamento', 'sem depto de outro', 'sem depto do usuário']],
+      ['ADMIN', [], ['do departamento', 'sem depto de outro', 'sem depto do usuário']],
+      ['VIEWER', [DEPT], ['do departamento', 'sem depto do usuário']],
+      ['VIEWER', [], ['sem depto do usuário']],
+    ] as const)(
+      'should include, when asked to, the documents without departamento that %s (departamentos: %j) can see',
+      async (role, departamentos, esperado) => {
+        permissoes = ['DOCUMENTS_CLASSIFY'];
+        departamentosDoUsuario = [...departamentos];
+        documento({ nome: 'do departamento' });
+        documento({ nome: 'de outro departamento', departamentoId: OUTRO_DEPT });
+        documento({ nome: 'sem depto do usuário', departamentoId: null, criadoPor: USUARIO });
+        documento({ nome: 'sem depto de outro', departamentoId: null, criadoPor: OUTRO_USUARIO });
+
+        const fila = async (query: string) => {
+          const res = await http()
+            .get(`/classificar-documentos/documentos?departamentoId=${DEPT}${query}`)
+            .set('Authorization', token(role))
+            .expect(200);
+          return res.body.data as { data: { nome: string }[]; total: number };
+        };
+
+        const { data, total } = await fila('&incluirSemDepartamento=true');
+        expect(data.map((d) => d.nome).sort()).toEqual(esperado);
+        expect(total).toBe(esperado.length);
+
+        const padrao = await fila('');
+        expect(padrao.data.map((d) => d.nome)).toEqual(
+          esperado.filter((nome) => nome === 'do departamento'),
+        );
+      },
+    );
+
+    it('should refuse incluirSemDepartamento for Dossiês, or one that is not a boolean', async () => {
+      for (const rota of ['dossies?incluirSemDepartamento=true', 'documentos?incluirSemDepartamento=talvez']) {
+        await http()
+          .get(`/classificar-documentos/${rota}`)
+          .set('Authorization', token())
+          .expect(400);
+      }
     });
 
     it('should not classify an item outside the scope of a non-privileged user', async () => {

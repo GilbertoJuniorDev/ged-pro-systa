@@ -29,13 +29,6 @@ async function escolher(page: Page, campo: Locator, opcao: RegExp): Promise<void
   await page.locator('[popover]:popover-open').getByRole('option', { name: opcao }).first().click();
 }
 
-/** Sem Departamento ativo, o administrador escolhe o departamento na própria janela. */
-async function nomearEEscolherDepartamento(janela: Locator, page: Page): Promise<void> {
-  await nomear(janela);
-  const departamento = janela.getByRole('button', { name: 'Selecionar departamento…' });
-  if (await departamento.isVisible()) await escolher(page, departamento, /Financeiro/);
-}
-
 const motivo = (rotulo: string) => ({
   preencher: (janela: Locator) => janela.getByLabel(rotulo).fill(NOME),
   digitado: (janela: Locator) => janela.getByLabel(rotulo),
@@ -44,7 +37,7 @@ const motivo = (rotulo: string) => ({
 const nome = { preencher: nomear, digitado: campoNome, valor: NOME };
 
 export const JANELAS_ACERVO: readonly JanelaAcervo[] = [
-  { nome: 'arquivo-novo', rota: '/documents/arquivos', titulo: 'Novo Arquivo', botao: 'Novo Arquivo', ...nome, preencher: nomearEEscolherDepartamento },
+  { nome: 'arquivo-novo', rota: '/documents/arquivos', titulo: 'Novo Arquivo', botao: 'Novo Arquivo', ...nome },
   { nome: 'arquivo-editar', rota: '/documents/arquivos/[arquivoId]', titulo: /^Editar Arquivo /, botao: 'Editar', ...nome },
   {
     nome: 'arquivo-reabrir',
@@ -60,7 +53,7 @@ export const JANELAS_ACERVO: readonly JanelaAcervo[] = [
     titulo: 'Novo Dossiê',
     botao: 'Novo Dossiê',
     preencher: async (janela, page) => {
-      await nomearEEscolherDepartamento(janela, page);
+      await nomear(janela);
       await escolher(page, janela.getByLabel('Classe', { exact: true }), /010\.1/);
     },
     digitado: campoNome,

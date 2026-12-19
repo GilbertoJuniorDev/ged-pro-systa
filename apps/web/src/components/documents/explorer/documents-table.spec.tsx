@@ -88,6 +88,16 @@ describe('DocumentsTable', () => {
     mockPermissoes = [];
   });
 
+  it('mostra o selo "Sem departamento" só no Documento protocolado sem departamento', () => {
+    const { unmount } = renderTable(documento({ departamentoId: null }));
+    expect(screen.getByText('Sem departamento')).toBeInTheDocument();
+    unmount();
+
+    renderTable(documento({ departamentoId: 'dept-1' }));
+    expect(screen.queryByText('Sem departamento')).not.toBeInTheDocument();
+    expect(screen.getByText('Jurídico')).toBeInTheDocument();
+  });
+
   it('mostra o selo "Exclusão pendente" e não oferece novo pedido', () => {
     mockPermissoes = ['DOCUMENTS_DELETE'];
     renderTable(

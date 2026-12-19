@@ -1,18 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { NIVEL_ACESSO } from '@/types';
 import { useUploadDocument } from '@/hooks/use-documents';
-import { useDepartments } from '@/hooks/use-departments';
+import { useActiveDepartment } from '@/hooks/use-active-department';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useClasses } from '@/hooks/use-classes';
 import { classesSelecionaveis, rotuloClasse } from '@/lib/classes';
 import { useDossieOptions } from '@/hooks/use-dossies';
-import { useAuth } from '@/hooks/use-auth';
 import { useModoUso } from '@/hooks/use-modo-uso';
-import { usePermissions, isFullAccessRole } from '@/hooks/use-permissions';
+import { usePermissions } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
 import { ConfidentialitySection } from '@/components/documents/confidentiality-section';
@@ -20,17 +20,16 @@ import { ProtocoloFields } from '@/components/documents/protocolo-fields';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { baseSchema, gedSchema } from '@/components/documents/upload-document-schema';
 import type { UploadDocumentFormData } from '@/components/documents/upload-document-schema';
+import { DepartamentoField } from '@/components/documents/departamento-field';
 import { DocumentoDropzone } from '@/components/documents/documento-dropzone';
 import { somenteDigitos } from '@/components/documents/interessado-fields';
 
 export function UploadDocumentForm() {
   const router = useRouter();
   const upload = useUploadDocument();
-  const { user } = useAuth();
+  const { departmentId } = useActiveDepartment();
   const { hasPermission } = usePermissions();
   const canManageConfidentiality = hasPermission('DOCUMENTS_MANAGE_CONFIDENTIALITY');
-  const isAdmin = isFullAccessRole(user?.role);
-  const { data: departamentos } = useDepartments(isAdmin);
   const { isGed } = useModoUso();
 
   const [file, setFile] = useState<File | null>(null);
@@ -41,11 +40,12 @@ export function UploadDocumentForm() {
     handleSubmit,
     control,
     watch,
-    setValue,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<UploadDocumentFormData>({
     resolver: zodResolver(isGed ? gedSchema : baseSchema),
     defaultValues: {
+      nome: '',
+      descricao: '',
       confidentiality: {
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
         accessDepartamentoIds: [],
@@ -57,35 +57,15 @@ export function UploadDocumentForm() {
     },
   });
 
-  useEffect(() => {
-    if (user?.selectedDepartmentId) {
-      setValue('departamentoId', user.selectedDepartmentId);
-    }
-  }, [user?.selectedDepartmentId, setValue]);
+  // Trocar de departamento descarta o que foi preenchido aqui: a Tarja avisa antes.
+  useUnsavedChanges(isDirty || file !== null);
 
-  const watchedDepartamentoId = watch('departamentoId');
-  const watchedDepartamentoIdOrUndefined =
-    watchedDepartamentoId === '' ? undefined : watchedDepartamentoId;
   const { data: classes } = useClasses();
-  const { data: dossies } = useDossieOptions(watchedDepartamentoIdOrUndefined);
+  const { data: dossies } = useDossieOptions(departmentId);
   // Documento em Dossiê não tem Classe própria: usa a do Dossiê.
   const emDossie = !!watch('dossieId');
 
-  useEffect(() => {
-    setValue('classeId', '');
-    setValue('dossieId', '');
-  }, [watchedDepartamentoId, setValue]);
-
-  // "Apenas repositório" (sem departamento nem Classe) só existe no RED.
-  const departamentoOptions = [
-    ...(isGed ? [] : [{ value: '', label: 'Nenhum (apenas repositório)' }]),
-    ...(isAdmin
-      ? (departamentos ?? []).map((d) => ({ value: d.id, label: d.nome }))
-      : (user?.departamentos ?? [])
-          .filter((d) => d.id === user?.selectedDepartmentId)
-          .map((d) => ({ value: d.id, label: d.nome }))),
-  ];
-  const classeOptions = classesSelecionaveis(classes ?? [], watchedDepartamentoIdOrUndefined).map(
+  const classeOptions = classesSelecionaveis(classes ?? [], departmentId).map(
     (c) => ({ value: c.id, label: rotuloClasse(c) }),
   );
   const dossieOptions = [
@@ -110,7 +90,7 @@ export function UploadDocumentForm() {
         descricao: data.descricao === '' ? undefined : data.descricao,
         validade: data.validade === '' ? undefined : data.validade,
         nivelAcesso: data.confidentiality.nivelAcesso,
-        departamentoId: data.departamentoId === '' ? undefined : data.departamentoId,
+        departamentoId: departmentId,
         classeId: data.classeId === '' || data.dossieId ? undefined : data.classeId,
         dossieId: data.dossieId === '' ? undefined : data.dossieId,
         destaque: data.confidentiality.destaque,
@@ -182,25 +162,7 @@ export function UploadDocumentForm() {
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm text-muted-foreground mb-1">Departamento</label>
-          <Controller
-            name="departamentoId"
-            control={control}
-            render={({ field }) => (
-              <Combobox
-                value={field.value}
-                onValueChange={field.onChange}
-                options={departamentoOptions}
-                placeholder="Selecione o departamento"
-                error={!!errors.departamentoId}
-              />
-            )}
-          />
-          {errors.departamentoId && (
-            <p className="text-danger text-xs mt-1">{errors.departamentoId.message}</p>
-          )}
-        </div>
+        <DepartamentoField />
         <div>
           <label className="block text-sm text-muted-foreground mb-1">Validade</label>
           <Controller
@@ -224,8 +186,8 @@ export function UploadDocumentForm() {
                 value={emDossie ? '' : field.value}
                 onValueChange={field.onChange}
                 options={classeOptions}
-                placeholder={watchedDepartamentoId ? 'Selecione a Classe' : 'Selecione um departamento primeiro'}
-                disabled={!watchedDepartamentoId || emDossie}
+                placeholder="Selecione a Classe"
+                disabled={emDossie}
                 error={!!errors.classeId}
               />
             )}
@@ -253,7 +215,6 @@ export function UploadDocumentForm() {
                 onValueChange={field.onChange}
                 options={dossieOptions}
                 placeholder="Nenhum (avulso)"
-                disabled={!watchedDepartamentoId}
               />
             )}
           />

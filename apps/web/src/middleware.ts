@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { NextResponse } from 'next/server';
+import { DEPARTMENT_SELECTION_ROUTE, needsDepartmentSelection } from '@/lib/active-department';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
 
 const PUBLIC_ROUTES = ['/login', '/reset-password'];
@@ -72,6 +73,11 @@ export default auth((req) => {
   // (sem bounce para `/`), e isenta do gating de admin/super-admin/módulo abaixo.
   if (isPortalRoute) {
     return NextResponse.next();
+  }
+
+  // Sem Departamento ativo válido (nunca escolhido, inativado ou desvinculado), escolhe-se antes.
+  if (session && needsDepartmentSelection(session.user, nextUrl.pathname)) {
+    return NextResponse.redirect(new URL(DEPARTMENT_SELECTION_ROUTE, nextUrl));
   }
 
   if (session && nextUrl.pathname.startsWith(ADMIN_ROUTES_PREFIX)) {

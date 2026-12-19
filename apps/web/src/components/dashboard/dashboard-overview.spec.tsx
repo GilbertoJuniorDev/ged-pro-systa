@@ -9,6 +9,9 @@ jest.mock('@/hooks/use-dashboard', () => ({
   useDashboardAdminSummary: jest.fn(),
 }));
 jest.mock('@/hooks/use-documents', () => ({ useDocuments: jest.fn() }));
+jest.mock('@/hooks/use-active-department', () => ({
+  useActiveDepartment: () => ({ departmentId: 'dept-fin' }),
+}));
 jest.mock('./dashboard-greeting', () => ({ DashboardGreeting: () => null }));
 jest.mock('./recent-documents-list', () => ({ RecentDocumentsList: () => null }));
 // Os gráficos (Recharts) têm specs próprios; aqui só importa quais aparecem.
@@ -71,6 +74,12 @@ describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
   beforeEach(() => {
     (useDashboardAdminSummary as jest.Mock).mockReturnValue({ data: undefined });
     (useDocuments as jest.Mock).mockReturnValue({ data: undefined, isLoading: false, isError: false });
+  });
+
+  it('lista como recentes só os documentos do Departamento ativo', () => {
+    renderizarCom(resumoRed);
+
+    expect(useDocuments).toHaveBeenCalledWith({ departamentoId: 'dept-fin', limit: 5 });
   });
 
   it('no RED mostra Arquivos, Documentos, Armazenamento, Vencidos e Confidenciais', () => {

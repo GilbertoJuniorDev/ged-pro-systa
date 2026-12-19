@@ -8,7 +8,7 @@ import {
   useEncerrarArquivo,
   useReabrirArquivo,
 } from '@/hooks/use-arquivos';
-import { useDepartmentFilter } from '@/hooks/use-department-filter';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { usePermissions } from '@/hooks/use-permissions';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
@@ -29,13 +29,11 @@ export function ArquivosPanel() {
   const { params, setParams, drillArquivo } = useExplorerParams();
   const { hasPermission } = usePermissions();
   const canManage = hasPermission('ARQUIVOS_MANAGE');
-  const { isAdmin, options: departmentOptions, nomeById } = useDepartmentFilter(
-    params.depto,
-    (v) => setParams({ depto: v, page: undefined }),
-  );
+  const { departmentId } = useActiveDepartment();
+  const nomeById = useDepartmentName();
 
   const { data, isLoading, isError } = useArquivos({
-    departamentoId: params.depto || undefined,
+    departamentoId: departmentId,
     status: (params.status || undefined) as ArquivoStatus | undefined,
     search: params.q || undefined,
     page: params.page,
@@ -57,20 +55,11 @@ export function ArquivosPanel() {
 
   const arquivos = data?.data ?? [];
   const total = data?.total ?? 0;
-  const filtersActive = Boolean(params.q) || Boolean(params.status) || Boolean(params.depto);
+  const filtersActive = Boolean(params.q) || Boolean(params.status);
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end gap-4">
-        <div className="max-w-xs">
-          <Combobox
-            value={params.depto}
-            onValueChange={(v) => setParams({ depto: v, page: undefined })}
-            options={departmentOptions}
-            placeholder="Todos os departamentos"
-            disabled={!isAdmin}
-          />
-        </div>
         <div className="max-w-xs">
           <Combobox
             value={params.status}

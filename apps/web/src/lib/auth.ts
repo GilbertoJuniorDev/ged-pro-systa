@@ -3,6 +3,7 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import type { NextAuthConfig } from 'next-auth';
 import { apiClient } from '@/lib/api-client';
 import { SESSION_ERROR } from '@/lib/session-expiry';
+import { isProfileStale, refreshProfile, selectDepartment } from '@/lib/session-profile';
 import type { AuthUser } from '@/types';
 import type { AuthTokensResponse, MeResponseDto, ModoUso, Role } from '@ged/types';
 
@@ -63,33 +64,19 @@ const config: NextAuthConfig = {
         token.departamentos = authUser.departamentos;
         token.modoUso = authUser.modoUso;
         token.expiresAt = Date.now() + authUser.expiresIn * 1000;
-        return token;
+        token.profileCheckedAt = Date.now();
+        return selectDepartment(token);
       }
 
       if (trigger === 'update') {
-        try {
-          const meData = await apiClient.get<MeResponseDto>('/auth/me', {
-            token: token.accessToken as string,
-          });
-          token.permissoes = meData.permissoes;
-          token.modulos = meData.modulos;
-          token.departamentos = meData.departamentos;
-          token.modoUso = meData.modoUso;
-        } catch {
-          // mantém permissões existentes se a re-busca falhar
-        }
-
-        if (session && ('selectedDepartmentId' in session || 'viewMode' in session)) {
-          token.selectedDepartmentId = session.selectedDepartmentId;
-          token.viewMode = session.viewMode;
-        }
-
-        return token;
+        const fresh = await refreshProfile(token);
+        const requested = (session as { selectedDepartmentId?: unknown } | null)?.selectedDepartmentId;
+        return selectDepartment(fresh, requested);
       }
 
       const expiresAt = token.expiresAt as number | undefined;
       if (expiresAt && Date.now() < expiresAt) {
-        return token;
+        return isProfileStale(token) ? refreshProfile(token) : selectDepartment(token);
       }
 
       // O refresh já falhou antes: não adianta martelar a API a cada request.
@@ -108,9 +95,10 @@ const config: NextAuthConfig = {
         token.expiresAt = Date.now() + refreshed.expiresIn * 1000;
       } catch {
         token.error = SESSION_ERROR.REFRESH_TOKEN;
+        return token;
       }
 
-      return token;
+      return refreshProfile(token);
     },
     async session({ session, token }) {
       // Sinaliza para o middleware e para o SessionExpiryProvider que o refresh token
@@ -130,7 +118,6 @@ const config: NextAuthConfig = {
         departamentos: (token.departamentos ?? []) as { id: string; nome: string }[],
         modoUso: token.modoUso as ModoUso | undefined,
         selectedDepartmentId: token.selectedDepartmentId as string | null | undefined,
-        viewMode: token.viewMode as 'department' | 'admin' | null | undefined,
       };
       return session;
     },
