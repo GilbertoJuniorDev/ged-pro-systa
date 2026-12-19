@@ -215,6 +215,17 @@ describe('Trilha', () => {
       .getAllByRole('listitem')
       .map((item) => item.textContent);
 
+  it('entrar num item limpa a busca, mesmo a digitada que ainda não foi para o endereço', () => {
+    abrir('view=documentos');
+    const busca = screen.getByPlaceholderText(/^Buscar por nome/);
+    fireEvent.change(busca, { target: { value: 'nota' } });
+    expect(busca).toHaveValue('nota');
+
+    (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(`view=documentos&dossie=${DOSSIE.id}`));
+    fireEvent.change(busca, { target: { value: 'notas' } }); // nova renderização, já dentro do Dossiê
+    expect(busca).toHaveValue('');
+  });
+
   it('diz a aba em que se está', () => {
     abrir('view=documentos');
     expect(trilha()).toEqual(['Acervo', 'Documentos']);

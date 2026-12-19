@@ -135,6 +135,26 @@ test('filtra por Dossiê, entra nele pela linha e volta pela trilha com o filtro
   await expect(page).toHaveURL(/validade=VALIDOS/);
 });
 
+test('entrar num Dossiê limpa a busca da lista, e a trilha a traz de volta', async () => {
+  await page.goto('/documents?view=avulsos&avulsos=dossies');
+  const dossie = page.locator('tbody').getByRole('link').first();
+  const nome = (await dossie.innerText()).trim();
+  const busca = page.getByPlaceholder(/^Buscar por nome/);
+  await busca.fill(nome);
+  await expect(page).toHaveURL(/[?&]q=/);
+
+  await page.locator('tbody').getByRole('link', { name: nome }).first().click();
+  await expect(page).toHaveURL(/[?&]dossie=/);
+  await expect(busca).toHaveValue('');
+  await busca.fill('nada com este nome');
+  await expect(page).toHaveURL(/[?&]qDossie=/);
+
+  await page.getByRole('navigation', { name: 'Trilha de navegação' }).getByRole('link', { name: 'Avulsos' }).click();
+  await expect(page).not.toHaveURL(/[?&](dossie|qDossie)=/);
+  await expect(busca).toHaveValue(nome);
+  await expect(page.locator('tbody').getByRole('link', { name: nome }).first()).toBeVisible();
+});
+
 test('no celular vira cartões, e o menu da linha cabe na tela', async () => {
   await page.setViewportSize({ width: 375, height: 667 });
   for (const rota of [ABA, '/documents?view=avulsos', '/documents?view=avulsos&avulsos=dossies']) {

@@ -211,3 +211,38 @@ describe('useExplorerParams — drillArquivo / drillDossie / goToRoot', () => {
     expect(push).toHaveBeenCalledWith('/documents?view=dossies');
   });
 });
+
+describe('useExplorerParams — a search per level', () => {
+  const at = (search: string) => {
+    setup(search);
+    return renderHook(() => useExplorerParams()).result.current;
+  };
+  const opened = () => (push.mock.calls.at(-1)?.[0] as string).split('?')[1] ?? '';
+
+  it('enters an Arquivo and then a Dossiê without the search, and the trail restores each one', () => {
+    at('view=arquivos&q=contrato').drillArquivo('a1');
+    expect(at(opened())).toMatchObject({ mode: 'arquivo-drill', params: { q: '' } });
+
+    at(opened()).setParams({ q: 'nota' }, { mode: 'push' });
+    const inArquivo = opened();
+    expect(at(inArquivo).params.q).toBe('nota');
+
+    at(inArquivo).drillDossie('a1', 'd1');
+    const inDossie = opened();
+    expect(at(inDossie)).toMatchObject({ mode: 'dossie-drill', params: { q: '' } });
+
+    const toArquivo = at(inDossie).hrefFor({ arquivo: 'a1', dossie: undefined, page: undefined });
+    expect(at(toArquivo.split('?')[1] ?? '').params).toMatchObject({ arquivo: 'a1', q: 'nota' });
+    const toTab = at(inDossie).hrefFor({ arquivo: undefined, dossie: undefined, page: undefined });
+    expect(toTab).toBe('/documents?view=arquivos&q=contrato');
+  });
+
+  it('drops the search made inside an item when another one opens', () => {
+    expect(at('q=lista&dossie=d1&qDossie=nota').hrefFor({ dossie: 'd2' })).toBe('/documents?q=lista&dossie=d2');
+    expect(at('arquivo=a1&qArquivo=nota').hrefFor({ arquivo: 'a2' })).toBe('/documents?arquivo=a2');
+  });
+
+  it('keeps the search inside the item when only its page changes', () => {
+    expect(at('dossie=d1&qDossie=nota').hrefFor({ page: 2 })).toBe('/documents?dossie=d1&qDossie=nota&page=2');
+  });
+});

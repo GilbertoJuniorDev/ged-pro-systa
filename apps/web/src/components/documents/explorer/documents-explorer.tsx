@@ -23,10 +23,11 @@ export function DocumentsExplorer() {
   const [searchInput, setSearchInput] = useState(params.q);
   const debouncedSearch = useDebouncedValue(searchInput, 300);
 
-  // URL search term changed elsewhere (tab switch, browser back) — resync the input.
+  // URL search term changed elsewhere (tab switch, browser back), or an item was opened before
+  // the typed text reached the URL — resync the input.
   useEffect(() => {
     setSearchInput(params.q);
-  }, [params.q]);
+  }, [params.q, params.arquivo, params.dossie]);
 
   useEffect(() => {
     if (debouncedSearch !== params.q) {

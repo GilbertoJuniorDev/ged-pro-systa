@@ -12,6 +12,7 @@ export const CONFIDENCIAIS = 'CONFIDENCIAIS';
 
 export interface ExplorerParams {
   readonly view: ExplorerView;
+  /** Busca da lista aberta. Cada nível (aba, Arquivo, Dossiê) tem a sua no endereço. */
   readonly q: string;
   readonly arquivo?: string;
   readonly dossie?: string;
@@ -42,6 +43,13 @@ const FILTROS = ['fase', 'conf', 'classe', 'validade', 'filtroDossie'] as const;
 function umDe<T extends string>(valores: readonly T[], raw: string | null): T | '' {
   return valores.find((valor) => valor === raw) ?? '';
 }
+
+// A busca de dentro de um item é dele: entrar começa sem busca, e voltar acha a da lista de antes.
+const CHAVE_DA_BUSCA = {
+  view: 'q',
+  'arquivo-drill': 'qArquivo',
+  'dossie-drill': 'qDossie',
+} as const satisfies Record<ExplorerMode, string>;
 
 const uuid = (raw: string | null): string => (raw !== null && UUID.test(raw) ? raw : '');
 
@@ -76,11 +84,15 @@ export function useExplorerParams(): {
   const avulsos: AvulsosView = rawAvulsos === 'dossies' ? 'dossies' : 'documentos';
   const rawPage = Number(searchParams.get('page'));
 
+  const arquivo = searchParams.get('arquivo') ?? undefined;
+  const dossie = searchParams.get('dossie') ?? undefined;
+  const mode: ExplorerMode = dossie ? 'dossie-drill' : arquivo ? 'arquivo-drill' : 'view';
+
   const params: ExplorerParams = {
     view,
-    q: (searchParams.get('q') ?? '').slice(0, BUSCA_MAX),
-    arquivo: searchParams.get('arquivo') ?? undefined,
-    dossie: searchParams.get('dossie') ?? undefined,
+    q: (searchParams.get(CHAVE_DA_BUSCA[mode]) ?? '').slice(0, BUSCA_MAX),
+    arquivo,
+    dossie,
     page: Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : 1,
     status: searchParams.get('status') ?? '',
     fase: umDe(Object.values(DOCUMENT_FASE), searchParams.get('fase')),
@@ -91,18 +103,20 @@ export function useExplorerParams(): {
     avulsos,
   };
 
-  const mode: ExplorerMode = params.dossie ? 'dossie-drill' : params.arquivo ? 'arquivo-drill' : 'view';
-
   function hrefFor(patch: ParamPatch): string {
     const next = new URLSearchParams(searchParams.toString());
     next.delete('depto'); // filtro de links antigos: o departamento vem da Tarja
     for (const key of FILTROS) if (params[key] === '') next.delete(key);
+    // Outro Arquivo ou Dossiê, ou nenhum: a busca feita dentro do atual não vale mais.
+    if ('arquivo' in patch && patch.arquivo !== arquivo) next.delete(CHAVE_DA_BUSCA['arquivo-drill']);
+    if ('dossie' in patch && patch.dossie !== dossie) next.delete(CHAVE_DA_BUSCA['dossie-drill']);
     for (const key of Object.keys(patch) as (keyof ExplorerParams)[]) {
       const value = patch[key];
+      const chave = key === 'q' ? CHAVE_DA_BUSCA[mode] : key;
       if (isDefault(key, value)) {
-        next.delete(key);
+        next.delete(chave);
       } else {
-        next.set(key, String(value));
+        next.set(chave, String(value));
       }
     }
     const qs = next.toString();
