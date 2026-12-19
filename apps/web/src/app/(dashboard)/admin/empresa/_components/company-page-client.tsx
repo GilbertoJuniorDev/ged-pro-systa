@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { PRODUCT_NAME } from '@ged/types';
 import { Spinner } from '@/components/ui/spinner';
 import { useCompany, useUpsertCompany } from '@/hooks/use-company';
 import { CompanyAddressList } from './company-address-list';
@@ -108,7 +109,7 @@ export function CompanyPageClient() {
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-foreground">Empresa e modo de uso</h2>
         <p className="text-muted-foreground">
-          Configure os dados da pessoa jurídica proprietária desta instância do GED Pro e veja o
+          Configure os dados da pessoa jurídica proprietária desta instância do {PRODUCT_NAME} e veja o
           Modo de uso ativo.
         </p>
       </div>

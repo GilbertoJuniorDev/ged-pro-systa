@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { UserList } from '../../../../components/admin/user-list';
 
 export const metadata: Metadata = {
-  title: 'Gerenciar Usuários — GED Pro',
+  title: 'Gerenciar Usuários',
 };
 
 export default function AdminUsersPage() {

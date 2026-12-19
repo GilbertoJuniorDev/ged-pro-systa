@@ -1,5 +1,6 @@
 'use client';
 
+import { PRODUCT_NAME } from '@ged/types';
 import { ThemeToggle } from './theme-toggle';
 
 interface MobileTopBarProps {
@@ -20,7 +21,7 @@ export function MobileTopBar({ onToggle }: MobileTopBarProps) {
         </svg>
       </button>
 
-      <span className="text-lg font-bold tracking-tight text-primary">GED Pro</span>
+      <span className="text-lg font-heading font-bold tracking-tight text-primary">{PRODUCT_NAME}</span>
 
       <ThemeToggle />
     </header>

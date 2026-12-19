@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from '@ged/types';
+
 interface ChangelogEntry {
   readonly version: string;
   readonly date: string;
@@ -9,7 +11,7 @@ const CHANGELOG: readonly ChangelogEntry[] = [
     version: '0.0.1',
     date: '2026-05-21',
     changes: [
-      'Lançamento inicial do GED Pro',
+      `Lançamento inicial do ${PRODUCT_NAME}`,
       'Gerenciamento de documentos e categorias',
       'Autenticação com JWT e refresh token',
       'Controle de permissões por módulo e usuário',

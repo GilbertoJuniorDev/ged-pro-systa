@@ -8,14 +8,11 @@ export function PortalHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur-sm">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-        <Link href="/portal" className="flex items-center gap-3">
-          <Logo scope="portal" variant="mark" />
-          <div className="flex flex-col leading-none">
-            <span className="text-lg font-bold tracking-tight text-slate-900">GED Pro</span>
-            <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--portal-color-primary)]">
-              Portal Público
-            </span>
-          </div>
+        <Link href="/portal" className="flex flex-col gap-1">
+          <Logo scope="portal" />
+          <span className="text-[11px] font-medium uppercase leading-none tracking-wider text-slate-600">
+            Portal Público
+          </span>
         </Link>
 
         <Link

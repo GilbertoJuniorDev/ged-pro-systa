@@ -41,7 +41,7 @@ jest.mock('./theme-toggle', () => ({
 }));
 
 jest.mock('@/components/branding/logo', () => ({
-  Logo: () => <span data-testid="logo-mock">GED Pro</span>,
+  Logo: () => <span data-testid="logo-mock">Systa GED Pro</span>,
 }));
 
 jest.mock('next/link', () => ({

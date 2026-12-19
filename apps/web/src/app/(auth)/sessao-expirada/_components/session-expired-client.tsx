@@ -1,6 +1,8 @@
 'use client';
 
 import { Clock, LogIn } from 'lucide-react';
+import { COPYRIGHT_NOTICE } from '@ged/types';
+import { Logo } from '@/components/branding/logo';
 import { Spinner } from '@/components/ui/spinner';
 import { useSessionCountdown } from './use-session-countdown';
 
@@ -20,25 +22,7 @@ export function SessionExpiredClient() {
         <div className="w-full max-w-md animate-fade-in">
           {/* Marca */}
           <div className="mb-8 flex items-center justify-center">
-            <div className="mr-3 flex h-8 w-8 items-center justify-center rounded-lg bg-primary shadow-md">
-              <svg
-                className="h-5 w-5 text-primary-foreground"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                />
-              </svg>
-            </div>
-            <span className="text-lg font-bold tracking-tight text-foreground">
-              GED Pro
-            </span>
+            <Logo scope="system" />
           </div>
 
           {/* Card */}
@@ -109,7 +93,7 @@ export function SessionExpiredClient() {
           </div>
 
           <p className="mt-8 text-center text-xs text-muted-foreground">
-            &copy; 2026 GED Pro. Todos os direitos reservados.
+            {COPYRIGHT_NOTICE}
           </p>
         </div>
       </main>

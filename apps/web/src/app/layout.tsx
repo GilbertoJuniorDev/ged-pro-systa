@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { SessionProvider } from 'next-auth/react';
+import { PRODUCT_NAME } from '@ged/types';
 import { auth } from '@/lib/auth';
+import { FAVICON_SRC } from '@/lib/brand-files';
 import { ThemeProvider } from '@/providers/theme-provider';
 import { ThemeAwareToaster } from '@/providers/theme-aware-toaster';
 import { QueryProvider } from '@/providers/query-provider';
@@ -10,12 +12,14 @@ import { SessionExpiryProvider } from '@/providers/session-expiry-provider';
 import { getSystemAppearance } from '@/lib/appearance';
 import { SystemAppearanceProvider } from '@/providers/appearance-provider';
 import { buildSystemThemeCss } from '@/lib/theme-style';
-import { fontSans } from './fonts';
+import { fontVariables } from './fonts';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'GED Pro',
+  // Cada página define só o próprio título; o nome do produto entra aqui.
+  title: { default: PRODUCT_NAME, template: `%s — ${PRODUCT_NAME}` },
   description: 'Sistema de Gerenciamento Eletrônico de Documentos',
+  icons: { icon: FAVICON_SRC },
 };
 
 export default async function RootLayout({
@@ -28,7 +32,7 @@ export default async function RootLayout({
   const themeCss = buildSystemThemeCss(appearance);
 
   return (
-    <html lang="pt-BR" className={fontSans.variable} suppressHydrationWarning>
+    <html lang="pt-BR" className={fontVariables} suppressHydrationWarning>
       <head>
         {/* Renderizado no servidor, antes do primeiro paint — evita FOUC ao trocar a
             cor do sistema. Ver lib/appearance.ts (fetch) e lib/theme-style.ts (CSS). */}

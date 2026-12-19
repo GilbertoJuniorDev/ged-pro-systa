@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { SubscriptionAdminPageClient } from './_components/subscription-admin-page-client';
 
 export const metadata: Metadata = {
-  title: 'Assinatura — GED Pro',
+  title: 'Assinatura',
 };
 
 export default function AdminSubscriptionPage() {

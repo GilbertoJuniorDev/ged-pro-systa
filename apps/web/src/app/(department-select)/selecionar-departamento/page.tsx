@@ -4,7 +4,7 @@ import { auth } from '@/lib/auth';
 import { DepartmentSelectorClient } from './_components/department-selector-client';
 
 export const metadata: Metadata = {
-  title: 'Selecionar Departamento — GED Pro',
+  title: 'Selecionar Departamento',
 };
 
 export default async function SelecionarDepartamentoPage() {
