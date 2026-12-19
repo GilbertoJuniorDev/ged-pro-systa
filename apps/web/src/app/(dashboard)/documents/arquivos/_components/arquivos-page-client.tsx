@@ -193,7 +193,7 @@ export function ArquivosPageClient() {
           pendingLabel="Removendo…"
           tone="danger"
           isPending={deleteArquivo.isPending}
-          onConfirm={() => deleteArquivo.mutate(deleteTarget.id, { onSettled: () => setDeleteTarget(null) })}
+          onConfirm={() => deleteArquivo.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(null) })}
           onCancel={() => setDeleteTarget(null)}
         />
       )}
@@ -205,7 +205,7 @@ export function ArquivosPageClient() {
           confirmLabel="Encerrar"
           pendingLabel="Encerrando…"
           isPending={encerrarArquivo.isPending}
-          onConfirm={() => encerrarArquivo.mutate(encerrarTarget.id, { onSettled: () => setEncerrarTarget(null) })}
+          onConfirm={() => encerrarArquivo.mutate(encerrarTarget.id, { onSuccess: () => setEncerrarTarget(null) })}
           onCancel={() => setEncerrarTarget(null)}
         />
       )}

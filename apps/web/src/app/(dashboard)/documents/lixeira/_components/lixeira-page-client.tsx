@@ -145,7 +145,7 @@ export function LixeiraPageClient() {
           pendingLabel="Restaurando…"
           isPending={restaurar.isPending}
           onConfirm={() =>
-            restaurar.mutate(restaurarAlvo.id, { onSettled: () => setRestaurarAlvo(null) })
+            restaurar.mutate(restaurarAlvo.id, { onSuccess: () => setRestaurarAlvo(null) })
           }
           onCancel={() => setRestaurarAlvo(null)}
         />

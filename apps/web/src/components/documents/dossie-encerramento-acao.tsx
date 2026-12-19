@@ -39,7 +39,7 @@ export function DossieEncerramentoAcao({ dossie, className }: Props) {
           confirmLabel="Encerrar"
           pendingLabel="Encerrando…"
           isPending={encerrar.isPending}
-          onConfirm={() => encerrar.mutate(dossie.id, { onSettled: () => setAberto(false) })}
+          onConfirm={() => encerrar.mutate(dossie.id, { onSuccess: () => setAberto(false) })}
           onCancel={() => setAberto(false)}
         />
       )}
