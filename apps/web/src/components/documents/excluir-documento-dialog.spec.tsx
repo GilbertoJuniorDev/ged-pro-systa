@@ -37,6 +37,41 @@ describe('ExcluirDocumentoDialog', () => {
 
     expect(screen.getByText(/Lixeira/)).toBeInTheDocument();
     expect(screen.getByText(/30 dias/)).toBeInTheDocument();
+    expect(screen.getByText(/apagados de vez/)).toBeInTheDocument();
+  });
+
+  it('mantém a janela e o motivo quando a exclusão falha, e fecha quando dá certo', () => {
+    const onClose = jest.fn();
+    const onExcluido = jest.fn();
+    render(
+      <ExcluirDocumentoDialog
+        documento={{ id: 'doc-1', nome: 'Contrato' }}
+        onClose={onClose}
+        onExcluido={onExcluido}
+      />,
+    );
+    const motivo = screen.getByLabelText('Motivo da exclusão');
+    fireEvent.change(motivo, { target: { value: 'Duplicado' } });
+
+    mockMutate.mockImplementationOnce((_input, opcoes) => opcoes.onSettled?.());
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(motivo).toHaveValue('Duplicado');
+
+    mockMutate.mockImplementationOnce((_input, opcoes) => opcoes.onSuccess?.());
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    expect(onExcluido).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('pergunta antes de descartar o motivo digitado', () => {
+    const onClose = jest.fn();
+    render(<ExcluirDocumentoDialog documento={{ id: 'doc-1', nome: 'Contrato' }} onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText('Motivo da exclusão'), { target: { value: 'Dup' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.getByRole('dialog', { name: 'Descartar alterações?' })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('exige o motivo antes de excluir', () => {
@@ -70,6 +105,8 @@ describe('ExcluirDocumentoDialog', () => {
       render(<ExcluirDocumentoDialog documento={{ id: 'doc-1', nome: 'Contrato' }} onClose={jest.fn()} />);
 
       expect(screen.getByText(/outro usuário/)).toBeInTheDocument();
+      expect(screen.getByText(/protocolado por erro/)).toBeInTheDocument();
+      expect(screen.getByText(/30 dias/)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument();
       fireEvent.change(screen.getByLabelText('Motivo da exclusão'), {
         target: { value: 'Protocolado por erro' },

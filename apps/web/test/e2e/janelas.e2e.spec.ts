@@ -1,0 +1,238 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+
+/**
+ * Janela base (`components/ui/dialog.tsx`) com clique, teclado e histórico reais: o jsdom não
+ * tem camada superior, fundo inerte nem layout. Usa a exclusão de Documento (com dados a perder)
+ * e a confirmação de remover Arquivo. Vale em RED e GED e não altera nada: os envios são
+ * interceptados. Precisa de um Documento sem exclusão pendente e de um Arquivo.
+ */
+
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+let origem: Locator;
+let janela: Locator;
+let motivo: Locator;
+let aviso: Locator;
+
+const cancelar = () => janela.getByRole('button', { name: 'Cancelar' });
+const fechar = () => janela.getByRole('button', { name: 'Fechar' });
+const tocarFora = () => page.mouse.click(10, 10);
+
+const FORMAS_DE_FECHAR: readonly (readonly [string, () => Promise<void>])[] = [
+  ['X', () => fechar().click()],
+  ['Esc', () => page.keyboard.press('Escape')],
+  ['toque fora', tocarFora],
+  ['Cancelar', () => cancelar().click()],
+];
+
+async function abrir(): Promise<void> {
+  await origem.click();
+  await expect(janela).toBeVisible();
+}
+
+test.beforeAll(async ({ browser }) => {
+  test.skip(!hasAdminCredentials, MISSING_CREDENTIALS_REASON);
+  test.setTimeout(120_000); // a primeira visita a cada rota compila no servidor de desenvolvimento
+  page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await loginAsAdmin(page);
+
+  await page.goto('/documents?view=documentos');
+  const linha = page
+    .getByRole('row')
+    .filter({ has: page.getByRole('button', { name: /^(Pedir exclusão|Excluir)$/ }) })
+    .first();
+  await linha.getByRole('link').first().click();
+  await page.waitForURL(/\/documents\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+
+  origem = page.getByRole('button', { name: /^(Pedir exclusão|Excluir)$/ }).first();
+  janela = page.getByRole('dialog', { name: /^(Pedir exclusão do|Excluir) documento\?$/ });
+  motivo = janela.getByLabel('Motivo da exclusão');
+  aviso = page.getByRole('dialog', { name: 'Descartar alterações?' });
+});
+
+test.afterAll(async () => {
+  await page?.close();
+});
+
+test('o foco entra, dá a volta dentro da janela e volta ao botão de origem', async () => {
+  await abrir();
+  await expect(motivo).toBeFocused();
+
+  for (const tecla of ['Tab', 'Shift+Tab']) {
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press(tecla);
+      expect(await janela.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    }
+  }
+
+  await page.keyboard.press('Escape');
+  await expect(janela).toBeHidden();
+  await expect(origem).toBeFocused();
+});
+
+for (const [nome, acao] of FORMAS_DE_FECHAR) {
+  test(`fecha por ${nome} e, com dados alterados, pergunta antes`, async () => {
+    await abrir();
+    await acao();
+    await expect(janela).toBeHidden();
+
+    await abrir();
+    await motivo.fill('Duplicado');
+    await acao();
+    await expect(aviso).toBeVisible();
+    await aviso.getByRole('button', { name: 'Continuar editando' }).click();
+    await expect(aviso).toBeHidden();
+    await expect(motivo).toHaveValue('Duplicado');
+
+    await acao();
+    await aviso.getByRole('button', { name: 'Descartar' }).click();
+    await expect(janela).toBeHidden();
+    await expect(origem).toBeFocused();
+  });
+}
+
+test('Esc e toque fora fecham só a camada de cima', async () => {
+  await abrir();
+  await motivo.fill('Duplicado');
+  for (const acao of [() => page.keyboard.press('Escape'), tocarFora]) {
+    await page.keyboard.press('Escape');
+    await expect(aviso).toBeVisible();
+    await acao();
+    await expect(aviso).toBeHidden();
+    await expect(janela).toBeVisible();
+  }
+  await motivo.fill('');
+  await page.keyboard.press('Escape');
+  await expect(janela).toBeHidden();
+});
+
+test('selecionar texto e soltar o botão do mouse fora não fecha', async () => {
+  await abrir();
+  const campo = await motivo.boundingBox();
+  if (!campo) throw new Error('O campo de motivo não está na tela.');
+  await page.mouse.move(campo.x + campo.width / 2, campo.y + campo.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(10, 10, { steps: 5 });
+  await page.mouse.up();
+  await expect(janela).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(janela).toBeHidden();
+});
+
+test('o voltar do navegador pergunta antes de perder os dados', async () => {
+  const endereco = page.url();
+  await abrir();
+  await motivo.fill('Duplicado');
+  await page.evaluate(() => window.history.back());
+
+  await expect(aviso).toBeVisible();
+  expect(page.url()).toBe(endereco);
+  await aviso.getByRole('button', { name: 'Descartar' }).click();
+  await expect(janela).toBeHidden();
+});
+
+test('nada fecha durante o envio; se falhar, a janela fica com os dados e o erro à vista', async () => {
+  let liberar = (): void => undefined;
+  const liberado = new Promise<void>((resolve) => {
+    liberar = resolve;
+  });
+  const rota = /\/documents\/[0-9a-f-]{36}(\/pedido-exclusao)?$/;
+  await page.route(rota, async (route) => {
+    if (!['POST', 'DELETE'].includes(route.request().method())) return route.fallback();
+    await liberado;
+    return route.fulfill({
+      status: 500,
+      headers: { 'access-control-allow-origin': '*' },
+      json: { success: false, error: { code: 'X', message: 'Falha simulada', statusCode: 500 } },
+    });
+  });
+
+  const endereco = page.url();
+  await abrir();
+  await motivo.fill('Duplicado');
+  await janela.locator('button[type="submit"]').click();
+  await expect(janela).toHaveAttribute('aria-busy', 'true');
+
+  await expect(fechar()).toBeDisabled();
+  await expect(cancelar()).toBeDisabled();
+  // Repetido de propósito: o navegador força o fechamento nativo no segundo Esc seguido.
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Escape');
+  await tocarFora();
+  await page.evaluate(() => window.history.back());
+  await expect(janela).toBeVisible();
+  await expect(aviso).toBeHidden();
+  expect(page.url()).toBe(endereco);
+
+  liberar();
+  const erro = page.locator('[data-sonner-toast]').filter({ hasText: 'Falha simulada' });
+  await erro.click(); // falha se a janela cobrir o aviso
+  await expect(janela).toBeVisible();
+  await expect(motivo).toHaveValue('Duplicado');
+
+  await page.unroute(rota);
+  await page.keyboard.press('Escape');
+  await aviso.getByRole('button', { name: 'Descartar' }).click();
+});
+
+test('no celular ocupa a tela inteira e o rodapé fica acima do teclado virtual', async () => {
+  await abrir();
+  const enviar = janela.locator('button[type="submit"]');
+  try {
+    await page.setViewportSize({ width: 767, height: 900 });
+    // poll: espera a animação de entrada terminar
+    const caixaDaJanela = () => janela.locator('form').boundingBox();
+    await expect.poll(caixaDaJanela).toEqual({ x: 0, y: 0, width: 767, height: 900 });
+    await page.setViewportSize({ width: 375, height: 667 });
+    await expect.poll(caixaDaJanela).toEqual({ x: 0, y: 0, width: 375, height: 667 });
+
+    // O teclado virtual encolhe só o visualViewport; o layout da página não muda.
+    await page.evaluate(() => {
+      const view = window.visualViewport;
+      if (!view) throw new Error('Sem visualViewport.');
+      Object.defineProperty(view, 'height', { value: 320, configurable: true });
+      view.dispatchEvent(new Event('resize'));
+    });
+    for (const botao of [cancelar(), enviar]) {
+      const caixa = await botao.boundingBox();
+      expect(caixa?.height).toBeGreaterThanOrEqual(44);
+      expect((caixa?.y ?? Infinity) + (caixa?.height ?? 0)).toBeLessThanOrEqual(320);
+    }
+  } finally {
+    await page.evaluate(() => {
+      if (window.visualViewport) Reflect.deleteProperty(window.visualViewport, 'height');
+      window.visualViewport?.dispatchEvent(new Event('resize'));
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+  await page.keyboard.press('Escape');
+  await expect(janela).toBeHidden();
+});
+
+test('a confirmação começa no Cancelar, fecha de todas as formas e fica compacta no celular', async () => {
+  await page.goto('/documents/arquivos');
+  const remover = page.getByRole('button', { name: 'Remover' }).first();
+  const confirmacao = page.getByRole('dialog', { name: 'Remover arquivo?' });
+  const acoes: readonly (() => Promise<void>)[] = [
+    () => page.keyboard.press('Enter'), // o foco está no Cancelar
+    () => page.keyboard.press('Escape'),
+    tocarFora,
+    () => confirmacao.getByRole('button', { name: 'Fechar' }).click(),
+  ];
+  for (const acao of acoes) {
+    await remover.click();
+    await expect(confirmacao.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+    await acao();
+    await expect(confirmacao).toBeHidden();
+    await expect(remover).toBeFocused();
+  }
+
+  await remover.click();
+  await page.setViewportSize({ width: 375, height: 667 });
+  const caixa = await confirmacao.locator('form').boundingBox();
+  expect(caixa?.width).toBeLessThan(375);
+  expect(caixa?.height).toBeLessThan(500);
+});

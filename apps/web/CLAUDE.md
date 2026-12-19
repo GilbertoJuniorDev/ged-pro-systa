@@ -32,6 +32,42 @@ export function useAlgo() {
 
 react-hook-form + Zod + `zodResolver`. Mensagem de erro: `text-xs text-danger`; campo inválido: `border-danger focus:ring-danger`. Referência: `components/admin/create-user-form.tsx`. `Combobox`/`DatePicker`/`Checkbox` são **controlados** — usar `Controller`, nunca form não-controlado.
 
+## Janelas
+
+Toda janela usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa `ConfirmDialog`. Monte para abrir, desmonte em `onClose`:
+
+```tsx
+{alvo && (
+  <Dialog
+    title="Editar local"
+    onClose={() => setAlvo(null)}
+    onSubmit={handleSubmit(salvar)}      // RHF, ou uma função simples
+    submitLabel="Salvar"
+    pendingLabel="Salvando…"
+    isPending={mutation.isPending}       // nada fecha durante o envio
+    isDirty={formState.isDirty}          // estado simples: isDirty={motivo !== ''}
+  >
+    …campos…
+  </Dialog>
+)}
+```
+
+- A base já faz: X, Esc, toque fora e Cancelar; aviso de descarte (também no voltar e ao recarregar); foco que entra, fica e volta; rolagem do fundo travada; tela cheia abaixo de 768 px com rodapé fixo acima do teclado virtual; nome e descrição acessíveis. Não refaça nada disso na tela.
+- `onClose` só é chamado quando pode mesmo fechar. Depois de salvar, feche mudando o estado direto, sem passar pelo aviso. Se o envio falhar, deixe a janela aberta: o aviso (toast) aparece por cima dela.
+- Sem `onSubmit` a janela é de leitura: só o X, sem rodapé. `size`: `sm`, `md` (padrão) ou `lg`. `compact` mantém pequena no celular; use só em pergunta curta, nunca com formulário.
+- O foco inicial vai para o primeiro campo; para outro elemento, `data-autofocus` nele.
+- O foco volta a quem o tinha ao abrir. Aberta por um item de menu, feche o menu devolvendo o foco ao botão dele **antes** de montar a janela.
+- Esc e toque fora valem só para a camada de cima (`components/ui/layers.ts`). Suspenso novo: `usePopover`, como em `Combobox` e `DatePicker`. Não registre `keydown` de Esc no `document`.
+- `<dialog>` e suspensos abrem na camada superior do navegador **sem sair do lugar no DOM**: herdam o Tema do trecho (Portal incluído) e não ficam presos em `glass`. Não use `createPortal` para janela. Não monte uma janela dentro do `<form>` de outra: ponha-as lado a lado.
+
+**Migrar uma janela antiga:**
+
+1. Troque o fundo, o cartão, o título, o X, o `<form>` e os botões por `Dialog`; ficam só os campos. Apague o `useEffect` de Esc.
+2. Ligue `isPending` à mutação e `isDirty` a **todo** o estado editável: o que vive fora do RHF em `useState` entra também (`formState.isDirty || guarda !== inicial`). Dê `defaultValues` completos ao `useForm`; preencher depois com `setValue(..., { shouldDirty: true })` marcaria a janela como alterada sem o usuário mexer, então use `reset`.
+3. Troque `onSettled: onClose` por `onSuccess: onClose` se houver dados digitados.
+4. Confirmação própria (`DeleteConfirm` e afins) vira `ConfirmDialog`; `description` aceita JSX.
+5. Prove no navegador, com clique real: abrir, fechar, descartar e salvar. Base: `test/e2e/janelas.e2e.spec.ts`. No Jest, `showModal` vem de `jest.setup.ts`.
+
 ## Estilo
 
 - Tailwind **v4 CSS-first** (sem `tailwind.config`). Merge de classes: `cn()` de `lib/utils`.

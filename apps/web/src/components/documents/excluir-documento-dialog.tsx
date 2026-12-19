@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { Dialog } from '@/components/ui/dialog';
 import { useDeleteDocument } from '@/hooks/use-documents';
 import { useSolicitarExclusao } from '@/hooks/use-exclusao-pendente';
 import { useModoUso } from '@/hooks/use-modo-uso';
@@ -13,6 +14,21 @@ interface Props {
   readonly onExcluido?: () => void;
 }
 
+const TEXTOS = {
+  RED: {
+    title: 'Excluir documento?',
+    submitLabel: 'Excluir',
+    pendingLabel: 'Excluindo…',
+    placeholder: 'Ex.: documento duplicado',
+  },
+  GED: {
+    title: 'Pedir exclusão do documento?',
+    submitLabel: 'Pedir exclusão',
+    pendingLabel: 'Enviando pedido…',
+    placeholder: 'Ex.: protocolado em duplicidade',
+  },
+} as const;
+
 // RED: exclusão direta — o Documento vai para a Lixeira, com motivo obrigatório.
 // GED: pedido de exclusão, com motivo — só vai para a Lixeira se outro usuário aprovar.
 export function ExcluirDocumentoDialog({ documento, onClose, onExcluido }: Props) {
@@ -22,50 +38,34 @@ export function ExcluirDocumentoDialog({ documento, onClose, onExcluido }: Props
   const excluir = isGed ? solicitar : excluirDireto;
   const [motivo, setMotivo] = useState('');
   const motivoInformado = motivo.trim();
+  const { placeholder, ...textos } = isGed ? TEXTOS.GED : TEXTOS.RED;
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent): void {
-      if (event.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-
+  // Se falhar, a janela continua aberta com o motivo digitado; o aviso traz o erro.
   function confirmar(): void {
-    if (motivoInformado === '') return;
-    const opcoes = { onSuccess: () => onExcluido?.(), onSettled: onClose };
-    if (isGed) {
-      solicitar.mutate({ id: documento.id, motivo: motivoInformado }, opcoes);
-    } else {
-      excluirDireto.mutate({ id: documento.id, motivo: motivoInformado }, opcoes);
-    }
+    excluir.mutate(
+      { id: documento.id, motivo: motivoInformado },
+      {
+        onSuccess: () => {
+          onExcluido?.();
+          onClose();
+        },
+      },
+    );
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="excluir-documento-titulo"
+    <Dialog
+      {...textos}
+      tone="danger"
+      onClose={onClose}
+      onSubmit={confirmar}
+      submitDisabled={motivoInformado === ''}
+      isPending={excluir.isPending}
+      isDirty={motivo !== ''}
+      description={<EfeitoDaExclusao isGed={isGed} nome={documento.nome} />}
     >
-      <div className="mx-4 w-full max-w-md rounded-2xl border border-border bg-surface-elevated p-6 shadow-xl">
-        <p id="excluir-documento-titulo" className="mb-1 font-semibold text-foreground">
-          {isGed ? 'Pedir exclusão do documento?' : 'Excluir documento?'}
-        </p>
-        {isGed ? (
-          <p className="mb-4 text-sm text-muted-foreground">
-            Use só para documento protocolado por erro. O documento{' '}
-            <span className="font-medium text-foreground">&quot;{documento.nome}&quot;</span> fica com
-            exclusão pendente e só vai para a Lixeira depois que outro usuário aprovar o pedido.
-          </p>
-        ) : (
-          <p className="mb-4 text-sm text-muted-foreground">
-            O documento <span className="font-medium text-foreground">&quot;{documento.nome}&quot;</span>{' '}
-            vai para a Lixeira e pode ser restaurado em até 30 dias. Depois disso, ele e o arquivo
-            enviado são apagados definitivamente.
-          </p>
-        )}
-        <label className="mb-1 block text-sm text-muted-foreground" htmlFor="motivo-exclusao">
+      <div>
+        <label className="mb-1.5 block text-sm font-medium text-foreground" htmlFor="motivo-exclusao">
           Motivo da exclusão
         </label>
         <textarea
@@ -74,34 +74,33 @@ export function ExcluirDocumentoDialog({ documento, onClose, onExcluido }: Props
           onChange={(event) => setMotivo(event.target.value)}
           maxLength={MOTIVO_MAX}
           rows={3}
-          placeholder="Ex.: protocolado em duplicidade"
-          className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          required
+          placeholder={placeholder}
+          className="w-full resize-none rounded-control border border-border bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring md:text-sm"
         />
-        <div className="mt-6 flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={excluir.isPending}
-            className="cursor-pointer px-4 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={confirmar}
-            disabled={excluir.isPending || motivoInformado === ''}
-            className="cursor-pointer rounded-pill bg-danger px-4 py-2 text-sm text-background transition-colors hover:bg-danger/90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isGed
-              ? excluir.isPending
-                ? 'Enviando pedido…'
-                : 'Pedir exclusão'
-              : excluir.isPending
-                ? 'Excluindo…'
-                : 'Excluir'}
-          </button>
-        </div>
       </div>
+    </Dialog>
+  );
+}
+
+function EfeitoDaExclusao({ isGed, nome }: { readonly isGed: boolean; readonly nome: string }) {
+  const documento = <span className="font-medium text-foreground">&quot;{nome}&quot;</span>;
+  if (!isGed) {
+    return (
+      <p>
+        {documento} vai para a Lixeira e pode ser restaurado em até 30 dias. Depois disso, o
+        documento e o arquivo enviado são apagados de vez, e fica só o registro na auditoria.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <p>Use só para documento protocolado por erro, como um duplicado ou um arquivo errado.</p>
+      <p>
+        {documento} continua no acervo, com exclusão pendente, até outro usuário autorizado aprovar
+        ou recusar o pedido. Se for aprovado, vai para a Lixeira, pode ser restaurado em até 30 dias
+        e depois é apagado de vez, junto com o arquivo enviado.
+      </p>
     </div>
   );
 }

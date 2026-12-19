@@ -14,6 +14,7 @@ function place(anchor: HTMLElement, popover: HTMLElement): void {
   const { top, bottom, left, width } = anchor.getBoundingClientRect();
 
   popover.style.minWidth = `${width}px`;
+  popover.style.maxHeight = `${viewBottom - viewTop}px`;
   const { offsetWidth, offsetHeight } = popover;
   const below = bottom + GAP;
   const above = top - GAP - offsetHeight;
@@ -60,7 +61,7 @@ export function usePopover(
     // Navegador sem a Popover API: fica o posicionamento absoluto das classes.
     if (!open || !container || !popover || !('showPopover' in popover)) return;
     const update = () => place(container, popover);
-    Object.assign(popover.style, { position: 'fixed', inset: 'auto', margin: '0' });
+    Object.assign(popover.style, { position: 'fixed', inset: 'auto', margin: '0', overflowY: 'auto' });
     popover.showPopover();
     update();
 
