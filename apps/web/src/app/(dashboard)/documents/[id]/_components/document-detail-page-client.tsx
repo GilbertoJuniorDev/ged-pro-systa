@@ -10,7 +10,8 @@ import { ExclusaoPendenteBadge } from '@/components/documents/exclusao-pendente-
 import { useCancelarPedidoExclusao } from '@/hooks/use-exclusao-pendente';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useModoUso } from '@/hooks/use-modo-uso';
-import { useDepartments } from '@/hooks/use-departments';
+import { SemDepartamentoBadge } from '@/components/documents/sem-departamento-badge';
+import { useDepartmentName } from '@/hooks/use-active-department';
 import { rotuloClasse } from '@/lib/classes';
 import { useDossieOptions } from '@/hooks/use-dossies';
 import { useUsers } from '@/hooks/use-users';
@@ -57,7 +58,7 @@ function Field({ label, children }: FieldProps) {
 export function DocumentDetailPageClient({ id }: { id: string }) {
   const router = useRouter();
   const { data: document, isLoading, isError } = useDocument(id);
-  const { data: departamentos } = useDepartments();
+  const nomeDepartamento = useDepartmentName();
   const { data: dossies } = useDossieOptions(document?.departamentoId ?? undefined);
   const { data: users } = useUsers();
   const downloadDocument = useDownloadDocument();
@@ -108,9 +109,6 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
     );
   }
 
-  const departamentoNome = document.departamentoId
-    ? (departamentos?.find((d) => d.id === document.departamentoId)?.nome ?? '—')
-    : 'Não classificado';
   const dossie = document.dossieId ? dossies?.find((d) => d.id === document.dossieId) : undefined;
   const dossieNome = document.dossieId ? (dossie?.nome ?? '—') : null;
   // Documento em Dossiê não tem Classe própria: a API devolve nele a Classe do Dossiê.
@@ -123,8 +121,8 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
   const extraAccessNames: string[] =
     document.nivelAcesso === 'RESTRITO' && document.acessoDepartamentoIds.length > 0
       ? document.acessoDepartamentoIds
-          .map((depId) => departamentos?.find((d) => d.id === depId)?.nome)
-          .filter((nome): nome is string => Boolean(nome))
+          .map(nomeDepartamento)
+          .filter((nome) => nome !== '—')
       : document.nivelAcesso === 'SIGILOSO'
         ? document.acessoUsuarioIds
             .map((userId) => users?.find((u) => u.id === userId)?.name)
@@ -209,7 +207,13 @@ export function DocumentDetailPageClient({ id }: { id: string }) {
 
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 border-t border-border pt-6">
           <ProtocoloDetails document={document} />
-          <Field label="Departamento">{departamentoNome}</Field>
+          <Field label="Departamento">
+            {document.departamentoId === null ? (
+              <SemDepartamentoBadge />
+            ) : (
+              nomeDepartamento(document.departamentoId)
+            )}
+          </Field>
           <Field label="Classe">{classeLabel}</Field>
           <Field label="Dossiê">{dossieNome ?? <span className="italic text-muted-foreground">Avulso</span>}</Field>
           <Field label="Validade">{formatDate(document.validade)}</Field>

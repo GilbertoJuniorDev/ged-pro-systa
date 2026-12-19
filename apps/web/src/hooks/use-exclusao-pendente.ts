@@ -14,6 +14,7 @@ interface PaginatedExclusoesPendentes {
 }
 
 interface ExclusoesPendentesParams {
+  readonly departamentoId?: string;
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
@@ -23,6 +24,7 @@ interface ExclusoesPendentesParams {
 
 // Pedidos de exclusão (GED) que o usuário pode aprovar ou recusar.
 export function useExclusoesPendentes({
+  departamentoId,
   search,
   page,
   limit,
@@ -31,13 +33,14 @@ export function useExclusoesPendentes({
   const { data: session } = useSession();
   const token = session?.user?.accessToken;
   const params = new URLSearchParams();
+  if (departamentoId) params.set('departamentoId', departamentoId);
   if (search) params.set('search', search);
   if (page) params.set('page', String(page));
   if (limit) params.set('limit', String(limit));
   const query = params.toString();
 
   return useQuery({
-    queryKey: ['exclusoes-pendentes', { search, page, limit }],
+    queryKey: ['exclusoes-pendentes', { departamentoId, search, page, limit }],
     queryFn: () =>
       apiClient.get<PaginatedExclusoesPendentes>(
         `/documents/exclusoes-pendentes${query ? `?${query}` : ''}`,

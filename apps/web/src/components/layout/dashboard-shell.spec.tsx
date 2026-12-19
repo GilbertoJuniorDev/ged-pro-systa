@@ -69,10 +69,12 @@ beforeEach(() => {
     departamentos: [FIN, RH],
     selectedDepartmentId: FIN.id,
   };
-  jest.mocked(useRouter).mockReturnValue({ replace } as never);
-  jest.mocked(useSession).mockImplementation(
-    () => ({ data: { user: sessionUser }, status: 'authenticated', update }) as never,
-  );
+  (useRouter as jest.Mock).mockReturnValue({ replace });
+  (useSession as jest.Mock).mockImplementation(() => ({
+    data: { user: sessionUser },
+    status: 'authenticated',
+    update,
+  }));
 });
 
 // O nome de administrador vem de GET /departments; aqui basta a sessão.

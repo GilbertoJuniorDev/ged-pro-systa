@@ -1,16 +1,15 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { NIVEL_ACESSO } from '@/types';
 import { useCreateDossie } from '@/hooks/use-dossies';
 import { useArquivos } from '@/hooks/use-arquivos';
-import { useDepartments } from '@/hooks/use-departments';
-import { useAuth } from '@/hooks/use-auth';
-import { isFullAccessRole } from '@/hooks/use-permissions';
+import { useActiveDepartment } from '@/hooks/use-active-department';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { Combobox } from '@/components/ui/combobox';
+import { DepartamentoField } from './departamento-field';
 import { NivelAcessoField } from './nivel-acesso-field';
 import { InteressadoFields, interessadoSchema, somenteDigitos } from './interessado-fields';
 import { ClasseField } from './classe-field';
@@ -19,7 +18,6 @@ import { useModoUso } from '@/hooks/use-modo-uso';
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
   descricao: z.string().max(500, 'Máximo 500 caracteres').optional().or(z.literal('')),
-  departamentoId: z.string().uuid('Selecione um departamento'),
   arquivoId: z.string().uuid().optional().or(z.literal('')),
   classeId: z.string().uuid().optional().or(z.literal('')),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
@@ -40,37 +38,25 @@ interface Props {
 
 export function CreateDossieDialog({ onClose }: Props) {
   const create = useCreateDossie();
-  const { user } = useAuth();
-  const isAdmin = isFullAccessRole(user?.role);
-  const { data: departamentos } = useDepartments(isAdmin);
+  const { departmentId } = useActiveDepartment();
   const { isGed } = useModoUso();
   const {
     register,
     handleSubmit,
     control,
-    setValue,
-    watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormData>({
     resolver: zodResolver(isGed ? gedSchema : schema),
-    defaultValues: { interessado: { interessadoNome: '', interessadoDocumento: '' } },
+    defaultValues: {
+      nome: '',
+      descricao: '',
+      interessado: { interessadoNome: '', interessadoDocumento: '' },
+    },
   });
+  useUnsavedChanges(isDirty);
 
-  useEffect(() => {
-    if (user?.selectedDepartmentId) {
-      setValue('departamentoId', user.selectedDepartmentId);
-    }
-  }, [user?.selectedDepartmentId, setValue]);
-
-  const departmentOptions = isAdmin
-    ? (departamentos ?? []).map((d) => ({ value: d.id, label: d.nome }))
-    : (user?.departamentos ?? [])
-        .filter((d) => d.id === user?.selectedDepartmentId)
-        .map((d) => ({ value: d.id, label: d.nome }));
-
-  const departamentoIdSelecionado = watch('departamentoId');
   const { data: arquivosAbertos } = useArquivos({
-    departamentoId: departamentoIdSelecionado || undefined,
+    departamentoId: departmentId,
     status: 'ABERTO',
     limit: 100,
   });
@@ -80,11 +66,12 @@ export function CreateDossieDialog({ onClose }: Props) {
   ];
 
   function onSubmit(data: FormData) {
+    if (!departmentId) return;
     create.mutate(
       {
         nome: data.nome,
         descricao: data.descricao ?? null,
-        departamentoId: data.departamentoId,
+        departamentoId: departmentId,
         arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
         classeId: data.classeId === '' ? undefined : data.classeId,
         nivelAcesso: data.nivelAcesso,
@@ -129,28 +116,7 @@ export function CreateDossieDialog({ onClose }: Props) {
             />
             {errors.descricao && <p className="text-danger text-xs mt-1">{errors.descricao.message}</p>}
           </div>
-          <div>
-            <label className="block text-sm text-muted-foreground mb-1" htmlFor="departamentoId">
-              Departamento <span className="text-danger">*</span>
-            </label>
-            <Controller
-              name="departamentoId"
-              control={control}
-              render={({ field }) => (
-                <Combobox
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  options={departmentOptions}
-                  placeholder="Selecionar departamento…"
-                  disabled={!isAdmin}
-                  error={!!errors.departamentoId}
-                />
-              )}
-            />
-            {errors.departamentoId && (
-              <p className="text-danger text-xs mt-1">{errors.departamentoId.message}</p>
-            )}
-          </div>
+          <DepartamentoField />
           <div>
             <label className="block text-sm text-muted-foreground mb-1" htmlFor="arquivoId">
               Arquivo
@@ -164,7 +130,6 @@ export function CreateDossieDialog({ onClose }: Props) {
                   onValueChange={field.onChange}
                   options={arquivoOptions}
                   placeholder="Nenhum (dossiê avulso)"
-                  disabled={!departamentoIdSelecionado}
                 />
               )}
             />
@@ -175,10 +140,9 @@ export function CreateDossieDialog({ onClose }: Props) {
             render={({ field }) => (
               <ClasseField
                 id="classeId"
-                departamentoId={departamentoIdSelecionado || undefined}
+                departamentoId={departmentId}
                 value={field.value}
                 onChange={field.onChange}
-                disabled={!departamentoIdSelecionado}
                 error={errors.classeId?.message}
               />
             )}

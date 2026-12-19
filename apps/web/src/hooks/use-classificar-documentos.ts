@@ -15,12 +15,14 @@ import type {
 const FILA_KEY = 'classificar-documentos';
 
 export interface FiltroFila {
+  departamentoId?: string;
   page?: number;
   limit?: number;
 }
 
 function query(filtro: FiltroFila): string {
   const params = new URLSearchParams();
+  if (filtro.departamentoId) params.set('departamentoId', filtro.departamentoId);
   if (filtro.page) params.set('page', String(filtro.page));
   if (filtro.limit) params.set('limit', String(filtro.limit));
   const qs = params.toString();

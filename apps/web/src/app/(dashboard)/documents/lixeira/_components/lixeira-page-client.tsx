@@ -3,9 +3,8 @@
 import { useState } from 'react';
 import type { DocumentoNaLixeiraDto } from '@/types';
 import { useLixeira, useRestaurarDocumento } from '@/hooks/use-lixeira';
-import { isFullAccessRole, usePermissions } from '@/hooks/use-permissions';
-import { useAuth } from '@/hooks/use-auth';
-import { useDepartments } from '@/hooks/use-departments';
+import { usePermissions } from '@/hooks/use-permissions';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
@@ -30,24 +29,19 @@ function formatarData(iso: string): string {
 export function LixeiraPageClient() {
   const { hasPermission } = usePermissions();
   const podeExcluir = hasPermission('DOCUMENTS_DELETE');
+  const { departmentId } = useActiveDepartment();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [restaurarAlvo, setRestaurarAlvo] = useState<DocumentoNaLixeiraDto | null>(null);
   const { data, isLoading, isError } = useLixeira({
+    departamentoId: departmentId,
     search: search || undefined,
     page,
     limit: PAGE_LIMIT,
     enabled: podeExcluir,
   });
-  const { user } = useAuth();
-  // Só papéis privilegiados listam todos os departamentos; os demais usam os da sessão.
-  const { data: departamentos } = useDepartments(isFullAccessRole(user?.role));
+  const nomeDepartamento = useDepartmentName();
   const restaurar = useRestaurarDocumento();
-
-  function nomeDepartamento(id: string | null): string {
-    if (!id) return '—';
-    return (departamentos ?? user?.departamentos)?.find((d) => d.id === id)?.nome ?? '—';
-  }
 
   const itens = data?.data ?? [];
 

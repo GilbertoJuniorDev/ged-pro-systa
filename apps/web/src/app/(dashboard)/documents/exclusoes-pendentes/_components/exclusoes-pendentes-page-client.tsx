@@ -7,10 +7,10 @@ import {
   useExclusoesPendentes,
   useRecusarExclusao,
 } from '@/hooks/use-exclusao-pendente';
-import { isFullAccessRole, usePermissions } from '@/hooks/use-permissions';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { useAuth } from '@/hooks/use-auth';
-import { useDepartments } from '@/hooks/use-departments';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
@@ -25,11 +25,13 @@ export function ExclusoesPendentesPageClient() {
   const { hasPermission } = usePermissions();
   const { isGed } = useModoUso();
   const podeAprovar = isGed && hasPermission('DOCUMENTS_APPROVE_DELETE');
+  const { departmentId } = useActiveDepartment();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [aprovarAlvo, setAprovarAlvo] = useState<DocumentDto | null>(null);
   const [recusarAlvo, setRecusarAlvo] = useState<DocumentDto | null>(null);
   const { data, isLoading, isError } = useExclusoesPendentes({
+    departamentoId: departmentId,
     search: search || undefined,
     page,
     limit: PAGE_LIMIT,
@@ -37,15 +39,9 @@ export function ExclusoesPendentesPageClient() {
   });
   const { user } = useAuth();
   const usuarioId = user?.id ?? user?.sub;
-  // Só papéis privilegiados listam todos os departamentos; os demais usam os da sessão.
-  const { data: departamentos } = useDepartments(isFullAccessRole(user?.role));
+  const nomeDepartamento = useDepartmentName();
   const aprovar = useAprovarExclusao();
   const recusar = useRecusarExclusao();
-
-  function nomeDepartamento(id: string | null): string {
-    if (!id) return '—';
-    return (departamentos ?? user?.departamentos)?.find((d) => d.id === id)?.nome ?? '—';
-  }
 
   const itens = data?.data ?? [];
 

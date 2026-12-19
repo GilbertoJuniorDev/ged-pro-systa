@@ -151,7 +151,6 @@ describe('FilaClassificarDocumentos', () => {
       classeId: 'contratos',
       dossieIds: ['dossie-1'],
       documentIds: ['doc-1'],
-      departamentoId: undefined,
     });
   });
 
@@ -175,17 +174,14 @@ describe('FilaClassificarDocumentos', () => {
     expect(screen.getByRole('button', { name: 'Classificar 1 selecionado' })).toBeEnabled();
   });
 
-  it('pede o departamento para Documento sem departamento', () => {
-    setup({ documentos: [documento('doc-2', 'Sem departamento', null)] });
+  it('pede só os itens do Departamento ativo, também para administradores', () => {
+    setup({ role: 'ADMIN' });
     render(<FilaClassificarDocumentos />);
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Sem departamento' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Departamento' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Financeiro' }));
-    escolherClasse('01.1 — Contratos');
-    fireEvent.click(screen.getByRole('button', { name: 'Classificar 1 selecionado' }));
-
-    expect(mutate.mock.calls[0][0]).toMatchObject({ documentIds: ['doc-2'], departamentoId: DEPT });
+    for (const fila of [useFilaDossies, useFilaDocumentos]) {
+      expect(fila).toHaveBeenLastCalledWith(expect.objectContaining({ departamentoId: DEPT }));
+    }
+    expect(screen.queryByRole('button', { name: 'Departamento' })).not.toBeInTheDocument();
   });
 
   it('mostra a fila vazia', () => {

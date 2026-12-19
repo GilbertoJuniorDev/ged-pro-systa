@@ -14,6 +14,7 @@ interface PaginatedLixeira {
 }
 
 interface LixeiraParams {
+  readonly departamentoId?: string;
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
@@ -21,17 +22,24 @@ interface LixeiraParams {
   readonly enabled?: boolean;
 }
 
-export function useLixeira({ search, page, limit, enabled = true }: LixeiraParams = {}) {
+export function useLixeira({
+  departamentoId,
+  search,
+  page,
+  limit,
+  enabled = true,
+}: LixeiraParams = {}) {
   const { data: session } = useSession();
   const token = session?.user?.accessToken;
   const params = new URLSearchParams();
+  if (departamentoId) params.set('departamentoId', departamentoId);
   if (search) params.set('search', search);
   if (page) params.set('page', String(page));
   if (limit) params.set('limit', String(limit));
   const query = params.toString();
 
   return useQuery({
-    queryKey: ['lixeira', { search, page, limit }],
+    queryKey: ['lixeira', { departamentoId, search, page, limit }],
     queryFn: () =>
       apiClient.get<PaginatedLixeira>(`/documents/lixeira${query ? `?${query}` : ''}`, { token }),
     enabled: !!token && enabled,

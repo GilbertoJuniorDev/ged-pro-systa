@@ -1,7 +1,7 @@
 'use client';
 
 import { useDocuments } from '@/hooks/use-documents';
-import { useDepartments } from '@/hooks/use-departments';
+import { useDepartmentName } from '@/hooks/use-active-department';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { Pagination } from '@/components/ui/pagination';
 import { DocumentsTable } from './documents-table';
@@ -10,7 +10,7 @@ const PAGE_LIMIT = 20;
 
 export function DossieDocumentsPanel({ dossieId }: { dossieId: string }) {
   const { params, setParams } = useExplorerParams();
-  const { data: departamentos } = useDepartments();
+  const nomeById = useDepartmentName();
 
   const { data, isLoading, isError } = useDocuments({
     dossieId,
@@ -18,10 +18,6 @@ export function DossieDocumentsPanel({ dossieId }: { dossieId: string }) {
     page: params.page,
     limit: PAGE_LIMIT,
   });
-
-  function nomeById(departamentoId: string): string {
-    return departamentos?.find((d) => d.id === departamentoId)?.nome ?? '—';
-  }
 
   if (isError) {
     return <p className="py-4 text-sm text-danger">Erro ao carregar documentos.</p>;

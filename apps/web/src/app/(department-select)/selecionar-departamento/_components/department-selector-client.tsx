@@ -54,7 +54,7 @@ export function DepartmentSelectorClient({
       <div className="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-primary opacity-10 mix-blend-multiply blur-3xl" />
       <div className="pointer-events-none absolute -left-24 bottom-0 h-96 w-96 rounded-full bg-secondary opacity-10 mix-blend-multiply blur-3xl" />
 
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-16 sm:px-10">
+      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-16 sm:px-10">
         <div className="w-full max-w-4xl animate-fade-in">
           {/* Logo */}
           <div className="mb-10 flex items-center justify-center">
@@ -132,7 +132,7 @@ export function DepartmentSelectorClient({
             </div>
           )}
         </div>
-      </div>
+      </main>
 
       <div className="relative z-10 flex flex-wrap justify-end gap-2 px-6 pb-6 sm:px-10">
         {canOpenSettings && (

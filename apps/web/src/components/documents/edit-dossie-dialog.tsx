@@ -7,7 +7,8 @@ import { z } from 'zod';
 import { NIVEL_ACESSO, type DossieDto } from '@/types';
 import { useUpdateDossie } from '@/hooks/use-dossies';
 import { useArquivos } from '@/hooks/use-arquivos';
-import { useDepartments } from '@/hooks/use-departments';
+import { useDepartmentName } from '@/hooks/use-active-department';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { Combobox } from '@/components/ui/combobox';
 import { NivelAcessoField } from './nivel-acesso-field';
 import {
@@ -36,17 +37,19 @@ interface Props {
 
 export function EditDossieDialog({ dossie, onClose }: Props) {
   const update = useUpdateDossie();
-  const { data: departamentos } = useDepartments();
+  const nomeDepartamento = useDepartmentName();
   const {
     register,
     handleSubmit,
     control,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: { interessado: interessadoDoDto(dossie) },
   });
+
+  useUnsavedChanges(isDirty);
 
   useEffect(() => {
     reset({
@@ -59,7 +62,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
     });
   }, [dossie, reset]);
 
-  const departamentoNome = departamentos?.find((d) => d.id === dossie.departamentoId)?.nome ?? '—';
+  const departamentoNome = nomeDepartamento(dossie.departamentoId);
   const { data: arquivosAbertos } = useArquivos({
     departamentoId: dossie.departamentoId,
     status: 'ABERTO',

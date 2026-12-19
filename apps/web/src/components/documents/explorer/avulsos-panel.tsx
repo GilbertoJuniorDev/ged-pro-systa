@@ -7,9 +7,8 @@ import { useDocuments } from '@/hooks/use-documents';
 import { useDossies, useDeleteDossie } from '@/hooks/use-dossies';
 import { useClasses } from '@/hooks/use-classes';
 import { rotuloClassePorId } from '@/lib/classes';
-import { useDepartmentFilter } from '@/hooks/use-department-filter';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
-import { Combobox } from '@/components/ui/combobox';
 import {
   DataTable,
   DataTableHead,
@@ -38,14 +37,12 @@ const SUB_TABS: readonly { value: 'documentos' | 'dossies'; label: string }[] = 
 
 export function AvulsosPanel() {
   const { params, setParams } = useExplorerParams();
-  const { isAdmin, options: departmentOptions, nomeById } = useDepartmentFilter(
-    params.depto,
-    (v) => setParams({ depto: v, page: undefined }),
-  );
+  const { departmentId } = useActiveDepartment();
+  const nomeById = useDepartmentName();
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-4 flex flex-wrap items-end gap-4">
         <div className="flex gap-1 rounded-lg border border-border p-1">
           {SUB_TABS.map((tab) => (
             <button
@@ -61,21 +58,12 @@ export function AvulsosPanel() {
             </button>
           ))}
         </div>
-        <div className="max-w-xs">
-          <Combobox
-            value={params.depto}
-            onValueChange={(v) => setParams({ depto: v, page: undefined })}
-            options={departmentOptions}
-            placeholder="Todos os departamentos"
-            disabled={!isAdmin}
-          />
-        </div>
       </div>
 
       {params.avulsos === 'documentos' ? (
-        <AvulsosDocumentos departamentoId={params.depto} search={params.q} nomeById={nomeById} />
+        <AvulsosDocumentos departamentoId={departmentId} search={params.q} nomeById={nomeById} />
       ) : (
-        <AvulsosDossies departamentoId={params.depto} search={params.q} nomeById={nomeById} />
+        <AvulsosDossies departamentoId={departmentId} search={params.q} nomeById={nomeById} />
       )}
     </>
   );
@@ -86,13 +74,15 @@ function AvulsosDocumentos({
   search,
   nomeById,
 }: {
-  departamentoId: string;
+  departamentoId: string | undefined;
   search: string;
-  nomeById: (id: string) => string;
+  nomeById: (id: string | null) => string;
 }) {
   const { params, setParams } = useExplorerParams();
   const { data, isLoading, isError } = useDocuments({
-    departamentoId: departamentoId || undefined,
+    departamentoId,
+    // Documentos sem departamento só aparecem aqui, para quem já pode vê-los.
+    incluirSemDepartamento: true,
     semDossie: true,
     search: search || undefined,
     page: params.page,
@@ -132,13 +122,13 @@ function AvulsosDossies({
   search,
   nomeById,
 }: {
-  departamentoId: string;
+  departamentoId: string | undefined;
   search: string;
-  nomeById: (id: string) => string;
+  nomeById: (id: string | null) => string;
 }) {
   const { params, setParams, drillDossie } = useExplorerParams();
   const { data, isLoading, isError } = useDossies({
-    departamentoId: departamentoId || undefined,
+    departamentoId,
     semArquivo: true,
     search: search || undefined,
     page: params.page,

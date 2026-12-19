@@ -5,9 +5,8 @@ import { FolderOpen } from 'lucide-react';
 import type { DossieDto } from '@/types';
 import { useDossies, useDeleteDossie } from '@/hooks/use-dossies';
 import { useArquivos } from '@/hooks/use-arquivos';
-import { useDepartmentFilter } from '@/hooks/use-department-filter';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
-import { Combobox } from '@/components/ui/combobox';
 import {
   DataTable,
   DataTableHead,
@@ -34,19 +33,17 @@ const ACTION_BTN =
 
 export function DossiesPanel() {
   const { params, setParams, drillDossie } = useExplorerParams();
-  const { isAdmin, options: departmentOptions, nomeById } = useDepartmentFilter(
-    params.depto,
-    (v) => setParams({ depto: v, page: undefined }),
-  );
+  const { departmentId } = useActiveDepartment();
+  const nomeById = useDepartmentName();
 
   const { data, isLoading, isError } = useDossies({
-    departamentoId: params.depto || undefined,
+    departamentoId: departmentId,
     classeId: params.classe || undefined,
     search: params.q || undefined,
     page: params.page,
     limit: PAGE_LIMIT,
   });
-  const { data: arquivos } = useArquivos({ limit: 100 });
+  const { data: arquivos } = useArquivos({ departamentoId: departmentId, limit: 100 });
   const arquivoLabelById = new Map(
     (arquivos?.data ?? []).map((a) => [a.id, `${a.codigo} — ${a.nome}`]),
   );
@@ -64,20 +61,11 @@ export function DossiesPanel() {
   const total = data?.total ?? 0;
   const abertos = dossies.filter((d) => d.status === 'ABERTO').length;
   const encerrados = dossies.filter((d) => d.status === 'ENCERRADO').length;
-  const filtersActive = Boolean(params.q) || Boolean(params.depto) || Boolean(params.classe);
+  const filtersActive = Boolean(params.q) || Boolean(params.classe);
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end gap-4">
-        <div className="max-w-xs">
-          <Combobox
-            value={params.depto}
-            onValueChange={(v) => setParams({ depto: v, page: undefined })}
-            options={departmentOptions}
-            placeholder="Todos os departamentos"
-            disabled={!isAdmin}
-          />
-        </div>
         <div className="w-64">
           <ClasseFilter value={params.classe} onChange={(v) => setParams({ classe: v, page: undefined })} />
         </div>

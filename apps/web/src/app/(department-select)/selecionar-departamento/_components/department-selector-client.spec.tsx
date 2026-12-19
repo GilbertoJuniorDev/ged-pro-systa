@@ -16,7 +16,7 @@ const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(useSession).mockReturnValue({ update } as never);
+  (useSession as jest.Mock).mockReturnValue({ update });
 });
 
 describe('DepartmentSelectorClient', () => {

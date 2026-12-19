@@ -19,7 +19,7 @@ jest.mock('@/hooks/use-departments', () => ({
 }));
 
 jest.mock('@/hooks/use-auth', () => ({
-  useAuth: jest.fn().mockReturnValue({ user: { role: 'ADMIN', departamentos: [] } }),
+  useAuth: jest.fn().mockReturnValue({ user: { role: 'ADMIN', selectedDepartmentId: 'dept-1', departamentos: [{ id: 'dept-1', nome: 'Financeiro' }] } }),
 }));
 
 const mockRestaurar = jest.fn();

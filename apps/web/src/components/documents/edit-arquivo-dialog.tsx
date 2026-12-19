@@ -6,6 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { NIVEL_ACESSO, type ArquivoDto } from '@/types';
 import { useUpdateArquivo } from '@/hooks/use-arquivos';
+import { useDepartmentName } from '@/hooks/use-active-department';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useDepartments } from '@/hooks/use-departments';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
 import { NivelAcessoField } from './nivel-acesso-field';
@@ -37,14 +39,17 @@ interface Props {
 export function EditArquivoDialog({ arquivo, onClose }: Props) {
   const update = useUpdateArquivo();
   const { data: departamentos } = useDepartments();
+  const nomeDepartamento = useDepartmentName();
   const {
     register,
     handleSubmit,
     control,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
   const [guarda, setGuarda] = useState<GuardaDoArquivo>(() => guardaDe(arquivo));
+
+  useUnsavedChanges(isDirty);
 
   useEffect(() => {
     reset({
@@ -56,8 +61,7 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
     setGuarda(guardaDe(arquivo));
   }, [arquivo, reset]);
 
-  const departamentoNome =
-    departamentos?.find((d) => d.id === arquivo.departamentoId)?.nome ?? '—';
+  const departamentoNome = nomeDepartamento(arquivo.departamentoId);
   const extraDepartmentOptions = (departamentos ?? []).filter(
     (d) => d.id !== arquivo.departamentoId,
   );

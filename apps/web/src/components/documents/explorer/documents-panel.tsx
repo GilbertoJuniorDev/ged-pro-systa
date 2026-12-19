@@ -2,7 +2,7 @@
 
 import type { NivelAcesso, DocumentFase } from '@/types';
 import { useDocuments } from '@/hooks/use-documents';
-import { useDepartmentFilter } from '@/hooks/use-department-filter';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { FASE_LABEL } from '@/lib/fases';
@@ -30,13 +30,11 @@ export function DocumentsPanel() {
   // No RED não há Fase: o filtro some e um `fase` residual na URL é ignorado.
   const { isGed } = useModoUso();
   const fase = isGed && params.fase ? params.fase : undefined;
-  const { isAdmin, options: departmentOptions, nomeById } = useDepartmentFilter(
-    params.depto,
-    (v) => setParams({ depto: v, page: undefined }),
-  );
+  const { departmentId } = useActiveDepartment();
+  const nomeById = useDepartmentName();
 
   const { data, isLoading, isError } = useDocuments({
-    departamentoId: params.depto || undefined,
+    departamentoId: departmentId,
     fase: fase as DocumentFase | undefined,
     nivelAcesso: (params.conf || undefined) as NivelAcesso | undefined,
     classeId: params.classe || undefined,
@@ -51,20 +49,11 @@ export function DocumentsPanel() {
 
   const documentos = data?.data ?? [];
   const total = data?.total ?? 0;
-  const filtersActive = Boolean(params.q) || Boolean(params.depto) || Boolean(fase) || Boolean(params.conf) || Boolean(params.classe);
+  const filtersActive = Boolean(params.q) || Boolean(fase) || Boolean(params.conf) || Boolean(params.classe);
 
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end gap-4">
-        <div className="w-56">
-          <Combobox
-            value={params.depto}
-            onValueChange={(v) => setParams({ depto: v, page: undefined })}
-            options={departmentOptions}
-            placeholder="Todos os departamentos"
-            disabled={!isAdmin}
-          />
-        </div>
         {isGed && (
           <div className="w-48">
             <Combobox

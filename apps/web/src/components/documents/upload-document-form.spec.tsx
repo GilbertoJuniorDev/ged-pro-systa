@@ -6,6 +6,7 @@ import { useDepartments } from '../../hooks/use-departments';
 import { useClasses } from '../../hooks/use-classes';
 import { useDossieOptions } from '../../hooks/use-dossies';
 import { useTiposDocumentais } from '../../hooks/use-tipos-documentais';
+import { hasUnsavedChanges } from '../../hooks/use-unsaved-changes';
 
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
@@ -90,9 +91,8 @@ const mockMutate = jest.fn();
 // Padrão RED (Classe opcional); a obrigatoriedade da Classe no GED tem testes próprios.
 function setup({
   role = 'VIEWER',
-  selectedDepartmentId,
   modoUso = 'RED',
-}: { role?: string; selectedDepartmentId?: string; modoUso?: 'RED' | 'GED' } = {}) {
+}: { role?: string; modoUso?: 'RED' | 'GED' } = {}) {
   (useRouter as jest.Mock).mockReturnValue({ push: mockPush });
   (useUploadDocument as jest.Mock).mockReturnValue({ mutate: mockMutate, isPending: false });
   (useDepartments as jest.Mock).mockReturnValue({
@@ -108,7 +108,7 @@ function setup({
       user: {
         role,
         accessToken: 'test-token',
-        selectedDepartmentId,
+        selectedDepartmentId: 'dept-1',
         modoUso,
         departamentos: [{ id: 'dept-1', nome: 'Financeiro' }],
       },
@@ -151,7 +151,7 @@ describe('UploadDocumentForm', () => {
     jest.clearAllMocks();
   });
 
-  it('submits with only the file, the Tipo documental and the origem when no other field is filled (upload só repositório)', async () => {
+  it('submits with only the file, the Tipo documental and the origem when no other field is filled', async () => {
     setup();
     const { container } = render(<UploadDocumentForm />);
     const file = attachFile(container);
@@ -166,7 +166,7 @@ describe('UploadDocumentForm', () => {
       nome: undefined,
       descricao: undefined,
       validade: undefined,
-      departamentoId: undefined,
+      departamentoId: 'dept-1',
       classeId: undefined,
       dossieId: undefined,
       destaque: false,
@@ -264,24 +264,33 @@ describe('UploadDocumentForm', () => {
     expect(mockMutate).not.toHaveBeenCalled();
   });
 
-  it('offers "Nenhum (apenas repositório)" as a department option and leaves the Classe combobox disabled until one is chosen', () => {
+  it('mostra o Departamento ativo sem oferecer outro, nem o Protocolo sem departamento', () => {
     setup({ role: 'ADMIN' });
     render(<UploadDocumentForm />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Selecione o departamento' }));
-    expect(screen.getByRole('option', { name: 'Nenhum (apenas repositório)' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Selecione um departamento primeiro' }),
-    ).toBeDisabled();
+    expect(screen.getByText('Financeiro')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Selecione o departamento' })).not.toBeInTheDocument();
   });
 
-  it('classifica o documento escolhendo departamento e uma Classe folha permitida a ele', async () => {
+  it('conta como não salvo assim que há um arquivo ou um campo preenchido', () => {
+    setup();
+    const { container, unmount } = render(<UploadDocumentForm />);
+    expect(hasUnsavedChanges()).toBe(false);
+
+    attachFile(container);
+    expect(hasUnsavedChanges()).toBe(true);
+    unmount();
+    expect(hasUnsavedChanges()).toBe(false);
+
+    render(<UploadDocumentForm />);
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Contrato' } });
+    expect(hasUnsavedChanges()).toBe(true);
+  });
+
+  it('classifica o documento numa Classe folha permitida ao Departamento ativo', async () => {
     setup({ role: 'ADMIN' });
     const { container } = render(<UploadDocumentForm />);
     const file = attachFile(container);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Selecione o departamento' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Financeiro' }));
 
     const classeTrigger = screen.getByRole('button', { name: 'Selecione a Classe' });
     expect(classeTrigger).not.toBeDisabled();
@@ -307,8 +316,6 @@ describe('UploadDocumentForm', () => {
     const { container } = render(<UploadDocumentForm />);
     attachFile(container);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Selecione o departamento' }));
-    fireEvent.click(screen.getByRole('option', { name: 'Financeiro' }));
     fireEvent.click(screen.getByRole('button', { name: 'Selecione a Classe' }));
     fireEvent.click(screen.getByRole('option', { name: '01.1 — Contratos' }));
     fireEvent.click(screen.getByRole('button', { name: 'Nenhum (avulso)' }));
@@ -329,8 +336,6 @@ describe('UploadDocumentForm', () => {
       setup({ role: 'ADMIN', modoUso: 'GED' });
       const { container } = render(<UploadDocumentForm />);
       attachFile(container);
-      fireEvent.click(screen.getByRole('button', { name: 'Selecione o departamento' }));
-      fireEvent.click(screen.getByRole('option', { name: 'Financeiro' }));
       preencherObrigatorios('Nato-digital');
 
       fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
@@ -341,22 +346,10 @@ describe('UploadDocumentForm', () => {
       expect(mockMutate).not.toHaveBeenCalled();
     });
 
-    it('não oferece o Protocolo "apenas repositório", sem departamento', () => {
-      setup({ role: 'ADMIN', modoUso: 'GED' });
-      render(<UploadDocumentForm />);
-
-      fireEvent.click(screen.getByRole('button', { name: 'Selecione o departamento' }));
-      expect(
-        screen.queryByRole('option', { name: 'Nenhum (apenas repositório)' }),
-      ).not.toBeInTheDocument();
-    });
-
     it('aceita documento em Dossiê sem Classe própria', async () => {
       setup({ role: 'ADMIN', modoUso: 'GED' });
       const { container } = render(<UploadDocumentForm />);
       attachFile(container);
-      fireEvent.click(screen.getByRole('button', { name: 'Selecione o departamento' }));
-      fireEvent.click(screen.getByRole('option', { name: 'Financeiro' }));
       fireEvent.click(screen.getByRole('button', { name: 'Nenhum (avulso)' }));
       fireEvent.click(screen.getByRole('option', { name: 'Processo 123' }));
       preencherObrigatorios('Nato-digital');

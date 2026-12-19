@@ -1,16 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@/types';
 import { useCreateArquivo } from '@/hooks/use-arquivos';
+import { useActiveDepartment } from '@/hooks/use-active-department';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useDepartments } from '@/hooks/use-departments';
 import { useAuth } from '@/hooks/use-auth';
 import { isFullAccessRole } from '@/hooks/use-permissions';
-import { Combobox } from '@/components/ui/combobox';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
+import { DepartamentoField } from './departamento-field';
 import { NivelAcessoField } from './nivel-acesso-field';
 import {
   ArquivoGuardaFields,
@@ -22,7 +24,6 @@ import {
 const schema = z.object({
   nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
   descricao: z.string().max(500, 'Máximo 500 caracteres').optional().or(z.literal('')),
-  departamentoId: z.string().uuid('Selecione um departamento'),
   departamentoIds: z.array(z.string().uuid()).optional(),
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
 });
@@ -36,16 +37,19 @@ interface Props {
 export function CreateArquivoDialog({ onClose }: Props) {
   const create = useCreateArquivo();
   const { user } = useAuth();
+  const { departmentId } = useActiveDepartment();
   const isAdmin = isFullAccessRole(user?.role);
   const { data: departamentos } = useDepartments(isAdmin);
   const {
     register,
     handleSubmit,
     control,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm<FormData>({ resolver: zodResolver(schema), defaultValues: { departamentoIds: [] } });
+    formState: { errors, isDirty },
+  } = useForm<FormData>({
+    resolver: zodResolver(schema),
+    defaultValues: { nome: '', descricao: '', departamentoIds: [] },
+  });
+  useUnsavedChanges(isDirty);
   // Por padrão quem cadastra responde pelo Arquivo, aberto hoje.
   const [guarda, setGuarda] = useState<GuardaDoArquivo>({
     enderecamentoId: '',
@@ -54,24 +58,12 @@ export function CreateArquivoDialog({ onClose }: Props) {
     dataAbertura: hojeLocal(),
   });
 
-  useEffect(() => {
-    if (user?.selectedDepartmentId) {
-      setValue('departamentoId', user.selectedDepartmentId);
-    }
-  }, [user?.selectedDepartmentId, setValue]);
-
-  const departmentOptions = isAdmin
-    ? (departamentos ?? []).map((d) => ({ value: d.id, label: d.nome }))
-    : (user?.departamentos ?? [])
-        .filter((d) => d.id === user?.selectedDepartmentId)
-        .map((d) => ({ value: d.id, label: d.nome }));
-
-  const departamentoIdOwner = watch('departamentoId');
   const extraDepartmentOptions = (departamentos ?? user?.departamentos ?? []).filter(
-    (d) => d.id !== departamentoIdOwner,
+    (d) => d.id !== departmentId,
   );
 
   function onSubmit(data: FormData) {
+    if (!departmentId) return;
     create.mutate(
       {
         nome: data.nome,
@@ -80,7 +72,7 @@ export function CreateArquivoDialog({ onClose }: Props) {
         suporte: guarda.suporte,
         responsavelId: vazioParaNull(guarda.responsavelId),
         ...(guarda.dataAbertura ? { dataAbertura: guarda.dataAbertura } : {}),
-        departamentoId: data.departamentoId,
+        departamentoId: departmentId,
         departamentoIds: data.departamentoIds ?? [],
         nivelAcesso: data.nivelAcesso,
       },
@@ -131,28 +123,7 @@ export function CreateArquivoDialog({ onClose }: Props) {
             )}
           </div>
 
-          <div>
-            <label className="mb-1 block text-sm text-muted-foreground" htmlFor="departamentoId">
-              Departamento (dono) <span className="text-danger">*</span>
-            </label>
-            <Controller
-              name="departamentoId"
-              control={control}
-              render={({ field }) => (
-                <Combobox
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  options={departmentOptions}
-                  placeholder="Selecionar departamento…"
-                  disabled={!isAdmin}
-                  error={!!errors.departamentoId}
-                />
-              )}
-            />
-            {errors.departamentoId && (
-              <p className="mt-1 text-xs text-danger">{errors.departamentoId.message}</p>
-            )}
-          </div>
+          <DepartamentoField label="Departamento (dono)" />
 
           <div>
             <label className="mb-1 block text-sm text-muted-foreground">
