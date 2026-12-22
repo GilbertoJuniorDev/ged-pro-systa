@@ -2,8 +2,10 @@ import { render, screen, within } from '@testing-library/react';
 import type { DashboardSummaryGedDto, DashboardSummaryRedDto } from '@/types';
 import { useDashboardAdminSummary, useDashboardSummary } from '@/hooks/use-dashboard';
 import { useDocuments } from '@/hooks/use-documents';
+import { useSession } from 'next-auth/react';
 import { DashboardOverview } from './dashboard-overview';
 
+jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('@/hooks/use-dashboard', () => ({
   useDashboardSummary: jest.fn(),
   useDashboardAdminSummary: jest.fn(),
@@ -33,10 +35,14 @@ jest.mock('./documentos-por-departamento-chart', () => ({
 
 const mockUseDashboardSummary = useDashboardSummary as jest.Mock;
 
+const GB = 1024 ** 3;
+
 const comuns = {
   totalArquivos: 12,
-  totalDocumentos: 340,
+  totalDocumentos: 1340,
   armazenamentoTotalBytes: 2048,
+  armazenamentoEmpresa: { usadoBytes: 5 * GB, contratadoBytes: 50 * GB },
+  documentosVencidos: 7,
   documentosPorNivelAcesso: { publico: 300, restrito: 30, sigiloso: 10 },
   documentosCriadosPorMes: [],
 };
@@ -44,7 +50,6 @@ const comuns = {
 const resumoRed: DashboardSummaryRedDto = {
   ...comuns,
   modoUso: 'RED',
-  documentosVencidos: 7,
   documentosConfidenciais: 40,
 };
 
@@ -59,21 +64,29 @@ const resumoGed: DashboardSummaryGedDto = {
 };
 
 function renderizarCom(resumo: DashboardSummaryRedDto | DashboardSummaryGedDto) {
-  mockUseDashboardSummary.mockReturnValue({ isLoading: false, isError: false, data: resumo });
+  mockUseDashboardSummary.mockReturnValue({ isPending: false, isError: false, data: resumo });
   render(<DashboardOverview />);
 }
 
-/** Valor exibido no cartão de KPI com o título dado. */
-function valorDoKpi(titulo: string): string | null {
-  const cartao = screen.getByText(titulo).closest('div.rounded-card');
-  if (!(cartao instanceof HTMLElement)) throw new Error(`KPI "${titulo}" sem cartão`);
-  return within(cartao).getByText(/^\d|B$/).textContent;
+function entrarCom(user: Record<string, unknown>) {
+  (useSession as jest.Mock).mockReturnValue({ data: { user }, status: 'authenticated' });
 }
+
+const cartao = (nome: string) => screen.getByRole('listitem', { name: nome });
+const nomes = () => screen.getAllByRole('listitem').map((item) => item.getAttribute('aria-label'));
+const atalho = (nome: string) => within(cartao(nome)).queryByRole('link')?.getAttribute('href') ?? null;
 
 describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
   beforeEach(() => {
+    entrarCom({ role: 'ADMIN' });
     (useDashboardAdminSummary as jest.Mock).mockReturnValue({ data: undefined });
     (useDocuments as jest.Mock).mockReturnValue({ data: undefined, isLoading: false, isError: false });
+  });
+
+  it('pede o resumo do Departamento ativo', () => {
+    renderizarCom(resumoRed);
+
+    expect(useDashboardSummary).toHaveBeenCalledWith('dept-fin');
   });
 
   it('lista como recentes só os documentos do Departamento ativo', () => {
@@ -82,14 +95,22 @@ describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
     expect(useDocuments).toHaveBeenCalledWith({ departamentoId: 'dept-fin', limit: 5 });
   });
 
-  it('no RED mostra Arquivos, Documentos, Armazenamento, Vencidos e Confidenciais', () => {
+  it('no RED mostra os cinco indicadores, cada um com a sua lista', () => {
     renderizarCom(resumoRed);
 
-    expect(valorDoKpi('Arquivos')).toBe('12');
-    expect(valorDoKpi('Documentos')).toBe('340');
-    expect(screen.getByText('Armazenamento')).toBeInTheDocument();
-    expect(valorDoKpi('Vencidos')).toBe('7');
-    expect(valorDoKpi('Confidenciais')).toBe('40');
+    expect(nomes()).toEqual(['Arquivos', 'Documentos', 'Armazenamento', 'Vencidos', 'Confidenciais']);
+    expect(cartao('Arquivos')).toHaveTextContent('12');
+    expect(cartao('Documentos')).toHaveTextContent('1.340');
+    expect(cartao('Vencidos')).toHaveTextContent('7');
+    expect(cartao('Confidenciais')).toHaveTextContent('40');
+    expect(cartao('Confidenciais')).toHaveTextContent('Restritos e sigilosos');
+    expect(Object.fromEntries(nomes().map((nome) => [nome, atalho(nome ?? '')]))).toEqual({
+      Arquivos: '/documents/arquivos',
+      Documentos: '/documents?view=documentos',
+      Armazenamento: null,
+      Vencidos: '/documents?view=documentos&validade=VENCIDOS',
+      Confidenciais: '/documents?view=documentos&conf=CONFIDENCIAIS',
+    });
   });
 
   it('no RED não mostra KPIs nem gráficos de Fase, prazo e Destinação', () => {
@@ -103,18 +124,92 @@ describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
     expect(screen.getByText('Gráfico de Nível de acesso')).toBeInTheDocument();
   });
 
-  it('no GED mostra Arquivos, Documentos, Armazenamento e os KPIs do ciclo de vida', () => {
+  it('no GED mostra os oito indicadores, e só Aguardando destinação e Armazenamento sem atalho', () => {
     renderizarCom(resumoGed);
 
-    expect(valorDoKpi('Arquivos')).toBe('12');
-    expect(valorDoKpi('Documentos')).toBe('340');
-    expect(screen.getByText('Armazenamento')).toBeInTheDocument();
-    expect(valorDoKpi('Pendentes de classificação')).toBe('5');
-    expect(valorDoKpi('Aptos para transferência')).toBe('3');
-    expect(valorDoKpi('Aguardando destinação')).toBe('2');
-    expect(screen.queryByText('Vencidos')).not.toBeInTheDocument();
-    expect(screen.queryByText('Confidenciais')).not.toBeInTheDocument();
+    expect(nomes()).toEqual([
+      'Arquivos',
+      'Documentos',
+      'Armazenamento',
+      'Fase Corrente',
+      'Pendentes de classificação',
+      'Aptos para transferência',
+      'Aguardando destinação',
+      'Vencidos',
+    ]);
+    expect(cartao('Fase Corrente')).toHaveTextContent('300');
+    expect(cartao('Fase Corrente')).toHaveTextContent('Documentos em uso frequente');
+    expect(cartao('Pendentes de classificação')).toHaveTextContent('5');
+    expect(cartao('Aptos para transferência')).toHaveTextContent('3');
+    expect(cartao('Aguardando destinação')).toHaveTextContent('2');
+    expect(cartao('Vencidos')).toHaveTextContent('7');
+    expect(Object.fromEntries(nomes().map((nome) => [nome, atalho(nome ?? '')]))).toEqual({
+      Arquivos: '/documents/arquivos',
+      Documentos: '/documents?view=documentos',
+      Armazenamento: null,
+      'Fase Corrente': '/documents?view=documentos&fase=CORRENTE',
+      'Pendentes de classificação': '/documents/classificar-documentos',
+      'Aptos para transferência': '/documents/transferencias?aptos=1',
+      'Aguardando destinação': null,
+      Vencidos: '/documents?view=documentos&validade=VENCIDOS',
+    });
     expect(screen.getByText('Gráfico de Fase')).toBeInTheDocument();
     expect(screen.getByText('Gráfico de Destinação')).toBeInTheDocument();
+  });
+
+  it('só oferece o atalho a quem abre a tela', () => {
+    entrarCom({ role: 'VIEWER', modulos: ['documentos'], permissoes: [] });
+    renderizarCom(resumoGed);
+
+    // A fila exige DOCUMENTS_CLASSIFY; o número continua.
+    expect(cartao('Pendentes de classificação')).toHaveTextContent('5');
+    expect(atalho('Pendentes de classificação')).toBeNull();
+    expect(atalho('Aptos para transferência')).not.toBeNull();
+  });
+
+  it('não oferece atalho nenhum a quem não tem o módulo Documentos', () => {
+    entrarCom({ role: 'VIEWER', modulos: [], permissoes: ['DOCUMENTS_CLASSIFY'] });
+    renderizarCom(resumoGed);
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(nomes()).toHaveLength(8);
+  });
+
+  it('com o departamento sem documentos, mantém os indicadores e convida a protocolar', () => {
+    renderizarCom({ ...resumoGed, totalDocumentos: 0 });
+
+    // Dossiês e documentos sem departamento podem esperar classificação mesmo assim.
+    expect(cartao('Pendentes de classificação')).toHaveTextContent('5');
+    expect(screen.getByRole('link', { name: 'Protocolar documento' })).toBeInTheDocument();
+    expect(screen.queryByText('Gráfico de Fase')).not.toBeInTheDocument();
+  });
+
+  describe('Armazenamento', () => {
+    const com = (usadoBytes: number, contratadoBytes: number | null) =>
+      renderizarCom({ ...resumoGed, armazenamentoEmpresa: { usadoBytes, contratadoBytes } });
+
+    it('diz que é da empresa inteira e quanto do contratado foi usado', () => {
+      com(560 * GB, 1024 * GB);
+
+      expect(cartao('Armazenamento')).toHaveTextContent('560 GB de 1 TB');
+      expect(cartao('Armazenamento')).toHaveTextContent('Da empresa inteira');
+      expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '55');
+      expect(screen.queryByText(/comprar/i)).not.toBeInTheDocument();
+    });
+
+    it('sem limite contratado mostra só o usado, sem barra', () => {
+      com(1.5 * GB, null);
+
+      expect(cartao('Armazenamento')).toHaveTextContent('1,5 GB');
+      expect(cartao('Armazenamento')).toHaveTextContent('Da empresa inteira');
+      expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    });
+
+    it('acima do contratado diz isso em texto, com a barra cheia', () => {
+      com(60 * GB, 50 * GB);
+
+      expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
+      expect(cartao('Armazenamento')).toHaveTextContent('Acima do contratado');
+    });
   });
 });

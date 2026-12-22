@@ -6,16 +6,19 @@ import { ROLE } from '@ged/types';
 import { apiClient } from '../lib/api-client';
 import type { DashboardAdminSummaryDto, DashboardSummaryDto } from '../types';
 
-export function useDashboardSummary() {
+/** Resumo do Departamento ativo; sem ele, não consulta. */
+export function useDashboardSummary(departamentoId: string | undefined) {
   const { data: session } = useSession();
 
   return useQuery({
-    queryKey: ['dashboard', 'summary'],
+    queryKey: ['dashboard', 'summary', departamentoId],
     queryFn: () =>
-      apiClient.get<DashboardSummaryDto>('/dashboard/summary', {
+      apiClient.get<DashboardSummaryDto>(`/dashboard/summary?departamentoId=${departamentoId}`, {
         token: session?.user?.accessToken,
       }),
-    enabled: !!session?.user?.accessToken,
+    enabled: !!session?.user?.accessToken && departamentoId !== undefined,
+    // Quem volta da lista onde resolveu uma pendência precisa ver o número novo.
+    refetchOnMount: 'always',
   });
 }
 
