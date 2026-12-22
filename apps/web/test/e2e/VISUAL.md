@@ -86,11 +86,11 @@ Em `apps/web/visual-results/` (ignorada no git):
 
 As animações são congeladas no estado final, e o Tema e a largura mudam sem recarregar a página.
 
-## Linha de base (2026-12-19, depois do ticket #55)
+## Linha de base (2026-12-22, depois do ticket #55)
 
-As 42 telas do catálogo passam no modo estrito em RED e GED, nas 4 larguras e nos dois Temas: nenhuma
+As 44 telas do catálogo passam no modo estrito em RED e GED, nas 4 larguras e nos dois Temas: nenhuma
 falha de contraste nem rolagem lateral. Qualquer falha nova é regressão. A última execução completa é
-do #54; cada ticket seguinte conferiu as telas que mudou.
+do #55; cada ticket seguinte confere as telas que mudar.
 
 No #55, `/configuracoes` entrou no lugar de `/admin/settings`, e `/admin/plano-classificacao` saiu: os
 dois endereços antigos só desviam (`MOVED_ROUTES`, em `middleware.ts`).
