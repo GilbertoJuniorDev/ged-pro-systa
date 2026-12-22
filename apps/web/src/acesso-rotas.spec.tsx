@@ -95,8 +95,8 @@ const PERFIS: readonly (readonly [string, Record<string, unknown>, readonly Quem
   ['VIEWER sem módulo nem permissões', { role: 'VIEWER' }, ['todos']],
 ];
 
-/** Para onde o endereço manda este usuário; `null` quando abre ali mesmo. */
-function destino(path: string, user: Record<string, unknown> | null): string | null {
+/** Endereço completo para onde este usuário é mandado; `null` quando abre ali mesmo. */
+function desvio(path: string, user: Record<string, unknown> | null): URL | null {
   const session = user && {
     user: {
       modulos: [],
@@ -109,8 +109,11 @@ function destino(path: string, user: Record<string, unknown> | null): string | n
   const req = Object.assign(new NextRequest(`http://ged.local${path}`), { auth: session });
   const handler = middleware as unknown as (req: NextRequest) => NextResponse;
   const location = handler(req).headers.get('location');
-  return location === null ? null : new URL(location).pathname;
+  return location === null ? null : new URL(location);
 }
+
+const destino = (path: string, user: Record<string, unknown> | null): string | null =>
+  desvio(path, user)?.pathname ?? null;
 
 /** Endereços que o menu oferece a este usuário. */
 function itensDoMenu(user: Record<string, unknown>): string[] {
@@ -174,6 +177,14 @@ it('um endereço antigo leva direto ao novo e sem voltar', () => {
   for (const [antigo, novo] of Object.entries(MUDARAM)) {
     expect(destino(antigo, superAdmin)).toBe(novo);
     expect(destino(novo, superAdmin)).toBeNull();
+  }
+});
+
+it('um endereço antigo mantém os parâmetros ao levar ao novo', () => {
+  for (const [antigo, novo] of Object.entries(MUDARAM)) {
+    expect(desvio(`${antigo}?q=a%20b&pagina=2`, { role: 'ADMIN' })?.href).toBe(
+      `http://ged.local${novo}?q=a%20b&pagina=2`,
+    );
   }
 });
 
