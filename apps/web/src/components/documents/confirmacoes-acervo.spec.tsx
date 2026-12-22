@@ -3,17 +3,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { apiClient } from '@/lib/api-client';
-import { ArquivoDetailPageClient } from '@/app/(dashboard)/documents/arquivos/[id]/_components/arquivo-detail-page-client';
 import { ArquivosPageClient } from '@/app/(dashboard)/documents/arquivos/_components/arquivos-page-client';
 import { DocumentDetailPageClient } from '@/app/(dashboard)/documents/[id]/_components/document-detail-page-client';
 import { ExclusoesPendentesPageClient } from '@/app/(dashboard)/documents/exclusoes-pendentes/_components/exclusoes-pendentes-page-client';
 import { LixeiraPageClient } from '@/app/(dashboard)/documents/lixeira/_components/lixeira-page-client';
 import { TiposDocumentaisAdmin } from '@/components/admin/tipos-documentais/tipos-documentais-admin';
-import { DossieEncerramentoAcao } from './dossie-encerramento-acao';
-import { ArquivoDossiesPanel } from './explorer/arquivo-dossies-panel';
-import { ArquivosPanel } from './explorer/arquivos-panel';
-import { AvulsosPanel } from './explorer/avulsos-panel';
-import { DossiesPanel } from './explorer/dossies-panel';
+import { DocumentsExplorer } from './explorer/documents-explorer';
 
 let busca = '';
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -30,9 +25,9 @@ jest.mock('@/lib/api-client', () => ({
 const api = jest.mocked(apiClient);
 const DATAS = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
 const ARQUIVO = {
-  id: 'a1', codigo: 'FIN-2026-001', ano: 2026, nome: 'Contratos', descricao: null, departamentoId: 'dep', departamentoIds: [],
+  id: 'a1', codigo: 'FIN-2026-001', ano: 2026, nome: 'Contratos', descricao: null, departamentoId: 'dep', departamentoNome: 'Financeiro', departamentoIds: [],
   status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'FISICO', enderecamentoId: null, responsavel: null,
-  dataAbertura: '2026-01-02', dataEncerramento: null, dossiesCount: 0, ...DATAS,
+  dataAbertura: '2026-01-02', dataEncerramento: null, dossiesCount: 0, temDossies: false, ...DATAS,
 };
 const DOSSIE = {
   id: 'd1', nome: 'Processo 1', descricao: null, status: 'ABERTO' as const, dataAbertura: '2026-01-02', dataEncerramento: null,
@@ -80,21 +75,22 @@ interface Caso {
 
 const remover = { abrir: 'Remover', confirmar: 'Remover', metodo: 'delete' } as const;
 const encerrar = { abrir: 'Encerrar', confirmar: 'Encerrar', metodo: 'patch' } as const;
-const removerArquivo = { ...remover, titulo: 'Remover arquivo?', caminho: '/arquivos/a1' };
-const encerrarArquivo = { ...encerrar, titulo: 'Encerrar arquivo?', caminho: '/arquivos/a1/encerrar' };
-const removerDossie = { ...remover, titulo: 'Remover dossiê?', caminho: '/dossies/d1' };
+const removerArquivo = { ...remover, menu: 'Ações de Contratos', titulo: 'Remover arquivo?', caminho: '/arquivos/a1' };
+const encerrarArquivo = { ...encerrar, menu: 'Ações de Contratos', titulo: 'Encerrar arquivo?', caminho: '/arquivos/a1/encerrar' };
+const removerDossie = { ...remover, menu: 'Ações de Processo 1', titulo: 'Remover dossiê?', caminho: '/dossies/d1' };
+const encerrarDossie = { ...encerrar, menu: 'Ações de Processo 1', titulo: 'Encerrar dossiê?', caminho: '/dossies/d1/encerrar' };
 
 const CASOS: readonly Caso[] = [
   { nome: 'remover Arquivo, na lista', tela: <ArquivosPageClient />, ...removerArquivo },
   { nome: 'encerrar Arquivo, na lista', tela: <ArquivosPageClient />, ...encerrarArquivo },
-  { nome: 'remover Arquivo, no Acervo', tela: <ArquivosPanel />, ...removerArquivo },
-  { nome: 'encerrar Arquivo, no Acervo', tela: <ArquivosPanel />, ...encerrarArquivo },
-  { nome: 'remover Arquivo, no Detalhe', tela: <ArquivoDetailPageClient id="a1" />, ...removerArquivo },
-  { nome: 'encerrar Arquivo, no Detalhe', tela: <ArquivoDetailPageClient id="a1" />, ...encerrarArquivo },
-  { nome: 'encerrar Dossiê', tela: <DossieEncerramentoAcao dossie={DOSSIE} className="" />, ...encerrar, titulo: 'Encerrar dossiê?', caminho: '/dossies/d1/encerrar' },
-  { nome: 'remover Dossiê, no Arquivo', tela: <ArquivoDossiesPanel arquivoId="a1" />, ...removerDossie },
-  { nome: 'remover Dossiê, em Dossiês', tela: <DossiesPanel />, ...removerDossie },
-  { nome: 'remover Dossiê, em Avulsos', tela: <AvulsosPanel />, busca: 'avulsos=dossies', menu: 'Ações de Processo 1', ...removerDossie },
+  { nome: 'remover Arquivo, no Acervo', tela: <DocumentsExplorer />, ...removerArquivo },
+  { nome: 'encerrar Arquivo, no Acervo', tela: <DocumentsExplorer />, ...encerrarArquivo },
+  { nome: 'remover Arquivo, dentro dele', tela: <DocumentsExplorer />, busca: 'arquivo=a1', ...removerArquivo },
+  { nome: 'encerrar Arquivo, dentro dele', tela: <DocumentsExplorer />, busca: 'arquivo=a1', ...encerrarArquivo },
+  { nome: 'encerrar Dossiê', tela: <DocumentsExplorer />, busca: 'view=dossies', ...encerrarDossie },
+  { nome: 'remover Dossiê, no Arquivo', tela: <DocumentsExplorer />, busca: 'arquivo=a1', ...removerDossie },
+  { nome: 'remover Dossiê, em Dossiês', tela: <DocumentsExplorer />, busca: 'view=dossies', ...removerDossie },
+  { nome: 'remover Dossiê, em Avulsos', tela: <DocumentsExplorer />, busca: 'view=avulsos&avulsos=dossies', ...removerDossie },
   {
     nome: 'aprovar exclusão', tela: <ExclusoesPendentesPageClient />, abrir: 'Aprovar', titulo: 'Aprovar exclusão?',
     confirmar: 'Aprovar exclusão', metodo: 'post', caminho: '/documents/doc-1/pedido-exclusao/aprovar',
@@ -117,7 +113,12 @@ beforeEach(() => {
   jest.resetAllMocks();
   Element.prototype.scrollIntoView = jest.fn();
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { id: 'eu', role: 'SUPER_ADMIN', accessToken: 'token', departamentos: [] } },
+    data: {
+      user: {
+        id: 'eu', role: 'SUPER_ADMIN', accessToken: 'token',
+        departamentos: [{ id: 'dep', nome: 'Financeiro' }], selectedDepartmentId: 'dep',
+      },
+    },
     status: 'authenticated',
   });
   api.get.mockImplementation(async (rota: string) => responder(rota));

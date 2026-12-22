@@ -1,5 +1,5 @@
 import { auth } from '@/lib/auth';
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { DEPARTMENT_SELECTION_ROUTE, needsDepartmentSelection } from '@/lib/active-department';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
 
@@ -25,6 +25,20 @@ const MOVED_ROUTES: Readonly<Record<string, string>> = {
   '/admin/settings': '/configuracoes',
   '/admin/plano-classificacao': '/documents/classificacao',
 };
+
+// O antigo detalhe do Arquivo é o próprio Arquivo aberto no Acervo.
+const ARQUIVO_DETAIL_ROUTE = /^\/documents\/arquivos\/([^/]+)$/;
+
+/** O endereço novo, com os parâmetros do antigo; `null` se a tela não mudou de lugar. */
+function movedTarget(nextUrl: NextRequest['nextUrl']): NextRequest['nextUrl'] | null {
+  const arquivoId = ARQUIVO_DETAIL_ROUTE.exec(nextUrl.pathname)?.[1];
+  const movedTo = arquivoId === undefined ? MOVED_ROUTES[nextUrl.pathname] : '/documents';
+  if (!movedTo) return null;
+  const target = nextUrl.clone();
+  target.pathname = movedTo;
+  if (arquivoId !== undefined) target.searchParams.set('arquivo', arquivoId);
+  return target;
+}
 
 /**
  * Mapeamento de prefixo de rota → slug do módulo exigido.
@@ -112,12 +126,8 @@ export default auth((req) => {
     }
   }
 
-  const movedTo = MOVED_ROUTES[nextUrl.pathname];
-  if (movedTo) {
-    const target = nextUrl.clone(); // mantém os parâmetros
-    target.pathname = movedTo;
-    return NextResponse.redirect(target);
-  }
+  const target = movedTarget(nextUrl);
+  if (target) return NextResponse.redirect(target);
 
   return NextResponse.next();
 });

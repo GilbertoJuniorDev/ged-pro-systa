@@ -2,8 +2,8 @@
 
 import { useExplorerParams, type AvulsosView } from '@/hooks/use-explorer-params';
 import { cn } from '@/lib/utils';
-import { AvulsosDossies } from './avulsos-dossies';
 import { DocumentsList } from './documents-list';
+import { DossiesList } from './dossies-list';
 
 const SUB_TABS: readonly { value: AvulsosView; label: string }[] = [
   { value: 'documentos', label: 'Documentos avulsos' },
@@ -38,7 +38,7 @@ export function AvulsosPanel() {
           );
         })}
       </div>
-      {params.avulsos === 'documentos' ? <DocumentsList avulsos /> : <AvulsosDossies />}
+      {params.avulsos === 'documentos' ? <DocumentsList avulsos /> : <DossiesList avulsos />}
     </>
   );
 }

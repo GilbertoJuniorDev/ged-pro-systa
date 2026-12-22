@@ -7,6 +7,7 @@ import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { useArquivo } from '@/hooks/use-arquivos';
 import { useDossie } from '@/hooks/use-dossies';
 import { usePermissions } from '@/hooks/use-permissions';
+import { tituloDoArquivo } from '@/lib/arquivos';
 import { DocumentsExplorer } from '@/components/documents/explorer/documents-explorer';
 import { ExplorerBreadcrumb } from '@/components/documents/explorer/explorer-breadcrumb';
 import { EXPLORER_VIEW_LABELS } from '@/components/documents/explorer/explorer-tabs';
@@ -27,7 +28,7 @@ export function DocumentsPageClient() {
     mode === 'dossie-drill' && dossie
       ? dossie.nome
       : mode === 'arquivo-drill' && arquivo
-        ? `${arquivo.codigo} — ${arquivo.nome}`
+        ? tituloDoArquivo(arquivo)
         : EXPLORER_VIEW_LABELS[params.view];
 
   return (
@@ -54,21 +55,25 @@ export function DocumentsPageClient() {
             </Link>
           )}
           {params.view === 'arquivos' ? (
-            <button
-              onClick={() => setShowCreateArquivo(true)}
-              className="flex cursor-pointer items-center gap-2 rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-            >
-              <Plus className="h-4 w-4" />
-              Novo Arquivo
-            </button>
+            hasPermission('ARQUIVOS_MANAGE') && (
+              <button
+                onClick={() => setShowCreateArquivo(true)}
+                className="flex cursor-pointer items-center gap-2 rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+              >
+                <Plus className="h-4 w-4" />
+                Novo Arquivo
+              </button>
+            )
           ) : params.view === 'dossies' ? (
-            <button
-              onClick={() => setShowCreateDossie(true)}
-              className="flex cursor-pointer items-center gap-2 rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-            >
-              <Plus className="h-4 w-4" />
-              Novo Dossiê
-            </button>
+            hasPermission('DOSSIES_MANAGE') && (
+              <button
+                onClick={() => setShowCreateDossie(true)}
+                className="flex cursor-pointer items-center gap-2 rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+              >
+                <Plus className="h-4 w-4" />
+                Novo Dossiê
+              </button>
+            )
           ) : (
             <Link
               href="/documents/upload"

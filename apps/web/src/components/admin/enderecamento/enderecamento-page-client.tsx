@@ -38,7 +38,7 @@ function ArquivosGuardados({
         <ul className="divide-y divide-border rounded-lg border border-border">
           {data.data.map((arquivo) => (
             <li key={arquivo.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-              <Link href={`/documents/arquivos/${arquivo.id}`} className="min-w-0 truncate text-foreground hover:text-primary">
+              <Link href={`/documents?arquivo=${arquivo.id}`} className="min-w-0 truncate text-foreground hover:text-primary">
                 <span className="font-mono text-muted-foreground">{arquivo.codigo}</span> {arquivo.nome}
               </Link>
               <span className="shrink-0 text-xs text-muted-foreground">

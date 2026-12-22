@@ -2,11 +2,12 @@
 
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
 import type {
   ArquivoDto,
   ArquivoQuery,
+  ArquivosIndicadoresDto,
   CreateArquivoInput,
   PaginatedResult,
   ReabrirInput,
@@ -23,6 +24,7 @@ function buildQueryString(query: ArquivoQuery): string {
   if (query.enderecamentoId) params.set('enderecamentoId', query.enderecamentoId);
   if (query.status) params.set('status', query.status);
   if (query.ano) params.set('ano', String(query.ano));
+  if (query.nivelAcesso) params.set('nivelAcesso', query.nivelAcesso.join(','));
   if (query.search) params.set('search', query.search);
   if (query.page) params.set('page', String(query.page));
   if (query.limit) params.set('limit', String(query.limit));
@@ -40,6 +42,21 @@ export function useArquivos(query: ArquivoQuery = {}) {
         token: session?.user?.accessToken,
       }),
     enabled: !!session?.user?.accessToken,
+  });
+}
+
+// Totais gerais dos mesmos filtros da lista, sem a página.
+export function useArquivosIndicadores(query: Omit<ArquivoQuery, 'page' | 'limit'>) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['arquivos', 'indicadores', query],
+    queryFn: () =>
+      apiClient.get<ArquivosIndicadoresDto>(`/arquivos/indicadores${buildQueryString(query)}`, {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
+    placeholderData: keepPreviousData,
   });
 }
 

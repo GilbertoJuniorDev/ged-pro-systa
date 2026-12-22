@@ -65,6 +65,7 @@ const ROTAS: Readonly<Record<Quem, readonly string[]>> = {
 const MUDARAM: Readonly<Record<string, string>> = {
   '/admin/settings': '/configuracoes',
   '/admin/plano-classificacao': '/documents/classificacao',
+  '/documents/arquivos/arq-1': '/documents?arquivo=arq-1',
 };
 
 /** Regras que a própria página aplica, depois do middleware (`SomenteGed` e o aviso de permissão). */
@@ -112,8 +113,10 @@ function desvio(path: string, user: Record<string, unknown> | null): URL | null 
   return location === null ? null : new URL(location);
 }
 
-const destino = (path: string, user: Record<string, unknown> | null): string | null =>
-  desvio(path, user)?.pathname ?? null;
+function destino(path: string, user: Record<string, unknown> | null): string | null {
+  const url = desvio(path, user);
+  return url && url.pathname + url.search;
+}
 
 /** Endereços que o menu oferece a este usuário. */
 function itensDoMenu(user: Record<string, unknown>): string[] {
@@ -169,6 +172,7 @@ it('administrador de uma instância sem departamentos abre todas as Configuraç�
     '/documents/classificar-documentos',
     '/documents/transferencias',
     '/documents/exclusoes-pendentes',
+    '/documents/arquivos/arq-1',
   ]);
 });
 
@@ -182,9 +186,14 @@ it('um endereço antigo leva direto ao novo e sem voltar', () => {
 
 it('um endereço antigo mantém os parâmetros ao levar ao novo', () => {
   for (const [antigo, novo] of Object.entries(MUDARAM)) {
-    expect(desvio(`${antigo}?q=a%20b&pagina=2`, { role: 'ADMIN' })?.href).toBe(
-      `http://ged.local${novo}?q=a%20b&pagina=2`,
-    );
+    const esperado = new URL(novo, 'http://ged.local');
+    const url = desvio(`${antigo}?q=a%20b&pagina=2`, { role: 'ADMIN' });
+    expect(url?.pathname).toBe(esperado.pathname);
+    expect(Object.fromEntries(url?.searchParams ?? [])).toEqual({
+      ...Object.fromEntries(esperado.searchParams),
+      q: 'a b',
+      pagina: '2',
+    });
   }
 });
 

@@ -1,32 +1,21 @@
 'use client';
 
-import { NIVEL_ACESSO } from '@ged/types';
-import type { NivelAcesso } from '@/types';
 import { useDocuments, useDocumentosIndicadores } from '@/hooks/use-documents';
 import { useActiveDepartment } from '@/hooks/use-active-department';
-import { CONFIDENCIAIS, useExplorerParams, type ExplorerParams } from '@/hooks/use-explorer-params';
+import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { FASE_LABEL } from '@/lib/fases';
 import { FilterBar, FilterSelect } from '@/components/ui/filter-bar';
 import { Pagination } from '@/components/ui/pagination';
 import { ClasseFilter } from '../classe-filter';
 import { DossieFilter } from '../dossie-filter';
-import { NIVEL_ACESSO_LABEL } from '../nivel-acesso-badge';
+import { NivelAcessoFilter, niveisDoFiltro } from '../nivel-acesso-filter';
 import { DocumentsIndicadores } from './documents-indicadores';
 import { DocumentsTable } from './documents-table';
 
 const PAGE_LIMIT = 20;
 
 const FASE_OPTIONS = Object.entries(FASE_LABEL).map(([value, label]) => ({ value, label }));
-const NIVEL_OPTIONS = [
-  ...Object.entries(NIVEL_ACESSO_LABEL).map(([value, label]) => ({ value, label })),
-  { value: CONFIDENCIAIS, label: 'Confidenciais (Restrito e Sigiloso)' },
-];
-
-function niveis(conf: ExplorerParams['conf']): readonly NivelAcesso[] | undefined {
-  if (conf === '') return undefined;
-  return conf === CONFIDENCIAIS ? [NIVEL_ACESSO.RESTRITO, NIVEL_ACESSO.SIGILOSO] : [conf];
-}
 
 function tituloVazio(avulsos: boolean, restringe: boolean): string {
   if (restringe) return 'Nenhum documento encontrado com os filtros atuais.';
@@ -56,7 +45,7 @@ export function DocumentsList({ avulsos = false }: { readonly avulsos?: boolean 
     dossieId: dossieId || undefined,
     classeId: params.classe || undefined,
     fase: fase || undefined,
-    nivelAcesso: niveis(params.conf),
+    nivelAcesso: niveisDoFiltro(params.conf),
     validade: params.validade || undefined,
     search: params.q || undefined,
   };
@@ -94,13 +83,7 @@ export function DocumentsList({ avulsos = false }: { readonly avulsos?: boolean 
         {(usaClasse || params.classe !== '') && (
           <ClasseFilter value={params.classe} onChange={(v) => filtrar({ classe: v })} />
         )}
-        <FilterSelect
-          label="Nível de acesso"
-          allLabel="Todos os níveis"
-          value={params.conf}
-          onChange={(v) => filtrar({ conf: v })}
-          options={NIVEL_OPTIONS}
-        />
+        <NivelAcessoFilter value={params.conf} onChange={(v) => filtrar({ conf: v })} />
         {isGed && (
           <FilterSelect
             label="Fase"

@@ -1,8 +1,8 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { DOCUMENT_FASE, FILTRO_VALIDADE, NIVEL_ACESSO } from '@ged/types';
-import type { DocumentFase, FiltroValidade, NivelAcesso } from '@ged/types';
+import { ARQUIVO_STATUS, DOCUMENT_FASE, FILTRO_VALIDADE, NIVEL_ACESSO } from '@ged/types';
+import type { ArquivoStatus, DocumentFase, FiltroValidade, NivelAcesso } from '@ged/types';
 
 export type ExplorerView = 'arquivos' | 'dossies' | 'documentos' | 'avulsos';
 export type AvulsosView = 'documentos' | 'dossies';
@@ -17,7 +17,13 @@ export interface ExplorerParams {
   readonly arquivo?: string;
   readonly dossie?: string;
   readonly page: number;
-  readonly status: string;
+  /** De Arquivos ou de Dossiês: os dois são Abertos ou Encerrados. */
+  readonly status: ArquivoStatus | '';
+  readonly ano: string;
+  /** Local do Endereçamento, com os sublocais. */
+  readonly local: string;
+  /** Filtro por Arquivo da lista de Dossiês; `arquivo` é entrar no Arquivo. */
+  readonly filtroArquivo: string;
   readonly fase: DocumentFase | '';
   readonly conf: NivelAcesso | typeof CONFIDENCIAIS | '';
   readonly classe: string;
@@ -38,7 +44,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const BUSCA_MAX = 200; // limite da API
 
 // Filtros da lista: um valor inválido no endereço vale como nenhum, em vez de quebrar a tela.
-const FILTROS = ['fase', 'conf', 'classe', 'validade', 'filtroDossie'] as const;
+const FILTROS = [
+  'status',
+  'ano',
+  'local',
+  'filtroArquivo',
+  'fase',
+  'conf',
+  'classe',
+  'validade',
+  'filtroDossie',
+] as const;
 
 function umDe<T extends string>(valores: readonly T[], raw: string | null): T | '' {
   return valores.find((valor) => valor === raw) ?? '';
@@ -65,11 +81,9 @@ export function useExplorerParams(): {
   params: ExplorerParams;
   mode: ExplorerMode;
   setParams: (patch: ParamPatch, opts?: { mode: 'push' | 'replace' }) => void;
-  /** O endereço que `setParams` abriria, para links. */
-  hrefFor: (patch: ParamPatch) => string;
+  /** O endereço que `setParams` abriria, para links. `path` leva os mesmos filtros a outra tela. */
+  hrefFor: (patch: ParamPatch, path?: string) => string;
   setTab: (view: ExplorerView) => void;
-  drillArquivo: (arquivoId: string) => void;
-  drillDossie: (arquivoId: string | undefined, dossieId: string) => void;
   goToRoot: (view?: ExplorerView) => void;
 } {
   const router = useRouter();
@@ -94,7 +108,10 @@ export function useExplorerParams(): {
     arquivo,
     dossie,
     page: Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : 1,
-    status: searchParams.get('status') ?? '',
+    status: umDe(Object.values(ARQUIVO_STATUS), searchParams.get('status')),
+    ano: /^[12]\d{3}$/.exec(searchParams.get('ano') ?? '')?.[0] ?? '',
+    local: uuid(searchParams.get('local')),
+    filtroArquivo: uuid(searchParams.get('filtroArquivo')),
     fase: umDe(Object.values(DOCUMENT_FASE), searchParams.get('fase')),
     conf: umDe(NIVEIS, searchParams.get('conf')),
     classe: uuid(searchParams.get('classe')),
@@ -103,7 +120,7 @@ export function useExplorerParams(): {
     avulsos,
   };
 
-  function hrefFor(patch: ParamPatch): string {
+  function hrefFor(patch: ParamPatch, path = pathname): string {
     const next = new URLSearchParams(searchParams.toString());
     next.delete('depto'); // filtro de links antigos: o departamento vem da Tarja
     for (const key of FILTROS) if (params[key] === '') next.delete(key);
@@ -120,7 +137,7 @@ export function useExplorerParams(): {
       }
     }
     const qs = next.toString();
-    return qs ? `${pathname}?${qs}` : pathname;
+    return qs ? `${path}?${qs}` : path;
   }
 
   function setParams(patch: ParamPatch, opts: { mode: 'push' | 'replace' } = { mode: 'replace' }): void {
@@ -140,6 +157,9 @@ export function useExplorerParams(): {
         dossie: undefined,
         page: undefined,
         status: undefined,
+        ano: undefined,
+        local: undefined,
+        filtroArquivo: undefined,
         fase: undefined,
         conf: undefined,
         classe: undefined,
@@ -151,14 +171,6 @@ export function useExplorerParams(): {
     );
   }
 
-  function drillArquivo(arquivoId: string): void {
-    setParams({ arquivo: arquivoId, dossie: undefined, page: undefined }, { mode: 'push' });
-  }
-
-  function drillDossie(arquivoId: string | undefined, dossieId: string): void {
-    setParams({ arquivo: arquivoId, dossie: dossieId, page: undefined }, { mode: 'push' });
-  }
-
   function goToRoot(nextView?: ExplorerView): void {
     setParams(
       { view: nextView ?? params.view, arquivo: undefined, dossie: undefined, page: undefined },
@@ -166,5 +178,5 @@ export function useExplorerParams(): {
     );
   }
 
-  return { params, mode, setParams, hrefFor, setTab, drillArquivo, drillDossie, goToRoot };
+  return { params, mode, setParams, hrefFor, setTab, goToRoot };
 }

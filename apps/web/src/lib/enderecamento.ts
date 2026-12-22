@@ -47,18 +47,30 @@ export function montarArvoreEnderecamento(locais: readonly EnderecamentoDto[]): 
   return resultado;
 }
 
-// "Sede / Sala 2 / Caixa 7"; null sem local ou se o local não está na lista.
-export function caminhoDoLocal(id: string | null, locais: readonly EnderecamentoDto[]): string | null {
-  if (!id) return null;
+// Do prédio até o local; vazio sem local ou se o local não está na lista.
+function partesDoCaminho(id: string | null, locais: readonly EnderecamentoDto[]): string[] {
   const porId = new Map(locais.map((l) => [l.id, l]));
   const partes: string[] = [];
-  let atual = porId.get(id);
+  let atual = id === null ? undefined : porId.get(id);
   // O limite protege contra dados circulares (a API não os permite).
   while (atual && partes.length <= ORDEM_DOS_NIVEIS.length) {
     partes.unshift(atual.nome);
     atual = atual.paiId ? porId.get(atual.paiId) : undefined;
   }
-  return partes.length > 0 ? partes.join(' / ') : null;
+  return partes;
+}
+
+// "Sede / Sala 2 / Caixa 7"; null sem local ou se o local não está na lista.
+export function caminhoDoLocal(id: string | null, locais: readonly EnderecamentoDto[]): string | null {
+  return partesDoCaminho(id, locais).join(' / ') || null;
+}
+
+// O caminho para uma coluna: com os cinco níveis, a Prateleira vira "…". Prédio, Sala, Estante e
+// Caixa bastam para achar o Arquivo; o caminho inteiro fica no Arquivo aberto.
+export function caminhoResumidoDoLocal(id: string | null, locais: readonly EnderecamentoDto[]): string | null {
+  const partes = partesDoCaminho(id, locais);
+  if (partes.length === ORDEM_DOS_NIVEIS.length) partes[ORDEM_DOS_NIVEIS.indexOf('PRATELEIRA')] = '…';
+  return partes.join(' / ') || null;
 }
 
 export function opcoesDeLocal(locais: readonly EnderecamentoDto[]): ComboboxOption[] {

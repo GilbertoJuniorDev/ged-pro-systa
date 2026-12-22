@@ -52,7 +52,6 @@ const ROUTES = [
   '/documents?dossie=[dossieId]',
   '/documents/[documentoId]',
   '/documents/arquivos',
-  '/documents/arquivos/[arquivoId]',
   '/documents/classificacao',
   '/documents/classificar-documentos',
   '/documents/dossies',

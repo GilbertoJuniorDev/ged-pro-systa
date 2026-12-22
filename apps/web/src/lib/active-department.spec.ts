@@ -61,7 +61,7 @@ describe('pathAfterDepartmentSwitch', () => {
     ['/documents?view=avulsos&avulsos=dossies&page=2', '/documents?view=avulsos&avulsos=dossies'],
     ['/documents?arquivo=a1&dossie=d1', '/documents'],
     [`/documents/${documento}`, '/documents'],
-    ['/documents/arquivos/a1', '/documents/arquivos'],
+    ['/documents/arquivos?status=ABERTO&page=2', '/documents/arquivos'],
     ['/documents/lixeira', '/documents/lixeira'],
     ['/documents/upload', '/documents/upload'],
     ['/', '/'],

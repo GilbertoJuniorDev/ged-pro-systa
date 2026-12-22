@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { Breadcrumb, type BreadcrumbItem } from '@/components/ui/breadcrumb';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
+import { tituloDoArquivo } from '@/lib/arquivos';
 import type { ArquivoDto, DossieDto } from '@/types';
 import { EXPLORER_VIEW_LABELS } from './explorer-tabs';
 
@@ -25,7 +26,7 @@ export function ExplorerBreadcrumb({ arquivo, dossie }: Props) {
   ];
   if (arquivo) {
     items.push({
-      label: `${arquivo.codigo} — ${arquivo.nome}`,
+      label: tituloDoArquivo(arquivo),
       href: hrefFor({ arquivo: arquivo.id, dossie: undefined, page: undefined }),
     });
   }

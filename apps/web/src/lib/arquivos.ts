@@ -7,3 +7,8 @@ export function arquivoEhDoDepartamento(
 ): boolean {
   return arquivo.departamentoId === departamentoId || arquivo.departamentoIds.includes(departamentoId);
 }
+
+/** "FIN-2026-001 — Contratos" */
+export function tituloDoArquivo(arquivo: Pick<ArquivoDto, 'codigo' | 'nome'>): string {
+  return `${arquivo.codigo} — ${arquivo.nome}`;
+}

@@ -2,11 +2,12 @@
 
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
 import type {
   DossieDto,
   DossieQuery,
+  DossiesIndicadoresDto,
   NivelAcesso,
   PaginatedResult,
   ReabrirInput,
@@ -30,6 +31,7 @@ function buildQueryString(query: DossieQuery): string {
   const params = new URLSearchParams();
   if (query.departamentoId) params.set('departamentoId', query.departamentoId);
   if (query.arquivoId) params.set('arquivoId', query.arquivoId);
+  if (query.status) params.set('status', query.status);
   if (query.classeId) params.set('classeId', query.classeId);
   if (query.comClasse) params.set('comClasse', 'true');
   if (query.semArquivo) params.set('semArquivo', 'true');
@@ -50,6 +52,21 @@ export function useDossies(query: DossieQuery = {}, { enabled = true } = {}) {
         token: session?.user?.accessToken,
       }),
     enabled: enabled && !!session?.user?.accessToken,
+  });
+}
+
+// Totais gerais dos mesmos filtros da lista, sem a página.
+export function useDossiesIndicadores(query: Omit<DossieQuery, 'page' | 'limit'>) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['dossies', 'indicadores', query],
+    queryFn: () =>
+      apiClient.get<DossiesIndicadoresDto>(`/dossies/indicadores${buildQueryString(query)}`, {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -81,6 +98,8 @@ export function useCreateDossie() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
+      // O Arquivo mostra quantos Dossiês tem, e só pode ser removido sem nenhum.
+      void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
       void queryClient.invalidateQueries({ queryKey: ['dossies'] });
       toast.success('Dossiê criado com sucesso!');
     },
@@ -101,6 +120,8 @@ export function useUpdateDossie() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
+      // O Arquivo mostra quantos Dossiês tem, e só pode ser removido sem nenhum.
+      void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
       void queryClient.invalidateQueries({ queryKey: ['dossies'] });
       // Elevar o nível do dossiê pode elevar documentos contidos (cascata).
       void queryClient.invalidateQueries({ queryKey: ['documents'] });
@@ -123,6 +144,8 @@ export function useDeleteDossie() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
+      // O Arquivo mostra quantos Dossiês tem, e só pode ser removido sem nenhum.
+      void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
       void queryClient.invalidateQueries({ queryKey: ['dossies'] });
       toast.success('Dossiê removido com sucesso!');
     },
