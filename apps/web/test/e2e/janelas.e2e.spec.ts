@@ -223,9 +223,19 @@ test('no celular ocupa a tela inteira e o rodapé fica acima do teclado virtual'
   await expect(janela).toBeHidden();
 });
 
+/** Menu de um Arquivo sem Dossiês: só ele pode ser removido. */
+async function menuDeArquivoVazio(): Promise<Locator> {
+  const linha = page
+    .getByRole('table', { name: 'Arquivos' })
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: '0', exact: true }) });
+  await expect(linha.first(), 'precisa de um Arquivo sem Dossiês').toBeVisible();
+  return linha.first().getByRole('button', { name: /^Ações de / });
+}
+
 test('a confirmação começa no Cancelar, fecha de todas as formas e fica compacta no celular', async () => {
   await page.goto('/documents/arquivos');
-  const remover = page.getByRole('button', { name: 'Remover' }).first();
+  const menu = await menuDeArquivoVazio();
   const confirmacao = page.getByRole('dialog', { name: 'Remover arquivo?' });
   const acoes: readonly (() => Promise<void>)[] = [
     () => page.keyboard.press('Enter'), // o foco está no Cancelar
@@ -234,14 +244,16 @@ test('a confirmação começa no Cancelar, fecha de todas as formas e fica compa
     () => confirmacao.getByRole('button', { name: 'Fechar' }).click(),
   ];
   for (const acao of acoes) {
-    await remover.click();
+    await menu.click();
+    await page.getByRole('menuitem', { name: 'Remover' }).click();
     await expect(confirmacao.getByRole('button', { name: 'Cancelar' })).toBeFocused();
     await acao();
     await expect(confirmacao).toBeHidden();
-    await expect(remover).toBeFocused();
+    await expect(menu).toBeFocused();
   }
 
-  await remover.click();
+  await menu.click();
+  await page.getByRole('menuitem', { name: 'Remover' }).click();
   await page.setViewportSize({ width: 375, height: 667 });
   const caixa = await confirmacao.locator('form').boundingBox();
   expect(caixa?.width).toBeLessThan(375);
@@ -261,7 +273,8 @@ test('a confirmação continua aberta quando o envio falha, e todo tipo de aviso
         })
       : route.fallback(),
   );
-  await page.getByRole('button', { name: 'Remover' }).first().click();
+  await (await menuDeArquivoVazio()).click();
+  await page.getByRole('menuitem', { name: 'Remover' }).click();
   const confirmacao = page.getByRole('dialog', { name: 'Remover arquivo?' });
   await confirmacao.getByRole('button', { name: 'Remover' }).click();
 

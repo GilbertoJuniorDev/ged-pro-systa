@@ -64,7 +64,13 @@ async function conferirFormato(page: Page, janela: Locator, telaCheia: boolean):
 }
 
 /** Fecha por Esc, X e toque fora, sem aviso, e devolve o foco à origem. */
-async function fecharSemAviso(page: Page, janela: Locator, origem: Locator, telaCheia: boolean): Promise<void> {
+async function fecharSemAviso(
+  page: Page,
+  janela: Locator,
+  origem: Locator,
+  abrir: () => Promise<void>,
+  telaCheia: boolean,
+): Promise<void> {
   const formas = [
     () => page.keyboard.press('Escape'),
     () => janela.getByRole('button', { name: 'Fechar' }).click(),
@@ -72,7 +78,7 @@ async function fecharSemAviso(page: Page, janela: Locator, origem: Locator, tela
     ...(telaCheia && page.viewportSize()?.width === CELULAR.width ? [] : [() => page.mouse.click(5, 5)]),
   ];
   for (const fechar of formas) {
-    if (!(await janela.isVisible())) await origem.click();
+    if (!(await janela.isVisible())) await abrir();
     await expect(janela).toBeVisible();
     await fechar();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -121,6 +127,7 @@ test.describe('Acervo', () => {
     const telaCheia = alvo.preencher !== undefined;
     const abrir = async () => {
       await origem.click();
+      if (alvo.acao) await page.getByRole('menuitem', { name: alvo.acao, exact: true }).click();
       await expect(janela).toBeVisible();
     };
 
@@ -132,7 +139,7 @@ test.describe('Acervo', () => {
       await abrir();
       await page.waitForLoadState('networkidle'); // o que chega depois não conta como alteração
       await conferirFormato(page, janela, telaCheia);
-      await fecharSemAviso(page, janela, origem, telaCheia);
+      await fecharSemAviso(page, janela, origem, abrir, telaCheia);
     }
 
     await abrir();
@@ -214,7 +221,7 @@ test.describe('Portal, visitante anônimo', () => {
       await origem.click();
       await conferirFormato(page, janela, true);
       await expect(janela.getByLabel(/^Nome/)).toBeFocused();
-      await fecharSemAviso(page, janela, origem, true);
+      await fecharSemAviso(page, janela, origem, () => origem.click(), true);
     }
 
     await page.setViewportSize(CELULAR);
