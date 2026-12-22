@@ -18,6 +18,8 @@ const makeSummaryDto = (): DashboardSummaryGedResponseDto =>
     totalArquivos: 3,
     totalDocumentos: 10,
     armazenamentoTotalBytes: 2048,
+    armazenamentoEmpresa: { usadoBytes: 4096, contratadoBytes: null },
+    documentosVencidos: 0,
     itensPendentesClassificacao: 1,
     documentosAptosTransferencia: 2,
     documentosAguardandoDestinacao: 0,
@@ -60,9 +62,9 @@ describe('DashboardController', () => {
       dashboardService.getSummary.mockResolvedValue(dto);
       const user = makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER });
 
-      const result = await controller.summary(user);
+      const result = await controller.summary({ departamentoId: 'dept-1' }, user);
 
-      expect(dashboardService.getSummary).toHaveBeenCalledWith(user);
+      expect(dashboardService.getSummary).toHaveBeenCalledWith(user, 'dept-1');
       expect(result).toEqual(dto);
     });
   });

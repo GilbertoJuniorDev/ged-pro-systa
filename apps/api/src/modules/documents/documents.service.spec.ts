@@ -356,6 +356,9 @@ describe('DocumentsService', () => {
       await expect(
         service.findAll({ fase: DOCUMENT_FASE.CORRENTE }, makeJwtPayload()),
       ).rejects.toThrow(new BadRequestException('O filtro por Fase existe apenas no modo GED'));
+      await expect(service.findAll({ aptoTransferencia: true }, makeJwtPayload())).rejects.toThrow(
+        new BadRequestException('O filtro de aptos para transferência existe apenas no modo GED'),
+      );
       expect(documentRepository.findAll).not.toHaveBeenCalled();
     });
 

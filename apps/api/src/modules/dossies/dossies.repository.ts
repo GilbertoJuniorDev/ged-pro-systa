@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type { SelectQueryBuilder } from 'typeorm';
 import { Document, DOCUMENT_FASE, DOSSIE_STATUS, Dossie } from '@ged/database';
 import { accessScopeSqlFragment } from '../documents/access-scope';
+import { aplicarFiltroDeDossies } from './filtro-dossies';
 import type {
   IDossieRepository,
   DossieQueryFilter,
@@ -48,7 +48,7 @@ export class DossiesRepository implements IDossieRepository {
     } else {
       qb.leftJoinAndSelect('dossie.arquivo', 'arquivo');
     }
-    this.aplicarFiltro(qb, filter);
+    aplicarFiltroDeDossies(qb, filter);
 
     const [data, total] = await qb.getManyAndCount();
     return { data, total, page, limit };
@@ -56,44 +56,8 @@ export class DossiesRepository implements IDossieRepository {
 
   count(filter: DossieQueryFilter): Promise<number> {
     const qb = this.repo.createQueryBuilder('dossie');
-    this.aplicarFiltro(qb, filter);
+    aplicarFiltroDeDossies(qb, filter);
     return qb.getCount();
-  }
-
-  // Único predicado da lista, do total e dos indicadores: filtro novo entra aqui e vale nos três.
-  private aplicarFiltro(qb: SelectQueryBuilder<Dossie>, filter: DossieQueryFilter): void {
-    if (filter.departamentoId) {
-      qb.andWhere('dossie.departamento_id = :departamentoId', {
-        departamentoId: filter.departamentoId,
-      });
-    } else if (filter.allowedDepartamentoIds) {
-      qb.andWhere('dossie.departamento_id = ANY(:allowedDepartamentoIds)', {
-        allowedDepartamentoIds: [...filter.allowedDepartamentoIds],
-      });
-    }
-    if (filter.arquivoId !== undefined) {
-      qb.andWhere('dossie.arquivo_id = :arquivoId', { arquivoId: filter.arquivoId });
-    }
-    if (filter.status) {
-      qb.andWhere('dossie.status = :status', { status: filter.status });
-    }
-    if (filter.classeId) {
-      qb.andWhere('dossie.classe_id = :classeId', { classeId: filter.classeId });
-    }
-    if (filter.semClasse) {
-      qb.andWhere('dossie.classe_id IS NULL');
-    }
-    if (filter.comClasse) {
-      qb.andWhere('dossie.classe_id IS NOT NULL');
-    }
-    if (filter.semArquivo) {
-      qb.andWhere('dossie.arquivo_id IS NULL');
-    }
-    if (filter.search) {
-      qb.andWhere('(dossie.nome ILIKE :search OR dossie.descricao ILIKE :search)', {
-        search: `%${filter.search}%`,
-      });
-    }
   }
 
   findById(id: string): Promise<Dossie | null> {

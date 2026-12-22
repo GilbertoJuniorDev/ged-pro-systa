@@ -79,6 +79,8 @@ export interface DocumentQueryFilter {
   // Quando true, só documentos com Classe, própria ou do Dossiê.
   readonly comClasse?: boolean;
   readonly fase?: DocumentFase;
+  // Quando true, só os aptos para transferência (ver ciclo-de-vida-sql.ts).
+  readonly aptoTransferencia?: boolean;
   // Um ou mais níveis.
   readonly nivelAcesso?: readonly NivelAcesso[];
   // Ver validade.ts.

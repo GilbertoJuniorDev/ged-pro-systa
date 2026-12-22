@@ -1,0 +1,46 @@
+import { DOCUMENT_FASE, EVENTO_INICIO, UNIDADE_PRAZO } from '@ged/database';
+import { FASE_APTA_TRANSFERENCIA } from './ciclo-de-vida';
+
+// `calcularCicloDeVida` (ciclo-de-vida.ts) em SQL, para filtrar e contar sem carregar os
+// Documentos. Mesmas premissas de DocumentsService.toResponseDto: a versão de Temporalidade
+// fixada no Documento; e o encerramento do Dossiê ou, com ele aberto, o do seu Arquivo.
+// O db-spec do Dashboard compara os dois. Some `cicloDeVidaSqlParams()` aos binds da consulta.
+
+// Data + prazo, como `adicionarMeses`: o dia que não existe no mês de chegada passa ao seguinte
+// (31/01 + 1 mês = 03/03), enquanto `data + intervalo` do Postgres pararia no fim do mês.
+function vencimento(data: string, prazo: 'prazo_corrente' | 'prazo_intermediario'): string {
+  const meses = `t.${prazo} * (CASE WHEN t.unidade = '${UNIDADE_PRAZO.ANOS}' THEN 12 ELSE 1 END)`;
+  return `(date_trunc('month', CAST(${data} AS timestamp))
+    + make_interval(months => ${meses})
+    + make_interval(days => CAST(EXTRACT(DAY FROM ${data}) AS int) - 1))`;
+}
+
+// O vencimento é a meia-noite UTC do dia, qualquer que seja o fuso da sessão do banco.
+const AGORA = `(CAST(:agoraDoCiclo AS timestamptz) AT TIME ZONE 'UTC')`;
+
+/** `aptoTransferencia`. Início nulo (Dossiê aberto, avulso por encerramento) nunca conta. */
+export function aptoTransferenciaSqlFragment(documentAlias = 'document'): string {
+  const inicio = `(CASE WHEN t.evento_inicio = '${EVENTO_INICIO.DATA_DOCUMENTO}'
+    THEN ${documentAlias}.data_documento
+    ELSE COALESCE(d.data_encerramento, CAST(a.data_encerramento AS date)) END)`;
+  return `(${documentAlias}.fase = '${FASE_APTA_TRANSFERENCIA}' AND EXISTS (
+    SELECT 1 FROM temporalidades t
+    LEFT JOIN dossies d ON d.id = ${documentAlias}.dossie_id
+    LEFT JOIN arquivos a ON a.id = d.arquivo_id
+    WHERE t.id = ${documentAlias}.temporalidade_id
+      AND ${vencimento(inicio, 'prazo_corrente')} <= ${AGORA}
+  ))`;
+}
+
+/** `aguardandoDestinacao`: conta da transferência, qualquer que seja o evento de início. */
+export function aguardandoDestinacaoSqlFragment(documentAlias = 'document'): string {
+  return `(${documentAlias}.fase = '${DOCUMENT_FASE.INTERMEDIARIA}' AND EXISTS (
+    SELECT 1 FROM temporalidades t
+    WHERE t.id = ${documentAlias}.temporalidade_id
+      AND ${vencimento(`${documentAlias}.fase_desde`, 'prazo_intermediario')} <= ${AGORA}
+  ))`;
+}
+
+export function cicloDeVidaSqlParams(agora: Date = new Date()): { readonly agoraDoCiclo: string } {
+  return { agoraDoCiclo: agora.toISOString() };
+}

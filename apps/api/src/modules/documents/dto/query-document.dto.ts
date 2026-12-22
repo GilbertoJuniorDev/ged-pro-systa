@@ -39,6 +39,12 @@ export class QueryDocumentDto {
   @IsIn(Object.values(DOCUMENT_FASE))
   readonly fase?: DocumentFase;
 
+  // Só os aptos para transferência; como a Fase, só no GED.
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  readonly aptoTransferencia?: boolean;
+
   // Um nível, ou vários separados por vírgula (RESTRITO,SIGILOSO).
   @IsOptional()
   @Transform(toList)

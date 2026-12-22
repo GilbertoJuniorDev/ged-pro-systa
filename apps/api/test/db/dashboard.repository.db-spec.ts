@@ -226,7 +226,7 @@ describe('DashboardRepository (Postgres)', () => {
         excluidoEm: new Date(),
       });
 
-      await expect(repository.countAptosTransferencia(null)).resolves.toBe(2);
+      await expect(repository.countAptosTransferencia({ accessScope: null })).resolves.toBe(2);
     });
 
     it('should apply the access scope', async () => {
@@ -253,8 +253,8 @@ describe('DashboardRepository (Postgres)', () => {
       }
       const scope: AccessScope = { userId: crypto.randomUUID(), userDepartamentoIds: [meu.id] };
 
-      await expect(repository.countAptosTransferencia(scope)).resolves.toBe(1);
-      await expect(repository.countAptosTransferencia(null)).resolves.toBe(2);
+      await expect(repository.countAptosTransferencia({ accessScope: scope })).resolves.toBe(1);
+      await expect(repository.countAptosTransferencia({ accessScope: null })).resolves.toBe(2);
     });
   });
 
@@ -276,7 +276,7 @@ describe('DashboardRepository (Postgres)', () => {
       await seed.document({ ...base, faseDesde: anosAtras(1) });
       await seed.document({ ...base, faseDesde: anosAtras(4), fase: DOCUMENT_FASE.CORRENTE });
 
-      await expect(repository.countAguardandoDestinacao(null)).resolves.toBe(1);
+      await expect(repository.countAguardandoDestinacao({ accessScope: null })).resolves.toBe(1);
     });
   });
 
@@ -287,20 +287,21 @@ describe('DashboardRepository (Postgres)', () => {
     ['escopo de usuário', () => ({ userId: crypto.randomUUID(), userDepartamentoIds: [] })],
   ])('todas as consultas (%s)', (_nome, scopeFactory) => {
     it('should execute every query without SQL errors', async () => {
-      const scope = scopeFactory();
+      const filtro = { accessScope: scopeFactory() };
       // Em sequência: a transação do teste usa uma única conexão.
       const consultas: ReadonlyArray<() => Promise<unknown>> = [
-        () => repository.countTotal(scope),
-        () => repository.countByFase(scope),
-        () => repository.countByNivelAcesso(scope),
-        () => repository.countByDestinacaoFinal(scope),
-        () => repository.countArquivos(scope),
-        () => repository.countPendentesClassificacao(scope),
-        () => repository.countAptosTransferencia(scope),
-        () => repository.countAguardandoDestinacao(scope),
-        () => repository.countVencidos(scope),
-        () => repository.sumArmazenamentoBytes(scope),
-        () => repository.countCriadosPorMes(scope, anosAtras(1)),
+        () => repository.countTotal(filtro),
+        () => repository.countByFase(filtro),
+        () => repository.countByNivelAcesso(filtro),
+        () => repository.countByDestinacaoFinal(filtro),
+        () => repository.countArquivos(filtro),
+        () => repository.countPendentesClassificacao(filtro),
+        () => repository.countAptosTransferencia(filtro),
+        () => repository.countAguardandoDestinacao(filtro),
+        () => repository.countVencidos(filtro),
+        () => repository.sumArmazenamentoBytes(filtro),
+        () => repository.sumArmazenamentoEmpresaBytes(),
+        () => repository.countCriadosPorMes(filtro, anosAtras(1)),
         () => repository.countPorDepartamento(),
         () => repository.countUsuariosAtivos(),
         () => repository.countDepartamentos(),
