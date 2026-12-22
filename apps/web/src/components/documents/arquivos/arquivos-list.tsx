@@ -82,7 +82,7 @@ export function ArquivosList() {
           {
             header: 'Nome',
             cell: (a) => a.nome,
-            note: (a) => <span className="text-xs text-muted-foreground tabular-nums">{a.codigo}</span>,
+            note: (a) => <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{a.codigo}</span>,
           },
           { header: 'Departamento', cell: (a) => a.departamentoNome },
           {

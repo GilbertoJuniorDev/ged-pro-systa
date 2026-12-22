@@ -94,3 +94,6 @@ do #55; cada ticket seguinte confere as telas que mudar.
 
 No #55, `/configuracoes` entrou no lugar de `/admin/settings`, e `/admin/plano-classificacao` saiu: os
 dois endereços antigos só desviam (`MOVED_ROUTES`, em `middleware.ts`).
+
+No #64, `/documents/arquivos/[arquivoId]` saiu do catálogo: o endereço desvia para
+`/documents?arquivo=[arquivoId]`, que já estava nele. São 43 telas.
