@@ -62,7 +62,6 @@ export function needsDepartmentSelection(session: DepartmentSelection, pathname:
  */
 export function pathAfterDepartmentSwitch(pathname: string, search: URLSearchParams): string {
   if (isSettingsPath(pathname)) return search.size > 0 ? `${pathname}?${search}` : pathname;
-  if (/^\/documents\/arquivos\/[^/]+$/.test(pathname)) return '/documents/arquivos';
   if (/^\/documents\/[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(pathname)) return '/documents';
   if (pathname !== '/documents') return pathname;
 

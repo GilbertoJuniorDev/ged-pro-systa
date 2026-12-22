@@ -19,7 +19,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import type { JwtPayload } from '@ged/types';
+import type { DossiesIndicadoresDto, JwtPayload } from '@ged/types';
 import { DOSSIE_STATUS, MODO_USO } from '@ged/database';
 import type { Dossie } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
@@ -30,7 +30,7 @@ import { CreateDossieDto } from './dto/create-dossie.dto';
 import { UpdateDossieDto } from './dto/update-dossie.dto';
 import { DossieResponseDto } from './dto/dossie-response.dto';
 import { ReabrirDto } from '../../common/dto/reabrir.dto';
-import { QueryDossieDto } from './dto/query-dossie.dto';
+import { QueryDossieDto, QueryIndicadoresDossieDto } from './dto/query-dossie.dto';
 
 interface PaginatedDossieResponse {
   readonly data: DossieResponseDto[];
@@ -84,6 +84,17 @@ export class DossiesController {
         ),
     );
     return { data, total: result.total, page: result.page, limit: result.limit };
+  }
+
+  // Antes de ':id' para não ser capturada como id.
+  @Get('indicadores')
+  @ApiOperation({ summary: 'Totais gerais dos filtros da lista de Dossiês, sem página' })
+  @ApiResponse({ status: 200, description: 'Total, abertos, encerrados e uso de Classe' })
+  indicadores(
+    @Query() query: QueryIndicadoresDossieDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<DossiesIndicadoresDto> {
+    return this.dossiesService.indicadores(query, user);
   }
 
   @Get(':id')

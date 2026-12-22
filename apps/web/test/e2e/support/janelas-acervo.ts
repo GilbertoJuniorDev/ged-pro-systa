@@ -9,8 +9,10 @@ export interface JanelaAcervo {
   readonly rota: string;
   readonly titulo: string | RegExp;
   readonly modo?: ModoUso;
-  /** Nome do botão que abre, e que recebe o foco de volta. */
-  readonly botao: string;
+  /** Nome do botão que abre, ou do menu com a ação que abre, e que recebe o foco de volta. */
+  readonly botao: string | RegExp;
+  /** Item do menu `botao` que abre a janela. */
+  readonly acao?: string;
   /** Estado que os dados de exemplo não têm: os campos são trocados na resposta da API. */
   readonly simular?: { readonly api: RegExp; readonly campos: Record<string, unknown> };
   /** Ausente numa confirmação. Muda a janela até ela poder ser enviada. */
@@ -36,14 +38,17 @@ const motivo = (rotulo: string) => ({
 });
 const nome = { preencher: nomear, digitado: campoNome, valor: NOME };
 
+const MENU = /^Ações de /;
+
 export const JANELAS_ACERVO: readonly JanelaAcervo[] = [
   { nome: 'arquivo-novo', rota: '/documents/arquivos', titulo: 'Novo Arquivo', botao: 'Novo Arquivo', ...nome },
-  { nome: 'arquivo-editar', rota: '/documents/arquivos/[arquivoId]', titulo: /^Editar Arquivo /, botao: 'Editar', ...nome },
+  { nome: 'arquivo-editar', rota: '/documents?arquivo=[arquivoId]', titulo: /^Editar Arquivo /, botao: MENU, acao: 'Editar', ...nome },
   {
     nome: 'arquivo-reabrir',
     rota: '/documents?view=arquivos',
     titulo: 'Reabrir arquivo?',
-    botao: 'Reabrir',
+    botao: MENU,
+    acao: 'Reabrir',
     simular: { api: /:\d+\/arquivos\?/, campos: { status: 'ENCERRADO' } },
     ...motivo('Motivo da reabertura'),
   },
@@ -59,12 +64,13 @@ export const JANELAS_ACERVO: readonly JanelaAcervo[] = [
     digitado: campoNome,
     valor: NOME,
   },
-  { nome: 'dossie-editar', rota: '/documents?view=dossies', titulo: 'Editar Dossiê', botao: 'Editar', ...nome },
+  { nome: 'dossie-editar', rota: '/documents?view=dossies', titulo: 'Editar Dossiê', botao: MENU, acao: 'Editar', ...nome },
   {
     nome: 'dossie-reabrir',
     rota: '/documents?view=dossies',
     titulo: 'Reabrir dossiê?',
-    botao: 'Reabrir',
+    botao: MENU,
+    acao: 'Reabrir',
     simular: { api: /:\d+\/dossies\?/, campos: { status: 'ENCERRADO' } },
     ...motivo('Motivo da reabertura'),
   },

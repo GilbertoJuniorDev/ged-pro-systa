@@ -194,7 +194,7 @@ describe('Sidebar', () => {
     ['/documents', 'Acervo'],
     ['/documents/doc-1', 'Acervo'],
     ['/documents/lixeira', 'Acervo'],
-    ['/documents/arquivos/arq-1', 'Arquivos'],
+    ['/documents/arquivos', 'Arquivos'],
     ['/documents/upload', 'Protocolo'],
     ['/documents/transferencias', 'Transferências'],
     ['/documents/classificacao', 'Plano de Classificação'],

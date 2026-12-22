@@ -43,6 +43,8 @@ function arquivo(id: string, codigo: string, nome: string, enderecamentoId: stri
     responsavel: null,
     dataAbertura: '2026-01-01',
     departamentoId: 'dept',
+    departamentoNome: 'Financeiro',
+    temDossies: false,
     departamentoIds: [],
     dossiesCount: 0,
     createdAt: '2026-01-01T00:00:00Z',
@@ -87,7 +89,7 @@ describe('EnderecamentoPageClient', () => {
 
     expect(screen.getByRole('heading', { name: 'Sede / Sala 2' })).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /FIN-2026-001/ });
-    expect(link).toHaveAttribute('href', '/documents/arquivos/a1');
+    expect(link).toHaveAttribute('href', '/documents?arquivo=a1');
     expect(screen.getByText('Sede / Sala 2 / Caixa 7')).toBeInTheDocument();
   });
 

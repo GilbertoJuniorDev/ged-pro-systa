@@ -1,6 +1,7 @@
 import type { EnderecamentoDto, NivelEnderecamento } from '@/types';
 import {
   caminhoDoLocal,
+  caminhoResumidoDoLocal,
   montarArvoreEnderecamento,
   niveisPermitidosSob,
   opcoesDeLocal,
@@ -32,6 +33,19 @@ describe('montarArvoreEnderecamento', () => {
 describe('caminhoDoLocal', () => {
   it('monta o caminho do prédio até o local', () => {
     expect(caminhoDoLocal('cx', LOCAIS)).toBe('Sede / Sala 2 / Caixa 7');
+  });
+
+  it('resume só o caminho com os cinco níveis, sem a Prateleira', () => {
+    const completo = [
+      SEDE,
+      SALA_2,
+      no('e1', 'ESTANTE', 'Estante 1', 's2'),
+      no('p3', 'PRATELEIRA', 'Prateleira 3', 'e1'),
+      no('c9', 'CAIXA', 'Caixa 9', 'p3'),
+    ];
+    expect(caminhoResumidoDoLocal('c9', completo)).toBe('Sede / Sala 2 / Estante 1 / … / Caixa 9');
+    expect(caminhoResumidoDoLocal('p3', completo)).toBe('Sede / Sala 2 / Estante 1 / Prateleira 3');
+    expect(caminhoResumidoDoLocal(null, completo)).toBeNull();
   });
 
   it('devolve null sem local ou para local desconhecido', () => {

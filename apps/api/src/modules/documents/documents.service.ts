@@ -32,7 +32,11 @@ import type { IPermissionChecker } from '../../common/guards/permissions.guard';
 import { assertPodeClassificar } from './authorization/can-classify';
 import { podeAlterarDocumento, resolveAccessScope } from './access-scope';
 import { validadeComoData } from './validade';
-import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../nivel-acesso/nivel-acesso';
+import {
+  DOCUMENTO_NO_DOSSIE,
+  NIVEIS_CONFIDENCIAIS,
+  assertNaoMenosRestritoQueOPai,
+} from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import type { UploadDocumentData } from './use-cases/upload-document.use-case';
@@ -92,9 +96,6 @@ export interface LiberacoesDeAcesso {
   readonly acessoDepartamentoIds: string[];
   readonly acessoUsuarioIds: string[];
 }
-
-// Rótulo de tela "Confidenciais": tudo que não é Público.
-const NIVEIS_CONFIDENCIAIS = [NIVEL_ACESSO.RESTRITO, NIVEL_ACESSO.SIGILOSO] as const;
 
 export interface AdocaoDeTemporalidade {
   readonly document: Document;

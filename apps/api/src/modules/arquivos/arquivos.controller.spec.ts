@@ -30,7 +30,7 @@ const makeArquivo = (overrides: Partial<Arquivo> = {}): Arquivo =>
     departamentoId: 'dept-1',
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
-    departamento: {} as Department,
+    departamento: { nome: 'Financeiro' } as Department,
     ...overrides,
   }) as Arquivo;
 
@@ -121,7 +121,7 @@ describe('ArquivosController', () => {
       arquivosService.findDepartamentoIdsByArquivos.mockResolvedValue(
         new Map([['arquivo-1', ['dept-2']]]),
       );
-      arquivosService.countDossiesByArquivo.mockResolvedValue(new Map([['arquivo-2', 3]]));
+      arquivosService.countDossiesByArquivo.mockResolvedValue(new Map([['arquivo-2', { visiveis: 0, temDossies: true }]]));
 
       const result = await controller.findAll({}, makeJwtPayload());
 
@@ -133,10 +133,10 @@ describe('ArquivosController', () => {
       ]);
       expect(arquivosService.countDossiesByArquivo).toHaveBeenCalledTimes(1);
       expect(result.data[0]).toEqual(
-        expect.objectContaining({ id: 'arquivo-1', departamentoIds: ['dept-2'], dossiesCount: 0 }),
+        expect.objectContaining({ id: 'arquivo-1', departamentoIds: ['dept-2'], dossiesCount: 0, temDossies: false }),
       );
       expect(result.data[1]).toEqual(
-        expect.objectContaining({ id: 'arquivo-2', departamentoIds: [], dossiesCount: 3 }),
+        expect.objectContaining({ id: 'arquivo-2', departamentoNome: 'Financeiro', departamentoIds: [], dossiesCount: 0, temDossies: true }),
       );
     });
   });

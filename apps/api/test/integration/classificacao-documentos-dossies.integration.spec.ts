@@ -32,6 +32,7 @@ import { DossiesController } from '@/modules/dossies/dossies.controller';
 import { DossiesService, DOSSIE_REPOSITORY } from '@/modules/dossies/dossies.service';
 import type {
   CreateDossieData,
+  DossieQueryFilter,
   IDossieRepository,
   UpdateDossieData,
 } from '@/modules/dossies/interfaces/dossie-repository.interface';
@@ -112,9 +113,16 @@ class InMemoryDossieRepository implements IDossieRepository {
 
   constructor(private readonly banco: Banco) {}
 
-  async findAll(): Promise<{ data: Dossie[]; total: number; page: number; limit: number }> {
-    const data = [...this.banco.dossies.values()] as Dossie[];
+  async findAll(filter: DossieQueryFilter): Promise<{ data: Dossie[]; total: number; page: number; limit: number }> {
+    const data = [...this.banco.dossies.values()].filter(
+      (d) =>
+        (!filter.status || d.status === filter.status) && (!filter.comClasse || d.classeId !== null),
+    ) as Dossie[];
     return { data, total: data.length, page: 1, limit: 20 };
+  }
+
+  async count(filter: DossieQueryFilter): Promise<number> {
+    return (await this.findAll(filter)).total;
   }
 
   async findById(id: string): Promise<Dossie | null> {
@@ -380,6 +388,21 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
       expect(body.data).toEqual(
         expect.objectContaining({ classeId, temporalidadeId: null, departamentoId: DEPT }),
       );
+    });
+
+    it('should give general totals and whether Classe is used, refusing page and invalid filters', async () => {
+      const classeId = await classeFolha('010.1');
+      for (const nome of ['Um', 'Dois']) {
+        await http().post('/dossies').set('Authorization', token()).send({ nome, departamentoId: DEPT, classeId }).expect(201);
+      }
+      const totais = (query = '') =>
+        http().get(`/dossies/indicadores${query}`).set('Authorization', token());
+
+      expect((await totais().expect(200)).body.data).toEqual({
+        total: 2, abertos: 2, encerrados: 0, usaClasse: true,
+      });
+      await totais('?page=2').expect(400);
+      await totais('?status=ATIVO').expect(400);
     });
 
     it('should refuse a Classe that is not folha', async () => {

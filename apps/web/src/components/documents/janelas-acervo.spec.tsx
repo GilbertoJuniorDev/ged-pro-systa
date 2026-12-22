@@ -4,25 +4,24 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import type { ArquivoDto, DocumentDto, DossieDto } from '@/types';
 import { apiClient } from '@/lib/api-client';
-import { ArquivoDetailPageClient } from '@/app/(dashboard)/documents/arquivos/[id]/_components/arquivo-detail-page-client';
 import { ArquivosPageClient } from '@/app/(dashboard)/documents/arquivos/_components/arquivos-page-client';
 import { EditConfidentialityDialog } from '@/app/(dashboard)/documents/[id]/_components/edit-confidentiality-dialog';
 import { CadastroDownloadModal } from '@/app/(public)/portal/_components/cadastro-download-modal';
 import { CreateArquivoDialog } from './create-arquivo-dialog';
 import { CreateDossieDialog } from './create-dossie-dialog';
-import { DossieEncerramentoAcao } from './dossie-encerramento-acao';
 import { EditArquivoDialog } from './edit-arquivo-dialog';
 import { EditDocumentClassificationDialog } from './edit-document-classification-dialog';
 import { EditDossieDialog } from './edit-dossie-dialog';
-import { ArquivosPanel } from './explorer/arquivos-panel';
+import { DocumentsExplorer } from './explorer/documents-explorer';
 import { TransferenciaList } from './transferencia-list';
 
+let busca = '';
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
   useParams: () => ({ id: 'a1' }),
   usePathname: () => '/documents',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(busca),
 }));
 jest.mock('@/lib/public-download', () => ({ downloadPublicFile: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@/lib/api-client', () => ({
@@ -38,9 +37,9 @@ const CLASSE = { id: 'b7f1a1de-0000-4000-8000-000000000002', codigo: '010', nome
 const MARIA = { id: 'b7f1a1de-0000-4000-8000-000000000003', nome: 'Maria' };
 
 const ARQUIVO: ArquivoDto = {
-  id: 'a1', codigo: 'FIN-2026-001', ano: 2026, sequencia: 1, nome: 'Contratos', descricao: null, departamentoId: FIN.id, departamentoIds: [],
+  id: 'a1', codigo: 'FIN-2026-001', ano: 2026, sequencia: 1, nome: 'Contratos', descricao: null, departamentoId: FIN.id, departamentoNome: FIN.nome, departamentoIds: [],
   status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'FISICO', enderecamentoId: null,
-  responsavel: MARIA, dataAbertura: '2026-01-02', dataEncerramento: null, encerradoPorId: null, dossiesCount: 0, ...DATAS,
+  responsavel: MARIA, dataAbertura: '2026-01-02', dataEncerramento: null, encerradoPorId: null, dossiesCount: 0, temDossies: false, ...DATAS,
 };
 const DOSSIE: DossieDto = {
   id: 'd1', nome: 'Processo 1', descricao: null, status: 'ABERTO', dataAbertura: '2026-01-02', dataEncerramento: null,
@@ -228,6 +227,7 @@ async function abrir(elemento: ReactElement) {
 }
 
 beforeEach(() => {
+  busca = '';
   jest.useFakeTimers({ now: new Date('2026-06-15T15:00:00Z'), advanceTimers: true });
   jest.resetAllMocks();
   window.localStorage.clear();
@@ -323,28 +323,33 @@ it('should keep the Classe, and offer no other department, for a Documento witho
 const pagina = (item: unknown) => ({ data: [item], total: 1, page: 1, limit: 20 });
 
 describe.each([
-  { nome: 'Dossiê', tela: <DossieEncerramentoAcao dossie={{ ...DOSSIE, status: 'ENCERRADO' }} className="" />, caminho: '/dossies/d1/reabrir' },
-  { nome: 'Arquivo, na lista de Arquivos', tela: <ArquivosPageClient />, caminho: '/arquivos/a1/reabrir' },
-  { nome: 'Arquivo, no Acervo', tela: <ArquivosPanel />, caminho: '/arquivos/a1/reabrir' },
-  { nome: 'Arquivo, no Detalhe', tela: <ArquivoDetailPageClient id="a1" />, caminho: '/arquivos/a1/reabrir' },
-])('reabrir $nome', ({ tela, caminho }) => {
+  { nome: 'Dossiê', tela: <DocumentsExplorer />, url: 'view=dossies', item: 'Processo 1', caminho: '/dossies/d1/reabrir' },
+  { nome: 'Arquivo, na lista de Arquivos', tela: <ArquivosPageClient />, url: '', item: 'Contratos', caminho: '/arquivos/a1/reabrir' },
+  { nome: 'Arquivo, no Acervo', tela: <DocumentsExplorer />, url: '', item: 'Contratos', caminho: '/arquivos/a1/reabrir' },
+  { nome: 'Arquivo, dentro dele', tela: <DocumentsExplorer />, url: 'arquivo=a1', item: 'Contratos', caminho: '/arquivos/a1/reabrir' },
+])('reabrir $nome', ({ tela, url, item, caminho }) => {
   it('should keep the typed reason when the request fails, and close when it works', async () => {
+    busca = url;
     const encerrado = { ...ARQUIVO, status: 'ENCERRADO' };
     const padrao = api.get.getMockImplementation();
     api.get.mockImplementation(async (rota: string, opcoes) => {
       if (rota === '/arquivos/a1') return encerrado;
       if (/^\/arquivos(\?|$)/.test(rota)) return pagina(encerrado);
+      if (rota.startsWith('/dossies?')) return pagina({ ...DOSSIE, status: 'ENCERRADO' });
       return padrao?.(rota, opcoes);
     });
     api.patch.mockRejectedValueOnce(new Error('Falha simulada')).mockResolvedValueOnce({});
     const motivo = () => screen.queryByLabelText('Motivo da reabertura');
-    const reabrir = () => screen.getAllByRole('button', { name: 'Reabrir' });
+    const reabrir = () => {
+      clicar(`Ações de ${item}`);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Reabrir' }));
+    };
     await abrir(tela);
 
-    fireEvent.click(reabrir()[0] as HTMLElement);
+    reabrir();
     esc();
     expect(motivo()).not.toBeInTheDocument();
-    fireEvent.click(reabrir()[0] as HTMLElement);
+    reabrir();
     preencher(/^Motivo/, 'Faltou documento');
     esc();
     clicar('Continuar editando');

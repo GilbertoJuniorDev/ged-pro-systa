@@ -87,11 +87,11 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
   rowLabel={(a) => a.nome}                 // "Ações de {nome}", "Selecionar {nome}"
   error={isError && 'Erro ao carregar os arquivos.'}
   empty={{ icon: <Archive className="size-8" aria-hidden="true" />, title: 'Nenhum arquivo.' }}
-  rowHref={(a) => `/documents/arquivos/${a.id}`}
+  rowHref={(a) => `/documents?arquivo=${a.id}`}
   actions={(a) => [
     canEdit && { label: 'Editar', icon: Pencil, onSelect: () => setEditTarget(a) },
     { label: 'Remover', icon: Trash2, tone: 'danger', onSelect: () => setDeleteTarget(a),
-      disabledReason: a.dossiesCount > 0 ? 'Este Arquivo tem Dossiês.' : undefined },
+      disabledReason: a.temDossies ? 'Este Arquivo tem Dossiês.' : undefined },
   ]}
 />
 {data && <Pagination total={data.total} page={data.page} limit={data.limit} onPageChange={setPage} itemLabel={['arquivo', 'arquivos']} />}
@@ -107,12 +107,15 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Foco quando a linha some** (excluída, restaurada, classificada): a base o leva à linha que ocupou o lugar ou, sem linhas, à tabela. Não trate isso na tela.
 - `Pagination` pede a última página quando a atual não existe mais.
 
-**Listas do Acervo** (Documentos e Avulsos são o modelo, em `components/documents/explorer/`):
+**Listas do Acervo** (em `components/documents/explorer/`; a de Arquivos, em `components/documents/arquivos/`):
 
 - **Indicadores**: `StatFilters`. Cada um é um link, e o número é o total da lista que ele abre, com a busca e os demais filtros mantidos. Os totais vêm da API, com os filtros da lista e sem a página: nunca os conte em `data`. Com filtro ligado, passe `note` dizendo o que contam.
 - **Filtros**: `FilterBar` com `FilterSelect` (`onSearch` quando as opções passam de uma página). O estado é o endereço, por `useExplorerParams`: `setParams` para mudar, `hrefFor` para links. Valor inválido no endereço vale como nenhum. Filtro novo entra em `ExplorerParams`, em `FILTROS` e em `setTab`.
 - **Menu da linha**: `rowActions` (`components/documents/row-actions.ts`) fixa ordem, nomes e ícones. Documento só oferece escrita com a permissão **e** `podeAlterar`, que a API informa por item.
 - **Trilha**: `ExplorerBreadcrumb`, no topo da página.
+- **Arquivos**: `ArquivosList` é a mesma lista no Acervo e em `/documents/arquivos`; mude-a num lugar só. Não há tela de detalhe: abrir um Arquivo é `/documents?arquivo=<id>` (`ArquivoPanel`), com os dados e os atos dele, e o endereço antigo desvia no `middleware.ts`. Os atos vêm de `useArquivoAcoes`, e Remover depende de `temDossies`, não de `dossiesCount`, que só conta os Dossiês visíveis ao usuário.
+- **Dossiês**: `DossiesTable` serve à aba, a Avulsos e ao Arquivo aberto. Dentro de um item, os filtros do endereço são da lista de onde se veio: só a busca do próprio nível vale.
+- **Local de um Arquivo**: `LocalDoArquivo` (`resumido` nas listas): o caminho no Endereçamento, "Digital" ou "Sem local".
 - **Validade**: mostre com `ValidadeDoDocumento`. Quem decide se venceu é a API (`vencido`); não compare datas na web. Data sem hora se formata com `formatarDataCivil`.
 - **Classe no RED** chama-se "Categoria" e só aparece se algum item da lista inteira a usa (`usaClasse` nos totais), nunca olhando só a página.
 

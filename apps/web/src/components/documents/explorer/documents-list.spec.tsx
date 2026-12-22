@@ -199,6 +199,7 @@ describe('Classificar na linha', () => {
   });
 
   it('classifica o Dossiê avulso', async () => {
+    respostas['/dossies'] = { data: [{ ...DOSSIE, arquivoId: null }], total: 1, page: 1, limit: 20 };
     abrir('view=avulsos&avulsos=dossies');
     await classificar();
     expect(post).toHaveBeenCalledWith(

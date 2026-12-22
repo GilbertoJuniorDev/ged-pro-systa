@@ -22,6 +22,7 @@ import { ArquivosController } from '@/modules/arquivos/arquivos.controller';
 import { ArquivosService, ARQUIVO_REPOSITORY } from '@/modules/arquivos/arquivos.service';
 import type {
   ArquivoQueryFilter,
+  DossiesNoArquivo,
   IArquivoRepository,
   PaginatedArquivos,
   ResponsavelArquivo,
@@ -47,7 +48,7 @@ const VIEWER_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const OUTRO_DEPT_ID = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 const INEXISTENTE = '99999999-9999-4999-8999-999999999999';
 
-type ArquivoRow = Omit<Arquivo, 'departamento' | 'enderecamento'>;
+type ArquivoRow = Omit<Arquivo, 'enderecamento'>;
 
 interface Usuario {
   readonly id: string;
@@ -82,12 +83,18 @@ class InMemoryArquivoRepository implements IArquivoRepository {
       if (filter.allowedDepartamentoIds && !filter.allowedDepartamentoIds.includes(a.departamentoId)) {
         return false;
       }
+      if (filter.status && a.status !== filter.status) return false;
+      if (filter.nivelAcesso && !filter.nivelAcesso.includes(a.nivelAcesso)) return false;
       if (filter.enderecamentoIds) {
         return a.enderecamentoId !== null && filter.enderecamentoIds.includes(a.enderecamentoId);
       }
       return true;
     }) as Arquivo[];
     return { data, total: data.length, page: filter.page ?? 1, limit: filter.limit ?? 20 };
+  }
+
+  async count(filter: ArquivoQueryFilter): Promise<number> {
+    return (await this.findAll(filter)).total;
   }
 
   async findById(id: string): Promise<Arquivo | null> {
@@ -117,7 +124,7 @@ class InMemoryArquivoRepository implements IArquivoRepository {
 
   async syncDepartamentos(): Promise<void> {}
 
-  async countDossiesByArquivo(): Promise<Map<string, number>> {
+  async countDossiesByArquivo(): Promise<Map<string, DossiesNoArquivo>> {
     return new Map();
   }
 
@@ -205,6 +212,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
       dataAbertura: '2026-01-10',
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
       departamentoId: DEPT_A,
+      departamento: { nome: 'Financeiro' } as Department,
       createdAt: new Date('2026-01-10T00:00:00Z'),
       updatedAt: new Date('2026-01-10T00:00:00Z'),
       ...overrides,
@@ -484,6 +492,26 @@ describe('Arquivo no Endereçamento (integration)', () => {
         .expect(200);
 
       expect(body.data.data.map((a: { id: string }) => a.id)).toEqual([meu.id]);
+    });
+
+    it('should give general totals for the same filters and scope, refusing page and invalid filters', async () => {
+      const sala = await local('SALA', 'Sala 1');
+      arquivo({ enderecamentoId: sala });
+      arquivo({ enderecamentoId: sala, status: ARQUIVO_STATUS.ENCERRADO, nivelAcesso: NIVEL_ACESSO.SIGILOSO });
+      arquivo({ enderecamentoId: sala, nivelAcesso: NIVEL_ACESSO.PUBLICO });
+      arquivo({ enderecamentoId: sala, departamentoId: DEPT_B });
+      arquivo();
+      const totais = (query: string) =>
+        http().get(`/arquivos/indicadores?enderecamentoId=${sala}${query}`).set('Authorization', tokenViewer());
+
+      expect((await totais('').expect(200)).body.data).toEqual({
+        total: 3, abertos: 2, encerrados: 1, confidenciais: 2,
+      });
+      expect((await totais('&status=ENCERRADO&nivelAcesso=RESTRITO,SIGILOSO').expect(200)).body.data).toEqual({
+        total: 2, abertos: 1, encerrados: 1, confidenciais: 1,
+      });
+      await totais('&page=2').expect(400);
+      await totais('&nivelAcesso=SECRETO').expect(400);
     });
 
     it('should answer 404 for an unknown local', async () => {

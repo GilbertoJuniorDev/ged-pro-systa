@@ -475,6 +475,8 @@ export interface DossieDto {
   readonly dataEncerramento: string | null;
   readonly departamentoId: string;
   readonly arquivoId: string | null;
+  // Só na lista; nulo também quando o usuário não pode abrir o Arquivo.
+  readonly arquivo?: Pick<ArquivoDto, 'id' | 'codigo' | 'nome'> | null;
   readonly nivelAcesso: NivelAcesso;
   readonly interessadoNome: string | null;
   // CPF/CNPJ só com dígitos.
@@ -523,9 +525,20 @@ export interface DossieQuery {
   // Só Dossiês com Classe.
   readonly comClasse?: boolean;
   readonly semArquivo?: boolean;
+  readonly status?: DossieStatus;
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
+}
+
+// GET /dossies/indicadores: como ArquivosIndicadoresDto, para a lista de Dossiês.
+export interface DossiesIndicadoresDto {
+  readonly total: number;
+  readonly abertos: number;
+  readonly encerrados: number;
+  // Algum Dossiê do departamento (ou dos avulsos) tem Classe, com ou sem filtros: no RED é o
+  // que faz a coluna "Categoria" existir.
+  readonly usaClasse: boolean;
 }
 
 // ── GED — Endereçamento ─────────────────────────────────────────────────
@@ -600,8 +613,13 @@ export interface ArquivoDto {
   readonly responsavel: ResponsavelArquivoDto | null;
   readonly dataAbertura: string;
   readonly departamentoId: string;
+  // Nome do dono: o Arquivo pode ter sido liberado por um departamento a que o usuário não tem acesso.
+  readonly departamentoNome: string;
   readonly departamentoIds: readonly string[];
+  // Só os Dossiês que o usuário pode abrir.
   readonly dossiesCount: number;
+  // Há algum Dossiê, inclusive os que o usuário não pode abrir: a API recusa remover o Arquivo.
+  readonly temDossies: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -635,9 +653,21 @@ export interface ArquivoQuery {
   readonly enderecamentoId?: string;
   readonly status?: ArquivoStatus;
   readonly ano?: number;
+  readonly nivelAcesso?: readonly NivelAcesso[];
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
+}
+
+// GET /arquivos/indicadores: totais gerais dos mesmos filtros e acesso da lista, sem página.
+// Cada um conta o que a lista traz ao ser filtrada por ele, com os demais filtros mantidos:
+// Total, Abertos e Encerrados trocam o filtro de Status; Confidenciais, o de Nível de acesso.
+export interface ArquivosIndicadoresDto {
+  readonly total: number;
+  readonly abertos: number;
+  readonly encerrados: number;
+  // Restritos e Sigilosos.
+  readonly confidenciais: number;
 }
 
 // ── GED — Document ──────────────────────────────────────────────────────

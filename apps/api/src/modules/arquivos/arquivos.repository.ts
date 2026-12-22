@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import type { SelectQueryBuilder } from 'typeorm';
 import {
   ARQUIVO_STATUS,
   Arquivo,
@@ -15,11 +16,14 @@ import type {
   IArquivoRepository,
   ArquivoQueryFilter,
   DossieDoArquivo,
+  DossiesNoArquivo,
   EncerramentoArquivo,
   PaginatedArquivos,
   ResponsavelArquivo,
   UpdateArquivoData,
 } from './interfaces/arquivo-repository.interface';
+
+const RELACOES = { responsavel: true, departamento: true } as const;
 
 @Injectable()
 export class ArquivosRepository implements IArquivoRepository {
@@ -44,11 +48,25 @@ export class ArquivosRepository implements IArquivoRepository {
     const qb = this.repo
       .createQueryBuilder('arquivo')
       .leftJoinAndSelect('arquivo.responsavel', 'responsavel')
+      .leftJoinAndSelect('arquivo.departamento', 'departamento')
       .orderBy('arquivo.createdAt', 'DESC')
       .addOrderBy('arquivo.id', 'DESC')
       .skip(skip)
       .take(limit);
+    this.aplicarFiltro(qb, filter);
 
+    const [data, total] = await qb.getManyAndCount();
+    return { data, total, page, limit };
+  }
+
+  count(filter: ArquivoQueryFilter): Promise<number> {
+    const qb = this.repo.createQueryBuilder('arquivo');
+    this.aplicarFiltro(qb, filter);
+    return qb.getCount();
+  }
+
+  // Único predicado da lista, do total e dos indicadores: filtro novo entra aqui e vale nos três.
+  private aplicarFiltro(qb: SelectQueryBuilder<Arquivo>, filter: ArquivoQueryFilter): void {
     if (filter.departamentoId) {
       qb.andWhere(
         `(arquivo.departamento_id = :departamentoId
@@ -64,6 +82,9 @@ export class ArquivosRepository implements IArquivoRepository {
     }
     if (filter.ano) {
       qb.andWhere('arquivo.ano = :ano', { ano: filter.ano });
+    }
+    if (filter.nivelAcesso) {
+      qb.andWhere('arquivo.nivelAcesso IN (:...niveisAcesso)', { niveisAcesso: filter.nivelAcesso });
     }
     if (filter.search) {
       qb.andWhere('(arquivo.nome ILIKE :search OR arquivo.codigo ILIKE :search)', {
@@ -85,18 +106,15 @@ export class ArquivosRepository implements IArquivoRepository {
         { allowedDepartamentoIds: [...filter.allowedDepartamentoIds] },
       );
     }
-
-    const [data, total] = await qb.getManyAndCount();
-    return { data, total, page, limit };
   }
 
   findById(id: string): Promise<Arquivo | null> {
-    return this.repo.findOne({ where: { id }, relations: { responsavel: true } });
+    return this.repo.findOne({ where: { id }, relations: RELACOES });
   }
 
   async update(id: string, data: UpdateArquivoData): Promise<Arquivo> {
     await this.repo.update(id, data);
-    return this.repo.findOneOrFail({ where: { id }, relations: { responsavel: true } });
+    return this.repo.findOneOrFail({ where: { id }, relations: RELACOES });
   }
 
   async delete(id: string): Promise<void> {
@@ -129,18 +147,28 @@ export class ArquivosRepository implements IArquivoRepository {
     return map;
   }
 
-  async countDossiesByArquivo(arquivoIds: readonly string[]): Promise<Map<string, number>> {
+  async countDossiesByArquivo(
+    arquivoIds: readonly string[],
+    allowedDepartamentoIds: readonly string[] | null,
+  ): Promise<Map<string, DossiesNoArquivo>> {
     if (arquivoIds.length === 0) {
       return new Map();
     }
     const rows = await this.dossieRepo
       .createQueryBuilder('dossie')
       .select('dossie.arquivo_id', 'arquivoId')
-      .addSelect('COUNT(*)', 'count')
+      .addSelect(
+        'COUNT(*) FILTER (WHERE :todos OR dossie.departamento_id = ANY(:allowedDepartamentoIds))',
+        'visiveis',
+      )
+      .setParameters({
+        todos: allowedDepartamentoIds === null,
+        allowedDepartamentoIds: [...(allowedDepartamentoIds ?? [])],
+      })
       .where('dossie.arquivo_id = ANY(:arquivoIds)', { arquivoIds: [...arquivoIds] })
       .groupBy('dossie.arquivo_id')
-      .getRawMany<{ arquivoId: string; count: string }>();
-    return new Map(rows.map((row) => [row.arquivoId, Number(row.count)]));
+      .getRawMany<{ arquivoId: string; visiveis: string }>();
+    return new Map(rows.map((row) => [row.arquivoId, { visiveis: Number(row.visiveis), temDossies: true }]));
   }
 
   findDossiesAbertos(arquivoId: string): Promise<DossieDoArquivo[]> {
@@ -166,7 +194,7 @@ export class ArquivosRepository implements IArquivoRepository {
         );
       }
     });
-    return this.repo.findOneOrFail({ where: { id }, relations: { responsavel: true } });
+    return this.repo.findOneOrFail({ where: { id }, relations: RELACOES });
   }
 
   temDocumentoForaDaFaseCorrente(arquivoId: string): Promise<boolean> {

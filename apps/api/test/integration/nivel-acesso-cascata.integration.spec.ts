@@ -130,6 +130,7 @@ describe('Nível de acesso em cascata (integration)', () => {
       id,
       codigo: '2026/0001',
       nome: 'Arquivo de contratos',
+      departamento: { nome: 'Financeiro' },
       descricao: null,
       status: 'ABERTO',
       departamentoId: DEPT_ID,

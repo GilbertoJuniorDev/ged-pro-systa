@@ -1,10 +1,22 @@
 'use client';
 
+import { SUPORTE_ARQUIVO, type ArquivoDto } from '@/types';
 import { useEnderecamentos } from '@/hooks/use-enderecamento';
-import { caminhoDoLocal } from '@/lib/enderecamento';
+import { caminhoDoLocal, caminhoResumidoDoLocal } from '@/lib/enderecamento';
 
-/** Caminho do local do Endereçamento onde o Arquivo está guardado ("Sede / Sala 2 / Caixa 7"). */
-export function LocalDoArquivo({ enderecamentoId }: { readonly enderecamentoId: string | null }) {
+interface Props {
+  readonly arquivo: Pick<ArquivoDto, 'enderecamentoId' | 'suporte'>;
+  /** Nas listas. */
+  readonly resumido?: boolean;
+}
+
+/** Onde o Arquivo está guardado: o caminho no Endereçamento, "Digital" ou "Sem local". */
+export function LocalDoArquivo({ arquivo, resumido = false }: Props) {
   const { data: locais } = useEnderecamentos();
-  return <>{caminhoDoLocal(enderecamentoId, locais ?? []) ?? '—'}</>;
+  const { enderecamentoId, suporte } = arquivo;
+  if (enderecamentoId === null) return suporte === SUPORTE_ARQUIVO.DIGITAL ? 'Digital' : 'Sem local';
+
+  const completo = caminhoDoLocal(enderecamentoId, locais ?? []) ?? '—';
+  if (!resumido) return completo;
+  return <span title={completo}>{caminhoResumidoDoLocal(enderecamentoId, locais ?? []) ?? '—'}</span>;
 }

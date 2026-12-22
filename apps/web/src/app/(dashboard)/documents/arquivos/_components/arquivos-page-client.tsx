@@ -2,82 +2,15 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Plus, ArrowUpRight } from 'lucide-react';
-import type { ArquivoDto, ArquivoStatus } from '@/types';
-import {
-  useArquivos,
-  useDeleteArquivo,
-  useEncerrarArquivo,
-  useReabrirArquivo,
-} from '@/hooks/use-arquivos';
-import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { ArrowUpRight, Plus } from 'lucide-react';
 import { usePermissions } from '@/hooks/use-permissions';
-import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
-import { SearchInput } from '@/components/ui/search-input';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { ReabrirDialog } from '@/components/documents/reabrir-dialog';
-import { ArquivosDataTable } from '@/components/documents/arquivos/arquivos-data-table';
+import { ArquivosList } from '@/components/documents/arquivos/arquivos-list';
 import { CreateArquivoDialog } from '@/components/documents/create-arquivo-dialog';
-import { EditArquivoDialog } from '@/components/documents/edit-arquivo-dialog';
-
-const PAGE_LIMIT = 20;
-
-const STATUS_OPTIONS: ComboboxOption[] = [
-  { value: '', label: 'Todos os status' },
-  { value: 'ABERTO', label: 'Aberto' },
-  { value: 'ENCERRADO', label: 'Encerrado' },
-];
-
-function buildAnoOptions(): ComboboxOption[] {
-  const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 6 }, (_, i) => currentYear - i);
-  return [
-    { value: '', label: 'Todos os anos' },
-    ...years.map((y) => ({ value: String(y), label: String(y) })),
-  ];
-}
-
-const ANO_OPTIONS = buildAnoOptions();
+import { ExplorerSearch } from '@/components/documents/explorer/explorer-search';
 
 export function ArquivosPageClient() {
-  const router = useRouter();
   const { hasPermission } = usePermissions();
-  const canManage = hasPermission('ARQUIVOS_MANAGE');
-
-  const [status, setStatus] = useState('');
-  const [ano, setAno] = useState('');
-  const [searchInput, setSearchInput] = useState('');
-  const [page, setPage] = useState(1);
-  const debouncedSearch = useDebouncedValue(searchInput, 300);
-
-  const { departmentId } = useActiveDepartment();
-  const nomeById = useDepartmentName();
-
-  const { data, isLoading, isError } = useArquivos({
-    departamentoId: departmentId,
-    status: (status || undefined) as ArquivoStatus | undefined,
-    ano: ano ? Number(ano) : undefined,
-    search: debouncedSearch || undefined,
-    page,
-    limit: PAGE_LIMIT,
-  });
-
-  const deleteArquivo = useDeleteArquivo();
-  const encerrarArquivo = useEncerrarArquivo();
-  const reabrirArquivo = useReabrirArquivo();
-
   const [showCreate, setShowCreate] = useState(false);
-  const [editTarget, setEditTarget] = useState<ArquivoDto | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<ArquivoDto | null>(null);
-  const [encerrarTarget, setEncerrarTarget] = useState<ArquivoDto | null>(null);
-  const [reabrirTarget, setReabrirTarget] = useState<ArquivoDto | null>(null);
-
-  const arquivos = data?.data ?? [];
-  const total = data?.total ?? 0;
-  const filtersActive =
-    Boolean(debouncedSearch) || Boolean(status) || Boolean(ano);
 
   return (
     <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
@@ -85,124 +18,37 @@ export function ArquivosPageClient() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Arquivos</h1>
           <p className="text-muted-foreground">
-            Crie e gerencie os arquivos de guarda física/lógica. Para navegar entre arquivo,
-            dossiês e documentos, use o Acervo.
+            Cadastre e administre os arquivos do departamento. Abrir um arquivo leva aos dossiês dele, no
+            Acervo.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/documents?view=arquivos"
-            className="flex items-center gap-1.5 self-start rounded-pill border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground sm:self-auto"
+            className="flex min-h-11 items-center gap-1.5 self-start rounded-pill border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"
           >
             Abrir no Acervo
-            <ArrowUpRight className="h-4 w-4" />
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-          {canManage && (
+          {hasPermission('ARQUIVOS_MANAGE') && (
             <button
+              type="button"
               onClick={() => setShowCreate(true)}
-              className="flex cursor-pointer items-center gap-2 self-start rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover sm:self-auto"
+              className="flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-pill bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
               Novo Arquivo
             </button>
           )}
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end gap-4">
-        <SearchInput
-          value={searchInput}
-          onChange={(v) => {
-            setSearchInput(v);
-            setPage(1);
-          }}
-          placeholder="Buscar por nome, código…"
-          className="w-full sm:max-w-xs"
-        />
-        <div className="max-w-xs">
-          <Combobox
-            value={status}
-            onValueChange={(v) => {
-              setStatus(v);
-              setPage(1);
-            }}
-            options={STATUS_OPTIONS}
-            placeholder="Todos os status"
-          />
-        </div>
-        <div className="max-w-xs">
-          <Combobox
-            value={ano}
-            onValueChange={(v) => {
-              setAno(v);
-              setPage(1);
-            }}
-            options={ANO_OPTIONS}
-            placeholder="Todos os anos"
-          />
-        </div>
+      <div className="mb-4 flex">
+        <ExplorerSearch />
       </div>
-
-      {isError ? (
-        <p className="py-4 text-sm text-danger">Erro ao carregar arquivos.</p>
-      ) : (
-        <ArquivosDataTable
-          arquivos={arquivos}
-          isLoading={isLoading}
-          total={total}
-          page={page}
-          limit={PAGE_LIMIT}
-          filtersActive={filtersActive}
-          nomeById={nomeById}
-          canManage={canManage}
-          onRowClick={(a) => router.push(`/documents/arquivos/${a.id}`)}
-          onPageChange={setPage}
-          onEdit={setEditTarget}
-          onEncerrar={setEncerrarTarget}
-          onReabrir={setReabrirTarget}
-          onDelete={setDeleteTarget}
-        />
-      )}
+      <ArquivosList />
 
       {showCreate && <CreateArquivoDialog onClose={() => setShowCreate(false)} />}
-      {editTarget && <EditArquivoDialog arquivo={editTarget} onClose={() => setEditTarget(null)} />}
-
-      {deleteTarget && (
-        <ConfirmDialog
-          title="Remover arquivo?"
-          description={`O arquivo "${deleteTarget.codigo} — ${deleteTarget.nome}" será removido. Isso só é possível se não houver dossiês vinculados a ele.`}
-          confirmLabel="Remover"
-          pendingLabel="Removendo…"
-          tone="danger"
-          isPending={deleteArquivo.isPending}
-          onConfirm={() => deleteArquivo.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(null) })}
-          onCancel={() => setDeleteTarget(null)}
-        />
-      )}
-
-      {encerrarTarget && (
-        <ConfirmDialog
-          title="Encerrar arquivo?"
-          description={`O arquivo "${encerrarTarget.codigo} — ${encerrarTarget.nome}" será encerrado. Não será mais possível editá-lo ou vincular novos dossiês até reabri-lo.`}
-          confirmLabel="Encerrar"
-          pendingLabel="Encerrando…"
-          isPending={encerrarArquivo.isPending}
-          onConfirm={() => encerrarArquivo.mutate(encerrarTarget.id, { onSuccess: () => setEncerrarTarget(null) })}
-          onCancel={() => setEncerrarTarget(null)}
-        />
-      )}
-
-      {reabrirTarget && (
-        <ReabrirDialog
-          title="Reabrir arquivo?"
-          description={`O arquivo "${reabrirTarget.codigo} — ${reabrirTarget.nome}" voltará a aceitar edições e novos dossiês.`}
-          isPending={reabrirArquivo.isPending}
-          onConfirm={(motivo) =>
-            reabrirArquivo.mutate({ id: reabrirTarget.id, motivo }, { onSuccess: () => setReabrirTarget(null) })
-          }
-          onCancel={() => setReabrirTarget(null)}
-        />
-      )}
     </main>
   );
 }

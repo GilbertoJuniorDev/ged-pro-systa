@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import type { SelectQueryBuilder } from 'typeorm';
 import { Document, DOCUMENT_FASE, DOSSIE_STATUS, Dossie } from '@ged/database';
 import { accessScopeSqlFragment } from '../documents/access-scope';
 import type {
@@ -32,7 +33,35 @@ export class DossiesRepository implements IDossieRepository {
       .addOrderBy('dossie.id', 'ASC')
       .skip(skip)
       .take(limit);
+    if (filter.allowedDepartamentoIds) {
+      // O nome do Arquivo só sai para quem pode abri-lo (mesma regra de ArquivosRepository).
+      qb.leftJoinAndSelect(
+        'dossie.arquivo',
+        'arquivo',
+        `(arquivo.departamento_id = ANY(:departamentosDoArquivo)
+          OR EXISTS (
+            SELECT 1 FROM arquivo_departments ad
+            WHERE ad.arquivo_id = arquivo.id AND ad.departamento_id = ANY(:departamentosDoArquivo)
+          ))`,
+        { departamentosDoArquivo: [...filter.allowedDepartamentoIds] },
+      );
+    } else {
+      qb.leftJoinAndSelect('dossie.arquivo', 'arquivo');
+    }
+    this.aplicarFiltro(qb, filter);
 
+    const [data, total] = await qb.getManyAndCount();
+    return { data, total, page, limit };
+  }
+
+  count(filter: DossieQueryFilter): Promise<number> {
+    const qb = this.repo.createQueryBuilder('dossie');
+    this.aplicarFiltro(qb, filter);
+    return qb.getCount();
+  }
+
+  // Único predicado da lista, do total e dos indicadores: filtro novo entra aqui e vale nos três.
+  private aplicarFiltro(qb: SelectQueryBuilder<Dossie>, filter: DossieQueryFilter): void {
     if (filter.departamentoId) {
       qb.andWhere('dossie.departamento_id = :departamentoId', {
         departamentoId: filter.departamentoId,
@@ -44,6 +73,9 @@ export class DossiesRepository implements IDossieRepository {
     }
     if (filter.arquivoId !== undefined) {
       qb.andWhere('dossie.arquivo_id = :arquivoId', { arquivoId: filter.arquivoId });
+    }
+    if (filter.status) {
+      qb.andWhere('dossie.status = :status', { status: filter.status });
     }
     if (filter.classeId) {
       qb.andWhere('dossie.classe_id = :classeId', { classeId: filter.classeId });
@@ -62,9 +94,6 @@ export class DossiesRepository implements IDossieRepository {
         search: `%${filter.search}%`,
       });
     }
-
-    const [data, total] = await qb.getManyAndCount();
-    return { data, total, page, limit };
   }
 
   findById(id: string): Promise<Dossie | null> {

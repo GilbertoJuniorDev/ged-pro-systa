@@ -4,8 +4,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import type { Arquivo, NivelAcesso, Role, SuporteArquivo } from '@ged/database';
 import { ARQUIVO_STATUS, Department, NIVEL_ACESSO, ROLE, SUPORTE_ARQUIVO } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import type { ArquivosIndicadoresDto, JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { NIVEIS_CONFIDENCIAIS } from '../nivel-acesso/nivel-acesso';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '../classes/classes.service';
 import { EnderecamentoService } from '../enderecamento/enderecamento.service';
@@ -15,6 +16,7 @@ import type {
   FixacaoTemporalidade,
   IArquivoRepository,
   ArquivoQueryFilter,
+  DossiesNoArquivo,
   PaginatedArquivos,
   ResponsavelArquivo,
 } from './interfaces/arquivo-repository.interface';
@@ -99,24 +101,39 @@ export class ArquivosService {
   }
 
   async findAll(listFilter: ArquivoListFilter, user: JwtPayload): Promise<PaginatedArquivos> {
-    const { enderecamentoId, ...rest } = listFilter;
+    const filter = await this.filtroComAcesso(listFilter, user);
+    return filter
+      ? this.arquivoRepository.findAll(filter)
+      : { data: [], total: 0, page: listFilter.page ?? 1, limit: listFilter.limit ?? 20 };
+  }
+
+  // Totais gerais dos filtros da lista (ver ArquivosIndicadoresDto): cada um é a contagem do
+  // filtro que a lista recebe quando o usuário o escolhe, então um nunca diverge da outra.
+  async indicadores(listFilter: ArquivoListFilter, user: JwtPayload): Promise<ArquivosIndicadoresDto> {
+    const filter = await this.filtroComAcesso(listFilter, user);
+    if (!filter) return { total: 0, abertos: 0, encerrados: 0, confidenciais: 0 };
+    const [abertos, encerrados, confidenciais] = await Promise.all([
+      this.arquivoRepository.count({ ...filter, status: ARQUIVO_STATUS.ABERTO }),
+      this.arquivoRepository.count({ ...filter, status: ARQUIVO_STATUS.ENCERRADO }),
+      this.arquivoRepository.count({ ...filter, nivelAcesso: NIVEIS_CONFIDENCIAIS }),
+    ]);
+    return { total: abertos + encerrados, abertos, encerrados, confidenciais };
+  }
+
+  // Acrescenta aos filtros o escopo de leitura do usuário: lista e indicadores. null = ele não
+  // vê nenhum Arquivo com estes filtros (sem departamento, ou num que não é dele).
+  private async filtroComAcesso(
+    { enderecamentoId, ...rest }: ArquivoListFilter,
+    user: JwtPayload,
+  ): Promise<ArquivoQueryFilter | null> {
     const filter: ArquivoQueryFilter = enderecamentoId
       ? { ...rest, enderecamentoIds: await this.enderecamentoService.idsDaSubarvore(enderecamentoId) }
       : rest;
     const allowed = await this.resolveAllowedDepartamentos(user);
-    const page = filter.page ?? 1;
-    const limit = filter.limit ?? 20;
-    if (allowed === null) {
-      return this.arquivoRepository.findAll(filter);
-    }
-    if (allowed.length === 0) {
-      return { data: [], total: 0, page, limit };
-    }
-    if (filter.departamentoId && !allowed.includes(filter.departamentoId)) {
-      // Um departamento fora do escopo do usuário não deve vazar dados.
-      return { data: [], total: 0, page, limit };
-    }
-    return this.arquivoRepository.findAll({ ...filter, allowedDepartamentoIds: allowed });
+    if (allowed === null) return filter;
+    if (allowed.length === 0) return null;
+    if (filter.departamentoId && !allowed.includes(filter.departamentoId)) return null;
+    return { ...filter, allowedDepartamentoIds: allowed };
   }
 
   // Leitura e escrita passam pelo escopo de departamento: fora dele o Arquivo "não existe".
@@ -166,8 +183,12 @@ export class ArquivosService {
     return this.arquivoRepository.findDepartamentoIdsByArquivos(ids);
   }
 
-  countDossiesByArquivo(ids: readonly string[]): Promise<Map<string, number>> {
-    return this.arquivoRepository.countDossiesByArquivo(ids);
+  async countDossiesByArquivo(
+    ids: readonly string[],
+    user: JwtPayload,
+  ): Promise<Map<string, DossiesNoArquivo>> {
+    const allowed = await this.resolveAllowedDepartamentos(user);
+    return this.arquivoRepository.countDossiesByArquivo(ids, allowed);
   }
 
   async create(data: CreateArquivoInput, user: JwtPayload): Promise<Arquivo> {
@@ -279,9 +300,7 @@ export class ArquivosService {
       await this.arquivoRepository.delete(id);
     } catch (error) {
       if ((error as { code?: string }).code === '23503') {
-        throw new ConflictException(
-          'Não é possível remover: existem dossiês vinculados a este arquivo',
-        );
+        throw new ConflictException('Este Arquivo tem Dossiês. Mova ou remova os Dossiês antes.');
       }
       throw error;
     }

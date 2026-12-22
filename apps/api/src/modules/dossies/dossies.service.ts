@@ -12,7 +12,7 @@ import {
   NIVEL_ACESSO,
   ROLE,
 } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import type { DossiesIndicadoresDto, JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { resolveAccessScope } from '../documents/access-scope';
 import { ClassesService } from '../classes/classes.service';
@@ -115,20 +115,40 @@ export class DossiesService {
     filter: Omit<DossieQueryFilter, 'allowedDepartamentoIds'>,
     user: JwtPayload,
   ): Promise<PaginatedDossies> {
+    const filtro = await this.filtroComAcesso(filter, user);
+    return filtro
+      ? this.dossieRepository.findAll(filtro)
+      : { data: [], total: 0, page: filter.page ?? 1, limit: filter.limit ?? 20 };
+  }
+
+  // Totais gerais dos filtros da lista (ver DossiesIndicadoresDto): cada um é a contagem do
+  // filtro que a lista recebe quando o usuário o escolhe, então um nunca diverge da outra.
+  async indicadores(
+    filter: Omit<DossieQueryFilter, 'allowedDepartamentoIds'>,
+    user: JwtPayload,
+  ): Promise<DossiesIndicadoresDto> {
+    const filtro = await this.filtroComAcesso(filter, user);
+    if (!filtro) return { total: 0, abertos: 0, encerrados: 0, usaClasse: false };
+    const { departamentoId, semArquivo, allowedDepartamentoIds } = filtro;
+    const [abertos, encerrados, comClasse] = await Promise.all([
+      this.dossieRepository.count({ ...filtro, status: DOSSIE_STATUS.ABERTO }),
+      this.dossieRepository.count({ ...filtro, status: DOSSIE_STATUS.ENCERRADO }),
+      this.dossieRepository.count({ departamentoId, semArquivo, allowedDepartamentoIds, comClasse: true }),
+    ]);
+    return { total: abertos + encerrados, abertos, encerrados, usaClasse: comClasse > 0 };
+  }
+
+  // Acrescenta aos filtros o escopo de leitura do usuário: lista e indicadores. null = ele não
+  // vê nenhum Dossiê com estes filtros (sem departamento, ou num que não é dele).
+  private async filtroComAcesso(
+    filter: Omit<DossieQueryFilter, 'allowedDepartamentoIds'>,
+    user: JwtPayload,
+  ): Promise<DossieQueryFilter | null> {
     const allowed = await this.resolveAllowedDepartamentos(user);
-    const page = filter.page ?? 1;
-    const limit = filter.limit ?? 20;
-    if (allowed === null) {
-      return this.dossieRepository.findAll(filter);
-    }
-    if (allowed.length === 0) {
-      return { data: [], total: 0, page, limit };
-    }
-    if (filter.departamentoId && !allowed.includes(filter.departamentoId)) {
-      // Um departamento fora do escopo do usuário não deve vazar dados.
-      return { data: [], total: 0, page, limit };
-    }
-    return this.dossieRepository.findAll({ ...filter, allowedDepartamentoIds: allowed });
+    if (allowed === null) return filter;
+    if (allowed.length === 0) return null;
+    if (filter.departamentoId && !allowed.includes(filter.departamentoId)) return null;
+    return { ...filter, allowedDepartamentoIds: allowed };
   }
 
   async countDocumentsByDossie(

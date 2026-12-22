@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import type { DossieDto } from '@/types';
 import { useEncerrarDossie, useReabrirDossie } from '@/hooks/use-dossies';
 import { useModoUso } from '@/hooks/use-modo-uso';
@@ -50,23 +49,5 @@ export function DossieEncerramentoDialog({
       onConfirm={() => encerrar.mutate(dossie.id, { onSuccess: onClose })}
       onCancel={onClose}
     />
-  );
-}
-
-interface Props {
-  readonly dossie: DossieDoAto;
-  readonly className: string;
-}
-
-/** Botão Encerrar ou Reabrir, com a confirmação de cada ato. */
-export function DossieEncerramentoAcao({ dossie, className }: Props) {
-  const [aberto, setAberto] = useState(false);
-  return (
-    <>
-      <button type="button" onClick={() => setAberto(true)} className={className}>
-        {dossie.status === 'ENCERRADO' ? 'Reabrir' : 'Encerrar'}
-      </button>
-      {aberto && <DossieEncerramentoDialog dossie={dossie} onClose={() => setAberto(false)} />}
-    </>
   );
 }

@@ -1,6 +1,8 @@
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Min } from 'class-validator';
-import { Type } from 'class-transformer';
-import { ARQUIVO_STATUS, type ArquivoStatus } from '@ged/database';
+import { ArrayNotEmpty, IsIn, IsInt, IsOptional, IsString, IsUUID, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { OmitType } from '@nestjs/swagger';
+import { ARQUIVO_STATUS, NIVEL_ACESSO, type ArquivoStatus, type NivelAcesso } from '@ged/database';
+import { toList } from '../../../common/transforms/to-list';
 
 export class QueryArquivoDto {
   @IsOptional()
@@ -21,6 +23,13 @@ export class QueryArquivoDto {
   @IsInt()
   readonly ano?: number;
 
+  // Um nível, ou vários separados por vírgula (RESTRITO,SIGILOSO).
+  @IsOptional()
+  @Transform(toList)
+  @ArrayNotEmpty()
+  @IsIn(Object.values(NIVEL_ACESSO), { each: true })
+  readonly nivelAcesso?: readonly NivelAcesso[];
+
   @IsOptional()
   @IsString()
   readonly search?: string;
@@ -37,3 +46,6 @@ export class QueryArquivoDto {
   @Min(1)
   readonly limit?: number;
 }
+
+// Os mesmos filtros da lista, sem página: os totais são de todas.
+export class QueryIndicadoresArquivoDto extends OmitType(QueryArquivoDto, ['page', 'limit'] as const) {}
