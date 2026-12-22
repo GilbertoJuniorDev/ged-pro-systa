@@ -3,33 +3,20 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
 import { Sidebar } from './sidebar';
 
+const mockStartNavigation = jest.fn();
+
 jest.mock('next/navigation', () => ({
   usePathname: jest.fn(),
 }));
 
 jest.mock('@/providers/navigation-provider', () => ({
-  useNavigation: () => ({ startNavigation: jest.fn() }),
+  useNavigation: () => ({ startNavigation: mockStartNavigation }),
 }));
 
-let mockPermissoes: readonly string[] = [];
+let mockUser: Record<string, unknown>;
 
-jest.mock('@/hooks/use-permissions', () => ({
-  usePermissions: () => ({
-    hasModuleAccess: () => true,
-    hasPermission: (nome: string) => mockPermissoes.includes(nome),
-  }),
-}));
-
-let mockModoUso: 'RED' | 'GED' = 'GED';
-
-jest.mock('@/hooks/use-modo-uso', () => ({
-  useModoUso: () => ({
-    modoUso: mockModoUso,
-    isRed: mockModoUso === 'RED',
-    isGed: mockModoUso === 'GED',
-    permite: (modos?: string | readonly string[]) =>
-      modos == null || (Array.isArray(modos) ? modos.includes(mockModoUso) : modos === mockModoUso),
-  }),
+jest.mock('next-auth/react', () => ({
+  useSession: () => ({ data: { user: mockUser }, status: 'authenticated' }),
 }));
 
 jest.mock('./user-menu', () => ({
@@ -71,7 +58,7 @@ function rail() {
 const defaultUser = {
   name: 'Test User',
   email: 'test@example.com',
-  role: 'USER',
+  role: 'VIEWER',
 };
 
 describe('Sidebar', () => {
@@ -85,63 +72,7 @@ describe('Sidebar', () => {
   });
 
   beforeEach(() => {
-    mockModoUso = 'GED';
-    mockPermissoes = [];
-  });
-
-  describe('Lixeira', () => {
-    it('should show Lixeira in Acervo to who can exclude documents', () => {
-      mockPermissoes = ['DOCUMENTS_DELETE'];
-      mockUsePathname.mockReturnValue('/documents/lixeira');
-
-      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-      expect(screen.getByText('Lixeira').closest('a')).toHaveAttribute('href', '/documents/lixeira');
-    });
-
-    it('should hide Lixeira without the permission to exclude documents', () => {
-      mockUsePathname.mockReturnValue('/documents');
-
-      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-      expect(screen.queryByText('Lixeira')).not.toBeInTheDocument();
-    });
-  });
-
-  describe('Exclusões pendentes', () => {
-    it('should show it in GED to who can approve exclusões', () => {
-      mockPermissoes = ['DOCUMENTS_APPROVE_DELETE'];
-      mockUsePathname.mockReturnValue('/documents/exclusoes-pendentes');
-
-      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-      expect(screen.getByText('Exclusões pendentes').closest('a')).toHaveAttribute(
-        'href',
-        '/documents/exclusoes-pendentes',
-      );
-    });
-
-    it('should hide it in RED and without the permission to approve exclusões', () => {
-      mockUsePathname.mockReturnValue('/documents');
-      mockPermissoes = ['DOCUMENTS_DELETE'];
-      const { unmount } = render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-      expect(screen.queryByText('Exclusões pendentes')).not.toBeInTheDocument();
-      unmount();
-
-      mockModoUso = 'RED';
-      mockPermissoes = ['DOCUMENTS_APPROVE_DELETE'];
-      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-      expect(screen.queryByText('Exclusões pendentes')).not.toBeInTheDocument();
-    });
-  });
-
-  it('should render all navigation links', () => {
-    mockUsePathname.mockReturnValue('/');
-
-    render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-    expect(screen.getByText('Dashboard')).toBeInTheDocument();
-    expect(screen.getByText('Acervo')).toBeInTheDocument();
+    mockUser = { ...defaultUser, modulos: ['documentos'], modoUso: 'GED' };
   });
 
   it('should mark the current route link', () => {
@@ -168,7 +99,7 @@ describe('Sidebar', () => {
       ['Esc is pressed', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
       [
         'an item is chosen',
-        () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Sobre' })),
+        () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Acervo' })),
       ],
       [
         'the current page is chosen',
@@ -198,38 +129,57 @@ describe('Sidebar', () => {
 
   describe('barra de ícones', () => {
     it('should name every item and mark the current page', () => {
-      mockUsePathname.mockReturnValue('/sobre');
-      render(<Sidebar user={{ ...defaultUser, role: 'SUPER_ADMIN' }} isOpen={false} onClose={jest.fn()} />);
+      mockUsePathname.mockReturnValue('/documents');
+      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
       expect(rail().getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/');
-      expect(rail().getByRole('link', { name: 'Sobre' })).toHaveAttribute('aria-current', 'page');
-      for (const grupo of ['Acervo', 'Gestão documental', 'Setup']) {
+      expect(rail().getByRole('link', { name: 'Acervo' })).toHaveAttribute('aria-current', 'page');
+      for (const grupo of ['Gestão documental', 'Configurações']) {
         expect(rail().getByRole('button', { name: grupo })).toHaveAttribute('aria-expanded', 'false');
       }
     });
 
     it('should list the items of a group, with its own page first', () => {
-      mockUsePathname.mockReturnValue('/admin/users');
-      render(<Sidebar user={{ ...defaultUser, role: 'ADMIN' }} isOpen={false} onClose={jest.fn()} />);
+      mockUsePathname.mockReturnValue('/sobre');
+      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
-      fireEvent.click(rail().getByRole('button', { name: 'Setup' }));
+      fireEvent.click(rail().getByRole('button', { name: 'Configurações' }));
 
-      const links = within(rail().getByRole('list', { name: 'Setup' })).getAllByRole('link');
-      expect(links[0]).toHaveAttribute('href', '/admin/settings');
+      const links = within(rail().getByRole('list', { name: 'Configurações' })).getAllByRole('link');
+      expect(links[0]).toHaveAttribute('href', '/configuracoes');
       expect(links[0]).not.toHaveAttribute('aria-current');
-      expect(links[1]).toHaveAttribute('href', '/admin/users');
-      expect(links[1]).toHaveAttribute('aria-current', 'page');
+      expect(links.at(-1)).toHaveAttribute('href', '/sobre');
+      expect(links.at(-1)).toHaveAttribute('aria-current', 'page');
     });
 
     it('should close the group when an item is chosen', () => {
       mockUsePathname.mockReturnValue('/');
       render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-      fireEvent.click(rail().getByRole('button', { name: 'Acervo' }));
+      fireEvent.click(rail().getByRole('button', { name: 'Gestão documental' }));
 
-      fireEvent.click(rail().getByRole('link', { name: 'Arquivos' }));
+      fireEvent.click(rail().getByRole('link', { name: 'Transferências' }));
 
       expect(rail().queryByRole('list')).not.toBeInTheDocument();
     });
+  });
+
+  it('should open Portal in a new tab, close the drawer and show no loading', () => {
+    mockUsePathname.mockReturnValue('/');
+    const onClose = jest.fn();
+    render(<Sidebar user={defaultUser} isOpen onClose={onClose} />);
+    onClose.mockClear();
+
+    mockStartNavigation.mockClear();
+    const links = screen.getAllByRole('link', { name: 'Portal (abre em nova aba)' });
+    expect(links).toHaveLength(3); // ícones, completa e gaveta
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', '/portal');
+      expect(link).toHaveAttribute('target', '_blank');
+    }
+    fireEvent.click(links[2] as HTMLElement);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mockStartNavigation).not.toHaveBeenCalled();
   });
 
   it('should leave Minha assinatura to the user menu', () => {
@@ -239,48 +189,42 @@ describe('Sidebar', () => {
     expect(screen.queryByText(/minha assinatura/i)).not.toBeInTheDocument();
   });
 
-  it('should render Explorador as an active child link when on /documents', () => {
-    mockUsePathname.mockReturnValue('/documents');
+  it.each([
+    ['/', 'Dashboard'],
+    ['/documents', 'Acervo'],
+    ['/documents/doc-1', 'Acervo'],
+    ['/documents/lixeira', 'Acervo'],
+    ['/documents/arquivos/arq-1', 'Arquivos'],
+    ['/documents/upload', 'Protocolo'],
+    ['/documents/transferencias', 'Transferências'],
+    ['/documents/classificacao', 'Plano de Classificação'],
+    ['/configuracoes', 'Configurações'],
+    ['/admin/users/new', 'Usuários'],
+    ['/admin/aparencia-sistema', 'Aparência'],
+    ['/admin/aparencia-portal', 'Aparência'],
+    ['/admin/sobre', 'Sobre'],
+  ])('should mark a single item on %s: %s', (pathname, label) => {
+    mockUser = { ...mockUser, role: 'ADMIN' };
+    mockUsePathname.mockReturnValue(pathname);
+    render(<Sidebar user={{ ...defaultUser, role: 'ADMIN' }} isOpen onClose={jest.fn()} />);
 
-    render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-    const inventarioLink = screen.getByText('Explorador').closest('a');
-    expect(inventarioLink).toHaveAttribute('href', '/documents');
-    expect(inventarioLink).toHaveAttribute('aria-current', 'page');
+    const gaveta = within(screen.getByRole('dialog', { name: 'Menu' }));
+    const marcados = gaveta.getAllByRole('link', { current: 'page' });
+    expect(marcados.map((link) => link.textContent)).toEqual([label]);
   });
 
-  it('should render Acervo as a non-navigable group header', () => {
-    mockUsePathname.mockReturnValue('/documents');
-
-    render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-    const documentos = screen.getByText('Acervo');
-    expect(documentos.closest('a')).toBeNull();
-
-    const header = documentos.closest('button');
-    expect(header).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  it('should activate only the deepest matching child on a nested route', () => {
-    mockUsePathname.mockReturnValue('/documents/upload');
-
-    render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-    expect(screen.getByText('Protocolar').closest('a')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByText('Explorador').closest('a')).not.toHaveAttribute('aria-current', 'page');
-  });
-
-  it('should toggle the Acervo group header without navigating', () => {
+  it('should expand and collapse a group header without navigating', () => {
     mockUsePathname.mockReturnValue('/');
 
     render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
-    const header = screen.getByLabelText('Expandir Acervo');
+    const header = screen.getByLabelText('Expandir Gestão documental');
+    expect(screen.getByText('Gestão documental').closest('a')).toBeNull();
     expect(header).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(header);
 
-    expect(screen.getByLabelText('Recolher Acervo')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Recolher Gestão documental')).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('should render the user menu in each fixed sidebar', () => {
@@ -289,35 +233,5 @@ describe('Sidebar', () => {
     render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
     expect(screen.getAllByTestId('user-menu-mock')).toHaveLength(2);
-  });
-
-  describe('modo de uso', () => {
-    it('should show the Gestão documental menu when modo de uso is GED', () => {
-      mockModoUso = 'GED';
-      mockUsePathname.mockReturnValue('/documents/temporalidade');
-
-      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-      expect(screen.getByText('Gestão documental')).toBeInTheDocument();
-      expect(screen.getByText('Temporalidade').closest('a')).toHaveAttribute('href', '/documents/temporalidade');
-      expect(screen.getByText('Transferências').closest('a')).toHaveAttribute('href', '/documents/transferencias');
-      expect(screen.getByText('Classificar documentos').closest('a')).toHaveAttribute(
-        'href',
-        '/documents/classificar-documentos',
-      );
-    });
-
-    it('should hide the Gestão documental menu when modo de uso is RED', () => {
-      mockModoUso = 'RED';
-      mockUsePathname.mockReturnValue('/');
-
-      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-      expect(screen.queryByText('Gestão documental')).not.toBeInTheDocument();
-      expect(screen.queryByText('Temporalidade')).not.toBeInTheDocument();
-      expect(screen.queryByText('Transferências')).not.toBeInTheDocument();
-      expect(screen.queryByText('Classificar documentos')).not.toBeInTheDocument();
-      expect(screen.getByText('Acervo')).toBeInTheDocument();
-    });
   });
 });

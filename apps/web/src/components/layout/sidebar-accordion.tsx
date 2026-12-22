@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { NavIcon } from './nav-icon';
-import { findActiveChildHref, matchesHref, type NavPresentationProps } from './nav-state';
+import { NavLink } from './nav-link';
+import { hasHref, type NavLinkItem, type NavPresentationProps } from './nav-state';
 import type { NavItem } from './sidebar-nav-items';
 import { navItemClass, SIDEBAR_FOCUS } from './sidebar-styles';
 
@@ -14,22 +14,24 @@ interface SidebarAccordionProps extends Omit<NavPresentationProps, 'sections'> {
 }
 
 /** Item do menu com texto; com filhos, expande e recolhe. */
-export function SidebarAccordion({ item, pathname, pendingHref, onLinkClick }: SidebarAccordionProps) {
-  const activeChildHref = findActiveChildHref(item.children, pathname);
-  const isParentCurrent = item.href != null && pathname === item.href;
-  const isGroupActive = isParentCurrent || activeChildHref != null;
+export function SidebarAccordion({ item, activeHref, pendingHref, onItemClick }: SidebarAccordionProps) {
+  const isParentCurrent = item.href != null && item.href === activeHref;
+  const isGroupActive =
+    isParentCurrent ||
+    (item.children ?? []).some(({ href }) => href != null && href === activeHref);
   const [isOpen, setIsOpen] = useState(isGroupActive);
 
   useEffect(() => {
     if (isGroupActive) setIsOpen(true);
   }, [isGroupActive]);
 
-  function renderLink(target: NavItem & { readonly href: string }, isCurrent: boolean, isChild = false) {
+  function renderLink(target: NavLinkItem, isChild = false) {
+    const isCurrent = target.href === activeHref;
     return (
-      <Link
-        href={target.href}
-        onClick={() => onLinkClick(target.href)}
-        aria-current={isCurrent ? 'page' : undefined}
+      <NavLink
+        item={target}
+        isCurrent={isCurrent}
+        onClick={() => onItemClick(target)}
         className={navItemClass(
           isCurrent,
           isChild ? 'gap-2.5 py-2 pl-9 pr-3 text-sm' : 'min-w-0 flex-1 gap-3 px-3 py-2.5 text-[0.9375rem]',
@@ -42,14 +44,13 @@ export function SidebarAccordion({ item, pathname, pendingHref, onLinkClick }: S
           isPending={pendingHref === target.href}
         />
         <span className="min-w-0">{target.label}</span>
-      </Link>
+        {target.opensNewTab && <ExternalLink className="ml-auto size-4 shrink-0" aria-hidden="true" />}
+      </NavLink>
     );
   }
 
-  const { href, children } = item;
-  if (!children || children.length === 0) {
-    return href == null ? null : renderLink({ ...item, href }, matchesHref(pathname, href));
-  }
+  const { children } = item;
+  if (!children || children.length === 0) return hasHref(item) ? renderLink(item) : null;
 
   const toggleProps = {
     type: 'button',
@@ -66,7 +67,7 @@ export function SidebarAccordion({ item, pathname, pendingHref, onLinkClick }: S
 
   return (
     <div>
-      {href == null ? (
+      {!hasHref(item) ? (
         // Cabeçalho de grupo: não navega, só expande.
         <button
           {...toggleProps}
@@ -81,7 +82,7 @@ export function SidebarAccordion({ item, pathname, pendingHref, onLinkClick }: S
         </button>
       ) : (
         <div className="flex items-center gap-1">
-          {renderLink({ ...item, href }, isParentCurrent)}
+          {renderLink(item)}
           <button
             {...toggleProps}
             className={cn(
@@ -96,13 +97,9 @@ export function SidebarAccordion({ item, pathname, pendingHref, onLinkClick }: S
 
       <div hidden={!isOpen}>
         <ul className="mt-1 animate-fade-in space-y-0.5 pb-1">
-          {children.map((child) =>
-            child.href == null ? null : (
-              <li key={child.href}>
-                {renderLink({ ...child, href: child.href }, child.href === activeChildHref, true)}
-              </li>
-            ),
-          )}
+          {children.filter(hasHref).map((child) => (
+            <li key={child.href}>{renderLink(child, true)}</li>
+          ))}
         </ul>
       </div>
     </div>

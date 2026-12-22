@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { AparenciaTabs } from '@/components/admin/aparencia-tabs';
 import { Spinner } from '@/components/ui/spinner';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ColorField } from '@/components/branding/color-field';
@@ -116,12 +117,14 @@ export function PortalAppearancePageClient() {
   return (
     <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8">
-        <h2 className="text-2xl font-bold text-foreground">Aparência do Portal</h2>
+        <h2 className="text-2xl font-bold text-foreground">Aparência</h2>
         <p className="text-muted-foreground">
           Personalize cores, logo e textos do portal público de documentos — totalmente
           independente do tema do sistema.
         </p>
       </div>
+
+      <AparenciaTabs active="portal" />
 
       {isError ? (
         <p className="py-4 text-sm text-danger">

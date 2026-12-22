@@ -35,7 +35,7 @@ export default async function AdminUserDetailPage({ params }: Props) {
           href="/admin/users"
           className="text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
-          ← Gerenciar Usuários
+          ← Usuários
         </Link>
         <div className="mt-3 flex items-center gap-4">
           <div aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-base font-semibold text-primary ring-1 ring-ring">

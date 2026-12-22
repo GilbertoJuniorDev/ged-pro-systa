@@ -2,10 +2,10 @@ import type { Metadata } from 'next';
 import { PlanoClassificacaoPageClient } from '@/components/admin/plano-classificacao/plano-classificacao-page-client';
 
 export const metadata: Metadata = {
-  title: 'Classificação',
+  title: 'Plano de Classificação',
 };
 
-// O Plano de Classificação é único na instância: a mesma tela do Setup, aberta pelo Acervo.
+// Endereço único do Plano. Fica em /documents porque quem não é administrador também o abre.
 export default function ClassificacaoPage() {
   return <PlanoClassificacaoPageClient />;
 }

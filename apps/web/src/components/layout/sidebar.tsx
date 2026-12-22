@@ -3,13 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useNavigation } from '@/providers/navigation-provider';
-import { usePermissions } from '@/hooks/use-permissions';
-import { useModoUso } from '@/hooks/use-modo-uso';
-import type { NavSection } from './nav-state';
-import { ADMIN_NAV_ITEMS, NAV_ITEMS, type NavItem } from './sidebar-nav-items';
+import { findActiveHref, type NavLinkItem } from './nav-state';
 import { SidebarDrawer } from './sidebar-drawer';
 import { SidebarPanel } from './sidebar-panel';
 import { SidebarRail } from './sidebar-rail';
+import { useNavSections } from './use-nav-sections';
 
 interface SidebarProps {
   readonly user: {
@@ -22,18 +20,6 @@ interface SidebarProps {
   readonly onClose: () => void;
 }
 
-function matchesRequiredRole(requiredRole: NavItem['requiredRole'], role?: string): boolean {
-  if (requiredRole == null) return true;
-  const allowedRoles = Array.isArray(requiredRole) ? requiredRole : [requiredRole];
-  return allowedRoles.some((allowedRole) => allowedRole === role);
-}
-
-function filterItems(items: readonly NavItem[], isVisible: (item: NavItem) => boolean): NavItem[] {
-  return items
-    .filter(isVisible)
-    .map((item) => ({ ...item, children: item.children?.filter(isVisible) }));
-}
-
 /**
  * Menu em três formas: gaveta abaixo de 1024 px, ícones até 1279 px e completo daí em diante.
  * As duas fixas vão sempre no HTML e o CSS mostra uma: o servidor não conhece a largura, e
@@ -43,27 +29,7 @@ export function Sidebar({ user, isOpen, onClose }: SidebarProps) {
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const pathname = usePathname();
   const { startNavigation } = useNavigation();
-  const { hasModuleAccess, hasPermission } = usePermissions();
-  const { permite: permiteModo } = useModoUso();
-  const canSeeAdminNav = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
-
-  const sections: NavSection[] = [
-    {
-      items: filterItems(
-        NAV_ITEMS,
-        (item) =>
-          (item.moduloSlug == null || hasModuleAccess(item.moduloSlug)) &&
-          permiteModo(item.requiredModo) &&
-          (item.requiredPermission == null || hasPermission(item.requiredPermission)),
-      ),
-    },
-  ];
-  if (canSeeAdminNav) {
-    sections.push({
-      title: 'Sistema',
-      items: filterItems(ADMIN_NAV_ITEMS, (item) => matchesRequiredRole(item.requiredRole, user.role)),
-    });
-  }
+  const sections = useNavSections();
 
   // Também no voltar do navegador, que troca a tela sem passar por um item do menu.
   const onCloseRef = useRef(onClose);
@@ -83,7 +49,16 @@ export function Sidebar({ user, isOpen, onClose }: SidebarProps) {
     onClose();
   }
 
-  const nav = { sections, pathname, pendingHref, onLinkClick: handleLinkClick };
+  const nav = {
+    sections,
+    activeHref: findActiveHref(sections, pathname),
+    pendingHref,
+    onItemClick: ({ href, opensNewTab }: NavLinkItem) => {
+      // Em nova aba esta tela continua onde está: não há carregamento a indicar.
+      if (opensNewTab) onClose();
+      else handleLinkClick(href);
+    },
+  };
   const userMenu = { user, onLinkClick: handleLinkClick };
 
   return (

@@ -86,7 +86,7 @@ export function ArquivosPageClient() {
           <h1 className="text-2xl font-bold text-foreground">Arquivos</h1>
           <p className="text-muted-foreground">
             Crie e gerencie os arquivos de guarda física/lógica. Para navegar entre arquivo,
-            dossiês e documentos, use o Explorador.
+            dossiês e documentos, use o Acervo.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -94,7 +94,7 @@ export function ArquivosPageClient() {
             href="/documents?view=arquivos"
             className="flex items-center gap-1.5 self-start rounded-pill border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground sm:self-auto"
           >
-            Abrir no Explorador
+            Abrir no Acervo
             <ArrowUpRight className="h-4 w-4" />
           </Link>
           {canManage && (
