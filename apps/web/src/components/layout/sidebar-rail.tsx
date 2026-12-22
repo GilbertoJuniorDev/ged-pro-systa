@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { ExternalLink } from 'lucide-react';
 import { Logo } from '@/components/branding/logo';
 import { Tooltip } from '@/components/ui/tooltip';
 import { usePopover } from '@/components/ui/use-popover';
 import { cn } from '@/lib/utils';
 import { NavIcon } from './nav-icon';
-import { findActiveChildHref, matchesHref, type NavPresentationProps } from './nav-state';
+import { NavLink, navItemName } from './nav-link';
+import { hasHref, type NavPresentationProps } from './nav-state';
 import type { NavItem } from './sidebar-nav-items';
 import { navItemClass } from './sidebar-styles';
 import { UserMenu, type UserMenuProps } from './user-menu';
@@ -17,16 +18,14 @@ type RailItemProps = Omit<NavPresentationProps, 'sections'> & { readonly item: N
 const ICON_BUTTON = 'mx-auto size-11 justify-center';
 
 /** Grupo: o ícone abre os itens ao lado, já que não há espaço para expandir. */
-function RailGroup({ item, pathname, pendingHref, onLinkClick }: RailItemProps) {
+function RailGroup({ item, activeHref, pendingHref, onItemClick }: RailItemProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { containerRef, popoverRef, closeAndRefocus } = usePopover(isOpen, () => setIsOpen(false), {
     side: 'right',
   });
-  const activeChildHref = findActiveChildHref(item.children, pathname);
-  const isOwnPage = item.href != null && pathname === item.href;
-  const isActive = isOwnPage || activeChildHref != null;
   // A página do próprio grupo, quando existe, é o primeiro item da lista.
-  const links = [...(item.href == null ? [] : [item]), ...(item.children ?? [])];
+  const links = [item, ...(item.children ?? [])].filter(hasHref);
+  const isActive = links.some(({ href }) => href === activeHref);
 
   return (
     <div
@@ -47,7 +46,7 @@ function RailGroup({ item, pathname, pendingHref, onLinkClick }: RailItemProps) 
           <NavIcon
             paths={item.iconPaths}
             isActive={isActive}
-            isPending={links.some(({ href }) => href != null && href === pendingHref)}
+            isPending={links.some(({ href }) => href === pendingHref)}
           />
         </button>
       </Tooltip>
@@ -64,23 +63,22 @@ function RailGroup({ item, pathname, pendingHref, onLinkClick }: RailItemProps) 
             </p>
           )}
           <ul aria-label={item.label} className="space-y-0.5">
-            {links.map(({ href, label, iconPaths }) => {
-              if (href == null) return null;
-              const isCurrent = href === item.href ? isOwnPage : href === activeChildHref;
+            {links.map((link) => {
+              const isCurrent = link.href === activeHref;
               return (
-                <li key={href}>
-                  <Link
-                    href={href}
-                    aria-current={isCurrent ? 'page' : undefined}
+                <li key={link.href}>
+                  <NavLink
+                    item={link}
+                    isCurrent={isCurrent}
                     onClick={() => {
                       closeAndRefocus();
-                      onLinkClick(href);
+                      onItemClick(link);
                     }}
                     className={navItemClass(isCurrent, 'gap-2.5 px-3 py-2 text-sm')}
                   >
-                    <NavIcon paths={iconPaths} size="sm" isActive={isCurrent} />
-                    {label}
-                  </Link>
+                    <NavIcon paths={link.iconPaths} size="sm" isActive={isCurrent} />
+                    {link.label}
+                  </NavLink>
                 </li>
               );
             })}
@@ -92,23 +90,25 @@ function RailGroup({ item, pathname, pendingHref, onLinkClick }: RailItemProps) 
 }
 
 function RailItem(props: RailItemProps) {
-  const { item, pathname, pendingHref, onLinkClick } = props;
-  const { href } = item;
+  const { item, activeHref, pendingHref, onItemClick } = props;
   if (item.children && item.children.length > 0) return <RailGroup {...props} />;
-  if (href == null) return null;
+  if (!hasHref(item)) return null;
 
-  const isCurrent = matchesHref(pathname, href);
+  const isCurrent = item.href === activeHref;
   return (
-    <Tooltip label={item.label}>
-      <Link
-        href={href}
-        aria-label={item.label}
-        aria-current={isCurrent ? 'page' : undefined}
-        onClick={() => onLinkClick(href)}
-        className={navItemClass(isCurrent, ICON_BUTTON)}
+    <Tooltip label={navItemName(item)}>
+      <NavLink
+        item={item}
+        isCurrent={isCurrent}
+        iconOnly
+        onClick={() => onItemClick(item)}
+        className={navItemClass(isCurrent, cn(ICON_BUTTON, 'relative'))}
       >
-        <NavIcon paths={item.iconPaths} isActive={isCurrent} isPending={pendingHref === href} />
-      </Link>
+        <NavIcon paths={item.iconPaths} isActive={isCurrent} isPending={pendingHref === item.href} />
+        {item.opensNewTab && (
+          <ExternalLink className="absolute right-1 top-1 size-3" aria-hidden="true" />
+        )}
+      </NavLink>
     </Tooltip>
   );
 }

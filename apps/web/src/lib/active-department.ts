@@ -30,7 +30,14 @@ export function resolveSelection(session: DepartmentSelection): string | null {
 export const DEPARTMENT_SELECTION_ROUTE = '/selecionar-departamento';
 
 /** Rotas de Configurações: não dependem do Departamento ativo. */
-const SETTINGS_PREFIXES = ['/admin', '/configuracoes', '/sobre'] as const;
+const SETTINGS_PREFIXES = [
+  '/admin',
+  '/configuracoes',
+  '/sobre',
+  // Únicos na instância; ficam em /documents porque quem não é administrador também os abre.
+  '/documents/classificacao',
+  '/documents/temporalidade',
+] as const;
 
 export function isSettingsPath(pathname: string): boolean {
   return SETTINGS_PREFIXES.some(

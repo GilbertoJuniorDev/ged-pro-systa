@@ -83,9 +83,9 @@ test.describe('gaveta, abaixo de 1024 px', () => {
   test('fecha ao escolher um item, e no voltar do navegador', async () => {
     await irPara(375);
     await abrirMenu().click();
-    await gaveta().getByRole('link', { name: 'Setup' }).click();
+    await gaveta().getByRole('link', { name: 'Configurações' }).click();
     await expect(gaveta()).toBeHidden();
-    await page.waitForURL('**/admin/settings');
+    await page.waitForURL('**/configuracoes');
 
     await abrirMenu().click();
     await page.goBack();
@@ -94,13 +94,12 @@ test.describe('gaveta, abaixo de 1024 px', () => {
   });
 
   test('o Tab não sai da gaveta e os alvos têm 44 px', async () => {
-    await irPara(375);
+    await irPara(375); // em /sobre, Configurações já vem aberta
     await abrirMenu().click();
-    await gaveta().getByRole('button', { name: 'Expandir Setup' }).click();
     expect(await alvosPequenos(gaveta())).toEqual([]);
 
     for (const tecla of ['Tab', 'Shift+Tab']) {
-      for (let i = 0; i < 16; i += 1) {
+      for (let i = 0; i < 30; i += 1) {
         await page.keyboard.press(tecla);
         expect(await gaveta().evaluate((el) => el.contains(document.activeElement))).toBe(true);
       }
@@ -141,10 +140,10 @@ test.describe('gaveta, abaixo de 1024 px', () => {
 test.describe('ícones, de 1024 a 1279 px', () => {
   test('mostra a dica no mouse e no foco por teclado, e Esc a dispensa', async () => {
     await irPara(1024);
-    const setup = navegacao().getByRole('button', { name: 'Setup' });
-    const dica = page.locator('[popover]', { hasText: 'Setup' });
+    const grupo = navegacao().getByRole('button', { name: 'Configurações' });
+    const dica = page.locator('[popover]', { hasText: 'Configurações' });
 
-    await setup.hover();
+    await grupo.hover();
     await expect(dica).toBeVisible();
     const caixa = await dica.boundingBox();
     expect(caixa?.x).toBeGreaterThanOrEqual(44);
@@ -154,39 +153,45 @@ test.describe('ícones, de 1024 a 1279 px', () => {
     await page.mouse.move(800, 400);
     await expect(dica).toBeHidden();
 
-    // Pelo teclado: do item anterior, o Tab chega ao Setup.
-    await setup.focus();
+    // Pelo teclado: do item anterior, o Tab chega a Configurações.
+    await grupo.focus();
     await page.keyboard.press('Shift+Tab');
-    await expect(setup).not.toBeFocused();
+    await expect(grupo).not.toBeFocused();
     await expect(dica).toBeHidden();
     await page.keyboard.press('Tab');
-    await expect(setup).toBeFocused();
+    await expect(grupo).toBeFocused();
     await expect(dica).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dica).toBeHidden();
-    await expect(setup).toBeFocused();
+    await expect(grupo).toBeFocused();
   });
 
   test('abre os itens do grupo ao lado, por mouse e por teclado', async () => {
     await irPara(1024);
-    const setup = navegacao().getByRole('button', { name: 'Setup' });
-    const itens = page.getByRole('list', { name: 'Setup' });
+    const grupo = navegacao().getByRole('button', { name: 'Configurações' });
+    const itens = page.getByRole('list', { name: 'Configurações' });
 
-    await setup.click();
+    await grupo.click();
     await expect(itens).toBeVisible();
     expect(await alvosPequenos(itens)).toEqual([]);
+    // O último item é alcançável mesmo com a tela baixa: a lista rola por dentro.
+    await page.setViewportSize({ width: 1024, height: 480 });
+    const ultimo = itens.getByRole('link', { name: 'Logs de erro' });
+    await ultimo.scrollIntoViewIfNeeded();
+    await expect(ultimo).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1024, height: 800 });
     await page.mouse.click(800, 400);
     await expect(itens).toBeHidden();
 
-    await setup.focus();
+    await grupo.focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
     await expect(itens.getByRole('link').first()).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(itens).toBeHidden();
-    await expect(setup).toBeFocused();
+    await expect(grupo).toBeFocused();
 
-    await setup.click();
+    await grupo.click();
     await itens.getByRole('link', { name: 'Usuários' }).click();
     await page.waitForURL('**/admin/users');
     await expect(itens).toBeHidden();
@@ -208,7 +213,7 @@ test.describe('ícones, de 1024 a 1279 px', () => {
 
 test('a partir de 1280 px é completa, e o Tema troca pelo menu do usuário', async () => {
   await irPara(1280);
-  await expect(navegacao().getByRole('link', { name: 'Setup' })).toHaveText('Setup');
+  await expect(navegacao().getByRole('link', { name: 'Configurações' })).toHaveText('Configurações');
   const fundo = () => barra().evaluate((el) => getComputedStyle(el).backgroundColor);
   const fundoClaro = await fundo();
 
@@ -222,6 +227,54 @@ test('a partir de 1280 px é completa, e o Tema troca pelo menu do usuário', as
   await botaoDoUsuario().click();
   await menuDoUsuario().getByRole('menuitem', { name: 'Ativar tema claro' }).click();
   await expect(page.locator('html')).toHaveClass(/light/);
+});
+
+test('o Portal abre em nova aba e esta tela fica onde está', async () => {
+  for (const width of [375, 1024, 1280]) {
+    await irPara(width);
+    if (width === 375) await abrirMenu().click();
+    const area = width === 375 ? gaveta() : navegacao();
+    const [portal] = await Promise.all([
+      context.waitForEvent('page'),
+      area.getByRole('link', { name: 'Portal (abre em nova aba)' }).click(),
+    ]);
+    await portal.waitForURL('**/portal');
+    await portal.close();
+    await expect(page).toHaveURL(/\/sobre$/);
+    await expect(gaveta()).toBeHidden();
+  }
+});
+
+test('a página de Configurações tem os mesmos itens do menu, e cada um abre a sua tela', async () => {
+  test.setTimeout(180_000); // a primeira visita a cada tela compila no servidor de desenvolvimento
+  await irPara(1280, '/configuracoes');
+  const cartoes = page.getByRole('list', { name: 'Itens de Configurações' }).getByRole('link');
+  const nomes = await cartoes.getByRole('heading').allTextContents();
+  const destinos = await cartoes.evaluateAll((links) => links.map((a) => a.getAttribute('href')));
+  const grupo = navegacao().locator('div', { has: page.getByRole('link', { name: 'Configurações' }) }).last();
+  const doMenu = grupo.locator('xpath=following-sibling::div').getByRole('link');
+  expect(await doMenu.allTextContents()).toEqual(nomes);
+  expect(nomes.length).toBeGreaterThan(10);
+
+  for (const [i, destino] of destinos.entries()) {
+    await page.goto('/configuracoes');
+    await cartoes.nth(i).click();
+    await page.waitForURL(`**${destino}`);
+    await expect(navegacao().locator('[aria-current="page"]')).toHaveText(nomes[i] ?? '');
+  }
+});
+
+test('endereços antigos levam aos novos', async () => {
+  for (const [antigo, novo, titulo] of [
+    ['/admin/settings', '/configuracoes', 'Configurações'],
+    ['/admin/plano-classificacao', '/documents/classificacao', 'Plano de Classificação'],
+  ] as const) {
+    const resposta = await context.request.get(antigo, { maxRedirects: 0 });
+    expect(resposta.status()).toBe(307);
+    await page.goto(antigo);
+    await expect(page).toHaveURL(new RegExp(`${novo}$`));
+    await expect(page.getByRole('main').getByRole('heading', { name: titulo }).first()).toBeVisible();
+  }
 });
 
 test('o HTML do servidor já tem a forma certa em cada largura, sem JavaScript', async ({ browser }) => {
