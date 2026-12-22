@@ -53,7 +53,7 @@ export function StatCard({
       <p className="text-3xl font-bold text-foreground tabular-nums">
         {typeof value === 'number' ? value.toLocaleString('pt-BR') : value}
         {suffix !== undefined && (
-          <span className="text-base font-medium text-muted-foreground"> {suffix}</span>
+          <span className="text-base font-medium whitespace-nowrap text-muted-foreground"> {suffix}</span>
         )}
       </p>
       {children}

@@ -197,6 +197,12 @@ describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
       expect(screen.queryByText(/comprar/i)).not.toBeInTheDocument();
     });
 
+    it('não arredonda para 0% o que já tem uso', () => {
+      com(8_700, 50 * GB);
+
+      expect(cartao('Armazenamento')).toHaveTextContent('Menos de 1% do contratado');
+    });
+
     it('sem limite contratado mostra só o usado, sem barra', () => {
       com(1.5 * GB, null);
 

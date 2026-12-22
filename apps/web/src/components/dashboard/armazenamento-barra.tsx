@@ -8,7 +8,8 @@ export function ArmazenamentoBarra({ usadoBytes, contratadoBytes }: Armazenament
   if (contratadoBytes === null) return null;
   const percentual = Math.round((usadoBytes / contratadoBytes) * 100);
   const excedido = usadoBytes > contratadoBytes;
-  const texto = excedido ? 'Acima do contratado' : `${percentual}% do contratado`;
+  const parte = percentual === 0 && usadoBytes > 0 ? 'Menos de 1%' : `${percentual}%`;
+  const texto = excedido ? 'Acima do contratado' : `${parte} do contratado`;
 
   return (
     <div className="mt-2">
