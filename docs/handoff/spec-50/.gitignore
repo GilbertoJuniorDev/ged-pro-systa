@@ -1,0 +1,6 @@
+# Gerados localmente. pdf.txt e as issues ficam fora: o repositório é público.
+*.log
+uploads-*/
+issues/
+notes/pdf.txt
+tmp/
