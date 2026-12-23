@@ -2,6 +2,7 @@ import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import type { ArmazenamentoEmpresa, DashboardDocumentosPorMes } from '@ged/types';
 import type { JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
+import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
@@ -51,7 +52,7 @@ export class DashboardService {
       throw new ForbiddenException('Você não tem acesso a este departamento');
     }
     const filtro: DashboardFiltro = { accessScope, departamentoId };
-    const since = this.firstDayOfMonthsAgo(MESES_HISTORICO - 1);
+    const meses = this.lastMonthKeys(MESES_HISTORICO);
 
     const [
       totalArquivos,
@@ -68,7 +69,7 @@ export class DashboardService {
       this.armazenamentoDaEmpresa(),
       this.dashboardRepository.countVencidos(filtro),
       this.dashboardRepository.countByNivelAcesso(filtro),
-      this.dashboardRepository.countCriadosPorMes(filtro, since),
+      this.dashboardRepository.countCriadosPorMes(filtro, meses[0] ?? ''),
     ]);
     const comuns = {
       totalArquivos,
@@ -77,7 +78,7 @@ export class DashboardService {
       armazenamentoEmpresa,
       documentosVencidos,
       documentosPorNivelAcesso,
-      documentosCriadosPorMes: this.fillMesesComZeros(criadosPorMes),
+      documentosCriadosPorMes: this.fillMesesComZeros(meses, criadosPorMes),
     };
 
     if (modoUso === MODO_USO.RED) {
@@ -144,31 +145,23 @@ export class DashboardService {
   }
 
   // O repositório só retorna meses com pelo menos um documento criado (GROUP BY não
-  // produz linha para contagem zero). Aqui construímos a lista completa das últimas
-  // MESES_HISTORICO chaves 'YYYY-MM' (incluindo o mês atual) e mesclamos com o
-  // resultado esparso, preenchendo os meses ausentes com total: 0.
+  // produz linha para contagem zero): os `meses` ausentes entram com total: 0.
   private fillMesesComZeros(
+    meses: readonly string[],
     rows: readonly DashboardDocumentosPorMesRow[],
   ): DashboardDocumentosPorMes[] {
     const totalPorMes = new Map(rows.map((row) => [row.mes, row.total]));
-    return this.lastMonthKeys(MESES_HISTORICO).map((mes) => ({
+    return meses.map((mes) => ({
       mes,
       total: totalPorMes.get(mes) ?? 0,
     }));
   }
 
+  // As últimas `count` chaves 'YYYY-MM', até o mês atual em São Paulo.
   private lastMonthKeys(count: number): string[] {
-    const now = new Date();
-    const keys: string[] = [];
-    for (let i = count - 1; i >= 0; i--) {
-      const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
-      keys.push(`${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`);
-    }
-    return keys;
-  }
-
-  private firstDayOfMonthsAgo(months: number): Date {
-    const now = new Date();
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, 1));
+    const [ano = 0, mes = 1] = hojeNoFusoDaInstancia().split('-').map(Number);
+    return Array.from({ length: count }, (_, i) =>
+      new Date(Date.UTC(ano, mes - count + i, 1)).toISOString().slice(0, 7),
+    );
   }
 }

@@ -69,9 +69,10 @@ export interface IDashboardRepository {
   sumArmazenamentoBytes(filtro: DashboardFiltro): Promise<number>;
   // Todos os Conteúdos guardados pela empresa, inclusive os da Lixeira, que ainda ocupam espaço.
   sumArmazenamentoEmpresaBytes(): Promise<number>;
+  // Pelo mês em São Paulo, a partir de `desdeMes` ('AAAA-MM').
   countCriadosPorMes(
     filtro: DashboardFiltro,
-    since: Date,
+    desdeMes: string,
   ): Promise<DashboardDocumentosPorMesRow[]>;
   // Sempre sem escopo — a rota que consome este método já é ADMIN/SUPER_ADMIN-only.
   countPorDepartamento(): Promise<DashboardDepartamentoCountRow[]>;

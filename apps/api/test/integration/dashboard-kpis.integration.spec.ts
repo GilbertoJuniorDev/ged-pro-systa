@@ -198,7 +198,7 @@ class InMemoryDashboardRepository implements IDashboardRepository {
 
   countCriadosPorMes(
     _filtro: DashboardFiltro,
-    _since: Date,
+    _desdeMes: string,
   ): Promise<DashboardDocumentosPorMesRow[]> {
     return Promise.resolve([]);
   }

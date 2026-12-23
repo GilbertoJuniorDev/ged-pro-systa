@@ -278,12 +278,14 @@ export class DashboardRepository implements IDashboardRepository {
 
   async countCriadosPorMes(
     filtro: DashboardFiltro,
-    since: Date,
+    desdeMes: string,
   ): Promise<DashboardDocumentosPorMesRow[]> {
+    // `created_at` é `timestamp` sem fuso, gravado por now() no fuso da sessão do banco.
+    const mes = `to_char(CAST(document.created_at AS timestamptz) AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM')`;
     const qb = this.documentos(filtro)
-      .select("to_char(date_trunc('month', document.created_at), 'YYYY-MM')", 'mes')
+      .select(mes, 'mes')
       .addSelect('COUNT(*)', 'total')
-      .andWhere('document.created_at >= :since', { since })
+      .andWhere(`${mes} >= :desdeMes`, { desdeMes })
       .groupBy('1')
       .orderBy('1', 'ASC');
 

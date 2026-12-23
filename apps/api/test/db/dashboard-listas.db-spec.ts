@@ -422,6 +422,32 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     }
   });
 
+  // O mês é o de São Paulo, qualquer que seja o fuso da sessão do banco: 30/11 às 22h30 ainda é
+  // novembro, e 1º/07 à meia-noite já é o primeiro mês do gráfico.
+  it.each(['UTC', 'America/Sao_Paulo'])('should count each document in its month of São Paulo, with the session in %s', async (fuso) => {
+    await manager.query(`SET LOCAL TIME ZONE '${fuso}'`);
+    const criadoEm = async (nome: string, instante: string): Promise<void> => {
+      await documento(nome);
+      await manager.query('UPDATE documents SET created_at = CAST($1 AS timestamptz) WHERE nome = $2', [instante, nome]);
+    };
+    await criadoEm('antes da janela', '2026-06-30T23:59:00-03:00');
+    await criadoEm('primeiro da janela', '2026-07-01T00:00:00-03:00');
+    await criadoEm('novembro à noite', '2026-11-30T22:30:00-03:00');
+    await criadoEm('dezembro à noite', '2026-12-31T21:30:00-03:00');
+    aoRelogio('2026-12-31T22:00:00-03:00');
+
+    const { documentosCriadosPorMes } = await dashboard.getSummary(usuario(ROLE.ADMIN, 'admin'), fin);
+
+    expect(documentosCriadosPorMes).toEqual([
+      { mes: '2026-07', total: 1 },
+      { mes: '2026-08', total: 0 },
+      { mes: '2026-09', total: 0 },
+      { mes: '2026-10', total: 0 },
+      { mes: '2026-11', total: 1 },
+      { mes: '2026-12', total: 1 },
+    ]);
+  });
+
   // Vence à meia-noite UTC do dia, e o dia que não existe no mês de chegada passa ao seguinte.
   it.each([
     ['2026-01-31', '2026-03-02T23:59:59Z', 0],

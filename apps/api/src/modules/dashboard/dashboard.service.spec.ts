@@ -118,7 +118,7 @@ describe('DashboardService', () => {
       expect(dashboardRepository.countByDestinacaoFinal).toHaveBeenCalledWith(TUDO);
       expect(dashboardRepository.countAptosTransferencia).toHaveBeenCalledWith(TUDO);
       expect(dashboardRepository.sumArmazenamentoBytes).toHaveBeenCalledWith(TUDO);
-      expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(TUDO, expect.any(Date));
+      expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(TUDO, expect.any(String));
     });
 
     it('resolves scope to null for a SUPER_ADMIN user as well', async () => {
@@ -152,7 +152,7 @@ describe('DashboardService', () => {
       expect(dashboardRepository.sumArmazenamentoBytes).toHaveBeenCalledWith(expectedScope);
       expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(
         expectedScope,
-        expect.any(Date),
+        expect.any(String),
       );
     });
 
@@ -222,7 +222,7 @@ describe('DashboardService', () => {
         ] as const) {
           expect(dashboardRepository[metodo]).toHaveBeenCalledWith(filtro);
         }
-        expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(filtro, expect.any(Date));
+        expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(filtro, expect.any(String));
       });
     });
 
@@ -285,16 +285,18 @@ describe('DashboardService', () => {
       ]);
     });
 
-    it('requests documentosCriadosPorMes since the first day of 5 months ago (UTC)', async () => {
-      jest.useFakeTimers().setSystemTime(new Date('2026-07-16T12:00:00.000Z'));
+    it.each([
+      ['2026-07-16T12:00:00.000Z', '2026-02'],
+      // 31/07 às 21h30 em São Paulo: em UTC já é agosto.
+      ['2026-08-01T00:30:00.000Z', '2026-02'],
+      ['2026-01-15T12:00:00.000Z', '2025-08'],
+    ])('requests documentosCriadosPorMes from 5 months before the month of São Paulo (%s)', async (agora, desdeMes) => {
+      jest.useFakeTimers().setSystemTime(new Date(agora));
       stubAllCounts();
 
       await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }));
 
-      expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(
-        TUDO,
-        new Date(Date.UTC(2026, 1, 1)),
-      );
+      expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(TUDO, desdeMes);
     });
   });
 
