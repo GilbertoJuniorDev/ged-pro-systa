@@ -25,7 +25,7 @@ export function useAlgo() {
 }
 ```
 
-- `apiClient` (`lib/api-client.ts`): `get/post/put/patch/delete`, injeta `Authorization: Bearer` via `{ token }`, **desembrulha `.data`** do envelope, lança `ApiError` (`statusCode`, `code`).
+- `apiClient` (`lib/api-client.ts`): `get/post/put/patch/delete`, injeta `Authorization: Bearer` via `{ token }`, **desembrulha `.data`** do envelope, lança `ApiError` (`statusCode`, `code`). Uma consulta recusada com 400, 403 ou 404 não é repetida (`lib/query-retry.ts`).
 - Mutações: `useMutation` → `queryClient.invalidateQueries({ queryKey: [...] })` no `onSuccess` + toast `sonner` (`toast.success`/`toast.error`).
 
 ## Formulários
@@ -111,7 +111,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - A base já faz: cartão com o nome de cada campo, espera, vazio e erro na mesma moldura, fundo sólido, alvos de 44 px e semântica de tabela nas duas formas. A linha existe **uma vez** no HTML e o CSS decide a forma: não escolha em JavaScript nem escreva uma lista à parte para o celular.
 - **Colunas**: a primeira é o título do cartão; `header` é único. `className` estiliza só o valor; corte de texto só na tabela (`md:max-w-xs md:truncate`), para o cartão mostrar tudo. `note` fica abaixo do valor e fora do link da linha: selo com link vai nele, nunca dentro de `cell` da primeira coluna.
 - **Abrir a linha**: `rowHref` (página) ou `onRowOpen` (janela). A linha toda é clicável, e o primeiro campo vira o link ou botão que recebe o foco. Não ponha `onClick` em `<tr>`.
-- **Ações** (`ActionMenu`, também fora de tabela): menu com teclado e toque; `tone: 'danger'` vai para o fim, separada. Com uma ação só aparece o botão dela, sem menu. Para desabilitar, `disabledReason`, sempre com o motivo. O foco volta ao botão do menu antes de `onSelect`, então a janela aberta o devolve para lá.
+- **Ações** (`ActionMenu`, também fora de tabela): menu com teclado e toque; `tone: 'danger'` vai para o fim, separada. Com uma ação só aparece o botão dela, sem menu (`alwaysMenu` mantém o menu, para um ato destrutivo fora de lista). Para desabilitar, `disabledReason`, sempre com o motivo. O foco volta ao botão do menu antes de `onSelect`, então a janela aberta o devolve para lá.
 - **Seleção em lote**: `selection={{ selected, onChange, allLabel }}`, com ids de `rowKey`; os de outras páginas são preservados. `disabledReason: (linha) => motivo` impede de escolher a linha e mostra o motivo nela; "selecionar todos" pula essas linhas, e uma já escolhida ainda pode sair.
 - **Destaque**: `isHighlighted` põe uma faixa de atenção, só visual. Diga o motivo em texto numa coluna.
 - Ordenação não existe: nenhuma tabela ordena hoje. Filtros e `Pagination` ficam na tela, fora da tabela.
@@ -129,6 +129,14 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Local de um Arquivo**: `LocalDoArquivo` (`resumido` nas listas): o caminho no Endereçamento, "Digital" ou "Sem local".
 - **Validade**: mostre com `ValidadeDoDocumento`. Quem decide se venceu é a API (`vencido`); não compare datas na web. Data sem hora se formata com `formatarDataCivil`.
 - **Classe no RED** chama-se "Categoria" e só aparece se algum item da lista inteira a usa (`usaClasse` nos totais), nunca olhando só a página.
+
+**Detalhe do Documento** (`/documents/[id]`):
+
+- `GET /documents/:id` traz `podeAlterar`, `departamentoNome` (mesmo inativo ou de fora) e `protocoladoPor`. Ato de escrita só aparece com a permissão **e** `podeAlterar`. Excluir fica sempre no menu (`alwaysMenu`).
+- **Dossiê e Arquivo**: `useLocalizacaoDoDocumento` lê cada um na rota dele. Quem decide o acesso é a API: num 404, a trilha e os campos não dizem o nome. Não acrescente esses nomes à resposta do Documento.
+- **Ciclo de vida** (`components/documents/ciclo-de-vida.tsx`, só GED): mostra só datas que a API envia e, sem data, o motivo. Não calcule prazo nem estimativa na web.
+- Campo vazio diz "Não informado"; não o esconda.
+- Clique real, com administrador e usuário comum: `test/e2e/detalhe-documento.e2e.spec.ts`.
 
 **Gestão documental** (só GED; a barreira do RED é a do layout, `SomenteGed`):
 

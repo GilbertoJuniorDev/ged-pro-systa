@@ -131,6 +131,10 @@ describe('Documentos por Departamento ativo (integration)', () => {
     });
   });
 
+  it('should refuse an id that is not a UUID, instead of failing in the database', async () => {
+    await get('/documents/nao-e-um-id', 'ADMIN', 'admin').expect(400);
+  });
+
   describe('filtros e indicadores', () => {
     const CLASSE = '22222222-2222-4222-8222-222222222222';
 

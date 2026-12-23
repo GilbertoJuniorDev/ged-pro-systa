@@ -34,6 +34,14 @@ describe('ActionMenu', () => {
     expect(gatilho()).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it('should keep a single action inside the menu when asked to', () => {
+    render(<ActionMenu alwaysMenu target="Contrato" actions={[{ label: 'Excluir', tone: 'danger', onSelect: excluir }]} />);
+    expect(screen.queryByRole('button', { name: /Excluir/ })).not.toBeInTheDocument();
+    fireEvent.click(gatilho());
+    fireEvent.click(item('Excluir'));
+    expect(excluir).toHaveBeenCalledTimes(1);
+  });
+
   it('should put destructive actions last, after a separator', () => {
     abrir();
     const nomes = [...screen.getByRole('menu').querySelectorAll('[role]')].map((el) =>

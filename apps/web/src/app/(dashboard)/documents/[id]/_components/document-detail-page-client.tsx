@@ -1,261 +1,130 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { NivelAcesso } from '@/types';
-import { useDocument, useDownloadDocument } from '@/hooks/use-documents';
-import { ExcluirDocumentoDialog } from '@/components/documents/excluir-documento-dialog';
-import { ExclusaoPendenteBadge } from '@/components/documents/exclusao-pendente-badge';
+import { FileQuestion } from 'lucide-react';
+import type { DocumentDto } from '@/types';
+import { ApiError } from '@/lib/api-client';
+import { useDocument } from '@/hooks/use-documents';
 import { useCancelarPedidoExclusao } from '@/hooks/use-exclusao-pendente';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useLocalizacaoDoDocumento } from '@/hooks/use-localizacao-do-documento';
 import { useModoUso } from '@/hooks/use-modo-uso';
-import { SemDepartamentoBadge } from '@/components/documents/sem-departamento-badge';
-import { useDepartmentName } from '@/hooks/use-active-department';
-import { rotuloClasse } from '@/lib/classes';
-import { useDossieOptions } from '@/hooks/use-dossies';
-import { useUsers } from '@/hooks/use-users';
-import { usePermissions } from '@/hooks/use-permissions';
-import { useAuth } from '@/hooks/use-auth';
-import { formatarDataCivil, formatBytes } from '@/lib/utils';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { CicloDeVida, type AtoDoCiclo } from '@/components/documents/ciclo-de-vida';
+import { ClassificarDialog } from '@/components/documents/classificar-dialog';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
-import { CicloDeVidaBadges, CicloDeVidaCampos } from '@/components/documents/ciclo-de-vida';
-import { ProtocoloDetails } from '@/components/documents/protocolo-details';
+import { ExcluirDocumentoDialog } from '@/components/documents/excluir-documento-dialog';
+import { TransferirDialog } from '@/components/documents/transferir-dialog';
+import { DocumentCabecalho, type JanelaDoCabecalho } from './document-cabecalho';
+import { DocumentMetadados } from './document-metadados';
+import { DocumentTrilha } from './document-trilha';
 import { EditConfidentialityDialog } from './edit-confidentiality-dialog';
 
-const NIVEL_ACESSO_BADGE: Record<NivelAcesso, string> = {
-  PUBLICO: 'bg-foreground/10 text-muted-foreground',
-  RESTRITO: 'ring-1 ring-inset ring-warning/40 text-warning',
-  SIGILOSO: 'bg-danger/10 text-danger',
-};
+// Um id malformado no endereço dá 400; na Lixeira ou fora do acesso do usuário, 404.
+const NAO_EXISTE: readonly number[] = [400, 404];
 
-const NIVEL_ACESSO_LABEL: Record<NivelAcesso, string> = {
-  PUBLICO: 'Público',
-  RESTRITO: 'Restrito',
-  SIGILOSO: 'Sigiloso',
-};
+type Janela = { readonly tipo: JanelaDoCabecalho } | AtoDoCiclo;
 
-function formatDate(iso: string | null): string {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('pt-BR');
-}
+const Tela = ({ children }: { readonly children: ReactNode }) => (
+  <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">{children}</main>
+);
 
-interface FieldProps {
-  label: string;
-  children: React.ReactNode;
-}
-
-function Field({ label, children }: FieldProps) {
-  return (
-    <div>
-      <dt className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{label}</dt>
-      <dd className="mt-1 text-sm text-foreground">{children}</dd>
-    </div>
-  );
-}
-
-export function DocumentDetailPageClient({ id }: { id: string }) {
+export function DocumentDetailPageClient({ id }: { readonly id: string }) {
   const router = useRouter();
-  const { data: document, isLoading, isError } = useDocument(id);
-  const nomeDepartamento = useDepartmentName();
-  const { data: dossies } = useDossieOptions(document?.departamentoId ?? undefined);
-  const { data: users } = useUsers();
-  const downloadDocument = useDownloadDocument();
-  const { hasPermission } = usePermissions();
-  const canManageConfidentiality = hasPermission('DOCUMENTS_MANAGE_CONFIDENTIALITY');
-  const canEdit = hasPermission('DOCUMENTS_EDIT');
-  const { isGed } = useModoUso();
-  // No GED a exclusão direta não existe: pede-se a exclusão, aprovada por outro usuário.
-  const canExcluir = hasPermission('DOCUMENTS_DELETE');
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [showCancelarPedido, setShowCancelarPedido] = useState(false);
-  const cancelarPedido = useCancelarPedidoExclusao();
-  const { user } = useAuth();
-  const [showEditConfidentiality, setShowEditConfidentiality] = useState(false);
-  const [showEditClassification, setShowEditClassification] = useState(false);
+  const { data: document, error } = useDocument(id);
+  const [foiExcluido, setFoiExcluido] = useState(false);
+  const naoExiste = error instanceof ApiError && NAO_EXISTE.includes(error.statusCode);
 
-  const backLink = (
-    <Link
-      href="/documents"
-      className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-    >
-      ← Documentos
-    </Link>
-  );
-
-  if (isLoading) {
+  // Excluído por aqui: a consulta já responde 404 enquanto o Acervo abre.
+  if (foiExcluido || (!document && !error)) {
     return (
-      <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-        <div className="mb-6">{backLink}</div>
-        <div className="rounded-2xl border border-border bg-surface p-6">
-          <Skeleton className="h-7 w-64 mb-4" />
-          <div className="grid grid-cols-2 gap-4">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
-          </div>
+      <Tela>
+        <div aria-busy="true" className="space-y-6">
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-96 w-full" />
         </div>
-      </main>
+      </Tela>
     );
   }
 
-  if (isError || !document) {
+  // Uma releitura que falha por outro motivo não apaga o que já está na tela.
+  if (!document || naoExiste) {
     return (
-      <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-        <div className="mb-6">{backLink}</div>
-        <p className="text-danger text-sm">Documento não encontrado.</p>
-      </main>
+      <Tela>
+        <EmptyState
+          icon={<FileQuestion className="size-8" strokeWidth={1.5} aria-hidden="true" />}
+          title={naoExiste ? 'Documento não encontrado.' : 'Erro ao carregar o documento.'}
+          suggestions={
+            naoExiste ? ['Ele pode estar na Lixeira, ter sido apagado, ou você não tem acesso a ele.'] : undefined
+          }
+          action={
+            <Link
+              href="/documents"
+              className="mt-2 inline-flex min-h-11 items-center rounded-pill border border-border px-4 text-sm font-medium text-foreground transition-colors hover:border-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Ir para o Acervo
+            </Link>
+          }
+        />
+      </Tela>
     );
   }
-
-  const dossie = document.dossieId ? dossies?.find((d) => d.id === document.dossieId) : undefined;
-  const dossieNome = document.dossieId ? (dossie?.nome ?? '—') : null;
-  // Documento em Dossiê não tem Classe própria: a API devolve nele a Classe do Dossiê.
-  const classeLabel = rotuloClasse(document.classe);
-
-  // "Também visível para…" — só aparece quando há liberação extra além do
-  // padrão do nível: departamentos adicionais em Restrito, ou os usuários
-  // liberados em Sigiloso (o próprio departamento do documento, em
-  // Restrito, já tem acesso implícito e não entra aqui).
-  const extraAccessNames: string[] =
-    document.nivelAcesso === 'RESTRITO' && document.acessoDepartamentoIds.length > 0
-      ? document.acessoDepartamentoIds
-          .map(nomeDepartamento)
-          .filter((nome) => nome !== '—')
-      : document.nivelAcesso === 'SIGILOSO'
-        ? document.acessoUsuarioIds
-            .map((userId) => users?.find((u) => u.id === userId)?.name)
-            .filter((nome): nome is string => Boolean(nome))
-        : [];
 
   return (
-    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-      <div className="mb-6">{backLink}</div>
+    <Tela>
+      <Detalhe
+        document={document}
+        onExcluido={() => {
+          setFoiExcluido(true);
+          router.push('/documents');
+        }}
+      />
+    </Tela>
+  );
+}
 
-      <div className="rounded-2xl border border-border bg-surface p-6">
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold break-words text-foreground">{document.nome}</h1>
-            {document.descricao && <p className="mt-1 text-sm text-muted-foreground">{document.descricao}</p>}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span
-                className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${NIVEL_ACESSO_BADGE[document.nivelAcesso]}`}
-              >
-                {NIVEL_ACESSO_LABEL[document.nivelAcesso]}
-              </span>
-              <CicloDeVidaBadges document={document} />
-              <ExclusaoPendenteBadge document={document} />
-            </div>
-            {document.exclusaoPendente && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Motivo do pedido de exclusão:{' '}
-                <span className="text-foreground">{document.exclusaoPendente.motivo}</span>
-              </p>
-            )}
-            {extraAccessNames.length > 0 && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Também visível para: <span className="text-foreground">{extraAccessNames.join(', ')}</span>
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => downloadDocument.mutate({ id: document.id, filename: document.arquivoNome })}
-              disabled={downloadDocument.isPending}
-              className="px-4 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-pill transition-colors disabled:opacity-50"
-            >
-              Baixar
-            </button>
-            {canManageConfidentiality && (
-              <button
-                onClick={() => setShowEditConfidentiality(true)}
-                className="px-4 py-2 text-sm text-foreground hover:text-foreground border border-border hover:border-muted-foreground rounded-pill transition-colors"
-              >
-                Alterar nível de acesso
-              </button>
-            )}
-            {canEdit && (
-              <button
-                onClick={() => setShowEditClassification(true)}
-                className="px-4 py-2 text-sm text-foreground hover:text-foreground border border-border hover:border-muted-foreground rounded-pill transition-colors"
-              >
-                Alterar classificação
-              </button>
-            )}
-            {canExcluir && !document.exclusaoPendente && (
-              <button
-                onClick={() => setShowDeleteConfirm(true)}
-                className="px-4 py-2 text-sm text-danger border border-danger/40 hover:border-danger rounded-pill transition-colors"
-              >
-                {isGed ? 'Pedir exclusão' : 'Excluir'}
-              </button>
-            )}
-            {/* Só quem pediu desiste do pedido; os demais recusam em Exclusões pendentes. */}
-            {canExcluir &&
-              document.exclusaoPendente &&
-              document.exclusaoPendente.solicitadaPor === (user?.id ?? user?.sub) && (
-              <button
-                onClick={() => setShowCancelarPedido(true)}
-                className="px-4 py-2 text-sm text-foreground hover:text-foreground border border-border hover:border-muted-foreground rounded-pill transition-colors"
-              >
-                Cancelar pedido de exclusão
-              </button>
-            )}
-          </div>
-        </div>
+function Detalhe({ document, onExcluido }: { readonly document: DocumentDto; readonly onExcluido: () => void }) {
+  const { isGed } = useModoUso();
+  const localizacao = useLocalizacaoDoDocumento(document);
+  const cancelarPedido = useCancelarPedidoExclusao();
+  const [janela, setJanela] = useState<Janela | null>(null);
+  const fechar = () => setJanela(null);
 
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 border-t border-border pt-6">
-          <ProtocoloDetails document={document} />
-          <Field label="Departamento">
-            {document.departamentoId === null ? (
-              <SemDepartamentoBadge />
-            ) : (
-              nomeDepartamento(document.departamentoId)
-            )}
-          </Field>
-          <Field label="Classe">{classeLabel}</Field>
-          <Field label="Dossiê">{dossieNome ?? <span className="italic text-muted-foreground">Avulso</span>}</Field>
-          <Field label="Validade">{document.validade ? formatarDataCivil(document.validade) : '—'}</Field>
-          <CicloDeVidaCampos document={document} />
-          <Field label="Arquivo">{document.arquivoNome}</Field>
-          <Field label="Tipo">{document.arquivoMimeType}</Field>
-          <Field label="Tamanho">{formatBytes(document.arquivoTamanho)}</Field>
-          <Field label="Criado em">{formatDate(document.createdAt)}</Field>
-          <Field label="Atualizado em">{formatDate(document.updatedAt)}</Field>
-        </dl>
+  return (
+    <>
+      <div className="mb-4">
+        <DocumentTrilha nome={document.nome} localizacao={localizacao} />
       </div>
+      <DocumentCabecalho document={document} onOpen={(tipo) => setJanela({ tipo })} />
+      <CicloDeVida document={document} dossie={localizacao.dossie.item} onAct={setJanela} />
+      <DocumentMetadados document={document} localizacao={localizacao} />
 
-      {showDeleteConfirm && (
+      {janela?.tipo === 'excluir' && (
         <ExcluirDocumentoDialog
           documento={document}
-          onClose={() => setShowDeleteConfirm(false)}
+          onClose={fechar}
           // No GED o pedido não tira o documento do Acervo: segue na tela, com o selo.
-          onExcluido={isGed ? undefined : () => router.push('/documents')}
+          onExcluido={isGed ? undefined : onExcluido}
         />
       )}
-
-      {showCancelarPedido && (
+      {janela?.tipo === 'cancelar-pedido' && (
         <ConfirmDialog
           title="Cancelar pedido de exclusão?"
           description={`O documento "${document.nome}" deixa de ter exclusão pendente e continua no Acervo.`}
           confirmLabel="Cancelar pedido"
           pendingLabel="Cancelando…"
           isPending={cancelarPedido.isPending}
-          onConfirm={() =>
-            cancelarPedido.mutate(document.id, { onSuccess: () => setShowCancelarPedido(false) })
-          }
-          onCancel={() => setShowCancelarPedido(false)}
+          onConfirm={() => cancelarPedido.mutate(document.id, { onSuccess: fechar })}
+          onCancel={fechar}
         />
       )}
-
-      {showEditConfidentiality && (
-        <EditConfidentialityDialog document={document} onClose={() => setShowEditConfidentiality(false)} />
-      )}
-
-      {showEditClassification && (
-        <EditDocumentClassificationDialog document={document} onClose={() => setShowEditClassification(false)} />
-      )}
-    </main>
+      {janela?.tipo === 'nivel-de-acesso' && <EditConfidentialityDialog document={document} onClose={fechar} />}
+      {janela?.tipo === 'classificacao' && <EditDocumentClassificationDialog document={document} onClose={fechar} />}
+      {janela?.tipo === 'transferir' && <TransferirDialog documento={document} onClose={fechar} />}
+      {janela?.tipo === 'classificar' && <ClassificarDialog item={janela.item} onClose={fechar} />}
+    </>
   );
 }

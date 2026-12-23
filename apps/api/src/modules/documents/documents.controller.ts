@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -35,6 +36,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DocumentsService, toIsoDate } from './documents.service';
 import type { LiberacoesDeAcesso } from './documents.service';
 import type { MudancaDeFase } from './documents.service';
+import type { NomesDoDocumento } from './interfaces/document-repository.interface';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { DocumentResponseDto } from './dto/document-response.dto';
@@ -75,6 +77,11 @@ type DocumentoListadoResponse = DocumentResponseDto & {
   readonly dossie: { readonly id: string; readonly nome: string } | null;
   readonly protocoladoPor: string | null;
 };
+
+// No detalhe: se o usuário pode alterar o Documento e os nomes do departamento e de quem protocolou.
+// O departamento pode ser um a que o usuário não pertence (Público ou liberado) ou estar inativo.
+type DocumentoDetalhadoResponse = DocumentResponseDto &
+  NomesDoDocumento & { readonly podeAlterar: boolean };
 
 // `jaRegistrado`: o mesmo envio já tinha criado este Documento (ver CreateDocumentDto.envioId).
 type DocumentoProtocoladoResponse = DocumentResponseDto & { readonly jaRegistrado: boolean };
@@ -176,12 +183,20 @@ export class DocumentsController {
   @Get(':id')
   @ApiOperation({ summary: 'Get document by ID' })
   @ApiResponse({ status: 200, description: 'Document found' })
+  @ApiResponse({ status: 400, description: 'The id is not a UUID' })
   @ApiResponse({ status: 404, description: 'Document not found' })
   async findOne(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: JwtPayload,
-  ): Promise<DocumentResponseDto> {
-    return this.respostaCompleta(await this.documentsService.findOne(id, user));
+  ): Promise<DocumentoDetalhadoResponse> {
+    // Primeiro o acesso: sem ele, nada mais é lido.
+    const document = await this.documentsService.findOne(id, user);
+    const [resposta, podeAlterar, nomes] = await Promise.all([
+      this.respostaCompleta(document),
+      this.documentsService.alteravelPor(user),
+      this.documentsService.nomesDoDocumento(id),
+    ]);
+    return { ...resposta, ...nomes, podeAlterar: podeAlterar(document) };
   }
 
   @Get(':id/download')

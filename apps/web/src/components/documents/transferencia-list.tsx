@@ -17,6 +17,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { StatFilters } from '@/components/ui/stat-filters';
 import { ClasseFilter } from './classe-filter';
 import { ClassificarDialog, type ItemSemClasse } from './classificar-dialog';
+import { itemAClassificar } from './item-a-classificar';
 import { SituacaoTransferencia, situacaoTransferencia } from './situacao-transferencia';
 import { TransferirDialog } from './transferir-dialog';
 
@@ -25,13 +26,6 @@ const PAGE_LIMIT = 20;
 type Janela =
   | { readonly tipo: 'transferir'; readonly documento: DocumentDto }
   | { readonly tipo: 'classificar'; readonly item: ItemSemClasse };
-
-/** Quem recebe a Classe: o Dossiê ou, avulso, o próprio Documento. Nulo se o Dossiê não é visível. */
-function itemAClassificar(documento: DocumentDto): ItemSemClasse | null {
-  const { id, nome, departamentoId, dossieId, dossie } = documento;
-  if (dossieId === null) return { tipo: 'documento', id, nome, departamentoId };
-  return dossie ? { tipo: 'dossie', id: dossie.id, nome: dossie.nome, departamentoId } : null;
-}
 
 /** Documentos em Fase Corrente do Departamento ativo, e quais já podem ser transferidos (GED). */
 export function TransferenciaList() {
@@ -63,7 +57,7 @@ export function TransferenciaList() {
   function acoes(documento: DocumentDto): (MenuAction | false)[] {
     if (documento.podeAlterar !== true) return [];
     const situacao = situacaoTransferencia(documento);
-    const item = situacao === 'SEM_CLASSE' ? itemAClassificar(documento) : null;
+    const item = situacao === 'SEM_CLASSE' ? itemAClassificar(documento, documento.dossie) : null;
     return [
       item !== null &&
         hasPermission('DOCUMENTS_CLASSIFY') && {

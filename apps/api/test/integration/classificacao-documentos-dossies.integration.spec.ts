@@ -204,6 +204,7 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
     update: jest.fn(),
     delete: jest.fn(),
     findExpiradosNaLixeira: jest.fn(),
+    findNomes: async () => ({ departamentoNome: null, protocoladoPor: null }),
     atualizarSePedidoPendente: jest.fn(),
   };
 }

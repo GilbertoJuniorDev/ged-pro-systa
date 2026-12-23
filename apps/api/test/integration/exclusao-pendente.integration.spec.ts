@@ -89,6 +89,7 @@ function fakeDocumentRepository(
       hook?.(id);
       return loaded;
     },
+    findNomes: async () => ({ departamentoNome: null, protocoladoPor: null }),
     atualizarSePedidoPendente: async (id, pedido, data) => {
       const current = rows.get(id);
       if (
