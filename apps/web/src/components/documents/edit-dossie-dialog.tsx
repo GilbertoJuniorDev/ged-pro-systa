@@ -1,49 +1,26 @@
 'use client';
 
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { NIVEL_ACESSO, type DossieDto } from '@/types';
+import type { DossieDto } from '@/types';
 import { useUpdateDossie } from '@/hooks/use-dossies';
-import { useArquivos } from '@/hooks/use-arquivos';
 import { useDepartmentName } from '@/hooks/use-active-department';
-import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
-import { NivelAcessoField } from './nivel-acesso-field';
-import {
-  InteressadoFields,
-  interessadoDoDto,
-  interessadoSchema,
-  somenteDigitos,
-} from './interessado-fields';
-import { ClasseField } from './classe-field';
-
-const schema = z.object({
-  nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
-  descricao: z.string().max(500).optional().or(z.literal('')),
-  arquivoId: z.string().uuid().optional().or(z.literal('')),
-  classeId: z.string().uuid().optional().or(z.literal('')),
-  nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
-  interessado: interessadoSchema,
-});
-
-type FormData = z.infer<typeof schema>;
+import { DepartamentoField } from './departamento-field';
+import { DossieFields } from './dossie-fields';
+import { dossieSchema, type DossieFormData } from './dossie-form';
+import { interessadoDoDto, somenteDigitos } from './interessado-fields';
 
 interface Props {
-  dossie: DossieDto;
-  onClose: () => void;
+  readonly dossie: DossieDto;
+  readonly onClose: () => void;
 }
 
 export function EditDossieDialog({ dossie, onClose }: Props) {
   const update = useUpdateDossie();
   const nomeDepartamento = useDepartmentName();
-  const {
-    register,
-    handleSubmit,
-    control,
-    formState: { errors, isDirty },
-  } = useForm<FormData>({
-    resolver: zodResolver(schema),
+  const form = useForm<DossieFormData>({
+    resolver: zodResolver(dossieSchema),
     defaultValues: {
       nome: dossie.nome,
       descricao: dossie.descricao ?? '',
@@ -54,25 +31,15 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
     },
   });
 
-  const departamentoNome = nomeDepartamento(dossie.departamentoId);
-  const { data: arquivosAbertos } = useArquivos({
-    departamentoId: dossie.departamentoId,
-    status: 'ABERTO',
-    limit: 100,
-  });
-  const arquivoOptions = [
-    { value: '', label: 'Nenhum (dossiê avulso)' },
-    ...(arquivosAbertos?.data.map((a) => ({ value: a.id, label: `${a.codigo} — ${a.nome}` })) ?? []),
-  ];
-
-  function onSubmit(data: FormData) {
+  function onSubmit(data: DossieFormData) {
     update.mutate(
       {
         id: dossie.id,
+        // Sem departamento: editar nunca muda o do Dossiê.
         payload: {
           nome: data.nome,
-          descricao: data.descricao ?? null,
-          arquivoId: data.arquivoId === '' ? null : (data.arquivoId ?? null),
+          descricao: data.descricao,
+          arquivoId: data.arquivoId || null,
           // Só reenvia a Classe quando muda: reclassificar refixa a Temporalidade.
           classeId: data.classeId && data.classeId !== dossie.classeId ? data.classeId : undefined,
           nivelAcesso: data.nivelAcesso,
@@ -88,92 +55,15 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
   return (
     <Dialog
       title="Editar Dossiê"
-      description={`Departamento: ${departamentoNome}`}
       onClose={onClose}
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={form.handleSubmit(onSubmit)}
       submitLabel="Salvar"
       pendingLabel="Salvando…"
       isPending={update.isPending}
-      isDirty={isDirty}
+      isDirty={form.formState.isDirty}
     >
-      <div>
-        <label className="block text-sm text-muted-foreground mb-1" htmlFor="edit-nome">
-          Nome <span className="text-danger">*</span>
-        </label>
-        <input
-          id="edit-nome"
-          {...register('nome')}
-          className="w-full rounded-lg bg-background border border-border px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-        />
-        {errors.nome && <p className="text-danger text-xs mt-1">{errors.nome.message}</p>}
-      </div>
-      <div>
-        <label className="block text-sm text-muted-foreground mb-1" htmlFor="edit-descricao">
-          Descrição
-        </label>
-        <textarea
-          id="edit-descricao"
-          {...register('descricao')}
-          rows={2}
-          className="w-full rounded-lg bg-background border border-border px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-        />
-        {errors.descricao && <p className="text-danger text-xs mt-1">{errors.descricao.message}</p>}
-      </div>
-      <div>
-        <label className="block text-sm text-muted-foreground mb-1" htmlFor="edit-arquivoId">
-          Arquivo
-        </label>
-        <Controller
-          name="arquivoId"
-          control={control}
-          render={({ field }) => (
-            <Combobox
-              value={field.value ?? ''}
-              onValueChange={field.onChange}
-              options={arquivoOptions}
-              placeholder="Nenhum (dossiê avulso)"
-            />
-          )}
-        />
-      </div>
-      <Controller
-        name="classeId"
-        control={control}
-        render={({ field }) => (
-          <ClasseField
-            id="edit-classeId"
-            departamentoId={dossie.departamentoId}
-            value={field.value}
-            onChange={field.onChange}
-          />
-        )}
-      />
-      <Controller
-        name="nivelAcesso"
-        control={control}
-        render={({ field }) => (
-          <NivelAcessoField
-            id="edit-nivelAcesso"
-            value={field.value}
-            onChange={field.onChange}
-            placeholder="Selecionar…"
-          />
-        )}
-      />
-      <Controller
-        name="interessado"
-        control={control}
-        render={({ field }) => (
-          <InteressadoFields
-            value={field.value}
-            onChange={field.onChange}
-            errors={{
-              interessadoNome: errors.interessado?.interessadoNome?.message,
-              interessadoDocumento: errors.interessado?.interessadoDocumento?.message,
-            }}
-          />
-        )}
-      />
+      <DepartamentoField nome={nomeDepartamento(dossie.departamentoId)} />
+      <DossieFields form={form} departamentoId={dossie.departamentoId} isEdicao />
     </Dialog>
   );
 }

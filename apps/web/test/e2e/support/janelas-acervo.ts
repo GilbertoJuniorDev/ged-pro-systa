@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { MODO_USO, type ModoUso } from '@ged/types';
 
@@ -44,6 +44,21 @@ export const JANELAS_ACERVO: readonly JanelaAcervo[] = [
   { nome: 'arquivo-novo', rota: '/documents/arquivos', titulo: 'Novo Arquivo', botao: 'Novo Arquivo', ...nome },
   { nome: 'arquivo-editar', rota: '/documents?arquivo=[arquivoId]', titulo: /^Editar Arquivo /, botao: MENU, acao: 'Editar', ...nome },
   {
+    nome: 'arquivo-digital',
+    rota: '/documents/arquivos',
+    titulo: 'Novo Arquivo',
+    botao: 'Novo Arquivo',
+    preencher: async (janela, page) => {
+      await nomear(janela);
+      await escolher(page, janela.getByLabel('Localização física'), /Sala/);
+      await escolher(page, janela.getByLabel('Suporte'), /Digital/);
+      await expect(janela.getByLabel('Localização física')).toHaveCount(0);
+      await expect(janela.getByText(/não será gravado/)).toBeVisible();
+    },
+    digitado: campoNome,
+    valor: NOME,
+  },
+  {
     nome: 'arquivo-reabrir',
     rota: '/documents?view=arquivos',
     titulo: 'Reabrir arquivo?',
@@ -59,7 +74,20 @@ export const JANELAS_ACERVO: readonly JanelaAcervo[] = [
     botao: 'Novo Dossiê',
     preencher: async (janela, page) => {
       await nomear(janela);
-      await escolher(page, janela.getByLabel('Classe', { exact: true }), /010\.1/);
+      await escolher(page, janela.getByLabel(/^(Classe|Categoria \(opcional\))$/), /010\.1/);
+    },
+    digitado: campoNome,
+    valor: NOME,
+  },
+  {
+    nome: 'dossie-vincular',
+    rota: '/documents?arquivo=[arquivoId]',
+    titulo: 'Novo Dossiê',
+    botao: 'Vincular dossiê',
+    preencher: async (janela, page) => {
+      await expect(janela.getByLabel('Arquivo', { exact: true })).toHaveText(/ — /);
+      await nomear(janela);
+      await escolher(page, janela.getByLabel(/^(Classe|Categoria \(opcional\))$/), /010\.1/);
     },
     digitado: campoNome,
     valor: NOME,

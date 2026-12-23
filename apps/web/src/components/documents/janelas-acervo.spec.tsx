@@ -236,6 +236,7 @@ beforeEach(() => {
   entrar(USUARIO);
   api.get.mockImplementation(async (caminho: string) => {
     if (caminho === '/departments') return [FIN];
+    if (caminho === '/auth/me') return { departamentos: [{ ...FIN, sigla: 'FIN' }] };
     if (caminho === '/classes') return [CLASSE];
     if (caminho === '/arquivos/responsaveis') return [MARIA];
     return caminho.includes('?') ? { data: [], total: 0, page: 1, limit: 100 } : [];

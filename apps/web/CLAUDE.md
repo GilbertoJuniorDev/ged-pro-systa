@@ -32,6 +32,8 @@ export function useAlgo() {
 
 react-hook-form + Zod + `zodResolver`. Mensagem de erro: `text-xs text-danger`; campo inválido: `border-danger focus:ring-danger`. Referência: `components/admin/create-user-form.tsx`. `Combobox`/`DatePicker`/`Checkbox` são **controlados** — usar `Controller`, nunca form não-controlado.
 
+Formulário longo em janela: campos em `FormSection` (título de seção), dado que a pessoa vê mas não preenche em `ReadOnlyField`, regra explicada em `InfoNote`. Criar e editar usam os mesmos campos (`ArquivoFields`, `DossieFields`). Departamento: `DepartamentoField`, sempre só para leitura; na edição recebe `nome`, o do próprio item, e o departamento nunca vai no envio.
+
 ## Janelas
 
 Toda janela do app usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa `ConfirmDialog`. Não há mais janela com fundo, foco ou fechamento próprios: não crie outra. Monte para abrir, desmonte em `onClose`:
