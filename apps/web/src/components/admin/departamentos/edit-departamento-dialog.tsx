@@ -19,7 +19,7 @@ interface Props {
 
 export function EditDepartamentoDialog({ departamento, onClose }: Props) {
   const update = useUpdateDepartment();
-  const { departmentId: activeId } = useActiveDepartment();
+  const { departmentId: activeId, departments } = useActiveDepartment();
   const [isActive, setIsActive] = useState(departamento.isActive);
   /** O que falta gravar, à espera da confirmação de inativar. */
   const [awaitingConfirm, setAwaitingConfirm] = useState<DepartamentoFormData | null>(null);
@@ -78,7 +78,11 @@ export function EditDepartamentoDialog({ departamento, onClose }: Props) {
         <ConfirmDialog
           title="Inativar departamento?"
           description={
-            <InativarDescricao departamento={departamento} isActiveDepartment={departamento.id === activeId} />
+            <InativarDescricao
+              departamento={departamento}
+              isActiveDepartment={departamento.id === activeId}
+              hasOther={departments.some(({ id }) => id !== departamento.id)}
+            />
           }
           confirmLabel="Inativar"
           pendingLabel="Inativando…"
@@ -96,9 +100,11 @@ interface InativarDescricaoProps {
   readonly departamento: DepartmentListItemDto;
   /** É nele que quem está inativando trabalha agora. */
   readonly isActiveDepartment: boolean;
+  /** Há outro para onde ir. */
+  readonly hasOther: boolean;
 }
 
-function InativarDescricao({ departamento, isActiveDepartment }: InativarDescricaoProps) {
+function InativarDescricao({ departamento, isActiveDepartment, hasOther }: InativarDescricaoProps) {
   const { nome, documentosCount } = departamento;
   const documentos =
     documentosCount === 0
@@ -113,7 +119,11 @@ function InativarDescricao({ departamento, isActiveDepartment }: InativarDescric
         administradores, até ele ser reativado. Um link direto continua abrindo cada item.
       </p>
       {isActiveDepartment && (
-        <p className="mt-2">Ele é o seu Departamento ativo: ao inativá-lo, você passa a trabalhar em outro.</p>
+        <p className="mt-2">
+          {hasOther
+            ? 'Ele é o seu Departamento ativo: ao inativá-lo, você passa a trabalhar em outro.'
+            : 'Ele é o seu Departamento ativo e não há outro disponível: as telas de trabalho só voltam a abrir quando um departamento for cadastrado ou reativado em Configurações.'}
+        </p>
       )}
     </>
   );

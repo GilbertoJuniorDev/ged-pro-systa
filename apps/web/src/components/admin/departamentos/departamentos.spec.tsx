@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import type { DepartmentListItemDto } from '@ged/types';
 import { apiClient } from '@/lib/api-client';
+import { useDepartmentDetails } from '@/hooks/use-departments';
 import { CreateDepartamentoDialog } from './create-departamento-dialog';
 import { DepartamentoList } from './departamento-list';
 import { EditDepartamentoDialog } from './edit-departamento-dialog';
@@ -101,7 +102,24 @@ describe('ícone e cor no cadastro', () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(enviado('patch')).toMatchObject({ icone: null, cor: null });
-    expect(update).toHaveBeenCalled(); // a Tarja mostra a mudança sem esperar a releitura
+    expect(update).toHaveBeenCalled(); // o nome, na sessão
+  });
+
+  it('should show the new icon to who already had the old one on screen', async () => {
+    const Tarja = () => <output aria-label="Tarja">{useDepartmentDetails()(FIN.id)?.icone}</output>;
+    api.get.mockResolvedValueOnce({ departamentos: [FIN] });
+    abrir(
+      <>
+        <Tarja />
+        <EditDepartamentoDialog departamento={FIN} onClose={onClose} />
+      </>,
+    );
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Tarja' })).toHaveTextContent('moedas'));
+
+    api.get.mockResolvedValue({ departamentos: [{ ...FIN, icone: 'caminhao' }] });
+    marcar('Ícone', 'Caminhão');
+    clicar('Salvar');
+    await waitFor(() => expect(screen.getByRole('status', { name: 'Tarja' })).toHaveTextContent('caminhao'));
   });
 });
 
@@ -148,13 +166,23 @@ describe('inativar', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('should warn who is working in it that another one will be asked', async () => {
+  const trabalhandoNele = (departamentos: readonly { id: string; nome: string }[]) =>
     jest.mocked(useSession as jest.Mock).mockReturnValue({
-      data: { user: { role: 'ADMIN', accessToken: 't', departamentos: [FIN], selectedDepartmentId: FIN.id } },
+      data: { user: { role: 'ADMIN', accessToken: 't', departamentos, selectedDepartmentId: FIN.id } },
       update,
     });
+
+  it('should warn who is working in it that they will work in another one', async () => {
+    trabalhandoNele([FIN, { id: 'dept-rh', nome: 'Recursos Humanos' }]);
     inativar();
-    await waitFor(() => expect(pergunta()).toHaveAccessibleDescription(/é o seu Departamento ativo/));
+    await waitFor(() => expect(pergunta()).toHaveAccessibleDescription(/você passa a trabalhar em outro/));
+  });
+
+  it('should not promise another one when it is the only one', async () => {
+    trabalhandoNele([FIN]);
+    inativar();
+    await waitFor(() => expect(pergunta()).toHaveAccessibleDescription(/não há outro disponível/));
+    expect(pergunta()).not.toHaveAccessibleDescription(/passa a trabalhar em outro/);
   });
 
   it('should not ask when an inactive one is only edited or is reactivated', async () => {

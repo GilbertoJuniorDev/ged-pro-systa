@@ -4,6 +4,8 @@ import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
+import { fetchDepartmentDetails, type DepartmentDetails } from '../lib/department-details';
+import { useAuth } from './use-auth';
 import type { DepartmentDto, DepartmentListItemDto, UpsertDepartmentInput } from '../types';
 
 export type CreateDepartmentPayload = UpsertDepartmentInput;
@@ -11,8 +13,8 @@ export type CreateDepartmentPayload = UpsertDepartmentInput;
 export type UpdateDepartmentPayload = Partial<UpsertDepartmentInput>;
 
 /**
- * Depois de gravar: relê a lista e a sessão, de onde a Tarja e a seleção tiram os departamentos.
- * Sem isso, a mudança só apareceria nelas na próxima releitura do perfil.
+ * Depois de gravar: relê as consultas (a lista e os ícones da Tarja) e a sessão, de onde vêm os
+ * nomes e os departamentos disponíveis. Sem isso, a mudança só apareceria na próxima releitura.
  */
 function useRefreshDepartments(): () => void {
   const { update } = useSession();
@@ -35,6 +37,22 @@ export function useDepartments(enabled: boolean = true) {
       }),
     enabled: enabled && !!session?.user?.accessToken,
   });
+}
+
+/**
+ * Sigla, ícone e cor dos departamentos do usuário, por id: uma consulta só para todas as telas.
+ * Enquanto carrega, ou se falhar, não há detalhes, e `DepartmentIcon` mostra o ícone neutro.
+ */
+export function useDepartmentDetails(): (id: string | undefined) => DepartmentDetails | undefined {
+  const { user } = useAuth();
+  const { data } = useQuery({
+    // Sob 'departments': quem grava um departamento já relê esta consulta também.
+    queryKey: ['departments', 'mine', user?.sub],
+    queryFn: ({ signal }) => fetchDepartmentDetails(user?.accessToken, signal),
+    enabled: !!user?.accessToken,
+  });
+
+  return (id) => data?.find((department) => department.id === id);
 }
 
 export function useCreateDepartment() {

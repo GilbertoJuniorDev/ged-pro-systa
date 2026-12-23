@@ -9,13 +9,13 @@ import { FolderX, LogOut, Settings } from 'lucide-react';
 import { Logo } from '@/components/branding/logo';
 import type { SessionDepartment } from '@/lib/active-department';
 import { cn } from '@/lib/utils';
-import { DepartmentCards, MAX_WITHOUT_SEARCH } from './department-cards';
+import { DepartmentCards, MAX_WITHOUT_SEARCH, type SelectableDepartment } from './department-cards';
 
 const FOOTER_ACTION =
   'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 interface DepartmentSelectorClientProps {
-  readonly departamentos: readonly SessionDepartment[];
+  readonly departamentos: readonly SelectableDepartment[];
   /** Administrador sem departamentos: pode ir cadastrá-los. */
   readonly canOpenSettings: boolean;
   readonly name: string;

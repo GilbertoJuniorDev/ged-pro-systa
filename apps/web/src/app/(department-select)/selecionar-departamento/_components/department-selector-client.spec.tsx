@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { signOut, useSession } from 'next-auth/react';
 import { toast } from 'sonner';
-import type { SessionDepartment } from '@/lib/active-department';
+import type { SelectableDepartment } from './department-cards';
 import { DepartmentSelectorClient } from './department-selector-client';
 
 const push = jest.fn();
@@ -13,13 +13,13 @@ jest.mock('sonner', () => ({ toast: { error: jest.fn() } }));
 jest.mock('@/components/branding/logo', () => ({ Logo: () => null }));
 
 const FIN = { id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde' } as const;
-const RH = { id: 'dept-rh', nome: 'Recursos Humanos' }; // sessão anterior a ícone e cor
+const RH = { id: 'dept-rh', nome: 'Recursos Humanos' }; // a API não respondeu
 
 const NOMES = ['Compras', 'Contabilidade', 'Diretoria', 'Jurídico', 'Logística', 'Marketing', 'Ouvidoria', 'Produção', 'Tecnologia'];
 const muitos = (quantos: number) =>
   NOMES.slice(0, quantos).map((nome, i) => ({ id: `d${i}`, nome, sigla: `S${i}`, icone: null, cor: null }));
 
-function abrir(departamentos: readonly SessionDepartment[]) {
+function abrir(departamentos: readonly SelectableDepartment[]) {
   render(<DepartmentSelectorClient departamentos={departamentos} canOpenSettings={false} name="Maria" />);
 }
 const cartoes = () => screen.queryAllByRole('listitem').map((item) => within(item).getByRole('button'));

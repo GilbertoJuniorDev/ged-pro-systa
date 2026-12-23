@@ -5,13 +5,17 @@ import { DepartmentIcon } from '@/components/departments/department-icon';
 import { SearchInput } from '@/components/ui/search-input';
 import { Spinner } from '@/components/ui/spinner';
 import type { SessionDepartment } from '@/lib/active-department';
+import type { DepartmentDetails } from '@/lib/department-details';
 import { cn, normalizeText } from '@/lib/utils';
 
 /** Acima disso, achar um cartão com os olhos fica lento: aparece a busca. */
 export const MAX_WITHOUT_SEARCH = 8;
 
+/** Sem os detalhes (a API não respondeu), o cartão mostra o nome e o ícone neutro. */
+export type SelectableDepartment = SessionDepartment & Partial<DepartmentDetails>;
+
 interface DepartmentCardsProps {
-  readonly departamentos: readonly SessionDepartment[];
+  readonly departamentos: readonly SelectableDepartment[];
   readonly pendingId: string | null;
   readonly onSelect: (departamento: SessionDepartment) => void;
 }
@@ -54,7 +58,7 @@ export function DepartmentCards({ departamentos, pendingId, onSelect }: Departme
 }
 
 interface DepartmentCardProps {
-  readonly departamento: SessionDepartment;
+  readonly departamento: SelectableDepartment;
   readonly isPending: boolean;
   readonly isDisabled: boolean;
   readonly onSelect: () => void;

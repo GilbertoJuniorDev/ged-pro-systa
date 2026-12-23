@@ -1,24 +1,28 @@
 import { useEffect, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { apiClient } from '@/lib/api-client';
 import { rememberedDepartmentOf, rememberedDepartments } from '@/lib/last-department';
 import { DashboardShell } from './dashboard-shell';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('next/navigation', () => ({ usePathname: jest.fn(), useRouter: jest.fn() }));
 jest.mock('sonner', () => ({ toast: { error: jest.fn(), info: jest.fn() } }));
+jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() } }));
 jest.mock('./sidebar', () => ({ Sidebar: () => null }));
 
-const FIN = { id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde' };
+const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
 
 const replace = jest.fn();
 const update = jest.fn();
 let sessionUser: Record<string, unknown>;
+let queryClient: QueryClient;
 const mounted = jest.fn();
 
 /** Tela de trabalho com estado próprio: um campo que, preenchido, conta como não salvo. */
@@ -38,9 +42,11 @@ function Tela() {
 }
 
 const tela = () => (
-  <DashboardShell user={{ name: 'Maria' }}>
-    <Tela />
-  </DashboardShell>
+  <QueryClientProvider client={queryClient}>
+    <DashboardShell user={{ name: 'Maria' }}>
+      <Tela />
+    </DashboardShell>
+  </QueryClientProvider>
 );
 
 function abrir(path = '/documents/lixeira') {
@@ -64,7 +70,16 @@ function escolher(nome: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  jest.mocked(apiClient.get).mockResolvedValue({
+    departamentos: [
+      { ...FIN, sigla: 'FIN', icone: 'calculadora', cor: 'verde' },
+      { ...RH, sigla: 'RH', icone: null, cor: null },
+    ],
+  });
   sessionUser = {
+    sub: 'maria',
+    accessToken: 't',
     role: 'VIEWER',
     modoUso: 'RED',
     departamentos: [FIN, RH],
@@ -78,9 +93,6 @@ beforeEach(() => {
   }));
 });
 
-// O nome de administrador vem de GET /departments; aqui basta a sessão.
-jest.mock('@/hooks/use-departments', () => ({ useDepartments: () => ({ data: undefined }) }));
-
 describe('Tarja', () => {
   it.each(['RED', 'GED'])('should tell the department and Modo %s', (modoUso) => {
     sessionUser = { ...sessionUser, modoUso };
@@ -91,17 +103,42 @@ describe('Tarja', () => {
     expect(tarja).toHaveTextContent(`Modo ${modoUso}`);
   });
 
-  it('should show the icon and colour of the department, and of each one in the list', () => {
+  const icone = (dentro: Element) => {
+    const { icone: nome, cor } = (dentro.querySelector('[data-icone]') as HTMLElement).dataset;
+    return [nome, cor];
+  };
+  const naTarja = () => icone(screen.getByRole('region', { name: 'Departamento ativo' }));
+
+  it('should show the icon and colour of the department, and of each one in the list', async () => {
     abrir();
-    const icone = (dentro: Element) => {
-      const { icone: nome, cor } = (dentro.querySelector('[data-icone]') as HTMLElement).dataset;
-      return [nome, cor];
-    };
-    expect(icone(screen.getByRole('region', { name: 'Departamento ativo' }))).toEqual(['calculadora', 'verde']);
+    expect(naTarja()).toEqual(['neutro', 'neutra']); // enquanto carrega
+    await waitFor(() => expect(naTarja()).toEqual(['calculadora', 'verde']));
+    expect(apiClient.get).toHaveBeenCalledTimes(1); // a mesma consulta para a faixa e a lista
 
     fireEvent.click(screen.getByRole('button', { name: 'Trocar departamento' }));
     expect(icone(screen.getByRole('button', { name: 'Financeiro' }))).toEqual(['calculadora', 'verde']);
     expect(icone(screen.getByRole('button', { name: 'Recursos Humanos' }))).toEqual(['neutro', 'neutra']);
+  });
+
+  it('should follow the switch, without asking the API again', async () => {
+    abrir();
+    await waitFor(() => expect(naTarja()).toEqual(['calculadora', 'verde']));
+    escolher('Recursos Humanos');
+    await waitFor(() => expect(naTarja()).toEqual(['neutro', 'neutra']));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Trocar departamento' })).toBeEnabled());
+    escolher('Financeiro');
+    await waitFor(() => expect(naTarja()).toEqual(['calculadora', 'verde']));
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('should stay usable, with the neutral icon, when the icons cannot be read', async () => {
+    jest.mocked(apiClient.get).mockRejectedValue(new Error('fora do ar'));
+    abrir();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(apiClient.get).toHaveBeenCalled();
+    expect(naTarja()).toEqual(['neutro', 'neutra']);
+    escolher('Recursos Humanos');
+    expect(await screen.findByText('Lista de Recursos Humanos')).toBeInTheDocument();
   });
 
   it('should not offer the switch to who has a single department', () => {

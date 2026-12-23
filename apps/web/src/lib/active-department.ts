@@ -2,11 +2,11 @@ import { ROLE } from '@ged/types';
 import type { DepartmentDto } from '@ged/types';
 
 /**
- * Departamento da sessão: só os ativos a que o usuário tem acesso (`GET /auth/me`). Uma sessão
- * aberta antes de existirem ícone e cor só os ganha na próxima releitura do perfil.
+ * Departamento da sessão: só os ativos a que o usuário tem acesso (`GET /auth/me`). Não acrescente
+ * campos: a lista vai no cookie, que tem limite de tamanho (ver `session-profile.spec.ts`). O resto
+ * vem de `useDepartmentDetails` ou, no servidor, de `fetchDepartmentDetails`.
  */
-export type SessionDepartment = Pick<DepartmentDto, 'id' | 'nome'> &
-  Partial<Pick<DepartmentDto, 'sigla' | 'icone' | 'cor'>>;
+export type SessionDepartment = Pick<DepartmentDto, 'id' | 'nome'>;
 
 /** O que a sessão guarda sobre o Departamento ativo. */
 export interface DepartmentSelection {

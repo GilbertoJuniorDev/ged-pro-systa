@@ -69,6 +69,27 @@ describe('isProfileStale', () => {
   });
 });
 
+/**
+ * O token inteiro vai no cookie, a cada requisição, e o Node recusa mais de 16 KB de cabeçalhos
+ * (431): a pessoa não abre mais nenhuma tela. Com sigla, ícone e cor isso acontecia com uns 80
+ * departamentos. Um campo a mais aqui custa um campo por departamento: busque-o com
+ * `useDepartmentDetails` ou, no servidor, `fetchDepartmentDetails`.
+ */
+describe('fields kept per department in the token', () => {
+  const COMPLETO = { ...FIN, sigla: 'FIN', icone: 'moedas', cor: 'verde' } as const;
+
+  it('should be only id and nome after the profile is read', async () => {
+    me([COMPLETO]);
+    const token = await refreshProfile({ accessToken: 't' });
+    expect(token.departamentos).toEqual([{ id: FIN.id, nome: FIN.nome }]);
+  });
+
+  it('should be only id and nome on login, and in a session that already has more', () => {
+    const token = selectDepartment({ departamentos: [COMPLETO] }, FIN.id);
+    expect(token.departamentos).toEqual([{ id: FIN.id, nome: FIN.nome }]);
+  });
+});
+
 describe('selectDepartment', () => {
   it('should accept a department of the user', () => {
     expect(selectDepartment({ departamentos: [FIN, RH], selectedDepartmentId: FIN.id }, RH.id)).toMatchObject(
