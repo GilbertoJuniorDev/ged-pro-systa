@@ -101,7 +101,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Colunas**: a primeira é o título do cartão; `header` é único. `className` estiliza só o valor; corte de texto só na tabela (`md:max-w-xs md:truncate`), para o cartão mostrar tudo. `note` fica abaixo do valor e fora do link da linha: selo com link vai nele, nunca dentro de `cell` da primeira coluna.
 - **Abrir a linha**: `rowHref` (página) ou `onRowOpen` (janela). A linha toda é clicável, e o primeiro campo vira o link ou botão que recebe o foco. Não ponha `onClick` em `<tr>`.
 - **Ações** (`ActionMenu`, também fora de tabela): menu com teclado e toque; `tone: 'danger'` vai para o fim, separada. Com uma ação só aparece o botão dela, sem menu. Para desabilitar, `disabledReason`, sempre com o motivo. O foco volta ao botão do menu antes de `onSelect`, então a janela aberta o devolve para lá.
-- **Seleção em lote**: `selection={{ selected, onChange, allLabel }}`, com ids de `rowKey`; os de outras páginas são preservados.
+- **Seleção em lote**: `selection={{ selected, onChange, allLabel }}`, com ids de `rowKey`; os de outras páginas são preservados. `disabledReason: (linha) => motivo` impede de escolher a linha e mostra o motivo nela; "selecionar todos" pula essas linhas, e uma já escolhida ainda pode sair.
 - **Destaque**: `isHighlighted` põe uma faixa de atenção, só visual. Diga o motivo em texto numa coluna.
 - Ordenação não existe: nenhuma tabela ordena hoje. Filtros e `Pagination` ficam na tela, fora da tabela.
 - **Foco quando a linha some** (excluída, restaurada, classificada): a base o leva à linha que ocupou o lugar ou, sem linhas, à tabela. Não trate isso na tela.

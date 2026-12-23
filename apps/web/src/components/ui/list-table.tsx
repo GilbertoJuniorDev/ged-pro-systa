@@ -24,12 +24,14 @@ export interface ListColumn<T> {
   readonly className?: string;
 }
 
-export interface ListSelection {
+export interface ListSelection<T> {
   /** Ids (`rowKey`) escolhidos, inclusive os de outras páginas, que são preservados. */
   readonly selected: readonly string[];
   readonly onChange: (selected: readonly string[]) => void;
   /** Nome da caixa que marca a página inteira. */
   readonly allLabel: string;
+  /** Por que a linha não pode ser escolhida; aparece nela. Uma já escolhida ainda pode sair. */
+  readonly disabledReason?: (row: T) => string | undefined;
 }
 
 export interface ListTableProps<T> {
@@ -49,7 +51,7 @@ export interface ListTableProps<T> {
   readonly rowHref?: (row: T) => string | undefined;
   readonly onRowOpen?: (row: T) => void;
   readonly actions?: (row: T) => readonly (MenuAction | false)[];
-  readonly selection?: ListSelection;
+  readonly selection?: ListSelection<T>;
   /** Faixa de atenção na linha. É só visual: diga o motivo em texto numa coluna. */
   readonly isHighlighted?: (row: T) => boolean;
 }
@@ -80,8 +82,9 @@ export function ListTable<T>({
   const pageIds = visibleRows.map(rowKey);
   const { tableRef, onFocus, onBlur } = useRowFocus(error || !rows ? undefined : pageIds);
   const selectedIds = new Set(selection?.selected);
-  const selectedOnPage = pageIds.filter((id) => selectedIds.has(id)).length;
-  const isPageSelected = pageIds.length > 0 && selectedOnPage === pageIds.length;
+  const selectableIds = visibleRows.filter((row) => !selection?.disabledReason?.(row)).map(rowKey);
+  const isAnySelected = pageIds.some((id) => selectedIds.has(id));
+  const isPageSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedIds.has(id));
 
   function toggle(ids: readonly string[], shouldSelect: boolean): void {
     if (!selection) return;
@@ -131,7 +134,13 @@ export function ListTable<T>({
           columns={columns}
           label={rowLabel(row)}
           isHighlighted={isHighlighted?.(row) ?? false}
-          selection={selection && { isSelected, onToggle: () => toggle([id], !isSelected) }}
+          selection={
+            selection && {
+              isSelected,
+              onToggle: () => toggle([id], !isSelected),
+              disabledReason: selection.disabledReason?.(row),
+            }
+          }
           rowHref={rowHref}
           onRowOpen={onRowOpen}
           actions={actions}
@@ -166,9 +175,9 @@ export function ListTable<T>({
                 <label className="group flex min-h-11 cursor-pointer items-center gap-2 max-md:px-4 md:w-11 md:justify-center">
                   <Checkbox
                     checked={isPageSelected}
-                    indeterminate={selectedOnPage > 0 && !isPageSelected}
-                    disabled={pageIds.length === 0}
-                    onChange={() => toggle(pageIds, !isPageSelected)}
+                    indeterminate={isAnySelected && !isPageSelected}
+                    disabled={selectableIds.length === 0}
+                    onChange={() => (isPageSelected ? toggle(pageIds, false) : toggle(selectableIds, true))}
                   />
                   <span className="text-muted-foreground md:sr-only">{selection.allLabel}</span>
                 </label>
