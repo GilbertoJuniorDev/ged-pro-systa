@@ -2,15 +2,24 @@
 
 import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
-import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
+import type { ModoUso } from '@ged/types';
+import type { ClasseResumo } from '@/types';
+import { rotuloClasse } from '@/lib/classes';
+import { Combobox } from '@/components/ui/combobox';
 
 interface PortalSearchFilterProps {
   readonly search: string;
   readonly onSearchChange: (value: string) => void;
   readonly classeId: string;
   readonly onClasseChange: (value: string) => void;
-  readonly classeOptions: readonly ComboboxOption[];
+  /** As que têm documento público. Sem nenhuma, não há filtro. */
+  readonly classes: readonly ClasseResumo[];
+  /** `undefined` enquanto não se sabe. */
+  readonly modoUso: ModoUso | undefined;
 }
+
+// No RED a Classe se chama Categoria.
+const TODAS: Readonly<Record<ModoUso, string>> = { RED: 'Todas as categorias', GED: 'Todas as classes' };
 
 const DEBOUNCE_MS = 400;
 
@@ -21,7 +30,8 @@ export function PortalSearchFilter({
   onSearchChange,
   classeId,
   onClasseChange,
-  classeOptions,
+  classes,
+  modoUso,
 }: PortalSearchFilterProps) {
   const [draft, setDraft] = useState(search);
 
@@ -51,14 +61,18 @@ export function PortalSearchFilter({
           className="min-h-11 w-full rounded-control border border-border bg-background py-2.5 pl-10 pr-3.5 text-sm text-foreground placeholder:text-muted-foreground transition-colors focus:border-transparent focus:outline-none focus:ring-2 focus:ring-ring"
         />
       </div>
-      <div className="w-full sm:w-64">
-        <Combobox
-          value={classeId}
-          onValueChange={onClasseChange}
-          options={classeOptions}
-          placeholder="Todas as classes"
-        />
-      </div>
+      {classes.length > 0 && (
+        <div className="w-full sm:w-64">
+          <Combobox
+            value={classeId}
+            onValueChange={onClasseChange}
+            options={[
+              { value: '', label: modoUso ? TODAS[modoUso] : 'Todas' },
+              ...classes.map((classe) => ({ value: classe.id, label: rotuloClasse(classe) })),
+            ]}
+          />
+        </div>
+      )}
     </div>
   );
 }

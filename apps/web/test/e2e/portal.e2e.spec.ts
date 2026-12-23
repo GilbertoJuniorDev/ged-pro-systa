@@ -197,7 +197,7 @@ for (const [nome, paleta] of [
       await abrir(page, tema);
 
       const tokens = esperados(paleta);
-      const classe = page.getByRole('button', { name: /Todas as classes/ });
+      const classe = page.getByRole('button', { name: /^Todas as (classes|categorias)/ });
       for (const alvo of [page.locator('.ged-portal'), page.getByRole('banner').getByText('Systa GED Pro'), classe]) {
         expect(await tokensEm(alvo)).toEqual(tokens);
       }
@@ -342,7 +342,7 @@ test('busca, filtro por Classe e páginas continuam a funcionar sem sessão', as
   expect((await busca).url()).toContain('page=1');
 
   const filtro = pedido('classeId=c1');
-  await page.getByRole('button', { name: /Todas as classes/ }).click();
+  await page.getByRole('button', { name: /^Todas as (classes|categorias)/ }).click();
   await page.getByRole('option', { name: '010.1 — Contratos' }).click();
   expect((await filtro).url()).toContain('search=edital');
 });

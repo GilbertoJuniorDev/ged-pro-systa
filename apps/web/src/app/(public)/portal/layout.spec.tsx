@@ -47,7 +47,8 @@ async function renderPortal(aparencia = DO_PORTAL) {
         onSearchChange={jest.fn()}
         classeId=""
         onClasseChange={jest.fn()}
-        classeOptions={[{ label: '01.01 — Contratos', value: 'a' }]}
+        classes={[{ id: 'a', codigo: '01.01', nome: 'Contratos' }]}
+        modoUso="GED"
       />
     ),
   });
