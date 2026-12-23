@@ -1,6 +1,6 @@
 'use client';
 
-const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/;
+import { isHexColor } from '@ged/utils';
 
 interface ColorFieldProps {
   readonly label: string;
@@ -17,7 +17,7 @@ export function ColorField({ label, value, onChange, error, disabled }: ColorFie
       <div className="flex items-center gap-2">
         <input
           type="color"
-          value={HEX_PATTERN.test(value) ? value : '#000000'}
+          value={isHexColor(value) ? value : '#000000'}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-border bg-background p-1 disabled:cursor-not-allowed disabled:opacity-50"
@@ -25,6 +25,8 @@ export function ColorField({ label, value, onChange, error, disabled }: ColorFie
         />
         <input
           type="text"
+          aria-label={label}
+          aria-invalid={error !== undefined}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           maxLength={7}

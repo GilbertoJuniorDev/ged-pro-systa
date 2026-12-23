@@ -22,6 +22,8 @@ const SUPER_ADMIN_ROUTES_PREFIX = [
  * endereço antigo continua sem abrir. Nenhum destino é, ele mesmo, um endereço antigo.
  */
 const MOVED_ROUTES: Readonly<Record<string, string>> = {
+  '/admin/aparencia-portal': '/admin/aparencia?aba=portal',
+  '/admin/aparencia-sistema': '/admin/aparencia',
   '/admin/settings': '/configuracoes',
   '/admin/plano-classificacao': '/documents/classificacao',
 };
@@ -35,7 +37,9 @@ function movedTarget(nextUrl: NextRequest['nextUrl']): NextRequest['nextUrl'] | 
   const movedTo = arquivoId === undefined ? MOVED_ROUTES[nextUrl.pathname] : '/documents';
   if (!movedTo) return null;
   const target = nextUrl.clone();
-  target.pathname = movedTo;
+  const { pathname, searchParams } = new URL(movedTo, nextUrl);
+  target.pathname = pathname;
+  searchParams.forEach((value, name) => target.searchParams.set(name, value));
   if (arquivoId !== undefined) target.searchParams.set('arquivo', arquivoId);
   return target;
 }

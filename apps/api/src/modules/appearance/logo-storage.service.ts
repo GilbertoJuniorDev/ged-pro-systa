@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { LOGO_FORMAT_MESSAGE } from '@ged/types';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, promises as fs } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -71,9 +72,7 @@ export class LogoStorageService {
   async save(scope: LogoScope, file: Express.Multer.File): Promise<SavedLogo> {
     const format = detectLogoFormat(file.buffer);
     if (!format) {
-      throw new BadRequestException(
-        'Formato não aceito: envie o Logo em PNG ou WebP. SVG e JPEG não são aceitos.',
-      );
+      throw new BadRequestException(LOGO_FORMAT_MESSAGE);
     }
     const relativePath = `${scope}/logo-${randomUUID()}${format.extension}`;
     const absolutePath = this.absolutePathFor(relativePath);

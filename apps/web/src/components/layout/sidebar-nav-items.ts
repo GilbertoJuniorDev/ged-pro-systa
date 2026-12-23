@@ -169,10 +169,9 @@ const SETTINGS_CHILDREN: readonly NavItem[] = [
   },
   {
     label: 'Aparência',
-    href: '/admin/aparencia-sistema',
-    description: 'Cores, Logo e textos do Sistema e do Portal.',
+    href: '/admin/aparencia',
+    description: 'Cores, Logos e textos do Sistema e do Portal.',
     requiredRole: ADMIN_ROLES,
-    alsoActiveAt: ['/admin/aparencia-portal'],
     iconPaths: [
       'M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.5M7 17h.01',
     ],

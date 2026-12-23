@@ -1030,6 +1030,11 @@ export interface DashboardAdminSummaryDto {
 export const LOGO_BACKGROUND = { LIGHT: 'light', DARK: 'dark' } as const;
 export type LogoBackground = (typeof LOGO_BACKGROUND)[keyof typeof LOGO_BACKGROUND];
 
+/** Formatos aceitos no envio. A API confere o conteúdo; a tela, só o tipo que o navegador declara. */
+export const LOGO_MIME_TYPES = ['image/png', 'image/webp'] as const;
+export const LOGO_FORMAT_MESSAGE =
+  'Formato não aceito: envie o Logo em PNG ou WebP. SVG e JPEG não são aceitos.';
+
 /**
  * Logos enviados. Com um só, `hasLogo` é true e ele vale para os dois fundos: a API o serve
  * qualquer que seja o fundo pedido.

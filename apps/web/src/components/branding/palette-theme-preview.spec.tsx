@@ -8,13 +8,20 @@ const DEFAULT_PALETTE = {
   backgroundColor: DEFAULT_SYSTEM_APPEARANCE.backgroundColor,
 };
 
+const PROPS = {
+  palette: DEFAULT_PALETTE,
+  name: 'Empresa Exemplo Ltda.',
+  logos: { light: null, dark: null },
+  withSidebar: true,
+};
+
 function themePanel(name: RegExp): HTMLElement {
   return screen.getByRole('group', { name });
 }
 
 describe('PaletteThemePreview', () => {
   it('mostra a Paleta nos dois Temas, cada um com seus próprios tokens', () => {
-    render(<PaletteThemePreview palette={DEFAULT_PALETTE} />);
+    render(<PaletteThemePreview {...PROPS} />);
 
     const light = themePanel(/tema claro/i);
     const dark = themePanel(/tema escuro/i);
@@ -29,7 +36,7 @@ describe('PaletteThemePreview', () => {
   });
 
   it('mostra superfícies, texto, primária, secundária e status', () => {
-    render(<PaletteThemePreview palette={DEFAULT_PALETTE} />);
+    render(<PaletteThemePreview {...PROPS} />);
 
     const light = themePanel(/tema claro/i);
     for (const label of ['Botão primário', 'Secundária', 'Sucesso', 'Atenção', 'Erro', 'Info']) {
@@ -38,34 +45,34 @@ describe('PaletteThemePreview', () => {
   });
 
   it('acompanha a cor que o admin está escolhendo', () => {
-    const { rerender } = render(<PaletteThemePreview palette={DEFAULT_PALETTE} />);
+    const { rerender } = render(<PaletteThemePreview {...PROPS} />);
 
-    rerender(<PaletteThemePreview palette={{ ...DEFAULT_PALETTE, primaryColor: '#1d4ed8' }} />);
+    rerender(<PaletteThemePreview {...PROPS} palette={{ ...DEFAULT_PALETTE, primaryColor: '#1d4ed8' }} />);
 
     expect(themePanel(/tema claro/i).style.getPropertyValue('--ged-primary')).toBe('#1d4ed8');
   });
 
-  // Decisão do usuário (#28): a Paleta padrão aparece como nota neutra — nunca como alerta.
-  it('should show the neutral note, not a warning, when the Paleta is the default', () => {
-    render(<PaletteThemePreview palette={DEFAULT_PALETTE} />);
+  it('mostra o nome e o Logo do assinante, cada Logo no seu fundo', () => {
+    render(<PaletteThemePreview {...PROPS} logos={{ light: 'blob:claro', dark: 'blob:escuro' }} />);
 
-    const note = screen.getByRole('status');
-    expect(note).toHaveAttribute('data-tone', 'info');
-    expect(note).toHaveTextContent(
-      'No Tema escuro usamos um tom mais claro da primária para manter a legibilidade.',
-    );
+    const logosIn = (name: RegExp) =>
+      [...themePanel(name).querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    // A barra lateral é escura também no Tema claro.
+    expect(logosIn(/tema claro/i)).toEqual(['blob:escuro', 'blob:claro']);
+    expect(logosIn(/tema escuro/i)).toEqual(['blob:escuro', 'blob:escuro']);
+    expect(themePanel(/tema claro/i)).toHaveTextContent('Empresa Exemplo Ltda.');
+    expect(screen.queryByText(/Systa GED Pro/)).not.toBeInTheDocument();
   });
 
-  it('should warn when the primary is adjusted to a visibly different color', () => {
-    render(<PaletteThemePreview palette={{ ...DEFAULT_PALETTE, primaryColor: '#1e1b4b' }} />);
+  it('sem Logo, mostra a marca padrão; sem barra lateral, não a desenha', () => {
+    render(<PaletteThemePreview {...PROPS} withSidebar={false} />);
 
-    const warning = screen.getByRole('status');
-    expect(warning).toHaveAttribute('data-tone', 'warning');
-    expect(warning).toHaveTextContent(/no Tema escuro/);
+    expect(themePanel(/tema claro/i).querySelector('img')).toHaveAttribute('src', '/brand/isotipo.png');
+    expect(screen.queryByText('Barra lateral')).not.toBeInTheDocument();
   });
 
   it('pede cores válidas em vez de quebrar com hex incompleto', () => {
-    render(<PaletteThemePreview palette={{ ...DEFAULT_PALETTE, primaryColor: '#12' }} />);
+    render(<PaletteThemePreview {...PROPS} palette={{ ...DEFAULT_PALETTE, primaryColor: '#12' }} />);
 
     expect(screen.getByText(/informe cores válidas/i)).toBeInTheDocument();
     expect(screen.queryByRole('group')).not.toBeInTheDocument();
