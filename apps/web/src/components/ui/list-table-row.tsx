@@ -11,6 +11,17 @@ const INTERACTIVE = 'a, button, input, label, [popover]';
 
 const CARD = 'max-md:rounded-card max-md:border max-md:border-border max-md:bg-surface max-md:p-4';
 
+/**
+ * Coluna de ações: presa à direita, à vista mesmo quando a lista é mais larga que a tela, com uma
+ * sombra enquanto esconde colunas. É um `before` porque `box-shadow` não vale em célula de tabela
+ * com bordas unidas.
+ */
+export const PINNED =
+  'md:sticky md:right-0 md:z-1 md:bg-surface md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:right-full md:before:w-3 md:before:bg-linear-to-l md:before:from-foreground/25 md:before:to-transparent md:group-data-[mais-colunas=true]/moldura:before:content-[""]';
+
+/** O tom do cabeçalho por cima do fundo sólido. Fora de `cn`, que o trocaria pelo fundo. */
+export const PINNED_TINT = 'md:bg-linear-to-r md:from-foreground/5 md:to-foreground/5';
+
 const ALIGN = { center: 'md:text-center', right: 'md:text-right' } as const;
 
 /**
@@ -114,7 +125,7 @@ export function ListTableRow<T>({
       onClick={opens ? openFromRow : undefined}
       className={cn(
         CARD,
-        'transition-colors max-md:grid max-md:items-start max-md:gap-x-3 md:hover:bg-foreground/5',
+        'group/linha transition-colors max-md:grid max-md:items-start max-md:gap-x-3 md:hover:bg-foreground/5',
         selection ? 'max-md:grid-cols-[auto_minmax(0,1fr)_auto]' : 'max-md:grid-cols-[minmax(0,1fr)_auto]',
         opens && 'cursor-pointer',
         isHighlighted &&
@@ -158,7 +169,12 @@ export function ListTableRow<T>({
         <td
           role="cell"
           data-row-actions
-          className="text-right max-md:col-start-[-2] max-md:row-start-1 max-md:-mt-2 max-md:-mr-2 md:px-4 md:py-1"
+          className={cn(
+            PINNED,
+            'text-right max-md:col-start-[-2] max-md:row-start-1 max-md:-mt-2 max-md:-mr-2 md:px-4 md:py-1',
+            // O realce da linha, por cima do fundo sólido.
+            'md:group-hover/linha:bg-linear-to-r md:from-foreground/5 md:to-foreground/5',
+          )}
         >
           <ActionMenu target={label} actions={actions(row)} />
         </td>
@@ -185,7 +201,7 @@ export function ListTableSkeletonRow<T>({
           <span className="inline-block h-4 w-2/3 animate-pulse rounded bg-border align-middle" />
         </Cell>
       ))}
-      {hasActions && <td className="max-md:hidden md:h-13" />}
+      {hasActions && <td className={cn(PINNED, 'max-md:hidden md:h-13')} />}
     </tr>
   );
 }

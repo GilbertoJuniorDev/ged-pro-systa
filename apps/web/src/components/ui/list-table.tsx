@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils';
 import type { MenuAction } from './action-menu';
 import { Checkbox } from './checkbox';
 import { EmptyState, type EmptyStateProps } from './empty-state';
-import { ListTableRow, ListTableSkeletonRow } from './list-table-row';
+import { ListTableRow, ListTableSkeletonRow, PINNED, PINNED_TINT } from './list-table-row';
+import { useMoreColumns } from './use-more-columns';
 import { useRowFocus } from './use-row-focus';
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4] as const;
@@ -81,6 +82,7 @@ export function ListTable<T>({
 
   const pageIds = visibleRows.map(rowKey);
   const { tableRef, onFocus, onBlur } = useRowFocus(error || !rows ? undefined : pageIds);
+  const { frameRef, hasMore } = useMoreColumns();
   const selectedIds = new Set(selection?.selected);
   const selectableIds = visibleRows.filter((row) => !selection?.disabledReason?.(row)).map(rowKey);
   const isAnySelected = pageIds.some((id) => selectedIds.has(id));
@@ -150,7 +152,17 @@ export function ListTable<T>({
   }
 
   return (
-    <div className="relative md:overflow-x-auto md:rounded-card md:border md:border-border md:bg-surface">
+    // Colunas que não cabem rolam dentro da moldura, com sombra na borda enquanto houver mais.
+    <div
+      ref={frameRef}
+      data-mais-colunas={hasMore}
+      className={cn(
+        'group/moldura relative isolate md:overflow-x-auto md:rounded-card md:border md:border-border md:bg-surface',
+        actions
+          ? 'md:scroll-pr-28' // o foco num campo não para embaixo da coluna presa
+          : 'md:data-[mais-colunas=true]:inset-shadow-[-14px_0_14px_-14px] md:data-[mais-colunas=true]:inset-shadow-foreground/50',
+      )}
+    >
       <p role="status" className="sr-only">
         {isLoading && 'Carregando…'}
       </p>
@@ -198,7 +210,7 @@ export function ListTable<T>({
               </th>
             ))}
             {actions && (
-              <th role="columnheader" scope="col" className={cn(HEADER, 'text-right max-md:hidden')}>
+              <th role="columnheader" scope="col" className={`${HEADER} ${PINNED} ${PINNED_TINT} text-right max-md:hidden`}>
                 Ações
               </th>
             )}

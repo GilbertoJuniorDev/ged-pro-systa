@@ -12,7 +12,7 @@ export function ExclusaoPendenteBadge({ document }: Props) {
   return (
     <span
       title={`Pedida em ${solicitadaEm}: ${pedido.motivo}`}
-      className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-danger/40 text-danger"
+      className="inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-danger/40 text-danger"
     >
       Exclusão pendente
     </span>

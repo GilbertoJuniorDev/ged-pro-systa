@@ -97,6 +97,19 @@ for (const { rota, nome, campos, acoes } of TABELAS) {
       // Nada sai do cartão nem empurra a página, e o fundo é sólido.
       if (ehCartao) expect(await linha.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       expect(await rolagemLateral()).toBeLessThanOrEqual(0);
+      // Lista mais larga que a tela: a coluna de ações fica à vista, e a borda diz que há mais.
+      if (acoes) {
+        const [celula, moldura] = [await linha.getByRole('cell').last().boundingBox(), await tabela(nome).locator('..').boundingBox()];
+        expect((celula?.x ?? 0) + (celula?.width ?? Infinity)).toBeLessThanOrEqual((moldura?.x ?? 0) + (moldura?.width ?? 0) + 1);
+      }
+      if (!ehCartao) {
+        const moldura = tabela(nome).locator('..');
+        const escondido = () => moldura.evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
+        await expect(moldura).toHaveAttribute('data-mais-colunas', String(await escondido()));
+        await moldura.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+        await expect(moldura).toHaveAttribute('data-mais-colunas', 'false');
+        await moldura.evaluate((el) => el.scrollTo({ left: 0 }));
+      }
       const fundo = await (ehCartao ? linha : tabela(nome).locator('..')).evaluate((el) => {
         const { backgroundColor, backdropFilter } = getComputedStyle(el);
         return { backgroundColor, backdropFilter };
