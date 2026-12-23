@@ -13,6 +13,7 @@ export class TemporalidadeResponseDto {
   readonly observacao!: string | null;
   readonly vigenteDesde!: string;
   readonly criadoPor!: string | null;
+  readonly publicadaPor?: string | null;
   readonly createdAt!: Date;
 
   constructor(partial: TemporalidadeResponseDto) {

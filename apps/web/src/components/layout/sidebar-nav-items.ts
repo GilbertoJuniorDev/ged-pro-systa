@@ -7,6 +7,8 @@ export interface NavItem {
   readonly iconPaths: readonly string[];
   /** Texto do cartão na página de entrada de Configurações. */
   readonly description?: string;
+  /** Nome e descrição próprios do modo RED, para a mesma tela. */
+  readonly noRed?: Pick<NavItem, 'label' | 'description'>;
   readonly children?: readonly NavItem[];
   /** Outros endereços que pertencem a este item: ele fica marcado também neles. */
   readonly alsoActiveAt?: readonly string[];
@@ -115,6 +117,7 @@ const SETTINGS_CHILDREN: readonly NavItem[] = [
     label: 'Plano de Classificação',
     href: '/documents/classificacao',
     description: 'Classes usadas para organizar o Acervo.',
+    noRed: { label: 'Categorias', description: 'Categorias opcionais para organizar o Acervo.' },
     moduloSlug: 'documentos',
     iconPaths: [
       'M4 6h16M8 12h12M12 18h8M4 6v12h4',

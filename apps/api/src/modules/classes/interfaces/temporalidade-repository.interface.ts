@@ -14,6 +14,8 @@ export interface TemporalidadeRecord {
   // 'YYYY-MM-DD'
   readonly vigenteDesde: string;
   readonly criadoPor: string | null;
+  // Nome de quem publicou; só vem no histórico.
+  readonly publicadaPor?: string | null;
   readonly createdAt: Date;
 }
 
@@ -33,6 +35,8 @@ export interface CreateTemporalidadeData {
 export interface ITemporalidadeRepository {
   // Histórico completo da Classe, da versão mais nova para a mais antiga.
   findByClasse(classeId: string): Promise<TemporalidadeRecord[]>;
+  // A versão vigente (a última publicada) de cada Classe que tem Temporalidade.
+  findVigentes(): Promise<TemporalidadeRecord[]>;
   countByClasse(classeId: string): Promise<number>;
   // Grava uma nova versão (última + 1). Versões anteriores nunca são alteradas.
   publish(data: CreateTemporalidadeData): Promise<TemporalidadeRecord>;

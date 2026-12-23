@@ -74,6 +74,16 @@ export class ClassesController {
     return classes.map((c) => new ClasseResponseDto(c));
   }
 
+  // Antes de ':id', que também casaria com este endereço.
+  @Get('temporalidades-vigentes')
+  @SomenteGed()
+  @ApiOperation({ summary: 'Versão vigente da Temporalidade de cada Classe visível ao usuário' })
+  @ApiResponse({ status: 200, description: 'Uma versão por Classe que tem Temporalidade' })
+  async findVigentes(@CurrentUser() user: JwtPayload): Promise<TemporalidadeResponseDto[]> {
+    const vigentes = await this.temporalidadesService.findVigentes(user);
+    return vigentes.map((v) => new TemporalidadeResponseDto(v));
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Obter Classe por ID' })
   @ApiResponse({ status: 200, description: 'Classe encontrada' })
@@ -184,7 +194,7 @@ export class ClassesController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Publicar nova versão da Temporalidade de uma Classe folha' })
   @ApiResponse({ status: 201, description: 'Versão publicada' })
-  @ApiResponse({ status: 400, description: 'Classe não é folha' })
+  @ApiResponse({ status: 400, description: 'Classe não é folha, ou Eliminação sem base legal' })
   @ApiResponse({ status: 404, description: 'Classe não encontrada' })
   async publishTemporalidade(
     @Req() req: HttpRequest,

@@ -480,6 +480,8 @@ export interface TemporalidadeDto {
   // 'YYYY-MM-DD'
   readonly vigenteDesde: string;
   readonly criadoPor: string | null;
+  // Nome de quem publicou, só no histórico; nulo quando o usuário foi removido.
+  readonly publicadaPor?: string | null;
   readonly createdAt: string;
 }
 

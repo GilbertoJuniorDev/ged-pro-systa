@@ -1,4 +1,4 @@
-import type { Role } from '@ged/types';
+import { MODO_USO, type Role } from '@ged/types';
 import type { NavItem } from './sidebar-nav-items';
 
 export type NavLinkItem = NavItem & { readonly href: string };
@@ -30,7 +30,7 @@ function matchesRole(required: Role | readonly Role[], role?: string): boolean {
   return role != null && allowed.includes(role);
 }
 
-/** Só os itens que a pessoa pode abrir; um grupo sem página própria some quando fica vazio. */
+/** Só os itens que a pessoa pode abrir, com o nome do modo em uso; um grupo sem página própria some quando fica vazio. */
 export function filterNavItems(items: readonly NavItem[], access: NavAccess): NavItem[] {
   return items.flatMap((item) => {
     const isVisible =
@@ -39,6 +39,7 @@ export function filterNavItems(items: readonly NavItem[], access: NavAccess): Na
       (item.requiredPermission == null || access.hasPermission(item.requiredPermission)) &&
       access.permite(item.requiredModo);
     if (!isVisible) return [];
+    if (item.noRed && access.permite(MODO_USO.RED)) return [{ ...item, ...item.noRed }];
     if (!item.children) return [item];
     const children = filterNavItems(item.children, access);
     return item.href == null && children.length === 0 ? [] : [{ ...item, children }];

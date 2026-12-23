@@ -6,7 +6,7 @@ import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from '.
 /**
  * Tabela base (`ListTable`) nas telas de administração, com clique, toque e teclado reais: forma
  * de cartão abaixo de 768 px, menu de ações e os estados de espera, vazio e erro. Nada é gravado.
- * Precisa dos dados de exemplo: departamentos, uma assinatura e um segundo usuário.
+ * Precisa do modo GED e dos dados de exemplo: departamentos, Classes, uma assinatura e um segundo usuário.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -19,6 +19,7 @@ const TABELAS = [
   { rota: '/admin/modulos', nome: 'Módulos', campos: ['Nome', 'Slug', 'Descrição', 'Status'], acoes: true },
   { rota: '/admin/permissoes', nome: 'Permissões', campos: ['Nome', 'Módulo', 'Descrição', 'Criada em'], acoes: true },
   { rota: '/admin/tipos-documentais', nome: 'Tipos documentais', campos: ['Nome', 'Descrição', 'Status'], acoes: true },
+  { rota: '/documents/temporalidade', nome: 'Tabela de Temporalidade', campos: ['Classe', 'Fase Corrente', 'Fase Intermediária', 'Destinação', 'Base legal', 'Versão vigente'], acoes: true },
   { rota: '/admin/users', nome: 'Usuários do sistema', campos: ['Usuário', 'Função', 'Status'], acoes: true },
   { rota: '/admin/audit-logs', nome: 'Registros de auditoria', campos: ['Data', 'Ação', 'Entidade', 'ID Entidade', 'Usuário', 'IP', 'Dados'], acoes: false },
   { rota: '/admin/logs', nome: 'Erros registrados', campos: ['Data', 'Origem', 'Nível', 'Status', 'Mensagem', 'Usuário'], acoes: true },

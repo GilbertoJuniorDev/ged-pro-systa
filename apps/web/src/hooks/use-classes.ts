@@ -4,17 +4,35 @@ import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
+import { recusaNoRed } from '../lib/recusas-de-classe';
 import type {
   ClasseDto,
   PublishTemporalidadeInput,
   TemporalidadeDto,
   UpsertClasseInput,
 } from '../types';
+import { useModoUso } from './use-modo-uso';
 
 export type UpdateClassePayload = Partial<UpsertClasseInput>;
 
 function mensagemDeErro(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
+}
+
+/** Avisos das ações sobre uma Classe; no RED ela se chama categoria, também nas recusas da API. */
+function useAvisosDeClasse() {
+  const { isRed } = useModoUso();
+  const nome = isRed ? 'categoria' : 'Classe';
+
+  return {
+    sucesso: (ato: 'criada' | 'atualizada' | 'removida') =>
+      toast.success(`${isRed ? 'Categoria' : 'Classe'} ${ato} com sucesso!`),
+    erro: (err: unknown, ato: 'criar' | 'atualizar' | 'remover') => {
+      const padrao = `Erro ao ${ato} ${nome}`;
+      const mensagem = mensagemDeErro(err, padrao);
+      toast.error(isRed ? recusaNoRed(mensagem, padrao) : mensagem);
+    },
+  };
 }
 
 export function useClasses() {
@@ -29,6 +47,7 @@ export function useClasses() {
 
 export function useCreateClasse() {
   const { data: session } = useSession();
+  const avisos = useAvisosDeClasse();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -36,14 +55,15 @@ export function useCreateClasse() {
       apiClient.post<ClasseDto>('/classes', payload, { token: session?.user?.accessToken }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['classes'] });
-      toast.success('Classe criada com sucesso!');
+      avisos.sucesso('criada');
     },
-    onError: (err) => toast.error(mensagemDeErro(err, 'Erro ao criar Classe')),
+    onError: (err) => avisos.erro(err, 'criar'),
   });
 }
 
 export function useUpdateClasse() {
   const { data: session } = useSession();
+  const avisos = useAvisosDeClasse();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -53,14 +73,15 @@ export function useUpdateClasse() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['classes'] });
-      toast.success('Classe atualizada com sucesso!');
+      avisos.sucesso('atualizada');
     },
-    onError: (err) => toast.error(mensagemDeErro(err, 'Erro ao atualizar Classe')),
+    onError: (err) => avisos.erro(err, 'atualizar'),
   });
 }
 
 export function useDeleteClasse() {
   const { data: session } = useSession();
+  const avisos = useAvisosDeClasse();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -68,9 +89,23 @@ export function useDeleteClasse() {
       apiClient.delete<void>(`/classes/${id}`, { token: session?.user?.accessToken }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['classes'] });
-      toast.success('Classe removida com sucesso!');
+      avisos.sucesso('removida');
     },
-    onError: (err) => toast.error(mensagemDeErro(err, 'Erro ao remover Classe')),
+    onError: (err) => avisos.erro(err, 'remover'),
+  });
+}
+
+/** A versão vigente de cada Classe que tem Temporalidade, por `classeId`. Só existe no GED. */
+export function useTemporalidadesVigentes() {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['classes', 'temporalidades-vigentes'],
+    queryFn: () =>
+      apiClient.get<TemporalidadeDto[]>('/classes/temporalidades-vigentes', {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
   });
 }
 
@@ -98,6 +133,7 @@ export function usePublishTemporalidade() {
       }),
     onSuccess: (_data, { classeId }) => {
       void queryClient.invalidateQueries({ queryKey: ['classes', classeId, 'temporalidades'] });
+      void queryClient.invalidateQueries({ queryKey: ['classes', 'temporalidades-vigentes'] });
       toast.success('Nova versão da Temporalidade publicada!');
     },
     onError: (err) => toast.error(mensagemDeErro(err, 'Erro ao publicar Temporalidade')),
