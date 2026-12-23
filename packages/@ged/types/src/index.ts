@@ -65,21 +65,58 @@ export interface ModuloDto {
 
 export type ModuleDto = ModuloDto;
 
+/**
+ * Ícones e cores de destaque do departamento: listas fechadas, validadas pela API. O valor é
+ * gravado no banco: acrescente à vontade, mas não renomeie nem retire um existente.
+ */
+export const DEPARTMENT_ICONS = [
+  'calculadora', 'moedas', 'cartao', 'recibo', 'banco', 'grafico',
+  'pessoas', 'cracha', 'acordo', 'capelo', 'estetoscopio', 'coracao',
+  'balanca', 'martelo', 'contrato', 'documento', 'pasta', 'arquivo',
+  'caixa', 'carrinho', 'caminhao', 'armazem', 'fabrica', 'capacete',
+  'ferramenta', 'engrenagem', 'computador', 'servidor', 'escudo', 'cadeado',
+  'chave', 'megafone', 'paleta', 'camera', 'atendimento', 'telefone',
+  'envelope', 'calendario', 'maleta', 'livro', 'globo', 'mapa',
+  'folha', 'lampada', 'raio', 'talheres', 'aviao', 'carro',
+] as const;
+
+export type DepartmentIcon = (typeof DEPARTMENT_ICONS)[number];
+
+export const DEPARTMENT_COLORS = [
+  'violeta', 'azul', 'ciano', 'verde', 'oliva', 'ambar', 'vermelho', 'magenta',
+] as const;
+
+export type DepartmentColor = (typeof DEPARTMENT_COLORS)[number];
+
 export interface DepartmentDto {
   readonly id: string;
   readonly nome: string;
   /** Sigla única; prefixa o código dos Arquivos novos ("FIN-2026-001"). */
   readonly sigla: string;
   readonly descricao: string | null;
+  /** `null` = ícone neutro. */
+  readonly icone: DepartmentIcon | null;
+  /** `null` = cor neutra. */
+  readonly cor: DepartmentColor | null;
   readonly isActive: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+/** Item de `GET /departments`. */
+export interface DepartmentListItemDto extends DepartmentDto {
+  /** Usuários vinculados. */
+  readonly usuariosCount: number;
+  /** Documentos do departamento fora da Lixeira. */
+  readonly documentosCount: number;
 }
 
 export interface UpsertDepartmentInput {
   readonly nome: string;
   readonly sigla: string;
   readonly descricao?: string | null;
+  readonly icone?: DepartmentIcon | null;
+  readonly cor?: DepartmentColor | null;
   readonly isActive?: boolean;
 }
 
@@ -153,7 +190,9 @@ export interface PaginatedResult<T> {
 export interface MeResponseDto extends JwtPayload {
   readonly permissoes: string[];
   readonly modulos: string[];
-  readonly departamentos: ReadonlyArray<Pick<DepartmentDto, 'id' | 'nome'>>;
+  readonly departamentos: ReadonlyArray<
+    Pick<DepartmentDto, 'id' | 'nome' | 'sigla' | 'icone' | 'cor'>
+  >;
   readonly modoUso: ModoUso;
 }
 

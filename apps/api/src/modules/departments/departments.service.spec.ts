@@ -10,6 +10,8 @@ const mockDepartment = (overrides: Partial<Department> = {}): Department =>
     nome: 'Financeiro',
     sigla: 'FIN',
     descricao: null,
+    icone: null,
+    cor: null,
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -23,7 +25,7 @@ describe('DepartmentsService', () => {
 
   beforeEach(async () => {
     mockRepository = {
-      findAll: jest.fn(),
+      findAllComContagens: jest.fn(),
       findAllActive: jest.fn(),
       findById: jest.fn(),
       findByName: jest.fn(),
@@ -45,13 +47,13 @@ describe('DepartmentsService', () => {
 
   describe('findAll', () => {
     it('should return all departments', async () => {
-      const departments = [mockDepartment()];
-      mockRepository.findAll.mockResolvedValue(departments);
+      const departments = [{ ...mockDepartment(), usuariosCount: 2, documentosCount: 5 }];
+      mockRepository.findAllComContagens.mockResolvedValue(departments);
 
       const result = await service.findAll();
 
       expect(result).toEqual(departments);
-      expect(mockRepository.findAll).toHaveBeenCalledTimes(1);
+      expect(mockRepository.findAllComContagens).toHaveBeenCalledTimes(1);
     });
   });
 

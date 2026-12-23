@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { rememberedDepartments } from '@/lib/last-department';
 import type { LoginFormData } from '@/types';
 import { Spinner } from '@/components/ui/spinner';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -42,12 +43,14 @@ export function LoginForm({ onForgotPassword }: LoginFormProps) {
         email: data.email,
         password: data.password,
         rememberMe: String(data.rememberMe),
+        lastDepartments: rememberedDepartments(),
         redirect: false,
       });
       if (result?.error) {
         toast.error('Credenciais inválidas. Verifique seu e-mail e senha.');
       } else {
-        router.push('/selecionar-departamento');
+        // Sem um departamento já resolvido, o middleware leva à seleção.
+        router.push('/');
       }
     });
   }

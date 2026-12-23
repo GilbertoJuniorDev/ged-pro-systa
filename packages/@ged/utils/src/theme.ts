@@ -1,3 +1,5 @@
+import type { DepartmentColor } from '@ged/types';
+
 const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
 function assertValidHex(hex: string): void {
@@ -441,6 +443,15 @@ export const SEMANTIC_TOKEN_NAMES = [
   'sidebar-foreground',
   'sidebar-muted-foreground',
   'sidebar-highlight',
+  'department-violeta',
+  'department-azul',
+  'department-ciano',
+  'department-verde',
+  'department-oliva',
+  'department-ambar',
+  'department-vermelho',
+  'department-magenta',
+  'department-foreground',
 ] as const;
 export type SemanticTokenName = (typeof SEMANTIC_TOKEN_NAMES)[number];
 export type SemanticTokens = Readonly<Record<SemanticTokenName, string>>;
@@ -507,6 +518,36 @@ const NEUTRAL_SHADES: Readonly<Record<ThemeMode, Readonly<Record<NeutralRole, Co
 const STATUS_COLORS: Readonly<Record<ThemeMode, Readonly<Record<StatusRole, string>>>> = {
   dark: { success: '#4ade80', warning: '#fbbf24', danger: '#f87171', info: '#38bdf8' },
   light: { success: '#166534', warning: '#92400e', danger: '#b91c1c', info: '#075985' },
+};
+
+/**
+ * Cores de destaque dos departamentos: fixas, como os status, porque identificam e não seguem a
+ * Paleta. São fundo de ícone (tons -700 no claro e perto de -400 no escuro), com `department-foreground`
+ * por cima a 4.5:1; contra a tela em volta, atingem 3:1.
+ */
+const DEPARTMENT_COLOR_TOKENS: Readonly<
+  Record<ThemeMode, Readonly<Record<`department-${DepartmentColor}`, string>>>
+> = {
+  dark: {
+    'department-violeta': '#c084fc',
+    'department-azul': '#60a5fa',
+    'department-ciano': '#22d3ee',
+    'department-verde': '#4ade80',
+    'department-oliva': '#a3e635',
+    'department-ambar': '#fbbf24',
+    'department-vermelho': '#fa7f7f',
+    'department-magenta': '#f472b6',
+  },
+  light: {
+    'department-violeta': '#7e22ce',
+    'department-azul': '#1d4ed8',
+    'department-ciano': '#0e7490',
+    'department-verde': '#15803d',
+    'department-oliva': '#4d7c0f',
+    'department-ambar': '#b45309',
+    'department-vermelho': '#b91c1c',
+    'department-magenta': '#be185d',
+  },
 };
 
 const WHITE = '#ffffff';
@@ -687,6 +728,8 @@ export function deriveSemanticTokens(palette: Palette, mode: ThemeMode): Derived
       glass: withAlpha(surface, GLASS_ALPHA[mode]),
       ...deriveBrandTokens(palette),
       ...deriveSidebarTokens(palette, neutral),
+      ...DEPARTMENT_COLOR_TOKENS[mode],
+      'department-foreground': mode === 'dark' ? neutral[950] : WHITE,
     },
   };
 }

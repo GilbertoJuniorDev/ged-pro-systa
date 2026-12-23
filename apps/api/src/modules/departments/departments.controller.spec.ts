@@ -16,6 +16,8 @@ const makeDepartment = (overrides: Partial<Department> = {}): Department =>
     nome: 'Financeiro',
     sigla: 'FIN',
     descricao: null,
+    icone: null,
+    cor: null,
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -43,7 +45,7 @@ describe('DepartmentsController', () => {
 
   beforeEach(async () => {
     const mockRepository = {
-      findAll: jest.fn(),
+      findAllComContagens: jest.fn(),
       findAllActive: jest.fn(),
       findById: jest.fn(),
       findByName: jest.fn(),
@@ -71,7 +73,11 @@ describe('DepartmentsController', () => {
 
   describe('findAll', () => {
     it('should return list of departments as DepartmentResponseDto', async () => {
-      const departments = [makeDepartment(), makeDepartment({ id: 'dept-2', nome: 'RH' })];
+      const contagens = { usuariosCount: 2, documentosCount: 5 };
+      const departments = [
+        { ...makeDepartment(), ...contagens },
+        { ...makeDepartment({ id: 'dept-2', nome: 'RH' }), ...contagens },
+      ];
       jest.spyOn(departmentsService, 'findAll').mockResolvedValue(departments);
 
       const result = await controller.findAll();

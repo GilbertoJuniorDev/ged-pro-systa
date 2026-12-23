@@ -29,7 +29,7 @@ describe('refreshProfile', () => {
     });
 
     expect(token).toMatchObject({ selectedDepartmentId: null, modoUso: 'RED', permissoes: ['P'] });
-    expect(get).toHaveBeenCalledWith('/auth/me', { token: 't' });
+    expect(get).toHaveBeenCalledWith('/auth/me', expect.objectContaining({ token: 't' }));
   });
 
   it('should keep the choice and the profile when the API does not answer', async () => {
@@ -43,6 +43,22 @@ describe('refreshProfile', () => {
   });
 });
 
+describe('refreshProfile with an API that hangs', () => {
+  it('should give up in a few seconds and keep the choice and the profile', async () => {
+    const prazo = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    get.mockImplementation((_path, options) =>
+      options?.signal?.aborted ? Promise.reject(new Error('prazo')) : new Promise(() => {}),
+    );
+
+    const token = await refreshProfile({ departamentos: [FIN, RH], selectedDepartmentId: RH.id });
+
+    expect(prazo.mock.calls[0]?.[0]).toBeLessThanOrEqual(5_000);
+    expect(token).toMatchObject({ departamentos: [FIN, RH], selectedDepartmentId: RH.id });
+    expect(isProfileStale(token)).toBe(false);
+    prazo.mockRestore();
+  });
+});
+
 describe('isProfileStale', () => {
   it.each([
     ['an old session, without the mark', {}, true],
@@ -53,11 +69,41 @@ describe('isProfileStale', () => {
   });
 });
 
+/**
+ * O token inteiro vai no cookie, a cada requisição, e o Node recusa mais de 16 KB de cabeçalhos
+ * (431): a pessoa não abre mais nenhuma tela. Com sigla, ícone e cor isso acontecia com uns 80
+ * departamentos. Um campo a mais aqui custa um campo por departamento: busque-o com
+ * `useDepartmentDetails` ou, no servidor, `fetchDepartmentDetails`.
+ */
+describe('fields kept per department in the token', () => {
+  const COMPLETO = { ...FIN, sigla: 'FIN', icone: 'moedas', cor: 'verde' } as const;
+
+  it('should be only id and nome after the profile is read', async () => {
+    me([COMPLETO]);
+    const token = await refreshProfile({ accessToken: 't' });
+    expect(token.departamentos).toEqual([{ id: FIN.id, nome: FIN.nome }]);
+  });
+
+  it('should be only id and nome on login, and in a session that already has more', () => {
+    const token = selectDepartment({ departamentos: [COMPLETO] }, FIN.id);
+    expect(token.departamentos).toEqual([{ id: FIN.id, nome: FIN.nome }]);
+  });
+});
+
 describe('selectDepartment', () => {
   it('should accept a department of the user', () => {
     expect(selectDepartment({ departamentos: [FIN, RH], selectedDepartmentId: FIN.id }, RH.id)).toMatchObject(
       { selectedDepartmentId: RH.id },
     );
+  });
+
+  // No login, o pedido é o último departamento usado no dispositivo.
+  it.each([
+    ['open it', [FIN, RH], RH.id],
+    ['ask again when it was inactivated or unlinked', [FIN, { id: 'dept-jur', nome: 'Jurídico' }], null],
+    ['enter the only one left', [FIN], FIN.id],
+  ])('should, for the last department used, %s', (_case, departamentos, expected) => {
+    expect(selectDepartment({ departamentos }, RH.id)).toMatchObject({ selectedDepartmentId: expected });
   });
 
   it('should keep the current one when the requested is not available', () => {

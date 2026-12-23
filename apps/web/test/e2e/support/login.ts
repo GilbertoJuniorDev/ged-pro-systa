@@ -16,10 +16,10 @@ export const MISSING_CREDENTIALS_REASON = 'Requer SEED_ADMIN_EMAIL/SEED_ADMIN_PA
 const DEPARTMENT = process.env['E2E_DEPARTMENT'] ?? '';
 
 /**
- * Entra como admin num Departamento ativo de verdade. Com um departamento só, o app entra
- * direto; com vários, escolhe na tela de seleção. Falha, dizendo o motivo, se a sessão não sair
- * da seleção: sem departamento as telas de trabalho não abrem, e cada teste falharia por outra
- * razão, ou passaria olhando a tela errada.
+ * Entra como admin num Departamento ativo de verdade. Com um departamento só, ou com o último
+ * usado neste navegador, o app entra direto; senão, escolhe na tela de seleção. Falha, dizendo o
+ * motivo, se a sessão não sair da seleção: sem departamento as telas de trabalho não abrem, e cada
+ * teste falharia por outra razão, ou passaria olhando a tela errada.
  */
 export async function loginAsAdmin(page: Page): Promise<void> {
   await page.goto('/login');
@@ -33,8 +33,11 @@ export async function loginAsAdmin(page: Page): Promise<void> {
   await tarja.or(titulo).first().waitFor({ timeout: 30_000 });
 
   if (await titulo.isVisible()) {
-    const opcoes = page.getByRole('main').getByRole('button');
-    const nomes = (await opcoes.allInnerTexts()).map((nome) => nome.trim());
+    const opcoes = page.getByRole('list', { name: 'Departamentos' }).getByRole('button');
+    // O nome acessível do cartão é só o nome do departamento; o texto traz também a sigla.
+    const nomes = await opcoes.evaluateAll((cartoes) =>
+      cartoes.map((cartao) => document.getElementById(cartao.getAttribute('aria-labelledby') ?? '')?.innerText.trim() ?? ''),
+    );
     const indice = DEPARTMENT === '' ? 0 : nomes.indexOf(DEPARTMENT);
     if (indice < 0 || nomes.length === 0) {
       throw new Error(

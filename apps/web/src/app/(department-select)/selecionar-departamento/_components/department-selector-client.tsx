@@ -5,16 +5,17 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
 import { toast } from 'sonner';
-import { Building2, FolderX, Loader2, LogOut, Settings } from 'lucide-react';
+import { FolderX, LogOut, Settings } from 'lucide-react';
 import { Logo } from '@/components/branding/logo';
 import type { SessionDepartment } from '@/lib/active-department';
 import { cn } from '@/lib/utils';
+import { DepartmentCards, MAX_WITHOUT_SEARCH, type SelectableDepartment } from './department-cards';
 
 const FOOTER_ACTION =
   'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 interface DepartmentSelectorClientProps {
-  readonly departamentos: readonly SessionDepartment[];
+  readonly departamentos: readonly SelectableDepartment[];
   /** Administrador sem departamentos: pode ir cadastrá-los. */
   readonly canOpenSettings: boolean;
   readonly name: string;
@@ -29,11 +30,10 @@ export function DepartmentSelectorClient({
   const { update } = useSession();
   const [pendingId, setPendingId] = useState<string | null>(null);
 
-  const isBusy = pendingId !== null;
   const firstName = name?.trim().split(' ')[0] || 'usuário';
 
   async function handleSelectDepartment(departamento: SessionDepartment) {
-    if (isBusy) return;
+    if (pendingId !== null) return;
     setPendingId(departamento.id);
     try {
       const session = await update({ selectedDepartmentId: departamento.id });
@@ -54,7 +54,13 @@ export function DepartmentSelectorClient({
       <div className="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-primary opacity-10 mix-blend-multiply blur-3xl" />
       <div className="pointer-events-none absolute -left-24 bottom-0 h-96 w-96 rounded-full bg-secondary opacity-10 mix-blend-multiply blur-3xl" />
 
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-16 sm:px-10">
+      <main
+        className={cn(
+          'relative z-10 flex flex-1 flex-col items-center px-6 py-10 sm:px-10 sm:py-16',
+          // Com busca, a lista encolhe ao digitar: centralizada, o campo sairia do lugar.
+          departamentos.length <= MAX_WITHOUT_SEARCH && 'justify-center',
+        )}
+      >
         <div className="w-full max-w-4xl animate-fade-in">
           {/* Logo */}
           <div className="mb-10 flex items-center justify-center">
@@ -68,7 +74,7 @@ export function DepartmentSelectorClient({
             </h1>
             <p className="text-lg text-muted-foreground">
               {departamentos.length > 0
-                ? 'Selecione um departamento para continuar'
+                ? 'Em qual departamento você vai trabalhar agora?'
                 : 'Não há departamento disponível para você'}
             </p>
           </div>
@@ -91,45 +97,11 @@ export function DepartmentSelectorClient({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-              {departamentos.map((departamento) => {
-                const isThisPending = pendingId === departamento.id;
-                return (
-                  <button
-                    key={departamento.id}
-                    type="button"
-                    onClick={() => handleSelectDepartment(departamento)}
-                    disabled={isBusy}
-                    aria-busy={isThisPending}
-                    className={cn(
-                      'group relative flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-border bg-surface px-6 py-8 text-center transition-all duration-200',
-                      'hover:-translate-y-0.5 hover:border-primary hover:bg-primary-soft hover:shadow-lg',
-                      'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                      'active:scale-[0.98]',
-                      isBusy && !isThisPending && 'pointer-events-none opacity-50',
-                      isThisPending && 'border-primary bg-primary-soft',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary transition-colors duration-200',
-                        'group-hover:bg-primary group-hover:text-primary-foreground',
-                        isThisPending && 'bg-primary text-primary-foreground',
-                      )}
-                    >
-                      {isThisPending ? (
-                        <Loader2 className="h-5 w-5 animate-spin" />
-                      ) : (
-                        <Building2 className="h-5 w-5" />
-                      )}
-                    </span>
-                    <span className="text-base font-semibold text-foreground">
-                      {departamento.nome}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <DepartmentCards
+              departamentos={departamentos}
+              pendingId={pendingId}
+              onSelect={(departamento) => void handleSelectDepartment(departamento)}
+            />
           )}
         </div>
       </main>

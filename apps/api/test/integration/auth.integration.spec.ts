@@ -273,8 +273,8 @@ describe('AuthController (integration)', () => {
   });
 
   describe('GET /auth/me: departamentos', () => {
-    const FIN = { id: 'dept-fin', nome: 'Financeiro', isActive: true };
-    const RH = { id: 'dept-rh', nome: 'Recursos Humanos', isActive: true };
+    const FIN = { id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde', isActive: true };
+    const RH = { id: 'dept-rh', nome: 'Recursos Humanos', sigla: 'RH', icone: null, cor: null, isActive: true };
     const ANTIGO = { id: 'dept-antigo', nome: 'Antigo', isActive: false };
 
     async function departamentosDe(role: string): Promise<unknown> {
@@ -301,14 +301,14 @@ describe('AuthController (integration)', () => {
       'should return every active department to %s, linked or not',
       async (role) => {
         expect(await departamentosDe(role)).toEqual([
-          { id: 'dept-fin', nome: 'Financeiro' },
-          { id: 'dept-rh', nome: 'Recursos Humanos' },
+          { id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde' },
+          { id: 'dept-rh', nome: 'Recursos Humanos', sigla: 'RH', icone: null, cor: null },
         ]);
       },
     );
 
     it('should return only the active linked departments to the other users', async () => {
-      expect(await departamentosDe('VIEWER')).toEqual([{ id: 'dept-rh', nome: 'Recursos Humanos' }]);
+      expect(await departamentosDe('VIEWER')).toEqual([{ id: 'dept-rh', nome: 'Recursos Humanos', sigla: 'RH', icone: null, cor: null }]);
     });
 
     it('should return an empty list to a user without active departments', async () => {

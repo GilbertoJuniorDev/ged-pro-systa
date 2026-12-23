@@ -49,11 +49,12 @@ beforeEach(() => {
   jest.resetAllMocks();
   (useSession as jest.Mock).mockReturnValue({
     data: { user: { id: 'admin', role: 'SUPER_ADMIN', accessToken: 'token' } },
+    update: jest.fn(),
   });
 });
 
 describe.each([
-  { nome: 'departamento', lista: <DepartamentoList />, item: { nome: 'Alvo', sigla: 'ALV', descricao: null, isActive: true }, abrirPor: 'Remover', titulo: 'Remover departamento?', confirmar: 'Remover', caminho: '/departments/x1' },
+  { nome: 'departamento', lista: <DepartamentoList />, item: { nome: 'Alvo', sigla: 'ALV', descricao: null, icone: null, cor: null, usuariosCount: 0, documentosCount: 0, isActive: true }, abrirPor: 'Remover', titulo: 'Remover departamento?', confirmar: 'Remover', caminho: '/departments/x1' },
   { nome: 'módulo', lista: <ModuloList />, item: { nome: 'Alvo', slug: 'alvo', descricao: null, isActive: true }, abrirPor: 'Remover', titulo: 'Remover módulo?', confirmar: 'Remover', caminho: '/modules/x1' },
   { nome: 'permissão', lista: <PermissaoList />, item: { nome: 'Alvo', descricao: null, modulo: null }, abrirPor: 'Remover', titulo: 'Remover permissão?', confirmar: 'Remover', caminho: '/permissions/x1' },
   { nome: 'usuário', lista: <UserList />, item: USUARIO, abrirPor: 'Excluir usuário', titulo: 'Excluir usuário', confirmar: 'Excluir', caminho: '/users/x1' },

@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { Building2, Pencil, Trash2 } from 'lucide-react';
-import type { DepartmentDto } from '@/types';
+import type { DepartmentListItemDto } from '@/types';
 import { useDepartments, useDeleteDepartment } from '@/hooks/use-departments';
+import { DepartmentIcon } from '@/components/departments/department-icon';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ListTable } from '@/components/ui/list-table';
 import { AtivoBadge } from '../ativo-badge';
@@ -27,8 +28,8 @@ function StatTile({ label, value, accent }: StatTileProps) {
 export function DepartamentoList() {
   const { data: departamentos, isError } = useDepartments();
   const deleteDepartamento = useDeleteDepartment();
-  const [editTarget, setEditTarget] = useState<DepartmentDto | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<DepartmentDto | null>(null);
+  const [editTarget, setEditTarget] = useState<DepartmentListItemDto | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DepartmentListItemDto | null>(null);
 
   const total = departamentos?.length ?? 0;
   const ativos = departamentos?.filter((d) => d.isActive).length ?? 0;
@@ -47,8 +48,28 @@ export function DepartamentoList() {
       <ListTable
         label="Departamentos"
         columns={[
-          { header: 'Nome', cell: (d) => d.nome },
+          {
+            header: 'Nome',
+            cell: (d) => (
+              <span className="flex items-center gap-3">
+                <DepartmentIcon department={d} size="sm" />
+                <span className="min-w-0 break-words">{d.nome}</span>
+              </span>
+            ),
+          },
           { header: 'Sigla', cell: (d) => d.sigla, className: 'font-mono' },
+          {
+            header: 'Usuários',
+            cell: (d) => d.usuariosCount.toLocaleString('pt-BR'),
+            align: 'right',
+            className: 'tabular-nums',
+          },
+          {
+            header: 'Documentos',
+            cell: (d) => d.documentosCount.toLocaleString('pt-BR'),
+            align: 'right',
+            className: 'tabular-nums',
+          },
           { header: 'Descrição', cell: (d) => d.descricao ?? '—' },
           { header: 'Status', cell: (d) => <AtivoBadge isActive={d.isActive} /> },
         ]}

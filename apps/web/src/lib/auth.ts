@@ -2,6 +2,8 @@ import NextAuth from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import type { NextAuthConfig } from 'next-auth';
 import { apiClient } from '@/lib/api-client';
+import type { SessionDepartment } from '@/lib/active-department';
+import { rememberedDepartmentOf } from '@/lib/last-department';
 import { SESSION_ERROR } from '@/lib/session-expiry';
 import { isProfileStale, refreshProfile, selectDepartment } from '@/lib/session-profile';
 import type { AuthUser } from '@/types';
@@ -16,6 +18,7 @@ const config: NextAuthConfig = {
         email: { label: 'E-mail', type: 'email' },
         password: { label: 'Senha', type: 'password' },
         rememberMe: { label: 'Lembrar de mim', type: 'checkbox' },
+        lastDepartments: { type: 'hidden' },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
@@ -41,8 +44,9 @@ const config: NextAuthConfig = {
             expiresIn: response.expiresIn,
             permissoes: meData.permissoes,
             modulos: meData.modulos,
-            departamentos: meData.departamentos as { id: string; nome: string }[],
+            departamentos: meData.departamentos,
             modoUso: meData.modoUso,
+            lastDepartmentId: rememberedDepartmentOf(credentials.lastDepartments, response.user.id),
           } satisfies AuthUser;
         } catch (error: unknown) {
           const message = error instanceof Error ? error.message : String(error);
@@ -65,7 +69,7 @@ const config: NextAuthConfig = {
         token.modoUso = authUser.modoUso;
         token.expiresAt = Date.now() + authUser.expiresIn * 1000;
         token.profileCheckedAt = Date.now();
-        return selectDepartment(token);
+        return selectDepartment(token, authUser.lastDepartmentId);
       }
 
       if (trigger === 'update') {
@@ -115,7 +119,7 @@ const config: NextAuthConfig = {
         role: token.role as string,
         permissoes: (token.permissoes ?? []) as string[],
         modulos: (token.modulos ?? []) as string[],
-        departamentos: (token.departamentos ?? []) as { id: string; nome: string }[],
+        departamentos: (token.departamentos ?? []) as readonly SessionDepartment[],
         modoUso: token.modoUso as ModoUso | undefined,
         selectedDepartmentId: token.selectedDepartmentId as string | null | undefined,
       };

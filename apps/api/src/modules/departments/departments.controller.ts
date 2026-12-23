@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
-import { ROLE } from '@ged/database';
+import { ROLE, type Department } from '@ged/database';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -23,7 +23,12 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DepartmentsService } from './departments.service';
 import { CreateDepartmentDto } from './dto/create-department.dto';
 import { UpdateDepartmentDto } from './dto/update-department.dto';
-import { DepartmentResponseDto } from './dto/department-response.dto';
+import { DepartmentListItemResponseDto, DepartmentResponseDto } from './dto/department-response.dto';
+
+function dadosAuditados(department: Department): Record<string, unknown> {
+  const { id, nome, descricao, icone, cor, isActive } = department;
+  return { id, nome, descricao, icone, cor, isActive };
+}
 
 @ApiTags('departments')
 @ApiBearerAuth()
@@ -39,9 +44,9 @@ export class DepartmentsController {
   @Get()
   @ApiOperation({ summary: 'List all departments' })
   @ApiResponse({ status: 200, description: 'Departments listed successfully' })
-  async findAll(): Promise<DepartmentResponseDto[]> {
+  async findAll(): Promise<DepartmentListItemResponseDto[]> {
     const departments = await this.departmentsService.findAll();
-    return departments.map((d) => new DepartmentResponseDto(d));
+    return departments.map((d) => new DepartmentListItemResponseDto(d));
   }
 
   @Get(':id')
@@ -70,12 +75,7 @@ export class DepartmentsController {
       entidade: 'Department',
       entidadeId: department.id,
       dadosAnteriores: null,
-      dadosNovos: {
-        id: department.id,
-        nome: department.nome,
-        descricao: department.descricao,
-        isActive: department.isActive,
-      },
+      dadosNovos: dadosAuditados(department),
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
@@ -100,18 +100,8 @@ export class DepartmentsController {
       acao: 'ATUALIZAR_DEPARTAMENTO',
       entidade: 'Department',
       entidadeId: department.id,
-      dadosAnteriores: {
-        id: before.id,
-        nome: before.nome,
-        descricao: before.descricao,
-        isActive: before.isActive,
-      },
-      dadosNovos: {
-        id: department.id,
-        nome: department.nome,
-        descricao: department.descricao,
-        isActive: department.isActive,
-      },
+      dadosAnteriores: dadosAuditados(before),
+      dadosNovos: dadosAuditados(department),
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
@@ -135,12 +125,7 @@ export class DepartmentsController {
       acao: 'DELETAR_DEPARTAMENTO',
       entidade: 'Department',
       entidadeId: id,
-      dadosAnteriores: {
-        id: before.id,
-        nome: before.nome,
-        descricao: before.descricao,
-        isActive: before.isActive,
-      },
+      dadosAnteriores: dadosAuditados(before),
       dadosNovos: null,
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
