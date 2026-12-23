@@ -14,7 +14,7 @@ function entrar() {
   render(<LoginForm onForgotPassword={jest.fn()} />);
   fireEvent.change(screen.getByLabelText('E-mail corporativo'), { target: { value: 'maria@ged.local' } });
   fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'Senha-2026!' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Entrar no Sistema' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Entrar no sistema' }));
 }
 
 beforeEach(() => {
@@ -38,4 +38,46 @@ it('should stay on the login when the credentials are refused', async () => {
 
   await waitFor(() => expect(toast.error).toHaveBeenCalled());
   expect(push).not.toHaveBeenCalled();
+});
+
+it('should show a generic e-mail example and let a password manager fill both fields', () => {
+  render(<LoginForm onForgotPassword={jest.fn()} />);
+
+  const email = screen.getByLabelText('E-mail corporativo');
+  expect(email).toHaveAttribute('placeholder', 'seu@email.com.br');
+  expect(email).toHaveAttribute('autocomplete', 'username');
+  expect(screen.getByLabelText('Senha')).toHaveAttribute('autocomplete', 'current-password');
+});
+
+it('should tie each validation message to its field', async () => {
+  render(<LoginForm onForgotPassword={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Entrar no sistema' }));
+
+  const email = screen.getByLabelText('E-mail corporativo');
+  await waitFor(() => expect(email).toHaveAccessibleDescription('E-mail inválido'));
+  expect(email).toBeInvalid();
+  expect(screen.getByLabelText('Senha')).toHaveAccessibleDescription('A senha deve ter pelo menos 8 caracteres');
+  expect(signIn).not.toHaveBeenCalled();
+});
+
+it('should show and hide the password without leaving the form', () => {
+  render(<LoginForm onForgotPassword={jest.fn()} />);
+  const senha = screen.getByLabelText('Senha');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar senha' }));
+  expect(senha).toHaveAttribute('type', 'text');
+  fireEvent.click(screen.getByRole('button', { name: 'Ocultar senha' }));
+  expect(senha).toHaveAttribute('type', 'password');
+});
+
+it('should send "Lembrar de mim" as chosen', async () => {
+  jest.mocked(signIn as jest.Mock).mockResolvedValue({ ok: true });
+  render(<LoginForm onForgotPassword={jest.fn()} />);
+  fireEvent.change(screen.getByLabelText('E-mail corporativo'), { target: { value: 'maria@ged.local' } });
+  fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'Senha-2026!' } });
+  fireEvent.click(screen.getByLabelText('Lembrar de mim neste dispositivo'));
+  fireEvent.click(screen.getByRole('button', { name: 'Entrar no sistema' }));
+
+  await waitFor(() => expect(signIn).toHaveBeenCalled());
+  expect(jest.mocked(signIn as jest.Mock).mock.calls[0][1]).toMatchObject({ rememberMe: 'true' });
 });
