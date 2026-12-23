@@ -104,6 +104,7 @@ export type {
   DashboardSummaryGedDto,
   DashboardDepartamentoCount,
   DashboardAdminSummaryDto,
+  LogoBackground,
   SystemAppearanceDto,
   UpdateSystemAppearanceInput,
   SystemAppearanceAdminDto,
