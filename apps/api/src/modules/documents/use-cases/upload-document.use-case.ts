@@ -35,6 +35,7 @@ import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-pro
 import { dataCivil, hojeComoData } from '../../../common/datas/data-civil';
 import { validadeComoData } from '../validade';
 import { hashSha256 } from '../protocolo/hash-conteudo';
+import { idDoEnvio } from '../protocolo/id-do-envio';
 import { PROTOCOLO_REPOSITORY } from '../protocolo/protocolo.repository';
 import type { IProtocoloRepository } from '../protocolo/protocolo.repository';
 
@@ -111,9 +112,9 @@ export class UploadDocumentUseCase {
   ): Promise<DocumentoProtocolado> {
     // Hash do Conteúdo recebido, antes de ir ao Storage: é o que o usuário protocolou.
     const hash = hashSha256(file.buffer);
-    const { envioId } = data;
+    const id = data.envioId ? idDoEnvio(data.envioId, data.actingUser.sub) : null;
     // Antes das outras regras: o que já foi registrado não volta a ser validado.
-    const anterior = envioId ? await this.registradoAntes(envioId, hash, data.actingUser) : null;
+    const anterior = id ? await this.registradoAntes(id, hash) : null;
     if (anterior) return { document: anterior, jaRegistrado: true };
 
     const departamentoId = data.departamentoId ?? null;
@@ -189,11 +190,11 @@ export class UploadDocumentUseCase {
         const ano = anoDoProtocolo(protocoladoEm);
         const sequencia = await this.protocoloRepository.proximaSequencia(ano, manager);
         // A sequência trava o ano até o commit: um envio idêntico e simultâneo já terminou aqui.
-        if (envioId && (await manager.findOne(Document, { where: { id: envioId } }))) {
+        if (id && (await manager.findOne(Document, { where: { id } }))) {
           throw new EnvioRepetidoError();
         }
         const created = manager.create(Document, {
-          ...(envioId && { id: envioId }),
+          ...(id && { id }),
           nome: data.nome?.trim() ? data.nome.trim() : nomeDoDocumentoPeloFicheiro(file.originalname),
           descricao: data.descricao ?? null,
           validade: validadeComoData(data.validade),
@@ -243,29 +244,20 @@ export class UploadDocumentUseCase {
       return { document, jaRegistrado: false };
     } catch (error) {
       await this.storageService.delete(saved.chave);
-      if (envioId && error instanceof EnvioRepetidoError) {
-        const registrado = await this.registradoAntes(envioId, hash, data.actingUser);
+      if (id && error instanceof EnvioRepetidoError) {
+        const registrado = await this.registradoAntes(id, hash);
         if (registrado) return { document: registrado, jaRegistrado: true };
       }
       throw error;
     }
   }
 
-  // O Documento que este mesmo envio já criou, se a resposta anterior se perdeu.
-  private async registradoAntes(
-    envioId: string,
-    hash: string,
-    actingUser: JwtPayload,
-  ): Promise<Document | null> {
-    const document = await this.documentRepository.findById(envioId);
-    if (!document) return null;
-    if (document.criadoPor !== actingUser.sub || document.hashSha256 !== hash) {
+  // O Documento que este mesmo envio já criou, se a resposta anterior se perdeu. Se quem envia
+  // ainda pode vê-lo é DocumentsService.upload que confere.
+  private async registradoAntes(id: string, hash: string): Promise<Document | null> {
+    const document = await this.documentRepository.findById(id);
+    if (document && document.hashSha256 !== hash) {
       throw new ConflictException('Este envio já foi usado por outro documento');
-    }
-    if (document.excluidoEm) {
-      throw new ConflictException(
-        `Este documento já foi protocolado (${document.numeroProtocolo}) e está na Lixeira`,
-      );
     }
     return document;
   }

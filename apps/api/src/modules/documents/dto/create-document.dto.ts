@@ -22,7 +22,7 @@ import { IsCpfOuCnpj, somenteDigitos } from '../../../common/validators/cpf-cnpj
 
 export class CreateDocumentDto {
   // Gerado por quem envia e repetido ao tentar de novo: o mesmo envio registra um Documento só.
-  // É o id que o Documento terá.
+  // O id do Documento sai dele e de quem envia (ver idDoEnvio).
   @IsOptional()
   @Transform(emptyToUndefined)
   @IsUUID()

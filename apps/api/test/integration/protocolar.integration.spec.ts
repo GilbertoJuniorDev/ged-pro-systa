@@ -129,9 +129,10 @@ describe('Protocolar (integration)', () => {
   let banco: Banco;
   let oficioId: string;
   let auditoria: { log: jest.Mock };
+  let departamentosDoUsuario: jest.Mock;
 
-  function token(sub = 'user-uuid-1'): string {
-    return `Bearer ${jwtService.sign({ sub, email: 'u@ged.local', role: 'ADMIN' })}`;
+  function token(sub = 'user-uuid-1', role = 'ADMIN'): string {
+    return `Bearer ${jwtService.sign({ sub, email: 'u@ged.local', role })}`;
   }
 
   function protocolar(campos: Record<string, string> = {}): request.Test {
@@ -152,6 +153,7 @@ describe('Protocolar (integration)', () => {
     banco = new Banco();
     oficioId = (await banco.tiposDocumentais.create({ nome: 'Ofício' })).id;
     auditoria = { log: jest.fn().mockResolvedValue(undefined) };
+    departamentosDoUsuario = jest.fn().mockResolvedValue([]);
     const storage = {
       save: jest.fn(async ({ buffer }: { buffer: Buffer }) => ({
         chave: `chave-${banco.documents.size + 1}`,
@@ -195,11 +197,11 @@ describe('Protocolar (integration)', () => {
         { provide: getRepositoryToken(Dossie), useValue: { findOne: jest.fn() } },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
-          useValue: { find: jest.fn().mockResolvedValue([]) },
+          useValue: { find: jest.fn().mockResolvedValue([]), exists: jest.fn().mockResolvedValue(false) },
         },
         {
           provide: getRepositoryToken(DocumentAccessUser),
-          useValue: { find: jest.fn().mockResolvedValue([]) },
+          useValue: { find: jest.fn().mockResolvedValue([]), exists: jest.fn().mockResolvedValue(false) },
         },
         { provide: getDataSourceToken(), useValue: fakeDataSource(banco) },
         { provide: STORAGE_SERVICE, useValue: storage },
@@ -212,8 +214,8 @@ describe('Protocolar (integration)', () => {
           },
         },
         { provide: AuditLogsService, useValue: auditoria },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
-        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
+        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn().mockResolvedValue(true) } },
+        { provide: UserDepartmentsService, useValue: { findByUserId: departamentosDoUsuario } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         JwtStrategy,
         Reflector,
@@ -283,29 +285,70 @@ describe('Protocolar (integration)', () => {
       expect(auditoria.log).toHaveBeenCalledTimes(1);
     });
 
-    it('should refuse to answer with the Documento of another person', async () => {
-      await protocolar({ envioId: ENVIO }).expect(201);
+    it('should treat the same envio from another person as theirs, without a sign of the first', async () => {
+      const primeira = await protocolar({ envioId: ENVIO, nome: 'Da primeira pessoa' }).expect(201);
+      const [gravado] = [...banco.documents.values()];
 
-      await protocolar({ envioId: ENVIO }).set('Authorization', token('user-uuid-2')).expect(409);
-      expect(banco.documents.size).toBe(1);
+      const segunda = await protocolar({ envioId: ENVIO })
+        .set('Authorization', token('user-uuid-2'))
+        .expect(201);
+
+      expect(segunda.body.data.jaRegistrado).toBe(false);
+      expect(segunda.body.data.id).not.toBe(primeira.body.data.id);
+      expect(JSON.stringify(segunda.body)).not.toContain('Da primeira pessoa');
+      expect(banco.documents.get(primeira.body.data.id)).toEqual(gravado);
     });
 
-    it('should refuse the same envio with another Conteúdo', async () => {
-      await protocolar({ envioId: ENVIO }).expect(201);
-      const [row] = [...banco.documents.values()];
-      banco.documents.set(ENVIO, { ...row, hashSha256: 'outro' });
+    it.each([
+      ['of another person', { criadoPor: 'user-uuid-2' }],
+      ['Sigiloso', { nivelAcesso: NIVEL_ACESSO.SIGILOSO, criadoPor: 'user-uuid-2' }],
+      ['in the Lixeira', { excluidoEm: new Date() }],
+    ])('should answer the id of a Documento %s like an id nobody uses', async (_caso, mudanca) => {
+      const { body } = await protocolar({ nome: 'Alvo' }).expect(201);
+      const id: string = body.data.id;
+      const alvo = { ...banco.documents.get(id), ...mudanca };
+      banco.documents.set(id, alvo);
+
+      const usado = await protocolar({ envioId: id, nome: 'Tentativa' }).expect(201);
+      const livre = await protocolar({ envioId: ENVIO, nome: 'Tentativa' }).expect(201);
+
+      for (const resposta of [usado, livre]) {
+        expect(resposta.body.data).toMatchObject({ nome: 'Tentativa', jaRegistrado: false });
+      }
+      expect(usado.body.data.id).not.toBe(id);
+      expect(banco.documents.get(id)).toEqual(alvo);
+    });
+
+    it('should refuse the same envio with another Conteúdo, and keep what was registered', async () => {
+      const { body } = await protocolar({ envioId: ENVIO }).expect(201);
+      const alvo = { ...banco.documents.get(body.data.id), hashSha256: 'outro' };
+      banco.documents.set(body.data.id, alvo);
 
       await protocolar({ envioId: ENVIO }).expect(409);
-      expect(banco.documents.size).toBe(1);
+      expect([...banco.documents.values()]).toEqual([alvo]);
     });
 
     it('should say so when it was registered and then sent to the Lixeira', async () => {
-      await protocolar({ envioId: ENVIO }).expect(201);
-      const [row] = [...banco.documents.values()];
-      banco.documents.set(ENVIO, { ...row, excluidoEm: new Date() });
+      const { body: primeira } = await protocolar({ envioId: ENVIO }).expect(201);
+      const { id } = primeira.data;
+      banco.documents.set(id, { ...banco.documents.get(id), excluidoEm: new Date() });
 
       const { body } = await protocolar({ envioId: ENVIO }).expect(409);
       expect(JSON.stringify(body)).toContain('Lixeira');
+    });
+
+    it.each([
+      ['in use', null],
+      ['in the Lixeira', new Date()],
+    ])('should not return data of a Documento %s the person can no longer read', async (_caso, excluidoEm) => {
+      const { body: primeira } = await protocolar({ envioId: ENVIO }).expect(201);
+      const { id, numeroProtocolo } = primeira.data;
+      banco.documents.set(id, { ...banco.documents.get(id), departamentoId: DEPT, excluidoEm });
+
+      const { body } = await protocolar({ envioId: ENVIO })
+        .set('Authorization', token('user-uuid-1', 'VIEWER'))
+        .expect(404);
+      expect(JSON.stringify(body)).not.toContain(numeroProtocolo);
     });
 
     it('should refuse an envio that is not a UUID', async () => {

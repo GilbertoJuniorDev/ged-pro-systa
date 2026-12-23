@@ -460,7 +460,15 @@ export class DocumentsService {
       throw new ForbiddenException('Você não tem acesso a este departamento');
     }
     const protocolado = await this.uploadDocumentUseCase.execute(dto, file);
-    if (protocolado.jaRegistrado) await this.assertCanAccess(protocolado.document, dto.actingUser);
+    if (protocolado.jaRegistrado) {
+      const { document } = protocolado;
+      await this.assertCanAccess(document, dto.actingUser);
+      if (document.excluidoEm) {
+        throw new ConflictException(
+          `Este documento já foi protocolado (${document.numeroProtocolo}) e está na Lixeira`,
+        );
+      }
+    }
     return protocolado;
   }
 

@@ -36,7 +36,7 @@ Formulário longo em janela: campos em `FormSection` (título de seção), dado 
 
 **Protocolar** (`/documents/upload`, `UploadDocumentForm`):
 
-- O envio é `apiClient.upload` (com progresso) e leva um `envioId` por ficheiro (`lib/envio-id.ts`), que será o id do Documento. Repetido, a API devolve o já registrado com `jaRegistrado`, então tentar de novo nunca duplica. Não gere outro id numa nova tentativa.
+- O envio é `apiClient.upload` (com progresso) e leva um `envioId` por ficheiro (`lib/envio-id.ts`). Repetido pela mesma pessoa, a API devolve o já registrado com `jaRegistrado`, então tentar de novo nunca duplica. Não gere outro id numa nova tentativa.
 - A falha fica na tela, com o que foi digitado; o hook não mostra toast de erro.
 - O departamento é o de quando o formulário abriu. Trocado em outra aba, o envio espera a pessoa confirmar o novo.
 - O nome vem do ficheiro só enquanto a pessoa não digitou outro.
