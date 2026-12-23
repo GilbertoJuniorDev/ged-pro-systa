@@ -14,6 +14,7 @@ import {
 import { ClassificarDialog, type ItemSemClasse } from '@/components/documents/classificar-dialog';
 import { SemDepartamentoBadge } from '@/components/documents/sem-departamento-badge';
 import { EmptyState } from '@/components/ui/empty-state';
+import { MOTIVO_DO_IMPEDIMENTO, MOTIVO_NO_DOSSIE } from './impedimentos';
 import { ListaFila } from './lista-fila';
 import { LoteClassificacao } from './lote-classificacao';
 import { LoteRecusado } from './lote-recusado';
@@ -130,6 +131,7 @@ function Fila() {
             className: 'tabular-nums',
           },
         ]}
+        motivos={MOTIVO_NO_DOSSIE}
         pagina={filaDossies.data}
         isError={filaDossies.isError}
         selecionados={dossies.ids}
@@ -159,6 +161,7 @@ function Fila() {
             className: 'tabular-nums',
           },
         ]}
+        motivos={MOTIVO_DO_IMPEDIMENTO}
         pagina={filaDocumentos.data}
         isError={filaDocumentos.isError}
         selecionados={documentos.ids}
