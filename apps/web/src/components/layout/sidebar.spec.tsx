@@ -201,7 +201,7 @@ describe('Sidebar', () => {
     ['/configuracoes', 'Configurações'],
     ['/admin/users/new', 'Usuários'],
     ['/admin/aparencia', 'Aparência'],
-    ['/admin/sobre', 'Sobre'],
+    ['/sobre', 'Sobre'],
   ])('should mark a single item on %s: %s', (pathname, label) => {
     mockUser = { ...mockUser, role: 'ADMIN' };
     mockUsePathname.mockReturnValue(pathname);

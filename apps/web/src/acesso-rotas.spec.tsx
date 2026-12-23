@@ -68,6 +68,7 @@ const MUDARAM: Readonly<Record<string, string>> = {
   '/admin/aparencia-sistema': '/admin/aparencia',
   '/admin/settings': '/configuracoes',
   '/admin/plano-classificacao': '/documents/classificacao',
+  '/admin/sobre': '/sobre',
   '/documents/arquivos/arq-1': '/documents?arquivo=arq-1',
 };
 

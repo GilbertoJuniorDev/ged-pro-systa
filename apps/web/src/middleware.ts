@@ -26,6 +26,7 @@ const MOVED_ROUTES: Readonly<Record<string, string>> = {
   '/admin/aparencia-sistema': '/admin/aparencia',
   '/admin/settings': '/configuracoes',
   '/admin/plano-classificacao': '/documents/classificacao',
+  '/admin/sobre': '/sobre',
 };
 
 // O antigo detalhe do Arquivo é o próprio Arquivo aberto no Acervo.

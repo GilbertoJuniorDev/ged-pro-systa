@@ -3,12 +3,19 @@
 import { useAdminSystemVersion } from '@/hooks/use-system-version';
 import { Skeleton } from '@/components/ui/skeleton';
 
+const AMBIENTE: Readonly<Record<string, string>> = {
+  production: 'Produção',
+  development: 'Desenvolvimento',
+  test: 'Teste',
+};
+
 export function ServiceVersionsCard() {
   const { data, isLoading } = useAdminSystemVersion();
 
   const rows = [
     { label: 'Versão da Aplicação', value: data ? `v${data.version}` : null },
-    { label: 'Ambiente', value: data?.environment },
+    { label: 'Ambiente', value: data && (AMBIENTE[data.environment] ?? data.environment) },
+    { label: 'API iniciada em', value: data && new Date(data.startedAt).toLocaleString('pt-BR') },
     { label: 'Node.js', value: data?.nodeVersion },
     { label: 'Banco de Dados', value: data?.dbVersion },
   ] as const;

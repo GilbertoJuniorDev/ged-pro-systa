@@ -1,0 +1,108 @@
+import { Check, ClipboardList } from 'lucide-react';
+import { formatarDataCivil } from '@/lib/utils';
+
+interface ReleaseNote {
+  /** Dia em que a atualização foi publicada (`AAAA-MM-DD`); ausente enquanto não houver um registrado. */
+  readonly date?: string;
+  readonly changes: readonly string[];
+}
+
+/**
+ * Da mais recente à mais antiga, no vocabulário de quem usa. Só o que o sistema já faz: o que está
+ * planejado não entra. As datas são as das publicações registradas na branch `main`.
+ */
+const RELEASE_NOTES: readonly ReleaseNote[] = [
+  {
+    changes: [
+      'Dois modos de uso: RED, para guardar, organizar e encontrar documentos, e GED, que acrescenta prazos de guarda e Destinação.',
+      'Plano de Classificação em árvore. No RED ele se chama Categorias e é opcional.',
+      'No GED, Tabela de Temporalidade com histórico de versões e telas para classificar em lote, transferir documentos e aprovar exclusões.',
+      'Lixeira: um documento excluído pode ser restaurado em até 30 dias.',
+      'Cadastros de Tipos documentais e de Endereçamento, para dizer onde cada Arquivo está guardado.',
+      'Faixa no topo com o departamento em que você está trabalhando e a troca para outro.',
+      'Dashboard com indicadores e gráficos do departamento ativo, com atalho para as listas.',
+      'Nova identidade visual, menu reorganizado e telas que se adaptam ao celular.',
+      'Logos próprios para fundo claro e para fundo escuro, no Sistema e no Portal.',
+    ],
+  },
+  {
+    date: '2026-11-20',
+    changes: [
+      'A área Documentos passou a se chamar Acervo.',
+      'Cores revistas nos Temas claro e escuro, com textos mais legíveis.',
+      'Pré-visualização das cores escolhidas nos dois Temas, em Aparência.',
+    ],
+  },
+  {
+    date: '2026-09-18',
+    changes: [
+      'Navegação por Arquivos, Dossiês, Documentos e Avulsos.',
+      'Tela de Arquivos.',
+      'Cores e Logo próprios para o Sistema e para o Portal.',
+    ],
+  },
+  {
+    date: '2026-08-04',
+    changes: [
+      'Opção "Lembrar de mim neste dispositivo" ao entrar.',
+      'Nomes das permissões em português.',
+    ],
+  },
+  {
+    date: '2026-07-16',
+    changes: ['Dashboard com o resumo dos documentos.'],
+  },
+  {
+    date: '2026-07-15',
+    changes: [
+      'Portal público de documentos.',
+      'Nível de acesso por documento, com escolha de quem pode abrir.',
+      'Permissões próprias para criar, editar e excluir documentos.',
+    ],
+  },
+  {
+    date: '2026-05-21',
+    changes: [
+      'Lançamento inicial.',
+      'Entrada com e-mail e senha.',
+      'Permissões por módulo e por usuário.',
+      'Temas claro e escuro.',
+    ],
+  },
+];
+
+export function ReleaseNotes() {
+  return (
+    <section
+      aria-labelledby="sobre-notas"
+      className="rounded-card border border-border glass p-6 shadow-sm lg:col-span-2"
+    >
+      <div className="mb-6 flex items-center gap-4">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-control bg-primary-soft text-primary">
+          <ClipboardList className="size-6" aria-hidden="true" />
+        </span>
+        <h2 id="sobre-notas" className="text-lg font-bold text-foreground">
+          Notas de versão
+        </h2>
+      </div>
+
+      <div className="space-y-6">
+        {RELEASE_NOTES.map(({ date, changes }) => (
+          <div key={date ?? 'recente'}>
+            <h3 className="mb-3 text-sm font-semibold text-foreground">
+              {date ? <time dateTime={date}>{formatarDataCivil(date)}</time> : 'Atualização mais recente'}
+            </h3>
+            <ul className="space-y-2">
+              {changes.map((change) => (
+                <li key={change} className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+                  {change}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

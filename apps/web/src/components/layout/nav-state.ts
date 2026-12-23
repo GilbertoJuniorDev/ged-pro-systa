@@ -50,15 +50,10 @@ export function hasHref(item: NavItem): item is NavLinkItem {
   return item.href != null;
 }
 
-function matchLength({ href, children, alsoActiveAt = [] }: NavLinkItem, pathname: string): number {
+function matchLength({ href, children }: NavLinkItem, pathname: string): number {
   // A página de um grupo acende só nela mesma; as de baixo são dos filhos.
   if (children) return pathname === href ? href.length : 0;
-  return Math.max(
-    0,
-    ...[href, ...alsoActiveAt]
-      .filter((path) => pathname === path || pathname.startsWith(`${path}/`))
-      .map((path) => path.length),
-  );
+  return pathname === href || pathname.startsWith(`${href}/`) ? href.length : 0;
 }
 
 /**
