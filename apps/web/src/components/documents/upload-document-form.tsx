@@ -141,7 +141,7 @@ export function UploadDocumentForm({ onRegistrado }: Props) {
             nome={register('nome')}
             descricao={register('descricao')}
             errors={{ nome: errors.nome?.message, descricao: errors.descricao?.message }}
-            exemploNome="Vem do documento escolhido, e você pode mudar"
+            exemploNome="Vem do documento escolhido"
             exemploDescricao="Descreva o conteúdo do documento…"
           />
           <Controller
