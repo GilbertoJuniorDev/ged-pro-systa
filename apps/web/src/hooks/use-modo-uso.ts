@@ -17,7 +17,7 @@ export type ModosPermitidos = ModoUso | readonly ModoUso[] | undefined;
 /**
  * Hook único de Modo de uso (RED/GED) na web — espelha a política da API.
  *
- * O modo vem da sessão (`/auth/me` no login; recarregado com `useSession().update()`
+ * O modo vem da sessão (`/auth/me` no login; recarregado com `useSession().update({})`
  * após uma troca de modo). Sessões antigas, sem o campo, valem como GED — o modo das
  * instâncias existentes.
  *
@@ -58,7 +58,7 @@ export function useTrocarModoUso() {
         token: session?.user?.accessToken,
       }),
     onSuccess: async (atual) => {
-      await update();
+      await update({}); // com dados, mesmo vazios: sem eles o next-auth não recarrega o perfil
       void queryClient.invalidateQueries();
       toast.success(`Modo de uso alterado para ${atual.modoUso}.`);
     },
