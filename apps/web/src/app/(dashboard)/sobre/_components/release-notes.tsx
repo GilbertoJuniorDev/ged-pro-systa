@@ -28,10 +28,13 @@ const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     date: '2026-11-20',
     changes: [
-      'A área Documentos passou a se chamar Acervo.',
       'Cores revistas nos Temas claro e escuro, com textos mais legíveis.',
       'Pré-visualização das cores escolhidas nos dois Temas, em Aparência.',
     ],
+  },
+  {
+    date: '2026-11-12',
+    changes: ['A área Documentos passou a se chamar Acervo.'],
   },
   {
     date: '2026-09-18',

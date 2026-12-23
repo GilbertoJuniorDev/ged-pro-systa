@@ -52,6 +52,8 @@ describe('ModoUsoSection', () => {
     expect(aviso).toHaveTextContent('Tabela de Temporalidade');
     expect(aviso).toHaveTextContent('Classe');
     expect(aviso).toHaveTextContent('Classificar documentos');
+    // Classificado no RED, sem Temporalidade: não entra na fila e também não conta prazo.
+    expect(aviso).toHaveTextContent('só conta prazo o documento que tiver uma Temporalidade');
 
     fireEvent.click(screen.getByRole('button', { name: 'Trocar para GED' }));
 

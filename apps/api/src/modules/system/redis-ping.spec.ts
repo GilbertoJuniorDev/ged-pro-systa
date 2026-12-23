@@ -38,4 +38,17 @@ describe('createRedisPinger', () => {
 
     await expect(createRedisPinger(url).ping()).rejects.toThrow();
   });
+
+  it('should give up and close the connection when Redis accepts it but never answers', async () => {
+    let closed: Promise<void> | undefined;
+    const silent = createServer((socket) => {
+      socket.on('error', () => undefined).resume();
+      closed = new Promise((resolve) => socket.on('close', () => resolve()));
+    });
+    await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+
+    await expect(createRedisPinger(urlOf(silent)).ping()).rejects.toThrow('Redis não respondeu a tempo');
+    await closed;
+    await new Promise((resolve) => silent.close(resolve));
+  });
 });

@@ -99,7 +99,6 @@ Sempre que precisar de um destes elementos, **use o componente compartilhado** e
 | `PasswordStrengthBar` / `PasswordStrengthCriteria` | `@/components/ui/password-strength` | Indicador de força de senha | `password` |
 | `Spinner` | `@/components/ui/spinner` | Loader inline | `size`, `className` |
 | `Skeleton` | `@/components/ui/skeleton` | Placeholders de loading | `className` |
-| `NavLinkButton` | `@/components/ui/nav-link-button` | Botão de navegação que usa `next/link` | `href`, `children` |
 
 Consequência prática: `Combobox` e `DatePicker` são **controlados** — formulários que os usam devem manter estado via `useState`/`react-hook-form` (`Controller`), nunca via `FormData` ou `defaultValue` de form não-controlado.
 

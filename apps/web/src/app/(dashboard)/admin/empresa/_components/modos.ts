@@ -46,6 +46,6 @@ export const MUDANCAS_PARA_GED: readonly { readonly titulo: string; readonly tex
   {
     titulo: 'Vai para a fila',
     texto:
-      'O que estiver sem Classe entra em Classificar documentos e não conta prazo até ser classificado.',
+      'O que estiver sem Classe entra em Classificar documentos. O que já tem Categoria continua classificado, mas só conta prazo o documento que tiver uma Temporalidade.',
   },
 ];
