@@ -27,6 +27,8 @@ export function useAlgo() {
 
 - `apiClient` (`lib/api-client.ts`): `get/post/put/patch/delete`, injeta `Authorization: Bearer` via `{ token }`, **desembrulha `.data`** do envelope, lança `ApiError` (`statusCode`, `code`). Uma consulta recusada com 400, 403 ou 404 não é repetida (`lib/query-retry.ts`).
 - Mutações: `useMutation` → `queryClient.invalidateQueries({ queryKey: [...] })` no `onSuccess` + toast `sonner` (`toast.success`/`toast.error`).
+- Ato sobre Arquivo, Dossiê ou Documento: `invalidarAcervo(queryClient)` (`hooks/invalidar-acervo.ts`), que alcança toda lista e contagem que o mostra.
+- `Combobox` de Arquivo ou Dossiê: `useOpcoesDeArquivo`/`useOpcoesDeDossie` (`hooks/use-opcoes-do-acervo.ts`). Buscam no servidor e mantêm a opção escolhida mesmo fora do resultado.
 
 ## Formulários
 
@@ -227,7 +229,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 
 ## Testes
 
-Jest + Testing Library, `*.spec.ts(x)` co-localizado; E2E Playwright em `test/e2e/*.e2e.spec.ts`. Antes de finalizar, aplicar [`docs/agents/code-review.md`](../../docs/agents/code-review.md).
+Jest + Testing Library, `*.spec.ts(x)` co-localizado; E2E Playwright em `test/e2e/*.e2e.spec.ts`. Antes de finalizar, aplicar [`docs/agents/code-review.md`](../../docs/agents/code-review.md). No e2e, o pedido direto à API é o de `support/api.ts` e a troca de modo, `passarAoModo` (`support/visual-check.ts`).
 
 - **jsdom não faz layout.** `getByRole(...)` + `fireEvent.click` passa mesmo quando o usuário não consegue clicar (input `sr-only`, elemento coberto, `pointer-events-none`). Em controle interativo novo ou alterado (checkbox, toggle, input customizado), não confie só em teste de componente: confirme com clique real no navegador/Playwright (que falha se o alvo não é visível/clicável).
 - **Controle customizado = input real clicável.** Em `Checkbox` & cia., o `<input>` nativo precisa cobrir a área visual (`absolute inset-0 opacity-0`), nunca `sr-only` ao lado de um `span` decorativo. Não dependa de `<label>` do chamador para o clique funcionar. Ao usar um controle `ui/*` em lugar novo (ex.: célula de tabela), cheque se ele funciona sem label em volta.
