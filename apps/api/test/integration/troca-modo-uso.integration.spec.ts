@@ -89,19 +89,23 @@ describe('Troca de Modo de uso (integration)', () => {
     listarDossiesDaFila = jest.fn().mockResolvedValue({
       data: [
         {
-          id: '44444444-4444-4444-8444-444444444444',
-          nome: 'Processo sem Classe',
-          descricao: null,
-          isActive: true,
-          departamentoId: null,
-          arquivoId: null,
-          classeId: null,
-          temporalidadeId: null,
-          nivelAcesso: 'RESTRITO',
-          interessadoNome: null,
-          interessadoDocumento: null,
-          createdAt: new Date('2020-01-01T00:00:00Z'),
-          updatedAt: new Date('2020-01-01T00:00:00Z'),
+          item: {
+            id: '44444444-4444-4444-8444-444444444444',
+            nome: 'Processo sem Classe',
+            descricao: null,
+            isActive: true,
+            departamentoId: null,
+            arquivoId: null,
+            classeId: null,
+            temporalidadeId: null,
+            nivelAcesso: 'RESTRITO',
+            interessadoNome: null,
+            interessadoDocumento: null,
+            createdAt: new Date('2020-01-01T00:00:00Z'),
+            updatedAt: new Date('2020-01-01T00:00:00Z'),
+          },
+          impedimento: null,
+          diasSemClasse: 3,
         },
       ],
       total: 1,
@@ -188,7 +192,7 @@ describe('Troca de Modo de uso (integration)', () => {
         .set('Authorization', token('ADMIN'))
         .expect(200);
       expect(body.data.data).toEqual([
-        expect.objectContaining({ nome: 'Processo sem Classe', classeId: null }),
+        expect.objectContaining({ nome: 'Processo sem Classe', classeId: null, impedimento: null, diasSemClasse: 3 }),
       ]);
     });
 
