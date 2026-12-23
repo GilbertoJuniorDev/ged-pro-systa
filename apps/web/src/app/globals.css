@@ -42,6 +42,17 @@
   --color-sidebar-muted-foreground: var(--ged-sidebar-muted-foreground);
   --color-sidebar-highlight: var(--ged-sidebar-highlight);
 
+  /* Cores de destaque dos departamentos: use pelo `DepartmentIcon`. */
+  --color-department-violeta: var(--ged-department-violeta);
+  --color-department-azul: var(--ged-department-azul);
+  --color-department-ciano: var(--ged-department-ciano);
+  --color-department-verde: var(--ged-department-verde);
+  --color-department-oliva: var(--ged-department-oliva);
+  --color-department-ambar: var(--ged-department-ambar);
+  --color-department-vermelho: var(--ged-department-vermelho);
+  --color-department-magenta: var(--ged-department-magenta);
+  --color-department-foreground: var(--ged-department-foreground);
+
   /* Cantos por papel. A escala do Tailwind aponta para os mesmos valores, então telas que
      ainda usam `rounded-lg` (controle) e `rounded-2xl` (cartão) já seguem a identidade. */
   --radius-control: 0.75rem;

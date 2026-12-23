@@ -1,3 +1,4 @@
+import { DEPARTMENT_COLORS } from '@ged/types';
 import {
   contrastRatio,
   deriveSemanticTokens,
@@ -177,5 +178,34 @@ describe('barra lateral', () => {
     expect(h).toBeGreaterThan(255);
     expect(h).toBeLessThan(280);
     expect(s).toBeGreaterThan(30);
+  });
+});
+
+describe('cores de departamento', () => {
+  it.each(CASES)('Tema %s, %s: o ícone atinge 4,5:1 sobre cada cor, e a cor 3:1 sobre a tela', (mode, _label, palette) => {
+    const { tokens } = deriveSemanticTokens(palette, mode);
+    const telas = [
+      tokens.background,
+      tokens.surface,
+      tokens['surface-elevated'],
+      tokens['canvas-from'],
+      tokens['canvas-to'],
+      tokens['primary-soft'],
+      ...['#000000', '#ffffff'].map((atras) => over(tokens.glass, atras)),
+    ];
+
+    for (const cor of DEPARTMENT_COLORS) {
+      const fundo = tokens[`department-${cor}`];
+      expect({ cor, ok: contrastRatio(tokens['department-foreground'], fundo) >= 4.5 }).toEqual({ cor, ok: true });
+      expect({ cor, ok: worst(fundo, telas) >= 3 }).toEqual({ cor, ok: true });
+    }
+  });
+
+  it.each(THEME_MODES)('Tema %s: são distintas entre si e não dependem da Paleta', (mode) => {
+    const cores = (palette: Palette) =>
+      DEPARTMENT_COLORS.map((cor) => deriveSemanticTokens(palette, mode).tokens[`department-${cor}`]);
+
+    expect(new Set(cores(SYSTA)).size).toBe(DEPARTMENT_COLORS.length);
+    for (const [, palette] of PALETTES) expect(cores(palette)).toEqual(cores(SYSTA));
   });
 });
