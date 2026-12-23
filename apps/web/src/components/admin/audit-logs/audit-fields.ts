@@ -156,7 +156,7 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
 };
 
 /** A API não grava segredos hoje. Se um dia gravar, o valor não chega à tela. */
-const SEGREDO = /passw|senha|secret|segredo|token|credential|api_?key|private_?key/i;
+const SEGREDO = /passw|passphrase|pwd|(mail|smtp)_?pass|senha|secret|segredo|token|credential|credencia|(api|access|private)_?key/i;
 
 /** O nome do campo em português ou, sem tradução, o nome original. */
 export function campoLabel(campo: string): string {

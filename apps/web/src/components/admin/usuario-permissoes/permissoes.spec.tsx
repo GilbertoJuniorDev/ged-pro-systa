@@ -76,6 +76,8 @@ describe.each(TELAS)('%s', (_nome, tela) => {
     const container = await abrir(tela, { modoUso: 'RED' });
 
     expect(screen.getByRole('checkbox', { name: /^Gerenciar categorias/ })).toBeInTheDocument();
+    // No RED, a mesma permissão libera a troca da Categoria.
+    expect(screen.getByRole('checkbox', { name: /^Classificar documentos.*trocar a categoria/ })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Temporalidade|Plano de Classificação|Classe|transferir/i);
     const permissoes = screen.getAllByRole('checkbox', { name: /^(?!Todos)/ });
     expect(permissoes).toHaveLength(5);

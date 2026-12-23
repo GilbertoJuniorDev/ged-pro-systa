@@ -184,6 +184,11 @@ describe('alterações', () => {
     expect(janela.textContent).not.toMatch(/\$2b|abc123|def456|Segredo1/);
   });
 
+  it.each(['pwd', 'MAIL_PASS', 'smtpPass', 'S3_ACCESS_KEY_ID', 'apiKey'])('should hide %s too', async (campo) => {
+    const janela = await abrir({ dadosNovos: { [campo]: 'valor-secreto' } });
+    expect(alteracoes(janela)).toEqual([[campo, '—', 'Oculto por segurança']]);
+  });
+
   it('should name a permission in the words of the mode, with its code', async () => {
     const dadosNovos = { permissaoNome: 'DOCUMENT_SERIES_MANAGE' };
     const janela = await abrir({ acao: 'ASSIGN_PERMISSION', dadosNovos }, 'RED');

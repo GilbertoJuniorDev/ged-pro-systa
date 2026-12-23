@@ -46,7 +46,7 @@ const RED_LABELS: Readonly<Record<string, PermissionLabel>> = {
   DOCUMENTS_EDIT: { label: 'Editar documentos', description: 'Editar documentos existentes.' },
   DOCUMENTS_CLASSIFY: {
     label: 'Classificar documentos',
-    description: 'Usada só no Modo GED. No RED não tem efeito.',
+    description: 'Definir e trocar a categoria de documentos e dossiês já cadastrados.',
   },
   DOCUMENT_SERIES_MANAGE: {
     label: 'Gerenciar categorias',
