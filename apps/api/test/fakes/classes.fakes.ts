@@ -88,6 +88,12 @@ export class InMemoryTemporalidadeRepository implements ITemporalidadeRepository
     return this.rows.filter((t) => t.classeId === classeId).sort((a, b) => b.versao - a.versao);
   }
 
+  async findVigentes(): Promise<TemporalidadeRecord[]> {
+    return this.rows.filter(
+      (t) => !this.rows.some((o) => o.classeId === t.classeId && o.versao > t.versao),
+    );
+  }
+
   async countByClasse(classeId: string): Promise<number> {
     return this.rows.filter((t) => t.classeId === classeId).length;
   }

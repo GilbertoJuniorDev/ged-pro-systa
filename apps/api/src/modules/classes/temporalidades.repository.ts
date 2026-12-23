@@ -34,8 +34,24 @@ export class TemporalidadesRepository implements ITemporalidadeRepository {
   ) {}
 
   async findByClasse(classeId: string): Promise<TemporalidadeRecord[]> {
-    const versoes = await this.repo.find({ where: { classeId }, order: { versao: 'DESC' } });
-    return versoes.map(toRecord);
+    const versoes = await this.repo
+      .createQueryBuilder('t')
+      .leftJoin('t.autor', 'autor')
+      .addSelect(['autor.id', 'autor.name'])
+      .where('t.classeId = :classeId', { classeId })
+      .orderBy('t.versao', 'DESC')
+      .getMany();
+    return versoes.map((t) => ({ ...toRecord(t), publicadaPor: t.autor?.name ?? null }));
+  }
+
+  async findVigentes(): Promise<TemporalidadeRecord[]> {
+    const vigentes = await this.repo
+      .createQueryBuilder('t')
+      .distinctOn(['t.classeId'])
+      .orderBy('t.classeId')
+      .addOrderBy('t.versao', 'DESC')
+      .getMany();
+    return vigentes.map(toRecord);
   }
 
   countByClasse(classeId: string): Promise<number> {

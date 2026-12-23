@@ -65,6 +65,14 @@ describe('ClassesController (integration)', () => {
     vigenteDesde: '2026-02-01',
   };
 
+  async function publicar(classeId: string, campos: Record<string, unknown> = {}): Promise<void> {
+    await http()
+      .post(`/classes/${classeId}/temporalidades`)
+      .set('Authorization', token())
+      .send({ ...temporalidadeValida, ...campos })
+      .expect(201);
+  }
+
   beforeEach(async () => {
     classes = new InMemoryClasseRepository();
     temporalidades = new InMemoryTemporalidadeRepository();
@@ -417,6 +425,92 @@ describe('ClassesController (integration)', () => {
         .get('/classes/99999999-9999-4999-8999-999999999999/temporalidades')
         .set('Authorization', token())
         .expect(404);
+    });
+  });
+
+  describe('Temporalidades vigentes (Tabela de Temporalidade)', () => {
+    it('should return only the latest version of each Classe', async () => {
+      const a = await criarClasse({ codigo: '010', nome: 'Geral' });
+      const b = await criarClasse({ codigo: '020', nome: 'Pessoal' });
+      await criarClasse({ codigo: '030', nome: 'Sem prazos' });
+      await publicar(a.id, { baseLegal: 'Primeira' });
+      await publicar(a.id, { baseLegal: 'Segunda' });
+      await publicar(b.id);
+
+      const { body } = await http()
+        .get('/classes/temporalidades-vigentes')
+        .set('Authorization', token())
+        .expect(200);
+
+      expect(body.data).toHaveLength(2);
+      expect(body.data).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ classeId: a.id, versao: 2, baseLegal: 'Segunda' }),
+          expect.objectContaining({ classeId: b.id, versao: 1 }),
+        ]),
+      );
+    });
+
+    it('should leave out the Classes the user cannot see', async () => {
+      const deA = await criarClasse({ codigo: '020', nome: 'Pessoal', departamentoIds: [DEPT_A] });
+      const deB = await criarClasse({ codigo: '030', nome: 'Financeiro', departamentoIds: [DEPT_B] });
+      await publicar(deA.id);
+      await publicar(deB.id);
+      departamentosDoUsuario = [DEPT_A];
+
+      const { body } = await http()
+        .get('/classes/temporalidades-vigentes')
+        .set('Authorization', token('VIEWER'))
+        .expect(200);
+
+      expect(body.data.map((t: { classeId: string }) => t.classeId)).toEqual([deA.id]);
+    });
+
+    it('should be refused in RED mode', async () => {
+      modoAtual = 'RED';
+      await http()
+        .get('/classes/temporalidades-vigentes')
+        .set('Authorization', token())
+        .expect(403);
+    });
+  });
+
+  describe('Temporalidade (data e base legal)', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('should start today in São Paulo when no date is given', async () => {
+      const folha = await criarClasse({ codigo: '010', nome: 'Geral' });
+      const autorizacao = token();
+      // 22:30 de 15/06 em São Paulo: em UTC já é dia 16.
+      jest.useFakeTimers({ now: new Date('2026-06-16T01:30:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout'] });
+
+      const { body } = await http()
+        .post(`/classes/${folha.id}/temporalidades`)
+        .set('Authorization', autorizacao)
+        .send({ ...temporalidadeValida, vigenteDesde: undefined })
+        .expect(201);
+
+      expect(body.data.vigenteDesde).toBe('2026-06-15');
+    });
+
+    it.each([undefined, null, '', '   '])(
+      'should refuse Eliminação when the base legal is %p',
+      async (baseLegal) => {
+        const folha = await criarClasse({ codigo: '010', nome: 'Geral' });
+
+        const { body } = await http()
+          .post(`/classes/${folha.id}/temporalidades`)
+          .set('Authorization', token())
+          .send({ ...temporalidadeValida, baseLegal })
+          .expect(400);
+
+        expect(body.error.message).toBe('Informe a base legal: ela é obrigatória na Eliminação');
+      },
+    );
+
+    it('should accept Guarda permanente without base legal', async () => {
+      const folha = await criarClasse({ codigo: '010', nome: 'Geral' });
+      await publicar(folha.id, { destinacao: 'GUARDA_PERMANENTE', baseLegal: null });
     });
   });
 

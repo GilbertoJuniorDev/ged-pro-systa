@@ -8,6 +8,7 @@ import {
   Unique,
 } from 'typeorm';
 import { Classe } from './classe.entity';
+import { User } from './user.entity';
 
 export const DESTINACAO_FINAL = {
   GUARDA_PERMANENTE: 'GUARDA_PERMANENTE',
@@ -83,6 +84,12 @@ export class Temporalidade {
 
   @Column({ name: 'criado_por', type: 'uuid', nullable: true })
   criadoPor!: string | null;
+
+  // Carregado só pelo histórico, com id e nome. Nulo quando o usuário foi removido (a FK zera
+  // `criado_por`).
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'criado_por' })
+  autor?: User | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
