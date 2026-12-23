@@ -6,10 +6,16 @@ export const metadata: Metadata = {
   title: 'Tabela de Temporalidade',
 };
 
-export default function TemporalidadePage() {
+interface Props {
+  readonly searchParams: Promise<{ readonly classe?: string | string[] }>;
+}
+
+/** `?classe=<id>` abre já nos prazos daquela Classe: é para onde o Plano de Classificação leva. */
+export default async function TemporalidadePage({ searchParams }: Props) {
+  const { classe } = await searchParams;
   return (
     <SomenteGed>
-      <TemporalidadePageClient />
+      <TemporalidadePageClient classeInicial={typeof classe === 'string' ? classe : undefined} />
     </SomenteGed>
   );
 }

@@ -1,10 +1,11 @@
 'use client';
 
+import { hojeNoFusoDaInstancia } from '@ged/utils';
 import type { TemporalidadeDto } from '@/types';
+import { formatarDataCivil } from '@/lib/utils';
 import {
   DESTINACAO_LABEL,
   EVENTO_INICIO_LABEL,
-  formatarData,
   formatarPrazo,
 } from './plano-classificacao-labels';
 
@@ -26,7 +27,7 @@ export function TemporalidadeHistorico({ versoes }: Props) {
               </span>
             )}
           </div>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm wrap-anywhere">
             <dt className="text-muted-foreground">Prazo corrente</dt>
             <dd className="text-foreground">{formatarPrazo(v.prazoCorrente, v.unidade)}</dd>
             <dt className="text-muted-foreground">Prazo intermediário</dt>
@@ -36,7 +37,13 @@ export function TemporalidadeHistorico({ versoes }: Props) {
             <dt className="text-muted-foreground">Destinação</dt>
             <dd className="text-foreground">{DESTINACAO_LABEL[v.destinacao]}</dd>
             <dt className="text-muted-foreground">Vigente desde</dt>
-            <dd className="text-foreground">{formatarData(v.vigenteDesde)}</dd>
+            <dd className="text-foreground">{formatarDataCivil(v.vigenteDesde)}</dd>
+            <dt className="text-muted-foreground">Publicada em</dt>
+            <dd className="text-foreground">
+              {/* O dia em São Paulo, e não o de UTC. */}
+              {formatarDataCivil(hojeNoFusoDaInstancia(new Date(v.createdAt)))}
+              {v.publicadaPor && ` por ${v.publicadaPor}`}
+            </dd>
             {v.baseLegal && (
               <>
                 <dt className="text-muted-foreground">Base legal</dt>

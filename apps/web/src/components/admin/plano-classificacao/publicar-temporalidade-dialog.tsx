@@ -4,8 +4,9 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
-import { DESTINACAO_FINAL, EVENTO_INICIO, UNIDADE_PRAZO, type ClasseDto } from '@/types';
+import { DESTINACAO_FINAL, EVENTO_INICIO, UNIDADE_PRAZO, type ClasseDto, type TemporalidadeDto } from '@/types';
 import { usePublishTemporalidade } from '@/hooks/use-classes';
+import { rotuloClasse } from '@/lib/classes';
 import { Combobox } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Dialog } from '@/components/ui/dialog';
@@ -18,27 +19,33 @@ import {
 import * as s from './form-styles';
 
 // Texto no campo, número no envio: digitar e desfazer não conta como alteração.
-const prazo = z.string().pipe(
+const prazo = z.string().min(1, 'Informe um número').pipe(
   z.coerce
     .number({ invalid_type_error: 'Informe um número' })
     .int('Deve ser um número inteiro')
-    .min(0, 'Não pode ser negativo'),
+    .min(0, 'Não pode ser negativo')
+    .max(1200, 'Máximo 1200'),
 );
 
-const schema = z.object({
-  prazoCorrente: prazo,
-  prazoIntermediario: prazo,
-  unidade: z.enum([UNIDADE_PRAZO.MESES, UNIDADE_PRAZO.ANOS]),
-  eventoInicio: z.enum([EVENTO_INICIO.ENCERRAMENTO_DOSSIE, EVENTO_INICIO.DATA_DOCUMENTO], {
-    required_error: 'Selecione o evento de início',
-  }),
-  destinacao: z.enum([DESTINACAO_FINAL.GUARDA_PERMANENTE, DESTINACAO_FINAL.ELIMINACAO], {
-    required_error: 'Selecione a destinação',
-  }),
-  vigenteDesde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data'),
-  baseLegal: z.string().max(2000, 'Máximo 2000 caracteres').optional(),
-  observacao: z.string().max(2000, 'Máximo 2000 caracteres').optional(),
-});
+const schema = z
+  .object({
+    prazoCorrente: prazo,
+    prazoIntermediario: prazo,
+    unidade: z.enum([UNIDADE_PRAZO.MESES, UNIDADE_PRAZO.ANOS]),
+    eventoInicio: z.enum([EVENTO_INICIO.ENCERRAMENTO_DOSSIE, EVENTO_INICIO.DATA_DOCUMENTO], {
+      required_error: 'Selecione o evento de início',
+    }),
+    destinacao: z.enum([DESTINACAO_FINAL.GUARDA_PERMANENTE, DESTINACAO_FINAL.ELIMINACAO], {
+      required_error: 'Selecione a destinação',
+    }),
+    vigenteDesde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Informe a data'),
+    baseLegal: z.string().max(2000, 'Máximo 2000 caracteres').optional(),
+    observacao: z.string().max(2000, 'Máximo 2000 caracteres').optional(),
+  })
+  .refine((dados) => dados.destinacao !== DESTINACAO_FINAL.ELIMINACAO || !!dados.baseLegal?.trim(), {
+    path: ['baseLegal'],
+    message: 'A base legal é obrigatória na Eliminação',
+  });
 
 type FormInput = z.input<typeof schema>;
 type FormData = z.output<typeof schema>;
@@ -48,22 +55,25 @@ const DESTINACAO_OPTIONS = Object.entries(DESTINACAO_LABEL).map(([value, label])
 
 interface Props {
   readonly classe: ClasseDto;
+  /** Versão de onde partem os campos; ausente na primeira. */
+  readonly vigente?: TemporalidadeDto;
   readonly onClose: () => void;
 }
 
-export function PublicarTemporalidadeDialog({ classe, onClose }: Props) {
+/** Publica uma versão nova. As anteriores são registro e nunca mudam. */
+export function PublicarTemporalidadeDialog({ classe, vigente, onClose }: Props) {
   const publish = usePublishTemporalidade();
-  const { register, handleSubmit, control, formState: { errors, isDirty } } = useForm<FormInput, unknown, FormData>({
+  const { register, handleSubmit, control, watch, formState: { errors, isDirty } } = useForm<FormInput, unknown, FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
-      prazoCorrente: '',
-      prazoIntermediario: '',
-      unidade: UNIDADE_PRAZO.ANOS,
-      eventoInicio: undefined,
-      destinacao: undefined,
+      prazoCorrente: vigente ? String(vigente.prazoCorrente) : '',
+      prazoIntermediario: vigente ? String(vigente.prazoIntermediario) : '',
+      unidade: vigente?.unidade ?? UNIDADE_PRAZO.ANOS,
+      eventoInicio: vigente?.eventoInicio,
+      destinacao: vigente?.destinacao,
       vigenteDesde: hojeNoFusoDaInstancia(),
-      baseLegal: '',
-      observacao: '',
+      baseLegal: vigente?.baseLegal ?? '',
+      observacao: vigente?.observacao ?? '',
     },
   });
 
@@ -84,13 +94,18 @@ export function PublicarTemporalidadeDialog({ classe, onClose }: Props) {
   return (
     <Dialog
       title="Nova versão da Temporalidade"
-      description={`${classe.codigo} — ${classe.nome}. As versões anteriores não são alteradas.`}
+      description={
+        vigente
+          ? `${rotuloClasse(classe)}. Os campos trazem a versão ${vigente.versao}, a vigente. As versões anteriores não são alteradas.`
+          : `${rotuloClasse(classe)}. Esta será a primeira versão.`
+      }
       onClose={onClose}
       onSubmit={handleSubmit(onSubmit)}
       submitLabel="Publicar versão"
       pendingLabel="Publicando…"
       isPending={publish.isPending}
       isDirty={isDirty}
+      submitDisabled={vigente !== undefined && !isDirty} // sem mudança, seria uma versão repetida
     >
       <div className="grid sm:grid-cols-3 gap-4">
         <div>
@@ -134,12 +149,16 @@ export function PublicarTemporalidadeDialog({ classe, onClose }: Props) {
         {errors.vigenteDesde && <p className={s.ERROR_CLASS}>{errors.vigenteDesde.message}</p>}
       </div>
       <div>
-        <label className={s.LABEL_CLASS} htmlFor="baseLegal">Base legal</label>
+        <label className={s.LABEL_CLASS} htmlFor="baseLegal">
+          Base legal{watch('destinacao') === DESTINACAO_FINAL.ELIMINACAO && ' *'}
+        </label>
         <textarea id="baseLegal" rows={2} {...register('baseLegal')} className={`${s.INPUT_CLASS} resize-none`} />
+        {errors.baseLegal && <p className={s.ERROR_CLASS}>{errors.baseLegal.message}</p>}
       </div>
       <div>
         <label className={s.LABEL_CLASS} htmlFor="observacao">Observação</label>
         <textarea id="observacao" rows={2} {...register('observacao')} className={`${s.INPUT_CLASS} resize-none`} />
+        {errors.observacao && <p className={s.ERROR_CLASS}>{errors.observacao.message}</p>}
       </div>
     </Dialog>
   );

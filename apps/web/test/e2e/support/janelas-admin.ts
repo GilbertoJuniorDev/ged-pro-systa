@@ -27,11 +27,10 @@ const menuDaLinha = (page: Page) =>
     .getByRole('button', { name: /^Ações de / })
     .first();
 
-/** O primeiro item da árvore; a Classe precisa ser folha para ter Temporalidade. */
+/** O primeiro item da árvore. */
 const escolherNaArvore = (lista: string, item: RegExp) => async (page: Page) => {
   await page.getByRole('list', { name: lista }).getByRole('button', { name: item }).first().click();
 };
-const classe = escolherNaArvore('Plano de Classificação', /010\.1/);
 const local = escolherNaArvore('Endereçamento', /./);
 
 export const JANELAS_ADMIN: readonly JanelaAdmin[] = [
@@ -52,8 +51,8 @@ export const JANELAS_ADMIN: readonly JanelaAdmin[] = [
   { nome: 'tipo-novo', rota: '/admin/tipos-documentais', titulo: 'Novo Tipo documental', tipo: 'formulario', origem: botao('Novo Tipo documental') },
   { nome: 'tipo-editar', rota: '/admin/tipos-documentais', titulo: 'Editar Tipo documental', tipo: 'formulario', origem: menuDaLinha, acao: 'Editar' },
   { nome: 'classe-nova', rota: '/documents/classificacao', titulo: 'Nova Classe', tipo: 'formulario', origem: botao('Nova Classe') },
-  { nome: 'classe-editar', rota: '/documents/classificacao', titulo: 'Editar Classe', tipo: 'formulario', preparar: classe, origem: botao('Editar') },
-  { nome: 'temporalidade', rota: '/documents/classificacao', titulo: 'Nova versão da Temporalidade', tipo: 'formulario', preparar: classe, origem: botao('Publicar nova versão') },
+  { nome: 'temporalidade', rota: '/documents/temporalidade', titulo: 'Nova versão da Temporalidade', tipo: 'formulario', origem: botao(/^Ações de 010\.1 /), acao: 'Editar prazos' },
+  { nome: 'temporalidade-historico', rota: '/documents/temporalidade', titulo: '010.1 — Correspondência oficial', tipo: 'leitura', origem: botao(/^Ações de 010\.1 /), acao: 'Ver histórico' },
   { nome: 'pagamento', rota: '/admin/assinatura', titulo: 'Registrar Pagamento', tipo: 'formulario', origem: botao('Registrar pagamento') },
   { nome: 'assinatura-cancelar', rota: '/admin/assinatura', titulo: 'Cancelar assinatura?', tipo: 'confirmacao', origem: botao('Cancelar') },
   { nome: 'auditoria', rota: '/admin/audit-logs', titulo: 'Detalhes do log', tipo: 'leitura', origem: (page) => page.locator('main tbody').getByRole('row').filter({ hasText: 'diff' }).getByRole('button').first() },
