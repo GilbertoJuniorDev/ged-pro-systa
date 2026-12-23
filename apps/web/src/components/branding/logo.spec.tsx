@@ -62,6 +62,32 @@ describe('Logo', () => {
     );
   });
 
+  it('com os dois Logos, cada um fica no seu fundo', () => {
+    mockSystem.mockReturnValue({
+      data: { hasLogo: true, hasLightLogo: true, hasDarkLogo: true, logoVersion: 5 },
+    });
+
+    const { container } = render(<Logo scope="system" />);
+
+    // Como na marca padrão, as duas versões vão no HTML e o CSS mostra a do Tema do trecho.
+    const src = (visibility: string) => container.querySelector(`.${visibility} img`)?.getAttribute('src');
+    expect(src('on-light-only')).toMatch(/\/public\/appearance\/system\/logo\?v=5&background=light$/);
+    expect(src('on-dark-only')).toMatch(/\/public\/appearance\/system\/logo\?v=5&background=dark$/);
+    expect(brandSources(container)).toEqual([]);
+  });
+
+  it.each([
+    ['claro', { hasLightLogo: true, hasDarkLogo: false }],
+    ['escuro', { hasLightLogo: false, hasDarkLogo: true }],
+  ])('com só o Logo de fundo %s, ele aparece nos dois fundos', (_fundo, logos) => {
+    mockSystem.mockReturnValue({ data: { hasLogo: true, ...logos, logoVersion: 1 } });
+
+    const { container } = render(<Logo scope="system" />);
+
+    expect(screen.getAllByRole('img')).toHaveLength(1);
+    expect(container.querySelector('.on-light-only, .on-dark-only')).toBeNull();
+  });
+
   it('busca só o escopo exibido — o outro fica desabilitado', () => {
     render(<Logo scope="portal" />);
 

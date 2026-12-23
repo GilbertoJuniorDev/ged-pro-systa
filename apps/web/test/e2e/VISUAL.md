@@ -83,6 +83,8 @@ Em `apps/web/visual-results/` (ignorada no git):
   barra lateral (veja `barra-lateral.e2e.spec.ts`), menu de ações e espera, vazio e erro das
   tabelas (veja `tabelas-admin.e2e.spec.ts`), outros menus abertos, foco e hover;
 - a troca de departamento pela Tarja (veja `tarja.e2e.spec.ts`);
+- Aparência com Logos enviados, aviso de contraste e falha parcial (veja `aparencia.e2e.spec.ts`, que
+  mede e grava os prints desses estados);
 - ícones e cores dos departamentos: uma instância recém-semeada só tem os neutros. Cadastro, seleção
   com busca, Tarja aberta e inativação são medidos em `departamentos.e2e.spec.ts`, que cria e apaga
   os próprios departamentos.
@@ -100,3 +102,6 @@ dois endereços antigos só desviam (`MOVED_ROUTES`, em `middleware.ts`).
 
 No #64, `/documents/arquivos/[arquivoId]` saiu do catálogo: o endereço desvia para
 `/documents?arquivo=[arquivoId]`, que já estava nele. São 43 telas.
+
+No #74, `/admin/aparencia` e `/admin/aparencia?aba=portal` entraram no lugar das duas telas de
+Aparência, que agora só desviam. Continuam 43.

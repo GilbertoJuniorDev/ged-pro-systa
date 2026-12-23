@@ -1,18 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AppearanceSetting } from '@ged/database';
-import { DEFAULT_SYSTEM_APPEARANCE } from '@ged/types';
+import { DEFAULT_SYSTEM_APPEARANCE, LOGO_BACKGROUND, type LogoBackground } from '@ged/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { logoColumnsFor, logoPathOf, logoPaths, noLogoColumns, openLogo, type LogoFile } from './logo-slots';
 import { LogoStorageService } from './logo-storage.service';
 import {
   SYSTEM_APPEARANCE_REPOSITORY,
   type ISystemAppearanceRepository,
   type UpdateSystemAppearanceColorsData,
 } from './interfaces/system-appearance-repository.interface';
-
-export interface SystemAppearanceLogoFile {
-  readonly stream: NodeJS.ReadableStream;
-  readonly mimeType: string;
-}
 
 @Injectable()
 export class SystemAppearanceService {
@@ -73,15 +69,18 @@ export class SystemAppearanceService {
     };
   }
 
-  async uploadLogo(requesterId: string, file: Express.Multer.File): Promise<AppearanceSetting> {
+  async uploadLogo(
+    requesterId: string,
+    file: Express.Multer.File,
+    background: LogoBackground = LOGO_BACKGROUND.LIGHT,
+  ): Promise<AppearanceSetting> {
     const existing = await this.repository.findSingleton();
     const saved = await this.logoStorage.save('system', file);
 
     let updated: AppearanceSetting;
     try {
       updated = await this.repository.updateLogo({
-        logoPath: saved.path,
-        logoMimeType: saved.mimeType,
+        ...logoColumnsFor(background, saved),
         logoVersion: existing.logoVersion + 1,
       });
     } catch (error) {
@@ -89,56 +88,48 @@ export class SystemAppearanceService {
       throw error;
     }
 
-    if (existing.logoPath) {
-      this.logoStorage.deleteInBackground(existing.logoPath);
-    }
-
-    void this.auditLogsService.log({
-      usuarioId: requesterId,
-      acao: 'system_appearance.logo_updated',
-      entidade: 'appearance_settings',
-      entidadeId: updated.id,
-      dadosAnteriores: { logoPath: existing.logoPath },
-      dadosNovos: { logoPath: updated.logoPath },
-    });
-
+    this.afterLogoChange(requesterId, 'logo_updated', existing, updated, [background]);
     return updated;
   }
 
-  async deleteLogo(requesterId: string): Promise<AppearanceSetting> {
+  /** Sem `background`, remove os dois e volta à marca padrão. */
+  async deleteLogo(requesterId: string, background?: LogoBackground): Promise<AppearanceSetting> {
+    const backgrounds = background ? [background] : Object.values(LOGO_BACKGROUND);
     const existing = await this.repository.findSingleton();
     const updated = await this.repository.updateLogo({
-      logoPath: null,
-      logoMimeType: null,
+      ...noLogoColumns(backgrounds),
       logoVersion: existing.logoVersion + 1,
     });
 
-    if (existing.logoPath) {
-      this.logoStorage.deleteInBackground(existing.logoPath);
+    this.afterLogoChange(requesterId, 'logo_removed', existing, updated, backgrounds);
+    return updated;
+  }
+
+  /** O Logo de um fundo; com um só enviado, ele vale para os dois. */
+  async getLogoFile(background: LogoBackground = LOGO_BACKGROUND.LIGHT): Promise<LogoFile | null> {
+    return openLogo(this.logoStorage, await this.repository.findSingleton(), background);
+  }
+
+  /** Depois de gravada a troca: apaga os arquivos que saíram e registra na Auditoria. */
+  private afterLogoChange(
+    requesterId: string,
+    action: 'logo_updated' | 'logo_removed',
+    existing: AppearanceSetting,
+    updated: AppearanceSetting,
+    backgrounds: readonly LogoBackground[],
+  ): void {
+    for (const background of backgrounds) {
+      const oldPath = logoPathOf(existing, background);
+      if (oldPath) this.logoStorage.deleteInBackground(oldPath);
     }
 
     void this.auditLogsService.log({
       usuarioId: requesterId,
-      acao: 'system_appearance.logo_removed',
+      acao: `system_appearance.${action}`,
       entidade: 'appearance_settings',
       entidadeId: updated.id,
-      dadosAnteriores: { logoPath: existing.logoPath },
-      dadosNovos: { logoPath: null },
+      dadosAnteriores: logoPaths(existing, backgrounds),
+      dadosNovos: logoPaths(updated, backgrounds),
     });
-
-    return updated;
-  }
-
-  async getLogoFile(): Promise<SystemAppearanceLogoFile | null> {
-    const setting = await this.repository.findSingleton();
-    if (!setting.logoPath || !setting.logoMimeType) return null;
-
-    const exists = await this.logoStorage.exists(setting.logoPath);
-    if (!exists) return null;
-
-    return {
-      stream: this.logoStorage.getReadStream(setting.logoPath),
-      mimeType: setting.logoMimeType,
-    };
   }
 }

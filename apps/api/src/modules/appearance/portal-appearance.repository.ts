@@ -5,8 +5,8 @@ import { PortalAppearance } from '@ged/database';
 import type {
   IPortalAppearanceRepository,
   UpdatePortalAppearanceData,
-  UpdatePortalAppearanceLogoData,
 } from './interfaces/portal-appearance-repository.interface';
+import type { UpdateLogoData } from './logo-slots';
 
 @Injectable()
 export class PortalAppearanceRepository implements IPortalAppearanceRepository {
@@ -33,13 +33,9 @@ export class PortalAppearanceRepository implements IPortalAppearanceRepository {
     return this.repo.findOneOrFail({ where: { id: existing.id } });
   }
 
-  async updateLogo(data: UpdatePortalAppearanceLogoData): Promise<PortalAppearance> {
+  async updateLogo(data: UpdateLogoData): Promise<PortalAppearance> {
     const existing = await this.findSingleton();
-    await this.repo.update(existing.id, {
-      logoPath: data.logoPath,
-      logoMimeType: data.logoMimeType,
-      logoVersion: data.logoVersion,
-    });
+    await this.repo.update(existing.id, data);
     return this.repo.findOneOrFail({ where: { id: existing.id } });
   }
 }

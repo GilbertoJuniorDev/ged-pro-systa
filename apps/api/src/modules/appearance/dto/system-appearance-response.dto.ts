@@ -1,4 +1,6 @@
 import type { SystemAppearanceAdminDto } from '@ged/types';
+import type { AppearanceSetting } from '@ged/database';
+import { logoPresence } from '../logo-slots';
 
 export class SystemAppearanceResponseDto implements SystemAppearanceAdminDto {
   readonly primaryColor!: string;
@@ -6,24 +8,17 @@ export class SystemAppearanceResponseDto implements SystemAppearanceAdminDto {
   readonly backgroundColor!: string;
   readonly useDefaultTheme!: boolean;
   readonly hasLogo!: boolean;
+  readonly hasLightLogo!: boolean;
+  readonly hasDarkLogo!: boolean;
   readonly logoVersion!: number;
   readonly updatedAt!: string;
 
-  constructor(partial: {
-    primaryColor: string;
-    secondaryColor: string;
-    backgroundColor: string;
-    useDefaultTheme: boolean;
-    hasLogo: boolean;
-    logoVersion: number;
-    updatedAt: Date;
-  }) {
-    this.primaryColor = partial.primaryColor;
-    this.secondaryColor = partial.secondaryColor;
-    this.backgroundColor = partial.backgroundColor;
-    this.useDefaultTheme = partial.useDefaultTheme;
-    this.hasLogo = partial.hasLogo;
-    this.logoVersion = partial.logoVersion;
-    this.updatedAt = partial.updatedAt.toISOString();
+  constructor(setting: AppearanceSetting) {
+    this.primaryColor = setting.primaryColor;
+    this.secondaryColor = setting.secondaryColor;
+    this.backgroundColor = setting.backgroundColor;
+    this.useDefaultTheme = setting.useDefaultTheme;
+    Object.assign(this, logoPresence(setting));
+    this.updatedAt = setting.updatedAt.toISOString();
   }
 }

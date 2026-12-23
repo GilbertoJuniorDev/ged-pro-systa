@@ -39,6 +39,7 @@ const ROTAS: Readonly<Record<Quem, readonly string[]>> = {
     '/documents/upload',
   ],
   admin: [
+    '/admin/aparencia', // nova no #74: as duas telas antigas numa só, para quem as abria
     '/admin/aparencia-portal',
     '/admin/aparencia-sistema',
     '/admin/departamentos',
@@ -63,6 +64,8 @@ const ROTAS: Readonly<Record<Quem, readonly string[]>> = {
 
 /** Endereços antigos: quem os abria chega ao novo; os outros continuam barrados. */
 const MUDARAM: Readonly<Record<string, string>> = {
+  '/admin/aparencia-portal': '/admin/aparencia?aba=portal',
+  '/admin/aparencia-sistema': '/admin/aparencia',
   '/admin/settings': '/configuracoes',
   '/admin/plano-classificacao': '/documents/classificacao',
   '/documents/arquivos/arq-1': '/documents?arquivo=arq-1',

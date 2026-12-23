@@ -48,6 +48,8 @@ describe('PublicAppearanceController', () => {
         secondaryColor: '#0ea5e9',
         backgroundColor: '#0f172a',
         hasLogo: true,
+        hasLightLogo: true,
+        hasDarkLogo: false,
         logoVersion: 3,
         updatedAt: '2026-01-01T00:00:00.000Z',
       });

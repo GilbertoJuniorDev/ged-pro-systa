@@ -2,8 +2,13 @@ import type { DepartmentColor } from '@ged/types';
 
 const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
+/** Cor completa no formato #RRGGBB? */
+export function isHexColor(value: string): boolean {
+  return HEX_PATTERN.test(value);
+}
+
 function assertValidHex(hex: string): void {
-  if (!HEX_PATTERN.test(hex)) {
+  if (!isHexColor(hex)) {
     throw new Error(`Cor inválida: "${hex}" (esperado formato #RRGGBB)`);
   }
 }

@@ -25,12 +25,21 @@ export class PortalAppearance {
   @Column({ name: 'use_default_theme', default: false })
   useDefaultTheme!: boolean;
 
+  /** Logo para fundo claro. Sem um dos dois, o outro vale para os dois fundos. */
   @Column({ name: 'logo_path', type: 'varchar', nullable: true })
   logoPath!: string | null;
 
   @Column({ name: 'logo_mime_type', type: 'varchar', nullable: true })
   logoMimeType!: string | null;
 
+  /** Logo para fundo escuro. */
+  @Column({ name: 'logo_dark_path', type: 'varchar', nullable: true })
+  logoDarkPath!: string | null;
+
+  @Column({ name: 'logo_dark_mime_type', type: 'varchar', nullable: true })
+  logoDarkMimeType!: string | null;
+
+  /** Uma versão para os dois: muda a cada envio ou remoção. */
   @Column({ name: 'logo_version', type: 'int', default: 0 })
   logoVersion!: number;
 

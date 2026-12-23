@@ -200,8 +200,7 @@ describe('Sidebar', () => {
     ['/documents/classificacao', 'Plano de Classificação'],
     ['/configuracoes', 'Configurações'],
     ['/admin/users/new', 'Usuários'],
-    ['/admin/aparencia-sistema', 'Aparência'],
-    ['/admin/aparencia-portal', 'Aparência'],
+    ['/admin/aparencia', 'Aparência'],
     ['/admin/sobre', 'Sobre'],
   ])('should mark a single item on %s: %s', (pathname, label) => {
     mockUser = { ...mockUser, role: 'ADMIN' };
