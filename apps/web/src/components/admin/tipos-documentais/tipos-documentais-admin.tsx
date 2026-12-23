@@ -33,7 +33,7 @@ export function TiposDocumentaisAdmin() {
         <button
           type="button"
           onClick={() => setFormTarget(null)}
-          className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-medium rounded-pill transition-colors self-start sm:self-auto"
+          className="flex shrink-0 items-center gap-2 px-4 py-2 bg-primary hover:bg-primary-hover text-primary-foreground text-sm font-medium rounded-pill transition-colors self-start sm:self-auto"
         >
           Novo Tipo documental
         </button>

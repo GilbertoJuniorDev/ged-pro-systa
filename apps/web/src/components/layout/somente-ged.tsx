@@ -25,7 +25,7 @@ export function SomenteGed({ children }: Props) {
         'A instância está no modo RED; o administrador pode trocar o modo em Empresa e modo de uso.',
       ]}
       action={
-        <Link href="/documents" className="text-sm text-primary hover:underline">
+        <Link href="/documents" className="inline-flex items-center text-sm text-primary hover:underline pointer-coarse:min-h-11">
           Ir para o Acervo
         </Link>
       }

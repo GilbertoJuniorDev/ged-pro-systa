@@ -22,7 +22,7 @@ export function ArquivosPageClient() {
             Acervo.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
           <Link
             href="/documents?view=arquivos"
             className="flex min-h-11 items-center gap-1.5 self-start rounded-pill border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:self-auto"

@@ -9,7 +9,7 @@ export interface EmptyStateProps {
 
 export function EmptyState({ icon, title, suggestions, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">
+    <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-muted-foreground">
       {icon}
       <p>{title}</p>
       {suggestions && suggestions.length > 0 && (

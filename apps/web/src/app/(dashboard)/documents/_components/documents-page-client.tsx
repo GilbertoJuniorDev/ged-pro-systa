@@ -44,7 +44,7 @@ export function DocumentsPageClient() {
             Explore arquivos, dossiês e documentos em um só lugar.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
           {hasPermission('DOCUMENTS_DELETE') && (
             <Link
               href="/documents/lixeira"
