@@ -9,11 +9,10 @@ import { z } from 'zod';
 import { ROLE } from '@ged/types';
 import type { UserDto } from '@/types';
 import { useUpdateUser } from '@/hooks/use-users';
-import { useDepartments } from '@/hooks/use-departments';
 import { Combobox } from '@/components/ui/combobox';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog } from '@/components/ui/dialog';
 import { ROLE_LABELS } from '@/lib/role-labels';
+import { DepartamentosChecklist } from './departamentos-checklist';
 
 const editUserSchema = z.object({
   name: z.string().min(2, 'Nome deve ter ao menos 2 caracteres'),
@@ -31,7 +30,6 @@ interface EditUserDialogProps {
 export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
   const { data: session } = useSession();
   const { mutateAsync } = useUpdateUser();
-  const { data: departamentosRaw } = useDepartments();
   const router = useRouter();
 
   const actingRole = session?.user?.role;
@@ -42,11 +40,6 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
         ? [ROLE.ADMIN, ROLE.VIEWER]
         : [ROLE.VIEWER],
     [actingRole],
-  );
-
-  const departamentos = useMemo(
-    () => (departamentosRaw ?? []).filter((d) => d.isActive).sort((a, b) => a.nome.localeCompare(b.nome)),
-    [departamentosRaw],
   );
 
   const canEditRole = (assignableRoles as readonly string[]).includes(user.role);
@@ -147,41 +140,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
           control={control}
           name="departamentoIds"
           render={({ field }) => (
-            <div className="rounded-lg border border-border bg-foreground/5 overflow-hidden">
-              {departamentos.length === 0 ? (
-                <p className="text-xs text-muted-foreground italic text-center py-4">
-                  Nenhum departamento cadastrado.
-                </p>
-              ) : (
-                <div className="px-4 py-3 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
-                  {departamentos.map((departamento) => {
-                    const isChecked = (field.value ?? []).includes(departamento.id);
-                    return (
-                      <label
-                        key={departamento.id}
-                        className="flex items-start gap-3 cursor-pointer group"
-                      >
-                        <Checkbox
-                          className="mt-0.5"
-                          checked={isChecked}
-                          onChange={(e) => {
-                            const current = field.value ?? [];
-                            if (e.target.checked) {
-                              field.onChange([...current, departamento.id]);
-                            } else {
-                              field.onChange(current.filter((id) => id !== departamento.id));
-                            }
-                          }}
-                        />
-                        <span className="text-sm text-foreground group-hover:text-foreground transition-colors leading-tight">
-                          {departamento.nome}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <DepartamentosChecklist value={field.value} onChange={field.onChange} className="max-h-48 overflow-y-auto" />
           )}
         />
       </div>
