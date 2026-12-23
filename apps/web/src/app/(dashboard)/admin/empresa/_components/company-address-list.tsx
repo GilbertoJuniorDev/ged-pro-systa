@@ -12,6 +12,7 @@ import {
   useDeleteCompanyAddress,
 } from '@/hooks/use-company-addresses';
 import { Combobox } from '@/components/ui/combobox';
+import { useDirtyForm } from './dirty-forms';
 
 const schema = z.object({
   tipo: z.enum(['RESIDENCIAL', 'COMERCIAL', 'OUTRO']),
@@ -37,12 +38,13 @@ function AddressForm({ editing, onDone }: { editing?: CompanyAddressDto; onDone:
   const update = useUpdateCompanyAddress();
   const isPending = create.isPending || update.isPending;
 
-  const { register, handleSubmit, control, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, control, formState: { errors, isDirty } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: editing
       ? { ...editing, complemento: editing.complemento ?? undefined }
       : { tipo: 'COMERCIAL', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '', cep: '' },
   });
+  useDirtyForm(isDirty);
 
   function onSubmit(data: FormData) {
     if (editing) {
@@ -132,7 +134,7 @@ export function CompanyAddressList() {
   return (
     <section>
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-base font-semibold text-foreground">Endereços</h3>
+        <h2 className="text-base font-semibold text-foreground">Endereços</h2>
         {!showForm && !editTarget && (
           <button onClick={() => setShowForm(true)} className="text-xs text-primary hover:text-primary-hover">+ Adicionar</button>
         )}

@@ -138,8 +138,6 @@ export {
 export interface SystemVersionDto {
   readonly appName: string;
   readonly version: string;
-  readonly environment: string;
-  readonly buildDate: string;
 }
 
 export interface DependencyInfo {
@@ -148,7 +146,10 @@ export interface DependencyInfo {
   readonly license: string;
 }
 
+/** Só o Super Admin recebe. */
 export interface AdminSystemVersionDto extends SystemVersionDto {
+  readonly environment: string;
+  readonly startedAt: string;
   readonly nodeVersion: string;
   readonly dbVersion: string;
   readonly dbStatus: 'online' | 'offline';

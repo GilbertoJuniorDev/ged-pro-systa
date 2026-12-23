@@ -10,8 +10,6 @@ export interface NavItem {
   /** Nome e descrição próprios do modo RED, para a mesma tela. */
   readonly noRed?: Pick<NavItem, 'label' | 'description'>;
   readonly children?: readonly NavItem[];
-  /** Outros endereços que pertencem a este item: ele fica marcado também neles. */
-  readonly alsoActiveAt?: readonly string[];
   /** Abre em nova aba, com a indicação de link externo. */
   readonly opensNewTab?: boolean;
 
@@ -200,8 +198,7 @@ const SETTINGS_CHILDREN: readonly NavItem[] = [
   {
     label: 'Sobre',
     href: '/sobre',
-    description: 'Versão, suporte e histórico de atualizações.',
-    alsoActiveAt: ['/admin/sobre'],
+    description: 'Versão e novidades do sistema.',
     iconPaths: [
       'M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
     ],

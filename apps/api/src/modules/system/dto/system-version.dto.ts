@@ -18,6 +18,7 @@ export class DependencyDto {
   }
 }
 
+/** O que qualquer usuário recebe. Detalhe de serviço ou ambiente vai só em `AdminSystemVersionDto`. */
 export class SystemVersionDto {
   @ApiProperty({ example: PRODUCT_NAME })
   readonly appName: string;
@@ -25,21 +26,20 @@ export class SystemVersionDto {
   @ApiProperty({ example: '0.0.1' })
   readonly version: string;
 
-  @ApiProperty({ example: 'development' })
-  readonly environment: string;
-
-  @ApiProperty({ example: '2026-05-21T00:00:00.000Z' })
-  readonly buildDate: string;
-
   constructor(data: SystemVersionDto) {
     this.appName = data.appName;
     this.version = data.version;
-    this.environment = data.environment;
-    this.buildDate = data.buildDate;
   }
 }
 
+/** Detalhes técnicos, só para o Super Admin. */
 export class AdminSystemVersionDto extends SystemVersionDto {
+  @ApiProperty({ example: 'production' })
+  readonly environment: string;
+
+  @ApiProperty({ example: '2026-05-21T00:00:00.000Z', description: 'Quando a API foi iniciada' })
+  readonly startedAt: string;
+
   @ApiProperty({ example: 'v22.0.0' })
   readonly nodeVersion: string;
 
@@ -57,6 +57,8 @@ export class AdminSystemVersionDto extends SystemVersionDto {
 
   constructor(data: AdminSystemVersionDto) {
     super(data);
+    this.environment = data.environment;
+    this.startedAt = data.startedAt;
     this.nodeVersion = data.nodeVersion;
     this.dbVersion = data.dbVersion;
     this.dbStatus = data.dbStatus;

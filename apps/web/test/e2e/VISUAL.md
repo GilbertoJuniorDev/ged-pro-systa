@@ -91,6 +91,8 @@ Em `apps/web/visual-results/` (ignorada no git):
   `plano-temporalidade.e2e.spec.ts`, que mede e grava os prints desses estados);
 - gráficos do Dashboard com muitas categorias, nomes longos e Paleta extrema (veja
   `dashboard-graficos.e2e.spec.ts`, que mede e grava os prints desses casos);
+- a confirmação da troca de RED para GED e o Sobre de quem não é Super Admin (veja
+  `empresa-sobre.e2e.spec.ts`, que mede e grava os prints desses estados);
 - ícones e cores dos departamentos: uma instância recém-semeada só tem os neutros. Cadastro, seleção
   com busca, Tarja aberta e inativação são medidos em `departamentos.e2e.spec.ts`, que cria e apaga
   os próprios departamentos.
@@ -111,3 +113,6 @@ No #64, `/documents/arquivos/[arquivoId]` saiu do catálogo: o endereço desvia 
 
 No #74, `/admin/aparencia` e `/admin/aparencia?aba=portal` entraram no lugar das duas telas de
 Aparência, que agora só desviam. Continuam 43.
+
+No #72, `/admin/sobre` saiu (só desvia para `/sobre`) e a aba `/admin/empresa?aba=modo-uso` entrou.
+Continuam 43.

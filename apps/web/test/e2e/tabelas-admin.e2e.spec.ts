@@ -24,7 +24,7 @@ const TABELAS = [
   { rota: '/admin/audit-logs', nome: 'Registros de auditoria', campos: ['Data', 'Ação', 'Entidade', 'ID Entidade', 'Usuário', 'IP', 'Dados'], acoes: false },
   { rota: '/admin/logs', nome: 'Erros registrados', campos: ['Data', 'Origem', 'Nível', 'Status', 'Mensagem', 'Usuário'], acoes: true },
   { rota: '/admin/assinatura', nome: 'Histórico de Pagamentos', campos: ['Data do Pagamento', 'Valor', 'Próx. Vencimento', 'Obs.'], acoes: false },
-  { rota: '/admin/sobre', nome: 'Dependências Principais', campos: ['Pacote', 'Versão', 'Licença'], acoes: false },
+  { rota: '/sobre', nome: 'Dependências Principais', campos: ['Pacote', 'Versão', 'Licença'], acoes: false },
 ] as const;
 
 const PAGAMENTO = {

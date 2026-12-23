@@ -2,7 +2,6 @@ import { Injectable, Inject } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { PRODUCT_NAME } from '@ged/types';
-import type { RedisClientType } from 'redis';
 import * as os from 'node:os';
 import { statfs } from 'node:fs/promises';
 import {
@@ -16,12 +15,14 @@ import {
   MemoryResourceDto,
   DiskResourceDto,
 } from './dto/system-resources.dto';
+import type { RedisPinger } from './redis-ping';
 
 const CPU_SAMPLE_INTERVAL_MS = 100;
 
 export const REDIS_CLIENT = 'REDIS_CLIENT';
 
-const BUILD_DATE = new Date().toISOString();
+/** Quando este processo da API subiu: não é a data da versão nem a da última atualização. */
+const STARTED_AT = new Date().toISOString();
 
 const MAIN_DEPENDENCIES: readonly DependencyDto[] = [
   new DependencyDto({ name: '@nestjs/core', version: '11.0.0', license: 'MIT' }),
@@ -37,15 +38,13 @@ export class SystemService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     @Inject(REDIS_CLIENT)
-    private readonly redisClient: RedisClientType,
+    private readonly redisClient: RedisPinger,
   ) {}
 
   getVersion(): SystemVersionDto {
     return new SystemVersionDto({
       appName: PRODUCT_NAME,
       version: process.env['npm_package_version'] ?? '0.0.1',
-      environment: process.env['NODE_ENV'] ?? 'development',
-      buildDate: BUILD_DATE,
     });
   }
 
@@ -57,6 +56,8 @@ export class SystemService {
 
     return new AdminSystemVersionDto({
       ...base,
+      environment: process.env['NODE_ENV'] ?? 'development',
+      startedAt: STARTED_AT,
       nodeVersion: process.version,
       dbVersion,
       dbStatus,
