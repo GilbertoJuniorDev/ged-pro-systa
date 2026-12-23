@@ -15,6 +15,7 @@ import { USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { ModoUsoController } from '@/modules/modo-uso/modo-uso.controller';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
+import { PublicModoUsoController } from '@/modules/public/public-modo-uso.controller';
 import { SomenteGed } from '@/modules/modo-uso/exige-modo-uso.decorator';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
@@ -65,7 +66,7 @@ describe('Modo de uso (integration)', () => {
         PassportModule,
         JwtModule.register({ secret: JWT_SECRET, signOptions: { expiresIn: '1h' } }),
       ],
-      controllers: [ModoUsoController, RotasTesteController, ControllerSoGedController],
+      controllers: [ModoUsoController, PublicModoUsoController, RotasTesteController, ControllerSoGedController],
       providers: [
         ModoUsoService,
         { provide: CompanyService, useValue: mockCompanyService },
@@ -120,6 +121,43 @@ describe('Modo de uso (integration)', () => {
 
     it('should return 401 when no bearer token is provided', async () => {
       await request(app.getHttpServer()).get('/modo-uso').expect(401);
+    });
+  });
+
+  describe('GET /public/modo-uso', () => {
+    it.each(['RED', 'GED'] as const)('should tell a visitor without login only that the modo is %s', async (modoUso) => {
+      mockCompanyService.findSingletonOrNull.mockResolvedValue({
+        id: 'company-1',
+        razaoSocial: 'Empresa Sigilosa Ltda',
+        cnpj: '00000000000191',
+        modoUso,
+        modoAlteradoEm: new Date('2026-12-01T10:00:00.000Z'),
+      });
+
+      const { body } = await request(app.getHttpServer()).get('/public/modo-uso').expect(200);
+
+      expect(body).toEqual({
+        success: true,
+        data: { modoUso },
+        message: expect.any(String),
+        timestamp: expect.any(String),
+      });
+    });
+
+    it('should say GED when the company is not registered yet, without saying that it is missing', async () => {
+      mockCompanyService.findSingletonOrNull.mockResolvedValue(null);
+
+      const { body } = await request(app.getHttpServer()).get('/public/modo-uso').expect(200);
+
+      expect(body.data).toEqual({ modoUso: 'GED' });
+    });
+
+    it('should not explain the failure when the modo cannot be read', async () => {
+      mockCompanyService.findSingletonOrNull.mockRejectedValue(new Error('connection refused at db:5432'));
+
+      const { body } = await request(app.getHttpServer()).get('/public/modo-uso').expect(500);
+
+      expect(JSON.stringify(body)).not.toContain('5432');
     });
   });
 
