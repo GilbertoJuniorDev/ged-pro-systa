@@ -1,5 +1,5 @@
 import type { JWT } from 'next-auth/jwt';
-import type { MeResponseDto } from '@ged/types';
+import type { MeResponseDto, ModoUso } from '@ged/types';
 import { findActiveDepartment, resolveSelection } from './active-department';
 import type { DepartmentSelection, SessionDepartment } from './active-department';
 import { apiClient } from './api-client';
@@ -36,6 +36,34 @@ export function selectDepartment(token: JWT, requestedId?: unknown): JWT {
       ? findActiveDepartment({ ...current, selectedDepartmentId: requestedId })
       : null;
   return { ...current, selectedDepartmentId: requested?.id ?? resolveSelection(current) };
+}
+
+/**
+ * `useSession().update(dados)`: relê o perfil e aplica o que a tela pediu. O nome vem de quem o
+ * acabou de gravar, porque `GET /auth/me` não o traz.
+ */
+export async function updateSession(token: JWT, requested: unknown): Promise<JWT> {
+  const { name, selectedDepartmentId } = (requested ?? {}) as Readonly<Record<string, unknown>>;
+  const fresh = await refreshProfile(token);
+  return selectDepartment(
+    typeof name === 'string' && name !== '' ? { ...fresh, name } : fresh,
+    selectedDepartmentId,
+  );
+}
+
+/** O que o token acrescenta a `session.user`. */
+export function sessionUserOf(token: JWT) {
+  return {
+    id: token.sub,
+    sub: token.sub,
+    accessToken: token.accessToken as string,
+    role: token.role as string,
+    permissoes: (token.permissoes ?? []) as string[],
+    modulos: (token.modulos ?? []) as string[],
+    departamentos: (token.departamentos ?? []) as readonly SessionDepartment[],
+    modoUso: token.modoUso as ModoUso | undefined,
+    selectedDepartmentId: token.selectedDepartmentId as string | null | undefined,
+  };
 }
 
 export async function refreshProfile(token: JWT): Promise<JWT> {

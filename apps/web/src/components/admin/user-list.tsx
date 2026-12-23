@@ -13,7 +13,6 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { ROLE } from '@ged/types';
 import type { UserDto } from '@/types';
 import { useUsers, useToggleUserActive, useDeleteUser } from '@/hooks/use-users';
 import { ROLE_LABELS } from '@/lib/role-labels';
@@ -69,7 +68,6 @@ export function UserList() {
 
   function acoes(user: UserDto): readonly MenuAction[] {
     const isSelf = user.id === currentUserId;
-    const isAdmin = user.role === ROLE.ADMIN || user.role === ROLE.SUPER_ADMIN;
     const proprio = (verbo: string) => (isSelf ? `Você não pode ${verbo} o próprio usuário.` : undefined);
     return [
       { label: 'Ver detalhes', icon: SquareArrowOutUpRight, href: `/admin/users/${user.id}` },
@@ -77,7 +75,6 @@ export function UserList() {
       {
         label: 'Editar usuário',
         icon: Pencil,
-        disabledReason: isAdmin ? proprio('editar') : undefined,
         onSelect: () => setEditingUser(user),
       },
       {

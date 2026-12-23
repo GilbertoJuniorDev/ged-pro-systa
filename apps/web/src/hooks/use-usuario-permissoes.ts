@@ -30,10 +30,8 @@ export function useAssignPermissao(userId: string) {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['usuario-permissoes', userId] });
-      const currentUserId = (session?.user as { sub?: string } | undefined)?.sub;
-      if (currentUserId === userId) {
-        void update();
-      }
+      // Com dados, mesmo vazios: sem eles o next-auth não relê o perfil.
+      if (userId === session?.user?.id) void update({});
       toast.success('Permissão atribuída com sucesso!');
     },
     onError: (err) => {
@@ -54,10 +52,8 @@ export function useRevokePermissao(userId: string) {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['usuario-permissoes', userId] });
-      const currentUserId = (session?.user as { sub?: string } | undefined)?.sub;
-      if (currentUserId === userId) {
-        void update();
-      }
+      // Com dados, mesmo vazios: sem eles o next-auth não relê o perfil.
+      if (userId === session?.user?.id) void update({});
       toast.success('Permissão revogada com sucesso!');
     },
     onError: (err) => {

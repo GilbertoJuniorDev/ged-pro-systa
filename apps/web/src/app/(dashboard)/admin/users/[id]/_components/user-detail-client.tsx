@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { ROLE } from '@ged/types';
 import type { UserDto } from '@/types';
@@ -49,6 +50,7 @@ function TabButton({ id, label, active, onClick }: TabButtonProps) {
 
 function DadosTab({ user }: { user: UserDto }) {
   const { data: session } = useSession();
+  const router = useRouter();
   const updateUser = useUpdateUser();
   const toggleActive = useToggleUserActive();
   const isSelf = session?.user?.id === user.id;
@@ -67,29 +69,34 @@ function DadosTab({ user }: { user: UserDto }) {
   });
 
   function onSubmit(data: EditFormData) {
-    updateUser.mutate({
-      id: user.id,
-      payload: {
-        name: data.name,
-        ...(canEditRole ? { role: data.role } : {}),
+    updateUser.mutate(
+      {
+        id: user.id,
+        payload: {
+          name: data.name,
+          ...(canEditRole ? { role: data.role } : {}),
+        },
       },
-    });
+      { onSuccess: () => router.refresh() }, // o nome no título e no menu vem do servidor
+    );
   }
 
   return (
     <div className="space-y-6">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 max-w-md">
         <div>
-          <label className="block text-sm text-muted-foreground mb-1">Nome</label>
+          <label htmlFor="user-name" className="block text-sm text-muted-foreground mb-1">Nome</label>
           <input
+            id="user-name"
             {...register('name')}
             className="w-full rounded-lg bg-background border border-border px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
           {errors.name && <p className="text-danger text-xs mt-1">{errors.name.message}</p>}
         </div>
         <div>
-          <label className="block text-sm text-muted-foreground mb-1">E-mail</label>
+          <label htmlFor="user-email" className="block text-sm text-muted-foreground mb-1">E-mail</label>
           <input
+            id="user-email"
             value={user.email}
             disabled
             className="w-full rounded-lg bg-foreground/5 border border-border px-3 py-2 text-sm text-muted-foreground cursor-not-allowed"
@@ -97,7 +104,7 @@ function DadosTab({ user }: { user: UserDto }) {
         </div>
         {canEditRole && (
           <div>
-            <label className="block text-sm text-muted-foreground mb-1">Função</label>
+            <p className="block text-sm text-muted-foreground mb-1">Função</p>
             <div className="w-full rounded-lg bg-foreground/5 border border-border px-3 py-2 text-sm text-muted-foreground">
               {ROLE_LABELS.VIEWER}
             </div>
@@ -105,7 +112,7 @@ function DadosTab({ user }: { user: UserDto }) {
         )}
         <button
           type="submit"
-          disabled={updateUser.isPending || isSelf}
+          disabled={updateUser.isPending}
           className="px-5 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-pill transition-colors disabled:opacity-50"
         >
           {updateUser.isPending ? 'Salvando…' : 'Salvar alterações'}
@@ -137,6 +144,9 @@ function DadosTab({ user }: { user: UserDto }) {
             {user.isActive ? 'Desativar' : 'Ativar'}
           </button>
         </div>
+        {isSelf && (
+          <p className="mt-2 text-xs text-muted-foreground">Você não pode desativar o próprio usuário.</p>
+        )}
       </div>
     </div>
   );

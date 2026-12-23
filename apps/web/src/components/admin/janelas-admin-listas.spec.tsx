@@ -84,15 +84,18 @@ describe.each([
   });
 });
 
-it('should explain why the signed-in admin cannot edit, deactivate or delete themselves', async () => {
+it('should let the signed-in person edit themselves, but not deactivate or delete', async () => {
   await abrir(<UserList />, [{ ...USUARIO, id: 'admin', role: 'SUPER_ADMIN' }]);
+  expect(screen.getByText('(você)')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Ações de Alvo' }));
-  for (const [acao, verbo] of [['Editar usuário', 'editar'], ['Desativar usuário', 'desativar'], ['Excluir usuário', 'excluir']]) {
+  for (const [acao, verbo] of [['Desativar usuário', 'desativar'], ['Excluir usuário', 'excluir']]) {
     const item = screen.getByRole('menuitem', { name: acao });
     expect(item).toHaveAttribute('aria-disabled', 'true');
     expect(item).toHaveAccessibleDescription(`Você não pode ${verbo} o próprio usuário.`);
   }
   expect(screen.getByRole('menuitem', { name: 'Ver detalhes' })).toHaveAttribute('href', '/admin/users/admin');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Editar usuário' }));
+  expect(screen.getByRole('dialog', { name: 'Editar Usuário' })).toBeInTheDocument();
 });
 
 it('should return focus to the audit row after its window closes', async () => {

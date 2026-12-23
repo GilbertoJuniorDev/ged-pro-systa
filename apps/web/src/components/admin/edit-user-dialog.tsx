@@ -29,7 +29,7 @@ interface EditUserDialogProps {
 }
 
 export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
-  const { data: session, update } = useSession();
+  const { data: session } = useSession();
   const { mutateAsync } = useUpdateUser();
   const { data: departamentosRaw } = useDepartments();
   const router = useRouter();
@@ -79,12 +79,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
       return; // useUpdateUser já mostrou o erro; a janela fica aberta com os dados
     }
 
-    const currentUserId = (session?.user as { sub?: string } | undefined)?.sub;
-    if (currentUserId === user.id) {
-      await update();
-      router.refresh();
-    }
-
+    router.refresh(); // o nome no menu vem do servidor
     onClose();
   };
 
