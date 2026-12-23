@@ -18,11 +18,16 @@ function vencimento(data: string, prazo: 'prazo_corrente' | 'prazo_intermediario
 // O vencimento é a meia-noite UTC do dia, qualquer que seja o fuso da sessão do banco.
 const AGORA = `(CAST(:agoraDoCiclo AS timestamptz) AT TIME ZONE 'UTC')`;
 
+// `arquivos.data_encerramento` é `timestamp` sem fuso, gravado e lido pelo driver no fuso do
+// processo; `adicionarMeses` usa o dia UTC desse instante.
+const ENCERRAMENTO_DO_ARQUIVO = `CAST(a.data_encerramento
+      AT TIME ZONE CAST(:fusoDoProcesso AS text) AT TIME ZONE 'UTC' AS date)`;
+
 /** `aptoTransferencia`. Início nulo (Dossiê aberto, avulso por encerramento) nunca conta. */
 export function aptoTransferenciaSqlFragment(documentAlias = 'document'): string {
   const inicio = `(CASE WHEN t.evento_inicio = '${EVENTO_INICIO.DATA_DOCUMENTO}'
     THEN ${documentAlias}.data_documento
-    ELSE COALESCE(d.data_encerramento, CAST(a.data_encerramento AS date)) END)`;
+    ELSE COALESCE(d.data_encerramento, ${ENCERRAMENTO_DO_ARQUIVO}) END)`;
   return `(${documentAlias}.fase = '${FASE_APTA_TRANSFERENCIA}' AND EXISTS (
     SELECT 1 FROM temporalidades t
     LEFT JOIN dossies d ON d.id = ${documentAlias}.dossie_id
@@ -41,6 +46,12 @@ export function aguardandoDestinacaoSqlFragment(documentAlias = 'document'): str
   ))`;
 }
 
-export function cicloDeVidaSqlParams(agora: Date = new Date()): { readonly agoraDoCiclo: string } {
-  return { agoraDoCiclo: agora.toISOString() };
+export function cicloDeVidaSqlParams(agora: Date = new Date()): {
+  readonly agoraDoCiclo: string;
+  readonly fusoDoProcesso: string;
+} {
+  return {
+    agoraDoCiclo: agora.toISOString(),
+    fusoDoProcesso: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
 }

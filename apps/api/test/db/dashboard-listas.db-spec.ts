@@ -340,4 +340,27 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
       jest.useRealTimers();
     }
   });
+
+  // `arquivos.data_encerramento` guarda dia e hora; o prazo conta do dia que o próprio item usa.
+  it.each([
+    ['2026-07-10T12:00:00Z', 0],
+    ['2026-07-11T00:00:00Z', 1],
+  ])('should agree with the item when the Arquivo was closed at night, at %s', async (instante, esperado) => {
+    const { id, classeId } = await temporalidade('997.4', { eventoInicio: EVENTO_INICIO.ENCERRAMENTO_DOSSIE });
+    const arquivo = await manager.save(Arquivo, {
+      nome: 'Encerrado à noite', codigo: 'TST-9100', ano: 2026, sequencia: 9100, dataAbertura: '2026-01-02',
+      departamentoId: fin, dataEncerramento: new Date('2026-06-10T22:30:00-03:00'),
+    });
+    const dossie = await manager.save(Dossie, {
+      nome: 'Dossiê', departamentoId: fin, dataAbertura: new Date(2026, 0, 2), classeId, arquivoId: arquivo.id,
+    });
+    await documento('do Arquivo encerrado', { dossie_id: dossie.id, temporalidade_id: id });
+    const admin = usuario(ROLE.ADMIN, 'admin');
+    aoRelogio(instante);
+
+    const { data } = await documents.findAll({ departamentoId: fin }, admin);
+    expect(data.map((d) => documents.toResponseDto(d).aptoTransferencia)).toEqual([esperado === 1]);
+    expect((await documents.findAll({ departamentoId: fin, aptoTransferencia: true }, admin)).total).toBe(esperado);
+    expect(await dashboard.getSummary(admin, fin)).toMatchObject({ documentosAptosTransferencia: esperado });
+  });
 });
