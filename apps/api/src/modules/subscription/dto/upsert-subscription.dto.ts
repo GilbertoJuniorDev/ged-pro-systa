@@ -21,7 +21,7 @@ export class UpsertSubscriptionDto {
   @MaxLength(120)
   readonly planName?: string | null;
 
-  @IsNumberString({ no_symbols: false }, { message: 'valor must be a numeric string' })
+  @IsNumberString({ no_symbols: false }, { message: 'O valor deve ser numérico' })
   readonly valor!: string;
 
   @IsDateString()

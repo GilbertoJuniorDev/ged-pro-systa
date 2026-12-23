@@ -26,13 +26,13 @@ export class PermissionsService {
 
   async findById(id: string): Promise<Permission> {
     const permission = await this.permissionRepository.findById(id);
-    if (!permission) throw new NotFoundException('Permission not found');
+    if (!permission) throw new NotFoundException('Permissão não encontrada');
     return permission;
   }
 
   async create(data: CreatePermissionData): Promise<Permission> {
     const existing = await this.permissionRepository.findByNome(data.nome);
-    if (existing) throw new ConflictException('A permission with this name already exists');
+    if (existing) throw new ConflictException('Já existe uma permissão com este nome');
     return this.permissionRepository.create(data);
   }
 
@@ -42,7 +42,7 @@ export class PermissionsService {
     if (data.nome) {
       const existing = await this.permissionRepository.findByNome(data.nome);
       if (existing && existing.id !== id) {
-        throw new ConflictException('A permission with this name already exists');
+        throw new ConflictException('Já existe uma permissão com este nome');
       }
     }
 

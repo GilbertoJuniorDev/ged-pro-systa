@@ -38,7 +38,7 @@ export class PermissionsGuard implements CanActivate {
     const { user } = request;
 
     if (!user) {
-      throw new ForbiddenException('Access denied');
+      throw new ForbiddenException('Acesso negado');
     }
 
     // SUPER_ADMIN e ADMIN têm bypass total — mesma regra do RolesGuard.
@@ -55,7 +55,7 @@ export class PermissionsGuard implements CanActivate {
     const hasAll = results.every(Boolean);
 
     if (!hasAll) {
-      throw new ForbiddenException('Access denied: insufficient permissions');
+      throw new ForbiddenException('Você não tem permissão para esta ação');
     }
 
     return true;

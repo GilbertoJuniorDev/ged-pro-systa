@@ -26,7 +26,7 @@ export class ModulesService {
 
   async findById(id: string): Promise<ModuleEntity> {
     const module = await this.moduleRepository.findById(id);
-    if (!module) throw new NotFoundException('Module not found');
+    if (!module) throw new NotFoundException('Módulo não encontrado');
     return module;
   }
 
@@ -34,10 +34,10 @@ export class ModulesService {
     const existingNome = await this.moduleRepository.findAll().then((list) =>
       list.find((m) => m.nome === data.nome),
     );
-    if (existingNome) throw new ConflictException('A module with this name already exists');
+    if (existingNome) throw new ConflictException('Já existe um módulo com este nome');
 
     const existingSlug = await this.moduleRepository.findBySlug(data.slug);
-    if (existingSlug) throw new ConflictException('A module with this slug already exists');
+    if (existingSlug) throw new ConflictException('Já existe um módulo com este slug');
 
     return this.moduleRepository.create(data);
   }
@@ -48,7 +48,7 @@ export class ModulesService {
     if (data.slug) {
       const existing = await this.moduleRepository.findBySlug(data.slug);
       if (existing && existing.id !== id) {
-        throw new ConflictException('A module with this slug already exists');
+        throw new ConflictException('Já existe um módulo com este slug');
       }
     }
 

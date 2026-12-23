@@ -3,7 +3,7 @@ import { IsBoolean, IsOptional, IsString, Length, Matches, MaxLength } from 'cla
 export class UpsertCompanyCnaeDto {
   @IsString()
   @Length(7, 7)
-  @Matches(/^\d{7}$/, { message: 'codigo must contain exactly 7 digits' })
+  @Matches(/^\d{7}$/, { message: 'O código do CNAE deve ter 7 dígitos' })
   readonly codigo!: string;
 
   @IsString()
