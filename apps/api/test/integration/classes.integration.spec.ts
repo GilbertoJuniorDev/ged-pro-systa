@@ -365,6 +365,61 @@ describe('ClassesController (integration)', () => {
       );
     });
 
+    it('should identify each refusal by a code in the details, besides the message', async () => {
+      const NAO_EXISTE = '99999999-9999-4999-8999-999999999999';
+      const mae = await criarClasse({ codigo: '010', nome: 'Geral' });
+      const filha = await criarClasse({ codigo: '010.1', nome: 'Filha', classeMaeId: mae.id });
+      await http()
+        .post(`/classes/${filha.id}/temporalidades`)
+        .set('Authorization', token())
+        .send(temporalidadeValida)
+        .expect(201);
+      const criar = (dados: Record<string, unknown>) =>
+        http().post('/classes').set('Authorization', token()).send({ nome: 'Nova', ...dados });
+      const remover = (id: string) => http().delete(`/classes/${id}`).set('Authorization', token());
+      const mover = (id: string, classeMaeId: string) =>
+        http().patch(`/classes/${id}`).set('Authorization', token()).send({ classeMaeId });
+      const livre = await criarClasse({ codigo: '020', nome: 'Livre' });
+      const filhaDaLivre = await criarClasse({ codigo: '020.1', nome: 'Livre filha', classeMaeId: livre.id });
+
+      const respostas = {
+        CODIGO_DUPLICADO: await criar({ codigo: '010' }),
+        NAO_ENCONTRADA: await remover(NAO_EXISTE),
+        MAE_NAO_ENCONTRADA: await criar({ codigo: '030', classeMaeId: NAO_EXISTE }),
+        MAE_COM_TEMPORALIDADE: await criar({ codigo: '030', classeMaeId: filha.id }),
+        CICLO: await mover(livre.id, filhaDaLivre.id),
+        TEM_FILHAS: await remover(mae.id),
+        TEM_TEMPORALIDADE: await remover(filha.id),
+      };
+
+      expect(
+        Object.values(respostas).map(({ status, body }) => [status, body.error.details]),
+      ).toEqual([
+        [409, { recusa: 'CODIGO_DUPLICADO' }],
+        [404, { recusa: 'NAO_ENCONTRADA' }],
+        [400, { recusa: 'MAE_NAO_ENCONTRADA' }],
+        [400, { recusa: 'MAE_COM_TEMPORALIDADE' }],
+        [400, { recusa: 'CICLO' }],
+        [409, { recusa: 'TEM_FILHAS' }],
+        [409, { recusa: 'TEM_TEMPORALIDADE' }],
+      ]);
+    });
+
+    it('should identify by a code that the Classe has Dossiês or Documentos', async () => {
+      const classe = await criarClasse({ codigo: '010', nome: 'Geral' });
+      jest.spyOn(classes, 'delete').mockRejectedValue({ code: '23503' });
+
+      const { body } = await http()
+        .delete(`/classes/${classe.id}`)
+        .set('Authorization', token())
+        .expect(409);
+
+      expect(body.error).toMatchObject({
+        message: 'Não é possível remover: existem Dossiês ou Documentos nesta Classe',
+        details: { recusa: 'EM_USO' },
+      });
+    });
+
     it('should return 404 when publishing for a Classe that does not exist', async () => {
       await http()
         .post('/classes/99999999-9999-4999-8999-999999999999/temporalidades')

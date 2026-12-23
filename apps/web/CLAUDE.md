@@ -150,7 +150,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Plano**: `ClasseTree` é a árvore (padrão "tree view" da ARIA: uma parada do Tab, setas, Home, End, `*`, letras); o que está expandido e a busca ficam em `useArvoreClasses`, e as contas, puras, em `arvore-classes.ts`. A edição (`ClasseEdicao`) é painel ao lado a partir de 768 px e `Dialog` abaixo, com o mesmo formulário: girar o aparelho não perde o digitado. Escolher entre os dois é o caso de `useMediaQuery`, que só serve ao que aparece depois de um ato da pessoa.
 - A tela não usa `overflow-y-auto` no `<main>`: quem rola é a casca, e só assim o painel `sticky` fica à vista.
 - **Prazos e Destinação só na Tabela de Temporalidade.** O Plano leva a ela por `?classe=<id>`. Uma versão publicada nunca muda: "Editar prazos" parte da vigente e publica outra. A tabela lê `GET /classes/temporalidades-vigentes`, uma consulta para o plano inteiro; não peça o histórico Classe a Classe.
-- **No RED** a tela se chama Categorias: textos em `usePlanoVocabulario`, recusas da API em `lib/recusas-de-classe.ts` (mensagem nova da API sobre Classe entra lá) e o nome no menu em `noRed`.
+- **No RED** a tela se chama Categorias: textos em `usePlanoVocabulario`, recusas da API em `lib/recusas-de-classe.ts` (pelo código `RECUSA_DE_CLASSE` de `@ged/types`, que vem em `error.details.recusa`; recusa nova ganha um código e entra lá) e o nome no menu em `noRed`.
 - Criar, editar, remover e publicar pedem `DOCUMENT_SERIES_MANAGE`, como na API; sem ela a tela é de leitura.
 - Clique real, com administrador e usuário comum: `test/e2e/plano-temporalidade.e2e.spec.ts`.
 

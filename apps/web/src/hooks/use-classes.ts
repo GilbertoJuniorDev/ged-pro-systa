@@ -29,8 +29,7 @@ function useAvisosDeClasse() {
       toast.success(`${isRed ? 'Categoria' : 'Classe'} ${ato} com sucesso!`),
     erro: (err: unknown, ato: 'criar' | 'atualizar' | 'remover') => {
       const padrao = `Erro ao ${ato} ${nome}`;
-      const mensagem = mensagemDeErro(err, padrao);
-      toast.error(isRed ? recusaNoRed(mensagem, padrao) : mensagem);
+      toast.error(isRed ? recusaNoRed(err, padrao) : mensagemDeErro(err, padrao));
     },
   };
 }

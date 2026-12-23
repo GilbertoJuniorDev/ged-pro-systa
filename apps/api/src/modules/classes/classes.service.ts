@@ -9,7 +9,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Department } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import { RECUSA_DE_CLASSE } from '@ged/types';
+import type { JwtPayload, RecusaDeClasse, RecusaDeClasseDetails } from '@ged/types';
 import { PRIVILEGED_ROLES } from '../documents/access-scope';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import type {
@@ -40,6 +41,14 @@ const CODIGO_DUPLICADO = 'Já existe uma Classe com este código no Plano de Cla
 const MAX_ANCESTOR_WALK = 100;
 const PG_FOREIGN_KEY_VIOLATION = '23503';
 const CLASSE_NAO_ENCONTRADA = 'Classe não encontrada';
+
+// Corpo de uma recusa: a mensagem do GED e o código pelo qual a tela a reconhece.
+function recusado(
+  recusa: RecusaDeClasse,
+  message: string,
+): { readonly message: string; readonly details: RecusaDeClasseDetails } {
+  return { message, details: { recusa } };
+}
 
 @Injectable()
 export class ClassesService {
@@ -90,12 +99,12 @@ export class ClassesService {
   async findOne(id: string, user?: JwtPayload): Promise<ClasseView> {
     const classe = await this.classeRepository.findById(id);
     if (!classe) {
-      throw new NotFoundException(CLASSE_NAO_ENCONTRADA);
+      throw new NotFoundException(recusado(RECUSA_DE_CLASSE.NAO_ENCONTRADA, CLASSE_NAO_ENCONTRADA));
     }
     if (user && classe.departamentoIds.length > 0) {
       const allowed = await this.resolveAllowedDepartamentos(user);
       if (allowed && !classe.departamentoIds.some((d) => allowed.includes(d))) {
-        throw new NotFoundException(CLASSE_NAO_ENCONTRADA);
+        throw new NotFoundException(recusado(RECUSA_DE_CLASSE.NAO_ENCONTRADA, CLASSE_NAO_ENCONTRADA));
       }
     }
     return this.toView(classe);
@@ -126,11 +135,13 @@ export class ClassesService {
   async remove(id: string): Promise<void> {
     const classe = await this.findOne(id);
     if (!classe.folha) {
-      throw new ConflictException('Não é possível remover: a Classe tem Classes filhas');
+      throw new ConflictException(
+        recusado(RECUSA_DE_CLASSE.TEM_FILHAS, 'Não é possível remover: a Classe tem Classes filhas'),
+      );
     }
     if ((await this.temporalidadeRepository.countByClasse(id)) > 0) {
       throw new ConflictException(
-        'Não é possível remover: a Classe tem Temporalidade publicada',
+        recusado(RECUSA_DE_CLASSE.TEM_TEMPORALIDADE, 'Não é possível remover: a Classe tem Temporalidade publicada'),
       );
     }
     try {
@@ -138,7 +149,10 @@ export class ClassesService {
     } catch (error) {
       if ((error as { code?: string }).code === PG_FOREIGN_KEY_VIOLATION) {
         throw new ConflictException(
-          'Não é possível remover: existem Dossiês ou Documentos nesta Classe',
+          recusado(
+            RECUSA_DE_CLASSE.EM_USO,
+            'Não é possível remover: existem Dossiês ou Documentos nesta Classe',
+          ),
         );
       }
       throw error;
@@ -177,12 +191,17 @@ export class ClassesService {
   private async assertMaeValida(maeId: string): Promise<void> {
     const mae = await this.classeRepository.findById(maeId);
     if (!mae) {
-      throw new BadRequestException('Classe mãe não encontrada');
+      throw new BadRequestException(
+        recusado(RECUSA_DE_CLASSE.MAE_NAO_ENCONTRADA, 'Classe mãe não encontrada'),
+      );
     }
     // Regra de folha: uma Classe com Temporalidade não pode ganhar filhas.
     if ((await this.temporalidadeRepository.countByClasse(maeId)) > 0) {
       throw new BadRequestException(
-        'A Classe mãe tem Temporalidade; só Classe folha pode ter Temporalidade',
+        recusado(
+          RECUSA_DE_CLASSE.MAE_COM_TEMPORALIDADE,
+          'A Classe mãe tem Temporalidade; só Classe folha pode ter Temporalidade',
+        ),
       );
     }
   }
@@ -194,7 +213,9 @@ export class ClassesService {
         throw new Error('Limite de profundidade excedido no Plano de Classificação');
       }
       if (ancestorId === id) {
-        throw new BadRequestException('Referência circular no Plano de Classificação');
+        throw new BadRequestException(
+          recusado(RECUSA_DE_CLASSE.CICLO, 'Referência circular no Plano de Classificação'),
+        );
       }
       const ancestor: ClasseRecord | null = await this.classeRepository.findById(ancestorId);
       ancestorId = ancestor?.classeMaeId ?? null;
@@ -204,7 +225,7 @@ export class ClassesService {
   private async assertCodigoLivre(codigo: string, ignorarId?: string): Promise<void> {
     const existing = await this.classeRepository.findByCodigo(codigo);
     if (existing && existing.id !== ignorarId) {
-      throw new ConflictException(CODIGO_DUPLICADO);
+      throw new ConflictException(recusado(RECUSA_DE_CLASSE.CODIGO_DUPLICADO, CODIGO_DUPLICADO));
     }
   }
 

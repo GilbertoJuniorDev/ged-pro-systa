@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
-import { apiClient } from '@/lib/api-client';
+import { ApiError, apiClient } from '@/lib/api-client';
 import type { ClasseDto } from '@/types';
 import { PlanoClassificacaoPageClient } from './plano-classificacao-page-client';
 
@@ -11,6 +11,7 @@ jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 jest.mock('@/lib/api-client', () => ({
+  ...jest.requireActual<typeof import('@/lib/api-client')>('@/lib/api-client'),
   apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
 }));
 
@@ -352,12 +353,12 @@ describe('RED', () => {
   });
 
   it.each([
-    ['Já existe uma Classe com este código no Plano de Classificação', 'Já existe uma categoria com este código.'],
-    ['Não é possível remover: a Classe tem Temporalidade publicada', 'Não é possível remover: a categoria guarda registros do modo GED.'],
-    ['Mensagem nova da API sobre a Classe', 'Erro ao remover categoria'],
-    ['Falha de rede', 'Falha de rede'],
-  ])('should translate the refusal of the API: %s', async (daApi, naTela) => {
-    api.delete.mockRejectedValue(new Error(daApi));
+    ['CODIGO_DUPLICADO', 'Texto da API', 'Já existe uma categoria com este código.'],
+    ['TEM_TEMPORALIDADE', 'Texto da API', 'Não é possível remover: a categoria guarda registros do modo GED.'],
+    ['RECUSA_NOVA', 'Mensagem nova da API sobre a Classe', 'Erro ao remover categoria'],
+    [undefined, 'Falha de rede', 'Falha de rede'],
+  ])('should translate the refusal of the API: %s', async (recusa, daApi, naTela) => {
+    api.delete.mockRejectedValue(new ApiError(daApi, 409, 'CONFLICT', recusa && { recusa }));
     await abrir();
     fireEvent.click(item(/^020 —/));
     clicar('Remover');
