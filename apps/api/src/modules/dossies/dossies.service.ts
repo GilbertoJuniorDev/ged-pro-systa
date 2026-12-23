@@ -1,21 +1,21 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
-import type { Dossie, NivelAcesso, Role } from '@ged/database';
+import { Repository } from 'typeorm';
+import type { Arquivo, Dossie, NivelAcesso } from '@ged/database';
 import { assertInteressadoComNome } from '../../common/validators/cpf-cnpj';
 import {
   ARQUIVO_STATUS,
-  Arquivo,
   Department,
   DOSSIE_STATUS,
   MODO_USO,
   NIVEL_ACESSO,
-  ROLE,
 } from '@ged/database';
 import { IMPEDIMENTO_CLASSIFICACAO } from '@ged/types';
 import type { DossiesIndicadoresDto, ImpedimentoClassificacao, JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
-import { resolveAccessScope } from '../documents/access-scope';
+import { PRIVILEGED_ROLES, resolveAccessScope } from '../documents/access-scope';
+import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
+import type { IArquivoRepository } from '../arquivos/interfaces/arquivo-repository.interface';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { hojeComoData } from '../../common/datas/data-civil';
@@ -51,9 +51,6 @@ export interface DossieAtualizado {
   readonly alteracoesEmCascata: readonly AlteracaoNivelAcesso[];
 }
 
-// Papéis que enxergam todos os dossiês, sem restrição por departamento.
-const PRIVILEGED_ROLES: readonly Role[] = [ROLE.SUPER_ADMIN, ROLE.ADMIN];
-
 @Injectable()
 export class DossiesService {
   constructor(
@@ -61,8 +58,8 @@ export class DossiesService {
     private readonly dossieRepository: IDossieRepository,
     @InjectRepository(Department)
     private readonly departmentRepository: Repository<Department>,
-    @InjectRepository(Arquivo)
-    private readonly arquivoRepository: Repository<Arquivo>,
+    @Inject(ARQUIVO_REPOSITORY)
+    private readonly arquivoRepository: IArquivoRepository,
     private readonly userDepartmentsService: UserDepartmentsService,
     private readonly classesService: ClassesService,
     private readonly nivelAcessoCascata: NivelAcessoCascataService,
@@ -72,7 +69,7 @@ export class DossiesService {
   ) {}
 
   private async findArquivo(arquivoId: string): Promise<Arquivo> {
-    const arquivo = await this.arquivoRepository.findOne({ where: { id: arquivoId } });
+    const arquivo = await this.arquivoRepository.findById(arquivoId);
     if (!arquivo) {
       throw new BadRequestException('Arquivo não encontrado');
     }
@@ -330,14 +327,7 @@ export class DossiesService {
     dossies: readonly Dossie[],
   ): Promise<ReadonlyMap<string, ImpedimentoClassificacao>> {
     const arquivoIds = dossies.flatMap(({ arquivoId }) => (arquivoId === null ? [] : [arquivoId]));
-    const encerrados =
-      arquivoIds.length === 0
-        ? []
-        : await this.arquivoRepository.find({
-            where: { id: In(arquivoIds), status: ARQUIVO_STATUS.ENCERRADO },
-            select: { id: true },
-          });
-    const arquivosEncerrados = new Set(encerrados.map(({ id }) => id));
+    const arquivosEncerrados = new Set(await this.arquivoRepository.findIdsEncerrados(arquivoIds));
 
     const impedimentos = await Promise.all(
       dossies.map(async (dossie): Promise<ImpedimentoClassificacao | null> => {

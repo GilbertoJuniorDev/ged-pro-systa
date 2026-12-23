@@ -58,6 +58,7 @@ describe('ArquivosService', () => {
       findAll: jest.fn(),
       count: jest.fn(),
       findById: jest.fn(),
+      findIdsEncerrados: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
       findDepartamentoIds: jest.fn().mockResolvedValue([]),

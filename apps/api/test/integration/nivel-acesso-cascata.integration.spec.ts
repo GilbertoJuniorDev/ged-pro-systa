@@ -7,7 +7,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { FindOperator } from 'typeorm';
-import { Arquivo, Department } from '@ged/database';
+import { Department } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
@@ -240,14 +240,6 @@ describe('Nível de acesso em cascata (integration)', () => {
         { provide: ARQUIVO_REPOSITORY, useValue: arquivoRepository },
         { provide: DOSSIE_REPOSITORY, useValue: dossieRepository },
         { provide: CreateArquivoUseCase, useValue: { execute: jest.fn() } },
-        {
-          provide: getRepositoryToken(Arquivo),
-          useValue: {
-            findOne: jest.fn((opcoes: { where: { id: string } }) =>
-              Promise.resolve(banco.buscar('Arquivo', { id: opcoes.where.id })[0] ?? null),
-            ),
-          },
-        },
         {
           provide: getRepositoryToken(Department),
           useValue: { findOne: jest.fn().mockResolvedValue({ id: DEPT_ID }), find: jest.fn() },

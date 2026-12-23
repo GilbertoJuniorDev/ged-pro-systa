@@ -70,6 +70,8 @@ export interface IArquivoRepository {
   // Total do mesmo filtro da listagem; página e limite são ignorados.
   count(filter: ArquivoQueryFilter): Promise<number>;
   findById(id: string): Promise<Arquivo | null>;
+  // Dentre estes Arquivos, os que estão encerrados.
+  findIdsEncerrados(ids: readonly string[]): Promise<string[]>;
   update(id: string, data: UpdateArquivoData): Promise<Arquivo>;
   delete(id: string): Promise<void>;
   findDepartamentoIds(arquivoId: string): Promise<string[]>;

@@ -7,13 +7,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
-import { Arquivo, Department, ROLE } from '@ged/database';
+import { Department, ROLE } from '@ged/database';
 import type { Dossie, UserDepartment } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
+import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { IDossieRepository } from './interfaces/dossie-repository.interface';
 
@@ -66,7 +67,7 @@ describe('DossiesService', () => {
   let service: DossiesService;
   let mockRepository: jest.Mocked<IDossieRepository>;
   let mockDepartmentRepository: { findOne: jest.Mock };
-  let mockArquivoRepository: { findOne: jest.Mock };
+  let mockArquivoRepository: { findById: jest.Mock };
   let mockUserDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
   let mockClassesService: jest.Mocked<Pick<ClassesService, 'resolverClassificacao'>>;
   let permissionChecker: { hasPermission: jest.Mock };
@@ -92,7 +93,7 @@ describe('DossiesService', () => {
     };
 
     mockArquivoRepository = {
-      findOne: jest.fn(),
+      findById: jest.fn(),
     };
 
     mockUserDepartmentsService = { findByUserId: jest.fn() };
@@ -104,7 +105,7 @@ describe('DossiesService', () => {
         { provide: ModoUsoService, useValue: modoRed },
         { provide: DOSSIE_REPOSITORY, useValue: mockRepository },
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
-        { provide: getRepositoryToken(Arquivo), useValue: mockArquivoRepository },
+        { provide: ARQUIVO_REPOSITORY, useValue: mockArquivoRepository },
         { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },
         { provide: ClassesService, useValue: mockClassesService },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
@@ -304,7 +305,7 @@ describe('DossiesService', () => {
     it('should create a dossiê linked to an open arquivo in the same departamento', async () => {
       const dossie = makeDossie({ arquivoId: 'arquivo-1' });
       mockDepartmentRepository.findOne.mockResolvedValue(makeDepartment());
-      mockArquivoRepository.findOne.mockResolvedValue({
+      mockArquivoRepository.findById.mockResolvedValue({
         id: 'arquivo-1',
         departamentoId: 'dept-1',
         status: 'ABERTO',
@@ -325,7 +326,7 @@ describe('DossiesService', () => {
 
     it('should throw BadRequestException when arquivoId does not exist', async () => {
       mockDepartmentRepository.findOne.mockResolvedValue(makeDepartment());
-      mockArquivoRepository.findOne.mockResolvedValue(null);
+      mockArquivoRepository.findById.mockResolvedValue(null);
 
       await expect(
         service.create(
@@ -338,7 +339,7 @@ describe('DossiesService', () => {
 
     it('should throw BadRequestException when arquivo belongs to a different departamento', async () => {
       mockDepartmentRepository.findOne.mockResolvedValue(makeDepartment());
-      mockArquivoRepository.findOne.mockResolvedValue({
+      mockArquivoRepository.findById.mockResolvedValue({
         id: 'arquivo-1',
         departamentoId: 'dept-2',
         status: 'ABERTO',
@@ -355,7 +356,7 @@ describe('DossiesService', () => {
 
     it('should throw BadRequestException when arquivo is ENCERRADO', async () => {
       mockDepartmentRepository.findOne.mockResolvedValue(makeDepartment());
-      mockArquivoRepository.findOne.mockResolvedValue({
+      mockArquivoRepository.findById.mockResolvedValue({
         id: 'arquivo-1',
         departamentoId: 'dept-1',
         status: 'ENCERRADO',
@@ -411,7 +412,7 @@ describe('DossiesService', () => {
 
     it('should validate arquivoId against the dossiê current departamento on update', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-1' }));
-      mockArquivoRepository.findOne.mockResolvedValue({
+      mockArquivoRepository.findById.mockResolvedValue({
         id: 'arquivo-1',
         departamentoId: 'dept-2',
         status: 'ABERTO',

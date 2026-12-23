@@ -2,10 +2,11 @@ import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import type { Arquivo, NivelAcesso, Role, SuporteArquivo } from '@ged/database';
-import { ARQUIVO_STATUS, Department, NIVEL_ACESSO, ROLE, SUPORTE_ARQUIVO } from '@ged/database';
+import type { Arquivo, NivelAcesso, SuporteArquivo } from '@ged/database';
+import { ARQUIVO_STATUS, Department, NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@ged/database';
 import type { ArquivosIndicadoresDto, JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { PRIVILEGED_ROLES } from '../documents/access-scope';
 import { NIVEIS_CONFIDENCIAIS } from '../nivel-acesso/nivel-acesso';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '../classes/classes.service';
@@ -22,9 +23,6 @@ import type {
 } from './interfaces/arquivo-repository.interface';
 
 export const ARQUIVO_REPOSITORY = 'ARQUIVO_REPOSITORY';
-
-// Papéis que enxergam todos os arquivos, sem restrição por departamento.
-const PRIVILEGED_ROLES: readonly Role[] = [ROLE.SUPER_ADMIN, ROLE.ADMIN];
 
 export interface CreateArquivoInput {
   readonly nome: string;

@@ -8,8 +8,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { Department, ROLE, type Role } from '@ged/database';
+import { Department } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
+import { PRIVILEGED_ROLES } from '../documents/access-scope';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import type {
   ClasseQueryFilter,
@@ -39,9 +40,6 @@ const CODIGO_DUPLICADO = 'Já existe uma Classe com este código no Plano de Cla
 const MAX_ANCESTOR_WALK = 100;
 const PG_FOREIGN_KEY_VIOLATION = '23503';
 const CLASSE_NAO_ENCONTRADA = 'Classe não encontrada';
-
-// Papéis que enxergam todo o plano, inclusive Classes restritas a outros departamentos.
-const PRIVILEGED_ROLES: readonly Role[] = [ROLE.SUPER_ADMIN, ROLE.ADMIN];
 
 @Injectable()
 export class ClassesService {

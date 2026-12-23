@@ -218,6 +218,10 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     return (this.banco.arquivos.get(id) as Arquivo | undefined) ?? null;
   }
 
+  async findIdsEncerrados(): Promise<string[]> {
+    throw new Error('not used');
+  }
+
   async update(id: string, data: UpdateArquivoData): Promise<Arquivo> {
     const current = this.banco.arquivos.get(id);
     if (!current) throw new Error('not found');
@@ -470,13 +474,6 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
         {
           provide: getRepositoryToken(Department),
           useValue: { findOne: jest.fn().mockResolvedValue({ id: DEPT }) },
-        },
-        {
-          provide: getRepositoryToken(Arquivo),
-          useValue: {
-            findOne: ({ where }: { where: { id: string } }) =>
-              Promise.resolve(banco.arquivos.get(where.id) ?? null),
-          },
         },
         {
           provide: getRepositoryToken(Dossie),
