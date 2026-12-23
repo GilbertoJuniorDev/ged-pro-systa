@@ -10,8 +10,9 @@ import { ClassePrazosAviso } from './classe-prazos-aviso';
 import { ClasseSelos } from './classe-selos';
 import { usePlanoVocabulario } from './plano-vocabulario';
 
+/** Descontadas a Tarja e o título da página: o rodapé com Salvar cabe na tela já no topo. */
 export const PAINEL =
-  'rounded-card border border-border bg-surface md:sticky md:top-6 md:max-h-[calc(100dvh-8rem)] md:overflow-y-auto';
+  'rounded-card border border-border bg-surface md:sticky md:top-6 md:max-h-[max(22rem,calc(100dvh-12rem))] md:overflow-y-auto';
 
 /** Painel ao lado da árvore, com a Classe no título. */
 export function PainelDaClasse({ classe, children }: { readonly classe: ClasseDto; readonly children: ReactNode }) {

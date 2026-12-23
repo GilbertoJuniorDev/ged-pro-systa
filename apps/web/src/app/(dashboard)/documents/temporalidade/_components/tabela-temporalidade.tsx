@@ -56,7 +56,7 @@ const COLUNAS: readonly Coluna[] = [
   }),
   daVigente('Fase Intermediária', (t) => formatarPrazo(t.prazoIntermediario, t.unidade)),
   daVigente('Destinação', (t) => DESTINACAO_LABEL[t.destinacao]),
-  daVigente('Base legal', (t) => t.baseLegal ?? '—', { className: 'line-clamp-3 wrap-anywhere md:max-w-56' }),
+  daVigente('Base legal', (t) => t.baseLegal ?? '—', { className: 'line-clamp-3 wrap-anywhere md:w-max md:max-w-48 md:min-w-32' }),
   daVigente('Versão vigente', (t) => `v${t.versao}`, {
     note: (t) => `desde ${formatarDataCivil(t.vigenteDesde)}`,
     className: 'tabular-nums',
