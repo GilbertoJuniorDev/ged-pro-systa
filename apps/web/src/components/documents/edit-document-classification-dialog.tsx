@@ -7,8 +7,8 @@ import { DOCUMENT_FASE } from '@ged/types';
 import type { DocumentDto, UpdateDocumentInput } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
 import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
-import { useDossieOptions } from '@/hooks/use-dossies';
 import { useModoUso } from '@/hooks/use-modo-uso';
+import { useOpcoesDeDossie } from '@/hooks/use-opcoes-do-acervo';
 import { usePermissions } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
@@ -40,8 +40,6 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   const semDepartamento = document.departamentoId === null;
   const departamentoId = document.departamentoId ?? departmentId;
 
-  const { data: dossies } = useDossieOptions(departamentoId);
-
   const {
     handleSubmit,
     control,
@@ -56,11 +54,9 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   });
 
   // Documento em Dossiê não tem Classe própria: usa a do Dossiê.
-  const emDossie = !!watch('dossieId');
-  const dossieOptions = [
-    { value: '', label: 'Nenhum (avulso)' },
-    ...(dossies ?? []).map((d) => ({ value: d.id, label: d.nome })),
-  ];
+  const dossieId = watch('dossieId') ?? '';
+  const emDossie = dossieId !== '';
+  const dossies = useOpcoesDeDossie({ query: { departamentoId }, value: dossieId });
 
   function onSubmit(data: FormData) {
     const classeChanged = !data.dossieId && !!data.classeId && data.classeId !== (document.classeId ?? '');
@@ -82,7 +78,7 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
       title="Alterar classificação"
       description={
         semDepartamento
-          ? `"${document.nome}" está sem departamento. Ao salvar, ele vai para ${nomeDepartamento(departamentoId ?? null)}, o Departamento ativo.`
+          ? `"${document.nome}" está sem departamento. Ao salvar, ele vai para ${nomeDepartamento(departamentoId ?? null) ?? '—'}, o Departamento ativo.`
           : `"${document.nome}"`
       }
       onClose={onClose}
@@ -102,16 +98,9 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
         </InfoNote>
       )}
 
-      {semDepartamento ? (
-        <DepartamentoField />
-      ) : (
-        <div>
-          <p className="mb-1 text-sm text-muted-foreground">Departamento</p>
-          <p className="rounded-lg border border-border bg-foreground/10 px-3.5 py-2.5 text-sm text-foreground">
-            {nomeDepartamento(document.departamentoId)}
-          </p>
-        </div>
-      )}
+      <DepartamentoField
+        nome={semDepartamento ? undefined : (nomeDepartamento(document.departamentoId) ?? '—')}
+      />
 
       <Controller
         name="classeId"
@@ -149,7 +138,8 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
               id="classificacao-dossieId"
               value={field.value ?? ''}
               onValueChange={field.onChange}
-              options={dossieOptions}
+              options={[{ value: '', label: 'Nenhum (avulso)' }, ...dossies.options]}
+              onSearch={dossies.onSearch}
               placeholder="Nenhum (avulso)"
             />
           )}

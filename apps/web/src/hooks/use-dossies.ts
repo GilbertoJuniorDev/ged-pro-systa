@@ -81,14 +81,6 @@ export function useDossie(id: string | undefined) {
   });
 }
 
-// Lista simples de dossiês para preencher um Combobox (ex.: formulário de upload, seletor de
-// dossiê ao criar/editar arquivo). Embrulha useDossies e desembrulha `.data` — quem consome só
-// quer o array, não a paginação.
-export function useDossieOptions(departamentoId?: string, search?: string) {
-  const query = useDossies({ departamentoId, search, limit: 100 });
-  return { ...query, data: query.data?.data };
-}
-
 export function useCreateDossie() {
   const { data: session } = useSession();
   const queryClient = useQueryClient();

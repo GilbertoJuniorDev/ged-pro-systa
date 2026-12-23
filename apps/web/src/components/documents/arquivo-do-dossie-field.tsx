@@ -1,10 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { ARQUIVO_STATUS } from '@/types';
-import { useArquivo, useArquivos } from '@/hooks/use-arquivos';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
-import { tituloDoArquivo } from '@/lib/arquivos';
+import { useOpcoesDeArquivo } from '@/hooks/use-opcoes-do-acervo';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 
 interface Props {
@@ -19,7 +16,7 @@ interface Props {
   readonly hint?: string;
 }
 
-/** O Arquivo aberto de um Dossiê, ou nenhum. Busca no servidor: a lista pode passar de 100. */
+/** O Arquivo aberto de um Dossiê, ou nenhum. */
 export function ArquivoDoDossieField({
   departamentoId,
   value,
@@ -28,27 +25,13 @@ export function ArquivoDoDossieField({
   placeholder,
   hint = 'O Dossiê pode ficar num Arquivo aberto do departamento ou avulso.',
 }: Props) {
-  const [busca, setBusca] = useState('');
-  const { data: arquivos } = useArquivos({
-    departamentoId,
-    status: ARQUIVO_STATUS.ABERTO,
-    search: useDebouncedValue(busca, 300) || undefined,
-    limit: 100,
+  const { options, onSearch } = useOpcoesDeArquivo({
+    query: { departamentoId, status: ARQUIVO_STATUS.ABERTO },
+    value: value === semArquivo.value ? '' : value,
+    // A lista traz também os Arquivos só compartilhados com o departamento.
+    aceita: (arquivo) => arquivo.departamentoId === departamentoId,
+    semNome: 'Arquivo atual',
   });
-  // A lista traz também os Arquivos só compartilhados com o departamento.
-  const options = (arquivos?.data ?? [])
-    .filter((a) => a.departamentoId === departamentoId)
-    .map((a) => ({ value: a.id, label: tituloDoArquivo(a) }));
-
-  // O escolhido pode estar encerrado, ou fora do que a busca trouxe.
-  const foraDaLista = value !== '' && value !== semArquivo.value && !options.some((option) => option.value === value);
-  const { data: escolhido, isError } = useArquivo(foraDaLista ? value : undefined);
-  if (foraDaLista) {
-    options.unshift({
-      value,
-      label: escolhido ? tituloDoArquivo(escolhido) : isError ? 'Arquivo atual' : 'Carregando…',
-    });
-  }
 
   return (
     <div>
@@ -61,7 +44,7 @@ export function ArquivoDoDossieField({
         onValueChange={onChange}
         options={[semArquivo, ...options]}
         placeholder={placeholder}
-        onSearch={setBusca}
+        onSearch={onSearch}
       />
       <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
     </div>

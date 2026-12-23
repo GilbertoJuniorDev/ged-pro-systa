@@ -1,12 +1,11 @@
 'use client';
 
-import { useState } from 'react';
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form';
 import { DOSSIE_STATUS, NIVEL_ACESSO, type DossieDto, type NivelAcesso } from '@/types';
 import { useClasses } from '@/hooks/use-classes';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
-import { useDossie, useDossies } from '@/hooks/use-dossies';
+import { useDossie } from '@/hooks/use-dossies';
 import { useModoUso } from '@/hooks/use-modo-uso';
+import { useOpcoesDeDossie } from '@/hooks/use-opcoes-do-acervo';
 import { rotuloClassePorId } from '@/lib/classes';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Combobox } from '@/components/ui/combobox';
@@ -39,25 +38,18 @@ export function OndeGuardarFields({ form, departamentoId, podeMudarNivel }: Prop
     formState: { errors },
   } = form;
   const { isGed } = useModoUso();
-  const [busca, setBusca] = useState('');
   const [avulso, arquivoId, dossieId] = useWatch({ control, name: ['avulso', 'arquivoId', 'dossieId'] });
-  const { data: dossies } = useDossies(
-    {
+  const { options, onSearch } = useOpcoesDeDossie({
+    query: {
       departamentoId,
       ...(arquivoId === SEM_ARQUIVO ? { semArquivo: true } : { arquivoId }),
       // Dossiê encerrado não recebe documentos.
       status: DOSSIE_STATUS.ABERTO,
-      search: useDebouncedValue(busca, 300) || undefined,
-      limit: 100,
     },
-    { enabled: !avulso && arquivoId !== '' },
-  );
+    value: avulso ? '' : dossieId,
+    enabled: !avulso && arquivoId !== '',
+  });
   const { data: escolhido } = useDossie(avulso ? undefined : dossieId || undefined);
-  const options = (dossies?.data ?? []).map((d) => ({ value: d.id, label: d.nome }));
-  // A busca pode ter deixado o escolhido fora da lista.
-  if (escolhido && !options.some((o) => o.value === escolhido.id)) {
-    options.unshift({ value: escolhido.id, label: escolhido.nome });
-  }
 
   return (
     <>
@@ -136,7 +128,7 @@ export function OndeGuardarFields({ form, departamentoId, podeMudarNivel }: Prop
                     placeholder={arquivoId === '' ? 'Escolha antes o Arquivo' : 'Selecione o Dossiê'}
                     disabled={arquivoId === ''}
                     error={!!errors.dossieId}
-                    onSearch={setBusca}
+                    onSearch={onSearch}
                   />
                   {errors.dossieId ? (
                     <p className="mt-1 text-xs text-danger">{errors.dossieId.message}</p>

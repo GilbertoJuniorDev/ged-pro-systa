@@ -51,7 +51,7 @@ export function ClassificarDialog({ item, onClose, onClassificado }: Props) {
       title={item.tipo === 'dossie' ? 'Classificar dossiê' : 'Classificar documento'}
       description={
         semDepartamento
-          ? `"${item.nome}" está sem departamento. Ao classificar, ele vai para ${nomeDepartamento(departmentId ?? null)}, o Departamento ativo.`
+          ? `"${item.nome}" está sem departamento. Ao classificar, ele vai para ${nomeDepartamento(departmentId ?? null) ?? '—'}, o Departamento ativo.`
           : `"${item.nome}"`
       }
       onClose={onClose}

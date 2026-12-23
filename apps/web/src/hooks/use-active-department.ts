@@ -24,13 +24,16 @@ export function useActiveDepartment() {
   };
 }
 
-/** Nome de um departamento para exibição; administradores veem também o dos inativos. */
-export function useDepartmentName(): (id: string | null) => string {
+/**
+ * Nome de um departamento para exibição, ou `null` se a pessoa não o conhece: a tela decide o que
+ * dizer. Administradores veem também o dos inativos.
+ */
+export function useDepartmentName(): (id: string | null) => string | null {
   const { user } = useAuth();
   const { data: all } = useDepartments(isFullAccessRole(user?.role));
 
   return (id) =>
     id === null
       ? 'Sem departamento'
-      : ((all ?? user?.departamentos)?.find((department) => department.id === id)?.nome ?? '—');
+      : ((all ?? user?.departamentos)?.find((department) => department.id === id)?.nome ?? null);
 }

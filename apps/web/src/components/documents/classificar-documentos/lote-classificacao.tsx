@@ -63,7 +63,7 @@ export function LoteClassificacao({
           {semDepartamento === 1
             ? '1 documento sem departamento vai'
             : `${semDepartamento} documentos sem departamento vão`}{' '}
-          para {nomeDepartamento(departamentoId ?? null)}, o Departamento ativo.
+          para {nomeDepartamento(departamentoId ?? null) ?? '—'}, o Departamento ativo.
         </p>
       )}
       {limiteExcedido && (

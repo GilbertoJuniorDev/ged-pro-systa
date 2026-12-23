@@ -81,7 +81,7 @@ export function ComprovanteProtocolo({ documento, onNovo }: Props) {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Item label="Nome">{documento.nome}</Item>
           <Item label="Tipo documental">{documento.tipoDocumental?.nome ?? 'Não informado'}</Item>
-          <Item label="Departamento">{nomeDoDepartamento(documento.departamentoId)}</Item>
+          <Item label="Departamento">{nomeDoDepartamento(documento.departamentoId) ?? '—'}</Item>
         </div>
         {documento.hashSha256 && (
           <Item label="Hash SHA-256 do documento recebido">

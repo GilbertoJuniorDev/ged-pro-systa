@@ -33,7 +33,7 @@ export function ArquivoDados({ arquivo }: { readonly arquivo: ArquivoDto }) {
   const { acoes, janela } = useArquivoAcoes({
     onRemovido: () => setParams({ arquivo: undefined, page: undefined }),
   });
-  const tambemVisivelPara = arquivo.departamentoIds.map(nomeDepartamento).filter((nome) => nome !== '—');
+  const tambemVisivelPara = arquivo.departamentoIds.flatMap((id) => nomeDepartamento(id) ?? []);
 
   return (
     <>

@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import {
   useDossies,
   useDossie,
-  useDossieOptions,
   useCreateDossie,
   useUpdateDossie,
   useDeleteDossie,
@@ -140,24 +139,6 @@ describe('useDossie', () => {
   it('should not fetch when id is undefined', () => {
     renderHook(() => useDossie(undefined), { wrapper: createWrapper() });
     expect(mockedApiClient.get).not.toHaveBeenCalled();
-  });
-});
-
-describe('useDossieOptions', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('should unwrap the paginated result into a plain array capped at 100', async () => {
-    const dossies = [makeDossie(), makeDossie({ id: 'dossie-2' })];
-    mockedApiClient.get.mockResolvedValue({ data: dossies, total: 2, page: 1, limit: 100 });
-
-    const { result } = renderHook(() => useDossieOptions('dept-1'), { wrapper: createWrapper() });
-
-    await waitFor(() => expect(result.current.data).toEqual(dossies));
-    expect(mockedApiClient.get).toHaveBeenCalledWith('/dossies?departamentoId=dept-1&limit=100', {
-      token: 'test-token',
-    });
   });
 });
 
