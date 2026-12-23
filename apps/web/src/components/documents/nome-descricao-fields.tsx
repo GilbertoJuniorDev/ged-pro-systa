@@ -14,7 +14,7 @@ interface Props {
   readonly exemploDescricao: string;
 }
 
-/** Nome e descrição de um Arquivo ou Dossiê. */
+/** Nome e descrição de um Arquivo, Dossiê ou Documento. */
 export function NomeDescricaoFields({ nome, descricao, errors, exemploNome, exemploDescricao }: Props) {
   return (
     <>

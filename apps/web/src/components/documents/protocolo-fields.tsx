@@ -39,10 +39,11 @@ export function ProtocoloFields({ value, onChange, errors = {} }: Props) {
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-sm text-muted-foreground mb-1">
+          <label className="block text-sm text-muted-foreground mb-1" htmlFor="dataDocumento">
             Data do documento <span className="text-danger">*</span>
           </label>
           <DatePicker
+            id="dataDocumento"
             value={value.dataDocumento}
             onChange={(data) => set('dataDocumento', data)}
             placeholder="Data do documento"
@@ -57,10 +58,11 @@ export function ProtocoloFields({ value, onChange, errors = {} }: Props) {
           )}
         </div>
         <div>
-          <label className="block text-sm text-muted-foreground mb-1">
+          <label className="block text-sm text-muted-foreground mb-1" htmlFor="tipoDocumentalId">
             Tipo documental <span className="text-danger">*</span>
           </label>
           <Combobox
+            id="tipoDocumentalId"
             value={value.tipoDocumentalId ?? ''}
             onValueChange={(tipoDocumentalId) => set('tipoDocumentalId', tipoDocumentalId)}
             options={tipoOptions}
@@ -73,10 +75,11 @@ export function ProtocoloFields({ value, onChange, errors = {} }: Props) {
           )}
         </div>
         <div>
-          <label className="block text-sm text-muted-foreground mb-1">
+          <label className="block text-sm text-muted-foreground mb-1" htmlFor="origem">
             Origem <span className="text-danger">*</span>
           </label>
           <Combobox
+            id="origem"
             value={value.origem ?? ''}
             onValueChange={(origem) => {
               if (isOrigem(origem)) set('origem', origem);
