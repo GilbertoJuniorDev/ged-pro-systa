@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { Ellipsis, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { moveFocus } from './menu-focus';
 import { usePopover } from './use-popover';
 
 interface MenuActionBase {
@@ -28,22 +29,6 @@ interface ActionMenuProps {
 }
 
 const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-
-/** Setas, Home e End percorrem os itens, como em todo `role="menu"`. */
-function moveFocus(event: KeyboardEvent<HTMLElement>): void {
-  const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-  const current = items.findIndex((item) => item === document.activeElement);
-  const targets: Readonly<Record<string, number>> = {
-    ArrowDown: (current + 1) % items.length,
-    ArrowUp: (Math.max(current, 0) - 1 + items.length) % items.length,
-    Home: 0,
-    End: items.length - 1,
-  };
-  const target = targets[event.key];
-  if (target === undefined) return;
-  event.preventDefault();
-  items[target]?.focus();
-}
 
 function MenuItem({ action, onDone }: { readonly action: MenuAction; readonly onDone: () => void }) {
   const reasonId = useId();
