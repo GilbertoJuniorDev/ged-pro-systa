@@ -61,6 +61,7 @@ export const WORK_ITEMS: readonly NavItem[] = [
     label: 'Protocolo',
     href: '/documents/upload',
     moduloSlug: 'documentos',
+    requiredPermission: 'DOCUMENTS_CREATE',
     iconPaths: [
       'M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M12 12v9m0-9l-3 3m3-3l3 3',
     ],

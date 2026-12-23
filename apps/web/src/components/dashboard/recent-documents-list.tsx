@@ -5,6 +5,7 @@ import { FileStack } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { NivelAcesso, DocumentDto, DocumentFase } from '@/types';
 import { FASE_LABEL } from '@/lib/fases';
+import { cn } from '@/lib/utils';
 
 type RecentDocument = Pick<
   DocumentDto,
@@ -15,6 +16,8 @@ interface RecentDocumentsListProps {
   readonly documents: readonly RecentDocument[];
   readonly isLoading: boolean;
   readonly isError: boolean;
+  /** Sem o módulo Documentos, o Detalhe não abre: a linha não é um link. */
+  readonly abreDetalhe: boolean;
 }
 
 const NIVEL_ACESSO_BADGE: Record<NivelAcesso, string> = {
@@ -35,6 +38,8 @@ const FASE_BADGE: Record<DocumentFase, string> = {
   PERMANENTE: 'bg-foreground/5 text-muted-foreground',
 };
 
+const ROW = 'flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4';
+
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('pt-BR');
 }
@@ -54,7 +59,7 @@ function autoria({ protocoladoPor, createdAt }: RecentDocument): string {
 }
 
 /** Presentational — loading/error/data are owned by the caller (`useDocuments({ limit: 5 })`). */
-export function RecentDocumentsList({ documents, isLoading, isError }: RecentDocumentsListProps) {
+export function RecentDocumentsList({ documents, isLoading, isError, abreDetalhe }: RecentDocumentsListProps) {
   if (isError) {
     return <p className="text-danger text-sm">Erro ao carregar documentos recentes.</p>;
   }
@@ -80,33 +85,45 @@ export function RecentDocumentsList({ documents, isLoading, isError }: RecentDoc
 
   return (
     <div className="divide-y divide-border">
-      {documents.map((doc) => (
-        <Link
-          key={doc.id}
-          href={`/documents/${doc.id}`}
-          className="group flex flex-col gap-2 py-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-        >
-          <div className="min-w-0 flex-1">
-            <p className="font-medium break-words text-foreground transition-colors group-hover:text-primary sm:truncate">
-              {doc.nome}
-            </p>
-            <p className="text-xs break-words text-muted-foreground">{autoria(doc)}</p>
+      {documents.map((doc) =>
+        abreDetalhe ? (
+          <Link
+            key={doc.id}
+            href={`/documents/${doc.id}`}
+            className={cn(ROW, 'group focus:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+          >
+            <Conteudo doc={doc} />
+          </Link>
+        ) : (
+          <div key={doc.id} className={ROW}>
+            <Conteudo doc={doc} />
           </div>
-          <div className="flex shrink-0 gap-2">
-            {/* Fase só vem da API no modo GED. */}
-            {doc.fase && (
-              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${FASE_BADGE[doc.fase]}`}>
-                {FASE_LABEL[doc.fase]}
-              </span>
-            )}
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-medium ${NIVEL_ACESSO_BADGE[doc.nivelAcesso]}`}
-            >
-              {NIVEL_ACESSO_LABEL[doc.nivelAcesso]}
-            </span>
-          </div>
-        </Link>
-      ))}
+        ),
+      )}
     </div>
+  );
+}
+
+function Conteudo({ doc }: { readonly doc: RecentDocument }) {
+  return (
+    <>
+      <div className="min-w-0 flex-1">
+        <p className="font-medium break-words text-foreground transition-colors group-hover:text-primary sm:truncate">
+          {doc.nome}
+        </p>
+        <p className="text-xs break-words text-muted-foreground">{autoria(doc)}</p>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        {/* Fase só vem da API no modo GED. */}
+        {doc.fase && (
+          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${FASE_BADGE[doc.fase]}`}>
+            {FASE_LABEL[doc.fase]}
+          </span>
+        )}
+        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${NIVEL_ACESSO_BADGE[doc.nivelAcesso]}`}>
+          {NIVEL_ACESSO_LABEL[doc.nivelAcesso]}
+        </span>
+      </div>
+    </>
   );
 }

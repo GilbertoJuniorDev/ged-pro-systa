@@ -14,7 +14,11 @@ jest.mock('@/hooks/use-active-department', () => ({
   useActiveDepartment: () => ({ departmentId: 'dept-fin' }),
 }));
 jest.mock('./dashboard-greeting', () => ({ DashboardGreeting: () => null }));
-jest.mock('./recent-documents-list', () => ({ RecentDocumentsList: () => null }));
+jest.mock('./recent-documents-list', () => ({
+  RecentDocumentsList: ({ abreDetalhe }: { abreDetalhe: boolean }) => (
+    <div>Recentes {abreDetalhe ? 'com' : 'sem'} link</div>
+  ),
+}));
 // Os gráficos têm specs próprios; aqui só importa quais aparecem.
 jest.mock('./documentos-por-fase-chart', () => ({
   DocumentosPorFaseChart: () => <div>Gráfico de Fase</div>,
@@ -193,6 +197,28 @@ describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
     expect(cartao('Pendentes de classificação')).toHaveTextContent('5');
     expect(screen.getByRole('link', { name: 'Protocolar documento' })).toBeInTheDocument();
     expect(screen.queryByText('Gráfico de Fase')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['without the documentos module', { modulos: [], permissoes: ['DOCUMENTS_CREATE'] }],
+    ['without the permission to register', { modulos: ['documentos'], permissoes: [] }],
+  ])('should not invite to register a document %s', (_case, acesso) => {
+    entrarCom({ role: 'VIEWER', ...acesso });
+    renderizarCom({ ...resumoGed, totalDocumentos: 0 });
+
+    expect(screen.getByText('Nenhum documento neste departamento ainda')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Protocolar documento' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Protocole/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [['documentos'], 'com'],
+    [[], 'sem'],
+  ])('should link the recent documents only when the person opens Documentos: %j', (modulos, esperado) => {
+    entrarCom({ role: 'VIEWER', modulos, permissoes: [] });
+    renderizarCom(resumoGed);
+
+    expect(screen.getByText(`Recentes ${esperado} link`)).toBeInTheDocument();
   });
 
   describe('Armazenamento', () => {

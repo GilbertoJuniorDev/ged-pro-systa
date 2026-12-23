@@ -7,6 +7,7 @@ import type { DashboardSummaryDto } from '@/types';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useDocuments } from '@/hooks/use-documents';
 import { useDashboardSummary } from '@/hooks/use-dashboard';
+import { usePermissions } from '@/hooks/use-permissions';
 import { DashboardGreeting } from './dashboard-greeting';
 import { DashboardIndicadores } from './dashboard-indicadores';
 import { DashboardSkeleton } from './dashboard-skeleton';
@@ -23,6 +24,9 @@ const RECENT_DOCUMENTS_LIMIT = 5;
 /** Orchestrates the dashboard's data hooks and composes the KPI/chart/activity widgets. */
 export function DashboardOverview() {
   const { departmentId } = useActiveDepartment();
+  const { hasModuleAccess, hasPermission } = usePermissions();
+  // Sem o módulo, os endereços de Documentos só devolvem ao Dashboard.
+  const abreDocumentos = hasModuleAccess('documentos');
   const summaryQuery = useDashboardSummary(departmentId);
 
   const recentDocumentsQuery = useDocuments({
@@ -46,7 +50,7 @@ export function DashboardOverview() {
         <>
           <DashboardIndicadores resumo={summaryQuery.data} />
           {summaryQuery.data.totalDocumentos === 0 ? (
-            <EmptyState />
+            <EmptyState podeProtocolar={abreDocumentos && hasPermission('DOCUMENTS_CREATE')} />
           ) : (
             <DashboardCharts summary={summaryQuery.data} />
           )}
@@ -59,27 +63,32 @@ export function DashboardOverview() {
           documents={recentDocumentsQuery.data?.data ?? []}
           isLoading={recentDocumentsQuery.isLoading}
           isError={recentDocumentsQuery.isError}
+          abreDetalhe={abreDocumentos}
         />
       </div>
     </main>
   );
 }
 
-function EmptyState() {
+function EmptyState({ podeProtocolar }: { readonly podeProtocolar: boolean }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border py-16 text-center">
       <Files className="h-10 w-10 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
       <p className="font-medium text-foreground">Nenhum documento neste departamento ainda</p>
       <p className="max-w-sm text-sm text-muted-foreground">
-        Protocole o primeiro documento para ver os gráficos aqui.
+        {podeProtocolar
+          ? 'Protocole o primeiro documento para ver os gráficos aqui.'
+          : 'Os gráficos aparecem aqui depois do primeiro documento.'}
       </p>
-      <Link
-        href="/documents/upload"
-        className="mt-2 inline-flex items-center gap-2 rounded-pill bg-primary px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-      >
-        <Upload className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-        Protocolar documento
-      </Link>
+      {podeProtocolar && (
+        <Link
+          href="/documents/upload"
+          className="mt-2 inline-flex items-center gap-2 rounded-pill bg-primary px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+        >
+          <Upload className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          Protocolar documento
+        </Link>
+      )}
     </div>
   );
 }

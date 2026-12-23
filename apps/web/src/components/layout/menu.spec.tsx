@@ -20,7 +20,7 @@ const RAIZ = ['Dashboard', 'Acervo', 'Arquivos', 'Protocolo'];
 const CADASTROS = ['Departamentos', 'Usuários', 'Aparência', 'Empresa e modo de uso'];
 const SUPER = ['Módulos', 'Permissões', 'Assinatura', 'Logs de erro'];
 const GESTAO = ['Classificar documentos', 'Transferências', 'Exclusões pendentes'];
-const PERMISSOES = ['DOCUMENTS_CLASSIFY', 'DOCUMENTS_APPROVE_DELETE'];
+const PERMISSOES = ['DOCUMENTS_CREATE', 'DOCUMENTS_CLASSIFY', 'DOCUMENTS_APPROVE_DELETE'];
 
 interface Caso {
   readonly nome: string;
@@ -71,7 +71,7 @@ const CASOS: readonly Caso[] = [
   {
     nome: 'usuário sem as permissões, no GED',
     user: { role: 'VIEWER', modoUso: 'GED', modulos: ['documentos'] },
-    raiz: [...RAIZ, 'Gestão documental', PORTAL, 'Configurações'],
+    raiz: ['Dashboard', 'Acervo', 'Arquivos', 'Gestão documental', PORTAL, 'Configurações'],
     gestao: ['Transferências'],
     configuracoes: ['Plano de Classificação', 'Tabela de Temporalidade', 'Sobre'],
   },

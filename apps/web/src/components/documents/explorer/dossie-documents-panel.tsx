@@ -2,6 +2,7 @@
 
 import { useDocuments } from '@/hooks/use-documents';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
+import { usePermissions } from '@/hooks/use-permissions';
 import { Pagination } from '@/components/ui/pagination';
 import { DocumentsTable } from './documents-table';
 
@@ -9,6 +10,7 @@ const PAGE_LIMIT = 20;
 
 export function DossieDocumentsPanel({ dossieId }: { dossieId: string }) {
   const { params, setParams } = useExplorerParams();
+  const podeProtocolar = usePermissions().hasPermission('DOCUMENTS_CREATE');
   const { data, isError } = useDocuments({
     dossieId,
     search: params.q || undefined,
@@ -27,7 +29,7 @@ export function DossieDocumentsPanel({ dossieId }: { dossieId: string }) {
         emptyTitle={
           params.q ? 'Nenhum documento encontrado com os filtros atuais.' : 'Nenhum documento neste dossiê.'
         }
-        emptySuggestions={params.q ? undefined : ['Protocole um documento e vincule-o a este dossiê.']}
+        emptySuggestions={params.q || !podeProtocolar ? undefined : ['Protocole um documento e vincule-o a este dossiê.']}
       />
       {data && (
         <Pagination

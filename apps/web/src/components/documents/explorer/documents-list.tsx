@@ -4,6 +4,7 @@ import { useDocuments, useDocumentosIndicadores } from '@/hooks/use-documents';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { useModoUso } from '@/hooks/use-modo-uso';
+import { usePermissions } from '@/hooks/use-permissions';
 import { FASE_LABEL } from '@/lib/fases';
 import { FilterBar, FilterSelect } from '@/components/ui/filter-bar';
 import { Pagination } from '@/components/ui/pagination';
@@ -22,11 +23,10 @@ function tituloVazio(avulsos: boolean, restringe: boolean): string {
   return avulsos ? 'Nenhum documento avulso.' : 'Nenhum documento encontrado.';
 }
 
-function sugestoes(avulsos: boolean, restringe: boolean): readonly string[] {
+function sugestoes(avulsos: boolean, restringe: boolean, podeProtocolar: boolean): readonly string[] | undefined {
   if (restringe) return ['Verifique a ortografia', 'Remova algum filtro'];
-  return avulsos
-    ? ['Todo documento protocolado está vinculado a um dossiê.']
-    : ['Protocole o primeiro documento para começar.'];
+  if (avulsos) return ['Todo documento protocolado está vinculado a um dossiê.'];
+  return podeProtocolar ? ['Protocole o primeiro documento para começar.'] : undefined;
 }
 
 /** Aba Documentos, e os Documentos da aba Avulsos: totais, filtros, tabela e páginas. */
@@ -35,6 +35,7 @@ export function DocumentsList({ avulsos = false }: { readonly avulsos?: boolean 
   // No RED não há Fase: o filtro some e um `fase` residual na URL é ignorado.
   const { isGed } = useModoUso();
   const { departmentId } = useActiveDepartment();
+  const podeProtocolar = usePermissions().hasPermission('DOCUMENTS_CREATE');
   const fase = isGed ? params.fase : '';
   const dossieId = avulsos ? '' : params.filtroDossie;
 
@@ -102,7 +103,7 @@ export function DocumentsList({ avulsos = false }: { readonly avulsos?: boolean 
         showDossieColumn={!avulsos}
         usaClasse={usaClasse}
         emptyTitle={tituloVazio(avulsos, restringe)}
-        emptySuggestions={sugestoes(avulsos, restringe)}
+        emptySuggestions={sugestoes(avulsos, restringe, podeProtocolar)}
       />
 
       {data && (
