@@ -992,7 +992,14 @@ export interface ExclusaoPendenteDto {
   readonly motivo: string;
 }
 
+// POST /documents. `jaRegistrado`: o mesmo envio já tinha criado este Documento, e nada mudou agora.
+export interface DocumentoProtocoladoDto extends DocumentDto {
+  readonly jaRegistrado: boolean;
+}
+
 export interface UploadDocumentInput {
+  // Gerado por quem envia e repetido ao tentar de novo: o mesmo envio registra um Documento só.
+  readonly envioId?: string;
   readonly nome?: string;
   readonly descricao?: string | null;
   readonly validade?: string | null;

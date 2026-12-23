@@ -102,7 +102,8 @@ function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
       // Defaults que o banco preencheria.
       const row = {
         ...data,
-        id: banco.novoId(),
+        id: typeof data['id'] === 'string' ? data['id'] : banco.novoId(),
+        excluidoEm: null,
         isActive: true,
         createdAt: agora,
         updatedAt: agora,
@@ -114,6 +115,8 @@ function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
       const current = banco.documents.get(id);
       if (current) banco.documents.set(id, { ...current, ...data });
     },
+    findOne: async (_entity: unknown, { where }: { where: { id: string } }) =>
+      banco.carregarDocumento(where.id),
     findOneOrFail: async (_entity: unknown, { where }: { where: { id: string } }) =>
       banco.carregarDocumento(where.id),
   };
@@ -125,9 +128,10 @@ describe('Protocolar (integration)', () => {
   let jwtService: JwtService;
   let banco: Banco;
   let oficioId: string;
+  let auditoria: { log: jest.Mock };
 
-  function token(): string {
-    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' })}`;
+  function token(sub = 'user-uuid-1'): string {
+    return `Bearer ${jwtService.sign({ sub, email: 'u@ged.local', role: 'ADMIN' })}`;
   }
 
   function protocolar(campos: Record<string, string> = {}): request.Test {
@@ -147,6 +151,7 @@ describe('Protocolar (integration)', () => {
   beforeEach(async () => {
     banco = new Banco();
     oficioId = (await banco.tiposDocumentais.create({ nome: 'Ofício' })).id;
+    auditoria = { log: jest.fn().mockResolvedValue(undefined) };
     const storage = {
       save: jest.fn(async ({ buffer }: { buffer: Buffer }) => ({
         chave: `chave-${banco.documents.size + 1}`,
@@ -206,7 +211,7 @@ describe('Protocolar (integration)', () => {
             })),
           },
         },
-        { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
+        { provide: AuditLogsService, useValue: auditoria },
         { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
         { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
@@ -256,6 +261,57 @@ describe('Protocolar (integration)', () => {
 
     const numeros = respostas.map((r) => r.body.data.numeroProtocolo).sort();
     expect(numeros).toEqual([`${ano}/000001`, `${ano}/000002`, `${ano}/000003`]);
+  });
+
+  describe('envio repetido (a resposta se perdeu e a pessoa tentou de novo)', () => {
+    const ENVIO = '44444444-4444-4444-8444-444444444444';
+
+    it('should register the Documento once and answer with the one already registered', async () => {
+      const ano = anoNoFusoDaInstancia();
+      const primeira = await protocolar({ envioId: ENVIO, nome: 'Contrato' }).expect(201);
+
+      const segunda = await protocolar({ envioId: ENVIO, nome: 'Contrato corrigido' }).expect(201);
+
+      expect(primeira.body.data).toMatchObject({ numeroProtocolo: `${ano}/000001`, jaRegistrado: false });
+      expect(segunda.body.data).toMatchObject({
+        id: primeira.body.data.id,
+        numeroProtocolo: `${ano}/000001`,
+        nome: 'Contrato',
+        jaRegistrado: true,
+      });
+      expect(banco.documents.size).toBe(1);
+      expect(auditoria.log).toHaveBeenCalledTimes(1);
+    });
+
+    it('should refuse to answer with the Documento of another person', async () => {
+      await protocolar({ envioId: ENVIO }).expect(201);
+
+      await protocolar({ envioId: ENVIO }).set('Authorization', token('user-uuid-2')).expect(409);
+      expect(banco.documents.size).toBe(1);
+    });
+
+    it('should refuse the same envio with another Conteúdo', async () => {
+      await protocolar({ envioId: ENVIO }).expect(201);
+      const [row] = [...banco.documents.values()];
+      banco.documents.set(ENVIO, { ...row, hashSha256: 'outro' });
+
+      await protocolar({ envioId: ENVIO }).expect(409);
+      expect(banco.documents.size).toBe(1);
+    });
+
+    it('should say so when it was registered and then sent to the Lixeira', async () => {
+      await protocolar({ envioId: ENVIO }).expect(201);
+      const [row] = [...banco.documents.values()];
+      banco.documents.set(ENVIO, { ...row, excluidoEm: new Date() });
+
+      const { body } = await protocolar({ envioId: ENVIO }).expect(409);
+      expect(JSON.stringify(body)).toContain('Lixeira');
+    });
+
+    it('should refuse an envio that is not a UUID', async () => {
+      await protocolar({ envioId: 'abc' }).expect(400);
+      expect(banco.documents.size).toBe(0);
+    });
   });
 
   it('should restart the sequência in a new ano', async () => {
