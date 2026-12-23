@@ -23,6 +23,8 @@ interface ActionMenuProps {
   readonly target: string;
   /** `false` é ignorado, para escrever `podeEditar && {…}`. */
   readonly actions: readonly (MenuAction | false)[];
+  /** Usa o menu mesmo com uma ação só, para um ato destrutivo não ficar a um clique. */
+  readonly alwaysMenu?: boolean;
 }
 
 const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -119,7 +121,7 @@ function SingleAction({ target, action }: { readonly target: string; readonly ac
 }
 
 /** Ações de um item num menu. Com uma ação só, mostra o próprio botão dela. */
-export function ActionMenu({ target, actions }: ActionMenuProps) {
+export function ActionMenu({ target, actions, alwaysMenu = false }: ActionMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { containerRef, popoverRef, closeAndRefocus } = usePopover(isOpen, () => setIsOpen(false));
 
@@ -131,7 +133,7 @@ export function ActionMenu({ target, actions }: ActionMenuProps) {
   const available = actions.filter((action): action is MenuAction => action !== false);
   const [first] = available;
   if (!first) return null;
-  if (available.length === 1 && first.disabledReason === undefined) {
+  if (!alwaysMenu && available.length === 1 && first.disabledReason === undefined) {
     return <SingleAction target={target} action={first} />;
   }
 

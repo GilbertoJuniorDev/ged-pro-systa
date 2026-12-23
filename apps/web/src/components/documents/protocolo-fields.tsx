@@ -3,7 +3,7 @@
 import { ORIGEM_DOCUMENTO } from '@/types';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
-import { ORIGEM_LABEL } from './protocolo-details';
+import { ORIGEM_LABEL } from '@/lib/origem-documento';
 import { InteressadoFields } from './interessado-fields';
 import { useTiposDocumentais } from '@/hooks/use-tipos-documentais';
 import type { ProtocoloValue } from './protocolo-schema';

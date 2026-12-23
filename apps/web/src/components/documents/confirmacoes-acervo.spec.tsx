@@ -39,7 +39,7 @@ const DOCUMENTO = {
   classe: null, dossieId: null, numeroProtocolo: '2026/000001', hashSha256: null, dataDocumento: '2026-01-01', origem: null,
   tipoDocumental: null, interessadoNome: null, interessadoDocumento: null, fase: 'CORRENTE', faseDesde: '2026-01-01',
   arquivoNome: 'c.pdf', arquivoMimeType: 'application/pdf', arquivoTamanho: 10, isActive: true, acessoDepartamentoIds: [],
-  acessoUsuarioIds: [], excluidoEm: '2026-06-01T12:00:00Z',
+  acessoUsuarioIds: [], podeAlterar: true, excluidoEm: '2026-06-01T12:00:00Z',
   exclusaoPendente: { solicitadaEm: '2026-06-01T12:00:00Z', solicitadaPor: 'outro', motivo: 'Duplicado' }, ...DATAS,
 };
 const TIPO = { id: 't1', nome: 'Ofício', descricao: null, isActive: true, ...DATAS };
