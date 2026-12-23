@@ -20,7 +20,10 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/documents',
   useSearchParams: jest.fn(),
 }));
-jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
+jest.mock('@/lib/api-client', () => ({
+  ...jest.requireActual<object>('@/lib/api-client'),
+  apiClient: { get: jest.fn(), post: jest.fn() },
+}));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
 const FIN = { id: 'dept-fin', nome: 'Financeiro' };

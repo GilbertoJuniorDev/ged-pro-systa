@@ -16,10 +16,12 @@ export interface ItemSemClasse {
 interface Props {
   readonly item: ItemSemClasse;
   readonly onClose: () => void;
+  /** Recebeu a Classe; a janela fecha em seguida. */
+  readonly onClassificado?: () => void;
 }
 
 /** Dá Classe a um Dossiê ou Documento avulso (GED). O mesmo ato da fila Classificar documentos. */
-export function ClassificarDialog({ item, onClose }: Props) {
+export function ClassificarDialog({ item, onClose, onClassificado }: Props) {
   const classificar = useClassificarEmLote();
   const { departmentId } = useActiveDepartment();
   const nomeDepartamento = useDepartmentName();
@@ -35,7 +37,12 @@ export function ClassificarDialog({ item, onClose }: Props) {
         documentIds: item.tipo === 'documento' ? [item.id] : [],
         ...(semDepartamento ? { departamentoId: departmentId } : {}),
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: () => {
+          onClassificado?.();
+          onClose();
+        },
+      },
     );
   }
 

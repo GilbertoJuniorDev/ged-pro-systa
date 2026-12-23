@@ -112,9 +112,15 @@ export type {
   PortalAppearanceAdminDto,
   ClassificarDocumentosInput,
   ClassificacaoEmLoteResult,
+  DocumentoNaFilaDto,
+  DossieNaFilaDto,
+  ImpedimentoClassificacao,
+  ItemNaoClassificado,
+  SituacaoNaFila,
 } from '@ged/types';
 export {
   SUBSCRIPTION_STATUS,
+  MAX_ITENS_POR_LOTE,
   DESTINACAO_FINAL,
   UNIDADE_PRAZO,
   EVENTO_INICIO,
@@ -179,6 +185,8 @@ export interface ApiError {
   message: string;
   statusCode: number;
   code: string;
+  /** Dados do erro, em alguns casos: por exemplo, os itens que impediram um lote. */
+  details?: unknown;
 }
 
 export interface ApiResponse<T> {
