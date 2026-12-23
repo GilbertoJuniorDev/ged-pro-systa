@@ -94,6 +94,9 @@ async function simularListas(page: Page): Promise<void> {
     { ...modelo, nome: NOME_LONGO, exigeCadastro: true },
     { ...modelo, id: '00000000-0000-4000-8000-000000000002', nome: 'Edital de licitação', exigeCadastro: false },
   ];
+  await page.route(/\/public\/documents\/classes$/, (route) =>
+    route.fulfill({ json: { success: true, data: [modelo['classe']] } }),
+  );
   await page.route(/\/public\/documents(\/destaques|\/recentes)?(\?|$)/, (route) => {
     const url = new URL(route.request().url());
     const lista = url.pathname.endsWith('/documents');
@@ -308,4 +311,9 @@ test('busca, filtro por Classe e páginas continuam a funcionar sem sessão', as
   const busca = pedido('search=edital');
   await page.getByRole('textbox', { name: 'Buscar por nome do documento' }).fill('edital');
   expect((await busca).url()).toContain('page=1');
+
+  const filtro = pedido('classeId=c1');
+  await page.getByRole('button', { name: /Todas as classes/ }).click();
+  await page.getByRole('option', { name: '010.1 — Contratos' }).click();
+  expect((await filtro).url()).toContain('search=edital');
 });
