@@ -33,7 +33,7 @@ export default async function AdminUserDetailPage({ params }: Props) {
       <div className="mb-6">
         <Link
           href="/admin/users"
-          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex items-center text-sm text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
         >
           ← Usuários
         </Link>

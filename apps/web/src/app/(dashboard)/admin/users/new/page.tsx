@@ -13,7 +13,7 @@ export default function AdminUserNewPage() {
         <div className="flex items-center gap-3 mb-1">
           <Link
             href="/admin/users"
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex items-center text-sm text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
           >
             ← Usuários
           </Link>

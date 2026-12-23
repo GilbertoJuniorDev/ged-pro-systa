@@ -73,6 +73,19 @@
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-ged-heading), ui-sans-serif, system-ui, sans-serif;
   }
+
+  /* Na tela sensível ao toque, todo botão e campo tem ao menos 44 px de altura, sem classe nas
+     telas. Link com cara de botão: `pointer-coarse:min-h-11`. */
+  @media (pointer: coarse) {
+    :where(
+      button:not([data-sonner-toaster] *),
+      select,
+      textarea,
+      input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='hidden'])
+    ) {
+      min-height: 2.75rem;
+    }
+  }
 }
 
 /* ─── Versão da marca por fundo ──────────────────────────────
