@@ -1,74 +1,26 @@
-'use client';
-
 import { ShieldAlert } from 'lucide-react';
-import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useChartPalette } from './chart-colors';
+import { NIVEL_ACESSO } from '@ged/types';
+import type { DashboardNivelAcessoCounts } from '@ged/types';
+import { NIVEL_ACESSO_LABEL } from '@/components/documents/nivel-acesso-badge';
+import { BarList } from './bar-list';
+import { ChartCard } from './chart-card';
 
-interface DashboardNivelAcessoCounts {
-  readonly publico: number;
-  readonly restrito: number;
-  readonly sigiloso: number;
-}
+const TITULO = 'Documentos por nível de acesso';
 
-interface DocumentosPorNivelAcessoChartProps {
-  readonly data: DashboardNivelAcessoCounts;
-}
-
-/**
- * Público < Restrito < Sigiloso is an ascending sensitivity SCALE, not
- * three unrelated identities — ordinal job, one-hue ramp (light → dark),
- * rendered as a horizontal bar so the category names read in full. No
- * legend: the axis already carries identity, color only reinforces order.
- */
-export function DocumentosPorNivelAcessoChart({ data }: DocumentosPorNivelAcessoChartProps) {
-  const { nivelAcesso: ramp, chrome } = useChartPalette();
-  const total = data.publico + data.restrito + data.sigiloso;
-
+export function DocumentosPorNivelAcessoChart({ data }: { readonly data: DashboardNivelAcessoCounts }) {
   const rows = [
-    { label: 'Público', value: data.publico, color: ramp[0] },
-    { label: 'Restrito', value: data.restrito, color: ramp[1] },
-    { label: 'Sigiloso', value: data.sigiloso, color: ramp[2] },
+    { key: NIVEL_ACESSO.PUBLICO, label: NIVEL_ACESSO_LABEL.PUBLICO, value: data.publico },
+    { key: NIVEL_ACESSO.RESTRITO, label: NIVEL_ACESSO_LABEL.RESTRITO, value: data.restrito },
+    { key: NIVEL_ACESSO.SIGILOSO, label: NIVEL_ACESSO_LABEL.SIGILOSO, value: data.sigiloso },
   ];
 
   return (
-    <div className="flex flex-col rounded-card border border-border glass p-6 shadow-sm transition-all hover:shadow-lg">
-      <h3 className="mb-4 font-bold text-foreground">Documentos por nível de acesso</h3>
-
-      {total === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-muted-foreground">
-          <ShieldAlert className="h-8 w-8" strokeWidth={1.5} aria-hidden="true" />
-          <p className="text-sm">Nenhum documento cadastrado.</p>
-        </div>
-      ) : (
-        <div className="h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={rows} layout="vertical" margin={{ top: 8, right: 24, bottom: 8, left: 8 }}>
-              <XAxis type="number" hide />
-              <YAxis
-                type="category"
-                dataKey="label"
-                tickLine={false}
-                axisLine={false}
-                width={100}
-                tick={{ fill: chrome.axis, fontSize: 13 }}
-              />
-              <Tooltip
-                cursor={{ fill: chrome.grid, opacity: 0.4 }}
-                contentStyle={{ background: chrome.tooltipBg, border: `1px solid ${chrome.tooltipBorder}`, borderRadius: 8 }}
-                labelStyle={{ color: chrome.tooltipText }}
-                itemStyle={{ color: chrome.tooltipText }}
-                formatter={(value) => [value, 'Documentos']}
-              />
-              <Bar dataKey="value" barSize={20} radius={[0, 4, 4, 0]} isAnimationActive={false}>
-                {rows.map((row) => (
-                  <Cell key={row.label} fill={row.color} />
-                ))}
-                <LabelList dataKey="value" position="right" fill={chrome.axis} fontSize={13} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-    </div>
+    <ChartCard
+      title={TITULO}
+      icon={ShieldAlert}
+      empty={rows.every(({ value }) => value === 0) && 'Nenhum documento com nível de acesso neste departamento.'}
+    >
+      <BarList label={TITULO} rows={rows} />
+    </ChartCard>
   );
 }

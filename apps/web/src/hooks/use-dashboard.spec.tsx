@@ -2,9 +2,9 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useSession } from 'next-auth/react';
-import { useDashboardSummary, useDashboardAdminSummary } from './use-dashboard';
+import { useDashboardSummary } from './use-dashboard';
 import { apiClient } from '../lib/api-client';
-import type { DashboardAdminSummaryDto, DashboardSummaryDto } from '../types';
+import type { DashboardSummaryDto } from '../types';
 
 jest.mock('next-auth/react', () => ({
   useSession: jest.fn(),
@@ -33,20 +33,9 @@ function makeDashboardSummary(): DashboardSummaryDto {
     documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },
     documentosPorNivelAcesso: { publico: 5, restrito: 3, sigiloso: 2 },
     documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },
+    documentosPorClasse: [],
+    documentosSemClasse: 0,
     documentosCriadosPorMes: [{ mes: '2026-01', total: 10 }],
-  };
-}
-
-function makeDashboardAdminSummary(
-  overrides: Partial<DashboardAdminSummaryDto> = {},
-): DashboardAdminSummaryDto {
-  return {
-    documentosPorDepartamento: [
-      { departamentoId: 'dep-1', departamentoNome: 'Financeiro', totalDocumentos: 4 },
-    ],
-    totalUsuariosAtivos: 8,
-    totalDepartamentos: 2,
-    ...overrides,
   };
 }
 
@@ -132,66 +121,5 @@ describe('useDashboardSummary', () => {
     const { result } = renderHook(() => useDashboardSummary('dep-1'), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-  });
-});
-
-describe('useDashboardAdminSummary', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('should fetch admin summary for an ADMIN session', async () => {
-    mockedUseSession.mockReturnValue({
-      data: { user: { accessToken: 'test-token', role: 'ADMIN' } },
-      status: 'authenticated',
-    });
-    const adminSummary = makeDashboardAdminSummary();
-    mockedApiClient.get.mockResolvedValue(adminSummary);
-
-    const { result } = renderHook(() => useDashboardAdminSummary(), { wrapper: createWrapper() });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(result.current.data).toEqual(adminSummary);
-    expect(mockedApiClient.get).toHaveBeenCalledWith('/dashboard/admin-summary', {
-      token: 'test-token',
-    });
-  });
-
-  it('should fetch admin summary for a SUPER_ADMIN session', async () => {
-    mockedUseSession.mockReturnValue({
-      data: { user: { accessToken: 'test-token', role: 'SUPER_ADMIN' } },
-      status: 'authenticated',
-    });
-    const adminSummary = makeDashboardAdminSummary({ totalDepartamentos: 5 });
-    mockedApiClient.get.mockResolvedValue(adminSummary);
-
-    const { result } = renderHook(() => useDashboardAdminSummary(), { wrapper: createWrapper() });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(result.current.data).toEqual(adminSummary);
-  });
-
-  it('should stay disabled for a VIEWER session', () => {
-    mockedUseSession.mockReturnValue({
-      data: { user: { accessToken: 'test-token', role: 'VIEWER' } },
-      status: 'authenticated',
-    });
-
-    const { result } = renderHook(() => useDashboardAdminSummary(), { wrapper: createWrapper() });
-
-    expect(result.current.fetchStatus).toBe('idle');
-    expect(result.current.isPending).toBe(true);
-    expect(mockedApiClient.get).not.toHaveBeenCalled();
-  });
-
-  it('should stay disabled when there is no session', () => {
-    mockedUseSession.mockReturnValue({ data: undefined, status: 'unauthenticated' });
-
-    const { result } = renderHook(() => useDashboardAdminSummary(), { wrapper: createWrapper() });
-
-    expect(result.current.fetchStatus).toBe('idle');
-    expect(mockedApiClient.get).not.toHaveBeenCalled();
   });
 });

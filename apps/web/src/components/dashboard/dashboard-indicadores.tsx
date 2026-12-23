@@ -18,6 +18,7 @@ import { CONFIDENCIAIS } from '@/hooks/use-explorer-params';
 import { usePermissions } from '@/hooks/use-permissions';
 import { cn, formatBytes } from '@/lib/utils';
 import { ArmazenamentoBarra } from './armazenamento-barra';
+import { FILA_CLASSIFICAR } from './fila-classificar';
 import { StatCard } from './stat-card';
 import type { StatCardProps } from './stat-card';
 
@@ -102,8 +103,8 @@ function indicadoresDoModo(resumo: DashboardSummaryDto): Indicador[] {
       icon: Tags,
       tone: pendencia(resumo.itensPendentesClassificacao),
       hint: 'Dossiês e documentos avulsos sem Classe',
-      action: { href: '/documents/classificar-documentos', label: 'Classificar' },
-      permissao: 'DOCUMENTS_CLASSIFY',
+      action: { href: FILA_CLASSIFICAR.href, label: 'Classificar' },
+      permissao: FILA_CLASSIFICAR.permissao,
     },
     {
       title: 'Aptos para transferência',

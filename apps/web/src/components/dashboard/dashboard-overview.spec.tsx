@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import type { DashboardSummaryGedDto, DashboardSummaryRedDto } from '@/types';
-import { useDashboardAdminSummary, useDashboardSummary } from '@/hooks/use-dashboard';
+import { useDashboardSummary } from '@/hooks/use-dashboard';
 import { useDocuments } from '@/hooks/use-documents';
 import { useSession } from 'next-auth/react';
 import { DashboardOverview } from './dashboard-overview';
@@ -8,7 +8,6 @@ import { DashboardOverview } from './dashboard-overview';
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('@/hooks/use-dashboard', () => ({
   useDashboardSummary: jest.fn(),
-  useDashboardAdminSummary: jest.fn(),
 }));
 jest.mock('@/hooks/use-documents', () => ({ useDocuments: jest.fn() }));
 jest.mock('@/hooks/use-active-department', () => ({
@@ -16,7 +15,7 @@ jest.mock('@/hooks/use-active-department', () => ({
 }));
 jest.mock('./dashboard-greeting', () => ({ DashboardGreeting: () => null }));
 jest.mock('./recent-documents-list', () => ({ RecentDocumentsList: () => null }));
-// Os gráficos (Recharts) têm specs próprios; aqui só importa quais aparecem.
+// Os gráficos têm specs próprios; aqui só importa quais aparecem.
 jest.mock('./documentos-por-fase-chart', () => ({
   DocumentosPorFaseChart: () => <div>Gráfico de Fase</div>,
 }));
@@ -29,8 +28,11 @@ jest.mock('./documentos-por-nivel-acesso-chart', () => ({
 jest.mock('./documentos-por-mes-chart', () => ({
   DocumentosPorMesChart: () => <div>Gráfico por mês</div>,
 }));
-jest.mock('./documentos-por-departamento-chart', () => ({
-  DocumentosPorDepartamentoChart: () => null,
+jest.mock('./documentos-por-classe-chart', () => ({
+  DocumentosPorClasseChart: () => <div>Gráfico de Classe</div>,
+}));
+jest.mock('./documentos-por-tipo-documental-chart', () => ({
+  DocumentosPorTipoDocumentalChart: () => <div>Gráfico de Tipo documental</div>,
 }));
 
 const mockUseDashboardSummary = useDashboardSummary as jest.Mock;
@@ -51,6 +53,8 @@ const resumoRed: DashboardSummaryRedDto = {
   ...comuns,
   modoUso: 'RED',
   documentosConfidenciais: 40,
+  documentosPorTipoDocumental: [],
+  documentosSemTipoDocumental: 0,
 };
 
 const resumoGed: DashboardSummaryGedDto = {
@@ -61,6 +65,8 @@ const resumoGed: DashboardSummaryGedDto = {
   documentosAguardandoDestinacao: 2,
   documentosPorFase: { corrente: 300, intermediaria: 30, permanente: 10 },
   documentosPorDestinacaoFinal: { guardaPermanente: 100, eliminacao: 240 },
+  documentosPorClasse: [],
+  documentosSemClasse: 0,
 };
 
 function renderizarCom(resumo: DashboardSummaryRedDto | DashboardSummaryGedDto) {
@@ -73,13 +79,13 @@ function entrarCom(user: Record<string, unknown>) {
 }
 
 const cartao = (nome: string) => screen.getByRole('listitem', { name: nome });
+const graficos = () => screen.getAllByText(/^Gráfico/).map((grafico) => grafico.textContent);
 const nomes = () => screen.getAllByRole('listitem').map((item) => item.getAttribute('aria-label'));
 const atalho = (nome: string) => within(cartao(nome)).queryByRole('link')?.getAttribute('href') ?? null;
 
 describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
   beforeEach(() => {
     entrarCom({ role: 'ADMIN' });
-    (useDashboardAdminSummary as jest.Mock).mockReturnValue({ data: undefined });
     (useDocuments as jest.Mock).mockReturnValue({ data: undefined, isLoading: false, isError: false });
   });
 
@@ -121,7 +127,7 @@ describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
     expect(screen.queryByText('Aguardando destinação')).not.toBeInTheDocument();
     expect(screen.queryByText('Gráfico de Fase')).not.toBeInTheDocument();
     expect(screen.queryByText('Gráfico de Destinação')).not.toBeInTheDocument();
-    expect(screen.getByText('Gráfico de Nível de acesso')).toBeInTheDocument();
+    expect(graficos()).toEqual(['Gráfico de Tipo documental', 'Gráfico de Nível de acesso', 'Gráfico por mês']);
   });
 
   it('no GED mostra os oito indicadores, e só Aguardando destinação e Armazenamento sem atalho', () => {
@@ -153,8 +159,13 @@ describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
       'Aguardando destinação': null,
       Vencidos: '/documents?view=documentos&validade=VENCIDOS',
     });
-    expect(screen.getByText('Gráfico de Fase')).toBeInTheDocument();
-    expect(screen.getByText('Gráfico de Destinação')).toBeInTheDocument();
+    expect(graficos()).toEqual([
+      'Gráfico de Fase',
+      'Gráfico de Destinação',
+      'Gráfico de Classe',
+      'Gráfico de Nível de acesso',
+      'Gráfico por mês',
+    ]);
   });
 
   it('só oferece o atalho a quem abre a tela', () => {
