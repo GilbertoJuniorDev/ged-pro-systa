@@ -72,8 +72,9 @@ export function useUpdateClasse() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['classes'] });
-      // As listas de documentos trazem o código e o nome da Classe.
+      // As listas de documentos e o gráfico do Dashboard trazem o código e o nome da Classe.
       void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       avisos.sucesso('atualizada');
     },
     onError: (err) => avisos.erro(err, 'atualizar'),

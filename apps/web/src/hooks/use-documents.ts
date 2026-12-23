@@ -221,8 +221,8 @@ export function useDeleteDocument() {
         body: { motivo },
         token: session?.user?.accessToken,
       }),
-    onSuccess: () => {
-      invalidarAcervo(queryClient);
+    onSuccess: (_data, { id }) => {
+      invalidarAcervo(queryClient, id);
       toast.success('Documento enviado para a Lixeira');
     },
     onError: (err) => {

@@ -130,8 +130,8 @@ export function useDeleteDossie() {
       apiClient.delete<void>(`/dossies/${id}`, {
         token: session?.user?.accessToken,
       }),
-    onSuccess: () => {
-      invalidarAcervo(queryClient);
+    onSuccess: (_data, id) => {
+      invalidarAcervo(queryClient, id);
       toast.success('Dossiê removido com sucesso!');
     },
     onError: (err) => {

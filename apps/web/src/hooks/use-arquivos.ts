@@ -191,8 +191,8 @@ export function useDeleteArquivo() {
   return useMutation({
     mutationFn: (id: string) =>
       apiClient.delete<void>(`/arquivos/${id}`, { token: session?.user?.accessToken }),
-    onSuccess: () => {
-      invalidarAcervo(queryClient);
+    onSuccess: (_data, id) => {
+      invalidarAcervo(queryClient, id);
       toast.success('Arquivo removido com sucesso!');
     },
     onError: (err) => {

@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { apiClient } from '@/lib/api-client';
 import { useDeleteArquivo, useEncerrarArquivo, useReabrirArquivo, useUpdateArquivo } from './use-arquivos';
@@ -26,6 +26,7 @@ const LISTAS = {
   avulsos: ['documents', { semDossie: true }],
   fila: ['classificar-documentos', 'documentos', {}],
   lixeira: ['lixeira', {}],
+  dashboard: ['dashboard', 'summary', 'dep-1'],
 } as const;
 type Lista = keyof typeof LISTAS;
 
@@ -57,7 +58,7 @@ const CASOS: readonly Caso[] = [
   // Com um documento fora da Corrente, o Dossiê não pode mais receber Classe.
   { ato: 'a document is transferred', useAto: useTransferDocument, input: 'x', mudam: [...DOCUMENTOS, 'fila'] },
   { ato: 'items are classified', useAto: () => useClassificarEmLote(), input: {}, mudam: ['dossies', ...DOCUMENTOS, 'fila'] },
-  { ato: 'a Classe is changed', useAto: useUpdateClasse, input: { id: 'c1', payload: {} }, mudam: DOCUMENTOS },
+  { ato: 'a Classe is changed', useAto: useUpdateClasse, input: { id: 'c1', payload: {} }, mudam: [...DOCUMENTOS, 'dashboard'] },
 ];
 
 beforeEach(() => {
@@ -78,4 +79,28 @@ it.each(CASOS)('should refresh every list it changes when $ato', async ({ useAto
 
   const antigas = mudam.filter((lista) => !client.getQueryState(LISTAS[lista])?.isInvalidated);
   expect(antigas).toEqual([]);
+});
+
+it.each([
+  ['documents', useDeleteDocument, { id: 'x', motivo }],
+  ['dossies', useDeleteDossie, 'x'],
+  ['arquivos', useDeleteArquivo, 'x'],
+])('should not ask again for the open detail of what was deleted: %s', async (lista, useAto, input) => {
+  const client = new QueryClient();
+  const buscar = jest.fn().mockResolvedValue({});
+  const abertos = [[lista, 'detail', 'x', 'dep-1'], [lista, 'detail', 'outro', 'dep-1'], [lista, {}]];
+  const parar = abertos.map((queryKey) => {
+    client.setQueryData(queryKey, {});
+    return new QueryObserver(client, { queryKey, staleTime: Infinity, queryFn: () => buscar(queryKey) }).subscribe(jest.fn());
+  });
+  const wrapper = ({ children }: { readonly children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(useAto as Caso['useAto'], { wrapper });
+
+  await act(() => result.current.mutateAsync(input as never));
+
+  expect(buscar.mock.calls).toEqual([[abertos[1]], [abertos[2]]]);
+  expect(client.getQueryState([lista, 'detail', 'x', 'dep-1'])?.isInvalidated).toBe(true);
+  for (const cancelar of parar) cancelar();
 });
