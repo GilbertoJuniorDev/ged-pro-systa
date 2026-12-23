@@ -4,15 +4,24 @@ import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
-import type { DepartmentDto, UpsertDepartmentInput } from '../types';
+import type { DepartmentDto, DepartmentListItemDto, UpsertDepartmentInput } from '../types';
 
 export type CreateDepartmentPayload = UpsertDepartmentInput;
 
-export interface UpdateDepartmentPayload {
-  nome?: string;
-  sigla?: string;
-  descricao?: string | null;
-  isActive?: boolean;
+export type UpdateDepartmentPayload = Partial<UpsertDepartmentInput>;
+
+/**
+ * Depois de gravar: relê a lista e a sessão, de onde a Tarja e a seleção tiram os departamentos.
+ * Sem isso, a mudança só apareceria nelas na próxima releitura do perfil.
+ */
+function useRefreshDepartments(): () => void {
+  const { update } = useSession();
+  const queryClient = useQueryClient();
+
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ['departments'] });
+    void update({});
+  };
 }
 
 export function useDepartments(enabled: boolean = true) {
@@ -21,7 +30,7 @@ export function useDepartments(enabled: boolean = true) {
   return useQuery({
     queryKey: ['departments'],
     queryFn: () =>
-      apiClient.get<DepartmentDto[]>('/departments', {
+      apiClient.get<DepartmentListItemDto[]>('/departments', {
         token: session?.user?.accessToken,
       }),
     enabled: enabled && !!session?.user?.accessToken,
@@ -30,7 +39,7 @@ export function useDepartments(enabled: boolean = true) {
 
 export function useCreateDepartment() {
   const { data: session } = useSession();
-  const queryClient = useQueryClient();
+  const refresh = useRefreshDepartments();
 
   return useMutation({
     mutationFn: (payload: CreateDepartmentPayload) =>
@@ -38,7 +47,7 @@ export function useCreateDepartment() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['departments'] });
+      refresh();
       toast.success('Departamento criado com sucesso!');
     },
     onError: (err) => {
@@ -50,7 +59,7 @@ export function useCreateDepartment() {
 
 export function useUpdateDepartment() {
   const { data: session } = useSession();
-  const queryClient = useQueryClient();
+  const refresh = useRefreshDepartments();
 
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateDepartmentPayload }) =>
@@ -58,7 +67,7 @@ export function useUpdateDepartment() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['departments'] });
+      refresh();
       toast.success('Departamento atualizado com sucesso!');
     },
     onError: (err) => {
@@ -70,7 +79,7 @@ export function useUpdateDepartment() {
 
 export function useDeleteDepartment() {
   const { data: session } = useSession();
-  const queryClient = useQueryClient();
+  const refresh = useRefreshDepartments();
 
   return useMutation({
     mutationFn: (id: string) =>
@@ -78,7 +87,7 @@ export function useDeleteDepartment() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['departments'] });
+      refresh();
       toast.success('Departamento removido com sucesso!');
     },
     onError: (err) => {

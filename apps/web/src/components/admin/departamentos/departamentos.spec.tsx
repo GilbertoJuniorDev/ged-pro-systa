@@ -1,0 +1,184 @@
+import type { ReactElement } from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useSession } from 'next-auth/react';
+import type { DepartmentListItemDto } from '@ged/types';
+import { apiClient } from '@/lib/api-client';
+import { CreateDepartamentoDialog } from './create-departamento-dialog';
+import { DepartamentoList } from './departamento-list';
+import { EditDepartamentoDialog } from './edit-departamento-dialog';
+
+jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
+jest.mock('@/lib/api-client', () => ({
+  apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
+}));
+
+const api = jest.mocked(apiClient);
+const onClose = jest.fn();
+const update = jest.fn();
+
+const FIN: DepartmentListItemDto = {
+  id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', descricao: null, icone: 'moedas', cor: 'verde', isActive: true,
+  createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', usuariosCount: 3, documentosCount: 1250,
+};
+
+function abrir(elemento: ReactElement): void {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}>{elemento}</QueryClientProvider>);
+}
+const grupo = (nome: string) => screen.getByRole('group', { name: nome });
+const marcar = (nome: string, opcao: string) =>
+  fireEvent.click(within(grupo(nome)).getByRole('radio', { name: opcao }));
+const digitar = (rotulo: RegExp | string, value: string) =>
+  fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
+const clicar = (nome: string) => fireEvent.click(screen.getByRole('button', { name: nome }));
+const enviado = (metodo: 'post' | 'patch') => api[metodo].mock.calls[0]?.[1];
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  jest.mocked(useSession as jest.Mock).mockReturnValue({
+    data: { user: { sub: 'admin', role: 'ADMIN', accessToken: 't', departamentos: [FIN], selectedDepartmentId: 'outro' } },
+    update,
+  });
+  api.post.mockResolvedValue({});
+  api.patch.mockResolvedValue({});
+});
+
+describe('ícone e cor no cadastro', () => {
+  it('should create with the chosen icon, found by its subject, and colour', async () => {
+    abrir(<CreateDepartamentoDialog onClose={onClose} />);
+    digitar(/^Nome/, 'Jurídico');
+    digitar(/^Sigla/, 'JUR');
+    digitar('Buscar ícone…', 'juridico');
+    expect(within(grupo('Ícone')).getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual([
+      'Balança',
+      'Martelo',
+    ]);
+    marcar('Ícone', 'Balança');
+    marcar('Cor de destaque', 'Âmbar');
+    clicar('Criar Departamento');
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(enviado('post')).toMatchObject({ nome: 'Jurídico', sigla: 'JUR', icone: 'balanca', cor: 'ambar' });
+  });
+
+  it('should start neutral and preview the choice, naming it', () => {
+    abrir(<CreateDepartamentoDialog onClose={onClose} />);
+    const previa = () => screen.getByRole('group', { name: 'Prévia' });
+    expect(within(grupo('Ícone')).getByRole('radio', { name: 'Neutro' })).toBeChecked();
+    expect(within(grupo('Cor de destaque')).getByRole('radio', { name: 'Neutra' })).toBeChecked();
+    expect(previa().querySelector('[data-icone="neutro"][data-cor="neutra"]')).toBeInTheDocument();
+
+    digitar(/^Nome/, 'Transportes');
+    marcar('Ícone', 'Caminhão');
+    marcar('Cor de destaque', 'Azul');
+
+    expect(previa()).toHaveTextContent('Transportes');
+    expect(previa()).toHaveTextContent('Caminhão, Azul');
+    expect(previa().querySelector('[data-icone="caminhao"][data-cor="azul"]')).toBeInTheDocument();
+  });
+
+  it('should keep the choice while the search hides it, and not submit on Enter', () => {
+    abrir(<CreateDepartamentoDialog onClose={onClose} />);
+    marcar('Ícone', 'Caminhão');
+    digitar('Buscar ícone…', 'xyz');
+
+    expect(within(grupo('Ícone')).queryAllByRole('radio')).toEqual([]);
+    expect(screen.getByText('Nenhum ícone encontrado.')).toBeInTheDocument();
+    expect(fireEvent.keyDown(screen.getByLabelText('Buscar ícone…'), { key: 'Enter' })).toBe(false);
+    digitar('Buscar ícone…', '');
+    expect(within(grupo('Ícone')).getByRole('radio', { name: 'Caminhão' })).toBeChecked();
+  });
+
+  it('should show the current choice when editing and let it go back to neutral', async () => {
+    abrir(<EditDepartamentoDialog departamento={FIN} onClose={onClose} />);
+    expect(within(grupo('Ícone')).getByRole('radio', { name: 'Moedas' })).toBeChecked();
+    expect(within(grupo('Cor de destaque')).getByRole('radio', { name: 'Verde' })).toBeChecked();
+
+    marcar('Ícone', 'Neutro');
+    marcar('Cor de destaque', 'Neutra');
+    clicar('Salvar');
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(enviado('patch')).toMatchObject({ icone: null, cor: null });
+    expect(update).toHaveBeenCalled(); // a Tarja mostra a mudança sem esperar a releitura
+  });
+});
+
+describe('inativar', () => {
+  const pergunta = () => screen.queryByRole('dialog', { name: 'Inativar departamento?' });
+
+  function inativar(departamento = FIN) {
+    abrir(<EditDepartamentoDialog departamento={departamento} onClose={onClose} />);
+    fireEvent.click(screen.getByLabelText('Departamento ativo'));
+    clicar('Salvar');
+  }
+
+  it('should first say what leaves the lists and how many documents', async () => {
+    inativar();
+    await waitFor(() => expect(pergunta()).toHaveAccessibleDescription(/1\.250 documentos/));
+    expect(pergunta()).toHaveAccessibleDescription(/saem de todas as listas de trabalho/);
+    expect(pergunta()).toHaveAccessibleDescription(/até ele ser reativado/);
+    expect(api.patch).not.toHaveBeenCalled();
+
+    clicar('Inativar');
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(enviado('patch')).toMatchObject({ isActive: false });
+  });
+
+  it('should go back to the form, as it was, when the answer is no', async () => {
+    inativar();
+    await waitFor(() => expect(pergunta()).toBeInTheDocument());
+    fireEvent.click(within(pergunta() as HTMLElement).getByRole('button', { name: 'Cancelar' }));
+
+    expect(pergunta()).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Departamento ativo')).not.toBeChecked();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it('should keep the question open when the request fails', async () => {
+    api.patch.mockRejectedValueOnce(new Error('Falha simulada'));
+    inativar();
+    await waitFor(() => expect(pergunta()).toBeInTheDocument());
+    clicar('Inativar');
+
+    await waitFor(() => expect(api.patch).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Inativar' })).toBeEnabled());
+    expect(pergunta()).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('should warn who is working in it that another one will be asked', async () => {
+    jest.mocked(useSession as jest.Mock).mockReturnValue({
+      data: { user: { role: 'ADMIN', accessToken: 't', departamentos: [FIN], selectedDepartmentId: FIN.id } },
+      update,
+    });
+    inativar();
+    await waitFor(() => expect(pergunta()).toHaveAccessibleDescription(/é o seu Departamento ativo/));
+  });
+
+  it('should not ask when an inactive one is only edited or is reactivated', async () => {
+    abrir(<EditDepartamentoDialog departamento={{ ...FIN, isActive: false }} onClose={onClose} />);
+    digitar(/^Nome/, 'Finanças');
+    clicar('Salvar');
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(pergunta()).not.toBeInTheDocument();
+  });
+});
+
+it('should list icon, sigla and the number of users and documents of each department', async () => {
+  api.get.mockResolvedValue([FIN, { ...FIN, id: 'dept-rh', nome: 'RH', sigla: 'RH', icone: null, cor: null, usuariosCount: 0, documentosCount: 0 }]);
+  abrir(<DepartamentoList />);
+
+  const linha = await screen.findByRole('row', { name: /Financeiro/ });
+  const valor = (nome: string) => {
+    const indice = screen.getAllByRole('columnheader').findIndex((coluna) => coluna.textContent === nome);
+    return within(linha).getAllByRole('cell')[indice];
+  };
+  expect(linha.querySelector('[data-icone="moedas"][data-cor="verde"]')).toBeInTheDocument();
+  expect(valor('Sigla')).toHaveTextContent('FIN');
+  expect(valor('Usuários')).toHaveTextContent('3');
+  expect(valor('Documentos')).toHaveTextContent('1.250');
+  expect(screen.getByRole('row', { name: /RH/ }).querySelector('[data-icone="neutro"]')).toBeInTheDocument();
+});

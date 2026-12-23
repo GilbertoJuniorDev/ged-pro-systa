@@ -17,9 +17,9 @@ const DEPARTMENT = process.env['E2E_DEPARTMENT'] ?? '';
 
 /**
  * Entra como admin num Departamento ativo de verdade. Com um departamento só, ou com o último
- * usado neste navegador, o app entra direto; senão, escolhe na tela de seleção. Falha, dizendo o motivo, se a sessão não sair
- * da seleção: sem departamento as telas de trabalho não abrem, e cada teste falharia por outra
- * razão, ou passaria olhando a tela errada.
+ * usado neste navegador, o app entra direto; senão, escolhe na tela de seleção. Falha, dizendo o
+ * motivo, se a sessão não sair da seleção: sem departamento as telas de trabalho não abrem, e cada
+ * teste falharia por outra razão, ou passaria olhando a tela errada.
  */
 export async function loginAsAdmin(page: Page): Promise<void> {
   await page.goto('/login');
