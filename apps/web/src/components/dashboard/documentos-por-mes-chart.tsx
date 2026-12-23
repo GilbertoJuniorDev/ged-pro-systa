@@ -1,7 +1,7 @@
 'use client';
 
 import { TrendingUp } from 'lucide-react';
-import { Area, AreaChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, LabelList, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
 import type { DashboardDocumentosPorMes } from '@ged/types';
 import { ChartCard } from './chart-card';
 import { CHART_COLORS } from './chart-colors';
@@ -19,18 +19,12 @@ function formatMes(mes: string): string {
 
 const formatTotal = (total: unknown): string => Number(total).toLocaleString('pt-BR');
 
-interface DocumentosPorMesChartProps {
-  readonly data: readonly DashboardDocumentosPorMes[];
-  readonly className?: string;
-}
-
-/** Evolução no tempo, uma série só: linha com o valor em cada ponto, sem legenda. */
-export function DocumentosPorMesChart({ data, className }: DocumentosPorMesChartProps) {
+/** Evolução no tempo, uma série só: o valor vai em cada ponto, sem legenda nem eixo de valores. */
+export function DocumentosPorMesChart({ data }: { readonly data: readonly DashboardDocumentosPorMes[] }) {
   return (
     <ChartCard
       title={TITULO}
       icon={TrendingUp}
-      className={className}
       empty={
         data.every(({ total }) => total === 0) &&
         `Nenhum documento criado nos últimos ${data.length} meses.`
@@ -39,21 +33,15 @@ export function DocumentosPorMesChart({ data, className }: DocumentosPorMesChart
       {/* O desenho é só visual; a lista abaixo é a versão em texto. */}
       <div className="h-64" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={[...data]} margin={{ top: 24, right: 24, bottom: 0, left: -16 }} accessibilityLayer={false}>
-            <CartesianGrid stroke={CHART_COLORS.grid} vertical={false} />
+          <AreaChart data={[...data]} margin={{ top: 28, right: 24, bottom: 0, left: 24 }} accessibilityLayer={false}>
             <XAxis
               dataKey="mes"
               tickFormatter={formatMes}
+              interval={0}
               tickLine={false}
-              axisLine={false}
-              tick={{ fill: CHART_COLORS.axis, fontSize: 13 }}
-            />
-            <YAxis
-              allowDecimals={false}
-              tickFormatter={formatTotal}
-              tickLine={false}
-              axisLine={false}
-              tick={{ fill: CHART_COLORS.axis, fontSize: 13 }}
+              axisLine={{ stroke: CHART_COLORS.grid }}
+              tickMargin={8}
+              tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
             />
             <Tooltip
               cursor={{ stroke: CHART_COLORS.grid, strokeWidth: 1 }}

@@ -74,7 +74,7 @@ function ForaDoGrafico({ documentos, itensSemClasse }: ForaDoGraficoProps) {
           {abreFila && (
             <Link
               href={FILA_CLASSIFICAR.href}
-              className="rounded-control font-medium text-primary underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-control font-medium whitespace-nowrap text-primary underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Classificar agora
             </Link>

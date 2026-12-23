@@ -121,6 +121,8 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 
 **Dashboard**: os indicadores ficam em `components/dashboard/dashboard-indicadores.tsx`, um por linha, com o atalho para a lista que o número conta (e a permissão que a tela exige, em `permissao`). O número vem do resumo do Departamento ativo, contado na API com o filtro dessa lista: mude os dois juntos. O armazenamento é da empresa inteira. Clique real: `test/e2e/dashboard.e2e.spec.ts`.
 
+**Gráficos do Dashboard**: `ChartCard` (moldura e mensagem própria de vazio) com `BarList`, barras em HTML com rótulo e valor em texto e uma cor só, a primária: categoria nunca depende da cor. Muitas categorias passam por `agruparMenores` ("Outros"), e os itens sem categoria ficam numa barra neutra à parte. O que o gráfico não mostra é dito em `note`; número com link vem da mesma conta da lista aberta. Recharts só para evolução no tempo, com `CHART_COLORS` e uma lista `sr-only` com os valores. Clique real, Paleta extrema e casos-limite: `test/e2e/dashboard-graficos.e2e.spec.ts` (o departamento precisa de uma Classe de Guarda permanente).
+
 **Migrar uma tabela antiga:**
 
 1. Cada `<th>`/`<td>` vira uma coluna; os botões da linha viram `actions`, com as mesmas condições de permissão. Status repetido nos cadastros: `AtivoBadge`.
@@ -161,7 +163,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Proibido** (a regra de lint `ged/no-raw-color-classes` — `eslint-rules/raw-color-classes.js` — barra): rampas cruas (`slate-*`, `indigo-*`, `rose-*`…), `white`/`black`, arbitrários `[#…]`/`[rgb…]`/`[var(--color-…)]` e qualquer variante `dark:` — os tokens já trocam por Tema. Também não criar overrides `.light .x` em `globals.css`.
 - **Tema por trecho da tela**: um wrapper com `className="light"` (ou `"dark"`) força aquele Tema na subárvore — o ancestral marcado mais próximo vence. Ex.: painel de marca sempre escuro no login. O trecho recebe a Paleta do **Sistema**: não marque `light` dentro do Portal.
 - **Portal** (`app/(public)/portal`): os mesmos tokens, da Paleta da Aparência do Portal e sempre do Tema claro, no wrapper `.ged-portal` do `layout.tsx`. A mensagem do assinante fica acima do rodapé fixo da Systa. Clique real, sem sessão, com Paleta extrema e com zero, um e dois Logos: `test/e2e/portal.e2e.spec.ts`.
-- Em TS (SVG/Recharts, estilo inline), referenciar token com `tokenVar('primary')` de `lib/theme-style` — nunca hex nem `'var(--ged-…)'` escrito à mão. Hex só para cores de *dados* de gráfico (`components/dashboard/chart-colors.ts`).
+- Em TS (SVG/Recharts, estilo inline), referenciar token com `tokenVar('primary')` de `lib/theme-style` — nunca hex nem `'var(--ged-…)'` escrito à mão, inclusive em gráficos (`components/dashboard/chart-colors.ts`).
 - Verificação visual (dois Temas, RED e GED, 4 larguras; contraste e rolagem lateral): `test/e2e/VISUAL.md`. Página nova entra no catálogo `test/e2e/support/visual-screens.ts`.
 - Reusar primitives de `components/ui/*`. **Proibido** `<select>` / `<input type="date">` / `<input type="checkbox">` nativos → usar `Combobox` / `DatePicker` / `Checkbox`.
 - `next/image` (nunca `<img>`), `next/link` (nunca `<a>`). Copy em **PT-BR**.

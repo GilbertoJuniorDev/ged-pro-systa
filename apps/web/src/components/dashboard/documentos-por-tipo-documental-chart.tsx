@@ -29,6 +29,7 @@ export function DocumentosPorTipoDocumentalChart({ data, semTipo }: DocumentosPo
     <ChartCard
       title={TITULO}
       icon={FileType2}
+      className="lg:col-span-2"
       empty={rows.length === 0 && 'Nenhum documento por Tipo documental neste departamento.'}
     >
       <BarList label={TITULO} rows={rows} />

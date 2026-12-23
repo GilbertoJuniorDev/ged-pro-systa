@@ -108,7 +108,7 @@ function DashboardCharts({ summary }: { readonly summary: DashboardSummaryDto })
         />
       )}
       <DocumentosPorNivelAcessoChart data={summary.documentosPorNivelAcesso} />
-      <DocumentosPorMesChart data={summary.documentosCriadosPorMes} className="lg:col-span-2" />
+      <DocumentosPorMesChart data={summary.documentosCriadosPorMes} />
     </div>
   );
 }

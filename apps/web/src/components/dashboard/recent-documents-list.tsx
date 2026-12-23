@@ -84,7 +84,7 @@ export function RecentDocumentsList({ documents, isLoading, isError }: RecentDoc
         <Link
           key={doc.id}
           href={`/documents/${doc.id}`}
-          className="group flex flex-col gap-2 rounded-control py-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+          className="group flex flex-col gap-2 py-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between sm:gap-4"
         >
           <div className="min-w-0 flex-1">
             <p className="font-medium break-words text-foreground transition-colors group-hover:text-primary sm:truncate">

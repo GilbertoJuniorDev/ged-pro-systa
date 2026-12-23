@@ -152,6 +152,19 @@ describe('vidro', () => {
   });
 });
 
+describe('barras dos gráficos', () => {
+  // `BarList`, no Dashboard: a barra sobre o trilho `foreground/10`, dentro de um cartão de vidro.
+  it.each(CASES)('Tema %s, %s: a barra atinge 3:1 sobre o trilho', (mode, _label, palette) => {
+    const { tokens } = deriveSemanticTokens(palette, mode);
+    const trilhos = [tokens['canvas-from'], tokens.background, tokens['canvas-to']].map((atras) =>
+      over(`${tokens.foreground}1a`, over(tokens.glass, atras)),
+    );
+
+    expect(worst(tokens.primary, trilhos)).toBeGreaterThanOrEqual(3);
+    expect(worst(tokens['muted-foreground'], trilhos)).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('barra lateral', () => {
   const surfaces = (tokens: SemanticTokens) => [tokens.sidebar, tokens['sidebar-accent']];
 

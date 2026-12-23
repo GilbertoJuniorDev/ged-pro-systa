@@ -26,6 +26,7 @@ export function DocumentosPorClasseChart({ data, semClasse }: DocumentosPorClass
     <ChartCard
       title={TITULO}
       icon={FolderTree}
+      className="lg:col-span-2"
       empty={rows.length === 0 && 'Nenhum documento por Classe neste departamento.'}
     >
       <BarList label={TITULO} rows={rows} />
