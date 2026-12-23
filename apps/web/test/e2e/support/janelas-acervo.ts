@@ -97,14 +97,15 @@ export const JANELAS_ACERVO: readonly JanelaAcervo[] = [
     rota: '/documents/exclusoes-pendentes',
     titulo: 'Recusar pedido de exclusão?',
     modo: MODO_USO.GED,
-    botao: 'Recusar',
+    botao: MENU,
+    acao: 'Recusar',
     simular: {
       api: /:\d+\/documents\/exclusoes-pendentes\?(?!_rsc)/,
       campos: { exclusaoPendente: { solicitadaEm: '2026-06-15T12:00:00Z', solicitadaPor: 'outro', motivo: 'Duplicado' } },
     },
     ...motivo('Motivo da recusa'),
   },
-  { nome: 'transferir', rota: '/documents/transferencias', titulo: 'Transferir documento?', modo: MODO_USO.GED, botao: 'Transferir' },
+  { nome: 'transferir', rota: '/documents/transferencias', titulo: 'Transferir documento?', modo: MODO_USO.GED, botao: /^Transferir: / },
 ];
 
 /** Troca os campos em todos os itens da lista que a API devolve. */

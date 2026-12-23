@@ -45,6 +45,7 @@ describe('useExplorerParams — defaults and parsing', () => {
       classe: '',
       validade: '',
       filtroDossie: '',
+      aptos: '',
       avulsos: 'documentos',
     });
     expect(result.current.mode).toBe('view');

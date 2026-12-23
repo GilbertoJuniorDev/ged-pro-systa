@@ -10,7 +10,7 @@ import {
 import { usePermissions } from '@/hooks/use-permissions';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { useAuth } from '@/hooks/use-auth';
-import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
+import { useActiveDepartment } from '@/hooks/use-active-department';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
@@ -30,7 +30,7 @@ export function ExclusoesPendentesPageClient() {
   const [page, setPage] = useState(1);
   const [aprovarAlvo, setAprovarAlvo] = useState<DocumentDto | null>(null);
   const [recusarAlvo, setRecusarAlvo] = useState<DocumentDto | null>(null);
-  const { data, isLoading, isError } = useExclusoesPendentes({
+  const { data, isError } = useExclusoesPendentes({
     departamentoId: departmentId,
     incluirSemDepartamento: true,
     search: search || undefined,
@@ -40,11 +40,8 @@ export function ExclusoesPendentesPageClient() {
   });
   const { user } = useAuth();
   const usuarioId = user?.id ?? user?.sub;
-  const nomeDepartamento = useDepartmentName();
   const aprovar = useAprovarExclusao();
   const recusar = useRecusarExclusao();
-
-  const itens = data?.data ?? [];
 
   return (
     <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
@@ -60,8 +57,6 @@ export function ExclusoesPendentesPageClient() {
         <EmptyState title="Exclusões pendentes existem apenas no modo GED." />
       ) : !podeAprovar ? (
         <EmptyState title="Você não tem permissão para aprovar exclusões." />
-      ) : isError ? (
-        <p className="py-4 text-sm text-danger">Erro ao carregar os pedidos de exclusão.</p>
       ) : (
         <>
           <div className="mb-4 max-w-sm">
@@ -75,20 +70,22 @@ export function ExclusoesPendentesPageClient() {
             />
           </div>
           <ExclusoesPendentesTable
-            itens={itens}
-            isLoading={isLoading}
+            itens={data?.data}
+            error={isError && 'Erro ao carregar os pedidos de exclusão.'}
+            isFiltered={search !== ''}
             usuarioId={usuarioId}
-            nomeDepartamento={nomeDepartamento}
             onAprovar={setAprovarAlvo}
             onRecusar={setRecusarAlvo}
           />
-          <Pagination
-            total={data?.total ?? 0}
-            page={data?.page ?? page}
-            limit={data?.limit ?? PAGE_LIMIT}
-            onPageChange={setPage}
-            itemLabel={['pedido', 'pedidos']}
-          />
+          {data && (
+            <Pagination
+              total={data.total}
+              page={data.page}
+              limit={data.limit}
+              onPageChange={setPage}
+              itemLabel={['pedido', 'pedidos']}
+            />
+          )}
         </>
       )}
 
