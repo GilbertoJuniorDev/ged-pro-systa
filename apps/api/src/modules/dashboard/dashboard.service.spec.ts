@@ -43,6 +43,14 @@ describe('DashboardService', () => {
       guardaPermanente: 6,
       eliminacao: 4,
     });
+    dashboardRepository.countByClasse.mockResolvedValue({
+      classes: [{ classeId: 'c-1', codigo: '010.1', nome: 'Notas fiscais', total: 8 }],
+      semClasse: 2,
+    });
+    dashboardRepository.countByTipoDocumental.mockResolvedValue({
+      tipos: [{ tipoDocumentalId: 't-1', nome: 'Contrato', total: 9 }],
+      semTipo: 1,
+    });
     dashboardRepository.countArquivos.mockResolvedValue(3);
     dashboardRepository.countPendentesClassificacao.mockResolvedValue(1);
     dashboardRepository.countAptosTransferencia.mockResolvedValue(2);
@@ -59,6 +67,8 @@ describe('DashboardService', () => {
       countByFase: jest.fn(),
       countByNivelAcesso: jest.fn(),
       countByDestinacaoFinal: jest.fn(),
+      countByClasse: jest.fn(),
+      countByTipoDocumental: jest.fn(),
       countArquivos: jest.fn(),
       countPendentesClassificacao: jest.fn(),
       countAptosTransferencia: jest.fn(),
@@ -163,9 +173,12 @@ describe('DashboardService', () => {
           documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },
           documentosPorNivelAcesso: { publico: 5, restrito: 4, sigiloso: 1 },
           documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },
+          documentosPorClasse: [{ classeId: 'c-1', codigo: '010.1', nome: 'Notas fiscais', total: 8 }],
+          documentosSemClasse: 2,
         }),
       );
       expect(result).toMatchObject({ documentosVencidos: 6 });
+      expect(result).not.toHaveProperty('documentosPorTipoDocumental');
     });
 
     describe('com departamento', () => {
@@ -200,6 +213,7 @@ describe('DashboardService', () => {
           'countByFase',
           'countByNivelAcesso',
           'countByDestinacaoFinal',
+          'countByClasse',
           'countPendentesClassificacao',
           'countAptosTransferencia',
           'countAguardandoDestinacao',
@@ -240,8 +254,11 @@ describe('DashboardService', () => {
           armazenamentoTotalBytes: 2048,
           documentosVencidos: 6,
           documentosConfidenciais: 5,
+          documentosPorTipoDocumental: [{ tipoDocumentalId: 't-1', nome: 'Contrato', total: 9 }],
+          documentosSemTipoDocumental: 1,
         }),
       );
+      expect(result).not.toHaveProperty('documentosPorClasse');
       expect(result).not.toHaveProperty('documentosPorFase');
       expect(result).not.toHaveProperty('documentosAptosTransferencia');
       expect(dashboardRepository.countAptosTransferencia).not.toHaveBeenCalled();

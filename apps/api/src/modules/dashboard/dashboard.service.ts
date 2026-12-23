@@ -81,10 +81,13 @@ export class DashboardService {
     };
 
     if (modoUso === MODO_USO.RED) {
+      const { tipos, semTipo } = await this.dashboardRepository.countByTipoDocumental(filtro);
       return new DashboardSummaryRedResponseDto({
         ...comuns,
         // KPI "Confidenciais": tudo que não é Público (Restrito + Sigiloso).
         documentosConfidenciais: documentosPorNivelAcesso.restrito + documentosPorNivelAcesso.sigiloso,
+        documentosPorTipoDocumental: tipos,
+        documentosSemTipoDocumental: semTipo,
       });
     }
 
@@ -94,12 +97,14 @@ export class DashboardService {
       documentosAguardandoDestinacao,
       documentosPorFase,
       documentosPorDestinacaoFinal,
+      { classes, semClasse },
     ] = await Promise.all([
       this.dashboardRepository.countPendentesClassificacao(filtro),
       this.dashboardRepository.countAptosTransferencia(filtro),
       this.dashboardRepository.countAguardandoDestinacao(filtro),
       this.dashboardRepository.countByFase(filtro),
       this.dashboardRepository.countByDestinacaoFinal(filtro),
+      this.dashboardRepository.countByClasse(filtro),
     ]);
     return new DashboardSummaryGedResponseDto({
       ...comuns,
@@ -108,6 +113,8 @@ export class DashboardService {
       documentosAguardandoDestinacao,
       documentosPorFase,
       documentosPorDestinacaoFinal,
+      documentosPorClasse: classes,
+      documentosSemClasse: semClasse,
     });
   }
 

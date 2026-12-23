@@ -1,11 +1,13 @@
 import type {
   ArmazenamentoEmpresa,
+  DashboardClasseCount,
   DashboardNivelAcessoCounts,
   DashboardDestinacaoFinalCounts,
   DashboardDocumentosPorMes,
   DashboardFaseCounts,
   DashboardSummaryGedDto,
   DashboardSummaryRedDto,
+  DashboardTipoDocumentalCount,
 } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 
@@ -18,6 +20,8 @@ export class DashboardSummaryRedResponseDto implements DashboardSummaryRedDto {
   readonly armazenamentoEmpresa!: ArmazenamentoEmpresa;
   readonly documentosVencidos!: number;
   readonly documentosConfidenciais!: number;
+  readonly documentosPorTipoDocumental!: readonly DashboardTipoDocumentalCount[];
+  readonly documentosSemTipoDocumental!: number;
   readonly documentosPorNivelAcesso!: DashboardNivelAcessoCounts;
   readonly documentosCriadosPorMes!: readonly DashboardDocumentosPorMes[];
 
@@ -38,6 +42,8 @@ export class DashboardSummaryGedResponseDto implements DashboardSummaryGedDto {
   readonly documentosAguardandoDestinacao!: number;
   readonly documentosPorFase!: DashboardFaseCounts;
   readonly documentosPorDestinacaoFinal!: DashboardDestinacaoFinalCounts;
+  readonly documentosPorClasse!: readonly DashboardClasseCount[];
+  readonly documentosSemClasse!: number;
   readonly documentosPorNivelAcesso!: DashboardNivelAcessoCounts;
   readonly documentosCriadosPorMes!: readonly DashboardDocumentosPorMes[];
 

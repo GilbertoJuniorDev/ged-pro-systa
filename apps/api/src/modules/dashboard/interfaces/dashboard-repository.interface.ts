@@ -1,3 +1,4 @@
+import type { DashboardClasseCount, DashboardTipoDocumentalCount } from '@ged/types';
 import type { AccessScope } from '../../documents/access-scope';
 
 export const DASHBOARD_REPOSITORY = 'DASHBOARD_REPOSITORY';
@@ -17,6 +18,16 @@ export interface DashboardNivelAcessoCounts {
 export interface DashboardDestinacaoFinalCounts {
   readonly guardaPermanente: number;
   readonly eliminacao: number;
+}
+
+export interface DashboardClasseCounts {
+  readonly classes: readonly DashboardClasseCount[];
+  readonly semClasse: number;
+}
+
+export interface DashboardTipoDocumentalCounts {
+  readonly tipos: readonly DashboardTipoDocumentalCount[];
+  readonly semTipo: number;
 }
 
 export interface DashboardDocumentosPorMesRow {
@@ -44,6 +55,9 @@ export interface IDashboardRepository {
   countByFase(filtro: DashboardFiltro): Promise<DashboardFaseCounts>;
   countByNivelAcesso(filtro: DashboardFiltro): Promise<DashboardNivelAcessoCounts>;
   countByDestinacaoFinal(filtro: DashboardFiltro): Promise<DashboardDestinacaoFinalCounts>;
+  // Pela Classe que o item da lista mostra: a própria ou, em Dossiê, a do Dossiê.
+  countByClasse(filtro: DashboardFiltro): Promise<DashboardClasseCounts>;
+  countByTipoDocumental(filtro: DashboardFiltro): Promise<DashboardTipoDocumentalCounts>;
   countArquivos(filtro: DashboardFiltro): Promise<number>;
   // Itens da fila Classificar documentos: Dossiês sem Classe + Documentos avulsos sem Classe.
   countPendentesClassificacao(filtro: DashboardFiltro): Promise<number>;

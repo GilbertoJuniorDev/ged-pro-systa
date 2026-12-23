@@ -12,6 +12,7 @@ import {
   MODO_USO,
   ROLE,
   Temporalidade,
+  TipoDocumental,
   UNIDADE_PRAZO,
   User,
 } from '@ged/database';
@@ -22,6 +23,7 @@ import { ArquivosService } from '@/modules/arquivos/arquivos.service';
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
 import { DashboardRepository } from '@/modules/dashboard/dashboard.repository';
 import { DashboardService } from '@/modules/dashboard/dashboard.service';
+import type { DocumentResponseDto } from '@/modules/documents/dto/document-response.dto';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { DocumentsService } from '@/modules/documents/documents.service';
 import type { DocumentQueryFilter } from '@/modules/documents/interfaces/document-repository.interface';
@@ -242,6 +244,24 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
         };
   }
 
+  /** O que os próprios itens da lista dizem: `chave` de cada um, com a sua contagem. */
+  async function dosItens(
+    quem: JwtPayload,
+    departamentoId: string,
+    chave: (documento: DocumentResponseDto) => string | null | undefined,
+  ): Promise<Record<string, number>> {
+    const { data } = await documents.findAll({ departamentoId, limit: 100 }, quem);
+    const contagem: Record<string, number> = {};
+    for (const item of data) {
+      const nome = String(chave(documents.toResponseDto(item)) ?? 'nenhum');
+      contagem[nome] = (contagem[nome] ?? 0) + 1;
+    }
+    return contagem;
+  }
+
+  const semZeros = (contagem: Record<string, number>): Record<string, number> =>
+    Object.fromEntries(Object.entries(contagem).filter(([, total]) => total > 0));
+
   /** As mesmas consultas que cada tela faz ao ser aberta pelo atalho. */
   async function listas(quem: JwtPayload, departamentoId: string): Promise<Record<string, number>> {
     const limit = 100;
@@ -295,6 +315,97 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     });
     const resumo = await dashboard.getSummary(leitor, fin);
     expect(resumo).toMatchObject({ documentosAguardandoDestinacao: 1 });
+  });
+
+  it('should compose every chart of the GED with the items of the list, for each papel', async () => {
+    aoRelogio('2026-12-19T22:30:00-03:00');
+    await acervo();
+    const semTemporalidade = await manager.save(Classe, { codigo: '997.8', nome: 'Sem Temporalidade' });
+    await documento('Classe sem Temporalidade', { classe_id: semTemporalidade.id });
+    const permanente = await temporalidade('997.9', { destinacao: DESTINACAO_FINAL.GUARDA_PERMANENTE });
+    await documento('recolhido', {
+      classe_id: permanente.classeId, temporalidade_id: permanente.id, fase: 'PERMANENTE', nivel_acesso: 'SIGILOSO',
+    });
+
+    for (const [papel, quem] of papeis) {
+      for (const departamentoId of papel === 'VIEWER do departamento' ? [fin] : [fin, rh]) {
+        const resumo = await dashboard.getSummary(quem, departamentoId);
+        if (resumo.modoUso !== MODO_USO.GED) throw new Error('esperava o resumo do GED');
+        const { documentosPorFase: fase, documentosPorDestinacaoFinal: destinacao, documentosPorClasse } = resumo;
+
+        const classes = Object.fromEntries(documentosPorClasse.map(({ codigo, total: n }) => [codigo, n]));
+        expect({ papel, ...semZeros({ ...classes, nenhum: resumo.documentosSemClasse }) }).toEqual({
+          papel,
+          ...(await dosItens(quem, departamentoId, (d) => d.classe?.codigo)),
+        });
+        for (const { classeId, total: n } of documentosPorClasse) {
+          expect((await documents.findAll({ departamentoId, classeId, limit: 100 }, quem)).total).toBe(n);
+        }
+        expect(semZeros({
+          CORRENTE: fase.corrente, INTERMEDIARIA: fase.intermediaria, PERMANENTE: fase.permanente,
+        })).toEqual(await dosItens(quem, departamentoId, (d) => d.fase));
+        const comDestinacao = destinacao.eliminacao + destinacao.guardaPermanente;
+        expect(semZeros({
+          ELIMINACAO: destinacao.eliminacao,
+          GUARDA_PERMANENTE: destinacao.guardaPermanente,
+          nenhum: resumo.totalDocumentos - comDestinacao,
+        })).toEqual(await dosItens(quem, departamentoId, (d) => d.destinacao));
+      }
+    }
+  });
+
+  it('should count in a Classe the documents of its Dossiês, biggest first', async () => {
+    aoRelogio('2026-12-19T22:30:00-03:00');
+    await acervo();
+    const resumo = await dashboard.getSummary(usuario(ROLE.ADMIN, 'admin'), fin);
+
+    expect(resumo).toMatchObject({
+      documentosPorClasse: [
+        { codigo: '997.1', nome: 'Classe 997.1', total: 4 },
+        { codigo: '997.2', nome: 'Classe 997.2', total: 2 },
+      ],
+      // 5 avulsos e o que está em Dossiê sem Classe.
+      documentosSemClasse: 6,
+    });
+  });
+
+  it('should compose the charts of the RED with the items of the list, for each papel', async () => {
+    modoUso = MODO_USO.RED;
+    aoRelogio('2026-12-19T22:30:00-03:00');
+    await acervo();
+    const tipo = async (nome: string): Promise<string> => (await manager.save(TipoDocumental, { nome })).id;
+    const nota = await tipo('Nota de teste');
+    const oficio = await tipo('Ofício de teste');
+    await documento('nota', { tipo_documental_id: nota });
+    await documento('nota sigilosa', { tipo_documental_id: nota, nivel_acesso: 'SIGILOSO' });
+    await documento('nota na Lixeira', { tipo_documental_id: nota, excluido_em: new Date(), motivo_exclusao: 'x' });
+    await documento('nota do RH', { tipo_documental_id: nota, departamento_id: rh, nivel_acesso: 'RESTRITO' });
+    await documento('ofício', { tipo_documental_id: oficio });
+
+    for (const [papel, quem] of papeis) {
+      for (const departamentoId of papel === 'VIEWER do departamento' ? [fin] : [fin, rh]) {
+        const resumo = await dashboard.getSummary(quem, departamentoId);
+        if (resumo.modoUso !== MODO_USO.RED) throw new Error('esperava o resumo do RED');
+        const tipos = Object.fromEntries(
+          resumo.documentosPorTipoDocumental.map(({ nome, total: n }) => [nome, n]),
+        );
+        expect({ papel, ...semZeros({ ...tipos, nenhum: resumo.documentosSemTipoDocumental }) }).toEqual({
+          papel,
+          ...(await dosItens(quem, departamentoId, (d) => d.tipoDocumental?.nome)),
+        });
+        const { publico, restrito, sigiloso } = resumo.documentosPorNivelAcesso;
+        expect(semZeros({ PUBLICO: publico, RESTRITO: restrito, SIGILOSO: sigiloso })).toEqual(
+          await dosItens(quem, departamentoId, (d) => d.nivelAcesso),
+        );
+      }
+    }
+    expect(await dashboard.getSummary(papeis[1]?.[1] ?? usuario(ROLE.ADMIN, 'admin'), fin)).toMatchObject({
+      documentosPorTipoDocumental: [
+        { nome: 'Nota de teste', total: 2 },
+        { nome: 'Ofício de teste', total: 1 },
+      ],
+      documentosSemTipoDocumental: 12,
+    });
   });
 
   it('should measure the storage of the whole company, the same for every departamento and user', async () => {

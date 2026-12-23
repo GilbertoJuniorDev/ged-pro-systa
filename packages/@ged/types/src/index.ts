@@ -965,6 +965,20 @@ export interface DashboardDestinacaoFinalCounts {
   readonly eliminacao: number;
 }
 
+/** Classe própria do documento ou, em Dossiê, a do Dossiê. */
+export interface DashboardClasseCount {
+  readonly classeId: string;
+  readonly codigo: string;
+  readonly nome: string;
+  readonly total: number;
+}
+
+export interface DashboardTipoDocumentalCount {
+  readonly tipoDocumentalId: string;
+  readonly nome: string;
+  readonly total: number;
+}
+
 export interface DashboardDocumentosPorMes {
   readonly mes: string;
   readonly total: number;
@@ -995,6 +1009,9 @@ export interface DashboardSummaryRedDto extends DashboardSummaryBaseDto {
   readonly modoUso: typeof MODO_USO.RED;
   /** KPI "Confidenciais": documentos Restritos + Sigilosos. */
   readonly documentosConfidenciais: number;
+  /** Só os tipos com documentos, do maior para o menor. */
+  readonly documentosPorTipoDocumental: readonly DashboardTipoDocumentalCount[];
+  readonly documentosSemTipoDocumental: number;
 }
 
 /** Modo GED: KPIs do ciclo de vida (mesmas regras do módulo de ciclo de vida da API). */
@@ -1006,6 +1023,10 @@ export interface DashboardSummaryGedDto extends DashboardSummaryBaseDto {
   readonly documentosAguardandoDestinacao: number;
   readonly documentosPorFase: DashboardFaseCounts;
   readonly documentosPorDestinacaoFinal: DashboardDestinacaoFinalCounts;
+  /** Só as Classes com documentos, da maior para a menor. */
+  readonly documentosPorClasse: readonly DashboardClasseCount[];
+  /** Documentos, avulsos ou em Dossiê, sem Classe; os itens da fila são `itensPendentesClassificacao`. */
+  readonly documentosSemClasse: number;
 }
 
 /** Resumo do Dashboard: o conjunto de KPIs depende do Modo de uso (`modoUso`). */
