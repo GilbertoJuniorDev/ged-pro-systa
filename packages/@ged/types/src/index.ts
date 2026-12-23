@@ -156,6 +156,113 @@ export interface TelefoneDto {
 
 export type PhoneDto = TelefoneDto;
 
+/**
+ * Tudo o que o sistema grava na Auditoria. A lista é fechada de propósito: uma ação ou um tipo de
+ * item novo entra aqui, e a web só compila depois de lhe dar um nome em português. Registros
+ * antigos podem trazer outros nomes, por isso `AuditLogDto` continua com texto livre.
+ */
+export const AUDIT_ACTIONS = [
+  'LOGIN',
+  'LOGOUT',
+  'CRIAR_USUARIO',
+  'ATUALIZAR_USUARIO',
+  'DELETAR_USUARIO',
+  'ASSIGN_PERMISSION',
+  'REVOKE_PERMISSION',
+  'CREATE_PERMISSION',
+  'UPDATE_PERMISSION',
+  'DELETE_PERMISSION',
+  'CRIAR_DEPARTAMENTO',
+  'ATUALIZAR_DEPARTAMENTO',
+  'DELETAR_DEPARTAMENTO',
+  'CRIAR_DOCUMENTO',
+  'ATUALIZAR_DOCUMENTO',
+  'CLASSIFICAR_DOCUMENTO',
+  'TRANSFERIR_DOCUMENTO',
+  'RECOLHER_DOCUMENTO',
+  'ADOTAR_TEMPORALIDADE_VIGENTE',
+  'EXCLUIR_DOCUMENTO',
+  'RESTAURAR_DOCUMENTO',
+  'PURGAR_DOCUMENTO',
+  'SOLICITAR_EXCLUSAO_DOCUMENTO',
+  'APROVAR_EXCLUSAO_DOCUMENTO',
+  'RECUSAR_EXCLUSAO_DOCUMENTO',
+  'CANCELAR_PEDIDO_EXCLUSAO_DOCUMENTO',
+  'CRIAR_DOSSIE',
+  'ATUALIZAR_DOSSIE',
+  'CLASSIFICAR_DOSSIE',
+  'ENCERRAR_DOSSIE',
+  'REABRIR_DOSSIE',
+  'DELETAR_DOSSIE',
+  'CRIAR_ARQUIVO',
+  'ATUALIZAR_ARQUIVO',
+  'ENCERRAR_ARQUIVO',
+  'REABRIR_ARQUIVO',
+  'REMOVER_ARQUIVO',
+  'ELEVAR_NIVEL_ACESSO_EM_CASCATA',
+  'CRIAR_ENDERECAMENTO',
+  'ATUALIZAR_ENDERECAMENTO',
+  'REMOVER_ENDERECAMENTO',
+  'CRIAR_CLASSE',
+  'ATUALIZAR_CLASSE',
+  'DELETAR_CLASSE',
+  'PUBLICAR_TEMPORALIDADE',
+  'CRIAR_TIPO_DOCUMENTAL',
+  'ATUALIZAR_TIPO_DOCUMENTAL',
+  'EXCLUIR_TIPO_DOCUMENTAL',
+  'TROCAR_MODO_USO',
+  'company.created',
+  'company.updated',
+  'company.address.created',
+  'company.address.updated',
+  'company.address.deleted',
+  'company.phone.created',
+  'company.phone.updated',
+  'company.phone.deleted',
+  'company.email.created',
+  'company.email.updated',
+  'company.email.deleted',
+  'company.cnae.created',
+  'company.cnae.updated',
+  'company.cnae.deleted',
+  'subscription.created',
+  'subscription.updated',
+  'subscription.payment_recorded',
+  'subscription.status_changed',
+  'system_appearance.colors_updated',
+  'system_appearance.logo_updated',
+  'system_appearance.logo_removed',
+  'portal_appearance.updated',
+  'portal_appearance.logo_updated',
+  'portal_appearance.logo_removed',
+] as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export const AUDIT_ENTITIES = [
+  'User',
+  'UserPermission',
+  'Permission',
+  'Department',
+  'Document',
+  'Dossie',
+  'Arquivo',
+  'Enderecamento',
+  'Classe',
+  'Temporalidade',
+  'TipoDocumental',
+  'company',
+  'address',
+  'phone',
+  'email',
+  'cnae',
+  'subscription',
+  'appearance_settings',
+  'portal_appearances',
+] as const;
+
+export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
+
 export interface AuditLogDto {
   readonly id: string;
   readonly usuarioId: string | null;

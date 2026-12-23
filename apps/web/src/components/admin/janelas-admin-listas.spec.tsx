@@ -84,31 +84,34 @@ describe.each([
   });
 });
 
-it('should explain why the signed-in admin cannot edit, deactivate or delete themselves', async () => {
+it('should let the signed-in person edit themselves, but not deactivate or delete', async () => {
   await abrir(<UserList />, [{ ...USUARIO, id: 'admin', role: 'SUPER_ADMIN' }]);
+  expect(screen.getByText('(você)')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Ações de Alvo' }));
-  for (const [acao, verbo] of [['Editar usuário', 'editar'], ['Desativar usuário', 'desativar'], ['Excluir usuário', 'excluir']]) {
+  for (const [acao, verbo] of [['Desativar usuário', 'desativar'], ['Excluir usuário', 'excluir']]) {
     const item = screen.getByRole('menuitem', { name: acao });
     expect(item).toHaveAttribute('aria-disabled', 'true');
     expect(item).toHaveAccessibleDescription(`Você não pode ${verbo} o próprio usuário.`);
   }
   expect(screen.getByRole('menuitem', { name: 'Ver detalhes' })).toHaveAttribute('href', '/admin/users/admin');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Editar usuário' }));
+  expect(screen.getByRole('dialog', { name: 'Editar Usuário' })).toBeInTheDocument();
 });
 
 it('should return focus to the audit row after its window closes', async () => {
   await abrir(<AuditLogTable />, { data: [AUDITORIA], total: 1, page: 1, limit: 20 });
-  fireEvent.click(screen.getByText('UPDATE_PERMISSION'));
+  fireEvent.click(screen.getByText('Alterou permissão'));
   esc();
-  await waitFor(() => expect(screen.getByRole('button', { name: /, UPDATE_PERMISSION/ })).toHaveFocus());
+  await waitFor(() => expect(screen.getByRole('button', { name: /, Alterou permissão/ })).toHaveFocus());
 });
 
 it('should show the audit log in a read-only window that closes with Esc', async () => {
   await abrir(<AuditLogTable />, { data: [AUDITORIA], total: 1, page: 1, limit: 20 });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByText('UPDATE_PERMISSION'));
+  fireEvent.click(screen.getByText('Alterou permissão'));
 
-  const janela = screen.getByRole('dialog', { name: 'Detalhes do log' });
-  expect(janela).toHaveAccessibleDescription(/UPDATE_PERMISSION/);
+  const janela = screen.getByRole('dialog', { name: 'Detalhes do registro' });
+  expect(janela).toHaveAccessibleDescription(/Alterou permissão/);
   expect(within(janela).getByText('antigo')).toBeInTheDocument();
   expect(within(janela).getByText('novo')).toBeInTheDocument();
   esc();
@@ -133,4 +136,52 @@ it('should open the user permissions in a read-only window that closes with Esc'
   expect(screen.getByRole('dialog', { name: 'Permissões' })).toHaveAccessibleDescription('Alvo');
   esc();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+describe('departamentos na lista de usuários', () => {
+  const DEPARTAMENTOS = ['Financeiro', 'Jurídico', 'Obras', 'Protocolo', 'Arquivo morto'].map((nome, i) => ({
+    id: `d${i}`, nome, sigla: `D${i}`, descricao: null, icone: null, cor: null, usuariosCount: 0, documentosCount: 0,
+    isActive: nome !== 'Arquivo morto', ...DATAS,
+  }));
+  const celula = () => within(screen.getByRole('table')).getAllByRole('cell')[2];
+
+  async function abrirCom(usuario: object, departamentos: () => Promise<unknown> = async () => DEPARTAMENTOS) {
+    api.get.mockImplementation((caminho: string) =>
+      caminho === '/departments' ? departamentos() : Promise.resolve([{ ...USUARIO, ...usuario }]),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><UserList /></QueryClientProvider>);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+  }
+
+  it('should name the departments of the user and tell an inactive one', async () => {
+    await abrirCom({ departamentoIds: ['d1', 'd4'] });
+    expect(celula()).toHaveTextContent('Arquivo morto (inativo)');
+    expect(celula()).toHaveTextContent('Jurídico');
+  });
+
+  it('should show three and open the rest on request', async () => {
+    await abrirCom({ departamentoIds: ['d0', 'd1', 'd2', 'd3', 'd4'] });
+    expect(celula()).not.toHaveTextContent('Protocolo');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mais 2 departamentos de Alvo' }));
+    expect(celula()).toHaveTextContent('Protocolo');
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar menos departamentos de Alvo' }));
+    expect(celula()).not.toHaveTextContent('Protocolo');
+  });
+
+  it('should say that administrators reach every department', async () => {
+    await abrirCom({ role: 'ADMIN', departamentoIds: ['d1'] });
+    expect(celula()).toHaveTextContent('Todos');
+  });
+
+  it('should say when there is none', async () => {
+    await abrirCom({ departamentoIds: [] });
+    expect(celula()).toHaveTextContent('Nenhum');
+  });
+
+  it('should give the number when the names do not load', async () => {
+    await abrirCom({ departamentoIds: ['d1', 'd2'] }, async () => { throw new Error('fora do ar'); });
+    expect(celula()).toHaveTextContent('2 departamentos');
+  });
 });

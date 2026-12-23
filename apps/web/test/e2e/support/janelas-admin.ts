@@ -18,7 +18,7 @@ export interface JanelaAdmin {
 const botao = (nome: string | RegExp) => (page: Page) =>
   page.locator('main').getByRole('button', { name: nome, exact: true }).first();
 
-/** Menu de ações da primeira linha que não é a do próprio usuário (ele não pode se editar). */
+/** Menu de ações da primeira linha que não é a do próprio usuário (ele não pode se desativar nem se excluir). */
 const menuDaLinha = (page: Page) =>
   page
     .locator('main tbody')
@@ -55,7 +55,7 @@ export const JANELAS_ADMIN: readonly JanelaAdmin[] = [
   { nome: 'temporalidade-historico', rota: '/documents/temporalidade', titulo: '010.1 — Correspondência oficial', tipo: 'leitura', origem: botao(/^Ações de 010\.1 /), acao: 'Ver histórico' },
   { nome: 'pagamento', rota: '/admin/assinatura', titulo: 'Registrar Pagamento', tipo: 'formulario', origem: botao('Registrar pagamento') },
   { nome: 'assinatura-cancelar', rota: '/admin/assinatura', titulo: 'Cancelar assinatura?', tipo: 'confirmacao', origem: botao('Cancelar') },
-  { nome: 'auditoria', rota: '/admin/audit-logs', titulo: 'Detalhes do log', tipo: 'leitura', origem: (page) => page.locator('main tbody').getByRole('row').filter({ hasText: 'diff' }).getByRole('button').first() },
+  { nome: 'auditoria', rota: '/admin/audit-logs', titulo: 'Detalhes do registro', tipo: 'leitura', origem: (page) => page.locator('main tbody').getByRole('row').filter({ hasText: /\d+ campos?/ }).getByRole('button').first() },
   { nome: 'erro', rota: '/admin/logs', titulo: 'API · ERROR', tipo: 'leitura', origem: botao(/^Detalhes: /) },
 ];
 

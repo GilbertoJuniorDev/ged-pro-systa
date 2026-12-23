@@ -2,12 +2,11 @@ import NextAuth from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import type { NextAuthConfig } from 'next-auth';
 import { apiClient } from '@/lib/api-client';
-import type { SessionDepartment } from '@/lib/active-department';
 import { rememberedDepartmentOf } from '@/lib/last-department';
 import { SESSION_ERROR } from '@/lib/session-expiry';
-import { isProfileStale, refreshProfile, selectDepartment } from '@/lib/session-profile';
+import { isProfileStale, refreshProfile, selectDepartment, sessionUserOf, updateSession } from '@/lib/session-profile';
 import type { AuthUser } from '@/types';
-import type { AuthTokensResponse, MeResponseDto, ModoUso, Role } from '@ged/types';
+import type { AuthTokensResponse, MeResponseDto, Role } from '@ged/types';
 
 const config: NextAuthConfig = {
   trustHost: true,
@@ -73,9 +72,7 @@ const config: NextAuthConfig = {
       }
 
       if (trigger === 'update') {
-        const fresh = await refreshProfile(token);
-        const requested = (session as { selectedDepartmentId?: unknown } | null)?.selectedDepartmentId;
-        return selectDepartment(fresh, requested);
+        return updateSession(token, session);
       }
 
       const expiresAt = token.expiresAt as number | undefined;
@@ -111,18 +108,8 @@ const config: NextAuthConfig = {
         session.error = SESSION_ERROR.REFRESH_TOKEN;
       }
 
-      session.user = {
-        ...session.user,
-        // @ts-expect-error — extending default session user type
-        sub: token.sub,
-        accessToken: token.accessToken as string,
-        role: token.role as string,
-        permissoes: (token.permissoes ?? []) as string[],
-        modulos: (token.modulos ?? []) as string[],
-        departamentos: (token.departamentos ?? []) as readonly SessionDepartment[],
-        modoUso: token.modoUso as ModoUso | undefined,
-        selectedDepartmentId: token.selectedDepartmentId as string | null | undefined,
-      };
+      // @ts-expect-error — extending default session user type
+      session.user = { ...session.user, ...sessionUserOf(token) };
       return session;
     },
   },

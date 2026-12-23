@@ -13,14 +13,15 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { ROLE } from '@ged/types';
 import type { UserDto } from '@/types';
+import { useDepartments } from '@/hooks/use-departments';
 import { useUsers, useToggleUserActive, useDeleteUser } from '@/hooks/use-users';
 import { ROLE_LABELS } from '@/lib/role-labels';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { MenuAction } from '@/components/ui/action-menu';
 import { ListTable } from '@/components/ui/list-table';
 import { AtivoBadge } from './ativo-badge';
+import { DepartamentosDoUsuario } from './departamentos-do-usuario';
 import { EditUserDialog } from './edit-user-dialog';
 import { UsuarioPermissoesModal } from './usuario-permissoes/usuario-permissoes-modal';
 
@@ -48,6 +49,7 @@ function UserInitials({ name }: { name: string }) {
 export function UserList() {
   const { data: session } = useSession();
   const { data: users, isError } = useUsers();
+  const { data: departamentos } = useDepartments();
   const { mutateAsync: toggleActive } = useToggleUserActive();
   const deleteUser = useDeleteUser();
 
@@ -69,7 +71,6 @@ export function UserList() {
 
   function acoes(user: UserDto): readonly MenuAction[] {
     const isSelf = user.id === currentUserId;
-    const isAdmin = user.role === ROLE.ADMIN || user.role === ROLE.SUPER_ADMIN;
     const proprio = (verbo: string) => (isSelf ? `Você não pode ${verbo} o próprio usuário.` : undefined);
     return [
       { label: 'Ver detalhes', icon: SquareArrowOutUpRight, href: `/admin/users/${user.id}` },
@@ -77,7 +78,6 @@ export function UserList() {
       {
         label: 'Editar usuário',
         icon: Pencil,
-        disabledReason: isAdmin ? proprio('editar') : undefined,
         onSelect: () => setEditingUser(user),
       },
       {
@@ -102,7 +102,7 @@ export function UserList() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-foreground">Usuários do sistema</h3>
-          {users && <p className="mt-0.5 text-xs text-muted-foreground">{users.length} usuários cadastrados</p>}
+          {users && <p className="mt-0.5 text-xs text-muted-foreground">{users.length} {users.length === 1 ? 'usuário cadastrado' : 'usuários cadastrados'}</p>}
         </div>
         <Link
           href="/admin/users/new"
@@ -142,6 +142,10 @@ export function UserList() {
                 {ROLE_LABELS[user.role] ?? user.role}
               </span>
             ),
+          },
+          {
+            header: 'Departamentos',
+            cell: (user) => <DepartamentosDoUsuario user={user} departamentos={departamentos} />,
           },
           {
             header: 'Status',

@@ -1,5 +1,5 @@
 import { apiClient } from './api-client';
-import { isProfileStale, refreshProfile, selectDepartment } from './session-profile';
+import { isProfileStale, refreshProfile, selectDepartment, sessionUserOf, updateSession } from './session-profile';
 
 jest.mock('./api-client', () => ({ apiClient: { get: jest.fn() } }));
 
@@ -56,6 +56,38 @@ describe('refreshProfile with an API that hangs', () => {
     expect(token).toMatchObject({ departamentos: [FIN, RH], selectedDepartmentId: RH.id });
     expect(isProfileStale(token)).toBe(false);
     prazo.mockRestore();
+  });
+});
+
+describe('updateSession', () => {
+  const token = { sub: 'u1', name: 'Ana', departamentos: [FIN, RH], selectedDepartmentId: FIN.id };
+
+  it('should show the new name of the signed-in person and re-read the profile', async () => {
+    me([FIN, RH]);
+    expect(await updateSession(token, { name: 'Ana Souza' })).toMatchObject({
+      name: 'Ana Souza',
+      permissoes: ['P'],
+      selectedDepartmentId: FIN.id,
+    });
+  });
+
+  it.each([[{}], [null], [{ name: '' }], [{ name: 7 }]])('should keep the name for %j', async (pedido) => {
+    me([FIN, RH]);
+    expect(await updateSession(token, pedido)).toMatchObject({ name: 'Ana' });
+  });
+
+  it('should still switch the department', async () => {
+    me([FIN, RH]);
+    expect(await updateSession(token, { selectedDepartmentId: RH.id })).toMatchObject({
+      name: 'Ana',
+      selectedDepartmentId: RH.id,
+    });
+  });
+});
+
+describe('sessionUserOf', () => {
+  it('should identify the signed-in person, so that the screens recognise them', () => {
+    expect(sessionUserOf({ sub: 'u1', role: 'ADMIN' })).toMatchObject({ id: 'u1', sub: 'u1', role: 'ADMIN' });
   });
 });
 

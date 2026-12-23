@@ -72,7 +72,7 @@ void this.auditLogsService.log({ usuarioId, acao, entidade, entidadeId, dadosAnt
 4. Guardar o controller (`@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles`/`@Permissions`); `@Public()` só em rota aberta.
 5. Validar input com DTO; retornar via `*ResponseDto`.
 6. `*.spec.ts` ao lado (mockar repos pelo token de DI); integração/e2e em `test/` se tocar HTTP/DB.
-7. `auditLogsService.log(...)` nas mutações. Registrar o módulo em `app.module.ts`.
+7. `auditLogsService.log(...)` nas mutações. Ação ou entidade nova entra em `AUDIT_ACTIONS`/`AUDIT_ENTITIES` (`@ged/types`), com a tradução na web. Registrar o módulo em `app.module.ts`.
 8. Nova env var → registrar em `config/env.validation.ts` (Zod), **não só** no `.env.example`.
 
 ## Revisão
