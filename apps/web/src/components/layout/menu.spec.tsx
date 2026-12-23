@@ -47,7 +47,7 @@ const CASOS: readonly Caso[] = [
     raiz: [...RAIZ, PORTAL, 'Configurações'],
     gestao: [],
     configuracoes: [
-      'Plano de Classificação', 'Tipos documentais', 'Endereçamento',
+      'Categorias', 'Tipos documentais', 'Endereçamento',
       ...CADASTROS, 'Auditoria', 'Sobre', ...SUPER,
     ],
   },
@@ -80,7 +80,7 @@ const CASOS: readonly Caso[] = [
     user: { role: 'VIEWER', modoUso: 'RED', modulos: ['documentos'], permissoes: PERMISSOES },
     raiz: [...RAIZ, PORTAL, 'Configurações'],
     gestao: [],
-    configuracoes: ['Plano de Classificação', 'Sobre'],
+    configuracoes: ['Categorias', 'Sobre'],
   },
   {
     nome: 'usuário sem módulo',

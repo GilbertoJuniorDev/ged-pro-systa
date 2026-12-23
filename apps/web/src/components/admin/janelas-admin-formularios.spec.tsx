@@ -154,15 +154,6 @@ const CASOS: readonly Caso[] = [
     payload: { codigo: '020', nome: 'Valor novo', descricao: null, departamentoIds: [] },
   },
   {
-    nome: 'editar Classe',
-    janela: <ClasseFormDialog classes={[CLASSE]} classe={CLASSE} onClose={onClose} />,
-    campo: /^Nome/,
-    enviar: 'Salvar',
-    metodo: 'patch',
-    caminho: '/classes/c1',
-    payload: { codigo: '010', nome: 'Valor novo', descricao: null, classeMaeId: null, departamentoIds: [FIN.id] },
-  },
-  {
     nome: 'publicar Temporalidade',
     janela: <PublicarTemporalidadeDialog classe={CLASSE} onClose={onClose} />,
     campo: /^Base legal/,
