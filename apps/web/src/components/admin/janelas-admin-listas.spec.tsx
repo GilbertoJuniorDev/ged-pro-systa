@@ -137,3 +137,51 @@ it('should open the user permissions in a read-only window that closes with Esc'
   esc();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
+
+describe('departamentos na lista de usuários', () => {
+  const DEPARTAMENTOS = ['Financeiro', 'Jurídico', 'Obras', 'Protocolo', 'Arquivo morto'].map((nome, i) => ({
+    id: `d${i}`, nome, sigla: `D${i}`, descricao: null, icone: null, cor: null, usuariosCount: 0, documentosCount: 0,
+    isActive: nome !== 'Arquivo morto', ...DATAS,
+  }));
+  const celula = () => within(screen.getByRole('table')).getAllByRole('cell')[2];
+
+  async function abrirCom(usuario: object, departamentos: () => Promise<unknown> = async () => DEPARTAMENTOS) {
+    api.get.mockImplementation((caminho: string) =>
+      caminho === '/departments' ? departamentos() : Promise.resolve([{ ...USUARIO, ...usuario }]),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><UserList /></QueryClientProvider>);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+  }
+
+  it('should name the departments of the user and tell an inactive one', async () => {
+    await abrirCom({ departamentoIds: ['d1', 'd4'] });
+    expect(celula()).toHaveTextContent('Arquivo morto (inativo)');
+    expect(celula()).toHaveTextContent('Jurídico');
+  });
+
+  it('should show three and open the rest on request', async () => {
+    await abrirCom({ departamentoIds: ['d0', 'd1', 'd2', 'd3', 'd4'] });
+    expect(celula()).not.toHaveTextContent('Protocolo');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mais 2 departamentos de Alvo' }));
+    expect(celula()).toHaveTextContent('Protocolo');
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar menos departamentos de Alvo' }));
+    expect(celula()).not.toHaveTextContent('Protocolo');
+  });
+
+  it('should say that administrators reach every department', async () => {
+    await abrirCom({ role: 'ADMIN', departamentoIds: ['d1'] });
+    expect(celula()).toHaveTextContent('Todos');
+  });
+
+  it('should say when there is none', async () => {
+    await abrirCom({ departamentoIds: [] });
+    expect(celula()).toHaveTextContent('Nenhum');
+  });
+
+  it('should give the number when the names do not load', async () => {
+    await abrirCom({ departamentoIds: ['d1', 'd2'] }, async () => { throw new Error('fora do ar'); });
+    expect(celula()).toHaveTextContent('2 departamentos');
+  });
+});
