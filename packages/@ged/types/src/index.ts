@@ -319,6 +319,11 @@ export interface ModoUsoDto {
   readonly modoAlteradoEm: string | null;
 }
 
+/** `GET /public/modo-uso`, sem login: o modo e mais nada. */
+export interface PublicModoUsoDto {
+  readonly modoUso: ModoUso;
+}
+
 /** `PATCH /modo-uso` — RED → GED com a permissão de trocar modo; GED → RED só Super Admin. */
 export interface TrocarModoUsoInput {
   readonly modoUso: ModoUso;
