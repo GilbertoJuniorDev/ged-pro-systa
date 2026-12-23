@@ -90,7 +90,7 @@ describe('Ciclo de vida do Documento', () => {
     abrir({ ...CORRENTE, vencimentoCorrente: '2026-03-01', aptoTransferencia: true });
 
     expect(screen.getByText('Apto para transferência')).toBeInTheDocument();
-    expect(etapas()[1]).toHaveTextContent('Prazo cumprido em 01/03/2026');
+    expect(etapas()[1]).toHaveTextContent('Prazo da Fase Corrente cumprido em 01/03/2026');
   });
 
   it('should keep the Corrente deadline and show the date of the Destinação in Fase Intermediária', () => {
@@ -113,7 +113,7 @@ describe('Ciclo de vida do Documento', () => {
     });
 
     expect(screen.getByText('Aguardando destinação')).toBeInTheDocument();
-    expect(etapas()[2]).toHaveTextContent('Prazo cumprido em 10/03/2021');
+    expect(etapas()[2]).toHaveTextContent('Prazo da Fase Intermediária cumprido em 10/03/2021');
   });
 
   it('should have no next date in Fase Permanente', () => {
@@ -135,7 +135,7 @@ describe('Ciclo de vida do Documento', () => {
 
     expect(screen.getByText(motivo)).toBeInTheDocument();
     expect(etapas()[1]).toHaveTextContent('Sem data prevista');
-    expect(textos().join(' ')).not.toMatch(/prevista para|Prazo cumprido/i);
+    expect(textos().join(' ')).not.toMatch(/prevista para|cumprido/i);
   });
 
   it.each([

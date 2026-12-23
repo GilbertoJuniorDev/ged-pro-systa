@@ -42,13 +42,13 @@ function motivoSemData(document: DocumentDto): string | null {
 function textoDaTransferencia({ vencimentoCorrente, aptoTransferencia }: DocumentDto): string {
   if (!vencimentoCorrente) return 'Sem data prevista';
   const data = formatarDataCivil(vencimentoCorrente);
-  return aptoTransferencia ? `Prazo cumprido em ${data}` : `Transferência prevista para ${data}`;
+  return aptoTransferencia ? `Prazo da Fase Corrente cumprido em ${data}` : `Transferência prevista para ${data}`;
 }
 
 function textoDaDestinacao({ fase, temporalidadeId, vencimentoIntermediario, aguardandoDestinacao }: DocumentDto): string {
   if (vencimentoIntermediario) {
     const data = formatarDataCivil(vencimentoIntermediario);
-    return aguardandoDestinacao ? `Prazo cumprido em ${data}` : `Prevista para ${data}`;
+    return aguardandoDestinacao ? `Prazo da Fase Intermediária cumprido em ${data}` : `Prevista para ${data}`;
   }
   // O prazo da Intermediária conta do dia em que o documento é transferido.
   return fase === 'CORRENTE' && temporalidadeId ? 'A data será conhecida depois da transferência' : 'Sem data prevista';
@@ -131,7 +131,7 @@ export function CicloDeVida({ document, dossie, onAct }: Props) {
     'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-primary/40 px-4 text-sm font-medium text-primary transition-colors hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   return (
-    <section aria-labelledby="ciclo-de-vida" className="mb-6 rounded-card border border-border bg-surface p-4 sm:p-5">
+    <section aria-labelledby="ciclo-de-vida" className="mb-6 rounded-card border border-border bg-surface p-4 sm:p-6">
       <div className="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="ciclo-de-vida" className="text-lg font-semibold text-foreground">

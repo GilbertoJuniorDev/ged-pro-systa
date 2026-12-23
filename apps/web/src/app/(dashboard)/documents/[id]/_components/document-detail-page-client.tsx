@@ -95,7 +95,9 @@ function Detalhe({ document, onExcluido }: { readonly document: DocumentDto; rea
 
   return (
     <>
-      <DocumentTrilha nome={document.nome} localizacao={localizacao} />
+      <div className="mb-4">
+        <DocumentTrilha nome={document.nome} localizacao={localizacao} />
+      </div>
       <DocumentCabecalho document={document} onOpen={(tipo) => setJanela({ tipo })} />
       <CicloDeVida document={document} dossie={localizacao.dossie.item} onAct={setJanela} />
       <DocumentMetadados document={document} localizacao={localizacao} />
