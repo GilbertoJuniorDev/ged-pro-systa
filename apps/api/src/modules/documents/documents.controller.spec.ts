@@ -147,7 +147,7 @@ describe('DocumentsController', () => {
 
       const result = await controller.findAll({}, makeJwtPayload());
 
-      expect(result).toEqual({ data: [{ ...makeResponseDto(), podeAlterar: true, dossie: null }], total: 1, page: 1, limit: 20 });
+      expect(result).toEqual({ data: [{ ...makeResponseDto(), podeAlterar: true, dossie: null, protocoladoPor: null }], total: 1, page: 1, limit: 20 });
       expect(documentsService.findAll).toHaveBeenCalledWith({}, makeJwtPayload());
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(documents[0], undefined, true);
     });
@@ -171,6 +171,22 @@ describe('DocumentsController', () => {
         [true, { id: 'dossie-1', nome: 'Fornecedores' }],
         [false, null],
       ]);
+    });
+
+    it('tells the name of who protocolou each document, and nothing else about them', async () => {
+      const autor = { id: 'user-1', name: 'Ana Souza', email: 'ana@ged.local' } as Document['autor'];
+      documentsService.findAll.mockResolvedValue({
+        data: [makeDocument({ autor }), makeDocument({ autor: null })],
+        total: 2,
+        page: 1,
+        limit: 20,
+      });
+      documentsService.toResponseDto.mockReturnValue(makeResponseDto());
+
+      const { data } = await controller.findAll({}, makeJwtPayload());
+
+      expect(data.map(({ protocoladoPor }) => protocoladoPor)).toEqual(['Ana Souza', null]);
+      expect(JSON.stringify(data)).not.toMatch(/user-1|ana@ged\.local/);
     });
 
     it('forwards search and semDossie query params to the service untouched', async () => {

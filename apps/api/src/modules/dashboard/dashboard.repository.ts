@@ -14,6 +14,7 @@ import {
 } from '@ged/database';
 import type { NivelAcesso, DestinacaoFinal, DocumentFase } from '@ged/database';
 import { FILTRO_VALIDADE } from '@ged/types';
+import { FUSO_DA_INSTANCIA } from '@ged/utils';
 import { aplicarFiltroDeArquivos } from '../arquivos/filtro-arquivos';
 import {
   aguardandoDestinacaoSqlFragment,
@@ -281,7 +282,7 @@ export class DashboardRepository implements IDashboardRepository {
     desdeMes: string,
   ): Promise<DashboardDocumentosPorMesRow[]> {
     // `created_at` é `timestamp` sem fuso, gravado por now() no fuso da sessão do banco.
-    const mes = `to_char(CAST(document.created_at AS timestamptz) AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM')`;
+    const mes = `to_char(CAST(document.created_at AS timestamptz) AT TIME ZONE '${FUSO_DA_INSTANCIA}', 'YYYY-MM')`;
     const qb = this.documentos(filtro)
       .select(mes, 'mes')
       .addSelect('COUNT(*)', 'total')

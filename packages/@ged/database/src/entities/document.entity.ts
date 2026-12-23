@@ -12,6 +12,7 @@ import { Dossie } from './dossie.entity';
 import { Classe } from './classe.entity';
 import { Temporalidade } from './temporalidade.entity';
 import { TipoDocumental } from './tipo-documental.entity';
+import { User } from './user.entity';
 
 import { NIVEL_ACESSO, type NivelAcesso } from './nivel-acesso';
 
@@ -156,6 +157,12 @@ export class Document {
   // (departamento_id NULL) visível ao próprio autor — ver access-scope.ts.
   @Column({ name: 'criado_por', type: 'uuid', nullable: true })
   criadoPor!: string | null;
+
+  // Carregado só pela listagem, com id e nome. Nulo quando o usuário foi removido (a FK zera
+  // `criado_por`) ou em documento anterior ao registro do autor.
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'criado_por' })
+  autor?: User | null;
 
   // Lixeira: preenchido = excluído, fora de listas, busca, dashboard e portal; restaurável
   // até a purga definitiva (30 dias depois), que apaga a linha e o Conteúdo no Storage.

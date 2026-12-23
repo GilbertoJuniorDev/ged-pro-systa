@@ -67,6 +67,40 @@ describe('DocumentsRepository (Postgres)', () => {
     ]);
   });
 
+  it('should load only the name of who protocolou, and nothing once the user is removed', async () => {
+    const { manager } = queryRunner;
+    const repository = new DocumentsRepository(manager.getRepository(Document));
+    const salvarUsuario = (nome: string, isActive = true): Promise<User> =>
+      manager.save(User, { name: nome, email: `${nome}@teste.local`, passwordHash: 'x', isActive });
+    const ana = await salvarUsuario('Ana');
+    const inativo = await salvarUsuario('Inativo', false);
+    const excluido = await salvarUsuario('Excluído');
+    for (const [indice, { id }] of [ana, inativo, excluido].entries()) {
+      await manager.save(Document, {
+        nome: `autoria-teste ${indice}`,
+        criadoPor: id,
+        dataDocumento: new Date(),
+        faseDesde: new Date(),
+        numeroProtocolo: `2099/20000${indice}`,
+        arquivoNome: 'conteudo.pdf',
+        arquivoChave: `documentos/autoria-${indice}.pdf`,
+        arquivoMimeType: 'application/pdf',
+        arquivoTamanho: 100,
+      });
+    }
+    await manager.delete(User, excluido.id);
+
+    const { data, total } = await repository.findAll({ search: 'autoria-teste' });
+
+    expect(total).toBe(3);
+    const autores = Object.fromEntries(data.map((d) => [d.nome, d.autor ? { ...d.autor } : null]));
+    expect(autores).toEqual({
+      'autoria-teste 0': { id: ana.id, name: 'Ana' },
+      'autoria-teste 1': { id: inativo.id, name: 'Inativo' },
+      'autoria-teste 2': null,
+    });
+  });
+
   describe('Departamento ativo e documentos sem departamento', () => {
     let repository: DocumentsRepository;
     let fin: string;

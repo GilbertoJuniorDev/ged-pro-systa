@@ -787,6 +787,8 @@ export interface DocumentDto {
   readonly podeAlterar?: boolean;
   // Só na listagem: o Dossiê, se o usuário pode abri-lo.
   readonly dossie?: { readonly id: string; readonly nome: string } | null;
+  // Só na listagem: nome de quem protocolou. Nulo se o usuário foi removido ou não há registro.
+  readonly protocoladoPor?: string | null;
   readonly nivelAcesso: NivelAcesso;
   readonly departamentoId: string | null;
   // Classe própria (documento avulso) ou, para documento em Dossiê, a Classe do Dossiê.

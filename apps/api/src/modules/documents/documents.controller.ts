@@ -67,11 +67,13 @@ interface PaginatedLixeiraResponse {
   readonly limit: number;
 }
 
-// Na listagem, cada item diz também se o usuário pode alterá-lo, que é o que libera as ações, e o
-// nome do seu Dossiê, só para quem pode alterá-lo: o mesmo alcance de GET /dossies/:id.
+// Na listagem, cada item diz também se o usuário pode alterá-lo, que é o que libera as ações, o
+// nome do seu Dossiê, só para quem pode alterá-lo (o mesmo alcance de GET /dossies/:id), e o nome
+// de quem o protocolou, sem mais nada da pessoa; nulo se o usuário foi removido.
 type DocumentoListadoResponse = DocumentResponseDto & {
   readonly podeAlterar: boolean;
   readonly dossie: { readonly id: string; readonly nome: string } | null;
+  readonly protocoladoPor: string | null;
 };
 
 interface PaginatedDocumentResponse<T = DocumentResponseDto> {
@@ -109,6 +111,7 @@ export class DocumentsController {
           ...this.documentsService.toResponseDto(document, undefined, exibirCicloDeVida),
           podeAlterar: alteravel,
           dossie: alteravel && dossie ? { id: dossie.id, nome: dossie.nome } : null,
+          protocoladoPor: document.autor?.name ?? null,
         };
       }),
       total,
