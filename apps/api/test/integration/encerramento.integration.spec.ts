@@ -8,7 +8,7 @@ import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import {
   ARQUIVO_STATUS,
-  Arquivo,
+  type Arquivo,
   Department,
   type Document,
   DocumentAccessDepartment,
