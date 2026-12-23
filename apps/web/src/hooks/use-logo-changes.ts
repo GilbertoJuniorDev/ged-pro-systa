@@ -50,7 +50,9 @@ export function useLogoChanges(): LogoDraft {
 
   useEffect(
     () => () => {
-      for (const url of Object.values(urls.current)) URL.revokeObjectURL(url);
+      for (const url of Object.values(urls.current)) {
+        if (url) URL.revokeObjectURL(url);
+      }
     },
     [],
   );
