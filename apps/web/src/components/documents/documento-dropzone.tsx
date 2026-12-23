@@ -22,10 +22,11 @@ interface Props {
   readonly fileError: string | null;
   readonly onFileChange: (file: File | null) => void;
   readonly onFileError: (mensagem: string | null) => void;
+  readonly disabled?: boolean;
 }
 
 /** Escolha do Conteúdo a protocolar: arrastar ou clicar, com os limites de tipo e tamanho. */
-export function DocumentoDropzone({ file, fileError, onFileChange, onFileError }: Props) {
+export function DocumentoDropzone({ file, fileError, onFileChange, onFileError, disabled = false }: Props) {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -46,20 +47,31 @@ export function DocumentoDropzone({ file, fileError, onFileChange, onFileError }
   function handleDrop(e: React.DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setIsDragging(false);
+    if (disabled) return;
+    if (e.dataTransfer.files.length > 1) {
+      onFileError('Protocole um documento por vez.');
+      return;
+    }
     validateAndSetFile(e.dataTransfer.files[0]);
   }
 
   return (
   <div>
-    <label className="block text-sm text-muted-foreground mb-1.5">
+    <p className="block text-sm text-muted-foreground mb-1.5">
       Documento <span className="text-danger">*</span>
-    </label>
+    </p>
     <input
       ref={fileInputRef}
       type="file"
       accept={ALLOWED_EXTENSIONS}
       className="sr-only"
-      onChange={(e) => validateAndSetFile(e.target.files?.[0])}
+      tabIndex={-1}
+      aria-label="Documento"
+      onChange={(e) => {
+        validateAndSetFile(e.target.files?.[0]);
+        // Escolher de novo o mesmo ficheiro também avisa.
+        e.target.value = '';
+      }}
     />
     {file ? (
       <div className="flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3">
@@ -72,10 +84,10 @@ export function DocumentoDropzone({ file, fileError, onFileChange, onFileError }
           type="button"
           onClick={() => {
             onFileChange(null);
-            if (fileInputRef.current) fileInputRef.current.value = '';
+            onFileError(null);
           }}
           aria-label="Remover documento"
-          className="shrink-0 rounded-lg p-2 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
+          className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
         >
           <X className="h-4 w-4" />
         </button>
@@ -84,7 +96,9 @@ export function DocumentoDropzone({ file, fileError, onFileChange, onFileError }
       <div
         onClick={() => fileInputRef.current?.click()}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          fileInputRef.current?.click();
         }}
         role="button"
         tabIndex={0}
@@ -109,7 +123,7 @@ export function DocumentoDropzone({ file, fileError, onFileChange, onFileError }
         </p>
       </div>
     )}
-    {fileError && <p className="text-danger text-xs mt-1">{fileError}</p>}
+    {fileError && <p role="alert" className="text-danger text-xs mt-1">{fileError}</p>}
   </div>
   );
 }

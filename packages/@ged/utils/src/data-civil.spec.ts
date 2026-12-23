@@ -1,4 +1,4 @@
-import { anoNoFusoDaInstancia, hojeNoFusoDaInstancia } from './data-civil';
+import { anoNoFusoDaInstancia, dataHoraNoFusoDaInstancia, hojeNoFusoDaInstancia } from './data-civil';
 
 describe('hojeNoFusoDaInstancia', () => {
   it('should return the São Paulo calendar date when UTC has already turned the day', () => {
@@ -22,5 +22,15 @@ describe('anoNoFusoDaInstancia', () => {
 
   it('should turn the year at São Paulo midnight', () => {
     expect(anoNoFusoDaInstancia(new Date('2027-01-01T03:00:00Z'))).toBe(2027);
+  });
+});
+
+describe('dataHoraNoFusoDaInstancia', () => {
+  it('should show the clock of São Paulo when UTC is already in the next day', () => {
+    expect(dataHoraNoFusoDaInstancia(new Date('2027-01-01T01:05:00Z'))).toBe('31/12/2026, às 22:05');
+  });
+
+  it('should show midnight as 00', () => {
+    expect(dataHoraNoFusoDaInstancia(new Date('2026-06-10T03:00:00Z'))).toBe('10/06/2026, às 00:00');
   });
 });

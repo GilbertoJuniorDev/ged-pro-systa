@@ -155,7 +155,7 @@ describe('UploadDocumentUseCase', () => {
       storageService.save.mockResolvedValue({ chave: 'drive-file-id', tamanho: 8 });
 
       const file = makeFile();
-      const result = await useCase.execute(makeUploadData(), file);
+      const { document: result } = await useCase.execute(makeUploadData(), file);
 
       expect(storageService.save).toHaveBeenCalledWith({
         buffer: file.buffer,
@@ -500,7 +500,7 @@ describe('UploadDocumentUseCase', () => {
         actingUser,
       });
 
-      const result = await useCase.execute(data, makeFile());
+      const { document: result } = await useCase.execute(data, makeFile());
 
       expect(applyConfidentiality.execute).toHaveBeenCalledWith(
         {
@@ -532,7 +532,7 @@ describe('UploadDocumentUseCase', () => {
       const finalDocument = makeDocument({ nivelAcesso: NIVEL_ACESSO.RESTRITO });
       manager.findOneOrFail.mockResolvedValue(finalDocument);
 
-      const result = await useCase.execute(
+      const { document: result } = await useCase.execute(
         makeUploadData({ nivelAcesso: undefined }),
         makeFile(),
       );

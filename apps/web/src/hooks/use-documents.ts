@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,6 +9,7 @@ import { downloadFile } from '../lib/download';
 import type {
   NivelAcesso,
   DocumentDto,
+  DocumentoProtocoladoDto,
   DocumentFase,
   DocumentosIndicadoresDto,
   FiltroValidade,
@@ -43,6 +45,8 @@ export interface PaginatedDocuments {
 
 export interface UploadDocumentPayload {
   file: File;
+  /** Repetido ao tentar de novo: a API registra um Documento só. */
+  envioId?: string;
   nome?: string;
   descricao?: string | null;
   validade?: string | null;
@@ -125,14 +129,17 @@ export function useDocument(id: string | undefined) {
   });
 }
 
+/** Protocolar. `progresso` (0 a 100) é do ficheiro; a falha é da tela, que guarda o digitado. */
 export function useUploadDocument() {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
+  const [progresso, setProgresso] = useState(0);
 
-  return useMutation({
+  const mutation = useMutation({
+    onMutate: () => setProgresso(0),
     mutationFn: (payload: UploadDocumentPayload) => {
       const formData = new FormData();
-      formData.append('arquivo', payload.file);
+      if (payload.envioId) formData.append('envioId', payload.envioId);
       if (payload.nome) formData.append('nome', payload.nome);
       if (payload.descricao) formData.append('descricao', payload.descricao);
       if (payload.validade) formData.append('validade', payload.validade);
@@ -163,19 +170,25 @@ export function useUploadDocument() {
         payload.accessUserIds.forEach((id) => formData.append('accessUserIds[]', id));
       }
 
-      return apiClient.post<DocumentDto>('/documents', formData, {
+      // Por último: os campos chegam à API antes do Conteúdo.
+      formData.append('arquivo', payload.file);
+
+      return apiClient.upload<DocumentoProtocoladoDto>('/documents', formData, {
         token: session?.user?.accessToken,
+        onProgress: setProgresso,
       });
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
-      toast.success('Documento enviado com sucesso!');
-    },
-    onError: (err) => {
-      const message = err instanceof Error ? err.message : 'Erro ao enviar documento';
-      toast.error(message);
+    onSuccess: ({ numeroProtocolo }) => {
+      // O Dossiê mostra quantos documentos tem, e o Dashboard os conta.
+      for (const queryKey of [['documents'], ['dossies'], ['dashboard'], ['classificar-documentos']]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+      // Também para quem saiu da tela antes da resposta, e não verá o comprovante.
+      toast.success(`Documento protocolado: ${numeroProtocolo}`);
     },
   });
+
+  return { ...mutation, progresso };
 }
 
 export function useUpdateDocument() {

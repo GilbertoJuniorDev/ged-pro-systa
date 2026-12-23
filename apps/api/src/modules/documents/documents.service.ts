@@ -39,7 +39,10 @@ import {
 } from '../nivel-acesso/nivel-acesso';
 import type { AccessScope } from './access-scope';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
-import type { UploadDocumentData } from './use-cases/upload-document.use-case';
+import type {
+  DocumentoProtocolado,
+  UploadDocumentData,
+} from './use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './use-cases/apply-document-confidentiality.use-case';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import type {
@@ -444,7 +447,7 @@ export class DocumentsService {
     return { tipo: 'RESTAURADO', document, anterior };
   }
 
-  async upload(dto: UploadDocumentData, file: Express.Multer.File): Promise<Document> {
+  async upload(dto: UploadDocumentData, file: Express.Multer.File): Promise<DocumentoProtocolado> {
     const scope = await resolveAccessScope(dto.actingUser, this.userDepartmentsService);
     // Upload "só repositório": sem departamento informado não há escopo a validar. O
     // controle de acesso volta na classificação (PATCH), e a visibilidade até lá é
@@ -456,7 +459,17 @@ export class DocumentsService {
     ) {
       throw new ForbiddenException('Você não tem acesso a este departamento');
     }
-    return this.uploadDocumentUseCase.execute(dto, file);
+    const protocolado = await this.uploadDocumentUseCase.execute(dto, file);
+    if (protocolado.jaRegistrado) {
+      const { document } = protocolado;
+      await this.assertCanAccess(document, dto.actingUser);
+      if (document.excluidoEm) {
+        throw new ConflictException(
+          `Este documento já foi protocolado (${document.numeroProtocolo}) e está na Lixeira`,
+        );
+      }
+    }
+    return protocolado;
   }
 
   async update(

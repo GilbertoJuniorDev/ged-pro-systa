@@ -87,6 +87,7 @@ export type {
   ExclusaoPendenteDto,
   SolicitarExclusaoInput,
   RecusarExclusaoInput,
+  DocumentoProtocoladoDto,
   UploadDocumentInput,
   UpdateDocumentInput,
   DocumentQuery,

@@ -5,7 +5,7 @@ interface Props {
   readonly children: ReactNode;
 }
 
-/** Seção de um formulário em janela: agrupa os campos sob um título que o leitor de tela anuncia. */
+/** Seção de um formulário longo: agrupa os campos sob um título que o leitor de tela anuncia. */
 export function FormSection({ title, children }: Props) {
   return (
     <fieldset className="min-w-0 border-t border-border pt-4">

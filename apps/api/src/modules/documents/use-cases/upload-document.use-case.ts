@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   ServiceUnavailableException,
@@ -17,6 +18,7 @@ import {
 } from '@ged/database';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../../nivel-acesso/nivel-acesso';
 import type { JwtPayload } from '@ged/types';
+import { nomeDoDocumentoPeloFicheiro } from '@ged/utils';
 import { STORAGE_SERVICE } from '../../storage/interfaces/storage.interface';
 import type { IStorageService, SavedFile } from '../../storage/interfaces/storage.interface';
 import {
@@ -33,6 +35,7 @@ import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-pro
 import { dataCivil, hojeComoData } from '../../../common/datas/data-civil';
 import { validadeComoData } from '../validade';
 import { hashSha256 } from '../protocolo/hash-conteudo';
+import { idDoEnvio } from '../protocolo/id-do-envio';
 import { PROTOCOLO_REPOSITORY } from '../protocolo/protocolo.repository';
 import type { IProtocoloRepository } from '../protocolo/protocolo.repository';
 
@@ -42,8 +45,10 @@ import type { IProtocoloRepository } from '../protocolo/protocolo.repository';
 // a Date for validade and includes the derived fase/arquivo fields) to avoid confusing
 // the two shapes.
 export interface UploadDocumentData {
+  // Ver CreateDocumentDto.
+  readonly envioId?: string;
   // Optional: upload "só repositório" — sem nome, herda o do arquivo enviado (ver
-  // nomeFromFile abaixo).
+  // nomeDoDocumentoPeloFicheiro).
   readonly nome?: string;
   readonly descricao?: string | null;
   readonly validade?: string | null;
@@ -71,15 +76,14 @@ export interface UploadDocumentData {
   readonly actingUser: JwtPayload;
 }
 
-const NOME_MAX_LENGTH = 200;
-
-// Sem `nome` explícito o documento herda o nome do arquivo enviado (sem extensão),
-// mantendo `documents.nome` NOT NULL e a busca/ordenação por nome intactas.
-function nomeFromFile(originalName: string): string {
-  const semExtensao = originalName.replace(/\.[^./\\]+$/, '').trim();
-  const base = semExtensao.length >= 2 ? semExtensao : originalName.trim();
-  return base.slice(0, NOME_MAX_LENGTH);
+/** `jaRegistrado`: o mesmo envio já tinha criado este Documento, e nada foi gravado agora. */
+export interface DocumentoProtocolado {
+  readonly document: Document;
+  readonly jaRegistrado: boolean;
 }
+
+/** Desfaz a transação de um envio que outro, simultâneo e idêntico, acabou de registrar. */
+class EnvioRepetidoError extends Error {}
 
 @Injectable()
 export class UploadDocumentUseCase {
@@ -102,7 +106,17 @@ export class UploadDocumentUseCase {
     private readonly tiposDocumentaisService: TiposDocumentaisService,
   ) {}
 
-  async execute(data: UploadDocumentData, file: Express.Multer.File): Promise<Document> {
+  async execute(
+    data: UploadDocumentData,
+    file: Express.Multer.File,
+  ): Promise<DocumentoProtocolado> {
+    // Hash do Conteúdo recebido, antes de ir ao Storage: é o que o usuário protocolou.
+    const hash = hashSha256(file.buffer);
+    const id = data.envioId ? idDoEnvio(data.envioId, data.actingUser.sub) : null;
+    // Antes das outras regras: o que já foi registrado não volta a ser validado.
+    const anterior = id ? await this.registradoAntes(id, hash) : null;
+    if (anterior) return { document: anterior, jaRegistrado: true };
+
     const departamentoId = data.departamentoId ?? null;
     const classeId = data.classeId ?? null;
 
@@ -168,17 +182,20 @@ export class UploadDocumentUseCase {
       };
     }
 
-    // Hash do Conteúdo recebido, antes de ir ao Storage: é o que o usuário protocolou.
-    const hash = hashSha256(file.buffer);
     const saved = await this.saveToStorage(file);
 
     try {
-      return await this.dataSource.transaction(async (manager) => {
+      const document = await this.dataSource.transaction(async (manager) => {
         const protocoladoEm = new Date();
         const ano = anoDoProtocolo(protocoladoEm);
         const sequencia = await this.protocoloRepository.proximaSequencia(ano, manager);
+        // A sequência trava o ano até o commit: um envio idêntico e simultâneo já terminou aqui.
+        if (id && (await manager.findOne(Document, { where: { id } }))) {
+          throw new EnvioRepetidoError();
+        }
         const created = manager.create(Document, {
-          nome: data.nome?.trim() ? data.nome.trim() : nomeFromFile(file.originalname),
+          ...(id && { id }),
+          nome: data.nome?.trim() ? data.nome.trim() : nomeDoDocumentoPeloFicheiro(file.originalname),
           descricao: data.descricao ?? null,
           validade: validadeComoData(data.validade),
           nivelAcesso: 'RESTRITO', // valor provisório, resolvido pelo use-case abaixo
@@ -224,10 +241,25 @@ export class UploadDocumentUseCase {
           relations: DOCUMENT_RELATIONS,
         });
       });
+      return { document, jaRegistrado: false };
     } catch (error) {
       await this.storageService.delete(saved.chave);
+      if (id && error instanceof EnvioRepetidoError) {
+        const registrado = await this.registradoAntes(id, hash);
+        if (registrado) return { document: registrado, jaRegistrado: true };
+      }
       throw error;
     }
+  }
+
+  // O Documento que este mesmo envio já criou, se a resposta anterior se perdeu. Se quem envia
+  // ainda pode vê-lo é DocumentsService.upload que confere.
+  private async registradoAntes(id: string, hash: string): Promise<Document | null> {
+    const document = await this.documentRepository.findById(id);
+    if (document && document.hashSha256 !== hash) {
+      throw new ConflictException('Este envio já foi usado por outro documento');
+    }
+    return document;
   }
 
   // Falha do Storage (rede, credencial, bucket) não vira 500 genérico: o usuário

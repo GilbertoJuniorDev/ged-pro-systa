@@ -76,6 +76,9 @@ type DocumentoListadoResponse = DocumentResponseDto & {
   readonly protocoladoPor: string | null;
 };
 
+// `jaRegistrado`: o mesmo envio já tinha criado este Documento (ver CreateDocumentDto.envioId).
+type DocumentoProtocoladoResponse = DocumentResponseDto & { readonly jaRegistrado: boolean };
+
 interface PaginatedDocumentResponse<T = DocumentResponseDto> {
   readonly data: T[];
   readonly total: number;
@@ -220,14 +223,27 @@ export class DocumentsController {
   @ApiOperation({ summary: 'Upload a new document' })
   @ApiResponse({ status: 201, description: 'Document created successfully' })
   @ApiResponse({ status: 400, description: 'Invalid file, departamento, Classe or dossiê' })
+  @ApiResponse({ status: 409, description: 'envioId already used by another document' })
   async create(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Body() dto: CreateDocumentDto,
     @UploadedFile() file: Express.Multer.File,
-  ): Promise<DocumentResponseDto> {
+  ): Promise<DocumentoProtocoladoResponse> {
     if (!file) throw new BadRequestException('Arquivo é obrigatório');
-    const document = await this.documentsService.upload({ ...dto, actingUser: currentUser }, file);
+    const { document, jaRegistrado } = await this.documentsService.upload(
+      { ...dto, actingUser: currentUser },
+      file,
+    );
+    const resposta = {
+      ...this.documentsService.toResponseDto(
+        document,
+        undefined,
+        await this.documentsService.exibeCicloDeVida(),
+      ),
+      jaRegistrado,
+    };
+    if (jaRegistrado) return resposta;
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'CRIAR_DOCUMENTO',
@@ -247,11 +263,7 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.documentsService.toResponseDto(
-      document,
-      undefined,
-      await this.documentsService.exibeCicloDeVida(),
-    );
+    return resposta;
   }
 
   @Patch(':id')

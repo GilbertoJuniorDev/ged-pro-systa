@@ -22,3 +22,19 @@ export function hojeNoFusoDaInstancia(agora: Date = new Date()): string {
 export function anoNoFusoDaInstancia(agora: Date = new Date()): number {
   return Number(hojeNoFusoDaInstancia(agora).slice(0, 4));
 }
+
+const FORMATO_DATA_HORA = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: FUSO_DA_INSTANCIA,
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** Instante no relógio da instância, "31/12/2026, às 22:05", em qualquer fuso do dispositivo. */
+export function dataHoraNoFusoDaInstancia(instante: Date): string {
+  const partes = Object.fromEntries(FORMATO_DATA_HORA.formatToParts(instante).map((p) => [p.type, p.value]));
+  return `${partes.day}/${partes.month}/${partes.year}, às ${partes.hour}:${partes.minute}`;
+}

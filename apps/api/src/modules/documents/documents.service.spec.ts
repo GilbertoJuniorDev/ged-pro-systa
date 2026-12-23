@@ -450,7 +450,7 @@ describe('DocumentsService', () => {
   describe('upload', () => {
     it('delegates to UploadDocumentUseCase', async () => {
       const created = makeDocument();
-      uploadDocumentUseCase.execute.mockResolvedValue(created);
+      uploadDocumentUseCase.execute.mockResolvedValue({ document: created, jaRegistrado: false });
       const dto = {
         nome: 'Contrato',
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
@@ -462,7 +462,7 @@ describe('DocumentsService', () => {
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
 
-      const result = await service.upload(dto, file);
+      const { document: result } = await service.upload(dto, file);
 
       expect(uploadDocumentUseCase.execute).toHaveBeenCalledWith(dto, file);
       expect(result).toEqual(created);
@@ -470,7 +470,7 @@ describe('DocumentsService', () => {
 
     it('forwards destaque and exigeCadastro to the use case when provided', async () => {
       const created = makeDocument({ destaque: true, exigeCadastro: true });
-      uploadDocumentUseCase.execute.mockResolvedValue(created);
+      uploadDocumentUseCase.execute.mockResolvedValue({ document: created, jaRegistrado: false });
       const dto = {
         nome: 'Contrato',
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
@@ -484,7 +484,7 @@ describe('DocumentsService', () => {
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
 
-      const result = await service.upload(dto, file);
+      const { document: result } = await service.upload(dto, file);
 
       expect(uploadDocumentUseCase.execute).toHaveBeenCalledWith(dto, file);
       expect(result.destaque).toBe(true);
@@ -511,7 +511,7 @@ describe('DocumentsService', () => {
     it('allows a non-privileged user to upload to a department within their scope', async () => {
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
       const created = makeDocument();
-      uploadDocumentUseCase.execute.mockResolvedValue(created);
+      uploadDocumentUseCase.execute.mockResolvedValue({ document: created, jaRegistrado: false });
       const dto = {
         nome: 'Contrato',
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
@@ -523,7 +523,7 @@ describe('DocumentsService', () => {
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
 
-      const result = await service.upload(dto, file);
+      const { document: result } = await service.upload(dto, file);
 
       expect(uploadDocumentUseCase.execute).toHaveBeenCalledWith(dto, file);
       expect(result).toEqual(created);
@@ -532,7 +532,7 @@ describe('DocumentsService', () => {
     it('does not throw Forbidden when departamentoId is omitted (upload só repositório) for a non-privileged user', async () => {
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-2')]);
       const created = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
-      uploadDocumentUseCase.execute.mockResolvedValue(created);
+      uploadDocumentUseCase.execute.mockResolvedValue({ document: created, jaRegistrado: false });
       const dto = {
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         tipoDocumentalId: 'tipo-1',
@@ -540,7 +540,7 @@ describe('DocumentsService', () => {
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
 
-      const result = await service.upload(dto, file);
+      const { document: result } = await service.upload(dto, file);
 
       expect(uploadDocumentUseCase.execute).toHaveBeenCalledWith(dto, file);
       expect(result).toEqual(created);

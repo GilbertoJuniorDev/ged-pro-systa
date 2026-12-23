@@ -250,7 +250,7 @@ describe('DocumentsController', () => {
 
     it('uploads a document and logs the action', async () => {
       const created = makeDocument();
-      documentsService.upload.mockResolvedValue(created);
+      documentsService.upload.mockResolvedValue({ document: created, jaRegistrado: false });
       documentsService.toResponseDto.mockReturnValue(makeResponseDto());
 
       const result = await controller.create(makeHttpRequest(), makeJwtPayload(), dto, file);
@@ -273,7 +273,7 @@ describe('DocumentsController', () => {
     it('carries destaque and exigeCadastro through to the response when set on upload', async () => {
       const dtoWithFlags: CreateDocumentDto = { ...dto, destaque: true, exigeCadastro: true };
       const created = makeDocument({ destaque: true, exigeCadastro: true });
-      documentsService.upload.mockResolvedValue(created);
+      documentsService.upload.mockResolvedValue({ document: created, jaRegistrado: false });
       documentsService.toResponseDto.mockReturnValue(
         makeResponseDto({ destaque: true, exigeCadastro: true }),
       );
@@ -295,7 +295,7 @@ describe('DocumentsController', () => {
 
     it('uploads without nome/classeId/departamentoId (upload só repositório) and logs null classification', async () => {
       const created = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
-      documentsService.upload.mockResolvedValue(created);
+      documentsService.upload.mockResolvedValue({ document: created, jaRegistrado: false });
       documentsService.toResponseDto.mockReturnValue(
         makeResponseDto({ departamentoId: null, classeId: null, classe: null, temporalidadeId: null }),
       );
