@@ -1026,12 +1026,25 @@ export interface DashboardAdminSummaryDto {
 // ── Appearance — customização visual do sistema e do portal público ────
 // (ambas singleton, single-tenant — mesma lógica de Company/Subscription)
 
-export interface SystemAppearanceDto {
+/** Fundo a que um Logo se destina. */
+export const LOGO_BACKGROUND = { LIGHT: 'light', DARK: 'dark' } as const;
+export type LogoBackground = (typeof LOGO_BACKGROUND)[keyof typeof LOGO_BACKGROUND];
+
+/**
+ * Logos enviados. Com um só, `hasLogo` é true e ele vale para os dois fundos: a API o serve
+ * qualquer que seja o fundo pedido.
+ */
+export interface LogoPresenceDto {
+  readonly hasLogo: boolean;
+  readonly hasLightLogo: boolean;
+  readonly hasDarkLogo: boolean;
+  readonly logoVersion: number;
+}
+
+export interface SystemAppearanceDto extends LogoPresenceDto {
   readonly primaryColor: string;
   readonly secondaryColor: string;
   readonly backgroundColor: string;
-  readonly hasLogo: boolean;
-  readonly logoVersion: number;
   readonly updatedAt: string;
 }
 
@@ -1051,12 +1064,10 @@ export interface SystemAppearanceAdminDto extends SystemAppearanceDto {
   readonly useDefaultTheme: boolean;
 }
 
-export interface PortalAppearanceDto {
+export interface PortalAppearanceDto extends LogoPresenceDto {
   readonly primaryColor: string;
   readonly secondaryColor: string;
   readonly backgroundColor: string;
-  readonly hasLogo: boolean;
-  readonly logoVersion: number;
   readonly heroTitle: string;
   readonly heroSubtitle: string;
   readonly footerMessage: string;
@@ -1101,12 +1112,16 @@ export const DEFAULT_PALETTE = {
 export const DEFAULT_SYSTEM_APPEARANCE = {
   ...DEFAULT_PALETTE,
   hasLogo: false,
+  hasLightLogo: false,
+  hasDarkLogo: false,
   logoVersion: 0,
 } as const satisfies Omit<SystemAppearanceDto, 'updatedAt'>;
 
 export const DEFAULT_PORTAL_APPEARANCE = {
   ...DEFAULT_PALETTE,
   hasLogo: false,
+  hasLightLogo: false,
+  hasDarkLogo: false,
   logoVersion: 0,
   heroTitle: 'Portal de Documentos Públicos',
   heroSubtitle:

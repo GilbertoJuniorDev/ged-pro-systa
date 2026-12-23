@@ -15,6 +15,8 @@ const mockSetting = (overrides: Partial<PortalAppearance> = {}): PortalAppearanc
     useDefaultTheme: false,
     logoPath: null,
     logoMimeType: null,
+    logoDarkPath: null,
+    logoDarkMimeType: null,
     logoVersion: 0,
     heroTitle: 'Portal de Documentos Públicos',
     heroSubtitle: 'Subtítulo padrão',
@@ -128,7 +130,7 @@ describe('PortalAppearanceService', () => {
   });
 
   describe('deleteLogo', () => {
-    it('clears the logo columns and deletes the file', async () => {
+    it('clears both Logos and deletes the file when no background is given', async () => {
       const existing = mockSetting({ logoPath: 'portal/old.png', logoVersion: 1 });
       repo.findSingleton.mockResolvedValue(existing);
       const updated = mockSetting({ logoPath: null, logoVersion: 2 });
@@ -139,6 +141,8 @@ describe('PortalAppearanceService', () => {
       expect(repo.updateLogo).toHaveBeenCalledWith({
         logoPath: null,
         logoMimeType: null,
+        logoDarkPath: null,
+        logoDarkMimeType: null,
         logoVersion: 2,
       });
       expect(result).toBe(updated);

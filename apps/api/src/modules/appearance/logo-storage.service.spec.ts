@@ -1,16 +1,20 @@
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { BadRequestException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { LogoStorageService } from './logo-storage.service';
+
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 ')]);
 
 function makeFile(overrides: Partial<Express.Multer.File> = {}): Express.Multer.File {
   return {
     fieldname: 'logo',
     originalname: 'logo.png',
     mimetype: 'image/png',
-    buffer: Buffer.from('fake-png-bytes'),
-    size: 14,
+    buffer: PNG,
+    size: PNG.length,
     ...overrides,
   } as unknown as Express.Multer.File;
 }
@@ -43,7 +47,7 @@ describe('LogoStorageService', () => {
 
     const absolutePath = join(uploadsDir, 'uploads', 'branding', saved.path);
     const contents = await fs.readFile(absolutePath);
-    expect(contents.toString()).toBe('fake-png-bytes');
+    expect(contents).toEqual(PNG);
   });
 
   it('uses distinct filenames for two uploads of the same scope', async () => {
@@ -53,15 +57,25 @@ describe('LogoStorageService', () => {
     expect(first.path).not.toBe(second.path);
   });
 
-  it('picks the extension by mime type, falling back to the original filename extension', async () => {
-    const webp = await service.save('portal', makeFile({ mimetype: 'image/webp', originalname: 'logo.webp' }));
-    expect(webp.path.endsWith('.webp')).toBe(true);
-
-    const unknownMime = await service.save(
+  it('names and types the file by its content, whatever was declared', async () => {
+    const saved = await service.save(
       'portal',
-      makeFile({ mimetype: 'application/octet-stream', originalname: 'logo.jpg' }),
+      makeFile({ mimetype: 'image/png', originalname: 'logo.exe', buffer: WEBP }),
     );
-    expect(unknownMime.path.endsWith('.jpg')).toBe(true);
+
+    expect(saved.path).toMatch(/\.webp$/);
+    expect(saved.mimeType).toBe('image/webp');
+  });
+
+  it.each([
+    ['SVG', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')],
+    ['JPEG', Buffer.from('ffd8ffe000104a464946', 'hex')],
+    ['a PNG signature and nothing else', PNG.subarray(0, 8)],
+    ['another RIFF file', Buffer.from('RIFF\0\0\0\0WAVEfmt ')],
+    ['empty', Buffer.alloc(0)],
+  ])('refuses content that is not PNG or WebP: %s', async (_name, buffer) => {
+    await expect(service.save('system', makeFile({ buffer }))).rejects.toBeInstanceOf(BadRequestException);
+    await expect(fs.readdir(join(uploadsDir, 'uploads'))).rejects.toThrow();
   });
 
   describe('exists', () => {
@@ -96,7 +110,7 @@ describe('LogoStorageService', () => {
         stream.on('error', reject);
       });
 
-      expect(Buffer.concat(chunks).toString()).toBe('fake-png-bytes');
+      expect(Buffer.concat(chunks)).toEqual(PNG);
     });
   });
 });
