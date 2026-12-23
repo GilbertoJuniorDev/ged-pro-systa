@@ -1,7 +1,7 @@
 import type { UseFormRegisterReturn } from 'react-hook-form';
 import { cn } from '@/lib/utils';
+import { LABEL_CLASS } from '@/components/ui/form-styles';
 
-const LABEL_CLASS = 'mb-1 block text-sm text-muted-foreground';
 const INPUT_CLASS =
   'w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring';
 const ERROR_CLASS = 'border-danger focus:ring-danger';

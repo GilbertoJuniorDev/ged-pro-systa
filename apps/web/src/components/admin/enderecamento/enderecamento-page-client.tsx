@@ -9,7 +9,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { caminhoDoLocal, NIVEL_ENDERECAMENTO_LABEL, niveisPermitidosSob } from '@/lib/enderecamento';
-import { BUTTON_PRIMARY_CLASS, BUTTON_SECONDARY_CLASS } from '../plano-classificacao/form-styles';
+import { BUTTON_PRIMARY_CLASS, BUTTON_SECONDARY_CLASS } from '@/components/ui/form-styles';
 import { EnderecamentoTree } from './enderecamento-tree';
 import { LocalFormDialog } from './local-form-dialog';
 

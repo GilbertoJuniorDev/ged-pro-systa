@@ -16,7 +16,7 @@ import {
   UNIDADE_OPTIONS,
   vazioParaNull,
 } from './plano-classificacao-labels';
-import * as s from './form-styles';
+import * as s from '@/components/ui/form-styles';
 
 // Texto no campo, número no envio: digitar e desfazer não conta como alteração.
 const prazo = z.string().min(1, 'Informe um número').pipe(

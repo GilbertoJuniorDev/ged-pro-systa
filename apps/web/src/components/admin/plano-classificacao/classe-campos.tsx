@@ -10,10 +10,10 @@ import { isFullAccessRole } from '@/hooks/use-permissions';
 import { rotuloClasse } from '@/lib/classes';
 import { Combobox } from '@/components/ui/combobox';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
+import * as s from '@/components/ui/form-styles';
 import { comDescendentes, montarArvore } from './arvore-classes';
 import { usePlanoVocabulario } from './plano-vocabulario';
 import type { ClasseForm } from './use-classe-form';
-import * as s from './form-styles';
 
 /** No lugar do nome de uma Classe ou de um departamento que a pessoa não pode ver. */
 export const FORA_DO_ACESSO = 'Fora do seu acesso';

@@ -7,7 +7,7 @@ import { Dialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Spinner } from '@/components/ui/spinner';
 import { ClasseSelos } from '@/components/admin/plano-classificacao/classe-selos';
-import { BUTTON_PRIMARY_CLASS } from '@/components/admin/plano-classificacao/form-styles';
+import { BUTTON_PRIMARY_CLASS } from '@/components/ui/form-styles';
 import { TemporalidadeHistorico } from '@/components/admin/plano-classificacao/temporalidade-historico';
 
 interface Props {

@@ -10,13 +10,13 @@ import { rotuloClasse } from '@/lib/classes';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Spinner } from '@/components/ui/spinner';
+import { BUTTON_PRIMARY_CLASS } from '@/components/ui/form-styles';
 import { ArvoreDoPlano } from './arvore-do-plano';
 import { ClasseEdicao, type EstadoDaEdicao } from './classe-edicao';
 import { ClasseFormDialog } from './classe-form-dialog';
 import { ClasseLeitura, PAINEL } from './classe-painel';
 import { usePlanoVocabulario } from './plano-vocabulario';
 import { useArvoreClasses } from './use-arvore-classes';
-import { BUTTON_PRIMARY_CLASS } from './form-styles';
 
 const NENHUMA: readonly ClasseDto[] = [];
 
