@@ -101,7 +101,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Colunas**: a primeira é o título do cartão; `header` é único. `className` estiliza só o valor; corte de texto só na tabela (`md:max-w-xs md:truncate`), para o cartão mostrar tudo. `note` fica abaixo do valor e fora do link da linha: selo com link vai nele, nunca dentro de `cell` da primeira coluna.
 - **Abrir a linha**: `rowHref` (página) ou `onRowOpen` (janela). A linha toda é clicável, e o primeiro campo vira o link ou botão que recebe o foco. Não ponha `onClick` em `<tr>`.
 - **Ações** (`ActionMenu`, também fora de tabela): menu com teclado e toque; `tone: 'danger'` vai para o fim, separada. Com uma ação só aparece o botão dela, sem menu. Para desabilitar, `disabledReason`, sempre com o motivo. O foco volta ao botão do menu antes de `onSelect`, então a janela aberta o devolve para lá.
-- **Seleção em lote**: `selection={{ selected, onChange, allLabel }}`, com ids de `rowKey`; os de outras páginas são preservados.
+- **Seleção em lote**: `selection={{ selected, onChange, allLabel }}`, com ids de `rowKey`; os de outras páginas são preservados. `disabledReason: (linha) => motivo` impede de escolher a linha e mostra o motivo nela; "selecionar todos" pula essas linhas, e uma já escolhida ainda pode sair.
 - **Destaque**: `isHighlighted` põe uma faixa de atenção, só visual. Diga o motivo em texto numa coluna.
 - Ordenação não existe: nenhuma tabela ordena hoje. Filtros e `Pagination` ficam na tela, fora da tabela.
 - **Foco quando a linha some** (excluída, restaurada, classificada): a base o leva à linha que ocupou o lugar ou, sem linhas, à tabela. Não trate isso na tela.
@@ -118,6 +118,12 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Local de um Arquivo**: `LocalDoArquivo` (`resumido` nas listas): o caminho no Endereçamento, "Digital" ou "Sem local".
 - **Validade**: mostre com `ValidadeDoDocumento`. Quem decide se venceu é a API (`vencido`); não compare datas na web. Data sem hora se formata com `formatarDataCivil`.
 - **Classe no RED** chama-se "Categoria" e só aparece se algum item da lista inteira a usa (`usaClasse` nos totais), nunca olhando só a página.
+
+**Gestão documental** (só GED; a barreira do RED é a do layout, `SomenteGed`):
+
+- **Classificar**: cada item da fila traz `impedimento` e `diasSemClasse`, da API. Com impedimento, o item aparece, não é selecionável nem tem ação, e o motivo sai de `impedimentos.ts`; não o deduza na tela. O lote é tudo ou nada: recusado, `error.details` (`ApiError.details`) lista os itens que o impediram, e a seleção e a Classe ficam como estavam.
+- **Transferências**: a lista tem tudo o que está em Fase Corrente. O que ainda não pode ser transferido aparece com o motivo (`SituacaoTransferencia`), nunca é filtrado na web, para o total bater com a lista e com o Dashboard.
+- Clique real, com administrador e com usuário comum: `test/e2e/gestao-documental.e2e.spec.ts` (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`).
 
 **Dashboard**: os indicadores ficam em `components/dashboard/dashboard-indicadores.tsx`, um por linha, com o atalho para a lista que o número conta (e a permissão que a tela exige, em `permissao`). O número vem do resumo do Departamento ativo, contado na API com o filtro dessa lista: mude os dois juntos. O armazenamento é da empresa inteira. Clique real: `test/e2e/dashboard.e2e.spec.ts`.
 

@@ -192,7 +192,8 @@ test('GED: aparece em Classificar, e o pedido de exclusão é recusado, depois a
   await pedir();
   await vistoEmQualquerDepartamento('/documents/exclusoes-pendentes');
   await abrir('/documents/exclusoes-pendentes');
-  await linha().getByRole('button', { name: 'Recusar' }).click();
+  await linha().getByRole('button', { name: `Ações de ${documento.nome}` }).click();
+  await page.getByRole('menuitem', { name: 'Recusar' }).click();
   const recusa = page.getByRole('dialog', { name: 'Recusar pedido de exclusão?' });
   await recusa.getByLabel('Motivo da recusa').fill(MOTIVO);
   await recusa.locator('button[type="submit"]').click();
@@ -201,7 +202,8 @@ test('GED: aparece em Classificar, e o pedido de exclusão é recusado, depois a
 
   await pedir();
   await abrir('/documents/exclusoes-pendentes');
-  await linha().getByRole('button', { name: 'Aprovar' }).click();
+  await linha().getByRole('button', { name: `Ações de ${documento.nome}` }).click();
+  await page.getByRole('menuitem', { name: 'Aprovar' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Aprovar exclusão' }).click();
   await expect(aviso('Exclusão aprovada')).toBeVisible();
   await expect(linha()).toHaveCount(0);

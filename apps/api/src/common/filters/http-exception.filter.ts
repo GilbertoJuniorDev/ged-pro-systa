@@ -4,6 +4,7 @@ import {
   ArgumentsHost,
   HttpException,
 } from '@nestjs/common';
+import { errorDetails } from './error-details';
 
 @Catch(HttpException)
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -25,6 +26,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
         code: exception.name.replace('Exception', '').toUpperCase(),
         message,
         statusCode,
+        ...errorDetails(exceptionResponse),
       },
       timestamp: new Date().toISOString(),
     });

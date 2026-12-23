@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import type { DocumentDto } from '@/types';
 import {
   useAprovarExclusao,
@@ -30,6 +30,12 @@ jest.mock('@/hooks/use-departments', () => ({
 jest.mock('@/hooks/use-auth', () => ({
   useAuth: jest.fn().mockReturnValue({ user: { id: 'eu', role: 'ADMIN', selectedDepartmentId: 'dept-1', departamentos: [{ id: 'dept-1', nome: 'Financeiro' }] } }),
 }));
+
+/** As ações ficam no menu da linha. */
+function escolher(acao: string, nome = 'Contrato de locação'): void {
+  fireEvent.click(screen.getByRole('button', { name: `Ações de ${nome}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: acao }));
+}
 
 const mockAprovar = jest.fn();
 const mockRecusar = jest.fn();
@@ -102,6 +108,7 @@ describe('ExclusoesPendentesPageClient', () => {
     expect(screen.getByText('2026/000042')).toBeInTheDocument();
     expect(screen.getByText('Protocolado por erro')).toBeInTheDocument();
     expect(screen.getByText('10/12/2026')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Departamento' })).not.toBeInTheDocument();
   });
 
   it('marca o documento sem departamento, que também pode ser decidido', () => {
@@ -110,14 +117,14 @@ describe('ExclusoesPendentesPageClient', () => {
     render(<ExclusoesPendentesPageClient />);
 
     expect(screen.getByRole('row', { name: /Contrato de locação/ })).toHaveTextContent('Sem departamento');
-    expect(screen.getByRole('button', { name: 'Aprovar' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Recusar' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Contrato de locação' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Recusar', 'Aprovar']);
   });
 
   it('aprova o pedido após confirmação', () => {
     render(<ExclusoesPendentesPageClient />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Aprovar' }));
+    escolher('Aprovar');
     fireEvent.click(screen.getByRole('button', { name: 'Aprovar exclusão' }));
 
     expect(mockAprovar).toHaveBeenCalledWith('doc-1', expect.anything());
@@ -126,7 +133,7 @@ describe('ExclusoesPendentesPageClient', () => {
   it('recusa o pedido exigindo motivo', () => {
     render(<ExclusoesPendentesPageClient />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Recusar' }));
+    escolher('Recusar');
     const confirmar = screen.getByRole('button', { name: 'Recusar pedido' });
     expect(confirmar).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Motivo da recusa'), {
@@ -142,7 +149,7 @@ describe('ExclusoesPendentesPageClient', () => {
 
   it('mantém a janela e o motivo quando a recusa falha, e fecha quando dá certo', () => {
     render(<ExclusoesPendentesPageClient />);
-    fireEvent.click(screen.getByRole('button', { name: 'Recusar' }));
+    escolher('Recusar');
     const motivo = screen.getByLabelText('Motivo da recusa');
     fireEvent.change(motivo, { target: { value: 'Documento válido' } });
 
@@ -161,9 +168,18 @@ describe('ExclusoesPendentesPageClient', () => {
 
     render(<ExclusoesPendentesPageClient />);
 
-    expect(screen.queryByRole('button', { name: 'Aprovar' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument();
-    expect(screen.getByText(/Seu pedido/)).toBeInTheDocument();
+    const linha = screen.getByRole('row', { name: /Contrato de locação/ });
+    expect(within(linha).queryByRole('button')).not.toBeInTheDocument();
+    expect(linha).toHaveTextContent('Seu pedido: outro usuário decide');
+  });
+
+  it('diz o erro no lugar da lista, com a busca ainda à mão', () => {
+    (useExclusoesPendentes as jest.Mock).mockReturnValue({ data: undefined, isLoading: false, isError: true });
+
+    render(<ExclusoesPendentesPageClient />);
+
+    expect(screen.getByText('Erro ao carregar os pedidos de exclusão.')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/^Buscar/)).toBeInTheDocument();
   });
 
   it('não lista nada sem a permissão de aprovar exclusão', () => {

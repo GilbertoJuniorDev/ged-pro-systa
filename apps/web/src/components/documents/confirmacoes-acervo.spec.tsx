@@ -92,7 +92,7 @@ const CASOS: readonly Caso[] = [
   { nome: 'remover Dossiê, em Dossiês', tela: <DocumentsExplorer />, busca: 'view=dossies', ...removerDossie },
   { nome: 'remover Dossiê, em Avulsos', tela: <DocumentsExplorer />, busca: 'view=avulsos&avulsos=dossies', ...removerDossie },
   {
-    nome: 'aprovar exclusão', tela: <ExclusoesPendentesPageClient />, abrir: 'Aprovar', titulo: 'Aprovar exclusão?',
+    nome: 'aprovar exclusão', tela: <ExclusoesPendentesPageClient />, menu: 'Ações de Contrato', abrir: 'Aprovar', titulo: 'Aprovar exclusão?',
     confirmar: 'Aprovar exclusão', metodo: 'post', caminho: '/documents/doc-1/pedido-exclusao/aprovar',
   },
   {

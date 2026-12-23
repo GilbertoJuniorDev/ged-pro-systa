@@ -30,6 +30,8 @@ export interface ExplorerParams {
   readonly validade: FiltroValidade | '';
   /** Filtro por Dossiê da lista de Documentos; `dossie` é entrar no Dossiê. */
   readonly filtroDossie: string;
+  /** Em Transferências: só os aptos. É o endereço que o Dashboard abre. */
+  readonly aptos: '1' | '';
   readonly avulsos: AvulsosView;
 }
 
@@ -54,6 +56,7 @@ const FILTROS = [
   'classe',
   'validade',
   'filtroDossie',
+  'aptos',
 ] as const;
 
 function umDe<T extends string>(valores: readonly T[], raw: string | null): T | '' {
@@ -117,6 +120,7 @@ export function useExplorerParams(): {
     classe: uuid(searchParams.get('classe')),
     validade: umDe(Object.values(FILTRO_VALIDADE), searchParams.get('validade')),
     filtroDossie: uuid(searchParams.get('filtroDossie')),
+    aptos: searchParams.get('aptos') === '1' ? '1' : '',
     avulsos,
   };
 
@@ -165,6 +169,7 @@ export function useExplorerParams(): {
         classe: undefined,
         validade: undefined,
         filtroDossie: undefined,
+        aptos: undefined,
         avulsos: undefined,
       },
       { mode: 'push' },

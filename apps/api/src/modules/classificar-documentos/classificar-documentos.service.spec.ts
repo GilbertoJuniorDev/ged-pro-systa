@@ -27,21 +27,24 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
   }) as Document;
 
 describe('ClassificarDocumentosService', () => {
-  let dossiesService: jest.Mocked<Pick<DossiesService, 'findAll' | 'findOne' | 'assertPodeReceberClasse'>>;
-  let documentsService: jest.Mocked<Pick<DocumentsService, 'findAll' | 'findOneParaAlterar'>>;
+  let dossiesService: jest.Mocked<Pick<DossiesService, 'findAll' | 'findOne' | 'assertPodeReceberClasse' | 'impedimentosDeClassificacao'>>;
+  let documentsService: jest.Mocked<Pick<DocumentsService, 'findAll' | 'findOneParaAlterar' | 'alteravelPor'>>;
   let classesService: jest.Mocked<Pick<ClassesService, 'resolverClassificacao'>>;
   let userDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
   let classificarEmLote: { execute: jest.Mock };
   let service: ClassificarDocumentosService;
 
   beforeEach(() => {
+    const vazia = { data: [], total: 0, page: 1, limit: 20 };
     dossiesService = {
-      findAll: jest.fn(),
+      findAll: jest.fn().mockResolvedValue(vazia),
+      impedimentosDeClassificacao: jest.fn().mockResolvedValue(new Map()),
       findOne: jest.fn(async (id: string, _user?: JwtPayload) => makeDossie({ id })),
       assertPodeReceberClasse: jest.fn().mockResolvedValue(undefined),
     };
     documentsService = {
-      findAll: jest.fn(),
+      findAll: jest.fn().mockResolvedValue(vazia),
+      alteravelPor: jest.fn().mockResolvedValue(() => true),
       findOneParaAlterar: jest.fn(async (id: string, _user: JwtPayload) => makeDocument({ id })),
     };
     classesService = {

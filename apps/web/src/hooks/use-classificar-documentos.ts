@@ -3,12 +3,13 @@
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '../lib/api-client';
+import { apiClient, ApiError } from '../lib/api-client';
 import type {
   ClassificacaoEmLoteResult,
   ClassificarDocumentosInput,
-  DocumentDto,
-  DossieDto,
+  DocumentoNaFilaDto,
+  DossieNaFilaDto,
+  ItemNaoClassificado,
   PaginatedResult,
 } from '../types';
 
@@ -41,7 +42,7 @@ export function useFilaDossies(filtro: FiltroFila = {}) {
   return useQuery({
     queryKey: [FILA_KEY, 'dossies', filtro],
     queryFn: () =>
-      apiClient.get<PaginatedResult<DossieDto>>(`/classificar-documentos/dossies${query(filtro)}`, {
+      apiClient.get<PaginatedResult<DossieNaFilaDto>>(`/classificar-documentos/dossies${query(filtro)}`, {
         token: session?.user?.accessToken,
       }),
     enabled: !!session?.user?.accessToken,
@@ -54,7 +55,7 @@ export function useFilaDocumentos(filtro: FiltroFilaDocumentos = {}) {
   return useQuery({
     queryKey: [FILA_KEY, 'documentos', filtro],
     queryFn: () =>
-      apiClient.get<PaginatedResult<DocumentDto>>(
+      apiClient.get<PaginatedResult<DocumentoNaFilaDto>>(
         `/classificar-documentos/documentos${query(filtro)}`,
         { token: session?.user?.accessToken },
       ),
@@ -62,12 +63,30 @@ export function useFilaDocumentos(filtro: FiltroFilaDocumentos = {}) {
   });
 }
 
-function rotuloResultado({ dossiesClassificados, documentosClassificados }: ClassificacaoEmLoteResult): string {
-  const total = dossiesClassificados + documentosClassificados;
-  return total === 1 ? '1 item classificado' : `${total} itens classificados`;
+/** "1 dossiê e 2 documentos"; o que for zero não aparece. */
+export function contarItens(dossies: number, documentos: number): string {
+  return [
+    dossies > 0 && `${dossies} ${dossies === 1 ? 'dossiê' : 'dossiês'}`,
+    documentos > 0 && `${documentos} ${documentos === 1 ? 'documento' : 'documentos'}`,
+  ]
+    .filter(Boolean)
+    .join(' e ');
 }
 
-export function useClassificarEmLote() {
+function rotuloResultado({ dossiesClassificados, documentosClassificados }: ClassificacaoEmLoteResult): string {
+  const plural = dossiesClassificados + documentosClassificados !== 1;
+  return `${contarItens(dossiesClassificados, documentosClassificados)} classificado${plural ? 's' : ''}`;
+}
+
+/** Os itens que impediram o lote. Vazio se o erro foi outro (Classe indisponível, rede). */
+export function itensNaoClassificados(error: unknown): readonly ItemNaoClassificado[] {
+  if (!(error instanceof ApiError)) return [];
+  const details = error.details as { itensNaoClassificados?: unknown } | null | undefined;
+  return Array.isArray(details?.itensNaoClassificados) ? details.itensNaoClassificados : [];
+}
+
+/** O lote é tudo ou nada. Com `erroNaTela`, quem chama mostra a falha, em vez do aviso (toast). */
+export function useClassificarEmLote({ erroNaTela = false }: { erroNaTela?: boolean } = {}) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
   return useMutation({
@@ -82,7 +101,11 @@ export function useClassificarEmLote() {
       toast.success(rotuloResultado(resultado));
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : 'Erro ao classificar documentos');
+      // O que impediu pode ter mudado depois de a fila abrir: ela volta com os motivos de agora.
+      void queryClient.invalidateQueries({ queryKey: [FILA_KEY] });
+      if (!erroNaTela) {
+        toast.error(err instanceof Error ? err.message : 'Erro ao classificar documentos');
+      }
     },
   });
 }

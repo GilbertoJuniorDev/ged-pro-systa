@@ -214,7 +214,8 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
           (!filter.accessScope ||
             (d.departamentoId !== null &&
               filter.accessScope.userDepartamentoIds.includes(d.departamentoId)) ||
-            (d.departamentoId === null && d.criadoPor === filter.accessScope.userId)),
+            (d.departamentoId === null && d.criadoPor === filter.accessScope.userId) ||
+            d['nivelAcesso'] === NIVEL_ACESSO.PUBLICO),
       );
       const data = await Promise.all(rows.map((r) => banco.carregarDocumento(r.id)));
       return {
@@ -747,6 +748,58 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
       expect(banco.dossies.get(classificado.id)?.classeId).toBe(outraClasse);
     });
 
+    it('should say of every item whether it can be classified, and since when it has no Classe', async () => {
+      permissoes = ['DOCUMENTS_CLASSIFY'];
+      dossie({ nome: 'aberto' });
+      dossie({ nome: 'encerrado', status: 'ENCERRADO' });
+      const publico = { nivelAcesso: NIVEL_ACESSO.PUBLICO, departamentoId: null };
+      const ontem = new Date(Date.now() - 86_400_000);
+      documento({ nome: 'meu', departamentoId: null, criadoPor: USUARIO, createdAt: ontem });
+      documento({ nome: 'de outro', ...publico, criadoPor: OUTRO_USUARIO, createdAt: ontem });
+      const listar = async (tipo: 'dossies' | 'documentos', role: 'ADMIN' | 'VIEWER') => {
+        const { body } = await fila(tipo, role).expect(200);
+        const itens = body.data.data as { nome: string; impedimento: string | null; diasSemClasse: number }[];
+        return itens.map(({ nome, impedimento, diasSemClasse }) => [nome, impedimento, diasSemClasse > 0]);
+      };
+
+      expect(await listar('documentos', 'VIEWER')).toEqual([
+        ['meu', null, true],
+        ['de outro', 'SEM_ALCANCE', true],
+      ]);
+      expect(await listar('documentos', 'ADMIN')).toEqual([
+        ['meu', null, true],
+        ['de outro', null, true],
+      ]);
+      expect(await listar('dossies', 'VIEWER')).toEqual([
+        ['aberto', null, true],
+        ['encerrado', 'DOSSIE_ENCERRADO', true],
+      ]);
+    });
+
+    it('should list every item that made the lote be refused, and classify none', async () => {
+      const classeId = await classeFolha('010');
+      const bom = dossie({ nome: 'Aberto' });
+      const encerrado = dossie({ nome: 'Encerrado', status: 'ENCERRADO' });
+      const classificado = documento({ nome: 'Já tem', classeId });
+      const inexistente = '99999999-9999-4999-8999-999999999999';
+
+      const { body } = await http()
+        .post('/classificar-documentos')
+        .set('Authorization', token())
+        .send({ classeId, dossieIds: [bom.id, encerrado.id], documentIds: [classificado.id, inexistente] })
+        .expect(409);
+
+      expect(body.error.message).toBe('3 itens do lote não podem ser classificados');
+      expect(body.error.details).toEqual({
+        itensNaoClassificados: [
+          { tipo: 'dossie', id: encerrado.id, motivo: expect.stringContaining('Dossiê encerrado') },
+          { tipo: 'documento', id: classificado.id, motivo: expect.stringContaining('"Já tem"') },
+          { tipo: 'documento', id: inexistente, motivo: 'Documento não encontrado' },
+        ],
+      });
+      expect(banco.dossies.get(bom.id)?.classeId).toBeNull();
+    });
+
     it('should require at least one item', async () => {
       const classeId = await classeFolha('010');
 
@@ -961,6 +1014,31 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         .expect(404);
 
       expect(banco.documents.get(sigiloso.id)?.classeId).toBeNull();
+    });
+
+    it('should answer for an item the user cannot read exactly as for one that does not exist', async () => {
+      permissoes = ['DOCUMENTS_CLASSIFY'];
+      const classeId = await classeFolha('010');
+      const meu = dossie({ nome: 'Meu encerrado', status: 'ENCERRADO' });
+      const pasta = dossie({ nome: 'Pasta oculta', status: 'ENCERRADO', departamentoId: OUTRO_DEPT });
+      const sigiloso = documento({ nome: 'Sigiloso oculto', nivelAcesso: NIVEL_ACESSO.SIGILOSO });
+      const inexistente = '99999999-9999-4999-8999-999999999999';
+      // `legivel`: o lote também leva um item que o usuário lê, e que é recusado por outro motivo.
+      const recusa = async (dossieId: string, documentId: string, legivel: boolean) => {
+        const { status, body } = await http()
+          .post('/classificar-documentos')
+          .set('Authorization', token('VIEWER'))
+          .send({ classeId, dossieIds: [dossieId, ...(legivel ? [meu.id] : [])], documentIds: [documentId] });
+        const semIds = JSON.stringify(body.error).replaceAll(dossieId, 'D').replaceAll(documentId, 'd');
+        return { status, erro: semIds };
+      };
+
+      for (const legivel of [false, true]) {
+        const oculto = await recusa(pasta.id, sigiloso.id, legivel);
+        expect(oculto).toEqual(await recusa(inexistente, inexistente.replace('9', '8'), legivel));
+        expect(oculto.status).toBe(legivel ? 409 : 404);
+        expect(oculto.erro).not.toContain('ocult');
+      }
     });
 
     it('should classify a document without departamento created by the user', async () => {

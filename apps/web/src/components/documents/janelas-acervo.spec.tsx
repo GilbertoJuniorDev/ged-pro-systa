@@ -370,12 +370,12 @@ it('should name the document to transfer, and close only when the transfer works
   const padrao = api.get.getMockImplementation();
   api.get.mockImplementation(async (rota: string, opcoes) =>
     rota.startsWith('/documents?')
-      ? pagina({ ...DOCUMENTO, temporalidadeId: 't1', aptoTransferencia: true })
+      ? pagina({ ...DOCUMENTO, classe: CLASSE, temporalidadeId: 't1', aptoTransferencia: true, podeAlterar: true })
       : padrao?.(rota, opcoes),
   );
   api.patch.mockRejectedValueOnce(new Error('Falha simulada')).mockResolvedValueOnce({});
   await abrir(<TransferenciaList />);
-  clicar('Transferir');
+  clicar('Transferir: Contrato');
   const confirmacao = screen.getByRole('dialog', { name: 'Transferir documento?' });
   expect(confirmacao).toHaveAccessibleDescription(/"Contrato".*não pode ser desfeita/);
 

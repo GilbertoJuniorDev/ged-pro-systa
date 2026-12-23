@@ -1,6 +1,5 @@
 import { ArrayMaxSize, IsArray, IsOptional, IsUUID } from 'class-validator';
-
-export const MAX_ITENS_POR_LOTE = 200;
+import { MAX_ITENS_POR_LOTE } from '@ged/types';
 
 export class ClassificarDocumentosDto {
   // Classe folha aplicada a todos os itens do lote.

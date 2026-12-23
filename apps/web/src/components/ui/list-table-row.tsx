@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { useId, type MouseEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { ActionMenu } from './action-menu';
@@ -67,7 +67,11 @@ interface RowProps<T> extends Pick<ListTableProps<T>, 'rowHref' | 'onRowOpen' | 
   readonly columns: readonly ListColumn<T>[];
   readonly label: string;
   readonly isHighlighted: boolean;
-  readonly selection?: { readonly isSelected: boolean; readonly onToggle: () => void };
+  readonly selection?: {
+    readonly isSelected: boolean;
+    readonly onToggle: () => void;
+    readonly disabledReason: string | undefined;
+  };
 }
 
 export function ListTableRow<T>({
@@ -81,6 +85,9 @@ export function ListTableRow<T>({
   onRowOpen,
   actions,
 }: RowProps<T>) {
+  const reasonId = useId();
+  const disabledReason = selection?.disabledReason;
+  const isLocked = disabledReason !== undefined && !selection?.isSelected;
   const href = rowHref?.(row);
   const opens = href !== undefined || onRowOpen !== undefined;
 
@@ -116,10 +123,17 @@ export function ListTableRow<T>({
     >
       {selection && (
         <td role="cell" className="max-md:-mt-2 max-md:-ml-3 md:w-11 md:pl-1">
-          <label className="group flex size-11 cursor-pointer items-center justify-center">
+          <label
+            className={cn(
+              'group flex size-11 items-center justify-center',
+              isLocked ? 'cursor-not-allowed' : 'cursor-pointer',
+            )}
+          >
             <Checkbox
               aria-label={`Selecionar ${label}`}
+              aria-describedby={disabledReason !== undefined ? reasonId : undefined}
               checked={selection.isSelected}
+              disabled={isLocked}
               onChange={selection.onToggle}
             />
           </label>
@@ -131,6 +145,11 @@ export function ListTableRow<T>({
           <Cell key={column.header} column={column} isTitle={index === 0}>
             {index === 0 ? renderTitle(column.cell(row)) : column.cell(row)}
             {note && <div className="mt-1">{note}</div>}
+            {index === 0 && disabledReason !== undefined && (
+              <p id={reasonId} className="mt-1 text-xs font-normal text-muted-foreground">
+                {disabledReason}
+              </p>
+            )}
           </Cell>
         );
       })}

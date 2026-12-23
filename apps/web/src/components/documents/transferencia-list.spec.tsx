@@ -12,21 +12,44 @@ jest.mock('next/navigation', () => ({
   usePathname: () => '/documents/transferencias',
   useSearchParams: jest.fn(),
 }));
-jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() } }));
+jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
 
 const get = jest.mocked(apiClient.get);
-const doc = (nome: string, aptoTransferencia: boolean) => ({
+const post = jest.mocked(apiClient.post);
+const CLASSE = { id: 'b7f1a1de-0000-4000-8000-000000000002', codigo: '010', nome: 'Pessoal' };
+const doc = (nome: string, outros: object = {}) => ({
   id: nome,
   nome,
-  aptoTransferencia,
+  numeroProtocolo: `2026/${nome}`,
+  aptoTransferencia: false,
   temporalidadeId: 't1',
   departamentoId: 'dept-fin',
-  classe: null,
+  classe: CLASSE,
+  dossieId: null,
   dossie: null,
+  podeAlterar: true,
+  faseDesde: '2026-01-01',
+  vencimentoCorrente: '2026-06-01T00:00:00.000Z',
+  ...outros,
 });
 
-function abrir(search: string) {
+let documentos: ReturnType<typeof doc>[];
+
+function abrir(search = '', permissoes = ['DOCUMENTS_EDIT', 'DOCUMENTS_CLASSIFY']) {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
+  (useSession as jest.Mock).mockReturnValue({
+    data: {
+      user: {
+        role: 'VIEWER',
+        permissoes,
+        accessToken: 't',
+        modoUso: 'GED',
+        departamentos: [{ id: 'dept-fin', nome: 'Financeiro' }],
+        selectedDepartmentId: 'dept-fin',
+      },
+    },
+    status: 'authenticated',
+  });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TransferenciaList />
@@ -34,26 +57,27 @@ function abrir(search: string) {
   );
 }
 
+const consultas = () =>
+  get.mock.calls
+    .filter(([path]) => path.startsWith('/documents?'))
+    .map(([path]) => new URL(path, 'http://ged.local').searchParams);
+const linha = (nome: string) => screen.findByRole('row', { name: new RegExp(nome) });
+const indicador = (nome: string) =>
+  within(screen.getByRole('region', { name: 'Indicadores de transferência' })).getByRole('link', {
+    name: new RegExp(nome),
+  });
+
 beforeEach(() => {
   jest.clearAllMocks();
-  (useSession as jest.Mock).mockReturnValue({
-    data: {
-      user: {
-        role: 'VIEWER',
-        accessToken: 't',
-        departamentos: [{ id: 'dept-fin', nome: 'Financeiro' }],
-        selectedDepartmentId: 'dept-fin',
-      },
-    },
-    status: 'authenticated',
-  });
-  // 24 aptos ao todo, um deles nesta página.
+  documentos = [doc('Nota 1', { aptoTransferencia: true }), doc('Nota 2')];
+  // 24 aptos ao todo, um deles nesta página; 60 em Fase Corrente.
   get.mockImplementation((path) => {
     const query = new URL(path, 'http://ged.local').searchParams;
+    if (path === '/classes') return Promise.resolve([{ ...CLASSE, folha: true, isActive: true, departamentoIds: [] }]);
     if (!path.startsWith('/documents?')) return Promise.resolve([]);
     const soAptos = query.get('aptoTransferencia') === 'true';
     return Promise.resolve({
-      data: soAptos ? [doc('Nota 1', true)] : [doc('Nota 1', true), doc('Nota 2', false)],
+      data: documentos.filter((d) => !soAptos || d.aptoTransferencia),
       total: soAptos ? 24 : 60,
       page: Number(query.get('page') ?? 1),
       limit: 20,
@@ -61,32 +85,114 @@ beforeEach(() => {
   });
 });
 
-const cartaoDosAptos = () => screen.getByText('Aptos para transferência').parentElement as HTMLElement;
-
-describe('TransferenciaList — aptos para transferência', () => {
+describe('TransferenciaList', () => {
   it('aberta pelo atalho do Dashboard, lista só os aptos, com o total deles', async () => {
     abrir('aptos=1');
 
     expect(await screen.findByText('24 documentos · Página 1 de 2')).toBeInTheDocument();
     expect(screen.queryByText('Nota 2')).not.toBeInTheDocument();
-    expect(screen.getByRole('checkbox')).toBeChecked();
-    await waitFor(() => expect(within(cartaoDosAptos()).getByText('24')).toBeInTheDocument());
+    expect(screen.getByRole('checkbox', { name: 'Mostrar apenas aptos' })).toBeChecked();
+    expect(indicador('Aptos')).toHaveTextContent('24');
+    expect(indicador('Aptos')).toHaveAttribute('aria-current', 'true');
+    expect(indicador('Em Fase Corrente')).toHaveTextContent('60');
   });
 
-  it('sem o filtro, conta os aptos da lista inteira, e não os da página', async () => {
-    abrir('');
+  it('sem o filtro, os totais são da lista inteira, e não da página', async () => {
+    abrir();
 
     expect(await screen.findByText('60 documentos · Página 1 de 3')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox')).not.toBeChecked();
-    await waitFor(() => expect(within(cartaoDosAptos()).getByText('24')).toBeInTheDocument());
+    await waitFor(() => expect(indicador('Aptos')).toHaveTextContent('24'));
+    expect(indicador('Em Fase Corrente')).toHaveTextContent('60');
+    expect(indicador('Aptos')).toHaveAttribute('href', '/documents/transferencias?aptos=1');
   });
 
-  it('guarda o filtro no endereço', async () => {
-    abrir('');
-    await screen.findByText('Nota 2');
+  it('guarda os filtros no endereço, e trocar um deles volta à primeira página', async () => {
+    abrir('page=2');
+    await linha('Nota 2');
 
-    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mostrar apenas aptos' }));
+    expect(replace).toHaveBeenLastCalledWith('/documents/transferencias?aptos=1', { scroll: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Classe' }));
+    fireEvent.click(await screen.findByRole('option', { name: '010 — Pessoal' }));
+    expect(replace).toHaveBeenLastCalledWith(`/documents/transferencias?classe=${CLASSE.id}`, { scroll: false });
+  });
 
-    expect(replace).toHaveBeenCalledWith('/documents/transferencias?aptos=1', { scroll: false });
+  it('a Classe do endereço vale para a lista e para os totais', async () => {
+    abrir(`classe=${CLASSE.id}&aptos=1&page=2`);
+    await linha('Nota 1');
+
+    expect(consultas()).toHaveLength(3);
+    for (const query of consultas()) {
+      expect(query.get('classeId')).toBe(CLASSE.id);
+      expect(query.get('fase')).toBe('CORRENTE');
+      expect(query.get('departamentoId')).toBe('dept-fin');
+    }
+    expect(consultas().filter((query) => query.get('page') === '2')).toHaveLength(1);
+    expect(screen.queryByRole('columnheader', { name: 'Departamento' })).not.toBeInTheDocument();
+  });
+
+  it('mostra as datas no dia certo, em qualquer fuso', async () => {
+    abrir();
+
+    const nota = await linha('Nota 1');
+    expect(nota).toHaveTextContent('01/01/2026');
+    expect(nota).toHaveTextContent('01/06/2026');
+  });
+
+  it('sem Classe: aparece, diz o que falta, não transfere e pode ser classificado', async () => {
+    documentos = [
+      doc('Avulso solto', { classe: null, temporalidadeId: null, vencimentoCorrente: null }),
+      doc('Em processo', {
+        classe: null, temporalidadeId: null, vencimentoCorrente: null, dossieId: 'p1', dossie: { id: 'p1', nome: 'Processo 9' },
+      }),
+    ];
+    post.mockResolvedValue({ dossiesClassificados: 1, documentosClassificados: 0 });
+    abrir();
+
+    const solto = await linha('Avulso solto');
+    expect(solto).toHaveTextContent('Classifique para transferir');
+    expect(within(solto).queryByRole('button', { name: /Transferir/ })).not.toBeInTheDocument();
+    expect(within(solto).getByRole('button', { name: 'Classificar: Avulso solto' })).toBeEnabled();
+
+    // Em Dossiê, a Classe é a do Dossiê: é ele que recebe.
+    fireEvent.click(screen.getByRole('button', { name: 'Classificar dossiê: Em processo' }));
+    const janela = screen.getByRole('dialog', { name: 'Classificar dossiê' });
+    expect(janela).toHaveAccessibleDescription('"Processo 9"');
+    fireEvent.click(within(janela).getByRole('button', { name: 'Classe' }));
+    fireEvent.click(within(janela).getByRole('option', { name: '010 — Pessoal' }));
+    fireEvent.click(within(janela).getByRole('button', { name: 'Classificar' }));
+    await waitFor(() =>
+      expect(post.mock.calls[0]?.[1]).toEqual({ classeId: CLASSE.id, dossieIds: ['p1'], documentIds: [] }),
+    );
+  });
+
+  it('Classe sem Temporalidade: não transfere, e diz por quê', async () => {
+    documentos = [doc('Sem prazo', { temporalidadeId: null, vencimentoCorrente: null })];
+    abrir();
+
+    const semPrazo = await linha('Sem prazo');
+    expect(semPrazo).toHaveTextContent('A Classe não tem Temporalidade');
+    expect(within(semPrazo).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['sem a permissão de editar', [], {}],
+    ['num item que o usuário só pode ler', ['DOCUMENTS_EDIT', 'DOCUMENTS_CLASSIFY'], { podeAlterar: false }],
+  ])('não oferece ações %s', async (_caso, permissoes, campos) => {
+    documentos = [
+      doc('Nota 1', { aptoTransferencia: true, ...campos }),
+      doc('Solto', { classe: null, temporalidadeId: null, ...campos }),
+    ];
+    abrir('', permissoes);
+
+    expect(within(await linha('Nota 1')).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(await linha('Solto')).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('diz o erro no lugar da lista', async () => {
+    get.mockRejectedValue(new Error('fora do ar'));
+    abrir();
+
+    expect(await screen.findByText('Erro ao carregar documentos.')).toBeInTheDocument();
   });
 });

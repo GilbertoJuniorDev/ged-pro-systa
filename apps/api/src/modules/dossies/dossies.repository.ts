@@ -74,10 +74,14 @@ export class DossiesRepository implements IDossieRepository {
     return this.repo.findOneOrFail({ where: { id } });
   }
 
-  async delete(id: string): Promise<void> {
+  async delete(id: string, semClasseDesde: Date | null): Promise<void> {
     await this.repo.manager.transaction(async (manager) => {
       // A FK solta o documento (SET NULL); a Temporalidade vinha do Dossiê e sai junto.
-      await manager.update(Document, { dossieId: id }, { classeId: null, temporalidadeId: null });
+      await manager.update(
+        Document,
+        { dossieId: id },
+        { classeId: null, temporalidadeId: null, ...(semClasseDesde && { semClasseDesde }) },
+      );
       await manager.delete(Dossie, id);
     });
   }

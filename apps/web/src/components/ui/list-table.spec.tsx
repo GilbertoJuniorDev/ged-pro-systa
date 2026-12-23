@@ -113,6 +113,37 @@ describe('ListTable', () => {
     expect(onChange).toHaveBeenLastCalledWith(['outra-pagina']);
   });
 
+  it('should not select a row that has a reason not to be, and should say the reason in it', () => {
+    const onChange = jest.fn();
+    const motivo = 'Só quem protocolou pode classificar.';
+    const selecao = (selected: readonly string[], bloqueados: readonly string[]) => ({
+      selection: {
+        selected,
+        onChange,
+        allLabel: 'Selecionar todos',
+        disabledReason: (item: Item) => (bloqueados.includes(item.id) ? motivo : undefined),
+      },
+    });
+    const { unmount } = montar(selecao([], ['b']));
+    const caixa = screen.getByRole('checkbox', { name: 'Selecionar Ofício' });
+    expect(caixa).toBeDisabled();
+    expect(caixa).toHaveAccessibleDescription(motivo);
+    expect(linha('Ofício')).toHaveTextContent(motivo);
+    expect(linha('Contrato')).not.toHaveTextContent(motivo);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar todos' }));
+    expect(onChange).toHaveBeenLastCalledWith(['a']);
+    unmount();
+
+    // Escolhida antes de ficar impedida: ainda dá para tirar.
+    const { unmount: fechar } = montar(selecao(['b'], ['b']));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Ofício' }));
+    expect(onChange).toHaveBeenLastCalledWith([]);
+    fechar();
+
+    montar(selecao([], ['a', 'b']));
+    expect(screen.getByRole('checkbox', { name: 'Selecionar todos' })).toBeDisabled();
+  });
+
   it('should let a row that links, selects and acts keep each control apart', () => {
     const onChange = jest.fn();
     const onSelect = jest.fn();

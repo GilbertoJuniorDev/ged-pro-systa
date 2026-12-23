@@ -22,9 +22,14 @@ const DEPARTMENT = process.env['E2E_DEPARTMENT'] ?? '';
  * teste falharia por outra razão, ou passaria olhando a tela errada.
  */
 export async function loginAsAdmin(page: Page): Promise<void> {
+  await loginAs(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+}
+
+/** `loginAsAdmin` com outro usuário. */
+export async function loginAs(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/login');
-  await page.fill('[data-testid="email"]', ADMIN_EMAIL);
-  await page.fill('[data-testid="password"]', ADMIN_PASSWORD);
+  await page.fill('[data-testid="email"]', email);
+  await page.fill('[data-testid="password"]', password);
   await page.click('[data-testid="submit"]');
   await page.waitForURL((url) => url.pathname !== '/login', { timeout: 30_000 });
 
@@ -42,7 +47,7 @@ export async function loginAsAdmin(page: Page): Promise<void> {
     if (indice < 0 || nomes.length === 0) {
       throw new Error(
         nomes.length === 0
-          ? 'O admin não tem departamento ativo. Cadastre um antes de rodar os e2e.'
+          ? 'O usuário não tem departamento ativo. Cadastre um antes de rodar os e2e.'
           : `E2E_DEPARTMENT="${DEPARTMENT}" não está na seleção. Disponíveis: ${nomes.join(', ')}.`,
       );
     }

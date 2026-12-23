@@ -545,6 +545,42 @@ export interface ClassificacaoEmLoteResult {
   readonly documentosClassificados: number;
 }
 
+// Limite de Dossiês, e também de Documentos, num lote.
+export const MAX_ITENS_POR_LOTE = 200;
+
+// Por que um item da fila não pode ser classificado agora. SEM_ALCANCE: o usuário o lê, mas não
+// pode alterá-lo.
+export const IMPEDIMENTO_CLASSIFICACAO = {
+  SEM_ALCANCE: 'SEM_ALCANCE',
+  FORA_DA_CORRENTE: 'FORA_DA_CORRENTE',
+  DOSSIE_ENCERRADO: 'DOSSIE_ENCERRADO',
+  ARQUIVO_ENCERRADO: 'ARQUIVO_ENCERRADO',
+} as const;
+
+export type ImpedimentoClassificacao =
+  (typeof IMPEDIMENTO_CLASSIFICACAO)[keyof typeof IMPEDIMENTO_CLASSIFICACAO];
+
+export interface SituacaoNaFila {
+  // Nulo: pode ser classificado. Com um impedido no lote, a API recusa o lote inteiro.
+  readonly impedimento: ImpedimentoClassificacao | null;
+  // Dias de calendário sem Classe; 0 = desde hoje.
+  readonly diasSemClasse: number;
+}
+
+export type DossieNaFilaDto = DossieDto & SituacaoNaFila;
+export type DocumentoNaFilaDto = DocumentDto & SituacaoNaFila;
+
+// `error.details` do lote recusado: nada foi gravado, e estes são os itens que o impediram.
+export interface ItemNaoClassificado {
+  readonly tipo: 'dossie' | 'documento';
+  readonly id: string;
+  readonly motivo: string;
+}
+
+export interface LoteRecusadoDetails {
+  readonly itensNaoClassificados: readonly ItemNaoClassificado[];
+}
+
 export interface UpsertDossieInput {
   readonly nome: string;
   readonly descricao?: string | null;

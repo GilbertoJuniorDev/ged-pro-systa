@@ -167,6 +167,7 @@ describe('Exclusão pendente (integration)', () => {
       departamentoId: DEPT,
       classeId: null,
       temporalidadeId: null,
+      semClasseDesde: null,
       dossieId: null,
       fase: DOCUMENT_FASE.CORRENTE,
       faseDesde: '2020-01-01',

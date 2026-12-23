@@ -58,6 +58,15 @@ describe('apiClient', () => {
     });
   });
 
+  it('should carry the details the API sends with an error', async () => {
+    const details = { itensNaoClassificados: [{ tipo: 'dossie', id: 'd1', motivo: 'Encerrado' }] };
+    mockFetch.mockResolvedValue(
+      errorResponse(409, 'Conflict', { message: 'Encerrado', statusCode: 409, code: 'CONFLICT', details }),
+    );
+
+    await expect(apiClient.post('/lote', {})).rejects.toMatchObject({ statusCode: 409, details });
+  });
+
   it('should send JSON body on POST request', async () => {
     const payload = { email: 'user@test.com', password: 'password123' };
     mockFetch.mockResolvedValue(okResponse({ accessToken: 'tok' }));

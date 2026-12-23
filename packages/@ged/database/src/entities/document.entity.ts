@@ -71,6 +71,11 @@ export class Document {
   @JoinColumn({ name: 'classe_id' })
   classe!: Classe | null;
 
+  // Dia em que perdeu a Classe que tinha (saiu do Dossiê, ou ele foi removido). Nula se nunca
+  // teve: aí conta a data em que foi protocolado.
+  @Column({ name: 'sem_classe_desde', type: 'date', nullable: true })
+  semClasseDesde!: Date | null;
+
   // Versão da Temporalidade aplicada ao Documento.
   @Column({ name: 'temporalidade_id', type: 'uuid', nullable: true })
   temporalidadeId!: string | null;
