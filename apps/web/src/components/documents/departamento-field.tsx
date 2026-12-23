@@ -1,16 +1,21 @@
 import { useActiveDepartment } from '@/hooks/use-active-department';
+import { ReadOnlyField } from '@/components/ui/read-only-field';
 
-/** Departamento de um novo cadastro: sempre o Departamento ativo, que só troca pela Tarja. */
-export function DepartamentoField({ label = 'Departamento' }: { label?: string }) {
+interface Props {
+  readonly label?: string;
+  /** Na edição: o departamento do próprio item, que não muda. Ausente num novo cadastro. */
+  readonly nome?: string;
+}
+
+/** Departamento de um cadastro, só para leitura: num novo, o Departamento ativo, que só troca pela Tarja. */
+export function DepartamentoField({ label = 'Departamento', nome }: Props) {
   const { department } = useActiveDepartment();
 
   return (
-    <div>
-      <p className="mb-1 text-sm text-muted-foreground">{label}</p>
-      <p className="break-words rounded-lg border border-border bg-foreground/5 px-3 py-2 text-sm text-foreground">
-        {department?.nome ?? '—'}
-      </p>
-      <p className="mt-1 text-xs text-muted-foreground">É o Departamento ativo, no topo da tela.</p>
-    </div>
+    <ReadOnlyField
+      label={label}
+      value={nome ?? department?.nome ?? '—'}
+      hint={nome === undefined ? 'É o Departamento ativo, no topo da tela.' : 'Não muda ao editar.'}
+    />
   );
 }

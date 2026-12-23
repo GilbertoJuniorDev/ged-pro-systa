@@ -1,87 +1,45 @@
 'use client';
 
-import { useState } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@/types';
+import { hojeNoFusoDaInstancia } from '@ged/utils';
+import { SUPORTE_ARQUIVO } from '@/types';
 import { useCreateArquivo } from '@/hooks/use-arquivos';
 import { useActiveDepartment } from '@/hooks/use-active-department';
-import { useDepartments } from '@/hooks/use-departments';
 import { useAuth } from '@/hooks/use-auth';
-import { isFullAccessRole } from '@/hooks/use-permissions';
 import { Dialog } from '@/components/ui/dialog';
-import { MultiCombobox } from '@/components/ui/multi-combobox';
+import { ArquivoFields } from './arquivo-fields';
+import { arquivoPayload, arquivoSchema, type ArquivoFormData } from './arquivo-form';
+import { CodigoPrevisto } from './codigo-previsto';
 import { DepartamentoField } from './departamento-field';
-import { NivelAcessoField } from './nivel-acesso-field';
-import {
-  ArquivoGuardaFields,
-  guardaMudou,
-  hojeLocal,
-  vazioParaNull,
-  type GuardaDoArquivo,
-} from './arquivo-guarda-fields';
-
-const schema = z.object({
-  nome: z.string().min(2, 'Mínimo 2 caracteres').max(150, 'Máximo 150 caracteres'),
-  descricao: z.string().max(500, 'Máximo 500 caracteres').optional().or(z.literal('')),
-  departamentoIds: z.array(z.string().uuid()).optional(),
-  nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
-});
-
-type FormData = z.infer<typeof schema>;
 
 interface Props {
-  onClose: () => void;
+  readonly onClose: () => void;
 }
 
 export function CreateArquivoDialog({ onClose }: Props) {
   const create = useCreateArquivo();
   const { user } = useAuth();
   const { departmentId } = useActiveDepartment();
-  const isAdmin = isFullAccessRole(user?.role);
-  const { data: departamentos } = useDepartments(isAdmin);
-  const {
-    register,
-    handleSubmit,
-    control,
-    formState: { errors, isDirty },
-  } = useForm<FormData>({
-    resolver: zodResolver(schema),
+  const form = useForm<ArquivoFormData>({
+    resolver: zodResolver(arquivoSchema),
+    // Por padrão quem cadastra responde pelo Arquivo, aberto hoje.
     defaultValues: {
       nome: '',
       descricao: '',
+      responsavelId: user?.id ?? '',
+      dataAbertura: hojeNoFusoDaInstancia(),
       departamentoIds: [],
       nivelAcesso: undefined,
+      suporte: SUPORTE_ARQUIVO.FISICO,
+      enderecamentoId: '',
     },
   });
-  // Por padrão quem cadastra responde pelo Arquivo, aberto hoje.
-  const [guardaInicial] = useState<GuardaDoArquivo>(() => ({
-    enderecamentoId: '',
-    suporte: SUPORTE_ARQUIVO.FISICO,
-    responsavelId: user?.id ?? '',
-    dataAbertura: hojeLocal(),
-  }));
-  const [guarda, setGuarda] = useState(guardaInicial);
 
-  const extraDepartmentOptions = (departamentos ?? user?.departamentos ?? []).filter(
-    (d) => d.id !== departmentId,
-  );
-
-  function onSubmit(data: FormData) {
+  function onSubmit(data: ArquivoFormData) {
     if (!departmentId) return;
     create.mutate(
-      {
-        nome: data.nome,
-        descricao: data.descricao ?? null,
-        enderecamentoId: vazioParaNull(guarda.enderecamentoId),
-        suporte: guarda.suporte,
-        responsavelId: vazioParaNull(guarda.responsavelId),
-        ...(guarda.dataAbertura ? { dataAbertura: guarda.dataAbertura } : {}),
-        departamentoId: departmentId,
-        departamentoIds: data.departamentoIds ?? [],
-        nivelAcesso: data.nivelAcesso,
-      },
+      { ...arquivoPayload(data), responsavelId: data.responsavelId || null, departamentoId: departmentId },
       { onSuccess: onClose },
     );
   }
@@ -89,77 +47,18 @@ export function CreateArquivoDialog({ onClose }: Props) {
   return (
     <Dialog
       title="Novo Arquivo"
-      description="O código (ex.: 2026-001) é gerado automaticamente a partir do departamento e do ano."
       onClose={onClose}
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={form.handleSubmit(onSubmit)}
       submitLabel="Criar Arquivo"
       pendingLabel="Criando…"
       isPending={create.isPending}
-      isDirty={isDirty || guardaMudou(guarda, guardaInicial)}
+      isDirty={form.formState.isDirty}
     >
-      <div>
-        <label className="mb-1 block text-sm text-muted-foreground" htmlFor="nome">
-          Nome <span className="text-danger">*</span>
-        </label>
-        <input
-          id="nome"
-          {...register('nome')}
-          placeholder="ex: Contratos Administrativos"
-          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-        />
-        {errors.nome && <p className="mt-1 text-xs text-danger">{errors.nome.message}</p>}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <DepartamentoField label="Departamento (dono)" />
+        <CodigoPrevisto />
       </div>
-
-      <div>
-        <label className="mb-1 block text-sm text-muted-foreground" htmlFor="descricao">
-          Descrição
-        </label>
-        <textarea
-          id="descricao"
-          {...register('descricao')}
-          rows={2}
-          placeholder="Descreva o conteúdo deste arquivo…"
-          className="w-full resize-none rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-        />
-        {errors.descricao && (
-          <p className="mt-1 text-xs text-danger">{errors.descricao.message}</p>
-        )}
-      </div>
-
-      <DepartamentoField label="Departamento (dono)" />
-
-      <div>
-        <label className="mb-1 block text-sm text-muted-foreground">
-          Setores adicionais com acesso
-        </label>
-        <Controller
-          name="departamentoIds"
-          control={control}
-          render={({ field }) => (
-            <MultiCombobox
-              values={field.value ?? []}
-              onValuesChange={field.onChange}
-              options={extraDepartmentOptions.map((d) => ({ value: d.id, label: d.nome }))}
-              placeholder="Nenhum setor adicional"
-            />
-          )}
-        />
-      </div>
-
-      <ArquivoGuardaFields value={guarda} onChange={setGuarda} />
-
-      <Controller
-        name="nivelAcesso"
-        control={control}
-        render={({ field }) => (
-          <NivelAcessoField
-            id="nivelAcesso"
-            value={field.value}
-            onChange={field.onChange}
-            placeholder="Restrito (padrão)"
-          />
-        )}
-      />
+      <ArquivoFields form={form} departamentoId={departmentId} />
     </Dialog>
   );
 }
