@@ -17,6 +17,7 @@ import type {
   OrigemDocumento,
   UpdateDocumentInput,
 } from '../types';
+import { invalidarAcervo } from './invalidar-acervo';
 
 export interface DocumentFilters {
   departamentoId?: string;
@@ -179,10 +180,7 @@ export function useUploadDocument() {
       });
     },
     onSuccess: ({ numeroProtocolo }) => {
-      // O Dossiê mostra quantos documentos tem, e o Dashboard os conta.
-      for (const queryKey of [['documents'], ['dossies'], ['dashboard'], ['classificar-documentos']]) {
-        void queryClient.invalidateQueries({ queryKey });
-      }
+      invalidarAcervo(queryClient);
       // Também para quem saiu da tela antes da resposta, e não verá o comprovante.
       toast.success(`Documento protocolado: ${numeroProtocolo}`);
     },
@@ -201,7 +199,7 @@ export function useUpdateDocument() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      invalidarAcervo(queryClient);
       toast.success('Documento atualizado com sucesso!');
     },
     onError: (err) => {
@@ -224,8 +222,7 @@ export function useDeleteDocument() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
-      void queryClient.invalidateQueries({ queryKey: ['lixeira'] });
+      invalidarAcervo(queryClient);
       toast.success('Documento enviado para a Lixeira');
     },
     onError: (err) => {
@@ -245,7 +242,7 @@ export function useTransferDocument() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      invalidarAcervo(queryClient);
       toast.success('Documento transferido para a fase intermediária!');
     },
     onError: (err) => {

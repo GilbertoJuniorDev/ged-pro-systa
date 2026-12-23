@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
 import type { DocumentDto, RecusarExclusaoInput, SolicitarExclusaoInput } from '../types';
+import { invalidarAcervo } from './invalidar-acervo';
 
 interface PaginatedExclusoesPendentes {
   readonly data: DocumentDto[];
@@ -54,22 +55,13 @@ export function useExclusoesPendentes({
   });
 }
 
-function useInvalidarExclusao() {
-  const queryClient = useQueryClient();
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: ['documents'] });
-    void queryClient.invalidateQueries({ queryKey: ['exclusoes-pendentes'] });
-    void queryClient.invalidateQueries({ queryKey: ['lixeira'] });
-  };
-}
-
 function mensagemDeErro(err: unknown, padrao: string): string {
   return err instanceof Error ? err.message : padrao;
 }
 
 export function useSolicitarExclusao() {
   const { data: session } = useSession();
-  const invalidar = useInvalidarExclusao();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ id, motivo }: { id: string } & SolicitarExclusaoInput) =>
@@ -77,7 +69,7 @@ export function useSolicitarExclusao() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      invalidar();
+      invalidarAcervo(queryClient);
       toast.success('Pedido de exclusão enviado para aprovação');
     },
     onError: (err) => toast.error(mensagemDeErro(err, 'Erro ao pedir a exclusão')),
@@ -86,7 +78,7 @@ export function useSolicitarExclusao() {
 
 export function useAprovarExclusao() {
   const { data: session } = useSession();
-  const invalidar = useInvalidarExclusao();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) =>
@@ -94,7 +86,7 @@ export function useAprovarExclusao() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      invalidar();
+      invalidarAcervo(queryClient);
       toast.success('Exclusão aprovada: documento enviado para a Lixeira');
     },
     onError: (err) => toast.error(mensagemDeErro(err, 'Erro ao aprovar a exclusão')),
@@ -103,7 +95,7 @@ export function useAprovarExclusao() {
 
 export function useRecusarExclusao() {
   const { data: session } = useSession();
-  const invalidar = useInvalidarExclusao();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ id, motivo }: { id: string } & RecusarExclusaoInput) =>
@@ -111,7 +103,7 @@ export function useRecusarExclusao() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      invalidar();
+      invalidarAcervo(queryClient);
       toast.success('Pedido de exclusão recusado');
     },
     onError: (err) => toast.error(mensagemDeErro(err, 'Erro ao recusar a exclusão')),
@@ -121,7 +113,7 @@ export function useRecusarExclusao() {
 // Restaurar um documento com Exclusão pendente cancela o pedido.
 export function useCancelarPedidoExclusao() {
   const { data: session } = useSession();
-  const invalidar = useInvalidarExclusao();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) =>
@@ -129,7 +121,7 @@ export function useCancelarPedidoExclusao() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      invalidar();
+      invalidarAcervo(queryClient);
       toast.success('Pedido de exclusão cancelado');
     },
     onError: (err) => toast.error(mensagemDeErro(err, 'Erro ao cancelar o pedido')),
