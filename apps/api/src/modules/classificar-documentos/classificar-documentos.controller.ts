@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { JwtPayload, SituacaoNaFila } from '@ged/types';
+import type { AuditAction, JwtPayload, SituacaoNaFila } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -109,7 +109,7 @@ export class ClassificarDocumentosController {
       dto,
       currentUser,
     );
-    const auditar = (entidade: 'Dossie' | 'Document', acao: string) => (item: ItemClassificado) =>
+    const auditar = (entidade: 'Dossie' | 'Document', acao: AuditAction) => (item: ItemClassificado) =>
       void this.auditLogsService.log({
         usuarioId: currentUser.sub,
         acao,

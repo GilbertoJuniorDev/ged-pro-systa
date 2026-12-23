@@ -1,0 +1,197 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useSession } from 'next-auth/react';
+import { AUDIT_ACTIONS } from '@ged/types';
+import type { AuditLogDto } from '@/types';
+import { apiClient } from '@/lib/api-client';
+import { AuditLogTable } from './audit-log-table';
+import { acaoLabel } from './audit-vocabulary';
+
+jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
+jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() } }));
+
+const api = jest.mocked(apiClient);
+const REGISTRO: AuditLogDto = {
+  id: 'log-1', usuarioId: 'u1', acao: 'ATUALIZAR_USUARIO', entidade: 'User', entidadeId: 'u2', ipCliente: '10.0.0.1',
+  userAgent: 'Firefox', dadosAnteriores: null, dadosNovos: null, createdAt: '2026-06-15T12:00:00Z',
+};
+
+async function listar(registro: Partial<AuditLogDto>, modoUso = 'GED'): Promise<void> {
+  jest.mocked(useSession as jest.Mock).mockReturnValue({
+    data: { user: { id: 'admin', role: 'SUPER_ADMIN', modoUso, accessToken: 't' } },
+  });
+  api.get.mockResolvedValue({ data: [{ ...REGISTRO, ...registro }], total: 1, page: 1, limit: 20 });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <AuditLogTable />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+}
+
+/** Abre o registro e devolve a janela. */
+async function abrir(registro: Partial<AuditLogDto>, modoUso?: string): Promise<HTMLElement> {
+  await listar(registro, modoUso);
+  fireEvent.click(within(screen.getByRole('table')).getByRole('button'));
+  return screen.getByRole('dialog', { name: 'Detalhes do registro' });
+}
+
+/** [campo, valor antigo, valor novo] de cada linha. */
+const alteracoes = (janela: HTMLElement): (string | null)[][] =>
+  within(within(janela).getByRole('table', { name: 'Alterações' }))
+    .getAllByRole('row')
+    .slice(1)
+    .map((linha) =>
+      within(linha)
+        .getAllByRole('cell')
+        .map((celula) => celula.lastElementChild?.textContent ?? null),
+    );
+
+beforeEach(() => jest.resetAllMocks());
+
+describe('ações', () => {
+  it.each([
+    ['LOGIN', 'Entrou no sistema'],
+    ['CRIAR_DOSSIE', 'Criou Dossiê'],
+    ['system_appearance.colors_updated', 'Alterou cores do Sistema'],
+    ['PURGAR_DOCUMENTO', 'Apagou Documento de vez da Lixeira'],
+    // Nomes que versões antigas gravaram.
+    ['ATRIBUIR_PERMISSAO', 'Deu permissão a usuário'],
+  ])('should show %s as "%s"', async (acao, texto) => {
+    await listar({ acao });
+    expect(screen.getAllByRole('cell')[1]).toHaveTextContent(texto);
+    expect(screen.queryByText(acao)).not.toBeInTheDocument();
+  });
+
+  it('should name in Portuguese everything the API records', () => {
+    const comCodigo = AUDIT_ACTIONS.filter((acao) => /[_.]|^[A-Z]+$/.test(acaoLabel(acao)));
+    expect(comCodigo).toEqual([]);
+  });
+
+  it.each([
+    ['ARQUIVAR_LOTE', 'Arquivar lote (ARQUIVAR_LOTE)'],
+    ['modulo.nova_acao', 'Modulo nova acao (modulo.nova_acao)'],
+    ['constructor', 'Constructor (constructor)'],
+  ])('should show an unknown action, %s, legibly and with its original name', async (acao, texto) => {
+    await listar({ acao, entidade: 'CoisaNova' });
+    expect(screen.getAllByRole('cell')[1]).toHaveTextContent(texto);
+    expect(screen.getAllByRole('cell')[2]).toHaveTextContent('CoisaNova');
+  });
+
+  it('should keep the recorded codes in the details, where the filters can be copied from', async () => {
+    const janela = await abrir({ acao: 'CRIAR_DOSSIE', entidade: 'Dossie' });
+    expect(janela).toHaveAccessibleDescription(/Criou Dossiê/);
+    expect(within(janela).getByText('CRIAR_DOSSIE')).toBeInTheDocument();
+    expect(within(janela).getByText('Dossie')).toBeInTheDocument();
+    expect(within(janela).getByText('Este registro não guarda alterações de campos.')).toBeInTheDocument();
+  });
+});
+
+it('should search by the code and clear what was typed', async () => {
+  await listar({});
+  const codigo = screen.getByLabelText('Código da ação');
+  fireEvent.change(codigo, { target: { value: ' CRIAR_DOSSIE ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+  await waitFor(() =>
+    expect(api.get).toHaveBeenLastCalledWith('/audit-logs?acao=CRIAR_DOSSIE&page=1&limit=20', expect.anything()),
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
+  expect(codigo).toHaveValue('');
+});
+
+describe('alterações', () => {
+  it('should show field, old value and new value in words, apart from what did not change', async () => {
+    const janela = await abrir({
+      acao: 'ATUALIZAR_DOCUMENTO',
+      entidade: 'Document',
+      dadosAnteriores: { nome: 'Contrato', nivelAcesso: 'PUBLICO', isActive: true, descricao: null, acessoUsuarioIds: [] },
+      dadosNovos: { nome: 'Contrato', nivelAcesso: 'SIGILOSO', isActive: false, descricao: 'Revisto', acessoUsuarioIds: ['u7', 'u8'] },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['Nível de acesso', 'Público', 'Sigiloso'],
+      ['Ativo', 'Sim', 'Não'],
+      ['Descrição', 'Vazio', 'Revisto'],
+      ['Usuários com acesso (IDs)', 'Nenhum', 'u7, u8'],
+    ]);
+    const iguais = within(janela).getByRole('region', { name: 'Sem alteração' });
+    expect(iguais).toHaveTextContent('NomeContrato');
+  });
+
+  it('should tell a field that was not recorded from an empty one', async () => {
+    const janela = await abrir({
+      acao: 'REABRIR_DOSSIE',
+      dadosAnteriores: { status: 'ENCERRADO', dataEncerramento: '2026-06-15' },
+      dadosNovos: { status: 'ABERTO', motivo: 'Faltou um anexo' },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['Situação', 'Encerrado', 'Aberto'],
+      ['Data de encerramento', '15/06/2026', 'Não registrado'],
+      ['Motivo', 'Não registrado', 'Faltou um anexo'],
+    ]);
+  });
+
+  it('should show the values of something created or removed', async () => {
+    const janela = await abrir({
+      acao: 'subscription.created', entidade: 'subscription', dadosNovos: { status: 'TRIAL', valor: '1500.00' },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['Situação', '—', 'Em teste'],
+      ['Valor', '—', 'R$\u00a01.500,00'],
+    ]);
+  });
+
+  it('should show unknown fields and values with their original names', async () => {
+    const janela = await abrir({
+      dadosAnteriores: { campoNovo: 1, nivelAcesso: 'ULTRA', toString: 'a', vigenteDesde: 'sem data' },
+      dadosNovos: { campoNovo: { x_y: true, fase: 'CORRENTE' }, nivelAcesso: 'PUBLICO', toString: 'b', vigenteDesde: '2026-01-31' },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['campoNovo', '1', 'x_y: Sim; Fase: Corrente'],
+      ['Nível de acesso', 'ULTRA', 'Público'],
+      ['toString', 'a', 'b'],
+      ['Vigente desde', 'sem data', '31/01/2026'],
+    ]);
+  });
+
+  // O texto digitado é prova: só campo de data é reescrito como data.
+  it('should not rewrite a name that looks like a date', async () => {
+    const janela = await abrir({ dadosAnteriores: { nome: '2026-01-31' }, dadosNovos: { nome: 'PUBLICO' } });
+    expect(alteracoes(janela)).toEqual([['Nome', '2026-01-31', 'PUBLICO']]);
+  });
+
+  it('should show the day of a date saved as midnight, and the time of an instant', async () => {
+    const janela = await abrir({
+      dadosAnteriores: { lastPaymentDate: '2026-06-15T00:00:00.000Z', excluidoEm: null },
+      dadosNovos: { lastPaymentDate: '2026-07-15', excluidoEm: '2026-07-15T14:30:00.000Z' },
+    });
+    const [pagamento, exclusao] = alteracoes(janela);
+    expect(pagamento).toEqual(['Último pagamento', '15/06/2026', '15/07/2026']);
+    expect(exclusao?.[2]).toMatch(/^1[45]\/07\/2026.*\d{2}:30/);
+  });
+
+  it('should never show secrets, at any depth, but say that they changed', async () => {
+    const janela = await abrir({
+      dadosAnteriores: { passwordHash: '$2b$10$antigo', conta: { refreshToken: 'abc123' }, senha: null },
+      dadosNovos: { passwordHash: '$2b$10$novo', conta: { refreshToken: 'def456' }, senha: 'Segredo1' },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['passwordHash', 'Oculto por segurança', 'Oculto por segurança'],
+      ['conta', 'refreshToken: Oculto por segurança', 'refreshToken: Oculto por segurança'],
+      ['senha', 'Vazio', 'Oculto por segurança'],
+    ]);
+    expect(janela.textContent).not.toMatch(/\$2b|abc123|def456|Segredo1/);
+  });
+
+  it('should name a permission in the words of the mode, with its code', async () => {
+    const dadosNovos = { permissaoNome: 'DOCUMENT_SERIES_MANAGE' };
+    const janela = await abrir({ acao: 'ASSIGN_PERMISSION', dadosNovos }, 'RED');
+    expect(alteracoes(janela)).toEqual([['Permissão', '—', 'Gerenciar categorias (DOCUMENT_SERIES_MANAGE)']]);
+  });
+
+  it('should count the changed fields in the list', async () => {
+    await listar({ dadosAnteriores: { id: '1', nome: 'a' }, dadosNovos: { id: '1', nome: 'b' } });
+    expect(screen.getByText('1 campo')).toBeInTheDocument();
+  });
+});

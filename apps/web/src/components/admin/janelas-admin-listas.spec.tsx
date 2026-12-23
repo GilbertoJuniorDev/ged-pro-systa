@@ -100,18 +100,18 @@ it('should let the signed-in person edit themselves, but not deactivate or delet
 
 it('should return focus to the audit row after its window closes', async () => {
   await abrir(<AuditLogTable />, { data: [AUDITORIA], total: 1, page: 1, limit: 20 });
-  fireEvent.click(screen.getByText('UPDATE_PERMISSION'));
+  fireEvent.click(screen.getByText('Alterou permissão'));
   esc();
-  await waitFor(() => expect(screen.getByRole('button', { name: /, UPDATE_PERMISSION/ })).toHaveFocus());
+  await waitFor(() => expect(screen.getByRole('button', { name: /, Alterou permissão/ })).toHaveFocus());
 });
 
 it('should show the audit log in a read-only window that closes with Esc', async () => {
   await abrir(<AuditLogTable />, { data: [AUDITORIA], total: 1, page: 1, limit: 20 });
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByText('UPDATE_PERMISSION'));
+  fireEvent.click(screen.getByText('Alterou permissão'));
 
-  const janela = screen.getByRole('dialog', { name: 'Detalhes do log' });
-  expect(janela).toHaveAccessibleDescription(/UPDATE_PERMISSION/);
+  const janela = screen.getByRole('dialog', { name: 'Detalhes do registro' });
+  expect(janela).toHaveAccessibleDescription(/Alterou permissão/);
   expect(within(janela).getByText('antigo')).toBeInTheDocument();
   expect(within(janela).getByText('novo')).toBeInTheDocument();
   esc();
