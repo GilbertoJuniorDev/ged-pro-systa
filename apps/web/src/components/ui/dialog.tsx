@@ -1,14 +1,11 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { DialogFooter, DialogHeader } from './dialog-parts';
 import { useLeaveGuard, useModal, wrapTab } from './use-modal';
 
 const SIZES = { sm: 'md:max-w-sm', md: 'md:max-w-lg', lg: 'md:max-w-3xl' } as const;
-
-const BUTTON =
-  'min-h-11 cursor-pointer rounded-pill px-4 py-2 md:px-5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-elevated disabled:cursor-not-allowed disabled:opacity-50';
 
 interface BaseProps {
   readonly title: string;
@@ -102,20 +99,7 @@ export function Dialog({
 
   const content = (
     <>
-      <header className="flex shrink-0 items-start justify-between gap-3 pb-1 pl-6 pr-3 pt-3">
-        <h2 id={`${id}-title`} className="min-w-0 break-words pt-2.5 text-lg font-semibold leading-6">
-          {title}
-        </h2>
-        <button
-          type="button"
-          onClick={requestClose}
-          disabled={isPending}
-          aria-label="Fechar"
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <X className="size-5" aria-hidden="true" />
-        </button>
-      </header>
+      <DialogHeader titleId={`${id}-title`} title={title} isPending={isPending} onClose={requestClose} />
 
       <div
         data-dialog-body
@@ -130,31 +114,14 @@ export function Dialog({
       </div>
 
       {onSubmit && (
-        <footer
-          data-dialog-footer
-          className="flex shrink-0 gap-3 border-t border-border px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] *:grow md:justify-end md:*:grow-0"
-        >
-          <button
-            type="button"
-            onClick={requestClose}
-            disabled={isPending}
-            className={cn(BUTTON, 'border border-border text-foreground hover:bg-foreground/5')}
-          >
-            {cancelLabel}
-          </button>
-          <button
-            type="submit"
-            disabled={isPending || submitDisabled}
-            className={cn(
-              BUTTON,
-              tone === 'danger'
-                ? 'bg-danger text-background hover:bg-danger/90'
-                : 'bg-primary text-primary-foreground hover:bg-primary-hover',
-            )}
-          >
-            {isPending ? pendingLabel : submitLabel}
-          </button>
-        </footer>
+        <DialogFooter
+          cancelLabel={cancelLabel}
+          submitLabel={isPending ? pendingLabel : submitLabel}
+          submitDisabled={submitDisabled}
+          tone={tone}
+          isPending={isPending}
+          onCancel={requestClose}
+        />
       )}
     </>
   );
@@ -203,19 +170,28 @@ export function Dialog({
         )}
       </dialog>
 
-      {isDiscarding && (
-        <Dialog
-          compact
-          title="Descartar alterações?"
-          description="O que você preencheu nesta janela será perdido."
-          cancelLabel="Continuar editando"
-          submitLabel="Descartar"
-          pendingLabel="Descartando…"
-          tone="danger"
-          onClose={() => setIsDiscarding(false)}
-          onSubmit={onClose}
-        />
-      )}
+      {isDiscarding && <DiscardDialog onKeep={() => setIsDiscarding(false)} onDiscard={onClose} />}
     </>
+  );
+}
+
+interface DiscardDialogProps {
+  readonly onKeep: () => void;
+  readonly onDiscard: () => void;
+}
+
+function DiscardDialog({ onKeep, onDiscard }: DiscardDialogProps) {
+  return (
+    <Dialog
+      compact
+      title="Descartar alterações?"
+      description="O que você preencheu nesta janela será perdido."
+      cancelLabel="Continuar editando"
+      submitLabel="Descartar"
+      pendingLabel="Descartando…"
+      tone="danger"
+      onClose={onKeep}
+      onSubmit={onDiscard}
+    />
   );
 }
