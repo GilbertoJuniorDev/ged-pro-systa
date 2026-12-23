@@ -10,9 +10,13 @@ jest.mock('../../hooks/use-dossies', () => ({
   useCreateDossie: jest.fn(),
   useUpdateDossie: jest.fn(),
 }));
-jest.mock('../../hooks/use-classes', () => ({ useClasses: jest.fn() }));
+jest.mock('../../hooks/use-classes', () => ({
+  useClasses: jest.fn(),
+  useTemporalidadesVigentes: () => ({ data: [] }),
+}));
 jest.mock('../../hooks/use-arquivos', () => ({
   useArquivos: jest.fn().mockReturnValue({ data: { data: [] } }),
+  useArquivo: () => ({}),
 }));
 jest.mock('../../hooks/use-departments', () => ({
   useDepartments: jest.fn().mockReturnValue({ data: [{ id: '11111111-1111-4111-8111-111111111111', nome: 'Financeiro' }] }),
@@ -74,7 +78,7 @@ describe('CreateDossieDialog', () => {
     render(<CreateDossieDialog onClose={jest.fn()} />);
 
     fireEvent.change(screen.getByLabelText(/Nome/), { target: { value: 'Contrato 42' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Classe' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Categoria (opcional)' }));
     expect(screen.queryByRole('option', { name: '01 — Administração' })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: '01.2 — Admissões' })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: '01.3 — Atas' })).toBeInTheDocument();
@@ -161,7 +165,7 @@ describe('EditDossieDialog', () => {
   it('mostra a Classe atual e envia a nova Classe escolhida', async () => {
     render(<EditDossieDialog dossie={dossie} onClose={jest.fn()} />);
 
-    const trigger = screen.getByRole('button', { name: 'Classe' });
+    const trigger = screen.getByRole('button', { name: 'Categoria (opcional)' });
     expect(trigger).toHaveTextContent('01.1 — Contratos');
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('option', { name: '01.3 — Atas' }));

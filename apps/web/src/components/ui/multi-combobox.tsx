@@ -13,6 +13,7 @@ export interface MultiComboboxOption {
 }
 
 export interface MultiComboboxProps {
+  readonly id?: string;
   readonly values: readonly string[];
   readonly onValuesChange: (values: string[]) => void;
   readonly options: readonly MultiComboboxOption[];
@@ -35,6 +36,7 @@ const MAX_INLINE_CHIPS = 2;
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function MultiCombobox({
+  id,
   values,
   onValuesChange,
   options,
@@ -116,6 +118,7 @@ export function MultiCombobox({
     <div ref={containerRef} className={cn('relative', className)}>
       {/* Trigger */}
       <button
+        id={id}
         type="button"
         disabled={disabled}
         aria-haspopup="listbox"

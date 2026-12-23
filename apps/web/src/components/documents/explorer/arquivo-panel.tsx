@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { FileQuestion, Plus } from 'lucide-react';
+import { ARQUIVO_STATUS, type ArquivoDto } from '@/types';
 import { ApiError } from '@/lib/api-client';
 import { arquivoEhDoDepartamento } from '@/lib/arquivos';
 import { useActiveDepartment } from '@/hooks/use-active-department';
@@ -31,7 +32,7 @@ export function ArquivoPanel({ arquivoId }: { readonly arquivoId: string }) {
       <>
         <ArquivoDados arquivo={arquivo} />
         {arquivoEhDoDepartamento(arquivo, departmentId) ? (
-          <DossiesDoArquivo arquivoId={arquivoId} />
+          <DossiesDoArquivo arquivo={arquivo} />
         ) : (
           <OutroDepartamentoNotice item="Este arquivo" departamentoId={arquivo.departamentoId} />
         )}
@@ -49,20 +50,31 @@ export function ArquivoPanel({ arquivoId }: { readonly arquivoId: string }) {
   );
 }
 
-function DossiesDoArquivo({ arquivoId }: { readonly arquivoId: string }) {
+/** Por que a API recusaria um Dossiê novo neste Arquivo. */
+function motivoParaNaoVincular(arquivo: ArquivoDto, departamentoAtivo: string | undefined): string | undefined {
+  // Antes da situação: num Arquivo de outro departamento, reabrir não bastaria.
+  if (arquivo.departamentoId !== departamentoAtivo) {
+    return `Só ${arquivo.departamentoNome}, dono deste arquivo, vincula dossiês a ele.`;
+  }
+  if (arquivo.status === ARQUIVO_STATUS.ENCERRADO) return 'Reabra o arquivo para vincular dossiês.';
+  return undefined;
+}
+
+function DossiesDoArquivo({ arquivo }: { readonly arquivo: ArquivoDto }) {
   const { params, setParams } = useExplorerParams();
   const { departmentId } = useActiveDepartment();
   const { hasPermission } = usePermissions();
   const [showCreate, setShowCreate] = useState(false);
   // Os filtros do endereço são da lista de onde se veio, e a trilha volta a ela com eles.
   const { data, isError } = useDossies({
-    arquivoId,
+    arquivoId: arquivo.id,
     departamentoId: departmentId,
     search: params.q || undefined,
     page: params.page,
     limit: PAGE_LIMIT,
   });
   const indicadores = useDossiesIndicadores({ departamentoId: departmentId });
+  const impedimento = motivoParaNaoVincular(arquivo, departmentId);
 
   return (
     <section aria-labelledby="dossies-do-arquivo">
@@ -70,7 +82,10 @@ function DossiesDoArquivo({ arquivoId }: { readonly arquivoId: string }) {
         <h3 id="dossies-do-arquivo" className="text-lg font-semibold text-foreground">
           Dossiês deste arquivo
         </h3>
-        {hasPermission('DOSSIES_MANAGE') && (
+        {hasPermission('DOSSIES_MANAGE') && impedimento && (
+          <p className="text-sm text-muted-foreground">{impedimento}</p>
+        )}
+        {hasPermission('DOSSIES_MANAGE') && !impedimento && (
           <button
             type="button"
             onClick={() => setShowCreate(true)}
@@ -92,7 +107,7 @@ function DossiesDoArquivo({ arquivoId }: { readonly arquivoId: string }) {
             ? 'Nenhum dossiê encontrado com os filtros atuais.'
             : 'Nenhum dossiê vinculado a este arquivo.'
         }
-        emptySuggestions={params.q ? undefined : ['Vincule um dossiê já existente ou crie um novo.']}
+        emptySuggestions={params.q || impedimento ? undefined : ['Vincule um dossiê já existente ou crie um novo.']}
       />
       {data && (
         <Pagination
@@ -103,7 +118,7 @@ function DossiesDoArquivo({ arquivoId }: { readonly arquivoId: string }) {
           itemLabel={['dossiê', 'dossiês']}
         />
       )}
-      {showCreate && <CreateDossieDialog onClose={() => setShowCreate(false)} />}
+      {showCreate && <CreateDossieDialog arquivoId={arquivo.id} onClose={() => setShowCreate(false)} />}
     </section>
   );
 }

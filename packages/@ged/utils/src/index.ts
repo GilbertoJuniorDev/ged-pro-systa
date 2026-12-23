@@ -1,6 +1,7 @@
 import type { TipoDocumento } from '@ged/types';
 
 export * from './theme';
+export * from './arquivo-codigo';
 export * from './data-civil';
 
 /** Formata 11 dígitos numéricos como CPF: XXX.XXX.XXX-XX */

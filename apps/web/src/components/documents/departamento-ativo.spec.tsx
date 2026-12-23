@@ -55,7 +55,7 @@ function consultas(recurso: string): URLSearchParams[] {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  respostas = { '/departments': [FIN, RH], '/classes': [], '/users': [], '/enderecamentos': [], '/arquivos/responsaveis': [] };
+  respostas = { '/departments': [FIN, RH], '/classes': [], '/users': [], '/enderecamentos': [], '/arquivos/responsaveis': [], '/auth/me': { departamentos: [FIN, RH] } };
   get.mockImplementation((path) => {
     const { pathname } = new URL(path, 'http://ged.local');
     return Promise.resolve(respostas[pathname] ?? { data: [], total: 0, page: 1, limit: 20 });

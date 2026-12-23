@@ -15,6 +15,8 @@ interface Props {
   readonly disabled?: boolean;
   readonly error?: string;
   readonly hint?: string;
+  /** Oferece ficar sem Classe, com este nome. */
+  readonly emptyLabel?: string;
 }
 
 /** Seleção de Classe folha do Plano de Classificação, filtrada pela restrição de departamento. */
@@ -28,12 +30,16 @@ export function ClasseField({
   disabled,
   error,
   hint,
+  emptyLabel,
 }: Props) {
-  const { data: classes } = useClasses();
-  const options = classesSelecionaveis(classes ?? [], departamentoId).map((c) => ({
-    value: c.id,
-    label: rotuloClasse(c),
-  }));
+  const { data: classes = [] } = useClasses();
+  const selecionaveis = classesSelecionaveis(classes, departamentoId);
+  // A já gravada continua visível, mesmo que não se possa mais escolhê-la.
+  const atual = classes.find((c) => c.id === value && !selecionaveis.includes(c));
+  const options = [
+    ...(emptyLabel === undefined ? [] : [{ value: '', label: emptyLabel }]),
+    ...[...(atual ? [atual] : []), ...selecionaveis].map((c) => ({ value: c.id, label: rotuloClasse(c) })),
+  ];
 
   return (
     <div>
