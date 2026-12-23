@@ -337,6 +337,8 @@ test('cada Logo aparece no seu fundo; com um só, ele vale para os dois', async 
 test('um Logo largo ou estreito fica do tamanho da barra, inteiro, e sem empurrar o que está ao lado', async ({ browser }) => {
   test.skip(originais?.system.hasLogo !== false || originais.portal.hasLogo, 'Já há um Logo enviado nesta instância');
   test.setTimeout(300_000);
+  // Sem o Logo de fundo escuro que o teste anterior deixa: na barra, ele venceria o enviado aqui.
+  for (const scope of ['system', 'portal']) await api('DELETE', `/admin/appearance/${scope}/logo`);
   const visitante = await browser.newPage();
 
   /** O Logo como desenhado, dentro da caixa que o contém, e o nome ao lado ou abaixo, inteiro. */
