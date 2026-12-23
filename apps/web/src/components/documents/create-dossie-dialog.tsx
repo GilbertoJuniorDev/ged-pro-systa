@@ -38,7 +38,7 @@ export function CreateDossieDialog({ onClose, arquivoId = '' }: Props) {
     create.mutate(
       {
         nome: data.nome,
-        descricao: data.descricao,
+        descricao: data.descricao || null,
         departamentoId: departmentId,
         arquivoId: data.arquivoId || null,
         classeId: data.classeId || undefined,

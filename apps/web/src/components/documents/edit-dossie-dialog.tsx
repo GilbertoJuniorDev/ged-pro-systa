@@ -38,7 +38,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
         // Sem departamento: editar nunca muda o do Dossiê.
         payload: {
           nome: data.nome,
-          descricao: data.descricao,
+          descricao: data.descricao || null,
           arquivoId: data.arquivoId || null,
           // Só reenvia a Classe quando muda: reclassificar refixa a Temporalidade.
           classeId: data.classeId && data.classeId !== dossie.classeId ? data.classeId : undefined,

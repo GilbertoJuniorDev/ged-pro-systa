@@ -95,7 +95,7 @@ const CASOS: readonly Caso[] = [
     metodo: 'post',
     caminho: '/arquivos',
     payload: {
-      nome: 'Valor novo', descricao: '', enderecamentoId: null, suporte: 'FISICO', responsavelId: MARIA.id,
+      nome: 'Valor novo', descricao: null, enderecamentoId: null, suporte: 'FISICO', responsavelId: MARIA.id,
       dataAbertura: '2026-06-15', departamentoId: FIN.id, departamentoIds: [], nivelAcesso: undefined,
     },
   },
@@ -110,7 +110,7 @@ const CASOS: readonly Caso[] = [
     metodo: 'patch',
     caminho: '/arquivos/a1',
     payload: {
-      nome: 'Valor novo', descricao: '', enderecamentoId: null, suporte: 'FISICO', dataAbertura: '2026-01-02',
+      nome: 'Valor novo', descricao: null, enderecamentoId: null, suporte: 'FISICO', dataAbertura: '2026-01-02',
       departamentoIds: [], nivelAcesso: 'RESTRITO',
     },
   },
@@ -125,7 +125,7 @@ const CASOS: readonly Caso[] = [
     metodo: 'patch',
     caminho: '/arquivos/a1',
     payload: {
-      nome: 'Contratos', descricao: '', enderecamentoId: null, suporte: 'FISICO', responsavelId: null,
+      nome: 'Contratos', descricao: null, enderecamentoId: null, suporte: 'FISICO', responsavelId: null,
       dataAbertura: '2026-01-02', departamentoIds: [], nivelAcesso: 'RESTRITO',
     },
   },
@@ -141,7 +141,7 @@ const CASOS: readonly Caso[] = [
     metodo: 'post',
     caminho: '/dossies',
     payload: {
-      nome: 'Valor novo', descricao: '', departamentoId: FIN.id, arquivoId: null, classeId: CLASSE.id,
+      nome: 'Valor novo', descricao: null, departamentoId: FIN.id, arquivoId: null, classeId: CLASSE.id,
       nivelAcesso: undefined, interessadoNome: undefined, interessadoDocumento: undefined,
     },
   },
@@ -156,7 +156,7 @@ const CASOS: readonly Caso[] = [
     metodo: 'patch',
     caminho: '/dossies/d1',
     payload: {
-      nome: 'Valor novo', descricao: '', arquivoId: null, classeId: undefined, nivelAcesso: 'RESTRITO',
+      nome: 'Valor novo', descricao: null, arquivoId: null, classeId: undefined, nivelAcesso: 'RESTRITO',
       interessadoNome: null, interessadoDocumento: null,
     },
   },

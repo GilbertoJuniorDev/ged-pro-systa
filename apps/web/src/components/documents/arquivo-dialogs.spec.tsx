@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
+import { toast } from 'sonner';
 import type { ArquivoDto } from '@/types';
 import { apiClient } from '@/lib/api-client';
 import { CreateArquivoDialog } from './create-arquivo-dialog';
@@ -9,6 +10,7 @@ import { EditArquivoDialog } from './edit-arquivo-dialog';
 
 // As janelas e os hooks de verdade: só a sessão e a rede são simuladas.
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('@/lib/api-client', () => ({
   apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
 }));
@@ -183,6 +185,41 @@ describe('Novo Arquivo', () => {
 });
 
 describe('Editar Arquivo de outro departamento', () => {
+  it.each([
+    ['listed', MARIA, 'Maria'],
+    ['inactive or of another department', { id: 'b7f1a1de-0000-4000-8000-000000000009', nome: 'João' }, 'João'],
+    ['missing or removed', null, 'Sem responsável'],
+  ])('should send back only what it read, without the Responsável, when that is %s', async (_, responsavel, nome) => {
+    await abrir(<EditArquivoDialog arquivo={{ ...ARQUIVO, responsavel }} onClose={jest.fn()} />);
+
+    expect(screen.getByLabelText('Responsável')).toHaveTextContent(nome);
+    nomear();
+    expect(await salvar()).toEqual({
+      nome: 'Contratos', descricao: null, enderecamentoId: SALA.id, suporte: 'FISICO',
+      dataAbertura: '2025-01-02', departamentoIds: [FIN.id], nivelAcesso: 'RESTRITO',
+    });
+  });
+
+  it('should send the Responsável when it changes, also to none', async () => {
+    await abrir(<EditArquivoDialog arquivo={ARQUIVO} onClose={jest.fn()} />);
+    escolher('Responsável', 'Sem responsável');
+    expect(await salvar()).toMatchObject({ responsavelId: null });
+  });
+
+  it('should show the refusal of the API and stay open', async () => {
+    const onClose = jest.fn();
+    api.patch.mockRejectedValue(new Error('Um ou mais departamentos vinculados não foram encontrados'));
+    await abrir(<EditArquivoDialog arquivo={{ ...ARQUIVO, departamentoIds: ['nao-e-uuid'] }} onClose={onClose} />);
+    nomear();
+    await salvar();
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Um ou mais departamentos vinculados não foram encontrados'),
+    );
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/^Nome/)).toHaveValue('Contratos');
+  });
+
   it('should show the department of the Arquivo, and never send one', async () => {
     await abrir(<EditArquivoDialog arquivo={ARQUIVO} onClose={jest.fn()} />);
 

@@ -30,6 +30,7 @@ const classe = (final: string, codigo: string, nome: string, extra: object = {})
 const CONTRATOS = classe('10', '01.1', 'Contratos');
 const ATAS = classe('11', '01.2', 'Atas');
 const INATIVA = classe('12', '09', 'Extinta', { isActive: false });
+const DO_RH_SO = classe('13', '08', 'Só do RH', { departamentoIds: [RH.id] });
 const VIGENTE = {
   id: 't1', classeId: CONTRATOS.id, versao: 2, prazoCorrente: 1, prazoIntermediario: 5, unidade: 'ANOS',
   eventoInicio: 'ENCERRAMENTO_DOSSIE', destinacao: 'ELIMINACAO', baseLegal: 'Lei 1', observacao: null,
@@ -98,7 +99,7 @@ beforeEach(() => {
   entrar();
   respostas = {
     '/departments': [FIN, RH],
-    '/classes': [CONTRATOS, ATAS, INATIVA],
+    '/classes': [CONTRATOS, ATAS, INATIVA, DO_RH_SO],
     '/classes/temporalidades-vigentes': [VIGENTE],
     '/arquivos': { data: [ARQUIVO, DO_RH], total: 2, page: 1, limit: 100 },
     [`/arquivos/${ARQUIVO.id}`]: ARQUIVO,
@@ -200,6 +201,8 @@ describe('Vincular dossiê, dentro de um Arquivo', () => {
   it.each([
     ['encerrado', { ...ARQUIVO, status: 'ENCERRADO' }, /Reabra o arquivo para vincular/],
     ['de outro departamento', { ...DO_RH, id: ARQUIVO.id }, /Só Recursos Humanos, dono deste arquivo/],
+    // Reabrir não bastaria: o Dossiê continuaria sendo de outro departamento.
+    ['de outro departamento e encerrado', { ...DO_RH, id: ARQUIVO.id, status: 'ENCERRADO' }, /Só Recursos Humanos/],
   ])('should explain why an Arquivo %s takes no Dossiê', async (_, arquivo, motivo) => {
     respostas[`/arquivos/${ARQUIVO.id}`] = arquivo;
     await abrir(<ArquivoPanel arquivoId={ARQUIVO.id} />);
@@ -236,9 +239,17 @@ describe('Editar Dossiê', () => {
     expect(await salvar()).toMatchObject({ arquivoId: ARQUIVO.id });
   });
 
-  it('should show the current Classe even when it is no longer offered', async () => {
-    await abrir(<EditDossieDialog dossie={{ ...DOSSIE, classeId: INATIVA.id }} onClose={jest.fn()} />);
-    expect(campo('Classe')).toHaveTextContent('09 — Extinta');
+  it.each([
+    ['inactive', INATIVA, '09 — Extinta'],
+    ['of other departments', DO_RH_SO, '08 — Só do RH'],
+  ])('should show, and not send, the current Classe when it is %s', async (_, { id }, rotulo) => {
+    await abrir(<EditDossieDialog dossie={{ ...DOSSIE, classeId: id }} onClose={jest.fn()} />);
+    expect(campo('Classe')).toHaveTextContent(rotulo);
+    nomear();
+    expect(await salvar()).toEqual({
+      nome: 'Processo 2', descricao: null, arquivoId: null, classeId: undefined, nivelAcesso: 'RESTRITO',
+      interessadoNome: null, interessadoDocumento: null,
+    });
   });
 
   it('should say that what is already closed keeps its own Temporalidade', async () => {

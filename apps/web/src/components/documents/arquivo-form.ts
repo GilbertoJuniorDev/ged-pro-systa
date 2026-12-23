@@ -35,7 +35,7 @@ export function localParaGravar(
 export function arquivoPayload(data: ArquivoFormData, salvo?: LocalSalvo) {
   return {
     nome: data.nome,
-    descricao: data.descricao,
+    descricao: data.descricao || null,
     enderecamentoId: localParaGravar(data, salvo),
     suporte: data.suporte,
     ...(data.dataAbertura ? { dataAbertura: data.dataAbertura } : {}),

@@ -52,10 +52,11 @@ export function ArquivoPanel({ arquivoId }: { readonly arquivoId: string }) {
 
 /** Por que a API recusaria um Dossiê novo neste Arquivo. */
 function motivoParaNaoVincular(arquivo: ArquivoDto, departamentoAtivo: string | undefined): string | undefined {
-  if (arquivo.status === ARQUIVO_STATUS.ENCERRADO) return 'Reabra o arquivo para vincular dossiês.';
+  // Antes da situação: num Arquivo de outro departamento, reabrir não bastaria.
   if (arquivo.departamentoId !== departamentoAtivo) {
     return `Só ${arquivo.departamentoNome}, dono deste arquivo, vincula dossiês a ele.`;
   }
+  if (arquivo.status === ARQUIVO_STATUS.ENCERRADO) return 'Reabra o arquivo para vincular dossiês.';
   return undefined;
 }
 
