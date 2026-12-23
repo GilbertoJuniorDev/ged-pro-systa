@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
 import { apiClient } from '@/lib/api-client';
 import { LoginPageClient } from './login-page-client';
 
 jest.mock('next-auth/react', () => ({ signIn: jest.fn() }));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/lib/api-client', () => ({
   ...jest.requireActual<object>('@/lib/api-client'),
@@ -75,4 +77,20 @@ it('should move the focus with the person between the login and the recovery', (
 
   fireEvent.click(screen.getByRole('button', { name: 'Voltar para o login' }));
   expect(screen.getByRole('button', { name: 'Esqueceu a senha?' })).toHaveFocus();
+});
+
+it('should not tell whether the e-mail asked for recovery has an account', async () => {
+  get.mockResolvedValue({ modoUso: 'GED' });
+  jest.mocked(apiClient.post).mockResolvedValue(undefined);
+  abrir();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Esqueceu a senha?' }));
+  fireEvent.change(screen.getByLabelText('E-mail cadastrado'), { target: { value: 'ninguem@exemplo.invalid' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar link de recuperação' }));
+
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledWith(
+      'Se o e-mail informado estiver cadastrado, você receberá as instruções em breve.',
+    ),
+  );
 });

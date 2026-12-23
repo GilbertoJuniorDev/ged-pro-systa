@@ -269,6 +269,6 @@ test('a recuperação responde o mesmo para um e-mail sem conta, e volta ao logi
   await page.getByLabel('E-mail cadastrado').fill('ninguem@exemplo.invalid');
   await page.getByRole('button', { name: 'Enviar link de recuperação' }).click();
 
-  await expect(page.getByText('Link de recuperação enviado para ninguem@exemplo.invalid.')).toBeVisible();
+  await expect(page.getByText('Se o e-mail informado estiver cadastrado, você receberá as instruções em breve.')).toBeVisible();
   await expect(page.getByTestId('email')).toBeVisible();
 });
