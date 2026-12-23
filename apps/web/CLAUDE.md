@@ -83,7 +83,7 @@ Toda janela do app usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa
 
 ## Tabelas
 
-Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a partir de 768 px, cartões abaixo. `DataTable`, `TableSkeletonRows` e `<table>` escrita na tela são o modelo antigo.
+Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a partir de 768 px, cartões abaixo. `<table>` escrita na tela é o modelo antigo.
 
 ```tsx
 <ListTable
