@@ -9,7 +9,7 @@ import { deriveSemanticTokens, THEME_MODES, type Palette, type ThemeMode } from 
 import { pedirPelaSessao, type CorpoDoPedido } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { passarAoModo } from './support/visual-check';
+import { passarAoModo, refreshSession } from './support/visual-check';
 import { fullContentHeight, measureOverflow, waitForSettledLayout } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
@@ -18,7 +18,7 @@ import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
  * Gráficos e documentos recentes do Dashboard, com cliques reais.
  *
  * Põe um documento na Fase Intermediária e outro na Permanente, pela API, no departamento da sessão
- * (`E2E_DEPARTMENT`), que precisa de uma Classe de Guarda permanente. No fim eles vão para a
+ * ou, se ele não tem Classe de Guarda permanente, no primeiro que tenha. No fim eles vão para a
  * Lixeira, e a execução seguinte os restaura em vez de criar outros. Os casos que a massa não tem
  * (muitas Classes, nomes longos, Paleta extrema, usuário removido) são simulados na resposta. 1 login.
  */
@@ -50,12 +50,17 @@ interface Lista {
 const meus = async (rota: string): Promise<readonly DocumentDto[]> =>
   (await api<Lista>('GET', `${rota}?departamentoId=${departamentoId}&limit=100&search=${encodeURIComponent(PREFIXO)}`)).data;
 
-async function classeDeGuardaPermanente(): Promise<ClasseDto | undefined> {
+/** O primeiro destes departamentos com uma Classe de Guarda permanente, e a Classe. */
+async function ondeTestar(departamentos: readonly string[]): Promise<{ readonly id: string; readonly classe: ClasseDto } | undefined> {
+  const permanentes: ClasseDto[] = [];
   for (const classe of await api<readonly ClasseDto[]>('GET', '/classes')) {
-    const vale = classe.departamentoIds.length === 0 || classe.departamentoIds.includes(departamentoId);
-    if (!classe.folha || !classe.isActive || !vale) continue;
+    if (!classe.folha || !classe.isActive) continue;
     const versoes = await api<readonly TemporalidadeDto[]>('GET', `/classes/${classe.id}/temporalidades`);
-    if (versoes.some(({ destinacao }) => destinacao === 'GUARDA_PERMANENTE')) return classe;
+    if (versoes.some(({ destinacao }) => destinacao === 'GUARDA_PERMANENTE')) permanentes.push(classe);
+  }
+  for (const id of departamentos) {
+    const classe = permanentes.find(({ departamentoIds }) => departamentoIds.length === 0 || departamentoIds.includes(id));
+    if (classe) return { id, classe };
   }
   return undefined;
 }
@@ -120,14 +125,18 @@ test.beforeAll(async ({ browser }) => {
   await loginAsAdmin(page);
   const cliente = await connectApi(context.request);
   apiUrl = cliente.url;
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as { user: { selectedDepartmentId: string } };
-  departamentoId = sessao.user.selectedDepartmentId;
+  const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
+    user: { selectedDepartmentId: string; departamentos: readonly { id: string }[] };
+  };
   modo = createModeSwitcher(cliente, ORIGINAL_MODE_FILE);
   await modo.restore();
   await passarAoModo(context, modo, MODO_USO.GED);
-  const classe = await classeDeGuardaPermanente();
-  if (!classe) throw new Error('O departamento da sessão não tem Classe de Guarda permanente: use E2E_DEPARTMENT.');
-  await prepararFases(classe);
+  const { selectedDepartmentId, departamentos } = sessao.user;
+  const lugar = await ondeTestar([selectedDepartmentId, ...departamentos.map(({ id }) => id)]);
+  if (!lugar) throw new Error('Nenhum departamento tem Classe de Guarda permanente.');
+  await refreshSession(context, MODO_USO.GED, { selectedDepartmentId: lugar.id });
+  departamentoId = lugar.id;
+  await prepararFases(lugar.classe);
 });
 
 test.afterAll(async () => {
