@@ -9,7 +9,7 @@ import type { ThemeMode } from '@ged/utils';
 import { connectApi } from './visual-api';
 import { fullContentHeight, measureOverflow, waitForSettledLayout } from './visual-layout';
 import type { VisualMatrix } from './visual-matrix';
-import { createModeSwitcher } from './visual-mode';
+import { createModeSwitcher, type ModeSwitcher } from './visual-mode';
 import { contrastNodes, type CaptureResult, type SkippedScreen } from './visual-report';
 import { captureFileName, resolvePath, summarizeViolations } from './visual-screens';
 import type { ItemIds, VisualScreen } from './visual-screens';
@@ -74,6 +74,16 @@ export async function refreshSession(context: BrowserContext, mode: ModoUso): Pr
   if (session?.user?.modoUso !== mode) {
     throw new Error(`A sessão não passou para o modo ${mode} (veio ${session?.user?.modoUso}).`);
   }
+}
+
+/** Troca o Modo de uso da instância e a sessão deste contexto passa a mostrá-lo. */
+export async function passarAoModo(
+  context: BrowserContext,
+  modo: ModeSwitcher | undefined,
+  modoUso: ModoUso,
+): Promise<void> {
+  await modo?.ensure(modoUso);
+  await refreshSession(context, modoUso);
 }
 
 async function openScreen(page: Page, screen: VisualScreen, route: string): Promise<void> {

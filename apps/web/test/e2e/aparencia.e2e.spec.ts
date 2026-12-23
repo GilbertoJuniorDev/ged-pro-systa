@@ -11,6 +11,7 @@ import {
   type ThemeMode,
 } from '@ged/utils';
 
+import { pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { VISUAL_OUT_DIR } from './support/visual-state';
@@ -46,16 +47,8 @@ let page: Page;
 let apiUrl = '';
 let originais: Readonly<Record<Scope, Aparencia>> | null = null;
 
-async function api<T>(method: string, rota: string, data?: unknown): Promise<T> {
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as { user: { accessToken: string } };
-  const resposta = await context.request.fetch(apiUrl + rota, {
-    method,
-    headers: { authorization: `Bearer ${sessao.user.accessToken}` },
-    data,
-  });
-  if (!resposta.ok()) throw new Error(`${method} ${rota}: ${resposta.status()} ${await resposta.text()}`);
-  return ((await resposta.json()) as { data: T }).data;
-}
+const api = <T>(method: string, rota: string, data?: unknown): Promise<T> =>
+  pedirPelaSessao<T>(context, apiUrl + rota, { method, data });
 
 /** Só os campos que o PUT aceita. */
 function gravaveis(scope: Scope, aparencia: Aparencia): object {

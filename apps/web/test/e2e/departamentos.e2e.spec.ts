@@ -4,6 +4,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
+import { pedirPelaSessao } from './support/api';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { VISUAL_OUT_DIR } from './support/visual-state';
@@ -29,16 +30,8 @@ interface Departamento {
   readonly nome: string;
 }
 
-async function api<T>(method: string, rota: string, data?: unknown): Promise<T> {
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as { user: { accessToken: string } };
-  const resposta = await context.request.fetch(apiUrl + rota, {
-    method,
-    headers: { authorization: `Bearer ${sessao.user.accessToken}` },
-    data,
-  });
-  if (!resposta.ok()) throw new Error(`${method} ${rota}: ${resposta.status()} ${await resposta.text()}`);
-  return (resposta.status() === 204 ? undefined : ((await resposta.json()) as { data: T }).data) as T;
-}
+const api = <T>(method: string, rota: string, data?: unknown): Promise<T> =>
+  pedirPelaSessao<T>(context, apiUrl + rota, { method, data });
 
 async function limpar(): Promise<void> {
   const todos = await api<readonly Departamento[]>('GET', '/departments');

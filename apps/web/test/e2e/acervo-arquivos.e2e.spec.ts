@@ -1,10 +1,10 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
-import { MODO_USO, type ModoUso } from '@ged/types';
+import { MODO_USO } from '@ged/types';
 
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { refreshSession } from './support/visual-check';
+import { passarAoModo } from './support/visual-check';
 import { measureOverflow } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE } from './support/visual-state';
@@ -47,11 +47,6 @@ const vazio = (): Locator => linhas().filter({ has: page.getByRole('cell', { nam
 const menuDe = (linha: Locator): Locator => linha.getByRole('button', { name: /^Ações de / });
 const trilha = (): Locator => page.getByRole('navigation', { name: 'Trilha de navegação' });
 
-async function passarAoModo(modoUso: ModoUso): Promise<void> {
-  await modo?.ensure(modoUso);
-  await refreshSession(context, modoUso);
-}
-
 test.beforeAll(async ({ browser }) => {
   test.skip(!hasAdminCredentials, MISSING_CREDENTIALS_REASON);
   test.setTimeout(180_000); // a primeira visita a cada rota compila no servidor de desenvolvimento
@@ -61,7 +56,7 @@ test.beforeAll(async ({ browser }) => {
   await loginAsAdmin(page);
   modo = createModeSwitcher(await connectApi(context.request), ORIGINAL_MODE_FILE);
   await modo.restore();
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(context, modo, MODO_USO.GED);
 });
 
 test.afterAll(async () => {
@@ -218,11 +213,11 @@ test('Dossiês filtram por Arquivo e mostram a Classe no GED, mas não no RED se
   const colunas = async () => (await page.getByRole('columnheader').allInnerTexts()).map((c) => c.toLowerCase());
   await expect(linhas().first()).toBeVisible();
   expect(await colunas()).toContain('classe');
-  await passarAoModo(MODO_USO.RED);
+  await passarAoModo(context, modo, MODO_USO.RED);
   await page.goto(DOSSIES);
   await expect(linhas().first()).toBeVisible();
   expect(await colunas()).not.toContain('classe');
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(context, modo, MODO_USO.GED);
 });
 
 test('no celular as listas viram cartões, e o menu da linha cabe na tela', async () => {

@@ -3,12 +3,13 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { MODO_USO, type DocumentDto, type DossieDto, type ModoUso, type NivelAcesso, type PaginatedResult } from '@ged/types';
+import { MODO_USO, type DocumentDto, type DossieDto, type NivelAcesso, type PaginatedResult } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
+import { pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { refreshSession } from './support/visual-check';
+import { passarAoModo } from './support/visual-check';
 import { measureOverflow, waitForSettledLayout } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
@@ -37,29 +38,12 @@ let avulso: DocumentDto;
 let foiExcluido = false;
 let fechado: DocumentDto | undefined;
 
-async function tokenDe(): Promise<string> {
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as { user?: { accessToken?: string } };
-  return sessao.user?.accessToken ?? '';
-}
-
-async function pedir<T>(caminho: string, { metodo = 'GET', data = undefined as object | undefined } = {}): Promise<T> {
-  const resposta = await context.request.fetch(apiUrl + caminho, {
-    method: metodo,
-    headers: { authorization: `Bearer ${await tokenDe()}` },
-    ...(data === undefined ? {} : { data }),
-  });
-  if (!resposta.ok()) throw new Error(`${metodo} ${caminho}: ${resposta.status()} ${await resposta.text()}`);
-  return ((await resposta.json()) as { data: T }).data;
-}
+const pedir = <T>(caminho: string, { metodo = 'GET', data }: { readonly metodo?: string; readonly data?: object } = {}): Promise<T> =>
+  pedirPelaSessao<T>(context, apiUrl + caminho, { method: metodo, data });
 
 async function mudarNivel({ id, exigeCadastro, destaque }: DocumentDto, nivelAcesso: NivelAcesso): Promise<void> {
   const publico = nivelAcesso === 'PUBLICO' ? { exigeCadastro, destaque } : {};
   await pedir(`/documents/${id}`, { metodo: 'PATCH', data: { nivelAcesso, ...publico } });
-}
-
-async function passarAoModo(modoUso: ModoUso): Promise<void> {
-  await modo?.ensure(modoUso);
-  await refreshSession(context, modoUso);
 }
 
 function obrigatorio<T>(item: T | undefined, oque: string): T {
@@ -145,7 +129,7 @@ test.beforeAll(async ({ browser }) => {
   }
   modo = createModeSwitcher(conexao, ORIGINAL_MODE_FILE);
   await modo.restore();
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(context, modo, MODO_USO.GED);
   const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
     user: { selectedDepartmentId: string };
   };
@@ -248,7 +232,7 @@ test('GED: os estados do ciclo de vida que os dados de exemplo não têm', async
 
 test('RED: mostra a Situação e exclui pelo menu; o endereço antigo diz que não achou', async () => {
   test.setTimeout(240_000);
-  await passarAoModo(MODO_USO.RED);
+  await passarAoModo(context, modo, MODO_USO.RED);
   await abrir(page, avulso);
   await expect(ciclo(page)).toHaveCount(0);
   await expect(page.getByRole('main')).toContainText('Situação');
@@ -273,7 +257,7 @@ test('RED: mostra a Situação e exclui pelo menu; o endereço antigo diz que n�
 test('usuário comum: vê o que é Público em outro departamento, sem poder alterar nem saber o Dossiê', async ({ browser }) => {
   test.skip(USUARIO.email === '', 'Requer E2E_USER_EMAIL e E2E_USER_PASSWORD no ambiente');
   test.setTimeout(240_000);
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(context, modo, MODO_USO.GED);
   const comum = await entrarComoUsuarioComum(browser);
   try {
     const tela = await comum.newPage();

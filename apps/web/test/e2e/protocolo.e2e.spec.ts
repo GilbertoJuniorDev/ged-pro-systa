@@ -8,14 +8,14 @@ import {
   type ArquivoDto,
   type DocumentDto,
   type DossieDto,
-  type ModoUso,
   type PaginatedResult,
 } from '@ged/types';
 import { dataHoraNoFusoDaInstancia, THEME_MODES } from '@ged/utils';
 
+import { pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { refreshSession } from './support/visual-check';
+import { passarAoModo } from './support/visual-check';
 import { measureOverflow } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
@@ -38,21 +38,8 @@ let page: Page;
 let modo: ModeSwitcher | undefined;
 let apiUrl = '';
 
-async function pedir<T>(metodo: string, caminho: string, corpo?: unknown): Promise<T | undefined> {
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
-    user?: { accessToken?: string };
-  };
-  const resposta = await fetch(apiUrl + caminho, {
-    method: metodo,
-    headers: {
-      authorization: `Bearer ${sessao.user?.accessToken ?? ''}`,
-      ...(corpo === undefined ? {} : { 'content-type': 'application/json' }),
-    },
-    body: corpo === undefined ? undefined : JSON.stringify(corpo),
-  });
-  if (!resposta.ok) throw new Error(`${metodo} ${caminho}: ${resposta.status} ${await resposta.text()}`);
-  return resposta.status === 204 ? undefined : ((await resposta.json()) as { data: T }).data;
-}
+const pedir = <T>(method: string, caminho: string, data?: unknown): Promise<T | undefined> =>
+  pedirPelaSessao<T | undefined>(context, apiUrl + caminho, { method, data });
 
 async function criados(nome = MARCA): Promise<readonly DocumentDto[]> {
   const pagina = await pedir<PaginatedResult<DocumentDto>>(
@@ -60,11 +47,6 @@ async function criados(nome = MARCA): Promise<readonly DocumentDto[]> {
     `/documents?limit=100&search=${encodeURIComponent(nome)}`,
   );
   return pagina?.data ?? [];
-}
-
-async function passarAoModo(modoUso: ModoUso): Promise<void> {
-  await modo?.ensure(modoUso);
-  await refreshSession(context, modoUso);
 }
 
 const principal = () => page.getByRole('main');
@@ -138,7 +120,7 @@ test.beforeAll(async ({ browser }) => {
   apiUrl = api.url;
   modo = createModeSwitcher(api, ORIGINAL_MODE_FILE);
   await modo.restore();
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(context, modo, MODO_USO.GED);
 });
 
 test.afterAll(async () => {
@@ -316,7 +298,7 @@ test('departamento trocado em outra aba: só envia depois de a pessoa confirmar'
 
 test('RED: avulso sem Categoria', async () => {
   test.setTimeout(240_000);
-  await passarAoModo(MODO_USO.RED);
+  await passarAoModo(context, modo, MODO_USO.RED);
   const titulo = `${MARCA} sem categoria`;
   await comecar(titulo);
   await marcarAvulso();

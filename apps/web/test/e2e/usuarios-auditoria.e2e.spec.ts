@@ -3,12 +3,13 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { MODO_USO, type ModoUso } from '@ged/types';
+import { MODO_USO } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
+import { pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { refreshSession } from './support/visual-check';
+import { passarAoModo } from './support/visual-check';
 import { measureOverflow } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
@@ -40,24 +41,11 @@ let eu: Usuario;
 let outro: Usuario;
 const desfazer: (() => Promise<unknown>)[] = [];
 
-async function pedir<T>(method: string, rota: string, data?: unknown): Promise<T> {
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as { user: { accessToken: string } };
-  const resposta = await context.request.fetch(apiUrl + rota, {
-    method,
-    headers: { authorization: `Bearer ${sessao.user.accessToken}` },
-    ...(data === undefined ? {} : { data }),
-  });
-  if (!resposta.ok()) throw new Error(`${method} ${rota}: ${resposta.status()} ${await resposta.text()}`);
-  return resposta.status() === 204 ? (undefined as T) : ((await resposta.json()) as { data: T }).data;
-}
+const pedir = <T>(method: string, rota: string, data?: unknown): Promise<T> =>
+  pedirPelaSessao<T>(context, apiUrl + rota, { method, data });
 
 const permissoesDe = async (id: string) =>
   (await pedir<readonly { permissaoId: string }[]>('GET', `/users/${id}/permissions`)).map((p) => p.permissaoId).sort();
-
-async function passarAoModo(modoUso: ModoUso): Promise<void> {
-  await modo?.ensure(modoUso);
-  await refreshSession(context, modoUso);
-}
 
 const linhaDe = (nome: string) =>
   page.getByRole('table', { name: 'Usuários do sistema' }).getByRole('row').filter({ hasText: nome });
@@ -133,7 +121,7 @@ test.afterAll(async () => {
 for (const modoUso of [MODO_USO.RED, MODO_USO.GED]) {
   test(`${modoUso}: o cadastro mostra ícones e permissões com nomes legíveis`, async () => {
     test.setTimeout(240_000);
-    await passarAoModo(modoUso);
+    await passarAoModo(context, modo, modoUso);
     await page.goto('/admin/users/new');
     const documentos = page.getByRole('group', { name: 'Documentos' });
     await expect(documentos.locator('svg').first()).toBeVisible();

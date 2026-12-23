@@ -3,12 +3,13 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { MODO_USO, type ClasseDto, type DashboardSummaryDto, type DocumentDto, type ModoUso, type TemporalidadeDto, type TipoDocumentalDto } from '@ged/types';
+import { MODO_USO, type ClasseDto, type DashboardSummaryDto, type DocumentDto, type TemporalidadeDto, type TipoDocumentalDto } from '@ged/types';
 import { deriveSemanticTokens, THEME_MODES, type Palette, type ThemeMode } from '@ged/utils';
 
+import { pedirPelaSessao, type CorpoDoPedido } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { refreshSession } from './support/visual-check';
+import { passarAoModo } from './support/visual-check';
 import { fullContentHeight, measureOverflow, waitForSettledLayout } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
@@ -38,16 +39,8 @@ let apiUrl = '';
 let departamentoId = '';
 let modo: ModeSwitcher | undefined;
 
-async function api<T>(method: string, rota: string, corpo: { data?: unknown; multipart?: Record<string, string | { name: string; mimeType: string; buffer: Buffer }> } = {}): Promise<T> {
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as { user: { accessToken: string } };
-  const resposta = await context.request.fetch(apiUrl + rota, {
-    method,
-    headers: { authorization: `Bearer ${sessao.user.accessToken}` },
-    ...corpo,
-  });
-  if (!resposta.ok()) throw new Error(`${method} ${rota}: ${resposta.status()} ${await resposta.text()}`);
-  return (resposta.status() === 204 ? undefined : ((await resposta.json()) as { data: T }).data) as T;
-}
+const api = <T>(method: string, rota: string, corpo: CorpoDoPedido = {}): Promise<T> =>
+  pedirPelaSessao<T>(context, apiUrl + rota, { method, ...corpo });
 
 interface Lista {
   readonly data: readonly DocumentDto[];
@@ -56,11 +49,6 @@ interface Lista {
 
 const meus = async (rota: string): Promise<readonly DocumentDto[]> =>
   (await api<Lista>('GET', `${rota}?departamentoId=${departamentoId}&limit=100&search=${encodeURIComponent(PREFIXO)}`)).data;
-
-async function passarAoModo(modoUso: ModoUso): Promise<void> {
-  await modo?.ensure(modoUso);
-  await refreshSession(context, modoUso);
-}
 
 async function classeDeGuardaPermanente(): Promise<ClasseDto | undefined> {
   for (const classe of await api<readonly ClasseDto[]>('GET', '/classes')) {
@@ -136,7 +124,7 @@ test.beforeAll(async ({ browser }) => {
   departamentoId = sessao.user.selectedDepartmentId;
   modo = createModeSwitcher(cliente, ORIGINAL_MODE_FILE);
   await modo.restore();
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(context, modo, MODO_USO.GED);
   const classe = await classeDeGuardaPermanente();
   if (!classe) throw new Error('O departamento da sessão não tem Classe de Guarda permanente: use E2E_DEPARTMENT.');
   await prepararFases(classe);
@@ -156,7 +144,7 @@ test.afterAll(async () => {
 
 test('GED: Fase com Permanente, Destinação e Classe somam os documentos do departamento', async () => {
   test.setTimeout(180_000);
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(context, modo, MODO_USO.GED);
   await page.goto('/');
   await expect(grafico('Documentos por fase')).toBeVisible();
 
@@ -181,7 +169,7 @@ test('GED: Fase com Permanente, Destinação e Classe somam os documentos do dep
 
 test('GED: "Classificar agora" abre a fila com o mesmo número de itens', async () => {
   test.setTimeout(120_000);
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(context, modo, MODO_USO.GED);
   await page.goto('/');
   const texto = await grafico('Documentos por destinação final').getByText(/sem Classe na fila/).innerText();
   await page.getByRole('link', { name: 'Classificar agora' }).click();
@@ -191,7 +179,7 @@ test('GED: "Classificar agora" abre a fila com o mesmo número de itens', async 
 
 test('RED: Tipo documental, Nível de acesso e mês, sem Fase, Destinação nem Classe', async () => {
   test.setTimeout(120_000);
-  await passarAoModo(MODO_USO.RED);
+  await passarAoModo(context, modo, MODO_USO.RED);
   await page.goto('/');
   await expect(grafico('Documentos por Tipo documental')).toBeVisible();
 
@@ -263,7 +251,7 @@ for (const modoUso of [MODO_USO.GED, MODO_USO.RED]) {
   test(`${modoUso}: casos-limite legíveis e sem rolagem lateral, com Paleta extrema nos dois Temas`, async () => {
     test.setTimeout(300_000);
     mkdirSync(VISUAL_OUT_DIR, { recursive: true });
-    await passarAoModo(modoUso);
+    await passarAoModo(context, modo, modoUso);
     await simularCasosLimite();
     try {
       for (const [nome, paleta] of PALETAS) {

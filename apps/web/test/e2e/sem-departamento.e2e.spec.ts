@@ -1,10 +1,11 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
-import { MODO_USO, type ModoUso } from '@ged/types';
+import { MODO_USO } from '@ged/types';
 
+import { pedirApi, type CorpoDoPedido } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { refreshSession } from './support/visual-check';
+import { passarAoModo } from './support/visual-check';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE } from './support/visual-state';
 
@@ -36,21 +37,11 @@ let modo: ModeSwitcher | undefined;
 let documento: Documento;
 let solicitanteId: string | undefined;
 
-async function api<T>(
+const api = <T>(
   method: string,
   path: string,
-  options: { readonly como?: string; readonly data?: unknown; readonly multipart?: Record<string, string | { name: string; mimeType: string; buffer: Buffer }> } = {},
-): Promise<T> {
-  const { como = token, ...body } = options;
-  const response = await context.request.fetch(apiUrl + path, {
-    method,
-    headers: { authorization: `Bearer ${como}` },
-    ...body,
-  });
-  if (!response.ok()) throw new Error(`${method} ${path}: ${response.status()} ${await response.text()}`);
-  const json = (response.status() === 204 ? {} : await response.json()) as { data: T };
-  return json.data;
-}
+  { como = token, ...corpo }: CorpoDoPedido & { readonly como?: string } = {},
+): Promise<T> => pedirApi<T>(context.request, apiUrl + path, { method, token: como, ...corpo });
 
 async function documentoSemDepartamento(): Promise<Documento> {
   const { data } = await api<{ data: readonly Documento[] }>('GET', '/documents?semDossie=true&limit=100');
@@ -87,11 +78,6 @@ async function entrarComoSolicitante(): Promise<string> {
   }
   const { accessToken } = await api<{ accessToken: string }>('POST', '/auth/login', { data: SOLICITANTE });
   return accessToken;
-}
-
-async function passarAoModo(modoUso: ModoUso): Promise<void> {
-  await modo?.ensure(modoUso);
-  await refreshSession(context, modoUso);
 }
 
 const linha = () => page.getByRole('row').filter({ hasText: documento.nome });
@@ -153,7 +139,7 @@ test.beforeAll(async ({ browser }) => {
   token = sessao.user.accessToken;
   modo = createModeSwitcher(conexao, ORIGINAL_MODE_FILE);
   await modo.restore();
-  await passarAoModo(MODO_USO.RED);
+  await passarAoModo(context, modo, MODO_USO.RED);
   documento = await documentoSemDepartamento();
 });
 
@@ -181,7 +167,7 @@ test('RED: é excluído, aparece na Lixeira em qualquer Departamento ativo e é 
 
 test('GED: aparece em Classificar, e o pedido de exclusão é recusado, depois aprovado e desfeito', async () => {
   test.setTimeout(240_000);
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(context, modo, MODO_USO.GED);
   await page.goto('/documents/classificar-documentos');
   await expect(page.getByRole('region', { name: 'Documentos avulsos sem Classe' })).toContainText('Sem departamento');
 
