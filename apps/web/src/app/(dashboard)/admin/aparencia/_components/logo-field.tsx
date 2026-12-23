@@ -76,7 +76,7 @@ export function LogoField({ background, hint, ownUrl, shownUrl, pending, onChang
           {label}
         </p>
         {/* Duas linhas reservadas onde a coluna é estreita, para as amostras ficarem alinhadas. */}
-        <p className="text-sm text-muted-foreground lg:min-h-10 xl:min-h-0">{hint}</p>
+        <p className="text-sm text-muted-foreground sm:min-h-10 xl:min-h-0">{hint}</p>
       </div>
 
       <div
