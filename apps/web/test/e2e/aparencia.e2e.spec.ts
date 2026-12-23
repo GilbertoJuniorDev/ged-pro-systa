@@ -280,7 +280,7 @@ test('sair com alterações não salvas pergunta antes: menu, aba e voltar', asy
   await page.goForward();
   await expect(usarSysta()).toBeVisible();
   await page.getByRole('navigation', { name: 'Principal' }).last().getByRole('link', { name: 'Usuários' }).click();
-  await expect(page).toHaveURL(/\/admin\/users$/);
+  await expect(page).toHaveURL(/\/admin\/users$/, { timeout: 60_000 }); // a primeira visita compila
   await page.goBack();
   await usarSysta().click();
   await expect(page.getByText('Há alterações não salvas.')).toBeVisible();
@@ -340,10 +340,10 @@ test('um Logo largo ou estreito fica do tamanho da barra, inteiro, e sem empurra
   const visitante = await browser.newPage();
 
   /** O Logo como desenhado, dentro da caixa que o contém, e o nome ao lado ou abaixo, inteiro. */
-  const conferir = async (alvo: Page, caso: string, caixa: string, minimo: number): Promise<void> => {
+  const conferir = async (alvo: Page, caso: string, caixa: string, minimo: number, natural: number): Promise<void> => {
     const imagem = alvo.locator(`${caixa} img[src*="/logo?"]:visible`).first();
     await expect(imagem, caso).toBeVisible({ timeout: 30_000 });
-    await expect.poll(() => imagem.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(() => imagem.evaluate((img: HTMLImageElement) => img.naturalWidth), `${caso}: o Logo recém-enviado`).toBe(natural);
     const medida = await imagem.evaluate(async (img: HTMLImageElement, seletor) => {
       const entradas = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity);
       await Promise.allSettled(entradas.map((a) => a.finished));
@@ -378,20 +378,20 @@ test('um Logo largo ou estreito fica do tamanho da barra, inteiro, e sem empurra
         await salvar().click();
         await expect(salvar()).toBeDisabled();
       }
-      await conferir(page, `${forma}-barra-1280`, 'aside', minimo);
+      await conferir(page, `${forma}-barra-1280`, 'aside', minimo, largura);
       await page.setViewportSize({ width: 1024, height: 800 });
-      await conferir(page, `${forma}-tira-1024`, 'aside', minimoNaTira);
+      await conferir(page, `${forma}-tira-1024`, 'aside', minimoNaTira, largura);
       await page.setViewportSize({ width: 375, height: 800 });
       await page.getByRole('button', { name: 'Abrir menu' }).click();
-      await conferir(page, `${forma}-gaveta-375`, 'dialog > div', minimo);
+      await conferir(page, `${forma}-gaveta-375`, 'dialog > div', minimo, largura);
       await page.setViewportSize({ width: 1280, height: 800 });
 
       for (const width of [375, 1280]) {
         await visitante.setViewportSize({ width, height: 800 });
         await visitante.goto('/login');
-        await conferir(visitante, `${forma}-login-${width}`, '.glass', minimo);
+        await conferir(visitante, `${forma}-login-${width}`, '.glass', minimo, largura);
         await visitante.goto('/portal');
-        await conferir(visitante, `${forma}-portal-${width}`, 'header', minimo);
+        await conferir(visitante, `${forma}-portal-${width}`, 'header', minimo, largura);
       }
     }
   } finally {
