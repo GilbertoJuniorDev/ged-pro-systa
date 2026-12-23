@@ -18,9 +18,12 @@ const TELAS = [
   '/admin/modulos', '/admin/permissoes', '/admin/assinatura', '/admin/logs', '/sobre', '/portal',
 ] as const;
 const LIMITE = 150;
+const MARCA_DE_ERRO = '[erro da página]';
 
 let context: BrowserContext;
 let page: Page;
+/** O que o navegador acusou de erro: cada um viraria um registro em Logs de erro. */
+const erros: string[] = [];
 
 /** O que está errado na parada atual do Tab; `null` quando a volta terminou. */
 function defeitos(): Promise<readonly string[] | null> {
@@ -80,6 +83,12 @@ test.beforeAll(async ({ browser }) => {
   context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   context.setDefaultNavigationTimeout(120_000);
   page = await context.newPage();
+  page.on('console', (mensagem) => {
+    if (mensagem.text().startsWith(MARCA_DE_ERRO)) erros.push(mensagem.text());
+  });
+  await page.addInitScript((marca) => {
+    window.addEventListener('error', (evento) => console.info(marca, evento.message));
+  }, MARCA_DE_ERRO);
   await loginAsAdmin(page);
 });
 
@@ -115,6 +124,7 @@ for (const width of [375, 1440]) {
 test('do menu ao formulário só com o teclado: menu, Tarja, lista, janela, seleção, data e descarte', async () => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
+  erros.length = 0;
   await page.goto('/');
   await ate('Acervo', 'link');
   await page.keyboard.press('Enter');
@@ -178,4 +188,5 @@ test('do menu ao formulário só com o teclado: menu, Tarja, lista, janela, sele
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: /^Data do documento/ })).toBeFocused();
   await expect(page.getByRole('button', { name: /^Data do documento/ })).toHaveAccessibleDescription(/^\d{2}\/\d{2}\/\d{4}$/);
+  expect(erros).toEqual([]);
 });
