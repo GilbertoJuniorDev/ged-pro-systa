@@ -19,6 +19,7 @@ jest.mock('next/navigation', () => ({
 }));
 jest.mock('@/hooks/use-modo-uso', () => ({ useModoUso: () => ({ isGed: true, isRed: false }) }));
 jest.mock('@/lib/api-client', () => ({
+  ...jest.requireActual<object>('@/lib/api-client'),
   apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
 }));
 
