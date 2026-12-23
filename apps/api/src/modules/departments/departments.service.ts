@@ -8,6 +8,7 @@ import type { Department } from '@ged/database';
 import type {
   IDepartmentRepository,
   CreateDepartmentData,
+  DepartmentComContagens,
   UpdateDepartmentData,
 } from './interfaces/department-repository.interface';
 
@@ -20,8 +21,8 @@ export class DepartmentsService {
     private readonly departmentRepository: IDepartmentRepository,
   ) {}
 
-  findAll(): Promise<Department[]> {
-    return this.departmentRepository.findAll();
+  findAll(): Promise<DepartmentComContagens[]> {
+    return this.departmentRepository.findAllComContagens();
   }
 
   findAllActive(): Promise<Department[]> {

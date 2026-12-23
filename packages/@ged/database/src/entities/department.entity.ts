@@ -6,6 +6,7 @@ import {
   UpdateDateColumn,
   OneToMany,
 } from 'typeorm';
+import type { DepartmentColor, DepartmentIcon } from '@ged/types';
 
 @Entity('departments')
 export class Department {
@@ -21,6 +22,13 @@ export class Department {
 
   @Column({ name: 'descricao', type: 'varchar', nullable: true })
   descricao!: string | null;
+
+  // Listas fechadas de @ged/types, validadas pela API; nulo = ícone ou cor neutros.
+  @Column({ name: 'icone', type: 'varchar', length: 30, nullable: true })
+  icone!: DepartmentIcon | null;
+
+  @Column({ name: 'cor', type: 'varchar', length: 20, nullable: true })
+  cor!: DepartmentColor | null;
 
   @Column({ name: 'is_active', default: true })
   isActive!: boolean;

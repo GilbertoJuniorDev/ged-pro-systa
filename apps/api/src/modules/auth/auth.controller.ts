@@ -147,7 +147,13 @@ export class AuthController {
       : (await this.userDepartmentsService.findByUserId(user.sub))
           .map((ud) => ud.departamento)
           .filter((departamento) => departamento.isActive);
-    const departamentos = disponiveis.map(({ id, nome }) => ({ id, nome }));
+    const departamentos = disponiveis.map(({ id, nome, sigla, icone, cor }) => ({
+      id,
+      nome,
+      sigla,
+      icone,
+      cor,
+    }));
 
     const { modoUso } = await this.modoUsoService.obterModoAtual();
 
