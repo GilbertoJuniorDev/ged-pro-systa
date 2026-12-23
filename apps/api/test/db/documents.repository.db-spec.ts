@@ -101,6 +101,32 @@ describe('DocumentsRepository (Postgres)', () => {
     });
   });
 
+  it('should tell the names of the departamento and of who protocolou a Documento, and nothing else', async () => {
+    const { manager } = queryRunner;
+    const repository = new DocumentsRepository(manager.getRepository(Document));
+    const departamento = await manager.save(Department, { nome: 'Inativo de teste', sigla: 'INAT', isActive: false });
+    const autor = await manager.save(User, { name: 'Ana', email: 'nomes@teste.local', passwordHash: 'x' });
+    const salvar = async (sequencia: number, campos: Partial<Document>): Promise<string> => {
+      const { id } = await manager.save(Document, {
+        nome: `nomes-teste ${sequencia}`,
+        dataDocumento: new Date(),
+        faseDesde: new Date(),
+        numeroProtocolo: `2099/30000${sequencia}`,
+        arquivoNome: 'conteudo.pdf',
+        arquivoChave: `documentos/nomes-${sequencia}.pdf`,
+        arquivoMimeType: 'application/pdf',
+        arquivoTamanho: 100,
+        ...campos,
+      });
+      return id;
+    };
+    const completo = await salvar(1, { departamentoId: departamento.id, criadoPor: autor.id });
+    const semNada = await salvar(2, { departamentoId: null, criadoPor: null });
+
+    expect(await repository.findNomes(completo)).toEqual({ departamentoNome: 'Inativo de teste', protocoladoPor: 'Ana' });
+    expect(await repository.findNomes(semNada)).toEqual({ departamentoNome: null, protocoladoPor: null });
+  });
+
   describe('Departamento ativo e documentos sem departamento', () => {
     let repository: DocumentsRepository;
     let fin: string;

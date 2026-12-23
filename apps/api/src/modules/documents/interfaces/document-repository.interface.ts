@@ -116,11 +116,19 @@ export interface PaginatedDocuments {
   readonly limit: number;
 }
 
+// Do departamento e de quem protocolou, só os nomes. Nulos sem departamento, ou se o usuário foi
+// removido ou não há registro dele.
+export interface NomesDoDocumento {
+  readonly departamentoNome: string | null;
+  readonly protocoladoPor: string | null;
+}
+
 export interface IDocumentRepository {
   findAll(filter: DocumentQueryFilter): Promise<PaginatedDocuments>;
   // Quantos documentos `findAll` traz, em todas as páginas, com o mesmo filtro.
   count(filter: DocumentQueryFilter): Promise<number>;
   findById(id: string): Promise<Document | null>;
+  findNomes(id: string): Promise<NomesDoDocumento>;
   create(data: CreateDocumentData): Promise<Document>;
   update(id: string, data: UpdateDocumentData): Promise<Document>;
   delete(id: string): Promise<void>;

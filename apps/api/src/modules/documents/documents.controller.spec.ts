@@ -120,6 +120,7 @@ describe('DocumentsController', () => {
       toResponseDto: jest.fn(),
       getAccessGrants: jest.fn(),
       exibeCicloDeVida: jest.fn().mockResolvedValue(true),
+      nomesDoDocumento: jest.fn().mockResolvedValue({ departamentoNome: null, protocoladoPor: null }),
     };
 
     auditLogsService = { log: jest.fn().mockResolvedValue(undefined) };
@@ -219,6 +220,19 @@ describe('DocumentsController', () => {
       await expect(controller.findOne('missing', makeJwtPayload())).rejects.toThrow(
         NotFoundException,
       );
+    });
+
+    it.each([
+      ['the own departamento', 'dept-1', true],
+      ['another departamento', 'dept-2', false],
+    ])('tells whether the user can change it, and the names of a document of %s', async (_caso, departamentoId, pode) => {
+      documentsService.findOne.mockResolvedValue(makeDocument({ departamentoId }));
+      documentsService.toResponseDto.mockReturnValue(makeResponseDto({ departamentoId }));
+      documentsService.nomesDoDocumento.mockResolvedValue({ departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
+
+      const result = await controller.findOne('doc-1', makeJwtPayload());
+
+      expect(result).toMatchObject({ podeAlterar: pode, departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
     });
 
     it('loads access grants and passes them to toResponseDto', async () => {

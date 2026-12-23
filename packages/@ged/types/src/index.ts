@@ -933,11 +933,13 @@ export interface DocumentDto {
   readonly validade: string | null;
   // Validade anterior a hoje, pela regra do servidor. Não a recalcule na tela.
   readonly vencido: boolean;
-  // Só na listagem: o usuário pode alterar este Documento (além da permissão de cada ação).
+  // Na listagem e no detalhe: o usuário pode alterar este Documento (além da permissão de cada ação).
   readonly podeAlterar?: boolean;
   // Só na listagem: o Dossiê, se o usuário pode abri-lo.
   readonly dossie?: { readonly id: string; readonly nome: string } | null;
-  // Só na listagem: nome de quem protocolou. Nulo se o usuário foi removido ou não há registro.
+  // Só no detalhe: nome do departamento, mesmo inativo ou um a que o usuário não pertence.
+  readonly departamentoNome?: string | null;
+  // Na listagem e no detalhe: nome de quem protocolou. Nulo se o usuário foi removido ou não há registro.
   readonly protocoladoPor?: string | null;
   readonly nivelAcesso: NivelAcesso;
   readonly departamentoId: string | null;

@@ -90,6 +90,7 @@ function fakeDocumentRepository(rows: Map<string, DocumentRow>): IDocumentReposi
       rows.delete(id);
     },
     findExpiradosNaLixeira: async () => [],
+    findNomes: async () => ({ departamentoNome: null, protocoladoPor: null }),
     atualizarSePedidoPendente: jest.fn(),
   };
 }

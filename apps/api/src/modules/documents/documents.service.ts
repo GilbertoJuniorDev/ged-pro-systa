@@ -58,6 +58,7 @@ import {
 import type {
   IDocumentRepository,
   DocumentQueryFilter,
+  NomesDoDocumento,
   PaginatedDocuments,
   UpdateDocumentData,
 } from './interfaces/document-repository.interface';
@@ -263,6 +264,11 @@ export class DocumentsService {
   async alteravelPor(user: JwtPayload): Promise<(document: Document) => boolean> {
     const scope = await resolveAccessScope(user, this.userDepartmentsService);
     return (document) => podeAlterarDocumento(document, scope);
+  }
+
+  // Não verifica acesso: quem chama já carregou o documento com `findOne`.
+  nomesDoDocumento(id: string): Promise<NomesDoDocumento> {
+    return this.documentRepository.findNomes(id);
   }
 
   // Visibilidade: fora do escopo de leitura do usuário, ou na Lixeira, 404 — igual a

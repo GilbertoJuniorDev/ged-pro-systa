@@ -94,6 +94,7 @@ describe('UploadDocumentUseCase', () => {
       update: jest.fn(),
       delete: jest.fn(),
       findExpiradosNaLixeira: jest.fn(),
+      findNomes: jest.fn(),
       atualizarSePedidoPendente: jest.fn(),
     };
 

@@ -11,6 +11,7 @@ import type {
   DocumentQueryFilter,
   PaginatedDocuments,
   PedidoDeExclusaoLido,
+  NomesDoDocumento,
 } from './interfaces/document-repository.interface';
 
 @Injectable()
@@ -61,6 +62,18 @@ export class DocumentsRepository implements IDocumentRepository {
 
   findById(id: string): Promise<Document | null> {
     return this.repo.findOne({ where: { id }, relations: DOCUMENT_RELATIONS });
+  }
+
+  async findNomes(id: string): Promise<NomesDoDocumento> {
+    const nomes = await this.repo
+      .createQueryBuilder('document')
+      .leftJoin('document.departamento', 'departamento')
+      .leftJoin('document.autor', 'autor')
+      .select('departamento.nome', 'departamentoNome')
+      .addSelect('autor.name', 'protocoladoPor')
+      .where('document.id = :id', { id })
+      .getRawOne<NomesDoDocumento>();
+    return nomes ?? { departamentoNome: null, protocoladoPor: null };
   }
 
   async create(data: CreateDocumentData): Promise<Document> {
