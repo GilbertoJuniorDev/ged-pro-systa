@@ -131,7 +131,7 @@ export function AppearanceForm({ scope, saved }: Props) {
         </h3>
         <PaletteThemePreview
           palette={palette}
-          name={company?.nomeFantasia || company?.razaoSocial || PRODUCT_NAME}
+          name={company?.nomeFantasia ?? company?.razaoSocial ?? PRODUCT_NAME}
           logos={shown}
           withSidebar={scope === 'system'}
         />

@@ -165,11 +165,26 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
+  test.setTimeout(120_000);
+  page?.on('dialog', (aviso) => void aviso.accept()); // um teste que falhou pode ter deixado a tela suja
   for (const scope of ['system', 'portal'] as const) {
     const original = originais?.[scope];
     if (!original) continue;
-    await api('PUT', `/admin/appearance/${scope}`, gravaveis(scope, original));
     if (!original.hasLogo) await api('DELETE', `/admin/appearance/${scope}/logo`);
+    try {
+      // O último envio é pela tela: só ele limpa o cache da web, que senão mostraria a Paleta de
+      // teste à próxima suíte. A primária de teste garante que haja o que salvar.
+      const quase = { ...original, primaryColor: TEST_PRIMARY, useDefaultTheme: false };
+      await api('PUT', `/admin/appearance/${scope}`, gravaveis(scope, quase));
+      await abrir(scope === 'system' ? SYSTEM_PAGE : PORTAL_PAGE);
+      await cor('Cor primária').fill(original.primaryColor);
+      if (original.useDefaultTheme) await usarSysta().click();
+      await salvar().click();
+      await expect(salvar()).toBeDisabled();
+      await expect(page.getByText('Há alterações não salvas.')).toHaveCount(0);
+    } finally {
+      await api('PUT', `/admin/appearance/${scope}`, gravaveis(scope, original));
+    }
   }
   await context?.close();
 });
