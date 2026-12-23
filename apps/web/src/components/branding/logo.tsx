@@ -18,12 +18,6 @@ interface LogoProps {
   readonly className?: string;
 }
 
-// Sistema: tokens semânticos (ADR 0002). Portal: aliases próprios até a fatia do portal.
-const WORDMARK_COLOR_VAR: Record<LogoScope, string> = {
-  system: tokenVar('primary'),
-  portal: 'var(--portal-color-primary)',
-};
-
 /**
  * Logos enviados a mostrar. Com os dois, ambos vão no HTML e o CSS mostra o do fundo, como na
  * marca padrão (`BrandMark`): sem piscar na hidratação, e certo em trechos de Tema fixo.
@@ -64,8 +58,7 @@ export function Logo({ scope, variant = 'mark+wordmark', onSidebar = false, clas
   const showLockup = !hasLogo && variant === 'mark+wordmark' && hasBrandLockup();
 
   return (
-    // O Portal é sempre claro, seja qual for o Tema do usuário: fixa a versão da marca.
-    <span className={cn('inline-flex items-center gap-2.5', scope === 'portal' && 'light', className)}>
+    <span className={cn('inline-flex items-center gap-2.5', className)}>
       {hasLogo ? (
         logos.map(({ background, visibility }) => {
           const logoUrl = buildLogoUrl(scope, logoVersion, background);
@@ -99,7 +92,7 @@ export function Logo({ scope, variant = 'mark+wordmark', onSidebar = false, clas
       {variant === 'mark+wordmark' && !showLockup && (
         <span
           className="whitespace-nowrap font-heading text-lg font-bold tracking-tight"
-          style={{ color: onSidebar ? tokenVar('sidebar-foreground') : WORDMARK_COLOR_VAR[scope] }}
+          style={{ color: tokenVar(onSidebar ? 'sidebar-foreground' : 'primary') }}
         >
           {PRODUCT_NAME}
         </span>

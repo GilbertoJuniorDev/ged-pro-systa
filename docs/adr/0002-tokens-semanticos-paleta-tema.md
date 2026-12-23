@@ -14,4 +14,4 @@ Alternativas descartadas: ampliar os overrides `.light .X` (rápido, mas frágil
 - **A primária é ajustada por Tema** quando não atinge contraste 4.5:1 contra o fundo; o formulário de Aparência avisa, mas não bloqueia o salvamento.
 - **Cores de status (`success`/`warning`/`danger`/`info`) não vêm da Paleta** — significado não pode depender de gosto do admin.
 - **Rampas cruas ficam proibidas em componentes** (regra de lint) depois da migração; os overrides `.light .X` e as variantes `dark:` soltas são apagados na última fatia.
-- O portal público (Aparência do Portal) migra numa fatia posterior, com o mesmo modelo.
+- O portal público (Aparência do Portal) migrou depois, com o mesmo modelo: tokens da Paleta dele, sempre do Tema claro.

@@ -359,9 +359,9 @@ test('o Portal tem Paleta própria mesmo compartilhando o documento', async () =
 
   await page.goto('/portal');
   await expect(page.getByRole('heading', { name: 'Transparência municipal' })).toBeVisible({ timeout: 60_000 });
-  const rampa = await page.locator('.ged-portal').evaluate((wrapper) =>
-    getComputedStyle(wrapper).getPropertyValue('--color-indigo-600').trim().toLowerCase(),
+  const primaria = await page.locator('.ged-portal').evaluate((wrapper) =>
+    getComputedStyle(wrapper).getPropertyValue('--ged-primary').trim().toLowerCase(),
   );
-  // A rampa do Portal é retingida com a cor do PORTAL, no wrapper, não com a do Sistema.
-  expect(rampa).toBe('#b91c1c');
+  // Os tokens do Portal saem da Paleta do PORTAL, no wrapper, não da do Sistema.
+  expect(primaria).toBe('#b91c1c');
 });

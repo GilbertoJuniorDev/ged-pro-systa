@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * ADR 0002 — fora do portal público, toda cor da interface vem de token semântico
+ * ADR 0002 — toda cor da interface vem de token semântico
  * (`bg-surface`, `text-danger`, `ring-ring`…), derivado de Paleta × Tema. Este módulo
  * detecta o que o modelo antigo usava e que não pode voltar:
  *

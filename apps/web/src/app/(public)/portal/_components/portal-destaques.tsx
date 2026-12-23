@@ -18,8 +18,8 @@ export function PortalDestaques({ onDownload }: PortalDestaquesProps) {
   return (
     <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <div className="mb-5 flex items-center gap-2">
-        <Star className="h-5 w-5 text-amber-500" fill="currentColor" strokeWidth={0} />
-        <h2 className="text-xl font-semibold text-slate-900">Destaques</h2>
+        <Star className="h-5 w-5 text-primary" fill="currentColor" strokeWidth={0} aria-hidden="true" />
+        <h2 className="text-xl font-semibold text-foreground">Destaques</h2>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {isLoading
