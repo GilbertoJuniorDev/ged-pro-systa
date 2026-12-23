@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { COPYRIGHT_NOTICE } from '@ged/types';
 import { Logo } from '@/components/branding/logo';
+import { cn } from '@/lib/utils';
 
 interface AuthShellProps {
   readonly children: ReactNode;
@@ -18,7 +19,12 @@ export function AuthShell({ children, panel }: AuthShellProps) {
       {/* Cores puras da Paleta: só atrás do cartão, sem texto direto por cima. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         <div className="absolute -left-24 -top-24 size-80 rounded-pill bg-brand-gradient-vivid sm:size-96" />
-        <div className="absolute -bottom-32 left-1/4 size-80 rounded-pill bg-brand-gradient-vivid sm:size-96 lg:left-[8%]" />
+        <div
+          className={cn(
+            'absolute -bottom-32 left-1/4 size-80 rounded-pill bg-brand-gradient-vivid sm:size-96',
+            panel ? 'lg:left-[8%]' : 'lg:left-1/2',
+          )}
+        />
       </div>
 
       {/* `m-auto` no cartão, e não centralizar aqui: numa janela baixa (teclado aberto) o topo continua alcançável. */}
