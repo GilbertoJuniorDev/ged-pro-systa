@@ -212,6 +212,9 @@ for (const [nome, paleta] of [
       const opcoes = page.getByRole('listbox').locator('..');
       await expect(opcoes).toBeVisible();
       expect(await tokensEm(opcoes)).toEqual(tokens);
+      const axe = await new AxeBuilder({ page }).withRules(['color-contrast']).include('.ged-portal [popover]:popover-open').analyze();
+      expect(axe.passes.map((regra) => regra.id)).toContain('color-contrast');
+      expect(axe.violations).toEqual([]);
       expect(await measureOverflow(page)).toBeNull();
       await page.screenshot({ path: path.join(VISUAL_OUT_DIR, `portal-${nome}--${tema}--classes.png`) });
     });
