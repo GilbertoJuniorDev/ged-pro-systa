@@ -13,7 +13,7 @@
    emitir `var(--ged-*)` direto.
 
    Sem variante `dark:` de propósito: os tokens já trocam por Tema, e classes cruas de
-   cor são proibidas fora do portal pela regra de lint `ged/no-raw-color-classes`. */
+   cor são proibidas pela regra de lint `ged/no-raw-color-classes`. */
 @theme inline {
   --color-background: var(--ged-background);
   --color-surface: var(--ged-surface);
@@ -151,18 +151,6 @@
   }
 }
 
-/* Fallback estático do tema do portal — sobrescrito em runtime pelo <style> de
-   portal/layout.tsx, que usa `.ged-portal.ged-portal` (0-2-0) e vence este. */
-.ged-portal {
-  --portal-color-primary: var(--color-indigo-700);
-  --portal-color-primary-hover: var(--color-indigo-800);
-  --portal-color-primary-soft: var(--color-indigo-50);
-  --portal-color-primary-foreground: #ffffff;
-  --portal-color-secondary: var(--color-sky-600);
-  --portal-color-surface: var(--color-slate-50);
-  --portal-color-surface-elevated: #ffffff;
-}
-
 /* ─── Keyframes ──────────────────────────────────────────── */
 @keyframes fadeIn {
   from { opacity: 0; }
@@ -229,11 +217,6 @@
   .animate-dropdown-in { animation: dropdownIn var(--motion-fast) ease-out both; }
   .animate-slide-in-left { animation: slideInLeft var(--motion-base) ease-out both; }
   .animate-progress-bar { transform-origin: left; animation: progressBar 2.5s cubic-bezier(0.1, 0.4, 0.6, 1) forwards; }
-
-  /* Portal público (ainda no modelo antigo, fora dos tokens): com o Tema claro do usuário
-     no <html>, o texto `slate-400` do portal escurecia para `slate-600` pelo antigo override
-     `.light .text-slate-400`. Mantido só com escopo no portal até ele migrar para os tokens. */
-  .light .ged-portal .text-slate-400 { color: var(--color-slate-600); }
 
   /* Stagger helpers */
   .delay-75  { animation-delay: 75ms;  }

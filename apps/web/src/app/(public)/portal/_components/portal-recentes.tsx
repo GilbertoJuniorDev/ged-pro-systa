@@ -20,8 +20,8 @@ export function PortalRecentes({ onDownload }: PortalRecentesProps) {
   return (
     <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <div className="mb-5 flex items-center gap-2">
-        <Clock className="h-5 w-5 text-indigo-600" strokeWidth={1.75} />
-        <h2 className="text-xl font-semibold text-slate-900">Últimos postados</h2>
+        <Clock className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+        <h2 className="text-xl font-semibold text-foreground">Últimos postados</h2>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {isLoading
