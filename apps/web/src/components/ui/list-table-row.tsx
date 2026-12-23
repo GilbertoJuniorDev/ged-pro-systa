@@ -17,7 +17,7 @@ const CARD = 'max-md:rounded-card max-md:border max-md:border-border max-md:bg-s
  * com bordas unidas.
  */
 export const PINNED =
-  'md:sticky md:right-0 md:z-1 md:bg-surface md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:right-full md:before:w-3 md:before:bg-linear-to-l md:before:from-foreground/25 md:before:to-transparent md:group-data-[mais-colunas=true]/moldura:before:content-[""]';
+  'md:sticky md:right-0 md:z-1 md:bg-surface md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:right-full md:before:w-3 md:before:bg-linear-to-l md:before:from-foreground/25 md:before:to-transparent md:before:opacity-0 md:group-data-[mais-colunas=true]/moldura:before:opacity-100';
 
 /** O tom do cabeçalho por cima do fundo sólido. Fora de `cn`, que o trocaria pelo fundo. */
 export const PINNED_TINT = 'md:bg-linear-to-r md:from-foreground/5 md:to-foreground/5';

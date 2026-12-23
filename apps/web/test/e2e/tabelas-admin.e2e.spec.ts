@@ -105,9 +105,17 @@ for (const { rota, nome, campos, acoes } of TABELAS) {
       if (!ehCartao) {
         const moldura = tabela(nome).locator('..');
         const escondido = () => moldura.evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft > 1);
-        await expect(moldura).toHaveAttribute('data-mais-colunas', String(await escondido()));
+        // A sombra ao lado das ações só é desenhada enquanto houver coluna escondida.
+        const sombra = () => linha.getByRole('cell').last().evaluate((el) => {
+          const { content, opacity } = getComputedStyle(el, '::before');
+          return content !== 'none' && opacity !== '0';
+        });
+        const esconde = await escondido();
+        await expect(moldura).toHaveAttribute('data-mais-colunas', String(esconde));
+        if (acoes) await expect.poll(sombra, `sombra a ${width} px`).toBe(esconde);
         await moldura.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
         await expect(moldura).toHaveAttribute('data-mais-colunas', 'false');
+        if (acoes) await expect.poll(sombra, `sombra no fim da rolagem, a ${width} px`).toBe(false);
         await moldura.evaluate((el) => el.scrollTo({ left: 0 }));
       }
       const fundo = await (ehCartao ? linha : tabela(nome).locator('..')).evaluate((el) => {
