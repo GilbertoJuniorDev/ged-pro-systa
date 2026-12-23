@@ -87,6 +87,7 @@ Em `apps/web/visual-results/` (ignorada no git):
   mede e grava os prints desses estados);
 - as telas de entrada com Paleta extrema, Logos enviados, erro nos campos, recuperação de senha e teclado
   aberto (veja `login.e2e.spec.ts`, que mede e grava os prints desses estados);
+- a ordem do Tab, o nome e o foco visível de cada controle (veja `teclado.e2e.spec.ts`);
 - o Portal com Paleta extrema, nomes longos, Logos enviados e a janela de cadastro (veja
   `portal.e2e.spec.ts`, que mede e grava os prints desses estados);
 - a edição de uma Classe, um plano de 780 Classes com nomes longos e o histórico da Temporalidade (veja

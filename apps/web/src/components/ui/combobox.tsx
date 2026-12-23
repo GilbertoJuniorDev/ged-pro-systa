@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePopover } from './use-popover';
@@ -45,6 +45,7 @@ export function Combobox({
   const [activeIndex, setActiveIndex] = useState(0);
 
   const { containerRef, popoverRef, closeAndRefocus } = usePopover(open, () => setOpen(false));
+  const partId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -109,6 +110,9 @@ export function Combobox({
         id={id}
         type="button"
         disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-describedby={`${partId}-value`} // com um <label>, o texto do botão não é lido
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'min-h-11 w-full flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm transition-colors',
@@ -121,7 +125,7 @@ export function Combobox({
           disabled && 'opacity-50 cursor-not-allowed',
         )}
       >
-        <span className="flex-1 truncate">
+        <span id={`${partId}-value`} className="flex-1 truncate">
           {selectedOption ? selectedOption.label : placeholder}
         </span>
         <ChevronDown
@@ -152,6 +156,9 @@ export function Combobox({
               onChange={(e) => search(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              aria-controls={`${partId}-list`}
+              aria-activedescendant={filtered[activeIndex] && `${partId}-option-${activeIndex}`}
               className={cn(
                 'flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground',
                 'focus:outline-none',
@@ -162,6 +169,7 @@ export function Combobox({
           {/* Options list */}
           <ul
             ref={listRef}
+            id={`${partId}-list`}
             className="max-h-52 overflow-y-auto py-1"
             role="listbox"
           >
@@ -177,6 +185,7 @@ export function Combobox({
                 return (
                   <li
                     key={option.value}
+                    id={`${partId}-option-${i}`}
                     role="option"
                     aria-selected={isSelected}
                     onMouseEnter={() => setActiveIndex(i)}

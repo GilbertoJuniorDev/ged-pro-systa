@@ -138,12 +138,15 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
       />
 
       <div>
-        <label className="mb-1 block text-sm text-muted-foreground">Dossiê</label>
+        <label htmlFor="classificacao-dossieId" className="mb-1 block text-sm text-muted-foreground">
+          Dossiê
+        </label>
         <Controller
           name="dossieId"
           control={control}
           render={({ field }) => (
             <Combobox
+              id="classificacao-dossieId"
               value={field.value ?? ''}
               onValueChange={field.onChange}
               options={dossieOptions}

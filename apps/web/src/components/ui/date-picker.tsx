@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { CalendarIcon, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePopover } from './use-popover';
@@ -111,6 +111,7 @@ export function DatePicker({
     selected?.getFullYear() ?? today.getFullYear(),
   );
 
+  const valueId = useId();
   const { containerRef, popoverRef, closeAndRefocus } = usePopover(open, () => setOpen(false));
 
   // Sync view when value changes externally
@@ -172,6 +173,8 @@ export function DatePicker({
         id={id}
         type="button"
         disabled={disabled}
+        aria-expanded={open}
+        aria-describedby={valueId} // com um <label>, o texto do botão não é lido
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'w-full flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm transition-colors',
@@ -185,7 +188,7 @@ export function DatePicker({
         )}
       >
         <CalendarIcon className="w-4 h-4 shrink-0 text-muted-foreground" />
-        <span className="flex-1">
+        <span id={valueId} className="flex-1">
           {selected ? formatDisplay(selected) : placeholder}
         </span>
       </button>

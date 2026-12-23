@@ -129,7 +129,7 @@ describe('EditDocumentClassificationDialog', () => {
   it('ao mover para um Dossiê, o documento passa a usar a Classe do Dossiê (sem classeId)', async () => {
     render(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Nenhum (avulso)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dossiê' }));
     fireEvent.click(screen.getByRole('option', { name: 'Processo 123' }));
     expect(screen.getByText('O documento usa a Classe do Dossiê.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -156,7 +156,7 @@ describe('EditDocumentClassificationDialog', () => {
 
       expect(screen.getByText(/fora da Fase Corrente.*mantenha a Temporalidade/)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Classe' })).toBeEnabled();
-      expect(screen.getByRole('button', { name: 'Nenhum (avulso)' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Dossiê' })).toBeEnabled();
     },
   );
 
