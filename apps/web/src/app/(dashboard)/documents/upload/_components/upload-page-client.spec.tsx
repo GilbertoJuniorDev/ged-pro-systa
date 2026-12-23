@@ -18,6 +18,19 @@ describe('UploadPageClient', () => {
     expect(screen.getByRole('form', { name: 'Protocolo' })).toBeInTheDocument();
   });
 
+  it('should keep the form when the session could not be read again', () => {
+    const comSessao = { data: { user: { role: 'VIEWER', permissoes: ['DOCUMENTS_CREATE'] } } };
+    (useSession as jest.Mock).mockReturnValue(comSessao);
+    const { rerender } = render(<UploadPageClient />);
+    const formulario = screen.getByRole('form', { name: 'Protocolo' });
+
+    (useSession as jest.Mock).mockReturnValue({ data: null, status: 'unauthenticated' });
+    rerender(<UploadPageClient />);
+
+    expect(screen.getByRole('form', { name: 'Protocolo' })).toBe(formulario);
+    expect(screen.queryByText(/não tem permissão/)).not.toBeInTheDocument();
+  });
+
   it('should say why, in place of the form, when the person cannot register documents', () => {
     (useSession as jest.Mock).mockReturnValue({ data: { user: { role: 'VIEWER', permissoes: ['DOCUMENTS_EDIT'] } } });
     render(<UploadPageClient />);

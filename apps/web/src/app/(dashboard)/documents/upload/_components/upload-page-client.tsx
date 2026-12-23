@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Link from 'next/link';
 import type { DocumentoProtocoladoDto } from '@/types';
+import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { ComprovanteProtocolo } from '@/components/documents/comprovante-protocolo';
 import { UploadDocumentForm } from '@/components/documents/upload-document-form';
@@ -11,7 +12,11 @@ import { EmptyState } from '@/components/ui/empty-state';
 
 export function UploadPageClient() {
   const [registrado, setRegistrado] = useState<DocumentoProtocoladoDto | null>(null);
-  const podeProtocolar = usePermissions().hasPermission('DOCUMENTS_CREATE');
+  const { user } = useAuth();
+  const { hasPermission } = usePermissions();
+  // Uma releitura da sessão que falha a deixa vazia: não é falta de permissão, nem motivo para
+  // desmontar o formulário e perder o que foi digitado.
+  const podeProtocolar = !user || hasPermission('DOCUMENTS_CREATE');
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
   function protocolarOutro() {
