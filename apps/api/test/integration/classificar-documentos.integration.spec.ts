@@ -1016,6 +1016,31 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
       expect(banco.documents.get(sigiloso.id)?.classeId).toBeNull();
     });
 
+    it('should answer for an item the user cannot read exactly as for one that does not exist', async () => {
+      permissoes = ['DOCUMENTS_CLASSIFY'];
+      const classeId = await classeFolha('010');
+      const meu = dossie({ nome: 'Meu encerrado', status: 'ENCERRADO' });
+      const pasta = dossie({ nome: 'Pasta oculta', status: 'ENCERRADO', departamentoId: OUTRO_DEPT });
+      const sigiloso = documento({ nome: 'Sigiloso oculto', nivelAcesso: NIVEL_ACESSO.SIGILOSO });
+      const inexistente = '99999999-9999-4999-8999-999999999999';
+      // `legivel`: o lote também leva um item que o usuário lê, e que é recusado por outro motivo.
+      const recusa = async (dossieId: string, documentId: string, legivel: boolean) => {
+        const { status, body } = await http()
+          .post('/classificar-documentos')
+          .set('Authorization', token('VIEWER'))
+          .send({ classeId, dossieIds: [dossieId, ...(legivel ? [meu.id] : [])], documentIds: [documentId] });
+        const semIds = JSON.stringify(body.error).replaceAll(dossieId, 'D').replaceAll(documentId, 'd');
+        return { status, erro: semIds };
+      };
+
+      for (const legivel of [false, true]) {
+        const oculto = await recusa(pasta.id, sigiloso.id, legivel);
+        expect(oculto).toEqual(await recusa(inexistente, inexistente.replace('9', '8'), legivel));
+        expect(oculto.status).toBe(legivel ? 409 : 404);
+        expect(oculto.erro).not.toContain('ocult');
+      }
+    });
+
     it('should classify a document without departamento created by the user', async () => {
       permissoes = ['DOCUMENTS_CLASSIFY'];
       const classeId = await classeFolha('010');
