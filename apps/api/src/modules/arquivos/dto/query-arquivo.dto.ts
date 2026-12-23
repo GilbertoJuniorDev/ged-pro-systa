@@ -1,6 +1,6 @@
 import { ArrayNotEmpty, IsIn, IsInt, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { OmitType } from '@nestjs/swagger';
+import { OmitType, PickType } from '@nestjs/swagger';
 import { ARQUIVO_STATUS, NIVEL_ACESSO, type ArquivoStatus, type NivelAcesso } from '@ged/database';
 import { toList } from '../../../common/transforms/to-list';
 
@@ -49,3 +49,6 @@ export class QueryArquivoDto {
 
 // Os mesmos filtros da lista, sem página: os totais são de todas.
 export class QueryIndicadoresArquivoDto extends OmitType(QueryArquivoDto, ['page', 'limit'] as const) {}
+
+// Departamento em que `dossiesCount` é contado; não restringe quem abre o Arquivo.
+export class QueryDetalheArquivoDto extends PickType(QueryArquivoDto, ['departamentoId'] as const) {}

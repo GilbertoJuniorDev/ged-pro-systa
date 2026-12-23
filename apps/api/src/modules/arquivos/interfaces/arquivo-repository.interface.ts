@@ -15,7 +15,7 @@ export interface ArquivoQueryFilter {
   readonly enderecamentoIds?: readonly string[];
 }
 
-// Dossiês de um Arquivo, para um usuário. `temDossies` inclui os que ele não pode abrir, sem
+// Dossiês de um Arquivo, para um usuário. `temDossies` inclui os que `visiveis` não conta, sem
 // dizer quantos são: o Arquivo não pode ser removido enquanto houver algum.
 export interface DossiesNoArquivo {
   readonly visiveis: number;

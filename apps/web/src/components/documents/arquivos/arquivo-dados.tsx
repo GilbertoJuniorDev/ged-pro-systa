@@ -2,8 +2,9 @@
 
 import type { ReactNode } from 'react';
 import type { ArquivoDto } from '@/types';
-import { useDepartmentName } from '@/hooks/use-active-department';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
+import { arquivoEhDoDepartamento } from '@/lib/arquivos';
 import { SUPORTE_ARQUIVO_LABEL } from '@/lib/enderecamento';
 import { formatarDataCivil } from '@/lib/utils';
 import { ActionMenu } from '@/components/ui/action-menu';
@@ -27,6 +28,7 @@ function Campo({ nome, children }: { readonly nome: string; readonly children: R
 /** Os dados do Arquivo aberto no Acervo e os atos sobre ele. */
 export function ArquivoDados({ arquivo }: { readonly arquivo: ArquivoDto }) {
   const { setParams } = useExplorerParams();
+  const { departmentId = '' } = useActiveDepartment();
   const nomeDepartamento = useDepartmentName();
   const { acoes, janela } = useArquivoAcoes({
     onRemovido: () => setParams({ arquivo: undefined, page: undefined }),
@@ -62,7 +64,8 @@ export function ArquivoDados({ arquivo }: { readonly arquivo: ArquivoDto }) {
           </Campo>
           <Campo nome="Suporte">{SUPORTE_ARQUIVO_LABEL[arquivo.suporte]}</Campo>
           <Campo nome="Responsável">{arquivo.responsavel?.nome ?? '—'}</Campo>
-          <Campo nome="Dossiês">{arquivo.dossiesCount}</Campo>
+          {/* Contados no Departamento ativo: num Arquivo que não é dele, seria sempre zero. */}
+          {arquivoEhDoDepartamento(arquivo, departmentId) && <Campo nome="Dossiês">{arquivo.dossiesCount}</Campo>}
           <Campo nome="Data de abertura">{formatarDataCivil(arquivo.dataAbertura)}</Campo>
           <Campo nome="Encerrado em">{dia(arquivo.dataEncerramento)}</Campo>
           <Campo nome="Criado em">{dia(arquivo.createdAt)}</Campo>

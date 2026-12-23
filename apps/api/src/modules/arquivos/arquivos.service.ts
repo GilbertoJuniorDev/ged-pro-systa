@@ -183,12 +183,19 @@ export class ArquivosService {
     return this.arquivoRepository.findDepartamentoIdsByArquivos(ids);
   }
 
+  // Com departamento, `visiveis` é o total da lista de Dossiês do Arquivo nesse departamento.
+  // `temDossies` não muda: Remover depende dos Dossiês de todos.
   async countDossiesByArquivo(
     ids: readonly string[],
     user: JwtPayload,
+    departamentoId?: string,
   ): Promise<Map<string, DossiesNoArquivo>> {
     const allowed = await this.resolveAllowedDepartamentos(user);
-    return this.arquivoRepository.countDossiesByArquivo(ids, allowed);
+    if (departamentoId === undefined) {
+      return this.arquivoRepository.countDossiesByArquivo(ids, allowed);
+    }
+    const temAcesso = allowed === null || allowed.includes(departamentoId);
+    return this.arquivoRepository.countDossiesByArquivo(ids, temAcesso ? [departamentoId] : []);
   }
 
   async create(data: CreateArquivoInput, user: JwtPayload): Promise<Arquivo> {

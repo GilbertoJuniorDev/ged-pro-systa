@@ -334,7 +334,7 @@ describe.each([
     const encerrado = { ...ARQUIVO, status: 'ENCERRADO' };
     const padrao = api.get.getMockImplementation();
     api.get.mockImplementation(async (rota: string, opcoes) => {
-      if (rota === '/arquivos/a1') return encerrado;
+      if (rota.split('?')[0] === '/arquivos/a1') return encerrado;
       if (/^\/arquivos(\?|$)/.test(rota)) return pagina(encerrado);
       if (rota.startsWith('/dossies?')) return pagina({ ...DOSSIE, status: 'ENCERRADO' });
       return padrao?.(rota, opcoes);

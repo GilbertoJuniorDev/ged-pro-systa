@@ -805,9 +805,9 @@ export interface ArquivoDto {
   // Nome do dono: o Arquivo pode ter sido liberado por um departamento a que o usuário não tem acesso.
   readonly departamentoNome: string;
   readonly departamentoIds: readonly string[];
-  // Só os Dossiês que o usuário pode abrir.
+  // Só os Dossiês que o usuário pode abrir, no departamento pedido na consulta, se houver um.
   readonly dossiesCount: number;
-  // Há algum Dossiê, inclusive os que o usuário não pode abrir: a API recusa remover o Arquivo.
+  // Há algum Dossiê, de qualquer departamento, inclusive os que o usuário não pode abrir: a API recusa remover o Arquivo.
   readonly temDossies: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;

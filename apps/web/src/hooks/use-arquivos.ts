@@ -14,6 +14,7 @@ import type {
   ResponsavelArquivoDto,
   UpdateArquivoInput,
 } from '../types';
+import { useActiveDepartment } from './use-active-department';
 
 export type CreateArquivoPayload = CreateArquivoInput;
 export type UpdateArquivoPayload = UpdateArquivoInput;
@@ -89,13 +90,17 @@ export function useResponsaveisArquivo() {
   });
 }
 
+/** Um Arquivo, com `dossiesCount` contado no Departamento ativo, como na lista. */
 export function useArquivo(id: string | undefined) {
   const { data: session } = useSession();
+  const { departmentId } = useActiveDepartment();
 
   return useQuery({
-    queryKey: ['arquivos', 'detail', id],
+    queryKey: ['arquivos', 'detail', id, departmentId],
     queryFn: () =>
-      apiClient.get<ArquivoDto>(`/arquivos/${id}`, { token: session?.user?.accessToken }),
+      apiClient.get<ArquivoDto>(`/arquivos/${id}${buildQueryString({ departamentoId: departmentId })}`, {
+        token: session?.user?.accessToken,
+      }),
     enabled: !!session?.user?.accessToken && !!id,
   });
 }

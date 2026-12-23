@@ -18,7 +18,7 @@ function motivoParaNaoRemover({ temDossies, dossiesCount }: ArquivoDto): string 
   if (!temDossies) return undefined;
   return dossiesCount > 0
     ? 'Este Arquivo tem Dossiês. Mova ou remova os Dossiês antes.'
-    : 'Este Arquivo tem Dossiês de outro departamento, a que você não tem acesso.';
+    : 'Este Arquivo tem Dossiês de outro departamento. Mova ou remova os Dossiês antes.';
 }
 
 /**
