@@ -24,10 +24,11 @@ export function SaveBar({ scope, isDirty, isPending, outcome }: Props) {
             {outcome.saved.length > 0 ? 'Só uma parte foi salva.' : 'Nada foi salvo.'}
           </p>
           {outcome.saved.length > 0 && <p>Salvo: {outcome.saved.map(nameOf).join('; ')}.</p>}
+          <p>Não foi salvo:</p>
           <ul className="list-disc pl-5">
             {outcome.failed.map(({ part, message }) => (
               <li key={part}>
-                {nameOf(part)} não foi salvo: {message}
+                {nameOf(part)}: {message}
               </li>
             ))}
           </ul>

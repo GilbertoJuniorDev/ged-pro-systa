@@ -27,7 +27,7 @@ import { SaveBar } from './save-bar';
 
 const LOGO_HINT: Readonly<Record<LogoScope, Readonly<Record<LogoBackground, string>>>> = {
   system: { light: 'Tela de login no Tema claro.', dark: 'Barra lateral e tela de login no Tema escuro.' },
-  portal: { light: 'Cabeçalho do Portal.', dark: 'Só em áreas de fundo escuro. Hoje o Portal é todo claro.' },
+  portal: { light: 'Cabeçalho do Portal.', dark: 'Áreas de fundo escuro; hoje o Portal não tem nenhuma.' },
 };
 
 interface Props {

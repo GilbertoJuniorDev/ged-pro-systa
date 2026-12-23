@@ -1,4 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import {
   deriveSemanticTokens,
   SEMANTIC_TOKEN_NAMES,
@@ -8,64 +12,104 @@ import {
 } from '@ged/utils';
 
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { connectApi } from './support/visual-api';
+import { VISUAL_OUT_DIR } from './support/visual-state';
 
 /**
- * ADR 0002: a área autenticada é colorida pelos tokens semânticos `--ged-*`, derivados da
- * Paleta (Aparência do Sistema) combinada com o Tema do usuário. Estes testes verificam
- * isso no navegador, usando a derivação de `@ged/utils` como fonte da verdade:
+ * Aparência com clique real: cores, Logos, um só botão de salvar e aviso ao sair. A área
+ * autenticada é colorida pelos tokens `--ged-*` (ADR 0002), conferidos aqui com a derivação de
+ * `@ged/utils` como fonte da verdade.
  *
- * 1. os tokens do `<html>` são os da Paleta salva, nos dois Temas (somente leitura);
- * 2. salvar uma nova primária troca os tokens sem recarregar (o `<style>` do RootLayout é
- *    revalidado) — MUTA o banco de dev e devolve a cor original no `finally`;
- * 3. o portal continua no tema próprio (rampas retingidas em `.ged-portal`).
- *
- * Requer a stack de dev (`pnpm docker:dev`) e as credenciais de seed em SEED_ADMIN_*.
+ * MUTA a Aparência da instância e a devolve no fim. Os testes de Logo não rodam se já houver um
+ * Logo enviado, para nunca perder o do assinante. Faz 1 login.
  */
 
-const SYSTEM_PAGE = '/admin/aparencia-sistema';
-const PORTAL_PAGE = '/admin/aparencia-portal';
-const HEX = /^#[0-9a-f]{6}$/i;
+test.describe.configure({ mode: 'serial' });
 
-/** Cor inconfundível, para nenhuma asserção passar por acidente. */
+const SYSTEM_PAGE = '/admin/aparencia';
+const PORTAL_PAGE = '/admin/aparencia?aba=portal';
+const LARGURAS = [375, 768, 1024, 1440] as const;
+/** Cor inconfundível, para nenhuma asserção passar por acidente; branco sobre ela dá 3,3:1. */
 const TEST_PRIMARY = '#16a34a';
 
-const FIELD = {
-  primaryColor: 'Cor primária',
-  secondaryColor: 'Cor secundária',
-  backgroundColor: 'Cor de fundo',
-} as const;
-
-/** O ColorField tem <input type="color"> + <input type="text"> sob o mesmo <label>. */
-function colorInput(page: Page, label: string) {
-  return page.locator('label', { hasText: label }).locator('input[type="text"]');
+type Scope = 'system' | 'portal';
+interface Aparencia extends Palette {
+  readonly useDefaultTheme: boolean;
+  readonly hasLogo: boolean;
+  readonly heroTitle?: string;
+  readonly heroSubtitle?: string;
+  readonly footerMessage?: string;
 }
 
-async function readColor(page: Page, label: string): Promise<string> {
-  const input = colorInput(page, label);
-  await expect(input).toHaveValue(HEX, { timeout: 15_000 });
-  return (await input.inputValue()).toLowerCase();
+let context: BrowserContext;
+let page: Page;
+let apiUrl = '';
+let originais: Readonly<Record<Scope, Aparencia>> | null = null;
+
+async function api<T>(method: string, rota: string, data?: unknown): Promise<T> {
+  const sessao = (await (await context.request.get('/api/auth/session')).json()) as { user: { accessToken: string } };
+  const resposta = await context.request.fetch(apiUrl + rota, {
+    method,
+    headers: { authorization: `Bearer ${sessao.user.accessToken}` },
+    data,
+  });
+  if (!resposta.ok()) throw new Error(`${method} ${rota}: ${resposta.status()} ${await resposta.text()}`);
+  return ((await resposta.json()) as { data: T }).data;
 }
 
-/** A Paleta salva, como o formulário de Aparência do Sistema a carrega. */
-async function savedSystemPalette(page: Page): Promise<Palette> {
-  await page.goto(SYSTEM_PAGE);
-  return {
-    primaryColor: await readColor(page, FIELD.primaryColor),
-    secondaryColor: await readColor(page, FIELD.secondaryColor),
-    backgroundColor: await readColor(page, FIELD.backgroundColor),
-  };
+/** Só os campos que o PUT aceita. */
+function gravaveis(scope: Scope, aparencia: Aparencia): object {
+  const { primaryColor, secondaryColor, backgroundColor, useDefaultTheme } = aparencia;
+  const cores = { primaryColor, secondaryColor, backgroundColor, useDefaultTheme };
+  const { heroTitle, heroSubtitle, footerMessage } = aparencia;
+  return scope === 'system' ? cores : { ...cores, heroTitle, heroSubtitle, footerMessage };
 }
 
-async function useTheme(page: Page, theme: ThemeMode): Promise<void> {
-  await page.evaluate((t) => window.localStorage.setItem('theme', t), theme);
-  await page.reload();
-  await expect
-    .poll(() => page.evaluate((t) => document.documentElement.classList.contains(t), theme))
-    .toBe(true);
+const salvar = () => page.getByRole('button', { name: 'Salvar alterações' });
+const cor = (nome: string) => page.getByRole('textbox', { name: nome, exact: true });
+const usarSysta = () => page.getByRole('checkbox', { name: 'Usar as cores padrão da Systa' });
+const grupo = (fundo: string) => page.getByRole('group', { name: `Logo para fundo ${fundo}` });
+const tema = (nome: string) => page.getByRole('group', { name: nome });
+
+async function abrir(endereco: string): Promise<void> {
+  await page.goto(endereco);
+  await expect(usarSysta()).toBeVisible({ timeout: 60_000 });
+}
+
+async function escolher(fundo: string, arquivo: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+  const seletor = page.waitForEvent('filechooser');
+  await grupo(fundo).getByLabel(/arquivo$/).click();
+  await (await seletor).setFiles(arquivo);
+}
+
+/** Um Logo de verdade, com fundo transparente, desenhado no próprio navegador. */
+async function desenhar(texto: string, color: string, mimeType: 'image/png' | 'image/webp' | 'image/jpeg'): Promise<Buffer> {
+  const url = await page.evaluate(
+    ([text, fill, type]) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 240;
+      canvas.height = 80;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('sem canvas');
+      ctx.fillStyle = fill ?? '';
+      ctx.font = 'bold 56px sans-serif';
+      ctx.fillText(text ?? '', 8, 60);
+      return canvas.toDataURL(type);
+    },
+    [texto, color, mimeType],
+  );
+  expect(url).toContain(`data:${mimeType};base64,`);
+  return Buffer.from(url.split(',')[1] ?? '', 'base64');
+}
+
+async function usarTema(alvo: Page, theme: ThemeMode): Promise<void> {
+  await alvo.evaluate((t) => window.localStorage.setItem('theme', t), theme);
+  await alvo.reload();
+  await expect(alvo.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`));
 }
 
 /** Tokens `--ged-*` efetivos no `<html>`. */
-function tokensOnRoot(page: Page): Promise<Record<string, string>> {
+function tokensOnRoot(): Promise<Record<string, string>> {
   return page.evaluate((names) => {
     const root = getComputedStyle(document.documentElement);
     return Object.fromEntries(
@@ -74,74 +118,235 @@ function tokensOnRoot(page: Page): Promise<Record<string, string>> {
   }, [...SEMANTIC_TOKEN_NAMES]);
 }
 
-async function savePrimary(page: Page, color: string): Promise<void> {
-  await colorInput(page, FIELD.primaryColor).fill(color);
-  await page.getByRole('button', { name: /salvar cores/i }).click();
-  await expect(page.getByText(/cores do sistema atualizadas/i).first()).toBeVisible();
+/** Contraste e largura da tela como está, nas quatro larguras e nos dois Temas, com os prints. */
+async function medir(nome: string): Promise<void> {
+  mkdirSync(VISUAL_OUT_DIR, { recursive: true });
+  await page.addStyleTag({
+    content: `nextjs-portal, [data-sonner-toaster] { display: none !important; }
+      *, *::before, *::after { transition: none !important; animation-duration: 0s !important; }`,
+  });
+  const antes = page.viewportSize();
+  for (const width of LARGURAS) {
+    // Alta o bastante para a tela inteira sair no print: a rolagem é do <main>, não da página.
+    await page.setViewportSize({ width, height: 2600 });
+    for (const theme of THEME_MODES) {
+      await page.evaluate((t) => {
+        document.documentElement.classList.remove('light', 'dark');
+        document.documentElement.classList.add(t);
+      }, theme);
+      const caso = `${nome}--${width}--${theme}`;
+      const sobra = await page.evaluate(() =>
+        Math.max(
+          ...[document.documentElement, document.querySelector('main')].map((el) => (el ? el.scrollWidth - el.clientWidth : 0)),
+        ),
+      );
+      expect(sobra, caso).toBeLessThanOrEqual(0);
+      const axe = await new AxeBuilder({ page }).withRules(['color-contrast']).include('main').analyze();
+      expect(axe.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' '))), caso).toEqual([]);
+      await page.screenshot({ path: path.join(VISUAL_OUT_DIR, `aparencia-${caso}.png`) });
+    }
+  }
+  if (antes) await page.setViewportSize(antes);
 }
 
-test.describe('Aparência do sistema', () => {
+test.beforeAll(async ({ browser }) => {
   test.skip(!hasAdminCredentials, MISSING_CREDENTIALS_REASON);
+  test.setTimeout(180_000); // a primeira visita a cada rota compila no servidor de desenvolvimento
+  context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  context.setDefaultNavigationTimeout(120_000);
+  context.setDefaultTimeout(15_000);
+  page = await context.newPage();
+  await loginAsAdmin(page);
+  apiUrl = (await connectApi(context.request)).url;
+  originais = {
+    system: await api<Aparencia>('GET', '/admin/appearance/system'),
+    portal: await api<Aparencia>('GET', '/admin/appearance/portal'),
+  };
+});
 
-  test.beforeEach(async ({ page }) => {
-    await loginAsAdmin(page);
-  });
+test.afterAll(async () => {
+  for (const scope of ['system', 'portal'] as const) {
+    const original = originais?.[scope];
+    if (!original) continue;
+    await api('PUT', `/admin/appearance/${scope}`, gravaveis(scope, original));
+    if (!original.hasLogo) await api('DELETE', `/admin/appearance/${scope}/logo`);
+  }
+  await context?.close();
+});
 
-  test('os tokens semânticos seguem a Paleta salva nos dois Temas', async ({ page }) => {
-    const palette = await savedSystemPalette(page);
+test('os endereços antigos abrem a aba certa', async () => {
+  test.setTimeout(120_000);
+  await abrir('/admin/aparencia-portal');
+  await expect(page).toHaveURL(/\/admin\/aparencia\?aba=portal$/);
+  await expect(page.getByRole('tab', { name: 'Portal' })).toHaveAttribute('aria-selected', 'true');
 
+  await abrir('/admin/aparencia-sistema');
+  await expect(page).toHaveURL(/\/admin\/aparencia$/);
+  await page.getByRole('tab', { name: 'Portal' }).click();
+  await expect(page.getByLabel('Mensagem do rodapé')).toBeVisible();
+});
+
+test('a cor salva vale nos tokens dos dois Temas sem recarregar, com o aviso de contraste', async () => {
+  test.setTimeout(120_000);
+  await abrir(SYSTEM_PAGE);
+  if (await usarSysta().isChecked()) await usarSysta().click();
+  await cor('Cor primária').fill(TEST_PRIMARY);
+  await expect(page.getByText(/cor primária \(#16a34a\) tem contraste 3,3:1/)).toBeVisible();
+  const changed: Palette = {
+    primaryColor: TEST_PRIMARY,
+    secondaryColor: await cor('Cor secundária').inputValue(),
+    backgroundColor: await cor('Cor de fundo').inputValue(),
+  };
+  await salvar().click();
+  await expect(page.getByText('Aparência do Sistema salva.')).toBeVisible();
+  await expect(salvar()).toBeDisabled();
+
+  // Sem recarregar: o <style> do RootLayout precisa ter sido revalidado.
+  const current: ThemeMode = (await page.locator('html').getAttribute('class'))?.includes('dark') ? 'dark' : 'light';
+  await expect
+    .poll(async () => (await tokensOnRoot())['primary'], { timeout: 15_000 })
+    .toBe(deriveSemanticTokens(changed, current).tokens.primary.toLowerCase());
+
+  for (const theme of THEME_MODES) {
+    await usarTema(page, theme);
+    const esperados = Object.entries(deriveSemanticTokens(changed, theme).tokens);
+    expect(await tokensOnRoot(), `tokens no Tema ${theme}`).toEqual(
+      Object.fromEntries(esperados.map(([nome, valor]) => [nome, valor.toLowerCase()])),
+    );
+  }
+});
+
+test('as cores da Systa desabilitam os campos, e as do assinante voltam ao desmarcar', async () => {
+  await abrir(SYSTEM_PAGE);
+  await usarSysta().click();
+  await expect(cor('Cor primária')).toBeDisabled();
+  await expect(cor('Cor primária')).toHaveValue('#5b1fa6');
+  await salvar().click();
+  await expect(salvar()).toBeDisabled();
+
+  await abrir(SYSTEM_PAGE);
+  await expect(usarSysta()).toBeChecked();
+  await usarSysta().click();
+  await expect(cor('Cor primária')).toHaveValue(TEST_PRIMARY);
+});
+
+test('sair com alterações não salvas pergunta antes: menu, aba e voltar', async () => {
+  test.setTimeout(120_000);
+  await page.goto('/configuracoes');
+  await page.getByRole('link', { name: /^Aparência/ }).last().click();
+  await expect(usarSysta()).toBeVisible({ timeout: 60_000 });
+  await usarSysta().click();
+  await expect(page.getByText('Há alterações não salvas.')).toBeVisible();
+
+  const pergunta = page.getByRole('dialog', { name: 'Sair sem salvar?' });
+  const continuar = pergunta.getByRole('button', { name: 'Continuar editando' });
+  await page.getByRole('navigation', { name: 'Principal' }).last().getByRole('link', { name: 'Usuários' }).click();
+  await expect(pergunta).toBeVisible();
+  await continuar.click();
+  await page.getByRole('tab', { name: 'Portal' }).click();
+  await expect(pergunta).toBeVisible();
+  await continuar.click();
+  await page.evaluate(() => window.history.back());
+  await expect(pergunta).toBeVisible();
+  await continuar.click();
+  await expect(page).toHaveURL(/\/admin\/aparencia$/);
+  await expect(page.getByText('Há alterações não salvas.')).toBeVisible();
+
+  await page.evaluate(() => window.history.back());
+  await pergunta.getByRole('button', { name: 'Sair sem salvar' }).click();
+  await expect(page).toHaveURL(/\/configuracoes$/);
+});
+
+test('cada Logo aparece no seu fundo; com um só, ele vale para os dois', async ({ browser }) => {
+  test.skip(originais?.system.hasLogo !== false, 'Já há um Logo enviado nesta instância');
+  test.setTimeout(240_000);
+  await abrir(SYSTEM_PAGE);
+  const claro = { name: 'claro.png', mimeType: 'image/png', buffer: await desenhar('CLARO', '#1e1b4b', 'image/png') };
+  const escuro = { name: 'escuro.webp', mimeType: 'image/webp', buffer: await desenhar('ESCURO', '#ffffff', 'image/webp') };
+
+  /** O endereço da imagem visível e carregada. */
+  const visivel = async (alvo: Page, seletor: string): Promise<string> => {
+    const imagem = alvo.locator(`${seletor} img[src*="/public/appearance/system/logo"]:visible`);
+    await expect(imagem).toHaveCount(1, { timeout: 30_000 });
+    await expect.poll(() => imagem.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    return (await imagem.getAttribute('src')) ?? '';
+  };
+  const anonimo = await browser.newPage();
+
+  try {
+    await escolher('escuro', escuro);
+    await expect(tema('Tema claro').locator('img[src^="blob:"]')).toHaveCount(2);
+    await salvar().click();
+    await expect(salvar()).toBeDisabled();
+    await expect(grupo('claro')).toContainText('Este fundo usa o outro Logo.');
+    await visivel(page, 'aside');
+    await anonimo.goto('/login');
     for (const theme of THEME_MODES) {
-      await useTheme(page, theme);
-      expect(await tokensOnRoot(page), `tokens no Tema ${theme}`).toEqual(
-        deriveSemanticTokens(palette, theme).tokens,
-      );
+      await usarTema(anonimo, theme);
+      await visivel(anonimo, 'body');
     }
-  });
 
-  test('a primária salva vale nos tokens dos dois Temas sem recarregar', async ({ page }) => {
-    const original = await savedSystemPalette(page);
-    const changed: Palette = { ...original, primaryColor: TEST_PRIMARY };
-
-    try {
-      await savePrimary(page, TEST_PRIMARY);
-
-      // Sem recarregar: o <style> do RootLayout precisa ter sido revalidado.
-      const current: ThemeMode = (await page.evaluate(() =>
-        document.documentElement.classList.contains('light'),
-      ))
-        ? 'light'
-        : 'dark';
-      await expect
-        .poll(async () => (await tokensOnRoot(page))['primary'], { timeout: 15_000 })
-        .toBe(deriveSemanticTokens(changed, current).tokens.primary);
-
-      for (const theme of THEME_MODES) {
-        await useTheme(page, theme);
-        expect(await tokensOnRoot(page), `tokens no Tema ${theme}`).toEqual(
-          deriveSemanticTokens(changed, theme).tokens,
-        );
-      }
-    } finally {
-      await page.goto(SYSTEM_PAGE);
-      if ((await readColor(page, FIELD.primaryColor)) !== original.primaryColor) {
-        await savePrimary(page, original.primaryColor);
-      }
+    await escolher('claro', claro);
+    await salvar().click();
+    await expect(salvar()).toBeDisabled();
+    // A barra lateral é escura nos dois Temas; o login segue o Tema.
+    for (const theme of THEME_MODES) {
+      await usarTema(page, theme);
+      expect(await visivel(page, 'aside')).toContain('background=dark');
+      await usarTema(anonimo, theme);
+      expect(await visivel(anonimo, 'body')).toContain(`background=${theme}`);
+      await anonimo.screenshot({ path: path.join(VISUAL_OUT_DIR, `aparencia-login--${theme}.png`) });
     }
-  });
+  } finally {
+    await anonimo.close();
+  }
+});
 
-  test('o portal mantém tema próprio mesmo compartilhando o documento', async ({ page }) => {
-    await page.goto(PORTAL_PAGE);
-    const portalPrimary = await readColor(page, FIELD.primaryColor);
+test('recusa SVG na hora; o que só a API recusa não impede o resto, e a tela diz o que faltou', async () => {
+  test.skip(originais?.system.hasLogo !== false, 'Já há um Logo enviado nesta instância');
+  test.setTimeout(300_000);
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+  await abrir(SYSTEM_PAGE);
+  await escolher('claro', { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: svg });
+  await expect(grupo('claro').getByRole('alert')).toContainText('SVG e JPEG não são aceitos');
+  await escolher('claro', { name: 'disfarçado.png', mimeType: 'image/png', buffer: svg });
+  await expect(grupo('claro').getByRole('alert')).toContainText('SVG e JPEG não são aceitos');
+  await expect(salvar()).toBeDisabled();
 
-    await page.goto('/portal');
-    const anchor = await page.evaluate(() => {
-      const wrapper = document.querySelector('.ged-portal');
-      return wrapper === null
-        ? null
-        : getComputedStyle(wrapper).getPropertyValue('--color-indigo-600').trim().toLowerCase();
-    });
+  // Um JPEG com nome de PNG abre no navegador: quem o recusa é a API, pelo conteúdo.
+  const jpeg = await desenhar('JPEG', '#ffffff', 'image/jpeg');
+  if (await usarSysta().isChecked()) await usarSysta().click();
+  await cor('Cor primária').fill('#facc15');
+  await cor('Cor secundária').fill('#F5C2E0');
+  await escolher('claro', { name: 'foto.png', mimeType: 'image/png', buffer: jpeg });
+  await salvar().click();
+  const alerta = page.getByRole('alert').filter({ hasText: 'Só uma parte foi salva.' });
+  await expect(alerta).toContainText('Salvo: Cores.');
+  await expect(alerta).toContainText('Logo para fundo claro: Formato não aceito');
+  await expect(grupo('claro')).toContainText('foto.png: ainda não salvo.');
+  expect(await api<Aparencia>('GET', '/admin/appearance/system')).toMatchObject({ primaryColor: '#facc15' });
+  await medir('sistema-falha-parcial');
 
-    // A rampa do portal é retingida com a cor do PORTAL, no wrapper — não com a do sistema.
-    expect(anchor).toBe(portalPrimary);
-  });
+  await grupo('claro').getByRole('button', { name: /desfazer/ }).click();
+  await expect(page.getByText('Há alterações não salvas.')).toHaveCount(0);
+});
+
+test('o Portal tem Paleta própria mesmo compartilhando o documento', async () => {
+  test.setTimeout(240_000);
+  await abrir(PORTAL_PAGE);
+  if (await usarSysta().isChecked()) await usarSysta().click();
+  await cor('Cor primária').fill('#b91c1c');
+  await page.getByLabel('Título', { exact: true }).fill('Transparência municipal');
+  await medir('portal-editando');
+  await salvar().click();
+  await expect(salvar()).toBeDisabled();
+  await expect(page.getByText('Há alterações não salvas.')).toHaveCount(0);
+
+  await page.goto('/portal');
+  await expect(page.getByRole('heading', { name: 'Transparência municipal' })).toBeVisible({ timeout: 60_000 });
+  const rampa = await page.locator('.ged-portal').evaluate((wrapper) =>
+    getComputedStyle(wrapper).getPropertyValue('--color-indigo-600').trim().toLowerCase(),
+  );
+  // A rampa do Portal é retingida com a cor do PORTAL, no wrapper, não com a do Sistema.
+  expect(rampa).toBe('#b91c1c');
 });

@@ -172,6 +172,16 @@ describe('AppearancePageClient', () => {
       expect(saveButton()).toBeDisabled();
     });
 
+    it('recusa um arquivo que o navegador não consegue abrir como imagem', async () => {
+      renderPage();
+      await color('Cor primária');
+      choose('claro', file('disfarçado.png'));
+      fireEvent.error(logoOf('claro').getByRole('img'));
+
+      expect(logoOf('claro').getByRole('alert')).toHaveTextContent(/envie o Logo em PNG ou WebP/);
+      expect(saveButton()).toBeDisabled();
+    });
+
     it('remove só o Logo pedido, e dá para desfazer antes de salvar', async () => {
       renderPage('system', { hasLogo: true, hasLightLogo: true, hasDarkLogo: true });
       await color('Cor primária');
@@ -215,7 +225,7 @@ describe('AppearancePageClient', () => {
 
       const alerta = await screen.findByText('Só uma parte foi salva.');
       expect(alerta.parentElement).toHaveTextContent('Salvo: Logo para fundo escuro.');
-      expect(alerta.parentElement).toHaveTextContent('Cores não foi salvo: Servidor indisponível');
+      expect(alerta.parentElement).toHaveTextContent('Não foi salvo:Cores: Servidor indisponível');
       expect(await color('Cor primária')).toHaveValue('#1d4ed8');
       expect(screen.getByText('Há alterações não salvas.')).toBeInTheDocument();
 

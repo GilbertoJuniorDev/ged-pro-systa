@@ -53,6 +53,12 @@ export function LogoField({ background, hint, ownUrl, shownUrl, pending, onChang
     onChange(file);
   }
 
+  /** O tipo declarado dizia imagem, mas o navegador não a abriu. */
+  function rejectPending(): void {
+    onDiscard();
+    setError(LOGO_FORMAT_MESSAGE);
+  }
+
   /** O botão clicado some: o foco vai para o campo, que fica. */
   function act(action: () => void): void {
     setError(null);
@@ -69,7 +75,8 @@ export function LogoField({ background, hint, ownUrl, shownUrl, pending, onChang
         <p id={`${id}-label`} className="text-sm font-medium text-foreground">
           {label}
         </p>
-        <p className="text-sm text-muted-foreground">{hint}</p>
+        {/* Duas linhas reservadas onde a coluna é estreita, para as amostras ficarem alinhadas. */}
+        <p className="text-sm text-muted-foreground lg:min-h-10 xl:min-h-0">{hint}</p>
       </div>
 
       <div
@@ -80,7 +87,12 @@ export function LogoField({ background, hint, ownUrl, shownUrl, pending, onChang
       >
         {shownUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- pode ser blob:, que next/image não carrega
-          <img src={shownUrl} alt={`${label}: imagem atual`} className="max-h-full max-w-full object-contain" />
+          <img
+            src={shownUrl}
+            alt={`${label}: imagem atual`}
+            onError={pending ? rejectPending : undefined}
+            className="max-h-full max-w-full object-contain"
+          />
         ) : (
           <span className="text-sm">Sem Logo</span>
         )}
