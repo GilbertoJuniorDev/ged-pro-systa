@@ -11,7 +11,7 @@ jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 jest.mock('@/lib/api-client', () => ({
-  ...jest.requireActual<typeof import('@/lib/api-client')>('@/lib/api-client'),
+  ...jest.requireActual<object>('@/lib/api-client'),
   apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
 }));
 
