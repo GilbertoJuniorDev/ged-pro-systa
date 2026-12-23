@@ -270,6 +270,18 @@ test('sair com alterações não salvas pergunta antes: menu, aba e voltar', asy
   await page.evaluate(() => window.history.back());
   await pergunta.getByRole('button', { name: 'Sair sem salvar' }).click();
   await expect(page).toHaveURL(/\/configuracoes$/);
+
+  // Avançar leva à página seguinte do histórico, não à anterior.
+  await page.goForward();
+  await expect(usarSysta()).toBeVisible();
+  await page.getByRole('navigation', { name: 'Principal' }).last().getByRole('link', { name: 'Usuários' }).click();
+  await expect(page).toHaveURL(/\/admin\/users$/);
+  await page.goBack();
+  await usarSysta().click();
+  await expect(page.getByText('Há alterações não salvas.')).toBeVisible();
+  await page.evaluate(() => window.history.forward());
+  await pergunta.getByRole('button', { name: 'Sair sem salvar' }).click();
+  await expect(page).toHaveURL(/\/admin\/users$/);
 });
 
 test('cada Logo aparece no seu fundo; com um só, ele vale para os dois', async ({ browser }) => {
