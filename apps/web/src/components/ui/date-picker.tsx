@@ -199,7 +199,7 @@ export function DatePicker({
           ref={popoverRef}
           popover="manual"
           className={cn(
-            'absolute z-50 mt-2 w-72 rounded-xl border border-border',
+            'absolute z-50 mt-2 w-72 pointer-coarse:w-84 rounded-xl border border-border',
             'animate-scale-in bg-surface-elevated p-3 shadow-lg',
           )}
         >
@@ -213,7 +213,7 @@ export function DatePicker({
                 else if (viewMode === 'years') setYearRangeCenter((c) => c - 20);
               }}
               className={cn(
-                'rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
+                'flex items-center justify-center rounded-lg p-1.5 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
                 viewMode === 'months' && 'invisible',
               )}
               aria-label="Anterior"
@@ -258,7 +258,7 @@ export function DatePicker({
                 else if (viewMode === 'years') setYearRangeCenter((c) => c + 20);
               }}
               className={cn(
-                'rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
+                'flex items-center justify-center rounded-lg p-1.5 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
                 viewMode === 'months' && 'invisible',
               )}
               aria-label="Próximo"
@@ -343,7 +343,7 @@ export function DatePicker({
                       type="button"
                       onClick={() => selectDay(day)}
                       className={cn(
-                        'mx-auto flex h-8 w-8 items-center justify-center rounded-full text-xs transition-colors',
+                        'mx-auto flex h-8 w-8 pointer-coarse:size-11 items-center justify-center rounded-full text-xs transition-colors',
                         !isCurrentMonth && 'text-muted-foreground',
                         isCurrentMonth && !isSelected && 'text-foreground hover:bg-foreground/5',
                         isToday && !isSelected && 'ring-1 ring-primary text-primary',

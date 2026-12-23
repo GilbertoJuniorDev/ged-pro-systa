@@ -4,8 +4,9 @@ import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from '.
 
 /**
  * Alvos de toque no celular: em cada tela, e em duas janelas de formulário, todo controle tem ao
- * menos 44 px de altura e de largura. Nada é gravado. Precisa do modo GED e de E2E_DEPARTMENT com
- * Documentos. Faz 1 login. A gaveta e a Tarja abertas são medidas nos testes delas.
+ * menos 44 px de altura e de largura, inclusive no calendário aberto e na busca preenchida. Nada é
+ * gravado. Precisa do modo GED e de E2E_DEPARTMENT com Documentos. Faz 1 login. A gaveta e a Tarja
+ * abertas são medidas nos testes delas.
  */
 
 const TELAS = [
@@ -83,3 +84,23 @@ for (const [tela, botao] of [['/documents?view=dossies', 'Novo Dossiê'], ['/doc
     expect(await pequenos()).toEqual([]);
   });
 }
+
+test('no calendário, em cada visão, e na busca preenchida, também', async () => {
+  test.setTimeout(120_000);
+  await page.goto('/documents/upload');
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: /^Data do documento/ }).tap();
+  const calendario = page.locator('[popover]').filter({ has: page.getByRole('button', { name: 'Alternar visualização do calendário' }) });
+  await expect(calendario).toBeInViewport({ ratio: 1 });
+  for (const visao of ['dias', 'meses', 'anos']) {
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+    expect(await pequenos(), visao).toEqual([]);
+    expect(await calendario.evaluate((el) => el.scrollWidth - el.clientWidth), visao).toBeLessThanOrEqual(0);
+    await calendario.getByRole('button', { name: 'Alternar visualização do calendário' }).tap();
+  }
+
+  await page.goto('/documents/lixeira');
+  await page.getByRole('textbox', { name: /Buscar/ }).fill('nada');
+  await expect(page.getByRole('button', { name: 'Limpar busca' })).toBeVisible();
+  expect(await pequenos()).toEqual([]);
+});
