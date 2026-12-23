@@ -4,7 +4,12 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/hooks/use-auth';
-import { DEPARTMENT_SELECTION_ROUTE, needsDepartmentSelection } from '@/lib/active-department';
+import {
+  DEPARTMENT_SELECTION_ROUTE,
+  findActiveDepartment,
+  needsDepartmentSelection,
+} from '@/lib/active-department';
+import { rememberDepartment } from '@/lib/last-department';
 import { MobileTopBar } from './mobile-top-bar';
 import { NavigationProgress } from './navigation-progress';
 import { Sidebar } from './sidebar';
@@ -32,6 +37,12 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
   useEffect(() => {
     if (needsSelection) router.replace(DEPARTMENT_SELECTION_ROUTE);
   }, [needsSelection, router]);
+
+  const userId = sessionUser?.sub;
+  const activeId = sessionUser && findActiveDepartment(sessionUser)?.id;
+  useEffect(() => {
+    if (userId && activeId) rememberDepartment(userId, activeId);
+  }, [userId, activeId]);
 
   return (
     <div className="flex h-dvh overflow-hidden bg-canvas">

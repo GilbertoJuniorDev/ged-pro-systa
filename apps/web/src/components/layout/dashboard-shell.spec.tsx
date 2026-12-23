@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { rememberedDepartmentOf, rememberedDepartments } from '@/lib/last-department';
 import { DashboardShell } from './dashboard-shell';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -108,6 +109,16 @@ describe('Tarja', () => {
 });
 
 describe('troca de departamento', () => {
+  it('should remember the department in use on this device, for this user', async () => {
+    window.localStorage.clear();
+    sessionUser = { ...sessionUser, sub: 'maria' };
+    abrir();
+    expect(rememberedDepartmentOf(rememberedDepartments(), 'maria')).toBe(FIN.id);
+
+    escolher('Recursos Humanos');
+    await waitFor(() => expect(rememberedDepartmentOf(rememberedDepartments(), 'maria')).toBe(RH.id));
+  });
+
   it('should mount the work screen again, in the new department', async () => {
     abrir();
     escolher('Recursos Humanos');

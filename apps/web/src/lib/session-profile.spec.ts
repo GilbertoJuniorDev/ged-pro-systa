@@ -29,7 +29,7 @@ describe('refreshProfile', () => {
     });
 
     expect(token).toMatchObject({ selectedDepartmentId: null, modoUso: 'RED', permissoes: ['P'] });
-    expect(get).toHaveBeenCalledWith('/auth/me', { token: 't' });
+    expect(get).toHaveBeenCalledWith('/auth/me', expect.objectContaining({ token: 't' }));
   });
 
   it('should keep the choice and the profile when the API does not answer', async () => {
@@ -40,6 +40,22 @@ describe('refreshProfile', () => {
     expect(token).toMatchObject({ departamentos: [FIN, RH], selectedDepartmentId: RH.id });
     // Espera a próxima janela em vez de martelar a API a cada tela.
     expect(isProfileStale(token)).toBe(false);
+  });
+});
+
+describe('refreshProfile with an API that hangs', () => {
+  it('should give up in a few seconds and keep the choice and the profile', async () => {
+    const prazo = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    get.mockImplementation((_path, options) =>
+      options?.signal?.aborted ? Promise.reject(new Error('prazo')) : new Promise(() => {}),
+    );
+
+    const token = await refreshProfile({ departamentos: [FIN, RH], selectedDepartmentId: RH.id });
+
+    expect(prazo.mock.calls[0]?.[0]).toBeLessThanOrEqual(5_000);
+    expect(token).toMatchObject({ departamentos: [FIN, RH], selectedDepartmentId: RH.id });
+    expect(isProfileStale(token)).toBe(false);
+    prazo.mockRestore();
   });
 });
 
@@ -58,6 +74,15 @@ describe('selectDepartment', () => {
     expect(selectDepartment({ departamentos: [FIN, RH], selectedDepartmentId: FIN.id }, RH.id)).toMatchObject(
       { selectedDepartmentId: RH.id },
     );
+  });
+
+  // No login, o pedido é o último departamento usado no dispositivo.
+  it.each([
+    ['open it', [FIN, RH], RH.id],
+    ['ask again when it was inactivated or unlinked', [FIN, { id: 'dept-jur', nome: 'Jurídico' }], null],
+    ['enter the only one left', [FIN], FIN.id],
+  ])('should, for the last department used, %s', (_case, departamentos, expected) => {
+    expect(selectDepartment({ departamentos }, RH.id)).toMatchObject({ selectedDepartmentId: expected });
   });
 
   it('should keep the current one when the requested is not available', () => {

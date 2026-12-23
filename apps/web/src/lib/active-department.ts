@@ -1,13 +1,17 @@
 import { ROLE } from '@ged/types';
-import type { DepartmentDto, MeResponseDto } from '@ged/types';
+import type { DepartmentDto } from '@ged/types';
 
-/** Departamento da sessão: só os ativos a que o usuário tem acesso (`GET /auth/me`). */
-export type SessionDepartment = Pick<DepartmentDto, 'id' | 'nome'>;
+/**
+ * Departamento da sessão: só os ativos a que o usuário tem acesso (`GET /auth/me`). Uma sessão
+ * aberta antes de existirem ícone e cor só os ganha na próxima releitura do perfil.
+ */
+export type SessionDepartment = Pick<DepartmentDto, 'id' | 'nome'> &
+  Partial<Pick<DepartmentDto, 'sigla' | 'icone' | 'cor'>>;
 
 /** O que a sessão guarda sobre o Departamento ativo. */
 export interface DepartmentSelection {
   readonly role?: string;
-  readonly departamentos?: MeResponseDto['departamentos'];
+  readonly departamentos?: readonly SessionDepartment[];
   readonly selectedDepartmentId?: string | null;
 }
 

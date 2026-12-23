@@ -1,4 +1,5 @@
 import type { AuthTokensResponse, JwtPayload, ModoUso } from '@ged/types';
+import type { SessionDepartment } from '@/lib/active-department';
 import type { SessionError } from '@/lib/session-expiry';
 
 export type {
@@ -13,6 +14,7 @@ export type {
   ModoUso,
   ModoUsoDto,
   DepartmentDto,
+  DepartmentListItemDto,
   UpsertDepartmentInput,
   PessoaFisicaDto,
   PhysicalPersonDto,
@@ -196,8 +198,10 @@ export interface AuthUser {
   expiresIn: AuthTokensResponse['expiresIn'];
   permissoes: string[];
   modulos: string[];
-  departamentos: { id: string; nome: string }[];
+  departamentos: readonly SessionDepartment[];
   modoUso: ModoUso;
+  /** O departamento que a pessoa usou por último neste dispositivo. */
+  lastDepartmentId?: string;
 }
 
 // next-auth module augmentation — expõe campos customizados em session.user
@@ -216,7 +220,7 @@ declare module 'next-auth' {
       expiresIn?: number;
       permissoes?: string[];
       modulos?: string[];
-      departamentos?: { id: string; nome: string }[];
+      departamentos?: readonly SessionDepartment[];
       modoUso?: ModoUso;
       selectedDepartmentId?: string | null;
     };

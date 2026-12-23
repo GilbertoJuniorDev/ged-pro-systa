@@ -11,6 +11,9 @@ import { apiClient } from './api-client';
  */
 const PROFILE_MAX_AGE_MS = 60_000;
 
+/** A releitura acontece dentro da navegação: uma API que não responde não pode segurá-la. */
+const PROFILE_TIMEOUT_MS = 3_000;
+
 export function isProfileStale(token: JWT): boolean {
   const checkedAt = token.profileCheckedAt;
   return typeof checkedAt !== 'number' || Date.now() - checkedAt >= PROFILE_MAX_AGE_MS;
@@ -33,11 +36,14 @@ export async function refreshProfile(token: JWT): Promise<JWT> {
   try {
     const { permissoes, modulos, departamentos, modoUso } = await apiClient.get<MeResponseDto>(
       '/auth/me',
-      { token: token.accessToken as string },
+      {
+        token: token.accessToken as string,
+        signal: AbortSignal.timeout(PROFILE_TIMEOUT_MS),
+      },
     );
     return selectDepartment({ ...checked, permissoes, modulos, departamentos, modoUso });
   } catch {
-    // Sem resposta da API, fica o perfil que já havia.
+    // Sem resposta da API, ou fora do prazo, fica o perfil que já havia.
     return selectDepartment(checked);
   }
 }
