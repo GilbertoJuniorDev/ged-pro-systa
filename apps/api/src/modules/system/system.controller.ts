@@ -31,7 +31,7 @@ export class SystemController {
   }
 
   @Get('version')
-  @ApiOperation({ summary: 'Retorna a versão do sistema' })
+  @ApiOperation({ summary: 'Retorna o nome e a versão do sistema, sem detalhes de ambiente' })
   @ApiResponse({ status: 200, type: SystemVersionDto, description: 'Versão do sistema' })
   @ApiResponse({ status: 401, description: 'Não autenticado' })
   getVersion(): SystemVersionDto {
@@ -40,22 +40,22 @@ export class SystemController {
 
   @Get('version/admin')
   @UseGuards(RolesGuard)
-  @Roles(ROLE.ADMIN)
-  @ApiOperation({ summary: 'Retorna informações técnicas completas do sistema (ADMIN)' })
+  @Roles(ROLE.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Retorna informações técnicas completas do sistema (SUPER_ADMIN)' })
   @ApiResponse({ status: 200, type: AdminSystemVersionDto, description: 'Informações técnicas completas' })
   @ApiResponse({ status: 401, description: 'Não autenticado' })
-  @ApiResponse({ status: 403, description: 'Acesso negado — requer ADMIN' })
+  @ApiResponse({ status: 403, description: 'Acesso negado — requer SUPER_ADMIN' })
   getAdminVersion(): Promise<AdminSystemVersionDto> {
     return this.systemService.getAdminVersion();
   }
 
   @Get('resources')
   @UseGuards(RolesGuard)
-  @Roles(ROLE.ADMIN)
-  @ApiOperation({ summary: 'Retorna uso de CPU, memória e disco do servidor (ADMIN)' })
+  @Roles(ROLE.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Retorna uso de CPU, memória e disco do servidor (SUPER_ADMIN)' })
   @ApiResponse({ status: 200, type: SystemResourcesDto, description: 'Uso de recursos do servidor' })
   @ApiResponse({ status: 401, description: 'Não autenticado' })
-  @ApiResponse({ status: 403, description: 'Acesso negado — requer ADMIN' })
+  @ApiResponse({ status: 403, description: 'Acesso negado — requer SUPER_ADMIN' })
   getResources(): Promise<SystemResourcesDto> {
     return this.systemService.getResources();
   }
