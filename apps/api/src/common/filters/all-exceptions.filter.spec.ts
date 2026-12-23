@@ -82,6 +82,16 @@ describe('AllExceptionsFilter', () => {
     expect(typeof payload.timestamp).toBe('string');
   });
 
+  it('should pass on the details an HttpException carries, and nothing when it has none', () => {
+    const itens = [{ id: 'a', motivo: 'x' }];
+    filter.catch(new NotFoundException({ message: 'm', details: { itens } }), buildHost(request, response));
+    filter.catch(new NotFoundException('m'), buildHost(request, response));
+
+    const [comDetalhes, sem] = response.json.mock.calls.map(([corpo]) => corpo.error);
+    expect(comDetalhes).toEqual({ code: 'NOTFOUND', message: 'm', statusCode: 404, details: { itens } });
+    expect(sem).not.toHaveProperty('details');
+  });
+
   it('should classify HttpException < 500 as warn level', () => {
     filter.catch(new NotFoundException('x'), buildHost(request, response));
 

@@ -493,6 +493,9 @@ export class DocumentsService {
       );
     }
 
+    const perdeuAClasse =
+      classificacao?.classeEfetivaId === null && classeEfetivaDe(current) !== null;
+
     return this.dataSource.transaction(async (manager) => {
       // Invariante filho ≥ pai: vale ao entrar num Dossiê e, no mesmo Dossiê, se o nível
       // mudar. Lido na transação da escrita, com trava, para não correr com a cascata.
@@ -545,6 +548,7 @@ export class DocumentsService {
         departamentoId: departamentoAdotado,
         classeId: classificacao?.classeId,
         temporalidadeId: classificacao?.temporalidadeId,
+        semClasseDesde: perdeuAClasse ? hojeComoData() : undefined,
         dossieId: data.dossieId,
         isActive: data.isActive,
         destaque: data.destaque,

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import type { JwtPayload } from '@ged/types';
+import type { JwtPayload, SituacaoNaFila } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -49,19 +49,21 @@ export class ClassificarDocumentosController {
   async listarDossies(
     @Query() query: QueryFilaDto,
     @CurrentUser() user: JwtPayload,
-  ): Promise<Pagina<DossieResponseDto>> {
+  ): Promise<Pagina<DossieResponseDto & SituacaoNaFila>> {
     const { data, total, page, limit } = await this.classificarDocumentosService.listarDossies(
       query,
       user,
     );
     const counts = await this.dossiesService.countDocumentsByDossie(
-      data.map((d) => d.id),
+      data.map(({ item }) => item.id),
       user,
     );
     return {
-      data: data.map(
-        (dossie) => new DossieResponseDto({ ...dossie, documentsCount: counts.get(dossie.id) ?? 0 }),
-      ),
+      data: data.map(({ item, impedimento, diasSemClasse }) => ({
+        ...new DossieResponseDto({ ...item, documentsCount: counts.get(item.id) ?? 0 }),
+        impedimento,
+        diasSemClasse,
+      })),
       total,
       page,
       limit,
@@ -75,13 +77,17 @@ export class ClassificarDocumentosController {
   async listarDocumentos(
     @Query() query: QueryFilaDocumentosDto,
     @CurrentUser() user: JwtPayload,
-  ): Promise<Pagina<DocumentResponseDto>> {
+  ): Promise<Pagina<DocumentResponseDto & SituacaoNaFila>> {
     const { data, total, page, limit } = await this.classificarDocumentosService.listarDocumentos(
       query,
       user,
     );
     return {
-      data: data.map((document) => this.documentsService.toResponseDto(document)),
+      data: data.map(({ item, impedimento, diasSemClasse }) => ({
+        ...this.documentsService.toResponseDto(item),
+        impedimento,
+        diasSemClasse,
+      })),
       total,
       page,
       limit,

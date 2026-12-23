@@ -48,6 +48,7 @@ export interface UpdateDocumentData {
   readonly departamentoId?: string;
   readonly classeId?: string | null;
   readonly temporalidadeId?: string | null;
+  readonly semClasseDesde?: Date;
   readonly dossieId?: string | null;
   readonly isActive?: boolean;
   readonly fase?: DocumentFase;

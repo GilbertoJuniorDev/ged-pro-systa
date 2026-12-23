@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import type { Dossie, NivelAcesso, Role } from '@ged/database';
 import { assertInteressadoComNome } from '../../common/validators/cpf-cnpj';
 import {
@@ -12,7 +12,8 @@ import {
   NIVEL_ACESSO,
   ROLE,
 } from '@ged/database';
-import type { DossiesIndicadoresDto, JwtPayload } from '@ged/types';
+import { IMPEDIMENTO_CLASSIFICACAO } from '@ged/types';
+import type { DossiesIndicadoresDto, ImpedimentoClassificacao, JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { resolveAccessScope } from '../documents/access-scope';
 import { ClassesService } from '../classes/classes.service';
@@ -323,15 +324,51 @@ export class DossiesService {
     await this.assertSemDocumentoForaDaCorrente(dossie.id);
   }
 
+  // O que `assertPodeReceberClasse` recusaria em cada Dossiê, para a fila dizer antes. Sem
+  // entrada no mapa = pode receber Classe.
+  async impedimentosDeClassificacao(
+    dossies: readonly Dossie[],
+  ): Promise<ReadonlyMap<string, ImpedimentoClassificacao>> {
+    const arquivoIds = dossies.flatMap(({ arquivoId }) => (arquivoId === null ? [] : [arquivoId]));
+    const encerrados =
+      arquivoIds.length === 0
+        ? []
+        : await this.arquivoRepository.find({
+            where: { id: In(arquivoIds), status: ARQUIVO_STATUS.ENCERRADO },
+            select: { id: true },
+          });
+    const arquivosEncerrados = new Set(encerrados.map(({ id }) => id));
+
+    const impedimentos = await Promise.all(
+      dossies.map(async (dossie): Promise<ImpedimentoClassificacao | null> => {
+        if (dossie.status === DOSSIE_STATUS.ENCERRADO) {
+          return IMPEDIMENTO_CLASSIFICACAO.DOSSIE_ENCERRADO;
+        }
+        if (dossie.arquivoId !== null && arquivosEncerrados.has(dossie.arquivoId)) {
+          return IMPEDIMENTO_CLASSIFICACAO.ARQUIVO_ENCERRADO;
+        }
+        return (await this.dossieRepository.temDocumentoForaDaFaseCorrente(dossie.id))
+          ? IMPEDIMENTO_CLASSIFICACAO.FORA_DA_CORRENTE
+          : null;
+      }),
+    );
+    return new Map(
+      dossies.flatMap(({ id }, indice) => {
+        const impedimento = impedimentos[indice];
+        return impedimento ? [[id, impedimento] as const] : [];
+      }),
+    );
+  }
+
   // Os documentos saem do Dossiê (FK SET NULL) e voltam à fila Classificar documentos, sem
   // a Temporalidade que vinha dele. Documento já transferido ou recolhido não volta: 409.
   async remove(id: string, user: JwtPayload): Promise<void> {
-    await this.findOne(id, user);
+    const dossie = await this.findOne(id, user);
     if (await this.dossieRepository.temDocumentoForaDaFaseCorrente(id)) {
       throw new ConflictException(
         'Dossiê com documento fora da Fase Corrente não pode ser excluído',
       );
     }
-    return this.dossieRepository.delete(id);
+    return this.dossieRepository.delete(id, dossie.classeId === null ? null : hojeComoData());
   }
 }

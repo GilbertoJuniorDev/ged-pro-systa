@@ -521,7 +521,7 @@ describe('DossiesService', () => {
       mockRepository.delete.mockResolvedValue(undefined);
 
       await expect(service.remove('dossie-1', makeJwtPayload())).resolves.toBeUndefined();
-      expect(mockRepository.delete).toHaveBeenCalledWith('dossie-1');
+      expect(mockRepository.delete).toHaveBeenCalledWith('dossie-1', null);
     });
 
     it('should throw NotFoundException when dossiê does not exist', async () => {

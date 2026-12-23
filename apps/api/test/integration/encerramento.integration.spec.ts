@@ -408,6 +408,7 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
       departamentoId: DEPT,
       classeId: null,
       temporalidadeId: null,
+      semClasseDesde: null,
       dossieId: DOSSIE_ID,
       fase: DOCUMENT_FASE.CORRENTE,
       faseDesde: '2020-01-01',

@@ -2,18 +2,26 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { DOCUMENT_FASE } from '@ged/database';
 import type { Document, Dossie } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import { IMPEDIMENTO_CLASSIFICACAO } from '@ged/types';
+import type {
+  ImpedimentoClassificacao,
+  ItemNaoClassificado,
+  JwtPayload,
+  LoteRecusadoDetails,
+  SituacaoNaFila,
+} from '@ged/types';
 import { DossiesService } from '../dossies/dossies.service';
-import { DocumentsService } from '../documents/documents.service';
+import { DocumentsService, toIsoDate } from '../documents/documents.service';
 import { ClassesService } from '../classes/classes.service';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { resolveAccessScope } from '../documents/access-scope';
-import type { PaginatedDossies } from '../dossies/interfaces/dossie-repository.interface';
-import type { PaginatedDocuments } from '../documents/interfaces/document-repository.interface';
+import { diasSemClasse } from './dias-sem-classe';
 import { ClassificarEmLoteUseCase } from './use-cases/classificar-em-lote.use-case';
 
 export interface FiltroFila {
@@ -26,6 +34,17 @@ export interface FiltroFila {
 export interface FiltroFilaDocumentos extends FiltroFila {
   // Com departamentoId: traz também os Documentos sem departamento.
   readonly incluirSemDepartamento?: boolean;
+}
+
+export interface ItemNaFila<T> extends SituacaoNaFila {
+  readonly item: T;
+}
+
+export interface PaginaDaFila<T> {
+  readonly data: readonly ItemNaFila<T>[];
+  readonly total: number;
+  readonly page: number;
+  readonly limit: number;
 }
 
 export interface ClassificacaoEmLote {
@@ -60,19 +79,45 @@ export class ClassificarDocumentosService {
     private readonly classificarEmLote: ClassificarEmLoteUseCase,
   ) {}
 
-  listarDossies(filtro: FiltroFila, user: JwtPayload): Promise<PaginatedDossies> {
-    return this.dossiesService.findAll({ ...filtro, semClasse: true }, user);
+  // A fila mostra tudo o que o usuário lê, e cada item diz se `classificar` o aceitaria.
+  async listarDossies(filtro: FiltroFila, user: JwtPayload): Promise<PaginaDaFila<Dossie>> {
+    const pagina = await this.dossiesService.findAll({ ...filtro, semClasse: true }, user);
+    const impedimentos = await this.dossiesService.impedimentosDeClassificacao(pagina.data);
+    return {
+      ...pagina,
+      data: pagina.data.map((item) => ({
+        item,
+        impedimento: impedimentos.get(item.id) ?? null,
+        diasSemClasse: diasSemClasse(item),
+      })),
+    };
   }
 
-  listarDocumentos(
+  async listarDocumentos(
     filtro: FiltroFilaDocumentos,
     user: JwtPayload,
-  ): Promise<PaginatedDocuments> {
-    return this.documentsService.findAll({ ...filtro, semDossie: true, semClasse: true }, user);
+  ): Promise<PaginaDaFila<Document>> {
+    const pagina = await this.documentsService.findAll(
+      { ...filtro, semDossie: true, semClasse: true },
+      user,
+    );
+    const podeAlterar = await this.documentsService.alteravelPor(user);
+    return {
+      ...pagina,
+      data: pagina.data.map((item) => ({
+        item,
+        impedimento: impedimentoDoDocumento(item, podeAlterar),
+        diasSemClasse: diasSemClasse({
+          createdAt: item.createdAt,
+          semClasseDesde: item.semClasseDesde && toIsoDate(item.semClasseDesde),
+        }),
+      })),
+    };
   }
 
   // Valida o lote inteiro antes de gravar: Classe indisponível para um dos departamentos
-  // ou item fora da fila recusa tudo, sem classificar parte do lote.
+  // ou item fora da fila recusa tudo, sem classificar parte do lote. O erro lista em `details`
+  // todos os itens que o impediram, e não só o primeiro.
   async classificar(lote: ClassificacaoEmLote, user: JwtPayload): Promise<ResultadoClassificacao> {
     const dossieIds = [...new Set(lote.dossieIds ?? [])];
     const documentIds = [...new Set(lote.documentIds ?? [])];
@@ -80,28 +125,18 @@ export class ClassificarDocumentosService {
       throw new BadRequestException('Selecione ao menos um Dossiê ou Documento');
     }
 
-    const dossies = await Promise.all(dossieIds.map((id) => this.dossiesService.findOne(id, user)));
-    const documentos = await Promise.all(
-      documentIds.map((id) => this.documentsService.findOneParaAlterar(id, user)),
+    const lidosDossies = await Promise.all(
+      dossieIds.map((id) => tentar('dossie', id, () => this.dossieDaFila(id, user))),
     );
-    for (const dossie of dossies) {
-      if (dossie.classeId !== null) {
-        throw new ConflictException(`O Dossiê "${dossie.nome}" já está classificado`);
-      }
-      await this.dossiesService.assertPodeReceberClasse(dossie);
+    const lidosDocumentos = await Promise.all(
+      documentIds.map((id) => tentar('documento', id, () => this.documentoDaFila(id, user))),
+    );
+    const falhas = [...lidosDossies, ...lidosDocumentos].filter((lido) => 'erro' in lido);
+    if (falhas.length > 0) {
+      throw recusaDoLote(falhas);
     }
-    for (const documento of documentos) {
-      if (documento.dossieId !== null || documento.classeId !== null) {
-        throw new ConflictException(
-          `O Documento "${documento.nome}" não está na fila Classificar documentos`,
-        );
-      }
-      if (documento.fase !== DOCUMENT_FASE.CORRENTE) {
-        throw new ConflictException(
-          'Documento fora da Fase Corrente não pode mudar de classificação',
-        );
-      }
-    }
+    const dossies = lidosDossies.flatMap((lido) => ('erro' in lido ? [] : [lido.valor]));
+    const documentos = lidosDocumentos.flatMap((lido) => ('erro' in lido ? [] : [lido.valor]));
 
     const departamentoAdotado = documentos.some((d) => d.departamentoId === null)
       ? await this.departamentoAdotavel(lote.departamentoId, user)
@@ -148,6 +183,30 @@ export class ClassificarDocumentosService {
     };
   }
 
+  private async dossieDaFila(id: string, user: JwtPayload): Promise<Dossie> {
+    const dossie = await this.dossiesService.findOne(id, user);
+    if (dossie.classeId !== null) {
+      throw new ConflictException(`O Dossiê "${dossie.nome}" já está classificado`);
+    }
+    await this.dossiesService.assertPodeReceberClasse(dossie);
+    return dossie;
+  }
+
+  private async documentoDaFila(id: string, user: JwtPayload): Promise<Document> {
+    const documento = await this.documentsService.findOneParaAlterar(id, user);
+    if (documento.dossieId !== null || documento.classeId !== null) {
+      throw new ConflictException(
+        `O Documento "${documento.nome}" não está na fila Classificar documentos`,
+      );
+    }
+    if (documento.fase !== DOCUMENT_FASE.CORRENTE) {
+      throw new ConflictException(
+        'Documento fora da Fase Corrente não pode mudar de classificação',
+      );
+    }
+    return documento;
+  }
+
   // Documento Protocolado sem departamento adota o informado, dentro do escopo do usuário.
   private async departamentoAdotavel(
     departamentoId: string | undefined,
@@ -162,6 +221,48 @@ export class ClassificarDocumentosService {
     }
     return departamentoId;
   }
+}
+
+interface Falha {
+  readonly item: ItemNaoClassificado;
+  readonly erro: HttpException;
+}
+
+async function tentar<T>(
+  tipo: ItemNaoClassificado['tipo'],
+  id: string,
+  carregar: () => Promise<T>,
+): Promise<{ readonly valor: T } | Falha> {
+  try {
+    return { valor: await carregar() };
+  } catch (erro) {
+    if (!(erro instanceof HttpException)) throw erro;
+    return { item: { tipo, id, motivo: erro.message }, erro };
+  }
+}
+
+// 404 só se nenhum item foi encontrado (ou alcançado); se algum foi, o lote conflita.
+function recusaDoLote(falhas: readonly Falha[]): HttpException {
+  const [primeira] = falhas;
+  const corpo = {
+    message:
+      falhas.length === 1 && primeira
+        ? primeira.item.motivo
+        : `${falhas.length} itens do lote não podem ser classificados`,
+    details: { itensNaoClassificados: falhas.map(({ item }) => item) } satisfies LoteRecusadoDetails,
+  };
+  return falhas.every(({ erro }) => erro instanceof NotFoundException)
+    ? new NotFoundException(corpo)
+    : new ConflictException(corpo);
+}
+
+function impedimentoDoDocumento(
+  documento: Document,
+  podeAlterar: (documento: Document) => boolean,
+): ImpedimentoClassificacao | null {
+  if (!podeAlterar(documento)) return IMPEDIMENTO_CLASSIFICACAO.SEM_ALCANCE;
+  if (documento.fase !== DOCUMENT_FASE.CORRENTE) return IMPEDIMENTO_CLASSIFICACAO.FORA_DA_CORRENTE;
+  return null;
 }
 
 // Estado antes e depois de cada item, na ordem do lote (para a auditoria).

@@ -59,7 +59,8 @@ export interface IDossieRepository {
   update(id: string, data: UpdateDossieData): Promise<Dossie>;
   // Exclui o Dossiê e, na mesma transação, devolve os seus documentos à fila Classificar
   // documentos: sem Dossiê, sem Classe e sem a versão de Temporalidade que vinha dele.
-  delete(id: string): Promise<void>;
+  // `semClasseDesde`: dia em que os documentos perdem a Classe do Dossiê; `null` se ele não tinha.
+  delete(id: string, semClasseDesde: Date | null): Promise<void>;
   // Troca a Classe do Dossiê e fixa nos seus documentos a versão de Temporalidade
   // informada (a vigente da nova Classe), numa única transação. A versão do próprio
   // Dossiê volta a nula: ela só é fixada no encerramento.
