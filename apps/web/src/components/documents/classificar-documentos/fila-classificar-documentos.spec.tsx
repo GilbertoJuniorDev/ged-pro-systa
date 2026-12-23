@@ -184,6 +184,19 @@ describe('FilaClassificarDocumentos', () => {
     expect(screen.getByRole('button', { name: 'Classificar 1 selecionado' })).toBeInTheDocument();
   });
 
+  it('do Dossiê parado pela Fase, diz que quem saiu da Corrente foram os documentos dele', async () => {
+    documentos = [documento('d1', 'Avulso transferido', { impedimento: 'FORA_DA_CORRENTE' })];
+    dossies = [dossie('p1', 'Processo 123', { impedimento: 'FORA_DA_CORRENTE' })];
+    abrir();
+
+    expect(await screen.findByRole('checkbox', { name: 'Selecionar Processo 123' })).toHaveAccessibleDescription(
+      'Há documentos deste Dossiê fora da Fase Corrente: a Classe não pode mais mudar.',
+    );
+    expect(await screen.findByRole('checkbox', { name: 'Selecionar Avulso transferido' })).toHaveAccessibleDescription(
+      'Já saiu da Fase Corrente: a Classe não pode mais mudar.',
+    );
+  });
+
   it('lote recusado: diz quais itens o impediram, guarda a seleção e a Classe, e deixa tirá-los', async () => {
     documentos = [documento('d1', 'Contrato avulso'), documento('d2', 'Já resolvido')];
     abrir();

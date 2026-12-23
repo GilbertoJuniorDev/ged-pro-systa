@@ -667,7 +667,9 @@ export class DocumentsService {
   async transferir(id: string, user: JwtPayload): Promise<MudancaDeFase> {
     const document = await this.findOneParaAlterar(id, user);
     if (document.temporalidadeId === null) {
-      throw new ConflictException('Documento sem Classe não pode ser transferido de fase');
+      throw new ConflictException(
+        `Documento sem ${await this.oQueFaltaParaOPrazo(document)} não pode ser transferido de fase`,
+      );
     }
     if (document.fase !== DOCUMENT_FASE.CORRENTE) {
       throw new ConflictException('Documento não está na fase corrente');
@@ -680,7 +682,9 @@ export class DocumentsService {
   async recolher(id: string, user: JwtPayload): Promise<MudancaDeFase> {
     const document = await this.findOneParaAlterar(id, user);
     if (!document.temporalidade) {
-      throw new ConflictException('Documento sem Classe não pode ser recolhido');
+      throw new ConflictException(
+        `Documento sem ${await this.oQueFaltaParaOPrazo(document)} não pode ser recolhido`,
+      );
     }
     if (document.fase !== DOCUMENT_FASE.INTERMEDIARIA) {
       throw new ConflictException('Só documentos na Fase Intermediária podem ser recolhidos');
@@ -729,6 +733,11 @@ export class DocumentsService {
     };
     const atualizado = await this.documentRepository.update(id, { temporalidadeId: vigenteId });
     return { document: atualizado, anterior };
+  }
+
+  // Sem Temporalidade fixada não há prazo: ou falta a Classe, ou a Classe não a tinha publicada.
+  private async oQueFaltaParaOPrazo(document: Document): Promise<'Classe' | 'Temporalidade'> {
+    return (await this.classeAplicada(document)) === null ? 'Classe' : 'Temporalidade';
   }
 
   // Avulso: a própria Classe; em Dossiê: a Classe do Dossiê.

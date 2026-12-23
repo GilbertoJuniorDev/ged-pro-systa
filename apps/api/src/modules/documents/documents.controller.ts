@@ -335,7 +335,7 @@ export class DocumentsController {
   @ApiResponse({ status: 200, description: 'Document transferred successfully' })
   @ApiResponse({ status: 403, description: 'Operation only available in modo GED' })
   @ApiResponse({ status: 404, description: 'Document not found' })
-  @ApiResponse({ status: 409, description: 'Document is not in Fase Corrente or has no Classe' })
+  @ApiResponse({ status: 409, description: 'Document is not in Fase Corrente or has no Classe or Temporalidade' })
   async transferir(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,

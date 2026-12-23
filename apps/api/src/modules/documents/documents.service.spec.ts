@@ -1161,6 +1161,18 @@ describe('DocumentsService', () => {
       );
       expect(documentRepository.update).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['transferir', DOCUMENT_FASE.CORRENTE, 'Documento sem Temporalidade não pode ser transferido de fase'],
+      ['recolher', DOCUMENT_FASE.INTERMEDIARIA, 'Documento sem Temporalidade não pode ser recolhido'],
+    ] as const)('%s blames the Temporalidade, not the Classe, when only the Temporalidade is missing', async (ato, fase, motivo) => {
+      documentRepository.findById.mockResolvedValue(
+        makeDocument({ fase, classeId: 'classe-1', temporalidadeId: null, temporalidade: null }),
+      );
+
+      await expect(service[ato]('doc-1', makeJwtPayload())).rejects.toThrow(new ConflictException(motivo));
+      expect(documentRepository.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('getDownload', () => {

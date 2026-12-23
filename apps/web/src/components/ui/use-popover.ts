@@ -55,7 +55,13 @@ export function usePlacement(
     popover.showPopover();
     update();
 
-    const resize = new ResizeObserver(update); // trocar de visão ou filtrar muda a altura
+    // Trocar de visão ou filtrar muda a altura. No quadro seguinte: reposicionar dentro do próprio
+    // aviso muda o tamanho de novo, e o navegador acusa um erro na página.
+    let frame = 0;
+    const resize = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    });
     resize.observe(popover);
     document.addEventListener('scroll', update, true);
     window.addEventListener('resize', update);
@@ -63,6 +69,7 @@ export function usePlacement(
     window.visualViewport?.addEventListener('scroll', update);
     return () => {
       resize.disconnect();
+      cancelAnimationFrame(frame);
       document.removeEventListener('scroll', update, true);
       window.removeEventListener('resize', update);
       window.visualViewport?.removeEventListener('resize', update);

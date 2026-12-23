@@ -83,11 +83,16 @@ async function escolher(fundo: string, arquivo: { name: string; mimeType: string
 }
 
 /** Um Logo de verdade, com fundo transparente, desenhado no próprio navegador. */
-async function desenhar(texto: string, color: string, mimeType: 'image/png' | 'image/webp' | 'image/jpeg'): Promise<Buffer> {
+async function desenhar(
+  texto: string,
+  color: string,
+  mimeType: 'image/png' | 'image/webp' | 'image/jpeg',
+  largura = 240,
+): Promise<Buffer> {
   const url = await page.evaluate(
-    ([text, fill, type]) => {
+    ([text, fill, type, width]) => {
       const canvas = document.createElement('canvas');
-      canvas.width = 240;
+      canvas.width = Number(width);
       canvas.height = 80;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('sem canvas');
@@ -96,7 +101,7 @@ async function desenhar(texto: string, color: string, mimeType: 'image/png' | 'i
       ctx.fillText(text ?? '', 8, 60);
       return canvas.toDataURL(type);
     },
-    [texto, color, mimeType],
+    [texto, color, mimeType, String(largura)],
   );
   expect(url).toContain(`data:${mimeType};base64,`);
   return Buffer.from(url.split(',')[1] ?? '', 'base64');
@@ -270,6 +275,18 @@ test('sair com alterações não salvas pergunta antes: menu, aba e voltar', asy
   await page.evaluate(() => window.history.back());
   await pergunta.getByRole('button', { name: 'Sair sem salvar' }).click();
   await expect(page).toHaveURL(/\/configuracoes$/);
+
+  // Avançar leva à página seguinte do histórico, não à anterior.
+  await page.goForward();
+  await expect(usarSysta()).toBeVisible();
+  await page.getByRole('navigation', { name: 'Principal' }).last().getByRole('link', { name: 'Usuários' }).click();
+  await expect(page).toHaveURL(/\/admin\/users$/, { timeout: 60_000 }); // a primeira visita compila
+  await page.goBack();
+  await usarSysta().click();
+  await expect(page.getByText('Há alterações não salvas.')).toBeVisible();
+  await page.evaluate(() => window.history.forward());
+  await pergunta.getByRole('button', { name: 'Sair sem salvar' }).click();
+  await expect(page).toHaveURL(/\/admin\/users$/);
 });
 
 test('cada Logo aparece no seu fundo; com um só, ele vale para os dois', async ({ browser }) => {
@@ -314,6 +331,73 @@ test('cada Logo aparece no seu fundo; com um só, ele vale para os dois', async 
     }
   } finally {
     await anonimo.close();
+  }
+});
+
+test('um Logo largo ou estreito fica do tamanho da barra, inteiro, e sem empurrar o que está ao lado', async ({ browser }) => {
+  test.skip(originais?.system.hasLogo !== false || originais.portal.hasLogo, 'Já há um Logo enviado nesta instância');
+  test.setTimeout(300_000);
+  // Sem o Logo de fundo escuro que o teste anterior deixa: na barra, ele venceria o enviado aqui.
+  for (const scope of ['system', 'portal']) await api('DELETE', `/admin/appearance/${scope}/logo`);
+  const visitante = await browser.newPage();
+
+  /** O Logo como desenhado, dentro da caixa que o contém, e o nome ao lado ou abaixo, inteiro. */
+  const conferir = async (alvo: Page, caso: string, caixa: string, minimo: number, natural: number): Promise<void> => {
+    const imagem = alvo.locator(`${caixa} img[src*="/logo?"]:visible`).first();
+    await expect(imagem, caso).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => imagem.evaluate((img: HTMLImageElement) => img.naturalWidth), `${caso}: o Logo recém-enviado`).toBe(natural);
+    const medida = await imagem.evaluate(async (img: HTMLImageElement, seletor) => {
+      const entradas = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity);
+      await Promise.allSettled(entradas.map((a) => a.finished));
+      const { width, height, left, right, top, bottom } = img.getBoundingClientRect();
+      const dentro = img.closest(seletor)?.getBoundingClientRect();
+      const nome = img.closest('[data-logo]')?.getBoundingClientRect();
+      const escala = Math.min(width / img.naturalWidth, height / img.naturalHeight);
+      return {
+        largura: img.naturalWidth * escala,
+        cabe: !!dentro && [{ left, right, top, bottom }, nome].every(
+          (r) => !!r && r.left >= dentro.left && r.right <= dentro.right && r.top >= dentro.top && r.bottom <= dentro.bottom,
+        ),
+      };
+    }, caixa);
+    expect(medida.largura, caso).toBeGreaterThanOrEqual(minimo);
+    expect(medida.cabe, `${caso}: cabe na barra`).toBe(true);
+    const sobra = await alvo.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(sobra, caso).toBeLessThanOrEqual(0);
+    await alvo.screenshot({ path: path.join(VISUAL_OUT_DIR, `aparencia-logo-${caso}.png`) });
+  };
+
+  try {
+    mkdirSync(VISUAL_OUT_DIR, { recursive: true });
+    for (const [forma, texto, largura, minimo, minimoNaTira] of [
+      ['largo', 'PREFEITURA', 400, 120, 50],
+      ['estreito', 'P', 48, 18, 18],
+    ] as const) {
+      const buffer = await desenhar(texto, '#db2777', 'image/png', largura);
+      for (const endereco of [SYSTEM_PAGE, PORTAL_PAGE]) {
+        await abrir(endereco);
+        await escolher('claro', { name: `${forma}.png`, mimeType: 'image/png', buffer });
+        await salvar().click();
+        await expect(salvar()).toBeDisabled();
+      }
+      await conferir(page, `${forma}-barra-1280`, 'aside', minimo, largura);
+      await page.setViewportSize({ width: 1024, height: 800 });
+      await conferir(page, `${forma}-tira-1024`, 'aside', minimoNaTira, largura);
+      await page.setViewportSize({ width: 375, height: 800 });
+      await page.getByRole('button', { name: 'Abrir menu' }).click();
+      await conferir(page, `${forma}-gaveta-375`, 'dialog > div', minimo, largura);
+      await page.setViewportSize({ width: 1280, height: 800 });
+
+      for (const width of [375, 1280]) {
+        await visitante.setViewportSize({ width, height: 800 });
+        await visitante.goto('/login');
+        await conferir(visitante, `${forma}-login-${width}`, '.glass', minimo, largura);
+        await visitante.goto('/portal');
+        await conferir(visitante, `${forma}-portal-${width}`, 'header', minimo, largura);
+      }
+    }
+  } finally {
+    await visitante.close();
   }
 });
 

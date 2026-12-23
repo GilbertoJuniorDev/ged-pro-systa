@@ -41,7 +41,7 @@ export class PhysicalPersonService {
 
   async findByUserId(userId: string): Promise<PhysicalPerson> {
     const pf = await this.pfRepository.findByUserId(userId);
-    if (!pf) throw new NotFoundException('Physical person profile not found');
+    if (!pf) throw new NotFoundException('Dados pessoais não encontrados');
     return pf;
   }
 
@@ -55,12 +55,12 @@ export class PhysicalPersonService {
 
     const existsByUser = await this.pfRepository.findByUserId(userId);
     if (existsByUser) {
-      throw new ConflictException('Physical person profile already exists for this user');
+      throw new ConflictException('Este usuário já tem dados pessoais cadastrados');
     }
 
     const existsByCpf = await this.pfRepository.findByCpf(data.cpf);
     if (existsByCpf) {
-      throw new ConflictException('CPF already registered');
+      throw new ConflictException('CPF já cadastrado');
     }
 
     return this.pfRepository.create({ ...data, userId });
@@ -177,7 +177,7 @@ export class PhysicalPersonService {
     targetUserId: string,
   ): void {
     if (requesterRole !== 'ADMIN' && requesterId !== targetUserId) {
-      throw new ForbiddenException('Access denied');
+      throw new ForbiddenException('Acesso negado');
     }
   }
 
@@ -188,7 +188,7 @@ export class PhysicalPersonService {
     const pf = await this.findByUserId(userId);
     const address = await this.addressRepository.findById(addressId);
     if (!address || address.pessoaFisicaId !== pf.id) {
-      throw new NotFoundException('Address not found');
+      throw new NotFoundException('Endereço não encontrado');
     }
   }
 
@@ -199,7 +199,7 @@ export class PhysicalPersonService {
     const pf = await this.findByUserId(userId);
     const phone = await this.phoneRepository.findById(phoneId);
     if (!phone || phone.pessoaFisicaId !== pf.id) {
-      throw new NotFoundException('Phone not found');
+      throw new NotFoundException('Telefone não encontrado');
     }
   }
 }

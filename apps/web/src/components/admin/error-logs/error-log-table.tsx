@@ -117,6 +117,7 @@ export function ErrorLogTable({ initialFilters }: Props) {
         <input
           name="search"
           placeholder="Buscar mensagem"
+          aria-label="Buscar mensagem"
           value={form.search}
           onChange={(e) => setForm((f) => ({ ...f, search: e.target.value }))}
           className="w-64 rounded-lg border border-border bg-surface px-3 py-2 text-sm"

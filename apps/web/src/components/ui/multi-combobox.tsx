@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePopover } from './use-popover';
@@ -51,6 +51,7 @@ export function MultiCombobox({
   const [activeIndex, setActiveIndex] = useState(0);
 
   const { containerRef, popoverRef } = usePopover(open, () => setOpen(false));
+  const partId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -123,6 +124,7 @@ export function MultiCombobox({
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-describedby={`${partId}-value`} // com um <label>, o texto do botão não é lido
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'w-full flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm transition-colors',
@@ -135,15 +137,15 @@ export function MultiCombobox({
         )}
       >
         {selectedLabels.length === 0 ? (
-          <span className="flex-1 truncate text-muted-foreground">{placeholder}</span>
+          <span id={`${partId}-value`} className="flex-1 truncate text-muted-foreground">{placeholder}</span>
         ) : selectedLabels.length > MAX_INLINE_CHIPS ? (
-          <span className="flex-1 truncate">
+          <span id={`${partId}-value`} className="flex-1 truncate">
             <span className="inline-flex items-center rounded-md bg-primary-soft px-1.5 py-0.5 text-xs font-medium text-primary">
               {selectedLabels.length} selecionados
             </span>
           </span>
         ) : (
-          <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+          <span id={`${partId}-value`} className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
             {selectedLabels.map((label) => (
               <span
                 key={label}
@@ -205,6 +207,9 @@ export function MultiCombobox({
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              aria-controls={`${partId}-list`}
+              aria-activedescendant={filtered[activeIndex] && `${partId}-option-${activeIndex}`}
               className={cn(
                 'flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground',
                 'focus:outline-none',
@@ -215,6 +220,7 @@ export function MultiCombobox({
           {/* Options list */}
           <ul
             ref={listRef}
+            id={`${partId}-list`}
             className="max-h-52 overflow-y-auto py-1"
             role="listbox"
             aria-multiselectable="true"
@@ -231,6 +237,7 @@ export function MultiCombobox({
                 return (
                   <li
                     key={option.value}
+                    id={`${partId}-option-${i}`}
                     role="option"
                     aria-selected={isSelected}
                     onMouseEnter={() => setActiveIndex(i)}

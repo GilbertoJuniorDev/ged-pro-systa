@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { CalendarIcon, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePopover } from './use-popover';
@@ -111,6 +111,7 @@ export function DatePicker({
     selected?.getFullYear() ?? today.getFullYear(),
   );
 
+  const valueId = useId();
   const { containerRef, popoverRef, closeAndRefocus } = usePopover(open, () => setOpen(false));
 
   // Sync view when value changes externally
@@ -172,6 +173,8 @@ export function DatePicker({
         id={id}
         type="button"
         disabled={disabled}
+        aria-expanded={open}
+        aria-describedby={valueId} // com um <label>, o texto do botão não é lido
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'w-full flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm transition-colors',
@@ -185,7 +188,7 @@ export function DatePicker({
         )}
       >
         <CalendarIcon className="w-4 h-4 shrink-0 text-muted-foreground" />
-        <span className="flex-1">
+        <span id={valueId} className="flex-1">
           {selected ? formatDisplay(selected) : placeholder}
         </span>
       </button>
@@ -196,7 +199,7 @@ export function DatePicker({
           ref={popoverRef}
           popover="manual"
           className={cn(
-            'absolute z-50 mt-2 w-72 rounded-xl border border-border',
+            'absolute z-50 mt-2 w-72 pointer-coarse:w-84 rounded-xl border border-border',
             'animate-scale-in bg-surface-elevated p-3 shadow-lg',
           )}
         >
@@ -210,7 +213,7 @@ export function DatePicker({
                 else if (viewMode === 'years') setYearRangeCenter((c) => c - 20);
               }}
               className={cn(
-                'rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
+                'flex items-center justify-center rounded-lg p-1.5 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
                 viewMode === 'months' && 'invisible',
               )}
               aria-label="Anterior"
@@ -255,7 +258,7 @@ export function DatePicker({
                 else if (viewMode === 'years') setYearRangeCenter((c) => c + 20);
               }}
               className={cn(
-                'rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
+                'flex items-center justify-center rounded-lg p-1.5 pointer-coarse:min-w-11 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground',
                 viewMode === 'months' && 'invisible',
               )}
               aria-label="Próximo"
@@ -340,7 +343,7 @@ export function DatePicker({
                       type="button"
                       onClick={() => selectDay(day)}
                       className={cn(
-                        'mx-auto flex h-8 w-8 items-center justify-center rounded-full text-xs transition-colors',
+                        'mx-auto flex h-8 w-8 pointer-coarse:size-11 items-center justify-center rounded-full text-xs transition-colors',
                         !isCurrentMonth && 'text-muted-foreground',
                         isCurrentMonth && !isSelected && 'text-foreground hover:bg-foreground/5',
                         isToday && !isSelected && 'ring-1 ring-primary text-primary',

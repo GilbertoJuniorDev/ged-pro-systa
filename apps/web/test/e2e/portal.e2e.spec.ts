@@ -300,6 +300,32 @@ for (const width of [375, 1440]) {
   });
 }
 
+test('um aviso fora de janela usa as cores do Portal, com o Sistema escuro, e o de depois as do Sistema', async ({ page }) => {
+  await salvar({ ...EXTREMA, useDefaultTheme: false });
+  await simularListas(page);
+  await page.route(/\/public\/documents\/[^/]+\/download/, (route) => route.fulfill({ status: 500, json: { success: false } }));
+  await abrir(page, 'dark');
+  await page.getByRole('article').filter({ hasText: 'Edital de licitação' }).first().getByRole('button', { name: 'Baixar' }).click();
+
+  const aviso = page.locator('[data-sonner-toast]').filter({ hasText: 'Erro ao baixar o arquivo.' });
+  await expect(aviso).toBeInViewport({ ratio: 1 });
+  const cores = esperados(EXTREMA);
+  await expect(aviso).toHaveCSS('background-color', rgb(cores['surface-elevated'] ?? ''));
+  await expect(aviso).toHaveCSS('color', rgb(cores['danger'] ?? ''));
+  mkdirSync(VISUAL_OUT_DIR, { recursive: true });
+  await page.screenshot({ path: path.join(VISUAL_OUT_DIR, 'portal-aviso.png') });
+
+  // A navegação do app leva os avisos de volta às cores do Sistema.
+  await page.getByRole('link', { name: 'Área restrita' }).click();
+  await expect(page.getByTestId('email')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.querySelector('.ged-portal') === null)).toBe(true);
+  await page.getByRole('button', { name: 'Esqueceu a senha?' }).click();
+  await page.route(/\/auth\/forgot-password$/, (route) => route.fulfill({ json: { success: true, data: {} } }));
+  await page.getByLabel('E-mail cadastrado').fill('ninguem@exemplo.invalid');
+  await page.getByRole('button', { name: 'Enviar link de recuperação' }).click();
+  await expect(page.getByText('Se o e-mail informado estiver cadastrado')).toBeInViewport({ ratio: 1 });
+});
+
 test('busca, filtro por Classe e páginas continuam a funcionar sem sessão', async ({ page }) => {
   await simularListas(page);
   await page.setViewportSize({ width: 375, height: 812 });

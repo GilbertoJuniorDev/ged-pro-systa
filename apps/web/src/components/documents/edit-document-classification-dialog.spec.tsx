@@ -129,7 +129,7 @@ describe('EditDocumentClassificationDialog', () => {
   it('ao mover para um Dossiê, o documento passa a usar a Classe do Dossiê (sem classeId)', async () => {
     render(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Nenhum (avulso)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Dossiê' }));
     fireEvent.click(screen.getByRole('option', { name: 'Processo 123' }));
     expect(screen.getByText('O documento usa a Classe do Dossiê.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -147,5 +147,29 @@ describe('EditDocumentClassificationDialog', () => {
 
     expect(screen.getByRole('button', { name: /^(Classe|Categoria)$/ })).toBeDisabled();
     expect(screen.getByText(/Só quem pode classificar documentos muda a/)).toBeInTheDocument();
+  });
+
+  it.each(['INTERMEDIARIA', 'PERMANENTE'] as const)(
+    'no GED, na Fase %s, avisa antes o que a API recusa, sem travar o que ainda vale',
+    (fase) => {
+      render(<EditDocumentClassificationDialog document={documento({ fase })} onClose={jest.fn()} />);
+
+      expect(screen.getByText(/fora da Fase Corrente.*mantenha a Temporalidade/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Classe' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Dossiê' })).toBeEnabled();
+    },
+  );
+
+  it.each([
+    ['na Fase Corrente', 'CORRENTE', 'GED'],
+    ['no RED, que não tem Fase', 'INTERMEDIARIA', 'RED'],
+  ] as const)('%s, não avisa nada', (_caso, fase, modoUso) => {
+    useSession.mockReturnValue({
+      data: { user: { role: 'ADMIN', accessToken: 't', modoUso, departamentos: [] } },
+      status: 'authenticated',
+    });
+    render(<EditDocumentClassificationDialog document={documento({ fase })} onClose={jest.fn()} />);
+
+    expect(screen.queryByText(/Fase Corrente/)).not.toBeInTheDocument();
   });
 });

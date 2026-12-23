@@ -252,7 +252,7 @@ test('celular: a edição ocupa a tela, o rodapé fica à vista e virar o aparel
 
   await edicao.getByRole('link', { name: 'Abrir a Tabela de Temporalidade' }).tap();
   await janela('Descartar alterações?').getByRole('button', { name: 'Descartar' }).tap();
-  await expect(page).toHaveURL(new RegExp(`${TABELA}\\?classe=`));
+  await expect(page).toHaveURL(new RegExp(`${TABELA}\\?classe=`), { timeout: 60_000 }); // a primeira visita compila
   await expect(janela('T71.2 — Assunto que saiu de uso')).toContainText('Nenhuma Temporalidade publicada');
   await janela('T71.2 — Assunto que saiu de uso').getByRole('button', { name: 'Fechar' }).tap();
   await expect(page).toHaveURL(new RegExp(`${TABELA}$`));

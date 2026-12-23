@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from './confirm-dialog';
 import { useLeaveGuard } from './use-modal';
 
-/** Para onde a pessoa queria ir: um endereço do app, ou voltar. */
-type Destination = { readonly href: string } | 'back';
+/** Para onde a pessoa queria ir: um endereço do app, ou outra página do histórico. */
+type Destination = { readonly href: string } | { readonly proceed: () => void };
 
 /** O endereço de um clique que sairia desta tela, na mesma aba e dentro do app. */
 function clickedHref(event: MouseEvent): string | null {
@@ -31,7 +31,7 @@ export function LeavePageGuard({ active }: { readonly active: boolean }) {
   const [isLeaving, setIsLeaving] = useState(false);
   const guarding = active && !isLeaving;
 
-  useLeaveGuard(guarding, () => setDestination('back'));
+  useLeaveGuard(guarding, (proceed) => setDestination({ proceed }));
 
   useEffect(() => {
     if (!guarding) return;
@@ -50,7 +50,7 @@ export function LeavePageGuard({ active }: { readonly active: boolean }) {
   // Só navega depois que a guarda acima foi desligada.
   useEffect(() => {
     if (!isLeaving || destination === null) return;
-    if (destination === 'back') window.history.back();
+    if ('proceed' in destination) destination.proceed();
     else router.push(destination.href);
   }, [isLeaving, destination, router]);
 

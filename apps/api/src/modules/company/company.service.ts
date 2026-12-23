@@ -23,7 +23,7 @@ export class CompanyService {
 
   async getSingleton(): Promise<Company> {
     const company = await this.companyRepository.findSingleton();
-    if (!company) throw new NotFoundException('Company not registered');
+    if (!company) throw new NotFoundException('Dados da Empresa ainda não cadastrados');
     return company;
   }
 
@@ -43,7 +43,7 @@ export class CompanyService {
     const existing = await this.companyRepository.findSingleton();
 
     if (!existing && (await this.cnpjConflictExists(data.cnpj))) {
-      throw new ConflictException('CNPJ already registered');
+      throw new ConflictException('CNPJ já cadastrado');
     }
 
     const saved = await this.companyRepository.upsert(data);

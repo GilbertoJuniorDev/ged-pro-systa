@@ -55,14 +55,14 @@ interface ThemePanelProps extends Omit<PaletteThemePreviewProps, 'palette'> {
 /** Logo e nome do assinante, como o fundo pede. */
 function Brand({ name, logo }: { readonly name: string; readonly logo: string | null }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
       {logo ? (
         // eslint-disable-next-line @next/next/no-img-element -- pode ser blob:, que next/image não carrega
-        <img src={logo} alt="" className="size-8 shrink-0 object-contain" />
+        <img src={logo} alt="" className="h-8 w-auto max-w-40 object-contain" />
       ) : (
         <BrandMark kind="mark" />
       )}
-      <p className="min-w-0 truncate font-heading text-sm font-semibold" title={name}>
+      <p className="max-w-full min-w-0 truncate font-heading text-sm font-semibold" title={name}>
         {name}
       </p>
     </div>

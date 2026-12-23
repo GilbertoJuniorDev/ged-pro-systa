@@ -23,7 +23,7 @@ export class UserPermissionsService {
   async assign(userId: string, permissionId: string): Promise<UserPermission> {
     const existing = await this.repository.findOne(userId, permissionId);
     if (existing) {
-      throw new ConflictException('User already has this permission');
+      throw new ConflictException('O usuário já tem esta permissão');
     }
     return this.repository.assign(userId, permissionId);
   }
@@ -31,7 +31,7 @@ export class UserPermissionsService {
   async revoke(userId: string, permissionId: string): Promise<void> {
     const existing = await this.repository.findOne(userId, permissionId);
     if (!existing) {
-      throw new NotFoundException('Permission assignment not found');
+      throw new NotFoundException('O usuário não tem esta permissão');
     }
     return this.repository.revoke(userId, permissionId);
   }

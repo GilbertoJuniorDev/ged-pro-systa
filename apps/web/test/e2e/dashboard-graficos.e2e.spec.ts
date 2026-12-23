@@ -49,7 +49,10 @@ async function api<T>(method: string, rota: string, corpo: { data?: unknown; mul
   return (resposta.status() === 204 ? undefined : ((await resposta.json()) as { data: T }).data) as T;
 }
 
-type Lista = { readonly data: readonly DocumentDto[]; readonly total: number };
+interface Lista {
+  readonly data: readonly DocumentDto[];
+  readonly total: number;
+}
 
 const meus = async (rota: string): Promise<readonly DocumentDto[]> =>
   (await api<Lista>('GET', `${rota}?departamentoId=${departamentoId}&limit=100&search=${encodeURIComponent(PREFIXO)}`)).data;

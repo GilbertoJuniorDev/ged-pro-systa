@@ -46,7 +46,7 @@ export class PhysicalPersonController {
   ): Promise<PhysicalPersonResponseDto> {
     const pf = await this.physicalPersonService.findByUserId(userId);
     if (user.role !== 'ADMIN' && user.sub !== userId) {
-      throw new ForbiddenException('Access denied');
+      throw new ForbiddenException('Acesso negado');
     }
     return new PhysicalPersonResponseDto({
       id: pf.id,

@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
+import { toast } from 'sonner';
 import { COPYRIGHT_NOTICE } from '@ged/types';
 import { deriveSemanticTokens, SEMANTIC_TOKEN_NAMES } from '@ged/utils';
 import { DEFAULT_PORTAL_APPEARANCE, getPortalAppearance } from '@/lib/appearance';
 import { buildSystemThemeCss } from '@/lib/theme-style';
+import { ThemeAwareToaster } from '@/providers/theme-aware-toaster';
 import { PortalSearchFilter } from './_components/portal-search-filter';
 import PortalLayout from './layout';
 
@@ -31,6 +33,10 @@ function tokenAt(el: Element, token: string): string {
   }
   return '';
 }
+
+beforeAll(() => {
+  window.matchMedia ??= jest.fn().mockReturnValue({ matches: false, addEventListener: jest.fn(), removeEventListener: jest.fn() });
+});
 
 async function renderPortal(aparencia = DO_PORTAL) {
   jest.mocked(getPortalAppearance).mockResolvedValue(aparencia);
@@ -68,6 +74,23 @@ describe('PortalLayout', () => {
     for (const parte of partes) {
       for (const token of SEMANTIC_TOKEN_NAMES) expect(tokenAt(parte, token)).toBe(esperado[token]);
     }
+  });
+
+  it('os avisos usam a Paleta do Portal enquanto a pessoa está nele, e a do Sistema ao sair', async () => {
+    document.head.innerHTML = `<style>${buildSystemThemeCss(DO_SISTEMA)}</style>`;
+    document.documentElement.className = 'dark';
+    render(<ThemeAwareToaster />); // fica no layout raiz, irmão do Portal
+    const { unmount } = await renderPortal();
+    act(() => void toast.error('Erro ao baixar o arquivo.'));
+
+    const aviso = await screen.findByText('Erro ao baixar o arquivo.');
+    const { tokens: doPortal } = deriveSemanticTokens(DO_PORTAL, 'light');
+    for (const token of ['surface-elevated', 'danger'] as const) expect(tokenAt(aviso, token)).toBe(doPortal[token]);
+
+    unmount();
+    expect(aviso).toBeInTheDocument();
+    expect(tokenAt(aviso, 'danger')).toBe(deriveSemanticTokens(DO_SISTEMA, 'dark').tokens.danger);
+    act(() => void toast.dismiss());
   });
 
   it('a mensagem do assinante vem acima do rodapé fixo da Systa', async () => {

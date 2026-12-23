@@ -86,14 +86,19 @@ export function wrapTab(event: React.KeyboardEvent<HTMLElement>): void {
 // A Navigation API ainda não está nos tipos do TypeScript 5.
 interface TraverseEvent extends Event {
   readonly navigationType: 'push' | 'replace' | 'reload' | 'traverse';
+  readonly destination: { readonly key: string };
+}
+interface HistoryNavigation extends EventTarget {
+  traverseTo(key: string): { readonly committed: Promise<unknown>; readonly finished: Promise<unknown> };
 }
 
 /**
  * Enquanto `active`, o voltar do navegador vira um pedido de fechamento, e recarregar ou fechar
  * a aba mostra o aviso do próprio navegador. Navegação feita pelo app (router) passa livre. Sem
- * a Navigation API, o voltar segue o comportamento de sempre.
+ * a Navigation API, o voltar segue o comportamento de sempre. `onAttempt` recebe como ir aonde a
+ * pessoa queria, para trás ou para a frente no histórico: chame só com a guarda já desligada.
  */
-export function useLeaveGuard(active: boolean, onAttempt: () => void): void {
+export function useLeaveGuard(active: boolean, onAttempt: (proceed: () => void) => void): void {
   useUnsavedChanges(active);
   const onAttemptRef = useRef(onAttempt);
   useLayoutEffect(() => {
@@ -102,11 +107,17 @@ export function useLeaveGuard(active: boolean, onAttempt: () => void): void {
 
   useEffect(() => {
     if (!active) return;
-    const navigation = (window as Window & { readonly navigation?: EventTarget }).navigation;
+    const navigation = (window as Window & { readonly navigation?: HistoryNavigation }).navigation;
     function handleNavigate(event: Event): void {
-      if ((event as TraverseEvent).navigationType !== 'traverse' || !event.cancelable) return;
+      const { navigationType, destination } = event as TraverseEvent;
+      if (navigationType !== 'traverse' || !event.cancelable) return;
       event.preventDefault();
-      onAttemptRef.current();
+      onAttemptRef.current(() => {
+        // Uma navegação interrompida por outra rejeita as promessas; não há o que fazer.
+        const { committed, finished } = navigation?.traverseTo(destination.key) ?? {};
+        committed?.catch(() => undefined);
+        finished?.catch(() => undefined);
+      });
     }
     const handleUnload = (event: BeforeUnloadEvent) => event.preventDefault();
 

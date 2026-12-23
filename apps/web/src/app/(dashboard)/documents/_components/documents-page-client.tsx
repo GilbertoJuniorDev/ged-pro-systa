@@ -44,11 +44,11 @@ export function DocumentsPageClient() {
             Explore arquivos, dossiês e documentos em um só lugar.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
           {hasPermission('DOCUMENTS_DELETE') && (
             <Link
               href="/documents/lixeira"
-              className="flex items-center gap-2 rounded-pill border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex items-center gap-2 rounded-pill border border-border px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium text-foreground transition-colors hover:border-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               Lixeira
@@ -77,7 +77,7 @@ export function DocumentsPageClient() {
           ) : (
             <Link
               href="/documents/upload"
-              className="flex items-center gap-2 rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+              className="flex items-center gap-2 rounded-pill bg-primary px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
             >
               <Plus className="h-4 w-4" />
               Protocolar

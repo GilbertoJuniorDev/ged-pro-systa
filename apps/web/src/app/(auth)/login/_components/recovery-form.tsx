@@ -22,7 +22,8 @@ export function RecoveryForm({ onBack }: RecoveryFormProps) {
     startTransition(async () => {
       try {
         await apiClient.post('/auth/forgot-password', { email });
-        toast.success(`Link de recuperação enviado para ${email}. Verifique sua caixa de entrada.`);
+        // Nunca dizer se o e-mail tem conta: o texto é o mesmo que a API responde.
+        toast.success('Se o e-mail informado estiver cadastrado, você receberá as instruções em breve.');
         onBack();
       } catch (err) {
         if (err instanceof ApiError) {

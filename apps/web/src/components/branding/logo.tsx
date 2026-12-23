@@ -58,30 +58,32 @@ export function Logo({ scope, variant = 'mark+wordmark', onSidebar = false, clas
   const showLockup = !hasLogo && variant === 'mark+wordmark' && hasBrandLockup();
 
   return (
-    <span className={cn('inline-flex items-center gap-2.5', className)}>
+    // Logo largo e nome que não cabem lado a lado ficam um sobre o outro.
+    <span
+      data-logo
+      className={cn('inline-flex max-w-full items-center gap-x-2.5', hasLogo && 'flex-wrap gap-y-0.5', className)}
+    >
       {hasLogo ? (
         logos.map(({ background, visibility }) => {
           const logoUrl = buildLogoUrl(scope, logoVersion, background);
           return (
-            <span key={visibility} className={cn('h-8 w-8 shrink-0', visibility)}>
-              {/* O posicionamento fica num filho: `on-*-only` só decide o `display`. */}
-              <span className="relative block h-full w-full">
-                <Image
-                  src={logoUrl}
-                  alt={PRODUCT_NAME}
-                  fill
-                  sizes="32px"
-                  style={{ objectFit: 'contain' }}
-                  // `unoptimized` é obrigatório aqui, não uma otimização: buildLogoUrl usa
-                  // NEXT_PUBLIC_API_URL (http://localhost:3333), que só faz sentido para o
-                  // BROWSER. O otimizador de imagem do Next roda no servidor -- dentro do
-                  // container `web`, em Docker -- onde localhost:3333 não tem nada escutando
-                  // (a API responde em http://api:3333). Sem isto o logo simplesmente não
-                  // carrega em Docker. Servir direto também não custa nada: é um PNG de 32px.
-                  unoptimized
-                  onError={() => handleLogoError(logoUrl)}
-                />
-              </span>
+            <span key={visibility} className={visibility}>
+              <Image
+                src={logoUrl}
+                alt={PRODUCT_NAME}
+                // Só o espaço reservado até a imagem chegar: a proporção de verdade é a dela.
+                width={32}
+                height={32}
+                className={cn('h-8 w-auto object-contain', variant === 'mark' ? 'max-w-14' : 'max-w-40')}
+                // `unoptimized` é obrigatório aqui, não uma otimização: buildLogoUrl usa
+                // NEXT_PUBLIC_API_URL (http://localhost:3333), que só faz sentido para o
+                // BROWSER. O otimizador de imagem do Next roda no servidor -- dentro do
+                // container `web`, em Docker -- onde localhost:3333 não tem nada escutando
+                // (a API responde em http://api:3333). Sem isto o logo simplesmente não
+                // carrega em Docker. Servir direto também não custa nada: é uma imagem pequena.
+                unoptimized
+                onError={() => handleLogoError(logoUrl)}
+              />
             </span>
           );
         })
@@ -91,7 +93,7 @@ export function Logo({ scope, variant = 'mark+wordmark', onSidebar = false, clas
 
       {variant === 'mark+wordmark' && !showLockup && (
         <span
-          className="whitespace-nowrap font-heading text-lg font-bold tracking-tight"
+          className="whitespace-nowrap font-heading text-lg leading-6 font-bold tracking-tight"
           style={{ color: tokenVar(onSidebar ? 'sidebar-foreground' : 'primary') }}
         >
           {PRODUCT_NAME}

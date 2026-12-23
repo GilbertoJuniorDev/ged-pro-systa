@@ -3,6 +3,7 @@
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { DOCUMENT_FASE } from '@ged/types';
 import type { DocumentDto, UpdateDocumentInput } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
 import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
@@ -11,6 +12,7 @@ import { useModoUso } from '@/hooks/use-modo-uso';
 import { usePermissions } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
+import { InfoNote } from '@/components/ui/info-note';
 import { ClasseField } from './classe-field';
 import { DepartamentoField } from './departamento-field';
 
@@ -90,6 +92,16 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
       isPending={updateDocument.isPending}
       isDirty={isDirty}
     >
+      {/* A API recusa trocar a Temporalidade depois da Corrente; o que a mantém ainda vale. */}
+      {isGed && document.fase !== DOCUMENT_FASE.CORRENTE && (
+        <InfoNote>
+          <p>
+            Este documento está fora da Fase Corrente. Só é aceita uma mudança que mantenha a
+            Temporalidade dele, como levá-lo a um Dossiê com a mesma versão.
+          </p>
+        </InfoNote>
+      )}
+
       {semDepartamento ? (
         <DepartamentoField />
       ) : (
@@ -126,12 +138,15 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
       />
 
       <div>
-        <label className="mb-1 block text-sm text-muted-foreground">Dossiê</label>
+        <label htmlFor="classificacao-dossieId" className="mb-1 block text-sm text-muted-foreground">
+          Dossiê
+        </label>
         <Controller
           name="dossieId"
           control={control}
           render={({ field }) => (
             <Combobox
+              id="classificacao-dossieId"
               value={field.value ?? ''}
               onValueChange={field.onChange}
               options={dossieOptions}

@@ -27,7 +27,7 @@ export class SubscriptionService {
 
   async getSingleton(): Promise<Subscription> {
     const sub = await this.subscriptionRepository.findSingleton();
-    if (!sub) throw new NotFoundException('Subscription not registered');
+    if (!sub) throw new NotFoundException('Assinatura ainda não cadastrada');
     return sub;
   }
 
