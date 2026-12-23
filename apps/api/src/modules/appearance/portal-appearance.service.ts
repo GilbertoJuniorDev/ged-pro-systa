@@ -2,7 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { PortalAppearance } from '@ged/database';
 import { DEFAULT_PORTAL_APPEARANCE, LOGO_BACKGROUND, type LogoBackground } from '@ged/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import { logoColumnsFor, logoPathOf, logoPaths, noLogoColumns, openLogo, type LogoFile } from './logo-slots';
+import { LogoEditor } from './logo-editor';
+import type { LogoFile } from './logo-slots';
 import { LogoStorageService } from './logo-storage.service';
 import {
   PORTAL_APPEARANCE_REPOSITORY,
@@ -12,12 +13,21 @@ import {
 
 @Injectable()
 export class PortalAppearanceService {
+  private readonly logo: LogoEditor<PortalAppearance>;
+
   constructor(
     @Inject(PORTAL_APPEARANCE_REPOSITORY)
     private readonly repository: IPortalAppearanceRepository,
-    private readonly logoStorage: LogoStorageService,
+    logoStorage: LogoStorageService,
     private readonly auditLogsService: AuditLogsService,
-  ) {}
+  ) {
+    this.logo = new LogoEditor(
+      { scope: 'portal', entidade: 'portal_appearances' },
+      repository,
+      logoStorage,
+      auditLogsService,
+    );
+  }
 
   getSingleton(): Promise<PortalAppearance> {
     return this.repository.findSingleton();
@@ -75,67 +85,21 @@ export class PortalAppearanceService {
     };
   }
 
-  async uploadLogo(
+  uploadLogo(
     requesterId: string,
     file: Express.Multer.File,
     background: LogoBackground = LOGO_BACKGROUND.LIGHT,
   ): Promise<PortalAppearance> {
-    const existing = await this.repository.findSingleton();
-    const saved = await this.logoStorage.save('portal', file);
-
-    let updated: PortalAppearance;
-    try {
-      updated = await this.repository.updateLogo({
-        ...logoColumnsFor(background, saved),
-        logoVersion: existing.logoVersion + 1,
-      });
-    } catch (error) {
-      await this.logoStorage.delete(saved.path);
-      throw error;
-    }
-
-    this.afterLogoChange(requesterId, 'logo_updated', existing, updated, [background]);
-    return updated;
+    return this.logo.upload(requesterId, file, background);
   }
 
   /** Sem `background`, remove os dois e volta à marca padrão. */
-  async deleteLogo(requesterId: string, background?: LogoBackground): Promise<PortalAppearance> {
-    const backgrounds = background ? [background] : Object.values(LOGO_BACKGROUND);
-    const existing = await this.repository.findSingleton();
-    const updated = await this.repository.updateLogo({
-      ...noLogoColumns(backgrounds),
-      logoVersion: existing.logoVersion + 1,
-    });
-
-    this.afterLogoChange(requesterId, 'logo_removed', existing, updated, backgrounds);
-    return updated;
+  deleteLogo(requesterId: string, background?: LogoBackground): Promise<PortalAppearance> {
+    return this.logo.remove(requesterId, background);
   }
 
   /** O Logo de um fundo; com um só enviado, ele vale para os dois. */
-  async getLogoFile(background: LogoBackground = LOGO_BACKGROUND.LIGHT): Promise<LogoFile | null> {
-    return openLogo(this.logoStorage, await this.repository.findSingleton(), background);
-  }
-
-  /** Depois de gravada a troca: apaga os arquivos que saíram e registra na Auditoria. */
-  private afterLogoChange(
-    requesterId: string,
-    action: 'logo_updated' | 'logo_removed',
-    existing: PortalAppearance,
-    updated: PortalAppearance,
-    backgrounds: readonly LogoBackground[],
-  ): void {
-    for (const background of backgrounds) {
-      const oldPath = logoPathOf(existing, background);
-      if (oldPath) this.logoStorage.deleteInBackground(oldPath);
-    }
-
-    void this.auditLogsService.log({
-      usuarioId: requesterId,
-      acao: `portal_appearance.${action}`,
-      entidade: 'portal_appearances',
-      entidadeId: updated.id,
-      dadosAnteriores: logoPaths(existing, backgrounds),
-      dadosNovos: logoPaths(updated, backgrounds),
-    });
+  getLogoFile(background: LogoBackground = LOGO_BACKGROUND.LIGHT): Promise<LogoFile | null> {
+    return this.logo.open(background);
   }
 }
