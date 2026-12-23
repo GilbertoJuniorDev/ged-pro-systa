@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import { ArrowLeftRight, Check } from 'lucide-react';
+import { DepartmentIcon } from '@/components/departments/department-icon';
 import { Dialog } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { usePopover } from '@/components/ui/use-popover';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { cn } from '@/lib/utils';
-import { DepartmentIcon } from './department-icon';
 import type { DepartmentSwitch } from './use-department-switch';
 
 const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -29,7 +29,7 @@ export function Tarja({ departmentSwitch }: TarjaProps) {
       className="glass grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 border-b border-border px-4 py-2 sm:px-6 lg:px-8"
     >
       <div className="col-start-1 row-start-1 row-end-3">
-        <DepartmentIcon />
+        <DepartmentIcon department={department} />
       </div>
       <p className="col-start-2 row-start-1 text-xs text-muted-foreground">Departamento</p>
       {/* No celular o modo sobe para a linha do rótulo e deixa a de baixo para o nome. */}
@@ -120,6 +120,7 @@ function DepartmentPicker({ pendingId, request }: DepartmentSwitch) {
                       isActive ? 'bg-primary-soft font-semibold text-primary' : 'hover:bg-foreground/5',
                     )}
                   >
+                    <DepartmentIcon department={department} size="sm" />
                     <span className="min-w-0 flex-1 break-words">{department.nome}</span>
                     {isActive && <Check className="size-4 shrink-0" aria-hidden="true" />}
                   </button>

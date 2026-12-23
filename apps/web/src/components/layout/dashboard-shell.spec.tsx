@@ -13,7 +13,7 @@ jest.mock('next/navigation', () => ({ usePathname: jest.fn(), useRouter: jest.fn
 jest.mock('sonner', () => ({ toast: { error: jest.fn(), info: jest.fn() } }));
 jest.mock('./sidebar', () => ({ Sidebar: () => null }));
 
-const FIN = { id: 'dept-fin', nome: 'Financeiro' };
+const FIN = { id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde' };
 const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
 
 const replace = jest.fn();
@@ -89,6 +89,19 @@ describe('Tarja', () => {
     const tarja = screen.getByRole('region', { name: 'Departamento ativo' });
     expect(tarja).toHaveTextContent('Financeiro');
     expect(tarja).toHaveTextContent(`Modo ${modoUso}`);
+  });
+
+  it('should show the icon and colour of the department, and of each one in the list', () => {
+    abrir();
+    const icone = (dentro: Element) => {
+      const { icone: nome, cor } = (dentro.querySelector('[data-icone]') as HTMLElement).dataset;
+      return [nome, cor];
+    };
+    expect(icone(screen.getByRole('region', { name: 'Departamento ativo' }))).toEqual(['calculadora', 'verde']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trocar departamento' }));
+    expect(icone(screen.getByRole('button', { name: 'Financeiro' }))).toEqual(['calculadora', 'verde']);
+    expect(icone(screen.getByRole('button', { name: 'Recursos Humanos' }))).toEqual(['neutro', 'neutra']);
   });
 
   it('should not offer the switch to who has a single department', () => {

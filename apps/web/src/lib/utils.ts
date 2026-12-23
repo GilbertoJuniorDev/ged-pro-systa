@@ -27,3 +27,12 @@ export function formatBytes(bytes: number): string {
 export function formatarDataCivil(data: string): string {
   return data.slice(0, 10).split('-').reverse().join('/');
 }
+
+/** Texto para comparar em buscas: sem acentos, maiúsculas nem espaços nas pontas. */
+export function normalizeText(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+}

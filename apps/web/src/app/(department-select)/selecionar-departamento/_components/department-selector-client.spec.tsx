@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { signOut, useSession } from 'next-auth/react';
 import { toast } from 'sonner';
+import type { SessionDepartment } from '@/lib/active-department';
 import { DepartmentSelectorClient } from './department-selector-client';
 
 const push = jest.fn();
@@ -11,8 +12,17 @@ jest.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: jest.fn
 jest.mock('sonner', () => ({ toast: { error: jest.fn() } }));
 jest.mock('@/components/branding/logo', () => ({ Logo: () => null }));
 
-const FIN = { id: 'dept-fin', nome: 'Financeiro' };
-const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
+const FIN = { id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde' } as const;
+const RH = { id: 'dept-rh', nome: 'Recursos Humanos' }; // sessão anterior a ícone e cor
+
+const NOMES = ['Compras', 'Contabilidade', 'Diretoria', 'Jurídico', 'Logística', 'Marketing', 'Ouvidoria', 'Produção', 'Tecnologia'];
+const muitos = (quantos: number) =>
+  NOMES.slice(0, quantos).map((nome, i) => ({ id: `d${i}`, nome, sigla: `S${i}`, icone: null, cor: null }));
+
+function abrir(departamentos: readonly SessionDepartment[]) {
+  render(<DepartmentSelectorClient departamentos={departamentos} canOpenSettings={false} name="Maria" />);
+}
+const cartoes = () => screen.queryAllByRole('listitem').map((item) => within(item).getByRole('button'));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -56,5 +66,37 @@ describe('DepartmentSelectorClient', () => {
       'href',
       '/admin/departamentos',
     );
+  });
+
+  it('should identify each department by name, with its icon, colour and sigla', () => {
+    abrir([FIN, RH]);
+    const [fin, rh] = cartoes();
+
+    expect(fin).toHaveAccessibleName('Financeiro');
+    expect(fin).toHaveAccessibleDescription('FIN');
+    expect(fin?.querySelector('[data-icone="calculadora"][data-cor="verde"]')).toBeInTheDocument();
+    expect(rh).toHaveAccessibleName('Recursos Humanos');
+    expect(rh?.querySelector('[data-icone="neutro"][data-cor="neutra"]')).toBeInTheDocument();
+  });
+
+  it('should offer the search only with more than 8 departments', () => {
+    abrir(muitos(8));
+    expect(cartoes()).toHaveLength(8);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('should search by name or sigla, ignoring accents, and say when nothing is found', () => {
+    abrir(muitos(9));
+    const buscar = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+
+    buscar('juri');
+    expect(cartoes().map((cartao) => cartao.textContent)).toEqual([expect.stringContaining('Jurídico')]);
+    buscar('s4');
+    expect(cartoes().map((cartao) => cartao.textContent)).toEqual([expect.stringContaining('Logística')]);
+    buscar('xyz');
+    expect(cartoes()).toEqual([]);
+    expect(screen.getByRole('status')).toHaveTextContent('Nenhum departamento encontrado');
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
+    expect(cartoes()).toHaveLength(9);
   });
 });
