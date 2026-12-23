@@ -14,6 +14,8 @@ interface Layer {
 
 const layers: Layer[] = [];
 let toasterHost: HTMLElement | null = null;
+/** Onde os avisos moram sem janela aberta; `null` é o `<body>`. */
+let toasterHome: HTMLElement | null = null;
 
 // Captura: chega antes do `cancel` nativo do <dialog>.
 function handleKeyDown(event: KeyboardEvent): void {
@@ -30,7 +32,7 @@ function handleKeyDown(event: KeyboardEvent): void {
  */
 function syncPage(): void {
   const dialogs = layers.flatMap((layer) => layer.dialog ?? []);
-  const host = dialogs.at(-1) ?? document.body;
+  const host = dialogs.at(-1) ?? toasterHome ?? document.body;
   if (toasterHost && toasterHost.parentElement !== host) host.append(toasterHost);
 
   const root = document.documentElement;
@@ -51,6 +53,22 @@ export function getToasterHost(): HTMLElement {
     syncPage();
   }
   return toasterHost;
+}
+
+/**
+ * Enquanto montado, os avisos fora de janela saem no elemento do `ref`, com os tokens dele. Para um
+ * trecho com Aparência própria, como o Portal.
+ */
+export function useToasterHome(ref: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    toasterHome = ref.current;
+    syncPage();
+    return () => {
+      // Antes de o trecho sair do DOM, para não levar os avisos junto.
+      toasterHome = null;
+      syncPage();
+    };
+  }, [ref]);
 }
 
 /** Empilha uma camada enquanto `open`. Devolve se ela é a de cima agora. */
