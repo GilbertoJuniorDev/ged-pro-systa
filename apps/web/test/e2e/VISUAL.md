@@ -82,7 +82,10 @@ Em `apps/web/visual-results/` (ignorada no git):
   que mede o contraste da janela aberta e grava os prints), gaveta, dicas e menus da
   barra lateral (veja `barra-lateral.e2e.spec.ts`), menu de ações e espera, vazio e erro das
   tabelas (veja `tabelas-admin.e2e.spec.ts`), outros menus abertos, foco e hover;
-- a troca de departamento pela Tarja (veja `tarja.e2e.spec.ts`).
+- a troca de departamento pela Tarja (veja `tarja.e2e.spec.ts`);
+- ícones e cores dos departamentos: uma instância recém-semeada só tem os neutros. Cadastro, seleção
+  com busca, Tarja aberta e inativação são medidos em `departamentos.e2e.spec.ts`, que cria e apaga
+  os próprios departamentos.
 
 As animações são congeladas no estado final, e o Tema e a largura mudam sem recarregar a página.
 
