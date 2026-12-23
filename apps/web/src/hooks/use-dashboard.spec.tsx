@@ -25,6 +25,8 @@ function makeDashboardSummary(): DashboardSummaryDto {
     totalArquivos: 2,
     totalDocumentos: 10,
     armazenamentoTotalBytes: 1024,
+    armazenamentoEmpresa: { usadoBytes: 4096, contratadoBytes: null },
+    documentosVencidos: 0,
     itensPendentesClassificacao: 0,
     documentosAptosTransferencia: 1,
     documentosAguardandoDestinacao: 0,
@@ -70,12 +72,12 @@ describe('useDashboardSummary', () => {
     const summary = makeDashboardSummary();
     mockedApiClient.get.mockResolvedValue(summary);
 
-    const { result } = renderHook(() => useDashboardSummary(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useDashboardSummary('dep-1'), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(result.current.data).toEqual(summary);
-    expect(mockedApiClient.get).toHaveBeenCalledWith('/dashboard/summary', {
+    expect(mockedApiClient.get).toHaveBeenCalledWith('/dashboard/summary?departamentoId=dep-1', {
       token: 'test-token',
     });
   });
@@ -83,11 +85,41 @@ describe('useDashboardSummary', () => {
   it('should stay disabled and not call the API when there is no session', () => {
     mockedUseSession.mockReturnValue({ data: undefined, status: 'unauthenticated' });
 
-    const { result } = renderHook(() => useDashboardSummary(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useDashboardSummary('dep-1'), { wrapper: createWrapper() });
 
     expect(result.current.fetchStatus).toBe('idle');
     expect(result.current.isPending).toBe(true);
     expect(mockedApiClient.get).not.toHaveBeenCalled();
+  });
+
+  it('should wait for the Departamento ativo instead of asking for every departamento', () => {
+    mockedUseSession.mockReturnValue({
+      data: { user: { accessToken: 'test-token' } },
+      status: 'authenticated',
+    });
+
+    renderHook(() => useDashboardSummary(undefined), { wrapper: createWrapper() });
+
+    expect(mockedApiClient.get).not.toHaveBeenCalled();
+  });
+
+  it('should ask again when the Dashboard is reopened, so the numbers follow the lists', async () => {
+    mockedUseSession.mockReturnValue({
+      data: { user: { accessToken: 'test-token' } },
+      status: 'authenticated',
+    });
+    mockedApiClient.get.mockResolvedValue(makeDashboardSummary());
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+
+    const primeira = renderHook(() => useDashboardSummary('dep-1'), { wrapper });
+    await waitFor(() => expect(primeira.result.current.isSuccess).toBe(true));
+    primeira.unmount();
+    renderHook(() => useDashboardSummary('dep-1'), { wrapper });
+
+    await waitFor(() => expect(mockedApiClient.get).toHaveBeenCalledTimes(2));
   });
 
   it('should set isError when fetch fails', async () => {
@@ -97,7 +129,7 @@ describe('useDashboardSummary', () => {
     });
     mockedApiClient.get.mockRejectedValue(new Error('Network error'));
 
-    const { result } = renderHook(() => useDashboardSummary(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useDashboardSummary('dep-1'), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
   });

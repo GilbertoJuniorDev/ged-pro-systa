@@ -1,5 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import type { INestApplication } from '@nestjs/common';
+import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -16,6 +16,7 @@ import {
   type DocumentFase,
   type ModoUso,
   type NivelAcesso,
+  type Role,
 } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
@@ -24,6 +25,7 @@ import { TransformInterceptor } from '@/common/interceptors/transform.intercepto
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { CompanyService } from '@/modules/company/company.service';
+import { SubscriptionService } from '@/modules/subscription/subscription.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { DashboardController } from '@/modules/dashboard/dashboard.controller';
@@ -34,10 +36,10 @@ import {
   type DashboardDestinacaoFinalCounts,
   type DashboardDocumentosPorMesRow,
   type DashboardFaseCounts,
+  type DashboardFiltro,
   type DashboardNivelAcessoCounts,
   type IDashboardRepository,
 } from '@/modules/dashboard/interfaces/dashboard-repository.interface';
-import type { AccessScope } from '@/modules/documents/access-scope';
 import {
   calcularCicloDeVida,
   ESTADO_CICLO_DE_VIDA,
@@ -45,6 +47,8 @@ import {
 } from '@/modules/documents/ciclo-de-vida';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
+const MEU = '5b0f8a52-6f0e-4c8e-9d0c-0c3f3f7a1a01';
+const OUTRO = '5b0f8a52-6f0e-4c8e-9d0c-0c3f3f7a1a02';
 
 interface DocumentoFake {
   readonly fase: DocumentFase;
@@ -104,15 +108,19 @@ class InMemoryDashboardRepository implements IDashboardRepository {
     return calcularCicloDeVida(doc, this.agora);
   }
 
-  countTotal(_scope: AccessScope | null): Promise<number> {
+  // O alcance em SQL é provado em test/db; aqui, só o que chega de cada requisição.
+  readonly filtros: DashboardFiltro[] = [];
+
+  countTotal(filtro: DashboardFiltro): Promise<number> {
+    this.filtros.push(filtro);
     return Promise.resolve(this.documentos.length);
   }
 
-  countArquivos(_scope: AccessScope | null): Promise<number> {
+  countArquivos(_filtro: DashboardFiltro): Promise<number> {
     return Promise.resolve(this.arquivos);
   }
 
-  countByFase(_scope: AccessScope | null): Promise<DashboardFaseCounts> {
+  countByFase(_filtro: DashboardFiltro): Promise<DashboardFaseCounts> {
     const n = (fase: DocumentFase) => this.documentos.filter((d) => d.fase === fase).length;
     return Promise.resolve({
       corrente: n(DOCUMENT_FASE.CORRENTE),
@@ -121,7 +129,7 @@ class InMemoryDashboardRepository implements IDashboardRepository {
     });
   }
 
-  countByNivelAcesso(_scope: AccessScope | null): Promise<DashboardNivelAcessoCounts> {
+  countByNivelAcesso(_filtro: DashboardFiltro): Promise<DashboardNivelAcessoCounts> {
     const n = (nivel: NivelAcesso) => this.documentos.filter((d) => d.nivelAcesso === nivel).length;
     return Promise.resolve({
       publico: n(NIVEL_ACESSO.PUBLICO),
@@ -130,7 +138,7 @@ class InMemoryDashboardRepository implements IDashboardRepository {
     });
   }
 
-  countByDestinacaoFinal(_scope: AccessScope | null): Promise<DashboardDestinacaoFinalCounts> {
+  countByDestinacaoFinal(_filtro: DashboardFiltro): Promise<DashboardDestinacaoFinalCounts> {
     const n = (destinacao: DestinacaoFinal) =>
       this.documentos.filter((d) => d.temporalidade?.destinacao === destinacao).length;
     return Promise.resolve({
@@ -140,36 +148,40 @@ class InMemoryDashboardRepository implements IDashboardRepository {
   }
 
   // Itens da fila Classificar documentos: Dossiês sem Classe + avulsos sem Classe.
-  countPendentesClassificacao(_scope: AccessScope | null): Promise<number> {
+  countPendentesClassificacao(_filtro: DashboardFiltro): Promise<number> {
     const avulsos = this.documentos.filter(
       (d) => !d.emDossie && this.ciclo(d).estado === ESTADO_CICLO_DE_VIDA.NA_FILA,
     ).length;
     return Promise.resolve(avulsos + this.dossiesSemClasse);
   }
 
-  countAptosTransferencia(_scope: AccessScope | null): Promise<number> {
+  countAptosTransferencia(_filtro: DashboardFiltro): Promise<number> {
     return Promise.resolve(this.documentos.filter((d) => this.ciclo(d).aptoTransferencia).length);
   }
 
-  countAguardandoDestinacao(_scope: AccessScope | null): Promise<number> {
+  countAguardandoDestinacao(_filtro: DashboardFiltro): Promise<number> {
     return Promise.resolve(
       this.documentos.filter((d) => this.ciclo(d).aguardandoDestinacao).length,
     );
   }
 
-  countVencidos(_scope: AccessScope | null): Promise<number> {
+  countVencidos(_filtro: DashboardFiltro): Promise<number> {
     const hoje = this.agora.toISOString().slice(0, 10);
     return Promise.resolve(
       this.documentos.filter((d) => d.validade !== null && d.validade < hoje).length,
     );
   }
 
-  sumArmazenamentoBytes(_scope: AccessScope | null): Promise<number> {
+  sumArmazenamentoBytes(_filtro: DashboardFiltro): Promise<number> {
     return Promise.resolve(this.documentos.reduce((soma, d) => soma + d.tamanho, 0));
   }
 
+  sumArmazenamentoEmpresaBytes(): Promise<number> {
+    return Promise.resolve(5_000);
+  }
+
   countCriadosPorMes(
-    _scope: AccessScope | null,
+    _filtro: DashboardFiltro,
     _since: Date,
   ): Promise<DashboardDocumentosPorMesRow[]> {
     return Promise.resolve([]);
@@ -194,10 +206,11 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
   let repo: InMemoryDashboardRepository;
   let modoUso: ModoUso;
 
-  function resumo(): request.Test {
-    const token = jwtService.sign({ sub: 'u-1', email: 'u@ged.local', role: 'ADMIN' });
+  function resumo(role: Role = 'ADMIN', query: Record<string, string> = {}): request.Test {
+    const token = jwtService.sign({ sub: 'u-1', email: 'u@ged.local', role });
     return request(app.getHttpServer())
       .get('/dashboard/summary')
+      .query(query)
       .set('Authorization', `Bearer ${token}`);
   }
 
@@ -224,7 +237,17 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
           },
         },
         { provide: AuditLogsService, useValue: { log: jest.fn() } },
-        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn(async () => []) } },
+        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn(async () => [{ departamentoId: MEU }]) } },
+        {
+          provide: SubscriptionService,
+          useValue: {
+            findSingletonOrNull: jest.fn(async () => ({
+              armazenamentoContratado: 2,
+              planName: 'Plano da Systa',
+              valor: '990.00',
+            })),
+          },
+        },
         JwtStrategy,
         Reflector,
         RolesGuard,
@@ -237,6 +260,7 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
     app.useGlobalFilters(new HttpExceptionFilter());
     app.useGlobalInterceptors(new TransformInterceptor());
     await app.init();
@@ -329,8 +353,66 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
         documentosAptosTransferencia: 2,
         documentosAguardandoDestinacao: 1,
       });
-      expect(body.data).not.toHaveProperty('documentosVencidos');
+      // Vencidos vale nos dois modos; Confidenciais, só no RED.
+      expect(body.data).toMatchObject({ documentosVencidos: 1 });
       expect(body.data).not.toHaveProperty('documentosConfidenciais');
+    });
+  });
+
+  describe('Departamento ativo', () => {
+    it.each(['ADMIN', 'SUPER_ADMIN', 'VIEWER'] as const)('should count only the departamento asked by %s', async (role) => {
+      await resumo(role, { departamentoId: MEU }).expect(200);
+
+      expect(repo.filtros).toEqual([expect.objectContaining({ departamentoId: MEU })]);
+    });
+
+    it('should refuse a departamento out of the reach of the user', async () => {
+      const { body } = await resumo('VIEWER', { departamentoId: OUTRO }).expect(403);
+
+      expect(body.error.message).toBe('Você não tem acesso a este departamento');
+      expect(repo.filtros).toEqual([]);
+    });
+
+    it('should let an administrator ask for any departamento', async () => {
+      await resumo('ADMIN', { departamentoId: OUTRO }).expect(200);
+    });
+
+    it('should refuse a value that is not a departamento id', async () => {
+      await resumo('ADMIN', { departamentoId: 'financeiro' }).expect(400);
+    });
+
+    it('should keep counting everything the user sees without the parameter, adding only new fields', async () => {
+      repo.documentos = [documento()];
+
+      const { body } = await resumo('VIEWER').expect(200);
+
+      expect(repo.filtros).toEqual([
+        { accessScope: { userId: 'u-1', userDepartamentoIds: [MEU] }, departamentoId: undefined },
+      ]);
+      const { armazenamentoEmpresa, documentosVencidos, ...deAntes } = body.data;
+      expect({ armazenamentoEmpresa, documentosVencidos }).toEqual({
+        armazenamentoEmpresa: { usadoBytes: 5_000, contratadoBytes: 2 * 1024 ** 3 },
+        documentosVencidos: 0,
+      });
+      expect(Object.keys(deAntes).sort()).toEqual([
+        'armazenamentoTotalBytes',
+        'documentosAguardandoDestinacao',
+        'documentosAptosTransferencia',
+        'documentosCriadosPorMes',
+        'documentosPorDestinacaoFinal',
+        'documentosPorFase',
+        'documentosPorNivelAcesso',
+        'itensPendentesClassificacao',
+        'modoUso',
+        'totalArquivos',
+        'totalDocumentos',
+      ]);
+    });
+
+    it('should tell a user who is not an administrator only used and contracted storage, never plan or price', async () => {
+      const { text } = await resumo('VIEWER', { departamentoId: MEU }).expect(200);
+
+      expect(text).not.toMatch(/plan|990/i);
     });
   });
 });

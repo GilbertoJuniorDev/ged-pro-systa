@@ -24,6 +24,8 @@ export interface DocumentFilters {
   incluirSemDepartamento?: boolean;
   classeId?: string;
   fase?: DocumentFase;
+  /** Só os aptos para transferência (GED). */
+  aptoTransferencia?: boolean;
   /** Um ou mais níveis. */
   nivelAcesso?: readonly NivelAcesso[];
   validade?: FiltroValidade;
@@ -69,6 +71,7 @@ function buildQueryString(filters: DocumentFilters): string {
   if (filters.incluirSemDepartamento) params.set('incluirSemDepartamento', 'true');
   if (filters.classeId) params.set('classeId', filters.classeId);
   if (filters.fase) params.set('fase', filters.fase);
+  if (filters.aptoTransferencia) params.set('aptoTransferencia', 'true');
   if (filters.nivelAcesso) params.set('nivelAcesso', filters.nivelAcesso.join(','));
   if (filters.validade) params.set('validade', filters.validade);
   if (filters.search) params.set('search', filters.search);

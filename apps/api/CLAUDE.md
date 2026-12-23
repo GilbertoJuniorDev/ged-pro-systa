@@ -46,7 +46,9 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 
 ## Documentos: filtros, totais e Validade
 
-- `DocumentsRepository.aplicarFiltro` é o **único** predicado da lista, do total e dos indicadores. Filtro novo entra só ali, e o `documents.repository.db-spec.ts` compara os três para cada papel.
+- `aplicarFiltroDeDocumentos` (`modules/documents/filtro-documentos.ts`) é o **único** predicado da lista, do total, dos indicadores e do Dashboard; Arquivos e Dossiês têm o seu (`filtro-arquivos.ts`, `filtro-dossies.ts`). Filtro novo entra só ali, e os `*.db-spec.ts` comparam número e lista para cada papel.
+- Indicador novo no Dashboard conta com o filtro da lista que o atalho abre, e entra em `test/db/dashboard-listas.db-spec.ts`.
+- Apto para transferência e aguardando Destinação, em SQL, só em `modules/documents/ciclo-de-vida-sql.ts`, espelho de `calcularCicloDeVida`.
 - A Validade tem uma regra só, em `modules/documents/validade.ts`: vale até o fim do próprio dia em São Paulo, e sem Validade conta como válido. Não use `CURRENT_DATE` nem `new Date('AAAA-MM-DD')`.
 
 ## Auditoria

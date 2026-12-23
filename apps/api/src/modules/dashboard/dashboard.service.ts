@@ -1,13 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type { DashboardDocumentosPorMes } from '@ged/types';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import type { ArmazenamentoEmpresa, DashboardDocumentosPorMes } from '@ged/types';
 import type { JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { SubscriptionService } from '../subscription/subscription.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { resolveAccessScope } from '../documents/access-scope';
 import { DASHBOARD_REPOSITORY } from './interfaces/dashboard-repository.interface';
 import type {
   DashboardDocumentosPorMesRow,
+  DashboardFiltro,
   IDashboardRepository,
 } from './interfaces/dashboard-repository.interface';
 import {
@@ -20,6 +22,8 @@ import { DashboardAdminSummaryResponseDto } from './dto/dashboard-admin-summary-
 // Janela do gráfico "documentos criados por mês" no summary: mês atual + 5 anteriores.
 const MESES_HISTORICO = 6;
 
+const BYTES_POR_GB = 1024 ** 3;
+
 @Injectable()
 export class DashboardService {
   constructor(
@@ -27,32 +31,51 @@ export class DashboardService {
     private readonly dashboardRepository: IDashboardRepository,
     private readonly userDepartmentsService: UserDepartmentsService,
     private readonly modoUsoService: ModoUsoService,
+    private readonly subscriptionService: SubscriptionService,
   ) {}
 
-  async getSummary(user: JwtPayload): Promise<DashboardSummaryResponseDto> {
-    const [scope, { modoUso }] = await Promise.all([
+  // Com departamentoId, só o que é dele; sem, tudo o que o usuário vê.
+  async getSummary(
+    user: JwtPayload,
+    departamentoId?: string,
+  ): Promise<DashboardSummaryResponseDto> {
+    const [accessScope, { modoUso }] = await Promise.all([
       resolveAccessScope(user, this.userDepartmentsService),
       this.modoUsoService.obterModoAtual(),
     ]);
+    if (
+      departamentoId !== undefined &&
+      accessScope !== null &&
+      !accessScope.userDepartamentoIds.includes(departamentoId)
+    ) {
+      throw new ForbiddenException('Você não tem acesso a este departamento');
+    }
+    const filtro: DashboardFiltro = { accessScope, departamentoId };
     const since = this.firstDayOfMonthsAgo(MESES_HISTORICO - 1);
 
     const [
       totalArquivos,
       totalDocumentos,
       armazenamentoTotalBytes,
+      armazenamentoEmpresa,
+      documentosVencidos,
       documentosPorNivelAcesso,
       criadosPorMes,
     ] = await Promise.all([
-      this.dashboardRepository.countArquivos(scope),
-      this.dashboardRepository.countTotal(scope),
-      this.dashboardRepository.sumArmazenamentoBytes(scope),
-      this.dashboardRepository.countByNivelAcesso(scope),
-      this.dashboardRepository.countCriadosPorMes(scope, since),
+      this.dashboardRepository.countArquivos(filtro),
+      this.dashboardRepository.countTotal(filtro),
+      this.dashboardRepository.sumArmazenamentoBytes(filtro),
+      this.armazenamentoDaEmpresa(),
+      this.dashboardRepository.countVencidos(filtro),
+      this.dashboardRepository.countByNivelAcesso(filtro),
+      this.dashboardRepository.countCriadosPorMes(filtro, since),
     ]);
     const comuns = {
       totalArquivos,
       totalDocumentos,
       armazenamentoTotalBytes,
+      armazenamentoEmpresa,
+      documentosVencidos,
       documentosPorNivelAcesso,
       documentosCriadosPorMes: this.fillMesesComZeros(criadosPorMes),
     };
@@ -60,7 +83,6 @@ export class DashboardService {
     if (modoUso === MODO_USO.RED) {
       return new DashboardSummaryRedResponseDto({
         ...comuns,
-        documentosVencidos: await this.dashboardRepository.countVencidos(scope),
         // KPI "Confidenciais": tudo que não é Público (Restrito + Sigiloso).
         documentosConfidenciais: documentosPorNivelAcesso.restrito + documentosPorNivelAcesso.sigiloso,
       });
@@ -73,11 +95,11 @@ export class DashboardService {
       documentosPorFase,
       documentosPorDestinacaoFinal,
     ] = await Promise.all([
-      this.dashboardRepository.countPendentesClassificacao(scope),
-      this.dashboardRepository.countAptosTransferencia(scope),
-      this.dashboardRepository.countAguardandoDestinacao(scope),
-      this.dashboardRepository.countByFase(scope),
-      this.dashboardRepository.countByDestinacaoFinal(scope),
+      this.dashboardRepository.countPendentesClassificacao(filtro),
+      this.dashboardRepository.countAptosTransferencia(filtro),
+      this.dashboardRepository.countAguardandoDestinacao(filtro),
+      this.dashboardRepository.countByFase(filtro),
+      this.dashboardRepository.countByDestinacaoFinal(filtro),
     ]);
     return new DashboardSummaryGedResponseDto({
       ...comuns,
@@ -102,6 +124,16 @@ export class DashboardService {
       totalUsuariosAtivos,
       totalDepartamentos,
     });
+  }
+
+  // Só usado e contratado: plano e valores são do Super Admin.
+  private async armazenamentoDaEmpresa(): Promise<ArmazenamentoEmpresa> {
+    const [usadoBytes, assinatura] = await Promise.all([
+      this.dashboardRepository.sumArmazenamentoEmpresaBytes(),
+      this.subscriptionService.findSingletonOrNull(),
+    ]);
+    const contratadoGb = assinatura?.armazenamentoContratado ?? 0;
+    return { usadoBytes, contratadoBytes: contratadoGb > 0 ? contratadoGb * BYTES_POR_GB : null };
   }
 
   // O repositório só retorna meses com pelo menos um documento criado (GROUP BY não

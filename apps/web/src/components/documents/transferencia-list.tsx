@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { DocumentDto } from '@/types';
 import { useDocuments, useTransferDocument } from '@/hooks/use-documents';
 import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
@@ -91,17 +92,26 @@ function StatTile({ label, value, accent }: StatTileProps) {
 // ─── Componente principal ──────────────────────────────────────────────────
 
 export function TransferenciaList() {
+  const router = useRouter();
+  const pathname = usePathname();
+  // No endereço, para o atalho do Dashboard abrir já só com os aptos.
+  const onlyEligible = useSearchParams().get('aptos') === '1';
   const { departmentId } = useActiveDepartment();
   const nomeDepartamento = useDepartmentName();
   const [classeId, setClasseId] = useState('');
-  const [onlyEligible, setOnlyEligible] = useState(false);
   const [page, setPage] = useState(1);
   const [transferTarget, setTransferTarget] = useState<DocumentDto | null>(null);
 
-  const { data, isLoading, isError } = useDocuments({
+  const filtros = {
     fase: 'CORRENTE',
     departamentoId: departmentId,
     classeId: classeId || undefined,
+  } as const;
+  // O total de aptos vem da API, da lista inteira: é o mesmo número do Dashboard.
+  const aptos = useDocuments({ ...filtros, aptoTransferencia: true, limit: 1 });
+  const { data, isLoading, isError } = useDocuments({
+    ...filtros,
+    aptoTransferencia: onlyEligible || undefined,
     page,
     limit: PAGE_LIMIT,
   });
@@ -113,12 +123,7 @@ export function TransferenciaList() {
 
   // Documento sem Temporalidade (não classificado) não tem prazo a calcular — fora da lista.
   const documentos = (data?.data ?? []).filter((d) => d.temporalidadeId != null);
-  const filteredDocumentos = onlyEligible
-    ? documentos.filter((d) => d.aptoTransferencia)
-    : documentos;
-
   const emCorrenteCount = documentos.length;
-  const elegiveisCount = documentos.filter((d) => d.aptoTransferencia).length;
 
   const total = data?.total ?? 0;
   const limit = data?.limit ?? PAGE_LIMIT;
@@ -131,8 +136,12 @@ export function TransferenciaList() {
     <>
       {!isLoading && emCorrenteCount > 0 && (
         <div className="mb-6 grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-xl">
-          <StatTile label="Em Corrente" value={emCorrenteCount} accent="text-foreground" />
-          <StatTile label="Aptos para transferência" value={elegiveisCount} accent="text-success" />
+          {!onlyEligible && (
+            <StatTile label="Em Corrente" value={emCorrenteCount} accent="text-foreground" />
+          )}
+          {aptos.data && (
+            <StatTile label="Aptos para transferência" value={aptos.data.total} accent="text-success" />
+          )}
         </div>
       )}
 
@@ -151,7 +160,8 @@ export function TransferenciaList() {
           <Checkbox
             checked={onlyEligible}
             onChange={(e) => {
-              setOnlyEligible(e.target.checked);
+              router.replace(e.target.checked ? `${pathname}?aptos=1` : pathname, { scroll: false });
+              setPage(1);
             }}
           />
           <span className="text-sm text-foreground">Mostrar apenas aptos</span>
@@ -174,7 +184,7 @@ export function TransferenciaList() {
           <tbody className="divide-y divide-border">
             {isLoading ? (
               Array.from({ length: 6 }).map((_, i) => <SkeletonRow key={i} />)
-            ) : filteredDocumentos.length === 0 ? (
+            ) : documentos.length === 0 ? (
               <tr>
                 <td colSpan={TABLE_COLUMN_COUNT} className="px-4 py-10 text-center">
                   <div className="flex flex-col items-center gap-2 text-muted-foreground">
@@ -195,7 +205,7 @@ export function TransferenciaList() {
                 </td>
               </tr>
             ) : (
-              filteredDocumentos.map((doc) => (
+              documentos.map((doc) => (
                 <tr key={doc.id} className="hover:bg-foreground/5 transition-colors">
                   <td className="px-4 py-3 text-foreground font-medium">{doc.nome}</td>
                   <td className="px-4 py-3 text-muted-foreground">{rotuloClasseDoDocumento(doc)}</td>

@@ -5,7 +5,7 @@ import { DashboardRepository } from './dashboard.repository';
 interface FakeQueryBuilder {
   readonly condicoes: string[];
   readonly parametros: Record<string, unknown>[];
-  where(sql: string, params?: Record<string, unknown>): FakeQueryBuilder;
+  leftJoin(): FakeQueryBuilder;
   andWhere(sql: string, params?: Record<string, unknown>): FakeQueryBuilder;
   getCount(): Promise<number>;
 }
@@ -15,7 +15,7 @@ function fakeQueryBuilder(total: number): FakeQueryBuilder {
   const qb: FakeQueryBuilder = {
     condicoes: [],
     parametros: [],
-    where: (sql, params) => qb.andWhere(sql, params),
+    leftJoin: () => qb,
     andWhere: (sql, params) => {
       qb.condicoes.push(sql);
       if (params) qb.parametros.push(params);
@@ -46,7 +46,7 @@ describe('DashboardRepository.countPendentesClassificacao', () => {
   });
 
   it('should count the fila Classificar documentos: Dossiês and Documentos avulsos without Classe', async () => {
-    await expect(repository.countPendentesClassificacao(null)).resolves.toBe(5);
+    await expect(repository.countPendentesClassificacao({ accessScope: null })).resolves.toBe(5);
 
     expect(documentos.condicoes).toEqual(
       expect.arrayContaining([
@@ -62,11 +62,10 @@ describe('DashboardRepository.countPendentesClassificacao', () => {
 
   it('should scope the Dossiês to the user departamentos, like the fila', async () => {
     await repository.countPendentesClassificacao({
-      userId: 'user-1',
-      userDepartamentoIds: ['dept-1'],
+      accessScope: { userId: 'user-1', userDepartamentoIds: ['dept-1'] },
     });
 
-    expect(dossies.condicoes).toContain('dossie.departamento_id = ANY(:userDepartamentoIds)');
-    expect(dossies.parametros).toContainEqual({ userDepartamentoIds: ['dept-1'] });
+    expect(dossies.condicoes).toContain('dossie.departamento_id = ANY(:allowedDepartamentoIds)');
+    expect(dossies.parametros).toContainEqual({ allowedDepartamentoIds: ['dept-1'] });
   });
 });

@@ -1,0 +1,366 @@
+import type { DataSource, EntityManager, QueryRunner } from 'typeorm';
+import {
+  Arquivo,
+  ArquivoDepartment,
+  Classe,
+  Department,
+  DESTINACAO_FINAL,
+  Document,
+  DOCUMENT_FASE,
+  Dossie,
+  EVENTO_INICIO,
+  MODO_USO,
+  ROLE,
+  Temporalidade,
+  UNIDADE_PRAZO,
+  User,
+} from '@ged/database';
+import type { ModoUso, Role } from '@ged/database';
+import type { DashboardSummaryDto, JwtPayload } from '@ged/types';
+import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
+import { ArquivosService } from '@/modules/arquivos/arquivos.service';
+import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
+import { DashboardRepository } from '@/modules/dashboard/dashboard.repository';
+import { DashboardService } from '@/modules/dashboard/dashboard.service';
+import { DocumentsRepository } from '@/modules/documents/documents.repository';
+import { DocumentsService } from '@/modules/documents/documents.service';
+import type { DocumentQueryFilter } from '@/modules/documents/interfaces/document-repository.interface';
+import { DossiesRepository } from '@/modules/dossies/dossies.repository';
+import { DossiesService } from '@/modules/dossies/dossies.service';
+import { createTestDataSource } from './test-database';
+
+// Cada indicador do Dashboard e a lista que o seu atalho abre, pelos serviços e contra Postgres
+// real, para cada papel: o número é sempre o total da lista. Cada teste é revertido.
+describe('Dashboard e as listas que ele abre (Postgres)', () => {
+  let dataSource: DataSource;
+  let queryRunner: QueryRunner;
+  let manager: EntityManager;
+  let dashboard: DashboardService;
+  let documents: DocumentsService;
+  let arquivos: ArquivosService;
+  let fila: ClassificarDocumentosService;
+  let modoUso: ModoUso;
+  let fin: string;
+  let rh: string;
+  let autor: string;
+  let sequencia: number;
+
+  const aoRelogio = (instante: string): void => {
+    // Só o relógio: o driver do Postgres precisa dos timers de verdade.
+    jest.useFakeTimers({
+      now: new Date(instante),
+      doNotFake: [
+        'nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout',
+        'setInterval', 'clearInterval', 'queueMicrotask', 'performance', 'hrtime',
+      ],
+    });
+  };
+
+  const usuario = (role: Role, sub: string): JwtPayload => ({ sub, email: 'x@teste.local', role });
+
+  async function documento(nome: string, campos: Record<string, unknown> = {}): Promise<void> {
+    sequencia += 1;
+    const linha = {
+      nome,
+      origem: 'NATO_DIGITAL',
+      nivel_acesso: 'PUBLICO',
+      data_documento: '2026-12-01',
+      fase_desde: '2026-12-01',
+      numero_protocolo: `2097/${String(sequencia).padStart(6, '0')}`,
+      arquivo_nome: 'd.pdf',
+      arquivo_chave: `documentos/d-${sequencia}.pdf`,
+      arquivo_mime_type: 'application/pdf',
+      arquivo_tamanho: 10,
+      departamento_id: fin,
+      ...campos,
+    };
+    const colunas = Object.keys(linha);
+    await manager.query(
+      `INSERT INTO documents (${colunas.join(', ')}) VALUES (${colunas.map((_, i) => `$${i + 1}`).join(', ')})`,
+      Object.values(linha),
+    );
+  }
+
+  async function temporalidade(codigo: string, campos: Partial<Temporalidade> = {}): Promise<Temporalidade> {
+    const classe = await manager.save(Classe, { codigo, nome: `Classe ${codigo}` });
+    return manager.save(Temporalidade, {
+      classeId: classe.id,
+      versao: 1,
+      prazoCorrente: 1,
+      prazoIntermediario: 1,
+      unidade: UNIDADE_PRAZO.MESES,
+      eventoInicio: EVENTO_INICIO.DATA_DOCUMENTO,
+      destinacao: DESTINACAO_FINAL.ELIMINACAO,
+      vigenteDesde: '2020-01-01',
+      ...campos,
+    });
+  }
+
+  beforeAll(async () => {
+    dataSource = await createTestDataSource();
+  });
+  afterAll(async () => {
+    await dataSource?.destroy();
+  });
+
+  beforeEach(async () => {
+    queryRunner = dataSource.createQueryRunner();
+    await queryRunner.startTransaction();
+    ({ manager } = queryRunner);
+    sequencia = 0;
+    modoUso = MODO_USO.GED;
+    fin = (await manager.save(Department, { nome: 'Financeiro de teste', sigla: 'TSTFIN' })).id;
+    rh = (await manager.save(Department, { nome: 'RH de teste', sigla: 'TSTRH' })).id;
+    const salvar = async (email: string): Promise<string> =>
+      (await manager.save(User, { name: email, email, passwordHash: 'x' })).id;
+    autor = await salvar('autor-dash@teste.local');
+    const leitor = await salvar('leitor-dash@teste.local');
+
+    const vinculos: Record<string, string[]> = { [autor]: [fin, rh], [leitor]: [fin] };
+    const userDepartments = {
+      findByUserId: (id: string) =>
+        Promise.resolve((vinculos[id] ?? []).map((departamentoId) => ({ departamentoId }))),
+    } as never;
+    const modo = {
+      obterModoAtual: () => Promise.resolve({ modoUso, modoAlteradoEm: null }),
+      permite: (modos: readonly ModoUso[]) => Promise.resolve(modos.includes(modoUso)),
+    } as never;
+    // Só o que as listas e o resumo usam; as demais dependências não participam.
+    const naoUsado = {} as never;
+    const repo = <T extends object>(entidade: new () => T) => manager.getRepository(entidade);
+    dashboard = new DashboardService(
+      new DashboardRepository(repo(Document), repo(Arquivo), repo(Department), repo(User), repo(Dossie)),
+      userDepartments,
+      modo,
+      { findSingletonOrNull: () => Promise.resolve(null) } as never,
+    );
+    documents = new DocumentsService(
+      new DocumentsRepository(repo(Document)),
+      naoUsado, naoUsado, naoUsado, naoUsado, naoUsado, naoUsado,
+      userDepartments, naoUsado, naoUsado, modo, naoUsado,
+    );
+    arquivos = new ArquivosService(
+      new ArquivosRepository(repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User)),
+      naoUsado, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado,
+    );
+    const dossies = new DossiesService(
+      new DossiesRepository(repo(Dossie), repo(Document)),
+      naoUsado, naoUsado, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado,
+    );
+    fila = new ClassificarDocumentosService(dossies, documents, naoUsado, userDepartments, naoUsado);
+    papeis = [
+      ['SUPER_ADMIN', usuario(ROLE.SUPER_ADMIN, 'super')],
+      ['ADMIN', usuario(ROLE.ADMIN, 'admin')],
+      ['VIEWER do departamento', usuario(ROLE.VIEWER, leitor)],
+      ['VIEWER autor, de dois departamentos', usuario(ROLE.VIEWER, autor)],
+    ];
+  });
+
+  let papeis: readonly (readonly [string, JwtPayload])[];
+
+  afterEach(async () => {
+    jest.useRealTimers();
+    await queryRunner.rollbackTransaction();
+    await queryRunner.release();
+  });
+
+  /** Um Acervo com cada caso que um dos predicados distingue, no FIN, no RH e sem departamento. */
+  async function acervo(): Promise<void> {
+    const porData = await temporalidade('997.1');
+    const porEncerramento = await temporalidade('997.2', { eventoInicio: EVENTO_INICIO.ENCERRAMENTO_DOSSIE });
+    const classificado = { classe_id: porData.classeId, temporalidade_id: porData.id };
+
+    let numero = 9000;
+    const arquivo = async (departamentoId: string, dataEncerramento: Date | null = null): Promise<string> => {
+      numero += 1;
+      const { id } = await manager.save(Arquivo, {
+        nome: `Arquivo ${numero}`,
+        codigo: `TST-${numero}`,
+        ano: 2026,
+        sequencia: numero,
+        dataAbertura: '2026-01-02',
+        departamentoId,
+        dataEncerramento,
+      });
+      return id;
+    };
+    const encerrado = await arquivo(fin, new Date(2026, 5, 10, 12));
+    await arquivo(rh);
+    await manager.save(ArquivoDepartment, { arquivoId: await arquivo(rh), departamentoId: fin });
+
+    const dossie = async (departamentoId: string, campos: Partial<Dossie> = {}): Promise<string> =>
+      (await manager.save(Dossie, { nome: 'Dossiê', departamentoId, dataAbertura: new Date(2026, 0, 2), ...campos })).id;
+    const semClasse = await dossie(fin);
+    await dossie(rh);
+    const doEncerrado = await dossie(fin, { classeId: porEncerramento.classeId, arquivoId: encerrado });
+    const aberto = await dossie(fin, { classeId: porEncerramento.classeId });
+
+    for (const departamento_id of [fin, rh, null]) {
+      const base = { departamento_id, criado_por: autor };
+      await documento('avulso sem Classe', { ...base, nivel_acesso: 'RESTRITO' });
+      await documento('sem Classe, público', base);
+      await documento('vencido na véspera', { ...base, validade: '2026-12-18' });
+      await documento('vale até hoje', { ...base, validade: '2026-12-19' });
+      await documento('sigiloso', { ...base, nivel_acesso: 'SIGILOSO', validade: '2020-01-01' });
+      await documento('na Lixeira', { ...base, excluido_em: new Date(), motivo_exclusao: 'x', validade: '2020-01-01' });
+      await documento('apto', { ...base, ...classificado, data_documento: '2026-06-01' });
+      await documento('apto, na Lixeira', {
+        ...base, ...classificado, data_documento: '2026-06-01', excluido_em: new Date(), motivo_exclusao: 'x',
+      });
+      await documento('no prazo', { ...base, ...classificado, nivel_acesso: 'RESTRITO' });
+      await documento('intermediária', { ...base, ...classificado, fase: 'INTERMEDIARIA', fase_desde: '2026-06-01' });
+      await documento('intermediária no prazo', { ...base, ...classificado, fase: 'INTERMEDIARIA' });
+    }
+    await documento('em Dossiê sem Classe', { dossie_id: semClasse });
+    const porDossie = { temporalidade_id: porEncerramento.id, nivel_acesso: 'RESTRITO' };
+    await documento('apto pelo Arquivo encerrado', { ...porDossie, dossie_id: doEncerrado });
+    await documento('Dossiê aberto', { ...porDossie, dossie_id: aberto });
+  }
+
+  /** O total da lista, que nunca diverge do que ela traz. */
+  async function total(
+    lista: Promise<{ readonly data: readonly unknown[]; readonly total: number }>,
+  ): Promise<number> {
+    const pagina = await lista;
+    expect(pagina.data).toHaveLength(pagina.total);
+    return pagina.total;
+  }
+
+  function indicadores(resumo: DashboardSummaryDto): Record<string, number> {
+    const comuns = {
+      arquivos: resumo.totalArquivos,
+      documentos: resumo.totalDocumentos,
+      vencidos: resumo.documentosVencidos,
+    };
+    return resumo.modoUso === MODO_USO.RED
+      ? { ...comuns, confidenciais: resumo.documentosConfidenciais }
+      : {
+          ...comuns,
+          faseCorrente: resumo.documentosPorFase.corrente,
+          pendentes: resumo.itensPendentesClassificacao,
+          aptos: resumo.documentosAptosTransferencia,
+        };
+  }
+
+  /** As mesmas consultas que cada tela faz ao ser aberta pelo atalho. */
+  async function listas(quem: JwtPayload, departamentoId: string): Promise<Record<string, number>> {
+    const limit = 100;
+    const documentos = (filtro: DocumentQueryFilter): Promise<number> =>
+      total(documents.findAll({ departamentoId, limit, ...filtro }, quem));
+    const comuns = {
+      arquivos: await total(arquivos.findAll({ departamentoId, limit }, quem)),
+      documentos: await documentos({}),
+      vencidos: await documentos({ validade: 'VENCIDOS' }),
+    };
+    if (modoUso === MODO_USO.RED) {
+      return { ...comuns, confidenciais: await documentos({ nivelAcesso: ['RESTRITO', 'SIGILOSO'] }) };
+    }
+    return {
+      ...comuns,
+      faseCorrente: await documentos({ fase: DOCUMENT_FASE.CORRENTE }),
+      pendentes:
+        (await total(fila.listarDossies({ departamentoId, limit }, quem))) +
+        (await total(fila.listarDocumentos({ departamentoId, incluirSemDepartamento: true, limit }, quem))),
+      aptos: await documentos({ fase: DOCUMENT_FASE.CORRENTE, aptoTransferencia: true }),
+    };
+  }
+
+  it.each([MODO_USO.GED, MODO_USO.RED])('should say in every indicator the total of the list it opens, in %s', async (modo) => {
+    modoUso = modo;
+    aoRelogio('2026-12-19T22:30:00-03:00');
+    await acervo();
+
+    for (const [papel, quem] of papeis) {
+      for (const departamentoId of papel === 'VIEWER do departamento' ? [fin] : [fin, rh]) {
+        expect({ papel, ...indicadores(await dashboard.getSummary(quem, departamentoId)) }).toEqual({
+          papel,
+          ...(await listas(quem, departamentoId)),
+        });
+      }
+    }
+  });
+
+  it('should count the known Acervo of the Financeiro', async () => {
+    aoRelogio('2026-12-19T22:30:00-03:00');
+    await acervo();
+    const [, [, admin], [, leitor]] = papeis as readonly [unknown, readonly [string, JwtPayload], readonly [string, JwtPayload]];
+
+    // Fila: 1 Dossiê + 5 avulsos do FIN + 5 sem departamento.
+    expect(indicadores(await dashboard.getSummary(admin, fin))).toEqual({
+      arquivos: 2, documentos: 12, vencidos: 2, faseCorrente: 10, pendentes: 11, aptos: 2,
+    });
+    // Sem os sigilosos; dos sem departamento, só os 3 públicos.
+    expect(indicadores(await dashboard.getSummary(leitor, fin))).toEqual({
+      arquivos: 2, documentos: 11, vencidos: 1, faseCorrente: 9, pendentes: 8, aptos: 2,
+    });
+    const resumo = await dashboard.getSummary(leitor, fin);
+    expect(resumo).toMatchObject({ documentosAguardandoDestinacao: 1 });
+  });
+
+  it('should measure the storage of the whole company, the same for every departamento and user', async () => {
+    const usado = async (quem: JwtPayload, departamentoId?: string): Promise<number> =>
+      (await dashboard.getSummary(quem, departamentoId)).armazenamentoEmpresa.usadoBytes;
+    const antes = await usado(usuario(ROLE.ADMIN, 'admin'));
+    await documento('do FIN', { arquivo_tamanho: 1000 });
+    await documento('do RH', { departamento_id: rh, nivel_acesso: 'SIGILOSO', arquivo_tamanho: 200 });
+    // Na Lixeira o Conteúdo continua guardado.
+    await documento('excluído', { excluido_em: new Date(), motivo_exclusao: 'x', arquivo_tamanho: 30 });
+
+    for (const [, quem] of papeis) {
+      expect(await usado(quem, fin)).toBe(antes + 1230);
+    }
+  });
+
+  // Vence à meia-noite UTC do dia, e o dia que não existe no mês de chegada passa ao seguinte.
+  it.each([
+    ['2026-01-31', '2026-03-02T23:59:59Z', 0],
+    ['2026-01-31', '2026-03-03T00:00:00Z', 1],
+    ['2026-06-10', '2026-07-09T23:59:59Z', 0],
+    ['2026-06-10', '2026-07-10T00:00:00Z', 1],
+  ])('should count and list as due what the item itself says: %s at %s', async (inicio, instante, esperado) => {
+    const { id, classeId } = await temporalidade('997.3');
+    const base = { classe_id: classeId, temporalidade_id: id };
+    await documento('corrente', { ...base, data_documento: inicio });
+    await documento('intermediária', { ...base, fase: 'INTERMEDIARIA', fase_desde: inicio });
+    const admin = usuario(ROLE.ADMIN, 'admin');
+
+    for (const fuso of ['UTC', 'America/Sao_Paulo']) {
+      await manager.query(`SET LOCAL TIME ZONE '${fuso}'`);
+      aoRelogio(instante);
+      const { data } = await documents.findAll({ departamentoId: fin }, admin);
+      const itens = data.map((d) => documents.toResponseDto(d));
+      expect(itens.filter((d) => d.aptoTransferencia)).toHaveLength(esperado);
+      expect(itens.filter((d) => d.aguardandoDestinacao)).toHaveLength(esperado);
+
+      expect(await dashboard.getSummary(admin, fin)).toMatchObject({
+        documentosAptosTransferencia: esperado,
+        documentosAguardandoDestinacao: esperado,
+      });
+      expect((await documents.findAll({ departamentoId: fin, aptoTransferencia: true }, admin)).total).toBe(esperado);
+      jest.useRealTimers();
+    }
+  });
+
+  // `arquivos.data_encerramento` guarda dia e hora; o prazo conta do dia que o próprio item usa.
+  it.each([
+    ['2026-07-10T12:00:00Z', 0],
+    ['2026-07-11T00:00:00Z', 1],
+  ])('should agree with the item when the Arquivo was closed at night, at %s', async (instante, esperado) => {
+    const { id, classeId } = await temporalidade('997.4', { eventoInicio: EVENTO_INICIO.ENCERRAMENTO_DOSSIE });
+    const arquivo = await manager.save(Arquivo, {
+      nome: 'Encerrado à noite', codigo: 'TST-9100', ano: 2026, sequencia: 9100, dataAbertura: '2026-01-02',
+      departamentoId: fin, dataEncerramento: new Date('2026-06-10T22:30:00-03:00'),
+    });
+    const dossie = await manager.save(Dossie, {
+      nome: 'Dossiê', departamentoId: fin, dataAbertura: new Date(2026, 0, 2), classeId, arquivoId: arquivo.id,
+    });
+    await documento('do Arquivo encerrado', { dossie_id: dossie.id, temporalidade_id: id });
+    const admin = usuario(ROLE.ADMIN, 'admin');
+    aoRelogio(instante);
+
+    const { data } = await documents.findAll({ departamentoId: fin }, admin);
+    expect(data.map((d) => documents.toResponseDto(d).aptoTransferencia)).toEqual([esperado === 1]);
+    expect((await documents.findAll({ departamentoId: fin, aptoTransferencia: true }, admin)).total).toBe(esperado);
+    expect(await dashboard.getSummary(admin, fin)).toMatchObject({ documentosAptosTransferencia: esperado });
+  });
+});

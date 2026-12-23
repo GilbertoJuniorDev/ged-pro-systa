@@ -1,4 +1,5 @@
 import type {
+  ArmazenamentoEmpresa,
   DashboardNivelAcessoCounts,
   DashboardDestinacaoFinalCounts,
   DashboardDocumentosPorMes,
@@ -14,6 +15,7 @@ export class DashboardSummaryRedResponseDto implements DashboardSummaryRedDto {
   readonly totalArquivos!: number;
   readonly totalDocumentos!: number;
   readonly armazenamentoTotalBytes!: number;
+  readonly armazenamentoEmpresa!: ArmazenamentoEmpresa;
   readonly documentosVencidos!: number;
   readonly documentosConfidenciais!: number;
   readonly documentosPorNivelAcesso!: DashboardNivelAcessoCounts;
@@ -29,6 +31,8 @@ export class DashboardSummaryGedResponseDto implements DashboardSummaryGedDto {
   readonly totalArquivos!: number;
   readonly totalDocumentos!: number;
   readonly armazenamentoTotalBytes!: number;
+  readonly armazenamentoEmpresa!: ArmazenamentoEmpresa;
+  readonly documentosVencidos!: number;
   readonly itensPendentesClassificacao!: number;
   readonly documentosAptosTransferencia!: number;
   readonly documentosAguardandoDestinacao!: number;

@@ -931,11 +931,22 @@ export interface DashboardDocumentosPorMes {
   readonly total: number;
 }
 
+/** Armazenamento da empresa inteira, qualquer que seja o departamento ou o alcance do usuário. */
+export interface ArmazenamentoEmpresa {
+  readonly usadoBytes: number;
+  /** null = sem limite contratado cadastrado. */
+  readonly contratadoBytes: number | null;
+}
+
 /** KPIs comuns aos dois Modos de uso. */
 interface DashboardSummaryBaseDto {
   readonly totalArquivos: number;
   readonly totalDocumentos: number;
+  /** Só dos documentos contados em `totalDocumentos`; ver `armazenamentoEmpresa`. */
   readonly armazenamentoTotalBytes: number;
+  readonly armazenamentoEmpresa: ArmazenamentoEmpresa;
+  /** KPI "Vencidos": documentos com validade anterior a hoje. */
+  readonly documentosVencidos: number;
   readonly documentosPorNivelAcesso: DashboardNivelAcessoCounts;
   readonly documentosCriadosPorMes: readonly DashboardDocumentosPorMes[];
 }
@@ -943,8 +954,6 @@ interface DashboardSummaryBaseDto {
 /** Modo RED: sem Fase, prazo nem Destinação. */
 export interface DashboardSummaryRedDto extends DashboardSummaryBaseDto {
   readonly modoUso: typeof MODO_USO.RED;
-  /** KPI "Vencidos": documentos com validade anterior a hoje. */
-  readonly documentosVencidos: number;
   /** KPI "Confidenciais": documentos Restritos + Sigilosos. */
   readonly documentosConfidenciais: number;
 }

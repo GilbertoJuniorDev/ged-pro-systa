@@ -243,9 +243,14 @@ export class DocumentsService {
     if (filter.dossieId !== undefined && filter.semDossie === true) {
       throw new BadRequestException('Informe dossieId ou semDossie, não ambos');
     }
-    // No RED não há Fase: o filtro é recusado em vez de filtrar por um campo invisível.
+    // No RED não há Fase nem prazo: o filtro é recusado em vez de filtrar por um campo invisível.
     if (filter.fase !== undefined && !(await this.exibeCicloDeVida())) {
       throw new BadRequestException('O filtro por Fase existe apenas no modo GED');
+    }
+    if (filter.aptoTransferencia && !(await this.exibeCicloDeVida())) {
+      throw new BadRequestException(
+        'O filtro de aptos para transferência existe apenas no modo GED',
+      );
     }
     const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
     return { ...filter, accessScope };

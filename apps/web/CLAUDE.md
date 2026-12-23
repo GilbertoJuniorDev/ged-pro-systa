@@ -119,6 +119,8 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Validade**: mostre com `ValidadeDoDocumento`. Quem decide se venceu é a API (`vencido`); não compare datas na web. Data sem hora se formata com `formatarDataCivil`.
 - **Classe no RED** chama-se "Categoria" e só aparece se algum item da lista inteira a usa (`usaClasse` nos totais), nunca olhando só a página.
 
+**Dashboard**: os indicadores ficam em `components/dashboard/dashboard-indicadores.tsx`, um por linha, com o atalho para a lista que o número conta (e a permissão que a tela exige, em `permissao`). O número vem do resumo do Departamento ativo, contado na API com o filtro dessa lista: mude os dois juntos. O armazenamento é da empresa inteira. Clique real: `test/e2e/dashboard.e2e.spec.ts`.
+
 **Migrar uma tabela antiga:**
 
 1. Cada `<th>`/`<td>` vira uma coluna; os botões da linha viram `actions`, com as mesmas condições de permissão. Status repetido nos cadastros: `AtivoBadge`.
