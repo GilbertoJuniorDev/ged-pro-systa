@@ -34,7 +34,8 @@ export function useUpsertCompany() {
       apiClient.put<CompanyDto>('/company', payload, {
         token: session?.user?.accessToken,
       }),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      queryClient.setQueryData<CompanyDto>(['company'], saved);
       void queryClient.invalidateQueries({ queryKey: ['company'] });
       toast.success('Empresa salva com sucesso!');
     },
