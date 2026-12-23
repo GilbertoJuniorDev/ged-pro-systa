@@ -31,6 +31,7 @@ const FORMAS_DE_FECHAR: readonly (readonly [string, () => Promise<void>])[] = [
 
 async function abrir(): Promise<void> {
   await origem.click();
+  await page.getByRole('menuitem', { name: /^(Pedir exclusão|Excluir)$/ }).click();
   await expect(janela).toBeVisible();
 }
 
@@ -48,7 +49,8 @@ test.beforeAll(async ({ browser }) => {
   await linha.getByRole('link').first().click();
   await page.waitForURL(/\/documents\/[0-9a-f-]{36}$/, { timeout: 60_000 });
 
-  origem = page.getByRole('button', { name: /^(Pedir exclusão|Excluir)$/ }).first();
+  // Excluir fica no menu do Detalhe: é ao botão dele que o foco volta.
+  origem = page.getByRole('group', { name: 'Ações do documento' }).locator('[aria-haspopup="menu"]');
   janela = page.getByRole('dialog', { name: /^(Pedir exclusão do|Excluir) documento\?$/ });
   motivo = janela.getByLabel('Motivo da exclusão');
   aviso = page.getByRole('dialog', { name: 'Descartar alterações?' });
