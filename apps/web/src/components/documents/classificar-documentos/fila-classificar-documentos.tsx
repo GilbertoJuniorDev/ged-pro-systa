@@ -112,9 +112,8 @@ function Fila() {
       />
       {totalDossies !== undefined && totalDocumentos !== undefined && totalDossies + totalDocumentos > 0 && (
         <p className="text-sm text-muted-foreground">
-          {totalDossies + totalDocumentos}{' '}
-          {totalDossies + totalDocumentos === 1 ? 'item' : 'itens'} sem Classe em{' '}
-          {nomeDepartamento(departmentId ?? null)}: {contarItens(totalDossies, totalDocumentos)}.
+          {contarItens(totalDossies, totalDocumentos)} sem Classe em {nomeDepartamento(departmentId ?? null)}
+          {totalDossies > 0 && totalDocumentos > 0 && `: ${totalDossies + totalDocumentos} no total`}.
         </p>
       )}
       <ListaFila

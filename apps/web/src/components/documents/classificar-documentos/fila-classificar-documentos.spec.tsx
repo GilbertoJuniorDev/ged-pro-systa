@@ -113,7 +113,7 @@ describe('FilaClassificarDocumentos', () => {
     total = 45;
     abrir();
 
-    expect(await screen.findByText('90 itens sem Classe em Financeiro: 45 dossiês e 45 documentos.')).toBeInTheDocument();
+    expect(await screen.findByText('45 dossiês e 45 documentos sem Classe em Financeiro: 90 no total.')).toBeInTheDocument();
   });
 
   it('classifica em lote e diz o que foi classificado', async () => {

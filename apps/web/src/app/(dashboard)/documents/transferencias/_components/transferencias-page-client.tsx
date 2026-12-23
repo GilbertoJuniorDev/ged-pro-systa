@@ -1,12 +1,8 @@
 'use client';
 
-import { useModoUso } from '@/hooks/use-modo-uso';
 import { TransferenciaList } from '@/components/documents/transferencia-list';
-import { EmptyState } from '@/components/ui/empty-state';
 
 export function TransferenciasPageClient() {
-  const { isGed } = useModoUso();
-
   return (
     <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8">
@@ -18,11 +14,7 @@ export function TransferenciasPageClient() {
         </p>
       </div>
 
-      {isGed ? (
-        <TransferenciaList />
-      ) : (
-        <EmptyState title="Transferências existem apenas no modo GED." />
-      )}
+      <TransferenciaList />
     </main>
   );
 }

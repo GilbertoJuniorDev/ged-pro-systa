@@ -119,6 +119,12 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Validade**: mostre com `ValidadeDoDocumento`. Quem decide se venceu é a API (`vencido`); não compare datas na web. Data sem hora se formata com `formatarDataCivil`.
 - **Classe no RED** chama-se "Categoria" e só aparece se algum item da lista inteira a usa (`usaClasse` nos totais), nunca olhando só a página.
 
+**Gestão documental** (só GED; a barreira do RED é a do layout, `SomenteGed`):
+
+- **Classificar**: cada item da fila traz `impedimento` e `diasSemClasse`, da API. Com impedimento, o item aparece, não é selecionável nem tem ação, e o motivo sai de `impedimentos.ts`; não o deduza na tela. O lote é tudo ou nada: recusado, `error.details` (`ApiError.details`) lista os itens que o impediram, e a seleção e a Classe ficam como estavam.
+- **Transferências**: a lista tem tudo o que está em Fase Corrente. O que ainda não pode ser transferido aparece com o motivo (`SituacaoTransferencia`), nunca é filtrado na web, para o total bater com a lista e com o Dashboard.
+- Clique real, com administrador e com usuário comum: `test/e2e/gestao-documental.e2e.spec.ts` (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`).
+
 **Dashboard**: os indicadores ficam em `components/dashboard/dashboard-indicadores.tsx`, um por linha, com o atalho para a lista que o número conta (e a permissão que a tela exige, em `permissao`). O número vem do resumo do Departamento ativo, contado na API com o filtro dessa lista: mude os dois juntos. O armazenamento é da empresa inteira. Clique real: `test/e2e/dashboard.e2e.spec.ts`.
 
 **Gráficos do Dashboard**: `ChartCard` (moldura e mensagem própria de vazio) com `BarList`, barras em HTML com rótulo e valor em texto e uma cor só, a primária: categoria nunca depende da cor. Muitas categorias passam por `agruparMenores` ("Outros"), e os itens sem categoria ficam numa barra neutra à parte. O que o gráfico não mostra é dito em `note`; número com link vem da mesma conta da lista aberta. Recharts só para evolução no tempo, com `CHART_COLORS` e uma lista `sr-only` com os valores. Clique real, Paleta extrema e casos-limite: `test/e2e/dashboard-graficos.e2e.spec.ts` (o departamento precisa de uma Classe de Guarda permanente).
