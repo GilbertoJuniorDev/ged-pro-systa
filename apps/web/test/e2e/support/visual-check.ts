@@ -95,14 +95,17 @@ async function openScreen(page: Page, screen: VisualScreen, route: string): Prom
 
 /** Troca o Tema sem recarregar: o next-themes segue o evento `storage` de outra aba. */
 async function applyTheme(page: Page, theme: ThemeMode): Promise<void> {
-  await page.evaluate(
-    ([key, value]) => {
-      window.localStorage.setItem(key, value);
-      window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }));
-    },
-    [THEME_STORAGE_KEY, theme] as const,
-  );
-  await expect(page.locator('html')).toHaveClass(new RegExp(`(^|\\s)${theme}(\\s|$)`));
+  // Repete até valer: logo depois de compilar, a página fica ociosa antes de ouvir o evento.
+  await expect(async () => {
+    await page.evaluate(
+      ([key, value]) => {
+        window.localStorage.setItem(key, value);
+        window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }));
+      },
+      [THEME_STORAGE_KEY, theme] as const,
+    );
+    await expect(page.locator('html')).toHaveClass(new RegExp(`(^|\\s)${theme}(\\s|$)`), { timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 /** Janela na largura pedida e alta o bastante para todo o conteúdo aparecer. */
