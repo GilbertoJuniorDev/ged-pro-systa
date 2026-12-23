@@ -15,7 +15,7 @@ let context: BrowserContext;
 let page: Page;
 
 const TABELAS = [
-  { rota: '/admin/departamentos', nome: 'Departamentos', campos: ['Nome', 'Sigla', 'Descrição', 'Status'], acoes: true },
+  { rota: '/admin/departamentos', nome: 'Departamentos', campos: ['Nome', 'Sigla', 'Usuários', 'Documentos', 'Descrição', 'Status'], acoes: true },
   { rota: '/admin/modulos', nome: 'Módulos', campos: ['Nome', 'Slug', 'Descrição', 'Status'], acoes: true },
   { rota: '/admin/permissoes', nome: 'Permissões', campos: ['Nome', 'Módulo', 'Descrição', 'Criada em'], acoes: true },
   { rota: '/admin/tipos-documentais', nome: 'Tipos documentais', campos: ['Nome', 'Descrição', 'Status'], acoes: true },
