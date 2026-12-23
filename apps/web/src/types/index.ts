@@ -103,7 +103,6 @@ export type {
   DashboardSummaryRedDto,
   DashboardSummaryGedDto,
   DashboardDepartamentoCount,
-  DashboardAdminSummaryDto,
   LogoBackground,
   SystemAppearanceDto,
   UpdateSystemAppearanceInput,

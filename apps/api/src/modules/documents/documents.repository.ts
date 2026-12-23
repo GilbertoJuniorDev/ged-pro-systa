@@ -33,6 +33,9 @@ export class DocumentsRepository implements IDocumentRepository {
       .leftJoinAndSelect('dossie.classe', 'dossieClasse')
       .leftJoinAndSelect('dossie.arquivo', 'dossieArquivo')
       .leftJoinAndSelect('document.tipoDocumental', 'tipoDocumental')
+      // Do autor, só o nome: nunca o e-mail nem o papel.
+      .leftJoin('document.autor', 'autor')
+      .addSelect(['autor.id', 'autor.name'])
       .orderBy('document.createdAt', 'DESC')
       .addOrderBy('document.id', 'DESC')
       .skip(skip)

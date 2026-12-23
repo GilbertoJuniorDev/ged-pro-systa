@@ -87,6 +87,8 @@ Em `apps/web/visual-results/` (ignorada no git):
   mede e grava os prints desses estados);
 - o Portal com Paleta extrema, nomes longos, Logos enviados e a janela de cadastro (veja
   `portal.e2e.spec.ts`, que mede e grava os prints desses estados);
+- gráficos do Dashboard com muitas categorias, nomes longos e Paleta extrema (veja
+  `dashboard-graficos.e2e.spec.ts`, que mede e grava os prints desses casos);
 - ícones e cores dos departamentos: uma instância recém-semeada só tem os neutros. Cadastro, seleção
   com busca, Tarja aberta e inativação são medidos em `departamentos.e2e.spec.ts`, que cria e apaga
   os próprios departamentos.

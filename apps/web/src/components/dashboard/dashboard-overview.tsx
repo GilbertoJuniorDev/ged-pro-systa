@@ -6,15 +6,16 @@ import { MODO_USO } from '@ged/types';
 import type { DashboardSummaryDto } from '@/types';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useDocuments } from '@/hooks/use-documents';
-import { useDashboardAdminSummary, useDashboardSummary } from '@/hooks/use-dashboard';
+import { useDashboardSummary } from '@/hooks/use-dashboard';
 import { DashboardGreeting } from './dashboard-greeting';
 import { DashboardIndicadores } from './dashboard-indicadores';
 import { DashboardSkeleton } from './dashboard-skeleton';
+import { DocumentosPorClasseChart } from './documentos-por-classe-chart';
 import { DocumentosPorFaseChart } from './documentos-por-fase-chart';
 import { DocumentosPorNivelAcessoChart } from './documentos-por-nivel-acesso-chart';
 import { DocumentosPorDestinacaoChart } from './documentos-por-destinacao-chart';
 import { DocumentosPorMesChart } from './documentos-por-mes-chart';
-import { DocumentosPorDepartamentoChart } from './documentos-por-departamento-chart';
+import { DocumentosPorTipoDocumentalChart } from './documentos-por-tipo-documental-chart';
 import { RecentDocumentsList } from './recent-documents-list';
 
 const RECENT_DOCUMENTS_LIMIT = 5;
@@ -23,7 +24,7 @@ const RECENT_DOCUMENTS_LIMIT = 5;
 export function DashboardOverview() {
   const { departmentId } = useActiveDepartment();
   const summaryQuery = useDashboardSummary(departmentId);
-  const adminSummaryQuery = useDashboardAdminSummary();
+
   const recentDocumentsQuery = useDocuments({
     departamentoId: departmentId,
     limit: RECENT_DOCUMENTS_LIMIT,
@@ -47,7 +48,7 @@ export function DashboardOverview() {
           {summaryQuery.data.totalDocumentos === 0 ? (
             <EmptyState />
           ) : (
-            <DashboardCharts summary={summaryQuery.data} departamentos={adminSummaryQuery.data} />
+            <DashboardCharts summary={summaryQuery.data} />
           )}
         </>
       )}
@@ -83,23 +84,31 @@ function EmptyState() {
   );
 }
 
-interface DashboardChartsProps {
-  readonly summary: DashboardSummaryDto;
-  readonly departamentos: ReturnType<typeof useDashboardAdminSummary>['data'];
-}
-
-function DashboardCharts({ summary, departamentos }: DashboardChartsProps) {
+/** A composição do Departamento ativo. No RED não há Fase nem Destinação. */
+function DashboardCharts({ summary }: { readonly summary: DashboardSummaryDto }) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      {summary.modoUso === MODO_USO.GED && <DocumentosPorFaseChart data={summary.documentosPorFase} />}
+      {summary.modoUso === MODO_USO.GED ? (
+        <>
+          <DocumentosPorFaseChart data={summary.documentosPorFase} />
+          <DocumentosPorDestinacaoChart
+            data={summary.documentosPorDestinacaoFinal}
+            totalDocumentos={summary.totalDocumentos}
+            itensSemClasse={summary.itensPendentesClassificacao}
+          />
+          <DocumentosPorClasseChart
+            data={summary.documentosPorClasse}
+            semClasse={summary.documentosSemClasse}
+          />
+        </>
+      ) : (
+        <DocumentosPorTipoDocumentalChart
+          data={summary.documentosPorTipoDocumental}
+          semTipo={summary.documentosSemTipoDocumental}
+        />
+      )}
       <DocumentosPorNivelAcessoChart data={summary.documentosPorNivelAcesso} />
-      {summary.modoUso === MODO_USO.GED && (
-        <DocumentosPorDestinacaoChart data={summary.documentosPorDestinacaoFinal} />
-      )}
       <DocumentosPorMesChart data={summary.documentosCriadosPorMes} />
-      {departamentos && departamentos.documentosPorDepartamento.length > 0 && (
-        <DocumentosPorDepartamentoChart data={departamentos.documentosPorDepartamento} />
-      )}
     </div>
   );
 }

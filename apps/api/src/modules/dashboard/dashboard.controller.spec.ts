@@ -26,6 +26,8 @@ const makeSummaryDto = (): DashboardSummaryGedResponseDto =>
     documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },
     documentosPorNivelAcesso: { publico: 5, restrito: 4, sigiloso: 1 },
     documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },
+    documentosPorClasse: [{ classeId: 'c-1', codigo: '010.1', nome: 'Notas fiscais', total: 8 }],
+    documentosSemClasse: 2,
     documentosCriadosPorMes: [{ mes: '2026-07', total: 4 }],
   });
 

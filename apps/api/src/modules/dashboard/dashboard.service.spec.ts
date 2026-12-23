@@ -43,6 +43,14 @@ describe('DashboardService', () => {
       guardaPermanente: 6,
       eliminacao: 4,
     });
+    dashboardRepository.countByClasse.mockResolvedValue({
+      classes: [{ classeId: 'c-1', codigo: '010.1', nome: 'Notas fiscais', total: 8 }],
+      semClasse: 2,
+    });
+    dashboardRepository.countByTipoDocumental.mockResolvedValue({
+      tipos: [{ tipoDocumentalId: 't-1', nome: 'Contrato', total: 9 }],
+      semTipo: 1,
+    });
     dashboardRepository.countArquivos.mockResolvedValue(3);
     dashboardRepository.countPendentesClassificacao.mockResolvedValue(1);
     dashboardRepository.countAptosTransferencia.mockResolvedValue(2);
@@ -59,6 +67,8 @@ describe('DashboardService', () => {
       countByFase: jest.fn(),
       countByNivelAcesso: jest.fn(),
       countByDestinacaoFinal: jest.fn(),
+      countByClasse: jest.fn(),
+      countByTipoDocumental: jest.fn(),
       countArquivos: jest.fn(),
       countPendentesClassificacao: jest.fn(),
       countAptosTransferencia: jest.fn(),
@@ -108,7 +118,7 @@ describe('DashboardService', () => {
       expect(dashboardRepository.countByDestinacaoFinal).toHaveBeenCalledWith(TUDO);
       expect(dashboardRepository.countAptosTransferencia).toHaveBeenCalledWith(TUDO);
       expect(dashboardRepository.sumArmazenamentoBytes).toHaveBeenCalledWith(TUDO);
-      expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(TUDO, expect.any(Date));
+      expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(TUDO, expect.any(String));
     });
 
     it('resolves scope to null for a SUPER_ADMIN user as well', async () => {
@@ -142,7 +152,7 @@ describe('DashboardService', () => {
       expect(dashboardRepository.sumArmazenamentoBytes).toHaveBeenCalledWith(expectedScope);
       expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(
         expectedScope,
-        expect.any(Date),
+        expect.any(String),
       );
     });
 
@@ -163,9 +173,12 @@ describe('DashboardService', () => {
           documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },
           documentosPorNivelAcesso: { publico: 5, restrito: 4, sigiloso: 1 },
           documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },
+          documentosPorClasse: [{ classeId: 'c-1', codigo: '010.1', nome: 'Notas fiscais', total: 8 }],
+          documentosSemClasse: 2,
         }),
       );
       expect(result).toMatchObject({ documentosVencidos: 6 });
+      expect(result).not.toHaveProperty('documentosPorTipoDocumental');
     });
 
     describe('com departamento', () => {
@@ -200,6 +213,7 @@ describe('DashboardService', () => {
           'countByFase',
           'countByNivelAcesso',
           'countByDestinacaoFinal',
+          'countByClasse',
           'countPendentesClassificacao',
           'countAptosTransferencia',
           'countAguardandoDestinacao',
@@ -208,7 +222,7 @@ describe('DashboardService', () => {
         ] as const) {
           expect(dashboardRepository[metodo]).toHaveBeenCalledWith(filtro);
         }
-        expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(filtro, expect.any(Date));
+        expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(filtro, expect.any(String));
       });
     });
 
@@ -240,8 +254,11 @@ describe('DashboardService', () => {
           armazenamentoTotalBytes: 2048,
           documentosVencidos: 6,
           documentosConfidenciais: 5,
+          documentosPorTipoDocumental: [{ tipoDocumentalId: 't-1', nome: 'Contrato', total: 9 }],
+          documentosSemTipoDocumental: 1,
         }),
       );
+      expect(result).not.toHaveProperty('documentosPorClasse');
       expect(result).not.toHaveProperty('documentosPorFase');
       expect(result).not.toHaveProperty('documentosAptosTransferencia');
       expect(dashboardRepository.countAptosTransferencia).not.toHaveBeenCalled();
@@ -268,16 +285,18 @@ describe('DashboardService', () => {
       ]);
     });
 
-    it('requests documentosCriadosPorMes since the first day of 5 months ago (UTC)', async () => {
-      jest.useFakeTimers().setSystemTime(new Date('2026-07-16T12:00:00.000Z'));
+    it.each([
+      ['2026-07-16T12:00:00.000Z', '2026-02'],
+      // 31/07 às 21h30 em São Paulo: em UTC já é agosto.
+      ['2026-08-01T00:30:00.000Z', '2026-02'],
+      ['2026-01-15T12:00:00.000Z', '2025-08'],
+    ])('requests documentosCriadosPorMes from 5 months before the month of São Paulo (%s)', async (agora, desdeMes) => {
+      jest.useFakeTimers().setSystemTime(new Date(agora));
       stubAllCounts();
 
       await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }));
 
-      expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(
-        TUDO,
-        new Date(Date.UTC(2026, 1, 1)),
-      );
+      expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(TUDO, desdeMes);
     });
   });
 

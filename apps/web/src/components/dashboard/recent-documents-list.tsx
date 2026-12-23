@@ -6,8 +6,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { NivelAcesso, DocumentDto, DocumentFase } from '@/types';
 import { FASE_LABEL } from '@/lib/fases';
 
+type RecentDocument = Pick<
+  DocumentDto,
+  'id' | 'nome' | 'createdAt' | 'nivelAcesso' | 'fase' | 'protocoladoPor'
+>;
+
 interface RecentDocumentsListProps {
-  readonly documents: readonly DocumentDto[];
+  readonly documents: readonly RecentDocument[];
   readonly isLoading: boolean;
   readonly isError: boolean;
 }
@@ -43,6 +48,11 @@ function SkeletonRow() {
   );
 }
 
+// `null`: a conta foi removida, ou o documento é anterior ao registro do autor.
+function autoria({ protocoladoPor, createdAt }: RecentDocument): string {
+  return `Protocolado por ${protocoladoPor ?? 'usuário removido ou não registrado'} em ${formatDate(createdAt)}`;
+}
+
 /** Presentational — loading/error/data are owned by the caller (`useDocuments({ limit: 5 })`). */
 export function RecentDocumentsList({ documents, isLoading, isError }: RecentDocumentsListProps) {
   if (isError) {
@@ -74,11 +84,13 @@ export function RecentDocumentsList({ documents, isLoading, isError }: RecentDoc
         <Link
           key={doc.id}
           href={`/documents/${doc.id}`}
-          className="flex items-center justify-between gap-4 py-3 transition-colors hover:text-primary"
+          className="group flex flex-col gap-2 py-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between sm:gap-4"
         >
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium text-foreground">{doc.nome}</p>
-            <p className="text-xs text-muted-foreground">{formatDate(doc.createdAt)}</p>
+            <p className="font-medium break-words text-foreground transition-colors group-hover:text-primary sm:truncate">
+              {doc.nome}
+            </p>
+            <p className="text-xs break-words text-muted-foreground">{autoria(doc)}</p>
           </div>
           <div className="flex shrink-0 gap-2">
             {/* Fase só vem da API no modo GED. */}

@@ -4,6 +4,7 @@ import type { Repository, SelectQueryBuilder } from 'typeorm';
 import {
   NIVEL_ACESSO,
   Arquivo,
+  Classe,
   Department,
   DESTINACAO_FINAL,
   Document,
@@ -13,6 +14,7 @@ import {
 } from '@ged/database';
 import type { NivelAcesso, DestinacaoFinal, DocumentFase } from '@ged/database';
 import { FILTRO_VALIDADE } from '@ged/types';
+import { FUSO_DA_INSTANCIA } from '@ged/utils';
 import { aplicarFiltroDeArquivos } from '../arquivos/filtro-arquivos';
 import {
   aguardandoDestinacaoSqlFragment,
@@ -22,12 +24,14 @@ import { aplicarFiltroDeDocumentos } from '../documents/filtro-documentos';
 import type { DocumentQueryFilter } from '../documents/interfaces/document-repository.interface';
 import { aplicarFiltroDeDossies } from '../dossies/filtro-dossies';
 import type {
+  DashboardClasseCounts,
   DashboardNivelAcessoCounts,
   DashboardDepartamentoCountRow,
   DashboardDestinacaoFinalCounts,
   DashboardDocumentosPorMesRow,
   DashboardFaseCounts,
   DashboardFiltro,
+  DashboardTipoDocumentalCounts,
   IDashboardRepository,
 } from './interfaces/dashboard-repository.interface';
 
@@ -43,6 +47,19 @@ interface NivelAcessoCountRow {
 
 interface DestinacaoFinalCountRow {
   readonly destinacaoFinal: DestinacaoFinal;
+  readonly total: string;
+}
+
+interface ClasseCountRow {
+  readonly classeId: string | null;
+  readonly codigo: string;
+  readonly nome: string;
+  readonly total: string;
+}
+
+interface TipoDocumentalCountRow {
+  readonly tipoDocumentalId: string | null;
+  readonly nome: string;
   readonly total: string;
 }
 
@@ -155,6 +172,50 @@ export class DashboardRepository implements IDashboardRepository {
     };
   }
 
+  async countByClasse(filtro: DashboardFiltro): Promise<DashboardClasseCounts> {
+    const rows = await this.documentos(filtro)
+      // A mesma Classe de DocumentsService.toResponseDto.
+      .leftJoin(
+        Classe,
+        'classe',
+        'classe.id = CASE WHEN document.dossie_id IS NULL THEN document.classe_id ELSE dossie.classe_id END',
+      )
+      .select('classe.id', 'classeId')
+      .addSelect('classe.codigo', 'codigo')
+      .addSelect('classe.nome', 'nome')
+      .addSelect('COUNT(*)', 'total')
+      .groupBy('classe.id')
+      .orderBy('COUNT(*)', 'DESC')
+      .addOrderBy('classe.codigo', 'ASC')
+      .getRawMany<ClasseCountRow>();
+
+    return {
+      classes: rows.flatMap(({ classeId, codigo, nome, total }) =>
+        classeId === null ? [] : [{ classeId, codigo, nome, total: Number(total) }],
+      ),
+      semClasse: Number(rows.find((row) => row.classeId === null)?.total ?? 0),
+    };
+  }
+
+  async countByTipoDocumental(filtro: DashboardFiltro): Promise<DashboardTipoDocumentalCounts> {
+    const rows = await this.documentos(filtro)
+      .leftJoin('document.tipoDocumental', 'tipoDocumental')
+      .select('tipoDocumental.id', 'tipoDocumentalId')
+      .addSelect('tipoDocumental.nome', 'nome')
+      .addSelect('COUNT(*)', 'total')
+      .groupBy('tipoDocumental.id')
+      .orderBy('COUNT(*)', 'DESC')
+      .addOrderBy('tipoDocumental.nome', 'ASC')
+      .getRawMany<TipoDocumentalCountRow>();
+
+    return {
+      tipos: rows.flatMap(({ tipoDocumentalId, nome, total }) =>
+        tipoDocumentalId === null ? [] : [{ tipoDocumentalId, nome, total: Number(total) }],
+      ),
+      semTipo: Number(rows.find((row) => row.tipoDocumentalId === null)?.total ?? 0),
+    };
+  }
+
   countArquivos({ accessScope, departamentoId }: DashboardFiltro): Promise<number> {
     const qb = this.arquivoRepo.createQueryBuilder('arquivo');
     aplicarFiltroDeArquivos(qb, {
@@ -218,12 +279,14 @@ export class DashboardRepository implements IDashboardRepository {
 
   async countCriadosPorMes(
     filtro: DashboardFiltro,
-    since: Date,
+    desdeMes: string,
   ): Promise<DashboardDocumentosPorMesRow[]> {
+    // `created_at` é `timestamp` sem fuso, gravado por now() no fuso da sessão do banco.
+    const mes = `to_char(CAST(document.created_at AS timestamptz) AT TIME ZONE '${FUSO_DA_INSTANCIA}', 'YYYY-MM')`;
     const qb = this.documentos(filtro)
-      .select("to_char(date_trunc('month', document.created_at), 'YYYY-MM')", 'mes')
+      .select(mes, 'mes')
       .addSelect('COUNT(*)', 'total')
-      .andWhere('document.created_at >= :since', { since })
+      .andWhere(`${mes} >= :desdeMes`, { desdeMes })
       .groupBy('1')
       .orderBy('1', 'ASC');
 

@@ -32,12 +32,14 @@ import { DashboardController } from '@/modules/dashboard/dashboard.controller';
 import { DashboardService } from '@/modules/dashboard/dashboard.service';
 import {
   DASHBOARD_REPOSITORY,
+  type DashboardClasseCounts,
   type DashboardDepartamentoCountRow,
   type DashboardDestinacaoFinalCounts,
   type DashboardDocumentosPorMesRow,
   type DashboardFaseCounts,
   type DashboardFiltro,
   type DashboardNivelAcessoCounts,
+  type DashboardTipoDocumentalCounts,
   type IDashboardRepository,
 } from '@/modules/dashboard/interfaces/dashboard-repository.interface';
 import {
@@ -147,6 +149,20 @@ class InMemoryDashboardRepository implements IDashboardRepository {
     });
   }
 
+  countByClasse(_filtro: DashboardFiltro): Promise<DashboardClasseCounts> {
+    return Promise.resolve({
+      classes: [{ classeId: 'c-1', codigo: '010.1', nome: 'Notas fiscais', total: 1 }],
+      semClasse: 0,
+    });
+  }
+
+  countByTipoDocumental(_filtro: DashboardFiltro): Promise<DashboardTipoDocumentalCounts> {
+    return Promise.resolve({
+      tipos: [{ tipoDocumentalId: 't-1', nome: 'Contrato', total: 1 }],
+      semTipo: 0,
+    });
+  }
+
   // Itens da fila Classificar documentos: Dossiês sem Classe + avulsos sem Classe.
   countPendentesClassificacao(_filtro: DashboardFiltro): Promise<number> {
     const avulsos = this.documentos.filter(
@@ -182,7 +198,7 @@ class InMemoryDashboardRepository implements IDashboardRepository {
 
   countCriadosPorMes(
     _filtro: DashboardFiltro,
-    _since: Date,
+    _desdeMes: string,
   ): Promise<DashboardDocumentosPorMesRow[]> {
     return Promise.resolve([]);
   }
@@ -311,9 +327,15 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
         'itensPendentesClassificacao',
         'documentosAptosTransferencia',
         'documentosAguardandoDestinacao',
+        'documentosPorClasse',
+        'documentosSemClasse',
       ]) {
         expect(body.data).not.toHaveProperty(campo);
       }
+      expect(body.data).toMatchObject({
+        documentosPorTipoDocumental: [{ tipoDocumentalId: 't-1', nome: 'Contrato', total: 1 }],
+        documentosSemTipoDocumental: 0,
+      });
     });
   });
 
@@ -356,6 +378,11 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
       // Vencidos vale nos dois modos; Confidenciais, só no RED.
       expect(body.data).toMatchObject({ documentosVencidos: 1 });
       expect(body.data).not.toHaveProperty('documentosConfidenciais');
+      expect(body.data).toMatchObject({
+        documentosPorClasse: [{ classeId: 'c-1', codigo: '010.1', nome: 'Notas fiscais', total: 1 }],
+        documentosSemClasse: 0,
+      });
+      expect(body.data).not.toHaveProperty('documentosPorTipoDocumental');
     });
   });
 
@@ -389,7 +416,13 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
       expect(repo.filtros).toEqual([
         { accessScope: { userId: 'u-1', userDepartamentoIds: [MEU] }, departamentoId: undefined },
       ]);
-      const { armazenamentoEmpresa, documentosVencidos, ...deAntes } = body.data;
+      const {
+        armazenamentoEmpresa,
+        documentosVencidos,
+        documentosPorClasse: _porClasse,
+        documentosSemClasse: _semClasse,
+        ...deAntes
+      } = body.data;
       expect({ armazenamentoEmpresa, documentosVencidos }).toEqual({
         armazenamentoEmpresa: { usadoBytes: 5_000, contratadoBytes: 2 * 1024 ** 3 },
         documentosVencidos: 0,
