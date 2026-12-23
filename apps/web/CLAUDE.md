@@ -34,6 +34,15 @@ react-hook-form + Zod + `zodResolver`. Mensagem de erro: `text-xs text-danger`; 
 
 Formulário longo em janela: campos em `FormSection` (título de seção), dado que a pessoa vê mas não preenche em `ReadOnlyField`, regra explicada em `InfoNote`. Criar e editar usam os mesmos campos (`ArquivoFields`, `DossieFields`). Departamento: `DepartamentoField`, sempre só para leitura; na edição recebe `nome`, o do próprio item, e o departamento nunca vai no envio.
 
+**Protocolar** (`/documents/upload`, `UploadDocumentForm`):
+
+- O envio é `apiClient.upload` (com progresso) e leva um `envioId` por ficheiro (`lib/envio-id.ts`), que será o id do Documento. Repetido, a API devolve o já registrado com `jaRegistrado`, então tentar de novo nunca duplica. Não gere outro id numa nova tentativa.
+- A falha fica na tela, com o que foi digitado; o hook não mostra toast de erro.
+- O departamento é o de quando o formulário abriu. Trocado em outra aba, o envio espera a pessoa confirmar o novo.
+- O nome vem do ficheiro só enquanto a pessoa não digitou outro.
+- `ComprovanteProtocolo` mostra o que a API devolveu, nunca o digitado, com a hora de São Paulo (`dataHoraNoFusoDaInstancia`), e diz que não é certificado.
+- Clique real: `test/e2e/protocolo.e2e.spec.ts`.
+
 ## Janelas
 
 Toda janela do app usa `Dialog` (`components/ui/dialog.tsx`); pergunta curta usa `ConfirmDialog`. Não há mais janela com fundo, foco ou fechamento próprios: não crie outra. Monte para abrir, desmonte em `onClose`:

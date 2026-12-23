@@ -97,6 +97,8 @@ Em `apps/web/visual-results/` (ignorada no git):
   `empresa-sobre.e2e.spec.ts`, que mede e grava os prints desses estados);
 - o cadastro de usuário em RED e GED, as permissões de um usuário, a lista com todos os departamentos e o
   registro da Auditoria aberto (veja `usuarios-auditoria.e2e.spec.ts`, que mede e grava os prints desses estados);
+- o Protocolo preenchido, enviando, com falha, com campos a corrigir e o comprovante (veja
+  `protocolo.e2e.spec.ts`, que mede e grava os prints desses estados);
 - ícones e cores dos departamentos: uma instância recém-semeada só tem os neutros. Cadastro, seleção
   com busca, Tarja aberta e inativação são medidos em `departamentos.e2e.spec.ts`, que cria e apaga
   os próprios departamentos.

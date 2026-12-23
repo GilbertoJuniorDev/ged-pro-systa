@@ -115,7 +115,7 @@ test('no formulário preenchido, pergunta antes de descartar', async () => {
   const [a, b] = dois();
   await page.goto('/documents/upload');
   await garantir(a);
-  const campo = page.getByLabel('Nome', { exact: true });
+  const campo = page.getByLabel(/^Nome/);
   await campo.fill('Contrato digitado');
 
   await trocarPara(b);
