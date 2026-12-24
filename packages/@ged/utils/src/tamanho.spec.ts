@@ -1,4 +1,4 @@
-import { formatBytes } from './utils';
+import { formatBytes } from './tamanho';
 
 describe('formatBytes', () => {
   it.each([

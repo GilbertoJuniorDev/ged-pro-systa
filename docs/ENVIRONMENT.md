@@ -74,7 +74,8 @@ o que está explicitamente mapeado lá.
 | `JWT_EXPIRES_IN` | API | — | `15m` |
 | `JWT_REFRESH_EXPIRES_IN` | API | — | `7d` |
 | `MAIL_HOST` | API | ✅ | — |
-| `STORAGE_MAX_FILE_SIZE` | API | — | `26214400` (25 MiB) |
+| `STORAGE_MAX_FILE_SIZE` | API | — (bytes, inteiro > 0) | `26214400` (25 MiB); limite do Conteúdo, dentro e fora do Docker |
+| `BRANDING_LOGO_MAX_SIZE` | API | — (bytes, inteiro > 0) | `2097152` (2 MiB); limite do arquivo do Logo |
 | `S3_BUCKET` | API | ✅ | — |
 | `S3_REGION` | API | ✅ | — |
 | `S3_ENDPOINT` | API | — | vazio (AWS) |

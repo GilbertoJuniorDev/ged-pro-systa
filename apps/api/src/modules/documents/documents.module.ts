@@ -1,4 +1,5 @@
 import { Module as NestModule } from '@nestjs/common';
+import { MulterModule } from '@nestjs/platform-express';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   Department,
@@ -14,6 +15,7 @@ import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './use-cases/apply-document-confidentiality.use-case';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { limiteDaConfiguracao } from '../../common/upload/upload-com-limite';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { StorageModule } from '../storage/storage.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
@@ -38,6 +40,7 @@ import { LixeiraPurgaService } from './lixeira/lixeira-purga.service';
       DocumentAccessDepartment,
       DocumentAccessUser,
     ]),
+    MulterModule.registerAsync(limiteDaConfiguracao('STORAGE_MAX_FILE_SIZE')),
     AuditLogsModule,
     StorageModule,
     UserDepartmentsModule,

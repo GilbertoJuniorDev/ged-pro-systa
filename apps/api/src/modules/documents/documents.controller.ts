@@ -18,9 +18,6 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import type { StreamableFile } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
-import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
@@ -29,6 +26,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { UploadComLimite } from '../../common/upload/upload-com-limite';
 import type { DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 import type { Document } from '@ged/database';
@@ -49,9 +47,6 @@ import { RecusarExclusaoDto } from './dto/recusar-exclusao.dto';
 import { DocumentoNaLixeiraResponseDto } from './dto/documento-na-lixeira-response.dto';
 import { purgaEm } from './lixeira/lixeira';
 
-// Multer decorators evaluate at class-definition time (before Nest DI is up), so this
-// reads STORAGE_MAX_FILE_SIZE directly from process.env rather than via ConfigService.
-const MAX_FILE_SIZE = Number(process.env['STORAGE_MAX_FILE_SIZE']) || 26_214_400;
 const ALLOWED_MIME_TYPES = [
   'application/pdf',
   'application/msword',
@@ -63,24 +58,21 @@ const ALLOWED_MIME_TYPES = [
   'text/plain',
 ];
 
-// O Multer 2 aceita a opção, mas os tipos do Nest ainda não a declaram.
-interface OpcoesDeUpload extends MulterOptions {
-  /** Codificação do nome do Conteúdo no envio. O navegador usa UTF-8; o padrão do Multer é latin1. */
-  readonly defParamCharset: 'utf8';
-}
-
-const OPCOES_DO_CONTEUDO: OpcoesDeUpload = {
-  storage: memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE },
-  defParamCharset: 'utf8',
-  fileFilter: (_req, file, callback) => {
-    if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
-      callback(new BadRequestException('Tipo de arquivo não permitido'), false);
-      return;
-    }
-    callback(null, true);
+const ConteudoInterceptor = UploadComLimite({
+  campo: 'arquivo',
+  variavel: 'STORAGE_MAX_FILE_SIZE',
+  oQue: 'O Conteúdo',
+  multer: {
+    defParamCharset: 'utf8',
+    fileFilter: (_req, file, callback) => {
+      if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+        callback(new BadRequestException('Tipo de arquivo não permitido'), false);
+        return;
+      }
+      callback(null, true);
+    },
   },
-};
+});
 
 interface PaginatedLixeiraResponse {
   readonly data: DocumentoNaLixeiraResponseDto[];
@@ -235,11 +227,12 @@ export class DocumentsController {
   @Post()
   @Permissions('DOCUMENTS_CREATE')
   @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(FileInterceptor('arquivo', OPCOES_DO_CONTEUDO))
+  @UseInterceptors(ConteudoInterceptor)
   @ApiOperation({ summary: 'Upload a new document' })
   @ApiResponse({ status: 201, description: 'Document created successfully' })
   @ApiResponse({ status: 400, description: 'Invalid file, departamento, Classe or dossiê' })
   @ApiResponse({ status: 409, description: 'envioId already used by another document' })
+  @ApiResponse({ status: 413, description: 'File above STORAGE_MAX_FILE_SIZE' })
   async create(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,

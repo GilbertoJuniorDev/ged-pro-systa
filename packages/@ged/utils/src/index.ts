@@ -4,6 +4,7 @@ export * from './theme';
 export * from './arquivo-codigo';
 export * from './data-civil';
 export * from './nome-documento';
+export * from './tamanho';
 
 /** Formata 11 dígitos numéricos como CPF: XXX.XXX.XXX-XX */
 export function formatCpf(value: string): string {
