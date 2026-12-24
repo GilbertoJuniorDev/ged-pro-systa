@@ -24,6 +24,11 @@ export function entregarConteudo(
   // sem erro antes do fim; o callback é obrigatório, mas o tratamento fica no errorHandler.
   const conferido = pipeline(conteudo, new ConferenciaDeTamanho(document.arquivoTamanho), () => undefined);
 
+  // Sem cliente, a conexão com o Storage é liberada na hora: fechar `conferido` fecha
+  // `conteudo`. O cliente pode ter saído enquanto o Storage ainda respondia.
+  if (res.destroyed) conferido.destroy();
+  else res.once('close', () => conferido.destroy());
+
   // O tratamento padrão do Nest finaliza a resposta como se estivesse completa
   return new StreamableFile(conferido).setErrorHandler((erro) => {
     logger.error(`Download do Documento ${document.id} interrompido: ${erro.message}`, erro.stack);

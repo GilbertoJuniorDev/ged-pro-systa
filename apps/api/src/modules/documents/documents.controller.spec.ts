@@ -479,7 +479,7 @@ describe('DocumentsController', () => {
       const document = makeDocument({ arquivoTamanho: 8 });
       const stream = Readable.from([Buffer.from('contrato')]);
       documentsService.getDownload.mockResolvedValue({ document, stream });
-      const res = { set: jest.fn() } as unknown as Response;
+      const res = { set: jest.fn(), once: jest.fn() } as unknown as Response;
 
       const result = await controller.download('doc-1', makeJwtPayload(), res);
 
@@ -494,7 +494,7 @@ describe('DocumentsController', () => {
 
     it('throws NotFoundException when the document does not exist', async () => {
       documentsService.getDownload.mockRejectedValue(new NotFoundException());
-      const res = { set: jest.fn() } as unknown as Response;
+      const res = { set: jest.fn(), once: jest.fn() } as unknown as Response;
 
       await expect(controller.download('missing', makeJwtPayload(), res)).rejects.toThrow(
         NotFoundException,

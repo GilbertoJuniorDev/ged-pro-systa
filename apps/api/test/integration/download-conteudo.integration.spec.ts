@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import type { Server } from 'node:http';
+import { once } from 'node:events';
+import { get, type IncomingMessage, type Server } from 'node:http';
+import type { Socket } from 'node:net';
 import { Readable } from 'node:stream';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type INestApplication, Logger } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -35,10 +38,12 @@ import { PublicDocumentsController } from '@/modules/public/public-documents.con
 import { PublicDocumentsRepository } from '@/modules/public/public-documents.repository';
 import { PublicDocumentsService } from '@/modules/public/public-documents.service';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
+import { type StorageDeTeste, storageComServidor } from '../fakes/storage.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DOC_ID = '33333333-3333-4333-8333-333333333333';
 const PARTE = 64 * 1024;
+const MB = 1024 * 1024;
 
 const documentoBase = {
   id: DOC_ID,
@@ -82,12 +87,29 @@ function streamQueCai(partes: Buffer[], erro?: Error): Readable {
   });
 }
 
+// Conteúdo que não acaba sozinho: só fecha se alguém o fechar.
+function streamSemFim(): Readable {
+  return new Readable({
+    read() {
+      setImmediate(() => this.push(Buffer.alloc(PARTE)));
+    },
+  });
+}
+
+// Ouve só 'close': ouvir 'error' esconderia um erro que ninguém trata.
+function fechou(stream: Readable): Promise<void> {
+  return new Promise((resolve) => {
+    if (stream.closed) resolve();
+    else stream.once('close', () => resolve());
+  });
+}
+
 describe('Download do Conteúdo (integration)', () => {
   let app: INestApplication;
   let baseUrl: string;
   let tokenDeLogin: string;
   let documento: typeof documentoBase;
-  let abrirStream: () => Readable;
+  let abrirStream: () => Readable | Promise<Readable>;
   let logDeErro: jest.SpyInstance;
 
   beforeAll(async () => {
@@ -233,6 +255,104 @@ describe('Download do Conteúdo (integration)', () => {
       abrirStream = () => streamQueCai(emPartes(conteudo), new Error('checksum diferente'));
 
       await expect(baixarTudo()).rejects.toThrow();
+    });
+
+    // Cliente que pode desconectar quando quiser; `fetch` não garante quando fecha a conexão.
+    function abrirDownload() {
+      const requisicao = get(`${baseUrl}${rota}`, {
+        agent: false,
+        headers: { Authorization: `Bearer ${tokenDeLogin}` },
+      });
+      requisicao.on('error', () => undefined);
+      return requisicao;
+    }
+
+    it('should close the Storage stream when the client disconnects midway', async () => {
+      guardar(Buffer.alloc(0), { arquivoTamanho: 1024 * PARTE });
+      const conteudo = streamSemFim();
+      abrirStream = () => conteudo;
+
+      const requisicao = abrirDownload();
+      requisicao.on('response', (resposta) => {
+        resposta.on('error', () => undefined);
+        resposta.once('data', () => requisicao.destroy());
+      });
+
+      await fechou(conteudo);
+      expect(conteudo.destroyed).toBe(true);
+      expect(logDeErro).not.toHaveBeenCalled();
+    });
+
+    it('should close the Storage stream when the client disconnects before the Storage answers', async () => {
+      guardar(Buffer.alloc(0), { arquivoTamanho: 1024 * PARTE });
+      const conteudo = streamSemFim();
+      const pedido = new Promise<() => void>((avisarPedido) => {
+        abrirStream = () => new Promise((responder) => avisarPedido(() => responder(conteudo)));
+      });
+      const servidor: Server = app.getHttpServer();
+      const conexaoAberta = once(servidor, 'connection');
+
+      const requisicao = abrirDownload();
+      const [conexao]: Socket[] = await conexaoAberta;
+      const responder = await pedido;
+      requisicao.destroy();
+      await fechou(conexao);
+      responder();
+
+      await fechou(conteudo);
+      expect(conteudo.destroyed).toBe(true);
+      expect(logDeErro).not.toHaveBeenCalled();
+    });
+
+    describe('with the real Storage adapter', () => {
+      let servidor: StorageDeTeste;
+
+      async function guardarNoServidor(conteudo: Buffer): Promise<void> {
+        guardar(conteudo);
+        servidor = await storageComServidor(
+          (_req, res) => {
+            res.setHeader('content-length', conteudo.length);
+            res.end(conteudo);
+          },
+          { conexaoMs: 1_000, semRespostaMs: 200, leitorParadoMs: 60_000 },
+        );
+        abrirStream = () => servidor.storage.getStream('chave') as Promise<Readable>;
+      }
+
+      afterEach(() => servidor.fechar());
+
+      it('should deliver the whole Conteúdo when the client is slow but keeps reading', async () => {
+        const conteudo = randomBytes(12 * MB);
+        await guardarNoServidor(conteudo);
+
+        const [resposta]: IncomingMessage[] = await once(abrirDownload(), 'response');
+        const recebido: Buffer[] = [];
+        let desdeAPausa = 0;
+        for await (const parte of resposta) {
+          recebido.push(parte);
+          desdeAPausa += parte.length;
+          if (desdeAPausa < 2 * MB) continue;
+          desdeAPausa = 0;
+          // Mais que o limite de espera pelo Storage
+          await esperar(500);
+        }
+
+        expect(Buffer.concat(recebido).equals(conteudo)).toBe(true);
+      });
+
+      it('should free the connection with the Storage when the client disconnects midway', async () => {
+        await guardarNoServidor(Buffer.alloc(40 * MB));
+
+        const requisicao = abrirDownload();
+        const [resposta]: IncomingMessage[] = await once(requisicao, 'response');
+        resposta.on('error', () => undefined);
+        await once(resposta, 'readable');
+        const [conexao] = servidor.conexoes;
+        requisicao.destroy();
+
+        await fechou(conexao);
+        expect(servidor.conexoes.size).toBe(0);
+      });
     });
   });
 });

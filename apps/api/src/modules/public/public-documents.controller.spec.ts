@@ -28,7 +28,10 @@ const makeHttpRequest = (overrides: Partial<HttpRequest> = {}): HttpRequest => (
   ...overrides,
 });
 
-const makeResponse = (): jest.Mocked<Pick<Response, 'set'>> => ({ set: jest.fn() });
+const makeResponse = (): jest.Mocked<Pick<Response, 'set' | 'once'>> => ({
+  set: jest.fn(),
+  once: jest.fn(),
+});
 
 describe('PublicDocumentsController', () => {
   let controller: PublicDocumentsController;

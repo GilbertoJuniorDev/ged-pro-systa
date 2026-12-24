@@ -13,6 +13,8 @@ Camadas por feature-module: **`Controller → Service → Repository (via token 
 > **CQRS e EventEmitter/Domain Events são planejados, NÃO implementados.** Não invente essas estruturas — siga o padrão de `users`/`company`/`permissions`.
 >
 > **Storage:** um único adapter, `S3StorageService` (`modules/storage/`), injetado pelo token `STORAGE_SERVICE` (`IStorageService`: `save`/`getStream`/`delete`). Não há seleção de provedor nem outros adapters — provedores compatíveis com S3 (MinIO em dev, R2, Wasabi) entram via `S3_ENDPOINT`.
+>
+> Limites de espera (`LIMITES_DO_STORAGE`, em `s3-storage.service.ts`): 5 s por tentativa de conexão; 30 s sem o Storage responder ou avançar; 2 min sem o cliente consumir o download. `save` e `delete` repetem até 3 vezes, então somam mais. Conteúdo para cliente HTTP sai só por `entregarConteudo`, que fecha o stream quando a resposta fecha.
 
 ## DI por token de interface
 
