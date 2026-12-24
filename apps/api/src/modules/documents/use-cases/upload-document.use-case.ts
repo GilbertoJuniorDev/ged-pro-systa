@@ -34,6 +34,7 @@ import { assertDossieRecebeDocumentos, temporalidadeDoDossie } from '../temporal
 import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-protocolo';
 import { dataCivil, hojeComoData } from '../../../common/datas/data-civil';
 import { validadeComoData } from '../validade';
+import { assertConteudoDoTipoDeclarado } from '../tipo-do-conteudo';
 import { hashSha256 } from '../protocolo/hash-conteudo';
 import { idDoEnvio } from '../protocolo/id-do-envio';
 import { PROTOCOLO_REPOSITORY } from '../protocolo/protocolo.repository';
@@ -116,6 +117,8 @@ export class UploadDocumentUseCase {
     // Antes das outras regras: o que já foi registrado não volta a ser validado.
     const anterior = id ? await this.registradoAntes(id, hash) : null;
     if (anterior) return { document: anterior, jaRegistrado: true };
+
+    assertConteudoDoTipoDeclarado(file.mimetype, file.buffer);
 
     const departamentoId = data.departamentoId ?? null;
     const classeId = data.classeId ?? null;

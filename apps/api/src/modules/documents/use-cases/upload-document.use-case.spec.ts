@@ -46,7 +46,7 @@ const makeDossie = (overrides: Partial<Dossie> = {}): Dossie =>
 
 const makeFile = (overrides: Partial<Express.Multer.File> = {}): Express.Multer.File =>
   ({
-    buffer: Buffer.from('conteudo'),
+    buffer: Buffer.from('%PDF-1.4'),
     originalname: 'contrato.pdf',
     mimetype: 'application/pdf',
     size: 8,

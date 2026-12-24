@@ -62,6 +62,7 @@ import {
 } from '@/modules/tipos-documentais/tipos-documentais.service';
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
 import { InMemoryTipoDocumentalRepository } from '../fakes/tipos-documentais.fakes';
+import { pdf } from '../fixtures/conteudos';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -309,7 +310,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
     const req = http()
       .post('/documents')
       .set('Authorization', token())
-      .attach('arquivo', Buffer.from('conteúdo'), {
+      .attach('arquivo', pdf('conteúdo'), {
         filename: 'contrato.pdf',
         contentType: 'application/pdf',
       });
@@ -889,7 +890,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         await http()
           .post('/documents')
           .set('Authorization', token('VIEWER'))
-          .attach('arquivo', Buffer.from('conteúdo'), {
+          .attach('arquivo', pdf('conteúdo'), {
             filename: 'contrato.pdf',
             contentType: 'application/pdf',
           })

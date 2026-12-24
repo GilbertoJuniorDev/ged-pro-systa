@@ -45,10 +45,24 @@ import {
 } from '@/modules/tipos-documentais/tipos-documentais.service';
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
 import { InMemoryTipoDocumentalRepository } from '../fakes/tipos-documentais.fakes';
+import {
+  DOC,
+  DOCX,
+  EXECUTAVEL,
+  JPEG,
+  OFFICE_COM_SENHA,
+  PNG,
+  TIPO,
+  XLS,
+  XLSX,
+  ole,
+  pdf,
+  zip,
+} from '../fixtures/conteudos';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
-const CONTEUDO = Buffer.from('conteúdo do contrato');
+const CONTEUDO = pdf('conteúdo do contrato');
 const SHA256_CONTEUDO = createHash('sha256').update(CONTEUDO).digest('hex');
 // CPF/CNPJ com dígitos verificadores válidos (gerados para teste).
 const CPF_VALIDO = '529.982.247-25';
@@ -131,6 +145,7 @@ describe('Protocolar (integration)', () => {
   let oficioId: string;
   let auditoria: { log: jest.Mock };
   let departamentosDoUsuario: jest.Mock;
+  let guardados: Buffer[];
 
   function token(sub = 'user-uuid-1', role = 'ADMIN'): string {
     return `Bearer ${jwtService.sign({ sub, email: 'u@ged.local', role })}`;
@@ -139,11 +154,13 @@ describe('Protocolar (integration)', () => {
   function protocolar(
     campos: Record<string, string> = {},
     nomeDoConteudo = 'contrato.pdf',
+    conteudo = CONTEUDO,
+    contentType: string = TIPO.PDF,
   ): request.Test {
     const req = request(app.getHttpServer())
       .post('/documents')
       .set('Authorization', token())
-      .attach('arquivo', CONTEUDO, { filename: nomeDoConteudo, contentType: 'application/pdf' });
+      .attach('arquivo', conteudo, { filename: nomeDoConteudo, contentType });
     const todos: Record<string, string> = {
       origem: 'NATO_DIGITAL',
       tipoDocumentalId: oficioId,
@@ -158,11 +175,12 @@ describe('Protocolar (integration)', () => {
     oficioId = (await banco.tiposDocumentais.create({ nome: 'Ofício' })).id;
     auditoria = { log: jest.fn().mockResolvedValue(undefined) };
     departamentosDoUsuario = jest.fn().mockResolvedValue([]);
+    guardados = [];
     const storage = {
-      save: jest.fn(async ({ buffer }: { buffer: Buffer }) => ({
-        chave: `chave-${banco.documents.size + 1}`,
-        tamanho: buffer.length,
-      })),
+      save: jest.fn(async ({ buffer }: { buffer: Buffer }) => {
+        guardados.push(buffer);
+        return { chave: `chave-${banco.documents.size + 1}`, tamanho: buffer.length };
+      }),
       getStream: jest.fn(async () => Readable.from([CONTEUDO])),
       delete: jest.fn(),
     };
@@ -302,6 +320,89 @@ describe('Protocolar (integration)', () => {
       const { body } = await protocolar({ nome: 'Prestação de contas' }, 'Balanço.pdf').expect(201);
 
       expect(body.data).toMatchObject({ nome: 'Prestação de contas', arquivoNome: 'Balanço.pdf' });
+    });
+  });
+
+  describe('tipo do Conteúdo', () => {
+    const enviar = (conteudo: Buffer, tipo: string, campos: Record<string, string> = {}) =>
+      protocolar(campos, 'contrato', conteudo, tipo);
+
+    it.each([
+      ['PDF', CONTEUDO, TIPO.PDF],
+      ['PDF com 1024 bytes antes do cabeçalho', Buffer.concat([Buffer.alloc(1024, ' '), CONTEUDO]), TIPO.PDF],
+      ['Word antigo', DOC, TIPO.DOC],
+      ['Excel antigo', XLS, TIPO.XLS],
+      ['Excel 95', ole(['Book']), TIPO.XLS],
+      ['Word novo', DOCX, TIPO.DOCX],
+      ['Excel novo', XLSX, TIPO.XLSX],
+      ['Word novo com senha', OFFICE_COM_SENHA, TIPO.DOCX],
+      ['Excel novo com senha', OFFICE_COM_SENHA, TIPO.XLSX],
+      ['Word com a lista de tipos no fim do ZIP', zip(['word/document2.xml', '[Content_Types].xml']), TIPO.DOCX],
+      ['Excel com comentário no ZIP', zip(['[Content_Types].xml', 'xl/workbook.xml'], 'exportado'), TIPO.XLSX],
+      ['JPEG', JPEG, TIPO.JPEG],
+      ['PNG', PNG, TIPO.PNG],
+      ['texto em UTF-8', Buffer.from('Relatório de gestão — ação'), TIPO.TEXTO],
+      ['texto em UTF-8 com BOM', Buffer.from('\ufeffação'), TIPO.TEXTO],
+      ['texto em latin1', Buffer.from('ação', 'latin1'), TIPO.TEXTO],
+      ['texto em UTF-16 com BOM', Buffer.from('\ufeffação', 'utf16le'), TIPO.TEXTO],
+      ['texto em UTF-16 big-endian com BOM', Buffer.from('\ufeffação', 'utf16le').swap16(), TIPO.TEXTO],
+      ['texto vazio', Buffer.alloc(0), TIPO.TEXTO],
+    ])('should accept %s and store it as sent', async (_caso, conteudo, tipo) => {
+      const { body } = await enviar(conteudo, tipo).expect(201);
+
+      expect(body.data.arquivoMimeType).toBe(tipo);
+      expect(guardados).toEqual([conteudo]);
+    });
+
+    it.each([
+      ['executável como PDF', EXECUTAVEL, TIPO.PDF, 'PDF'],
+      ['executável com um cabeçalho de PDF dentro', Buffer.concat([EXECUTAVEL, CONTEUDO]), TIPO.PDF, 'PDF'],
+      ['PDF com mais de 1024 bytes antes do cabeçalho', Buffer.concat([Buffer.alloc(1025, ' '), CONTEUDO]), TIPO.PDF, 'PDF'],
+      ['PDF vazio', Buffer.alloc(0), TIPO.PDF, 'PDF'],
+      ['executável como Word antigo', EXECUTAVEL, TIPO.DOC, 'Word (.doc)'],
+      ['contêiner OLE que não é do Office como Word antigo', ole(['Instalador']), TIPO.DOC, 'Word (.doc)'],
+      ['Excel antigo como Word antigo', XLS, TIPO.DOC, 'Word (.doc)'],
+      ['Word antigo como Excel antigo', DOC, TIPO.XLS, 'Excel (.xls)'],
+      ['HTML como Excel antigo', Buffer.from('<html><table></table></html>'), TIPO.XLS, 'Excel (.xls)'],
+      ['ZIP comum como Word novo', zip(['leia-me.txt', 'word/nota.txt']), TIPO.DOCX, 'Word (.docx)'],
+      ['ZIP comum como Excel novo', zip(['programa.exe']), TIPO.XLSX, 'Excel (.xlsx)'],
+      ['ZIP com um Word dentro como Word novo', zip(['contrato.docx']), TIPO.DOCX, 'Word (.docx)'],
+      ['ZIP cortado como Word novo', DOCX.subarray(0, 100), TIPO.DOCX, 'Word (.docx)'],
+      ['Word novo como Excel novo', DOCX, TIPO.XLSX, 'Excel (.xlsx)'],
+      ['Excel novo como Word novo', XLSX, TIPO.DOCX, 'Word (.docx)'],
+      ['Word antigo como Word novo', DOC, TIPO.DOCX, 'Word (.docx)'],
+      ['PNG como JPEG', PNG, TIPO.JPEG, 'JPEG'],
+      ['JPEG como PNG', JPEG, TIPO.PNG, 'PNG'],
+      ['executável como texto', EXECUTAVEL, TIPO.TEXTO, 'texto'],
+      ['texto com bytes nulos', Buffer.from('linha\0linha'), TIPO.TEXTO, 'texto'],
+      ['UTF-16 com caractere nulo', Buffer.from('\ufeffa\0b', 'utf16le'), TIPO.TEXTO, 'texto'],
+    ])('should refuse %s before the Storage and the numeração', async (_caso, conteudo, tipo, nome) => {
+      const { body } = await enviar(conteudo, tipo).expect(400);
+
+      expect(body.error.message).toContain(`O conteúdo do documento não é do tipo informado: ${nome}.`);
+      expect(guardados).toEqual([]);
+      expect(banco.documents.size).toBe(0);
+      const { body: seguinte } = await protocolar().expect(201);
+      expect(seguinte.data.numeroProtocolo).toBe(`${anoNoFusoDaInstancia()}/000001`);
+    });
+
+    it('should answer a repeated envio with the Documento registered before the conferência', async () => {
+      const envioId = '44444444-4444-4444-8444-444444444444';
+      const { body: primeira } = await protocolar({ envioId }).expect(201);
+      // Registrado quando o tipo ainda não era conferido.
+      const registrado = banco.documents.get(primeira.data.id);
+      banco.documents.set(primeira.data.id, {
+        ...registrado,
+        hashSha256: createHash('sha256').update(EXECUTAVEL).digest('hex'),
+      });
+
+      const { body } = await enviar(EXECUTAVEL, TIPO.PDF, { envioId }).expect(201);
+
+      expect(body.data).toMatchObject({
+        id: primeira.data.id,
+        numeroProtocolo: primeira.data.numeroProtocolo,
+        jaRegistrado: true,
+      });
     });
   });
 

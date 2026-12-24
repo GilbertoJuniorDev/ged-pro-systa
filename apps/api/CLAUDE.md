@@ -53,6 +53,11 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - Apto para transferência e aguardando Destinação, em SQL, só em `modules/documents/ciclo-de-vida-sql.ts`, espelho de `calcularCicloDeVida`.
 - A Validade tem uma regra só, em `modules/documents/validade.ts`: vale até o fim do próprio dia em São Paulo, e sem Validade conta como válido. Não use `CURRENT_DATE` nem `new Date('AAAA-MM-DD')`.
 
+## Tipo do Conteúdo
+
+- `modules/documents/tipo-do-conteudo.ts` é a única lista de tipos aceitos ao Protocolar, cada um com a conferência pelo próprio conteúdo. Tipo novo entra só ali (e no `documento-dropzone.tsx` da web).
+- A conferência vem depois da busca por envio repetido e antes do Storage e do Número de protocolo. Nos testes, os Conteúdos mínimos de cada tipo estão em `test/fixtures/conteudos.ts`.
+
 ## Aparência e Logos
 
 - Cada Aparência tem um Logo para fundo claro (`logo_path`) e um para fundo escuro (`logo_dark_path`). Sem um deles, `openLogo` (`modules/appearance/logo-slots.ts`) serve o outro: um só vale para os dois fundos, inclusive o que já existia. `logo_version` muda a cada troca, porque o binário é imutável no cache.

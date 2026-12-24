@@ -46,17 +46,7 @@ import { QueryLixeiraDto } from './dto/query-lixeira.dto';
 import { RecusarExclusaoDto } from './dto/recusar-exclusao.dto';
 import { DocumentoNaLixeiraResponseDto } from './dto/documento-na-lixeira-response.dto';
 import { purgaEm } from './lixeira/lixeira';
-
-const ALLOWED_MIME_TYPES = [
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'image/jpeg',
-  'image/png',
-  'text/plain',
-];
+import { tipoDeConteudoAceito } from './tipo-do-conteudo';
 
 const ConteudoInterceptor = UploadComLimite({
   campo: 'arquivo',
@@ -65,7 +55,7 @@ const ConteudoInterceptor = UploadComLimite({
   multer: {
     defParamCharset: 'utf8',
     fileFilter: (_req, file, callback) => {
-      if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      if (!tipoDeConteudoAceito(file.mimetype)) {
         callback(new BadRequestException('Tipo de arquivo não permitido'), false);
         return;
       }
