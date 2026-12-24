@@ -9,7 +9,7 @@ import type { ThemeMode } from '@ged/utils';
 import { connectApi } from './visual-api';
 import { fullContentHeight, measureOverflow, waitForSettledLayout } from './visual-layout';
 import type { VisualMatrix } from './visual-matrix';
-import { createModeSwitcher } from './visual-mode';
+import { createModeSwitcher, type ModeSwitcher } from './visual-mode';
 import { contrastNodes, type CaptureResult, type SkippedScreen } from './visual-report';
 import { captureFileName, resolvePath, summarizeViolations } from './visual-screens';
 import type { ItemIds, VisualScreen } from './visual-screens';
@@ -64,16 +64,30 @@ async function newContext(browser: Browser, storageState?: string): Promise<Brow
 }
 
 /** Recarrega a sessão como `useSession().update()` faz: é dela que a web lê o Modo de uso. */
-export async function refreshSession(context: BrowserContext, mode: ModoUso): Promise<void> {
+export async function refreshSession(
+  context: BrowserContext,
+  mode: ModoUso,
+  data: { readonly selectedDepartmentId?: string } = {},
+): Promise<void> {
   const csrf = (await (await context.request.get('/api/auth/csrf')).json()) as { csrfToken: string };
   const response = await context.request.post('/api/auth/session', {
-    data: { csrfToken: csrf.csrfToken, data: {} },
+    data: { csrfToken: csrf.csrfToken, data },
   });
   if (!response.ok()) throw new Error(`A web respondeu ${response.status()} ao recarregar a sessão.`);
   const session = (await response.json()) as { user?: { modoUso?: ModoUso } } | null;
   if (session?.user?.modoUso !== mode) {
     throw new Error(`A sessão não passou para o modo ${mode} (veio ${session?.user?.modoUso}).`);
   }
+}
+
+/** Troca o Modo de uso da instância e a sessão deste contexto passa a mostrá-lo. */
+export async function passarAoModo(
+  context: BrowserContext,
+  modo: ModeSwitcher | undefined,
+  modoUso: ModoUso,
+): Promise<void> {
+  await modo?.ensure(modoUso);
+  await refreshSession(context, modoUso);
 }
 
 async function openScreen(page: Page, screen: VisualScreen, route: string): Promise<void> {

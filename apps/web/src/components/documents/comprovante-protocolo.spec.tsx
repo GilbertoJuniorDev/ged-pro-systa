@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { ComprovanteProtocolo, type DocumentoDoComprovante } from './comprovante-protocolo';
 
 jest.mock('../../hooks/use-active-department', () => ({
-  useDepartmentName: () => (id: string | null) => (id === 'dept-1' ? 'Financeiro' : '—'),
+  useDepartmentName: () => (id: string | null) => (id === 'dept-1' ? 'Financeiro' : null),
 }));
 
 const DOCUMENTO: DocumentoDoComprovante = {

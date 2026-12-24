@@ -8,7 +8,7 @@ import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import {
   ARQUIVO_STATUS,
-  Arquivo,
+  type Arquivo,
   Department,
   type Document,
   DocumentAccessDepartment,
@@ -216,6 +216,10 @@ class InMemoryArquivoRepository implements IArquivoRepository {
 
   async findById(id: string): Promise<Arquivo | null> {
     return (this.banco.arquivos.get(id) as Arquivo | undefined) ?? null;
+  }
+
+  async findIdsEncerrados(): Promise<string[]> {
+    throw new Error('not used');
   }
 
   async update(id: string, data: UpdateArquivoData): Promise<Arquivo> {
@@ -470,13 +474,6 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
         {
           provide: getRepositoryToken(Department),
           useValue: { findOne: jest.fn().mockResolvedValue({ id: DEPT }) },
-        },
-        {
-          provide: getRepositoryToken(Arquivo),
-          useValue: {
-            findOne: ({ where }: { where: { id: string } }) =>
-              Promise.resolve(banco.arquivos.get(where.id) ?? null),
-          },
         },
         {
           provide: getRepositoryToken(Dossie),

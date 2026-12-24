@@ -1,10 +1,11 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
-import { MODO_USO, type ModoUso } from '@ged/types';
+import { MODO_USO } from '@ged/types';
 
+import { pedirApi } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { refreshSession } from './support/visual-check';
+import { passarAoModo } from './support/visual-check';
 import { measureOverflow } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE } from './support/visual-state';
@@ -52,21 +53,8 @@ let desfazerPermissao: (() => Promise<void>) | undefined;
 let avulsos: readonly Item[] = [];
 const classificados = new Set<string>();
 
-async function api<T>(method: string, path: string, data?: unknown): Promise<T> {
-  const response = await admin.request.fetch(apiUrl + path, {
-    method,
-    headers: { authorization: `Bearer ${token}` },
-    ...(data === undefined ? {} : { data }),
-  });
-  if (!response.ok()) throw new Error(`${method} ${path}: ${response.status()} ${await response.text()}`);
-  const json = (response.status() === 204 ? {} : await response.json()) as { data: T };
-  return json.data;
-}
-
-async function passarAoModo(modoUso: ModoUso): Promise<void> {
-  await modo?.ensure(modoUso);
-  await refreshSession(admin, modoUso);
-}
+const api = <T>(method: string, path: string, data?: unknown): Promise<T> =>
+  pedirApi<T>(admin.request, apiUrl + path, { method, token, data });
 
 /** Entrar num Dossiê e sair dele deixa o Documento avulso outra vez sem Classe. */
 async function tirarClasse(ids: Iterable<string>): Promise<void> {
@@ -131,7 +119,7 @@ test.beforeAll(async ({ browser }) => {
   departamentoId = sessao.user.selectedDepartmentId;
   modo = createModeSwitcher(conexao, ORIGINAL_MODE_FILE);
   await modo.restore();
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(admin, modo, MODO_USO.GED);
   const { data } = await api<Pagina<Item>>('GET', `/classificar-documentos/documentos?departamentoId=${departamentoId}&limit=100`);
   avulsos = data.filter((d) => d.departamentoId === departamentoId).slice(0, 3);
   expect(avulsos, 'o departamento precisa de três avulsos sem Classe').toHaveLength(3);
@@ -289,7 +277,7 @@ test('no celular as três telas são cartões, sem rolagem lateral', async () =>
 
 test('no RED as três telas não existem, e nenhuma lista é pedida', async () => {
   test.setTimeout(120_000);
-  await passarAoModo(MODO_USO.RED);
+  await passarAoModo(admin, modo, MODO_USO.RED);
   const pedidos: string[] = [];
   page.on('request', (request) => {
     if (request.url().startsWith(`${apiUrl}/documents`) || request.url().startsWith(`${apiUrl}/classificar`)) {

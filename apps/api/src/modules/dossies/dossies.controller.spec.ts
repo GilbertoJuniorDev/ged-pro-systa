@@ -2,7 +2,7 @@ import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard'
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { ROLE, Department, Arquivo } from '@ged/database';
+import { ROLE, Department } from '@ged/database';
 import type { Dossie } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
@@ -13,6 +13,7 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { DossiesController } from './dossies.controller';
+import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { CreateDossieDto } from './dto/create-dossie.dto';
 import type { UpdateDossieDto } from './dto/update-dossie.dto';
@@ -79,7 +80,7 @@ describe('DossiesController', () => {
     };
 
     const mockArquivoRepository = {
-      findOne: jest.fn(),
+      findById: jest.fn(),
     };
 
     auditLogsService = {
@@ -93,7 +94,7 @@ describe('DossiesController', () => {
         { provide: ModoUsoService, useValue: modoRed },
         { provide: DOSSIE_REPOSITORY, useValue: mockRepository },
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
-        { provide: getRepositoryToken(Arquivo), useValue: mockArquivoRepository },
+        { provide: ARQUIVO_REPOSITORY, useValue: mockArquivoRepository },
         { provide: AuditLogsService, useValue: auditLogsService },
         { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
         { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },

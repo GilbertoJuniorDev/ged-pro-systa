@@ -4,11 +4,19 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Link from 'next/link';
 import type { DocumentoProtocoladoDto } from '@/types';
+import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
 import { ComprovanteProtocolo } from '@/components/documents/comprovante-protocolo';
 import { UploadDocumentForm } from '@/components/documents/upload-document-form';
+import { EmptyState } from '@/components/ui/empty-state';
 
 export function UploadPageClient() {
   const [registrado, setRegistrado] = useState<DocumentoProtocoladoDto | null>(null);
+  const { user } = useAuth();
+  const { hasPermission } = usePermissions();
+  // Uma releitura da sessão que falha a deixa vazia: não é falta de permissão, nem motivo para
+  // desmontar o formulário e perder o que foi digitado.
+  const podeProtocolar = !user || hasPermission('DOCUMENTS_CREATE');
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
   function protocolarOutro() {
@@ -29,7 +37,7 @@ export function UploadPageClient() {
           <h1 ref={tituloRef} tabIndex={-1} className="text-2xl font-bold text-foreground focus:outline-none">
             Protocolar Documento
           </h1>
-          {!registrado && (
+          {!registrado && podeProtocolar && (
             <p className="text-muted-foreground">
               Registre a entrada de um documento e receba o Número de protocolo.
             </p>
@@ -39,8 +47,10 @@ export function UploadPageClient() {
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
           {registrado ? (
             <ComprovanteProtocolo documento={registrado} onNovo={protocolarOutro} />
-          ) : (
+          ) : podeProtocolar ? (
             <UploadDocumentForm onRegistrado={setRegistrado} />
+          ) : (
+            <EmptyState title="Você não tem permissão para protocolar documentos." />
           )}
         </div>
       </div>

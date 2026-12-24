@@ -18,7 +18,7 @@ export function OutroDepartamentoNotice({ item, departamentoId }: Props) {
   return (
     <EmptyState
       icon={<Building2 className="h-8 w-8" strokeWidth={1.5} />}
-      title={`${item} é de outro departamento${nome === '—' ? '' : `: ${nome}`}.`}
+      title={`${item} é de outro departamento${nome === null ? '' : `: ${nome}`}.`}
       suggestions={podeTrocar ? ['Para ver o conteúdo, troque o departamento no topo da tela.'] : undefined}
     />
   );

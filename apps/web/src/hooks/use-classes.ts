@@ -29,8 +29,7 @@ function useAvisosDeClasse() {
       toast.success(`${isRed ? 'Categoria' : 'Classe'} ${ato} com sucesso!`),
     erro: (err: unknown, ato: 'criar' | 'atualizar' | 'remover') => {
       const padrao = `Erro ao ${ato} ${nome}`;
-      const mensagem = mensagemDeErro(err, padrao);
-      toast.error(isRed ? recusaNoRed(mensagem, padrao) : mensagem);
+      toast.error(isRed ? recusaNoRed(err, padrao) : mensagemDeErro(err, padrao));
     },
   };
 }
@@ -73,6 +72,9 @@ export function useUpdateClasse() {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['classes'] });
+      // As listas de documentos e o gráfico do Dashboard trazem o código e o nome da Classe.
+      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       avisos.sucesso('atualizada');
     },
     onError: (err) => avisos.erro(err, 'atualizar'),

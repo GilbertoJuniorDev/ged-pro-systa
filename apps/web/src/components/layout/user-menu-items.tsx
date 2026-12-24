@@ -1,10 +1,10 @@
 'use client';
 
-import type { KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
 import { useTheme } from 'next-themes';
 import { CreditCard, LogOut, Moon, Sun } from 'lucide-react';
+import { moveFocus } from '@/components/ui/menu-focus';
 import { cn } from '@/lib/utils';
 
 const SUBSCRIPTION_HREF = '/configuracoes/assinatura';
@@ -12,22 +12,6 @@ const ITEM =
   'flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-control px-3 py-2 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 const ITEM_NEUTRAL = cn(ITEM, 'text-foreground hover:bg-foreground/5');
 const ICON = 'size-4 shrink-0';
-
-/** Setas, Home e End percorrem os itens, como em todo `role="menu"`. */
-function moveFocus(event: KeyboardEvent<HTMLElement>): void {
-  const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-  const current = items.findIndex((item) => item === document.activeElement);
-  const targets: Readonly<Record<string, number>> = {
-    ArrowDown: (current + 1) % items.length,
-    ArrowUp: (Math.max(current, 0) - 1 + items.length) % items.length,
-    Home: 0,
-    End: items.length - 1,
-  };
-  const target = targets[event.key];
-  if (target === undefined) return;
-  event.preventDefault();
-  items[target]?.focus();
-}
 
 interface UserMenuItemsProps {
   readonly label: string;

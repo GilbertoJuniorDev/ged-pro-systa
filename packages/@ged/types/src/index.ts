@@ -520,6 +520,25 @@ export const EVENTO_INICIO = {
 
 export type EventoInicio = (typeof EVENTO_INICIO)[keyof typeof EVENTO_INICIO];
 
+// Por que a API recusou criar, alterar ou remover uma Classe (`error.details.recusa`). A tela
+// decide por este código, nunca pelo texto da mensagem.
+export const RECUSA_DE_CLASSE = {
+  CODIGO_DUPLICADO: 'CODIGO_DUPLICADO',
+  NAO_ENCONTRADA: 'NAO_ENCONTRADA',
+  MAE_NAO_ENCONTRADA: 'MAE_NAO_ENCONTRADA',
+  MAE_COM_TEMPORALIDADE: 'MAE_COM_TEMPORALIDADE',
+  CICLO: 'CICLO',
+  TEM_FILHAS: 'TEM_FILHAS',
+  TEM_TEMPORALIDADE: 'TEM_TEMPORALIDADE',
+  EM_USO: 'EM_USO',
+} as const;
+
+export type RecusaDeClasse = (typeof RECUSA_DE_CLASSE)[keyof typeof RECUSA_DE_CLASSE];
+
+export interface RecusaDeClasseDetails {
+  readonly recusa: RecusaDeClasse;
+}
+
 export interface ClasseDto {
   readonly id: string;
   readonly codigo: string;
@@ -805,9 +824,9 @@ export interface ArquivoDto {
   // Nome do dono: o Arquivo pode ter sido liberado por um departamento a que o usuário não tem acesso.
   readonly departamentoNome: string;
   readonly departamentoIds: readonly string[];
-  // Só os Dossiês que o usuário pode abrir.
+  // Só os Dossiês que o usuário pode abrir, no departamento pedido na consulta, se houver um.
   readonly dossiesCount: number;
-  // Há algum Dossiê, inclusive os que o usuário não pode abrir: a API recusa remover o Arquivo.
+  // Há algum Dossiê, de qualquer departamento, inclusive os que o usuário não pode abrir: a API recusa remover o Arquivo.
   readonly temDossies: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;

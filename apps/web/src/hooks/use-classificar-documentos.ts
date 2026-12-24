@@ -12,6 +12,7 @@ import type {
   ItemNaoClassificado,
   PaginatedResult,
 } from '../types';
+import { invalidarAcervo } from './invalidar-acervo';
 
 const FILA_KEY = 'classificar-documentos';
 
@@ -95,9 +96,7 @@ export function useClassificarEmLote({ erroNaTela = false }: { erroNaTela?: bool
         token: session?.user?.accessToken,
       }),
     onSuccess: (resultado) => {
-      void queryClient.invalidateQueries({ queryKey: [FILA_KEY] });
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
-      void queryClient.invalidateQueries({ queryKey: ['dossies'] });
+      invalidarAcervo(queryClient);
       toast.success(rotuloResultado(resultado));
     },
     onError: (err) => {

@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import type { ComboboxOption } from '@/components/ui/combobox';
+import { useState } from 'react';
 import { usePublicClasses, usePublicDocuments } from '@/hooks/use-public-documents';
+import { usePublicModoUso } from '@/hooks/use-public-modo-uso';
 import { PortalHero } from './portal-hero';
 import { PortalDestaques } from './portal-destaques';
 import { PortalRecentes } from './portal-recentes';
@@ -36,19 +36,10 @@ export function PortalPageClient({ heroTitle, heroSubtitle }: PortalPageClientPr
     limit: PAGE_LIMIT,
   });
 
-  const { data: classesData } = usePublicClasses();
+  const { data: classes = [] } = usePublicClasses();
+  const modoUso = usePublicModoUso();
 
   const { pendingDocument, requestDownload, closeModal } = usePortalDownload();
-
-  const classeOptions = useMemo<ComboboxOption[]>(() => {
-    return [
-      { value: '', label: 'Todas as classes' },
-      ...(classesData ?? []).map((classe) => ({
-        value: classe.id,
-        label: `${classe.codigo} — ${classe.nome}`,
-      })),
-    ];
-  }, [classesData]);
 
   function handleSearchChange(value: string) {
     setSearch(value);
@@ -72,7 +63,8 @@ export function PortalPageClient({ heroTitle, heroSubtitle }: PortalPageClientPr
           onSearchChange={handleSearchChange}
           classeId={classeId}
           onClasseChange={handleClasseChange}
-          classeOptions={classeOptions}
+          classes={classes}
+          modoUso={modoUso}
         />
       </section>
 

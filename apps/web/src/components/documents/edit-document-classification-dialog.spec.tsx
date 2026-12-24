@@ -3,12 +3,14 @@ import type { ClasseDto, DocumentDto } from '@/types';
 import { EditDocumentClassificationDialog } from './edit-document-classification-dialog';
 import { useUpdateDocument } from '../../hooks/use-documents';
 import { useClasses } from '../../hooks/use-classes';
+import { useDossie, useDossies } from '../../hooks/use-dossies';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('../../hooks/use-documents', () => ({ useUpdateDocument: jest.fn() }));
 jest.mock('../../hooks/use-classes', () => ({ useClasses: jest.fn() }));
 jest.mock('../../hooks/use-dossies', () => ({
-  useDossieOptions: jest.fn().mockReturnValue({ data: [{ id: 'dossie-1', nome: 'Processo 123' }] }),
+  useDossies: jest.fn(),
+  useDossie: jest.fn(),
 }));
 jest.mock('../../hooks/use-departments', () => ({
   useDepartments: jest.fn().mockReturnValue({
@@ -81,9 +83,19 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
 
 const mutate = jest.fn();
 
+const PROCESSO = { id: 'dossie-1', nome: 'Processo 123' };
+// Fora dos 100 primeiros: só a busca no servidor chega a ele.
+const DISTANTE = { id: 'dossie-150', nome: 'Processo 150' };
+
 beforeEach(() => {
   jest.clearAllMocks();
   (useUpdateDocument as jest.Mock).mockReturnValue({ mutate, isPending: false });
+  (useDossies as jest.Mock).mockImplementation(({ search }: { search?: string }) => ({
+    data: { data: search === '150' ? [DISTANTE] : [PROCESSO] },
+  }));
+  (useDossie as jest.Mock).mockImplementation((id?: string) => ({
+    data: [PROCESSO, DISTANTE].find((dossie) => dossie.id === id),
+  }));
   (useClasses as jest.Mock).mockReturnValue({
     data: [
       classe('contratos', '01.1', 'Contratos', ['dept-fin']),
@@ -136,6 +148,33 @@ describe('EditDocumentClassificationDialog', () => {
 
     await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
     expect(mutate.mock.calls[0][0]).toEqual({ id: 'doc-1', payload: { dossieId: 'dossie-1' } });
+  });
+
+  it('should find on the server a Dossiê beyond the first ones, in the departamento of the document', async () => {
+    render(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dossiê' }));
+    expect(screen.queryByRole('option', { name: 'Processo 150' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('Buscar…'), { target: { value: '150' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'Processo 150' }));
+
+    expect(useDossies).toHaveBeenLastCalledWith(expect.objectContaining({ departamentoId: 'dept-fin' }), expect.anything());
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(mutate.mock.calls[0][0]).toEqual({ id: 'doc-1', payload: { dossieId: 'dossie-150' } });
+  });
+
+  it('should show the current Dossiê when it is not among the first ones', () => {
+    render(<EditDocumentClassificationDialog document={documento({ dossieId: 'dossie-150' })} onClose={jest.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Dossiê' })).toHaveTextContent('Processo 150');
+  });
+
+  it('should show the departamento of the document as text that editing does not change', () => {
+    render(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
+
+    expect(screen.getByText('Financeiro')).toBeInTheDocument();
+    expect(screen.getByText('Não muda ao editar.')).toBeInTheDocument();
   });
 
   it('sem a permissão de classificar, a Classe fica travada e explica o motivo', () => {

@@ -7,14 +7,13 @@ import { useModoUso } from '@/hooks/use-modo-uso';
 import { Combobox } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
 import { FormSection } from '@/components/ui/form-section';
+import { LABEL_CLASS } from '@/components/ui/form-styles';
 import { InfoNote } from '@/components/ui/info-note';
 import type { ArquivoFormData, LocalSalvo } from './arquivo-form';
 import { NivelAcessoField } from './nivel-acesso-field';
 import { NomeDescricaoFields } from './nome-descricao-fields';
 import { SetoresField } from './setores-field';
 import { SuporteLocalFields } from './suporte-local-fields';
-
-const LABEL_CLASS = 'mb-1 block text-sm text-muted-foreground';
 
 interface Props {
   readonly form: UseFormReturn<ArquivoFormData>;

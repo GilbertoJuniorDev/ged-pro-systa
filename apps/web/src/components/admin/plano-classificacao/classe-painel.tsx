@@ -2,10 +2,11 @@
 
 import { useId, type ReactNode } from 'react';
 import type { ClasseDto } from '@/types';
+import { useDepartmentName } from '@/hooks/use-active-department';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { rotuloClasse } from '@/lib/classes';
 import { Dialog } from '@/components/ui/dialog';
-import { useNomeDoDepartamento } from './classe-campos';
+import { FORA_DO_ACESSO } from './classe-campos';
 import { ClassePrazosAviso } from './classe-prazos-aviso';
 import { ClasseSelos } from './classe-selos';
 import { usePlanoVocabulario } from './plano-vocabulario';
@@ -44,17 +45,17 @@ interface LeituraProps {
 export function ClasseLeitura({ classe, classes, aoLado, onClose }: LeituraProps) {
   const t = usePlanoVocabulario();
   const { isGed } = useModoUso();
-  const nomeDe = useNomeDoDepartamento();
+  const nomeDe = useDepartmentName();
   const mae = classes.find((c) => c.id === classe.classeMaeId);
   const dados = (
     <>
       <dl className="space-y-3 text-sm wrap-anywhere">
         <Campo nome="Descrição">{classe.descricao ?? '—'}</Campo>
-        <Campo nome={t.mae}>{mae ? rotuloClasse(mae) : classe.classeMaeId ? 'Fora do seu acesso' : t.semMae}</Campo>
+        <Campo nome={t.mae}>{mae ? rotuloClasse(mae) : classe.classeMaeId ? FORA_DO_ACESSO : t.semMae}</Campo>
         <Campo nome="Restrita aos departamentos">
           {classe.departamentoIds.length === 0
             ? 'Todos os departamentos'
-            : [...new Set(classe.departamentoIds.map(nomeDe))].join(', ')}
+            : [...new Set(classe.departamentoIds.map((id) => nomeDe(id) ?? FORA_DO_ACESSO))].join(', ')}
         </Campo>
       </dl>
       {isGed && <ClassePrazosAviso classe={classe} />}

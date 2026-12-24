@@ -83,9 +83,10 @@ const PERMISSAO_DA_PAGINA: Readonly<Record<string, string>> = {
   '/documents/classificar-documentos': 'DOCUMENTS_CLASSIFY',
   '/documents/exclusoes-pendentes': 'DOCUMENTS_APPROVE_DELETE',
   '/documents/lixeira': 'DOCUMENTS_DELETE',
+  '/documents/upload': 'DOCUMENTS_CREATE',
 };
 
-const PERMISSOES = ['DOCUMENTS_DELETE', 'DOCUMENTS_APPROVE_DELETE', 'DOCUMENTS_CLASSIFY'];
+const PERMISSOES = ['DOCUMENTS_CREATE', 'DOCUMENTS_DELETE', 'DOCUMENTS_APPROVE_DELETE', 'DOCUMENTS_CLASSIFY'];
 
 const PERFIS: readonly (readonly [string, Record<string, unknown>, readonly Quem[]])[] = [
   ['SUPER_ADMIN', { role: 'SUPER_ADMIN' }, ['todos', 'modulo', 'admin', 'super']],

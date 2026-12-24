@@ -57,7 +57,7 @@ function TambemVisivelPara({ nomes }: { readonly nomes: readonly string[] }) {
 
 function DepartamentosLiberados({ ids }: { readonly ids: readonly string[] }) {
   const nomeDepartamento = useDepartmentName();
-  return <TambemVisivelPara nomes={ids.map(nomeDepartamento).filter((nome) => nome !== '—')} />;
+  return <TambemVisivelPara nomes={ids.flatMap((id) => nomeDepartamento(id) ?? [])} />;
 }
 
 // Só administradores leem os usuários: aos demais a API recusa, e nada aparece.

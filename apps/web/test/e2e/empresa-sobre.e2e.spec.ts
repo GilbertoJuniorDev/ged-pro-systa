@@ -3,12 +3,13 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { MODO_USO, type ModoUso } from '@ged/types';
+import { MODO_USO } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
+import { chamarApi, tokenDaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { refreshSession } from './support/visual-check';
+import { passarAoModo } from './support/visual-check';
 import { measureOverflow } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
@@ -34,23 +35,8 @@ let modo: ModeSwitcher | undefined;
 let apiUrl = '';
 let devolverPapel: (() => Promise<unknown>) | undefined;
 
-async function tokenDe(context: BrowserContext): Promise<string> {
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as { user: { accessToken: string } };
-  return sessao.user.accessToken;
-}
-
-async function pedir(context: BrowserContext, method: string, rota: string, data?: unknown) {
-  return context.request.fetch(apiUrl + rota, {
-    method,
-    headers: { authorization: `Bearer ${await tokenDe(context)}` },
-    ...(data === undefined ? {} : { data }),
-  });
-}
-
-async function passarAoModo(modoUso: ModoUso): Promise<void> {
-  await modo?.ensure(modoUso);
-  await refreshSession(admin, modoUso);
-}
+const pedir = async (context: BrowserContext, method: string, rota: string, data?: unknown) =>
+  chamarApi(context.request, apiUrl + rota, { method, token: await tokenDaSessao(context), data });
 
 const servicos = (tela: Page) => tela.getByRole('region', { name: 'Estado dos serviços' });
 const razaoSocial = () => page.getByRole('textbox', { name: 'Razão Social *' });
@@ -198,7 +184,7 @@ test('salvar os dados da empresa mantém o que foi salvo e deixa de perguntar ao
 
 test('no RED, o aviso vem antes da troca; depois dela o GED é o atual e não há volta na tela', async () => {
   test.setTimeout(240_000);
-  await passarAoModo(MODO_USO.RED);
+  await passarAoModo(admin, modo, MODO_USO.RED);
   await page.goto('/admin/empresa?aba=modo-uso');
   await expect(cartaoDoModo('RED')).toContainText('Modo atual');
   await expect(page.getByRole('region', { name: 'O que muda ao trocar para GED' })).toBeVisible();

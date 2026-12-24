@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
 import type { DocumentDto, DocumentoNaLixeiraDto } from '../types';
+import { invalidarAcervo } from './invalidar-acervo';
 
 interface PaginatedLixeira {
   readonly data: DocumentoNaLixeiraDto[];
@@ -60,8 +61,7 @@ export function useRestaurarDocumento() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['lixeira'] });
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      invalidarAcervo(queryClient);
       toast.success('Documento restaurado');
     },
     onError: (err) => {

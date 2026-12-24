@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { FileQuestion, Plus } from 'lucide-react';
 import { ARQUIVO_STATUS, type ArquivoDto } from '@/types';
-import { ApiError } from '@/lib/api-client';
+import { naoExiste } from '@/lib/nao-existe';
 import { arquivoEhDoDepartamento } from '@/lib/arquivos';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useArquivo } from '@/hooks/use-arquivos';
@@ -19,8 +19,6 @@ import { DossiesTable } from './dossies-table';
 import { OutroDepartamentoNotice } from './outro-departamento-notice';
 
 const PAGE_LIMIT = 20;
-// Um id malformado no endereço dá 400, e um Arquivo fora do acesso do usuário, 404.
-const NAO_EXISTE: readonly number[] = [400, 404];
 
 /** Um Arquivo aberto no Acervo: os dados dele e os Dossiês que guarda. */
 export function ArquivoPanel({ arquivoId }: { readonly arquivoId: string }) {
@@ -40,12 +38,12 @@ export function ArquivoPanel({ arquivoId }: { readonly arquivoId: string }) {
     );
   }
   if (!error) return <Skeleton className="h-40 w-full" />;
-  const naoExiste = error instanceof ApiError && NAO_EXISTE.includes(error.statusCode);
+  const inexistente = naoExiste(error);
   return (
     <EmptyState
       icon={<FileQuestion className="size-8" strokeWidth={1.5} aria-hidden="true" />}
-      title={naoExiste ? 'Arquivo não encontrado.' : 'Erro ao carregar o arquivo.'}
-      suggestions={naoExiste ? ['Ele pode ter sido removido, ou você não tem acesso a ele.'] : undefined}
+      title={inexistente ? 'Arquivo não encontrado.' : 'Erro ao carregar o arquivo.'}
+      suggestions={inexistente ? ['Ele pode ter sido removido, ou você não tem acesso a ele.'] : undefined}
     />
   );
 }

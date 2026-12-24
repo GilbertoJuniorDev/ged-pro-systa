@@ -101,6 +101,10 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     return (this.rows.get(id) as Arquivo | undefined) ?? null;
   }
 
+  async findIdsEncerrados(): Promise<string[]> {
+    throw new Error('não usado');
+  }
+
   async update(id: string, data: UpdateArquivoData): Promise<Arquivo> {
     const current = this.rows.get(id);
     if (!current) throw new Error('not found');

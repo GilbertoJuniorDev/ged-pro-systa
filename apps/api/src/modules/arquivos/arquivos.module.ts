@@ -32,6 +32,6 @@ import { EnderecamentoModule } from '../enderecamento/enderecamento.module';
     RolesGuard,
     PermissionsGuard,
   ],
-  exports: [ArquivosService],
+  exports: [ArquivosService, ARQUIVO_REPOSITORY],
 })
 export class ArquivosModule {}

@@ -3,11 +3,12 @@ import path from 'node:path';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-import { MODO_USO, type ClasseDto, type ModoUso, type TemporalidadeDto } from '@ged/types';
+import { MODO_USO, type ClasseDto, type TemporalidadeDto } from '@ged/types';
 
+import { pedirApi } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { refreshSession } from './support/visual-check';
+import { passarAoModo, refreshSession } from './support/visual-check';
 import { measureOverflow } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
@@ -39,16 +40,8 @@ let apiUrl = '';
 let token = '';
 let desfazerPermissao: (() => Promise<void>) | undefined;
 
-async function api<T>(method: string, caminho: string, data?: unknown): Promise<T> {
-  const response = await admin.request.fetch(apiUrl + caminho, {
-    method,
-    headers: { authorization: `Bearer ${token}` },
-    ...(data === undefined ? {} : { data }),
-  });
-  if (!response.ok()) throw new Error(`${method} ${caminho}: ${response.status()} ${await response.text()}`);
-  const json = (response.status() === 204 ? {} : await response.json()) as { data: T };
-  return json.data;
-}
+const api = <T>(method: string, caminho: string, data?: unknown): Promise<T> =>
+  pedirApi<T>(admin.request, apiUrl + caminho, { method, token, data });
 
 /** Das filhas para as mães, que é a ordem que a API aceita. */
 async function apagarClassesDeTeste(): Promise<void> {
@@ -56,11 +49,6 @@ async function apagarClassesDeTeste(): Promise<void> {
   for (const { id } of [...classes].sort((a, b) => b.codigo.length - a.codigo.length)) {
     await api('DELETE', `/classes/${id}`);
   }
-}
-
-async function passarAoModo(modoUso: ModoUso): Promise<void> {
-  await modo?.ensure(modoUso);
-  await refreshSession(admin, modoUso);
 }
 
 const item = (codigo: string, tela: Page = page): Locator => tela.locator(`[role="treeitem"][data-codigo="${codigo}"]`);
@@ -110,7 +98,7 @@ test.beforeAll(async ({ browser }) => {
   token = sessao.user.accessToken;
   modo = createModeSwitcher(conexao, ORIGINAL_MODE_FILE);
   await modo.restore();
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(admin, modo, MODO_USO.GED);
 
   await apagarClassesDeTeste();
   const criar = (codigo: string, nome: string, mae?: ClasseDto) =>
@@ -371,7 +359,7 @@ test('usuário comum: sem a permissão só lê; com ela, edita', async ({ browse
 });
 
 test('RED: chama-se Categorias, não fala de prazos, e a Tabela não aparece', async () => {
-  await passarAoModo(MODO_USO.RED);
+  await passarAoModo(admin, modo, MODO_USO.RED);
   await page.setViewportSize(DESKTOP);
   await page.goto('/admin/plano-classificacao');
   await expect(page).toHaveURL(new RegExp(`${PLANO}$`));

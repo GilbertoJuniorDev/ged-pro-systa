@@ -69,6 +69,17 @@ export class ArquivosRepository implements IArquivoRepository {
     return this.repo.findOne({ where: { id }, relations: RELACOES });
   }
 
+  async findIdsEncerrados(ids: readonly string[]): Promise<string[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const rows = await this.repo.find({
+      where: { id: In([...ids]), status: ARQUIVO_STATUS.ENCERRADO },
+      select: { id: true },
+    });
+    return rows.map(({ id }) => id);
+  }
+
   async update(id: string, data: UpdateArquivoData): Promise<Arquivo> {
     await this.repo.update(id, data);
     return this.repo.findOneOrFail({ where: { id }, relations: RELACOES });

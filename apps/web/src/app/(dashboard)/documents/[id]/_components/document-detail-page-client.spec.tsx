@@ -65,7 +65,7 @@ function abrir({ documento = {}, dossie = {}, arquivo, permissoes = [], modoUso 
     '/auth/me': { departamentos: [] },
   };
   api.get.mockImplementation(async (path: string) => {
-    const resposta = respostas[path] ?? (path.includes('?') ? { data: [], total: 0, page: 1, limit: 20 } : []);
+    const resposta = respostas[path] ?? respostas[path.split('?')[0] ?? ''] ?? (path.includes('?') ? { data: [], total: 0, page: 1, limit: 20 } : []);
     if (resposta instanceof ApiError) throw resposta;
     return resposta;
   });

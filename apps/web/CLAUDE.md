@@ -27,6 +27,8 @@ export function useAlgo() {
 
 - `apiClient` (`lib/api-client.ts`): `get/post/put/patch/delete`, injeta `Authorization: Bearer` via `{ token }`, **desembrulha `.data`** do envelope, lança `ApiError` (`statusCode`, `code`). Uma consulta recusada com 400, 403 ou 404 não é repetida (`lib/query-retry.ts`).
 - Mutações: `useMutation` → `queryClient.invalidateQueries({ queryKey: [...] })` no `onSuccess` + toast `sonner` (`toast.success`/`toast.error`).
+- Ato sobre Arquivo, Dossiê ou Documento: `invalidarAcervo(queryClient)` (`hooks/invalidar-acervo.ts`), que alcança toda lista e contagem que o mostra. Ao excluir, passe também o id: o detalhe dele não é buscado de novo.
+- `Combobox` de Arquivo ou Dossiê: `useOpcoesDeArquivo`/`useOpcoesDeDossie` (`hooks/use-opcoes-do-acervo.ts`). Buscam no servidor e mantêm a opção escolhida mesmo fora do resultado.
 
 ## Formulários
 
@@ -125,7 +127,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Filtros**: `FilterBar` com `FilterSelect` (`onSearch` quando as opções passam de uma página). O estado é o endereço, por `useExplorerParams`: `setParams` para mudar, `hrefFor` para links. Valor inválido no endereço vale como nenhum. Filtro novo entra em `ExplorerParams`, em `FILTROS` e em `setTab`.
 - **Menu da linha**: `rowActions` (`components/documents/row-actions.ts`) fixa ordem, nomes e ícones. Documento só oferece escrita com a permissão **e** `podeAlterar`, que a API informa por item.
 - **Trilha**: `ExplorerBreadcrumb`, no topo da página.
-- **Arquivos**: `ArquivosList` é a mesma lista no Acervo e em `/documents/arquivos`; mude-a num lugar só. Não há tela de detalhe: abrir um Arquivo é `/documents?arquivo=<id>` (`ArquivoPanel`), com os dados e os atos dele, e o endereço antigo desvia no `middleware.ts`. Os atos vêm de `useArquivoAcoes`, e Remover depende de `temDossies`, não de `dossiesCount`, que só conta os Dossiês visíveis ao usuário.
+- **Arquivos**: `ArquivosList` é a mesma lista no Acervo e em `/documents/arquivos`; mude-a num lugar só. Não há tela de detalhe: abrir um Arquivo é `/documents?arquivo=<id>` (`ArquivoPanel`), com os dados e os atos dele, e o endereço antigo desvia no `middleware.ts`. Os atos vêm de `useArquivoAcoes`, e Remover depende de `temDossies`, não de `dossiesCount`, que só conta os do Departamento ativo.
 - **Dossiês**: `DossiesTable` serve à aba, a Avulsos e ao Arquivo aberto. Dentro de um item, os filtros do endereço são da lista de onde se veio: só a busca do próprio nível vale.
 - **Local de um Arquivo**: `LocalDoArquivo` (`resumido` nas listas): o caminho no Endereçamento, "Digital" ou "Sem local".
 - **Validade**: mostre com `ValidadeDoDocumento`. Quem decide se venceu é a API (`vencido`); não compare datas na web. Data sem hora se formata com `formatarDataCivil`.
@@ -150,7 +152,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Plano**: `ClasseTree` é a árvore (padrão "tree view" da ARIA: uma parada do Tab, setas, Home, End, `*`, letras); o que está expandido e a busca ficam em `useArvoreClasses`, e as contas, puras, em `arvore-classes.ts`. A edição (`ClasseEdicao`) é painel ao lado a partir de 768 px e `Dialog` abaixo, com o mesmo formulário: girar o aparelho não perde o digitado. Escolher entre os dois é o caso de `useMediaQuery`, que só serve ao que aparece depois de um ato da pessoa.
 - A tela não usa `overflow-y-auto` no `<main>`: quem rola é a casca, e só assim o painel `sticky` fica à vista.
 - **Prazos e Destinação só na Tabela de Temporalidade.** O Plano leva a ela por `?classe=<id>`. Uma versão publicada nunca muda: "Editar prazos" parte da vigente e publica outra. A tabela lê `GET /classes/temporalidades-vigentes`, uma consulta para o plano inteiro; não peça o histórico Classe a Classe.
-- **No RED** a tela se chama Categorias: textos em `usePlanoVocabulario`, recusas da API em `lib/recusas-de-classe.ts` (mensagem nova da API sobre Classe entra lá) e o nome no menu em `noRed`.
+- **No RED** a tela se chama Categorias: textos em `usePlanoVocabulario`, recusas da API em `lib/recusas-de-classe.ts` (pelo código `RECUSA_DE_CLASSE` de `@ged/types`, que vem em `error.details.recusa`; recusa nova ganha um código e entra lá) e o nome no menu em `noRed`.
 - Criar, editar, remover e publicar pedem `DOCUMENT_SERIES_MANAGE`, como na API; sem ela a tela é de leitura.
 - Clique real, com administrador e usuário comum: `test/e2e/plano-temporalidade.e2e.spec.ts`.
 
@@ -227,7 +229,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 
 ## Testes
 
-Jest + Testing Library, `*.spec.ts(x)` co-localizado; E2E Playwright em `test/e2e/*.e2e.spec.ts`. Antes de finalizar, aplicar [`docs/agents/code-review.md`](../../docs/agents/code-review.md).
+Jest + Testing Library, `*.spec.ts(x)` co-localizado; E2E Playwright em `test/e2e/*.e2e.spec.ts`. Antes de finalizar, aplicar [`docs/agents/code-review.md`](../../docs/agents/code-review.md). No e2e, o pedido direto à API é o de `support/api.ts` e a troca de modo, `passarAoModo` (`support/visual-check.ts`).
 
 - **jsdom não faz layout.** `getByRole(...)` + `fireEvent.click` passa mesmo quando o usuário não consegue clicar (input `sr-only`, elemento coberto, `pointer-events-none`). Em controle interativo novo ou alterado (checkbox, toggle, input customizado), não confie só em teste de componente: confirme com clique real no navegador/Playwright (que falha se o alvo não é visível/clicável).
 - **Controle customizado = input real clicável.** Em `Checkbox` & cia., o `<input>` nativo precisa cobrir a área visual (`absolute inset-0 opacity-0`), nunca `sr-only` ao lado de um `span` decorativo. Não dependa de `<label>` do chamador para o clique funcionar. Ao usar um controle `ui/*` em lugar novo (ex.: célula de tabela), cheque se ele funciona sem label em volta.

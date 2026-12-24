@@ -1,29 +1,25 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import Link from 'next/link';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { nomeDoDocumentoPeloFicheiro } from '@ged/utils';
 import type { DocumentoProtocoladoDto } from '@/types';
-import { useUploadDocument } from '@/hooks/use-documents';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { usePermissions } from '@/hooks/use-permissions';
-import { ApiError } from '@/lib/api-client';
-import { EnvioIds } from '@/lib/envio-id';
 import { FormSection } from '@/components/ui/form-section';
-import { InfoNote } from '@/components/ui/info-note';
 import { LeavePageGuard } from '@/components/ui/leave-page-guard';
 import { ReadOnlyField } from '@/components/ui/read-only-field';
 import { ConfidentialitySection } from './confidentiality-section';
 import { DepartamentoField } from './departamento-field';
 import { DocumentoDropzone } from './documento-dropzone';
+import { AcoesDoProtocolo, AvisoDepartamentoTrocado } from './acoes-do-protocolo';
 import { FalhaDoEnvio, ProgressoDoEnvio } from './envio-do-protocolo';
-import { somenteDigitos } from './interessado-fields';
 import { NomeDescricaoFields } from './nome-descricao-fields';
 import { OndeGuardarFields } from './onde-guardar-fields';
 import { ProtocoloFields } from './protocolo-fields';
+import { useEnvioDoProtocolo } from './use-envio-do-protocolo';
 import { ValidadeField } from './validade-field';
 import { baseSchema, gedSchema, valoresIniciais, type UploadDocumentFormData } from './upload-document-schema';
 
@@ -32,7 +28,7 @@ interface Props {
 }
 
 export function UploadDocumentForm({ onRegistrado }: Props) {
-  const upload = useUploadDocument();
+  const envio = useEnvioDoProtocolo(onRegistrado);
   const { department: ativo } = useActiveDepartment();
   // O departamento em que o formulário foi aberto. Trocado em outra aba, a tela fica com o que foi
   // digitado (ver `useDepartmentSwitch`), e o envio espera a pessoa dizer para onde vai.
@@ -44,9 +40,6 @@ export function UploadDocumentForm({ onRegistrado }: Props) {
 
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [falha, setFalha] = useState<unknown>(null);
-  const [envioIds] = useState(() => new EnvioIds());
-  const enviando = useRef(false);
   const nomeSugerido = useRef('');
 
   const form = useForm<UploadDocumentFormData>({
@@ -84,56 +77,20 @@ export function UploadDocumentForm({ onRegistrado }: Props) {
 
   function onSubmit(data: UploadDocumentFormData) {
     if (!file) return onInvalid();
-    // O segundo clique chega antes de o botão ser desabilitado.
-    if (enviando.current || trocado) return;
-    enviando.current = true;
-    setFalha(null);
-    upload.mutate(
-      {
-        file,
-        envioId: envioIds.de(file),
-        nome: data.nome,
-        descricao: data.descricao || undefined,
-        validade: data.validade || undefined,
-        nivelAcesso: data.confidentiality.nivelAcesso,
-        departamentoId: destino?.id,
-        classeId: data.avulso && data.classeId ? data.classeId : undefined,
-        dossieId: data.avulso ? undefined : data.dossieId,
-        destaque: data.confidentiality.destaque,
-        exigeCadastro: data.confidentiality.exigeCadastro,
-        accessDepartamentoIds: data.confidentiality.accessDepartamentoIds,
-        accessUserIds: data.confidentiality.accessUserIds,
-        dataDocumento: data.protocolo.dataDocumento,
-        origem: data.protocolo.origem,
-        tipoDocumentalId: data.protocolo.tipoDocumentalId,
-        interessadoNome: data.protocolo.interessadoNome.trim() || undefined,
-        interessadoDocumento: somenteDigitos(data.protocolo.interessadoDocumento) || undefined,
-      },
-      {
-        onSuccess: onRegistrado,
-        onError: (error) => {
-          // Recusado de vez por este id (ex.: já registrado e excluído): o próximo é outro envio.
-          if (error instanceof ApiError && error.statusCode === 409) envioIds.esquecer(file);
-          setFalha(error);
-        },
-        onSettled: () => {
-          enviando.current = false;
-        },
-      },
-    );
+    if (!trocado) envio.enviar(file, data, destino?.id);
   }
 
   return (
     <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
       {/* Trocar de departamento ou sair descarta o que foi preenchido: pergunta antes. */}
       <LeavePageGuard active={isDirty || file !== null} />
-      <fieldset disabled={upload.isPending} className="min-w-0 space-y-6">
+      <fieldset disabled={envio.isPending} className="min-w-0 space-y-6">
         <DocumentoDropzone
           file={file}
           fileError={fileError}
           onFileChange={escolherFicheiro}
           onFileError={setFileError}
-          disabled={upload.isPending}
+          disabled={envio.isPending}
         />
 
         <FormSection title="Identificação">
@@ -205,42 +162,15 @@ export function UploadDocumentForm({ onRegistrado }: Props) {
       </fieldset>
 
       <div className="mt-6 space-y-4 border-t border-border pt-5">
-        {trocado && !upload.isPending && (
-          <InfoNote>
-            <p>
-              O Departamento ativo agora é {ativo.nome}, trocado em outra aba, e este protocolo começou em{' '}
-              {destino?.nome ?? 'outro departamento'}. Para continuar aqui, use {ativo.nome} e escolha de novo onde
-              guardar.
-            </p>
-            <button
-              type="button"
-              onClick={usarDepartamentoAtivo}
-              className="min-h-11 cursor-pointer font-medium text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Usar {ativo.nome}
-            </button>
-          </InfoNote>
+        {trocado && !envio.isPending && (
+          <AvisoDepartamentoTrocado ativo={ativo.nome} destino={destino?.nome} onUsarAtivo={usarDepartamentoAtivo} />
         )}
-        {upload.isPending && <ProgressoDoEnvio percent={upload.progresso} />}
-        {falha !== null && !upload.isPending && <FalhaDoEnvio error={falha} />}
-        {isSubmitted && (!isValid || !file) && !upload.isPending && (
+        {envio.isPending && <ProgressoDoEnvio percent={envio.progresso} />}
+        {envio.falha !== null && !envio.isPending && <FalhaDoEnvio error={envio.falha} />}
+        {isSubmitted && (!isValid || !file) && !envio.isPending && (
           <p className="text-sm text-danger">Confira os campos destacados acima.</p>
         )}
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Link
-            href="/documents"
-            className="flex min-h-11 items-center justify-center rounded-pill px-5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Cancelar
-          </Link>
-          <button
-            type="submit"
-            disabled={upload.isPending || trocado}
-            className="min-h-11 cursor-pointer rounded-pill bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {upload.isPending ? 'Protocolando…' : 'Protocolar Documento'}
-          </button>
-        </div>
+        <AcoesDoProtocolo isPending={envio.isPending} bloqueado={trocado} />
       </div>
     </form>
   );

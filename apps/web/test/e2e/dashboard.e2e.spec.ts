@@ -1,10 +1,10 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
-import { MODO_USO, type ModoUso } from '@ged/types';
+import { MODO_USO } from '@ged/types';
 
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { refreshSession } from './support/visual-check';
+import { passarAoModo } from './support/visual-check';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE } from './support/visual-state';
 
@@ -34,11 +34,6 @@ async function valor(nome: string): Promise<number> {
 async function totalDasListas(): Promise<number> {
   const paginas = await page.getByText(/^\d+ \S.* · Página/).allInnerTexts();
   return paginas.reduce((soma, texto) => soma + Number.parseInt(texto, 10), 0);
-}
-
-async function passarAoModo(modoUso: ModoUso): Promise<void> {
-  await modo?.ensure(modoUso);
-  await refreshSession(context, modoUso);
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -77,7 +72,7 @@ const ATALHOS = {
 for (const modoUso of [MODO_USO.GED, MODO_USO.RED]) {
   test(`${modoUso}: cada cartão abre a lista que ele conta`, async () => {
     test.setTimeout(240_000);
-    await passarAoModo(modoUso);
+    await passarAoModo(context, modo, modoUso);
 
     for (const [nome, destino] of Object.entries(ATALHOS[modoUso])) {
       await page.goto('/');
@@ -91,7 +86,7 @@ for (const modoUso of [MODO_USO.GED, MODO_USO.RED]) {
 }
 
 test('no GED, Aguardando destinação e Armazenamento não levam a lugar nenhum', async () => {
-  await passarAoModo(MODO_USO.GED);
+  await passarAoModo(context, modo, MODO_USO.GED);
   await page.goto('/');
   for (const nome of ['Aguardando destinação', 'Armazenamento']) {
     await expect(cartao(nome)).toBeVisible();

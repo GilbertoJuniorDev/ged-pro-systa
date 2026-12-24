@@ -75,13 +75,15 @@ export function DocumentsPageClient() {
               </button>
             )
           ) : (
-            <Link
-              href="/documents/upload"
-              className="flex items-center gap-2 rounded-pill bg-primary px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-            >
-              <Plus className="h-4 w-4" />
-              Protocolar
-            </Link>
+            hasPermission('DOCUMENTS_CREATE') && (
+              <Link
+                href="/documents/upload"
+                className="flex items-center gap-2 rounded-pill bg-primary px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+              >
+                <Plus className="h-4 w-4" />
+                Protocolar
+              </Link>
+            )
           )}
         </div>
       </div>

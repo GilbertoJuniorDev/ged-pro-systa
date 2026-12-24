@@ -14,6 +14,8 @@ import type {
   ResponsavelArquivoDto,
   UpdateArquivoInput,
 } from '../types';
+import { invalidarAcervo } from './invalidar-acervo';
+import { useActiveDepartment } from './use-active-department';
 
 export type CreateArquivoPayload = CreateArquivoInput;
 export type UpdateArquivoPayload = UpdateArquivoInput;
@@ -89,13 +91,17 @@ export function useResponsaveisArquivo() {
   });
 }
 
+/** Um Arquivo, com `dossiesCount` contado no Departamento ativo, como na lista. */
 export function useArquivo(id: string | undefined) {
   const { data: session } = useSession();
+  const { departmentId } = useActiveDepartment();
 
   return useQuery({
-    queryKey: ['arquivos', 'detail', id],
+    queryKey: ['arquivos', 'detail', id, departmentId],
     queryFn: () =>
-      apiClient.get<ArquivoDto>(`/arquivos/${id}`, { token: session?.user?.accessToken }),
+      apiClient.get<ArquivoDto>(`/arquivos/${id}${buildQueryString({ departamentoId: departmentId })}`, {
+        token: session?.user?.accessToken,
+      }),
     enabled: !!session?.user?.accessToken && !!id,
   });
 }
@@ -108,7 +114,7 @@ export function useCreateArquivo() {
     mutationFn: (payload: CreateArquivoPayload) =>
       apiClient.post<ArquivoDto>('/arquivos', payload, { token: session?.user?.accessToken }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
+      invalidarAcervo(queryClient);
       toast.success('Arquivo criado com sucesso!');
     },
     onError: (err) => {
@@ -128,10 +134,7 @@ export function useUpdateArquivo() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
-      // Elevar o nível do arquivo pode elevar dossiês e documentos contidos (cascata).
-      void queryClient.invalidateQueries({ queryKey: ['dossies'] });
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      invalidarAcervo(queryClient);
       toast.success('Arquivo atualizado com sucesso!');
     },
     onError: (err) => {
@@ -151,10 +154,7 @@ export function useEncerrarArquivo() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      // Encerrar/reabrir muda a contagem de prazos e a Situação dos documentos.
-      void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
-      void queryClient.invalidateQueries({ queryKey: ['dossies'] });
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      invalidarAcervo(queryClient);
       toast.success('Arquivo encerrado com sucesso!');
     },
     onError: (err) => {
@@ -174,10 +174,7 @@ export function useReabrirArquivo() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      // Encerrar/reabrir muda a contagem de prazos e a Situação dos documentos.
-      void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
-      void queryClient.invalidateQueries({ queryKey: ['dossies'] });
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      invalidarAcervo(queryClient);
       toast.success('Arquivo reaberto com sucesso!');
     },
     onError: (err) => {
@@ -194,8 +191,8 @@ export function useDeleteArquivo() {
   return useMutation({
     mutationFn: (id: string) =>
       apiClient.delete<void>(`/arquivos/${id}`, { token: session?.user?.accessToken }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
+    onSuccess: (_data, id) => {
+      invalidarAcervo(queryClient, id);
       toast.success('Arquivo removido com sucesso!');
     },
     onError: (err) => {

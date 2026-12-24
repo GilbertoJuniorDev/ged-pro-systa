@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FileQuestion } from 'lucide-react';
 import type { DocumentDto } from '@/types';
-import { ApiError } from '@/lib/api-client';
+import { naoExiste } from '@/lib/nao-existe';
 import { useDocument } from '@/hooks/use-documents';
 import { useCancelarPedidoExclusao } from '@/hooks/use-exclusao-pendente';
 import { useLocalizacaoDoDocumento } from '@/hooks/use-localizacao-do-documento';
@@ -23,9 +23,6 @@ import { DocumentMetadados } from './document-metadados';
 import { DocumentTrilha } from './document-trilha';
 import { EditConfidentialityDialog } from './edit-confidentiality-dialog';
 
-// Um id malformado no endereço dá 400; na Lixeira ou fora do acesso do usuário, 404.
-const NAO_EXISTE: readonly number[] = [400, 404];
-
 type Janela = { readonly tipo: JanelaDoCabecalho } | AtoDoCiclo;
 
 const Tela = ({ children }: { readonly children: ReactNode }) => (
@@ -36,7 +33,7 @@ export function DocumentDetailPageClient({ id }: { readonly id: string }) {
   const router = useRouter();
   const { data: document, error } = useDocument(id);
   const [foiExcluido, setFoiExcluido] = useState(false);
-  const naoExiste = error instanceof ApiError && NAO_EXISTE.includes(error.statusCode);
+  const inexistente = naoExiste(error);
 
   // Excluído por aqui: a consulta já responde 404 enquanto o Acervo abre.
   if (foiExcluido || (!document && !error)) {
@@ -51,14 +48,14 @@ export function DocumentDetailPageClient({ id }: { readonly id: string }) {
   }
 
   // Uma releitura que falha por outro motivo não apaga o que já está na tela.
-  if (!document || naoExiste) {
+  if (!document || inexistente) {
     return (
       <Tela>
         <EmptyState
           icon={<FileQuestion className="size-8" strokeWidth={1.5} aria-hidden="true" />}
-          title={naoExiste ? 'Documento não encontrado.' : 'Erro ao carregar o documento.'}
+          title={inexistente ? 'Documento não encontrado.' : 'Erro ao carregar o documento.'}
           suggestions={
-            naoExiste ? ['Ele pode estar na Lixeira, ter sido apagado, ou você não tem acesso a ele.'] : undefined
+            inexistente ? ['Ele pode estar na Lixeira, ter sido apagado, ou você não tem acesso a ele.'] : undefined
           }
           action={
             <Link

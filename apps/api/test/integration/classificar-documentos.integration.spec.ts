@@ -7,7 +7,6 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import {
-  Arquivo,
   Department,
   type Document,
   DocumentAccessDepartment,
@@ -32,6 +31,7 @@ import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-c
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
 import { DossiesController } from '@/modules/dossies/dossies.controller';
+import { ARQUIVO_REPOSITORY } from '@/modules/arquivos/arquivos.service';
 import { DossiesService, DOSSIE_REPOSITORY } from '@/modules/dossies/dossies.service';
 import type {
   CreateDossieData,
@@ -428,7 +428,10 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
           provide: getRepositoryToken(Department),
           useValue: { findOne: jest.fn().mockResolvedValue({ id: DEPT }) },
         },
-        { provide: getRepositoryToken(Arquivo), useValue: { findOne: jest.fn() } },
+        {
+          provide: ARQUIVO_REPOSITORY,
+          useValue: { findById: jest.fn(), findIdsEncerrados: jest.fn().mockResolvedValue([]) },
+        },
         {
           provide: getRepositoryToken(Dossie),
           useValue: {

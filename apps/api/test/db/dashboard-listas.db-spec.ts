@@ -141,13 +141,16 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
       naoUsado, naoUsado, naoUsado, naoUsado, naoUsado, naoUsado,
       userDepartments, naoUsado, naoUsado, modo, naoUsado,
     );
+    const arquivosRepository = new ArquivosRepository(
+      repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User),
+    );
     arquivos = new ArquivosService(
-      new ArquivosRepository(repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User)),
+      arquivosRepository,
       naoUsado, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado,
     );
     const dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),
-      naoUsado, naoUsado, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado,
+      naoUsado, arquivosRepository, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado,
     );
     fila = new ClassificarDocumentosService(dossies, documents, naoUsado, userDepartments, naoUsado);
     papeis = [

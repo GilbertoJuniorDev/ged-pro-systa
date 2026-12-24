@@ -13,7 +13,7 @@ import {
   NIVEL_ENDERECAMENTO_LABEL,
   niveisPermitidosSob,
 } from '@/lib/enderecamento';
-import * as s from '../plano-classificacao/form-styles';
+import * as s from '@/components/ui/form-styles';
 
 const schema = z.object({
   nome: z.string().trim().min(1, 'Informe o nome do local').max(150, 'Máximo 150 caracteres'),

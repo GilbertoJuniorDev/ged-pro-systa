@@ -141,12 +141,28 @@ describe('ArquivosController', () => {
     });
   });
 
+  describe('dossiesCount', () => {
+    it('should count in the departamento of the request, in the list and in the detail', async () => {
+      arquivosService.findAll.mockResolvedValue({ data: [makeArquivo()], total: 1, page: 1, limit: 20 });
+      arquivosService.findOne.mockResolvedValue(makeArquivo());
+      const user = makeJwtPayload();
+
+      await controller.findAll({ departamentoId: 'dept-1' }, user);
+      await controller.findOne('arquivo-1', { departamentoId: 'dept-1' }, user);
+
+      expect(arquivosService.countDossiesByArquivo.mock.calls).toEqual([
+        [['arquivo-1'], user, 'dept-1'],
+        [['arquivo-1'], user, 'dept-1'],
+      ]);
+    });
+  });
+
   describe('findOne', () => {
     it('should return an arquivo by id with departamentoIds', async () => {
       arquivosService.findOne.mockResolvedValue(makeArquivo());
       arquivosService.findDepartamentoIds.mockResolvedValue(['dept-2']);
 
-      const result = await controller.findOne('arquivo-1', makeJwtPayload());
+      const result = await controller.findOne('arquivo-1', {}, makeJwtPayload());
 
       expect(result.id).toBe('arquivo-1');
       expect(result.departamentoIds).toEqual(['dept-2']);
@@ -155,7 +171,7 @@ describe('ArquivosController', () => {
     it('should throw NotFoundException when arquivo does not exist', async () => {
       arquivosService.findOne.mockRejectedValue(new NotFoundException());
 
-      await expect(controller.findOne('non-existent', makeJwtPayload())).rejects.toThrow(
+      await expect(controller.findOne('non-existent', {}, makeJwtPayload())).rejects.toThrow(
         NotFoundException,
       );
     });

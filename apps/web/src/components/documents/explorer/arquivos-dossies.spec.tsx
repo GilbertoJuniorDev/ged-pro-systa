@@ -187,7 +187,7 @@ describe('Arquivos, iguais no Acervo e na tela Arquivos', () => {
     abrir(nome);
     const casos = [
       ['Contratos', /tem Dossiês.*antes/],
-      ['De outro setor', /outro departamento/],
+      ['De outro setor', /Dossiês de outro departamento\. .*antes/],
     ] as const;
     for (const [arquivo, motivo] of casos) {
       expect(await acoesDe(arquivo)).toEqual(['Abrir', 'Editar', 'Encerrar', 'Remover']);
@@ -233,6 +233,14 @@ describe('Dentro de um Arquivo, no Acervo', () => {
     expect(screen.getByRole('heading', { name: 'FIN-2026-001 — Contratos' })).toBeInTheDocument();
   });
 
+  it('should ask for the count of the Departamento ativo, as the list does, when an Arquivo is open', async () => {
+    respostas['/arquivos/a1'] = { ...ARQUIVO, dossiesCount: 1, temDossies: true };
+    abrir('acervo', 'arquivo=a1');
+    await screen.findByRole('link', { name: 'Processo 1' });
+    expect(consulta('/arquivos/a1')).toEqual({ departamentoId: FIN.id });
+    expect(consulta('/dossies')).toMatchObject({ departamentoId: FIN.id, arquivoId: 'a1' });
+  });
+
   it.each([
     ['ABERTO', ['Editar', 'Encerrar', 'Remover']],
     ['ENCERRADO', ['Reabrir', 'Remover']],
@@ -269,6 +277,8 @@ describe('Dentro de um Arquivo, no Acervo', () => {
     };
     abrir('acervo', 'arquivo=a1');
     expect(await screen.findByText('Este arquivo é de outro departamento: Recursos Humanos.')).toBeInTheDocument();
+    // O número seria o do Departamento ativo, e aqui não há lista dele.
+    expect(within(screen.getByRole('region', { name: 'Dados do arquivo' })).queryByText('Dossiês')).toBeNull();
     expect(await acoesDe('Contratos')).toEqual(['Editar', 'Encerrar', 'Remover']);
     expect(screen.queryByRole('button', { name: 'Vincular dossiê' })).not.toBeInTheDocument();
   });

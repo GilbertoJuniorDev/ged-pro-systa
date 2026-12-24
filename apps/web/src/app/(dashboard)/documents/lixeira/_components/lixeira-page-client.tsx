@@ -76,7 +76,7 @@ export function LixeiraPageClient() {
                   doc.departamentoId === null ? (
                     <SemDepartamentoBadge />
                   ) : (
-                    nomeDepartamento(doc.departamentoId)
+                    (nomeDepartamento(doc.departamentoId) ?? '—')
                   ),
               },
               { header: 'Motivo', cell: (doc) => doc.motivoExclusao, className: 'md:max-w-xs' },

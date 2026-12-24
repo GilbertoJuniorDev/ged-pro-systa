@@ -15,7 +15,7 @@ export interface ArquivoQueryFilter {
   readonly enderecamentoIds?: readonly string[];
 }
 
-// Dossiês de um Arquivo, para um usuário. `temDossies` inclui os que ele não pode abrir, sem
+// Dossiês de um Arquivo, para um usuário. `temDossies` inclui os que `visiveis` não conta, sem
 // dizer quantos são: o Arquivo não pode ser removido enquanto houver algum.
 export interface DossiesNoArquivo {
   readonly visiveis: number;
@@ -70,6 +70,8 @@ export interface IArquivoRepository {
   // Total do mesmo filtro da listagem; página e limite são ignorados.
   count(filter: ArquivoQueryFilter): Promise<number>;
   findById(id: string): Promise<Arquivo | null>;
+  // Dentre estes Arquivos, os que estão encerrados.
+  findIdsEncerrados(ids: readonly string[]): Promise<string[]>;
   update(id: string, data: UpdateArquivoData): Promise<Arquivo>;
   delete(id: string): Promise<void>;
   findDepartamentoIds(arquivoId: string): Promise<string[]>;

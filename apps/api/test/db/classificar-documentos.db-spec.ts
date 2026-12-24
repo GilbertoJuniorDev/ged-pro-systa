@@ -2,6 +2,7 @@ import type { DataSource, EntityManager, QueryRunner } from 'typeorm';
 import {
   ARQUIVO_STATUS,
   Arquivo,
+  ArquivoDepartment,
   Classe,
   Department,
   Document,
@@ -14,6 +15,7 @@ import {
 } from '@ged/database';
 import type { ModoUso } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
+import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
 import { ClassesRepository } from '@/modules/classes/classes.repository';
 import { ClassesService } from '@/modules/classes/classes.service';
 import { TemporalidadesRepository } from '@/modules/classes/temporalidades.repository';
@@ -121,9 +123,12 @@ describe('Fila Classificar documentos (Postgres)', () => {
       naoUsado, naoUsado, classes, repo(Dossie), naoUsado, naoUsado,
       userDepartments, manager as never, naoUsado, modo, permissoes,
     );
+    const arquivos = new ArquivosRepository(
+      repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User),
+    );
     dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),
-      repo(Department), repo(Arquivo), userDepartments, classes, naoUsado, modo, permissoes,
+      repo(Department), arquivos, userDepartments, classes, naoUsado, modo, permissoes,
     );
     fila = new ClassificarDocumentosService(
       dossies, documents, classes, userDepartments, new ClassificarEmLoteUseCase(manager as never),

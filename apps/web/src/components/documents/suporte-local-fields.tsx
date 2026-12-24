@@ -5,9 +5,8 @@ import { SUPORTE_ARQUIVO } from '@/types';
 import { useEnderecamentos } from '@/hooks/use-enderecamento';
 import { caminhoDoLocal, opcoesDeLocal, SUPORTE_ARQUIVO_LABEL } from '@/lib/enderecamento';
 import { Combobox } from '@/components/ui/combobox';
+import { LABEL_CLASS } from '@/components/ui/form-styles';
 import { localParaGravar, type ArquivoFormData, type LocalSalvo } from './arquivo-form';
-
-const LABEL_CLASS = 'mb-1 block text-sm text-muted-foreground';
 
 const SUPORTE_OPTIONS = Object.values(SUPORTE_ARQUIVO).map((value) => ({
   value,

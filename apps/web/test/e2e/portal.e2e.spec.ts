@@ -6,7 +6,9 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import { COPYRIGHT_NOTICE, DEFAULT_PALETTE } from '@ged/types';
 import { deriveSemanticTokens, SEMANTIC_TOKEN_NAMES, THEME_MODES, type Palette, type ThemeMode } from '@ged/utils';
 
+import { pedirApi, type CorpoDoPedido } from './support/api';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, hasAdminCredentials, MISSING_CREDENTIALS_REASON } from './support/login';
+import { API_URL } from './support/visual-api';
 import { measureOverflow, waitForSettledLayout } from './support/visual-layout';
 import { VISUAL_OUT_DIR } from './support/visual-state';
 
@@ -20,11 +22,6 @@ import { VISUAL_OUT_DIR } from './support/visual-state';
 
 test.describe.configure({ mode: 'serial' });
 
-const API_URL = (
-  process.env['API_INTERNAL_URL'] ??
-  process.env['NEXT_PUBLIC_API_URL'] ??
-  'http://localhost:3333'
-).replace(/\/$/, '');
 const APARENCIA = '/admin/appearance/portal';
 const LARGURAS = [375, 768, 1024, 1440] as const;
 /** Amarelos: branco sobre eles não passa de 1,6:1, então tudo depende da derivação. */
@@ -44,13 +41,8 @@ let request: APIRequestContext;
 let token = '';
 let original: Aparencia | null = null;
 
-async function api<T>(method: string, rota: string, corpo: { data?: unknown; multipart?: Record<string, { name: string; mimeType: string; buffer: Buffer }> } = {}): Promise<T> {
-  const headers = token ? { authorization: `Bearer ${token}` } : undefined;
-  const resposta = await request.fetch(API_URL + rota, { method, headers, ...corpo });
-  if (!resposta.ok()) throw new Error(`${method} ${rota}: ${resposta.status()} ${await resposta.text()}`);
-  const json = (await resposta.json().catch(() => ({}))) as { data: T };
-  return json.data;
-}
+const api = <T>(method: string, rota: string, corpo: CorpoDoPedido = {}): Promise<T> =>
+  pedirApi<T>(request, API_URL + rota, { method, token, ...corpo });
 
 async function salvar(mudancas: Partial<Aparencia>): Promise<void> {
   if (!original) throw new Error('sem a Aparência original');
@@ -197,7 +189,7 @@ for (const [nome, paleta] of [
       await abrir(page, tema);
 
       const tokens = esperados(paleta);
-      const classe = page.getByRole('button', { name: /Todas as classes/ });
+      const classe = page.getByRole('button', { name: /^Todas as (classes|categorias)/ });
       for (const alvo of [page.locator('.ged-portal'), page.getByRole('banner').getByText('Systa GED Pro'), classe]) {
         expect(await tokensEm(alvo)).toEqual(tokens);
       }
@@ -342,7 +334,7 @@ test('busca, filtro por Classe e páginas continuam a funcionar sem sessão', as
   expect((await busca).url()).toContain('page=1');
 
   const filtro = pedido('classeId=c1');
-  await page.getByRole('button', { name: /Todas as classes/ }).click();
+  await page.getByRole('button', { name: /^Todas as (classes|categorias)/ }).click();
   await page.getByRole('option', { name: '010.1 — Contratos' }).click();
   expect((await filtro).url()).toContain('search=edital');
 });

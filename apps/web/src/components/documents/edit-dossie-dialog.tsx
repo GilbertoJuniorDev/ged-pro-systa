@@ -62,7 +62,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
       isPending={update.isPending}
       isDirty={form.formState.isDirty}
     >
-      <DepartamentoField nome={nomeDepartamento(dossie.departamentoId)} />
+      <DepartamentoField nome={nomeDepartamento(dossie.departamentoId) ?? '—'} />
       <DossieFields form={form} departamentoId={dossie.departamentoId} isEdicao />
     </Dialog>
   );

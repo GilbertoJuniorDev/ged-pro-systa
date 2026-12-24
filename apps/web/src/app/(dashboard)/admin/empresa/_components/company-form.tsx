@@ -160,7 +160,7 @@ export function CompanyForm({ company }: { readonly company: CompanyDto | null }
             <DatePicker value={form.situacaoCadastralData || undefined} onChange={(v) => update('situacaoCadastralData', v)} />
           </div>
           <label className="flex items-center gap-2 text-sm text-muted-foreground mt-7">
-            <Checkbox checked={form.matriz} onChange={(e) => update('matriz', (e.target as HTMLInputElement).checked)} />
+            <Checkbox checked={form.matriz} onChange={(e) => update('matriz', e.target.checked)} />
             É matriz
           </label>
         </div>

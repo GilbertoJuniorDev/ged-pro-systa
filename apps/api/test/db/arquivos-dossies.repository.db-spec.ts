@@ -199,6 +199,24 @@ describe('Arquivos e Dossiês (Postgres)', () => {
       ]);
     });
 
+    it('should match the list of the Departamento ativo, when one is given', async () => {
+      for (const [, quem] of PAPEIS) {
+        for (const departamentoId of [fin, rh]) {
+          const ids = [doFin, doRhLiberado, doRh];
+          const mapa = await arquivos.countDossiesByArquivo(ids, quem(), departamentoId);
+          for (const arquivoId of ids) {
+            const { total } = await dossies.findAll({ arquivoId, departamentoId }, quem());
+            expect(mapa.get(arquivoId)?.visiveis ?? 0).toBe(total);
+          }
+          // Remover depende de haver algum Dossiê, de qualquer departamento.
+          expect(ids.map((id) => mapa.get(id)?.temDossies ?? false)).toEqual([true, true, false]);
+        }
+      }
+      const admin = usuario(ROLE.ADMIN, 'admin');
+      expect((await arquivos.countDossiesByArquivo([doRhLiberado], admin, fin)).get(doRhLiberado)?.visiveis).toBe(0);
+      expect((await arquivos.countDossiesByArquivo([doRhLiberado], admin, rh)).get(doRhLiberado)?.visiveis).toBe(2);
+    });
+
     it('should refuse to remove an Arquivo with Dossiês the user cannot see, and remove an empty one', async () => {
       const tentar = async (id: string, quem: JwtPayload): Promise<void> => {
         await manager.query('SAVEPOINT remocao'); // o erro da FK aborta a transação do teste

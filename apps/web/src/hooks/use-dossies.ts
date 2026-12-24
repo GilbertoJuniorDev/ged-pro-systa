@@ -13,6 +13,7 @@ import type {
   ReabrirInput,
   UpsertDossieInput,
 } from '../types';
+import { invalidarAcervo } from './invalidar-acervo';
 
 export type CreateDossiePayload = UpsertDossieInput;
 
@@ -80,14 +81,6 @@ export function useDossie(id: string | undefined) {
   });
 }
 
-// Lista simples de dossiês para preencher um Combobox (ex.: formulário de upload, seletor de
-// dossiê ao criar/editar arquivo). Embrulha useDossies e desembrulha `.data` — quem consome só
-// quer o array, não a paginação.
-export function useDossieOptions(departamentoId?: string, search?: string) {
-  const query = useDossies({ departamentoId, search, limit: 100 });
-  return { ...query, data: query.data?.data };
-}
-
 export function useCreateDossie() {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
@@ -98,9 +91,7 @@ export function useCreateDossie() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      // O Arquivo mostra quantos Dossiês tem, e só pode ser removido sem nenhum.
-      void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
-      void queryClient.invalidateQueries({ queryKey: ['dossies'] });
+      invalidarAcervo(queryClient);
       toast.success('Dossiê criado com sucesso!');
     },
     onError: (err) => {
@@ -120,11 +111,7 @@ export function useUpdateDossie() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      // O Arquivo mostra quantos Dossiês tem, e só pode ser removido sem nenhum.
-      void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
-      void queryClient.invalidateQueries({ queryKey: ['dossies'] });
-      // Elevar o nível do dossiê pode elevar documentos contidos (cascata).
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      invalidarAcervo(queryClient);
       toast.success('Dossiê atualizado com sucesso!');
     },
     onError: (err) => {
@@ -143,10 +130,8 @@ export function useDeleteDossie() {
       apiClient.delete<void>(`/dossies/${id}`, {
         token: session?.user?.accessToken,
       }),
-    onSuccess: () => {
-      // O Arquivo mostra quantos Dossiês tem, e só pode ser removido sem nenhum.
-      void queryClient.invalidateQueries({ queryKey: ['arquivos'] });
-      void queryClient.invalidateQueries({ queryKey: ['dossies'] });
+    onSuccess: (_data, id) => {
+      invalidarAcervo(queryClient, id);
       toast.success('Dossiê removido com sucesso!');
     },
     onError: (err) => {
@@ -156,18 +141,9 @@ export function useDeleteDossie() {
   });
 }
 
-// Encerrar/reabrir muda a contagem de prazos e a Situação dos documentos do Dossiê.
-function useInvalidarEncerramento(): () => void {
-  const queryClient = useQueryClient();
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: ['dossies'] });
-    void queryClient.invalidateQueries({ queryKey: ['documents'] });
-  };
-}
-
 export function useEncerrarDossie() {
   const { data: session } = useSession();
-  const invalidar = useInvalidarEncerramento();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (id: string) =>
@@ -175,7 +151,7 @@ export function useEncerrarDossie() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      invalidar();
+      invalidarAcervo(queryClient);
       toast.success('Dossiê encerrado com sucesso!');
     },
     onError: (err) => {
@@ -187,7 +163,7 @@ export function useEncerrarDossie() {
 
 export function useReabrirDossie() {
   const { data: session } = useSession();
-  const invalidar = useInvalidarEncerramento();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ id, motivo }: { readonly id: string } & ReabrirInput) =>
@@ -195,7 +171,7 @@ export function useReabrirDossie() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      invalidar();
+      invalidarAcervo(queryClient);
       toast.success('Dossiê reaberto com sucesso!');
     },
     onError: (err) => {

@@ -10,12 +10,13 @@ import { isFullAccessRole } from '@/hooks/use-permissions';
 import { rotuloClasse } from '@/lib/classes';
 import { Combobox } from '@/components/ui/combobox';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
+import * as s from '@/components/ui/form-styles';
 import { comDescendentes, montarArvore } from './arvore-classes';
 import { usePlanoVocabulario } from './plano-vocabulario';
 import type { ClasseForm } from './use-classe-form';
-import * as s from './form-styles';
 
-const FORA_DO_ACESSO = 'Fora do seu acesso';
+/** No lugar do nome de uma Classe ou de um departamento que a pessoa não pode ver. */
+export const FORA_DO_ACESSO = 'Fora do seu acesso';
 
 interface Props {
   readonly form: ClasseForm;
@@ -86,18 +87,9 @@ function DepartamentosDaClasse({ values, iniciais, onChange }: {
 }) {
   const { user } = useAuth();
   const { data } = useDepartments(isFullAccessRole(user?.role));
-  const nomeDe = useNomeDoDepartamento();
+  const nomeDe = useDepartmentName();
   const options = data
     ? data.map((d) => ({ value: d.id, label: d.nome }))
-    : iniciais.map((id) => ({ value: id, label: nomeDe(id) }));
+    : iniciais.map((id) => ({ value: id, label: nomeDe(id) ?? FORA_DO_ACESSO }));
   return <MultiCombobox values={values} onValuesChange={onChange} options={options} placeholder="Todos os departamentos" />;
-}
-
-/** Nome do departamento, ou o motivo de ele não aparecer. */
-export function useNomeDoDepartamento(): (id: string) => string {
-  const nomeDe = useDepartmentName();
-  return (id) => {
-    const nome = nomeDe(id);
-    return nome === '—' ? FORA_DO_ACESSO : nome;
-  };
 }

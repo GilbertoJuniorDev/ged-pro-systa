@@ -8,12 +8,12 @@ import { rotuloClasse } from '@/lib/classes';
 import { cn } from '@/lib/utils';
 import { Dialog } from '@/components/ui/dialog';
 import { LeavePageGuard } from '@/components/ui/leave-page-guard';
+import * as s from '@/components/ui/form-styles';
 import { ClasseCampos } from './classe-campos';
 import { PainelDaClasse } from './classe-painel';
 import { ClassePrazosAviso } from './classe-prazos-aviso';
 import { ClasseSelos } from './classe-selos';
 import { paraEnvio, useClasseForm, valoresDaClasse, type ClasseFormData } from './use-classe-form';
-import * as s from './form-styles';
 
 export type EstadoDaEdicao = 'limpo' | 'alterado' | 'salvando';
 

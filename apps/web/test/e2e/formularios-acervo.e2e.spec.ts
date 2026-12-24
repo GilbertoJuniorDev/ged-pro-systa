@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from '@pla
 
 import { MODO_USO, type ArquivoDto, type DossieDto, type PaginatedResult } from '@ged/types';
 
+import { pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { refreshSession } from './support/visual-check';
@@ -31,17 +32,8 @@ async function escolher(campo: Locator, opcao: string | RegExp): Promise<void> {
   await page.locator('[popover]:popover-open').getByRole('option', { name: opcao }).first().click();
 }
 
-async function pedir<T>(metodo: 'GET' | 'DELETE', caminho: string): Promise<T | undefined> {
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
-    user?: { accessToken?: string };
-  };
-  const resposta = await fetch(apiUrl + caminho, {
-    method: metodo,
-    headers: { authorization: `Bearer ${sessao.user?.accessToken ?? ''}` },
-  });
-  if (!resposta.ok) throw new Error(`${metodo} ${caminho}: ${resposta.status}`);
-  return resposta.status === 204 ? undefined : ((await resposta.json()) as { data: T }).data;
-}
+const pedir = <T>(method: 'GET' | 'DELETE', caminho: string): Promise<T | undefined> =>
+  pedirPelaSessao<T | undefined>(context, apiUrl + caminho, { method });
 
 /** Os criados por esta execução. */
 async function criados(): Promise<{ arquivos: readonly ArquivoDto[]; dossies: readonly DossieDto[] }> {

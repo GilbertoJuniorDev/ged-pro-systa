@@ -6,7 +6,9 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { COPYRIGHT_NOTICE, DEFAULT_PALETTE } from '@ged/types';
 import { deriveSemanticTokens, THEME_MODES, type Palette, type SemanticTokenName, type ThemeMode } from '@ged/utils';
 
+import { pedirApi, type CorpoDoPedido } from './support/api';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, hasAdminCredentials, MISSING_CREDENTIALS_REASON } from './support/login';
+import { API_URL } from './support/visual-api';
 import { measureOverflow, waitForSettledLayout } from './support/visual-layout';
 import { VISUAL_OUT_DIR } from './support/visual-state';
 
@@ -20,11 +22,6 @@ import { VISUAL_OUT_DIR } from './support/visual-state';
 
 test.describe.configure({ mode: 'serial' });
 
-const API_URL = (
-  process.env['API_INTERNAL_URL'] ??
-  process.env['NEXT_PUBLIC_API_URL'] ??
-  'http://localhost:3333'
-).replace(/\/$/, '');
 const APARENCIA = '/admin/appearance/system';
 const LARGURAS = [375, 768, 1024, 1440] as const;
 const SELO = /^(Repositório de Documentos|Gestão Documental)$/;
@@ -49,12 +46,8 @@ let request: APIRequestContext;
 let token = '';
 let original: Aparencia | null = null;
 
-async function api<T>(method: string, rota: string, corpo: { data?: unknown; multipart?: Record<string, { name: string; mimeType: string; buffer: Buffer }> } = {}): Promise<T> {
-  const headers = token ? { authorization: `Bearer ${token}` } : undefined;
-  const resposta = await request.fetch(API_URL + rota, { method, headers, ...corpo });
-  if (!resposta.ok()) throw new Error(`${method} ${rota}: ${resposta.status()} ${await resposta.text()}`);
-  return ((await resposta.json().catch(() => ({}))) as { data: T }).data;
-}
+const api = <T>(method: string, rota: string, corpo: CorpoDoPedido = {}): Promise<T> =>
+  pedirApi<T>(request, API_URL + rota, { method, token, ...corpo });
 
 async function salvar({ primaryColor, secondaryColor, backgroundColor }: Palette, useDefaultTheme = false): Promise<void> {
   await api('PUT', APARENCIA, { data: { primaryColor, secondaryColor, backgroundColor, useDefaultTheme } });

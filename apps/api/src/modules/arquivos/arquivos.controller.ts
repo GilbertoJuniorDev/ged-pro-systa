@@ -27,7 +27,7 @@ import { ArquivosService } from './arquivos.service';
 import { CreateArquivoDto } from './dto/create-arquivo.dto';
 import { UpdateArquivoDto } from './dto/update-arquivo.dto';
 import { ArquivoResponseDto } from './dto/arquivo-response.dto';
-import { QueryArquivoDto, QueryIndicadoresArquivoDto } from './dto/query-arquivo.dto';
+import { QueryArquivoDto, QueryDetalheArquivoDto, QueryIndicadoresArquivoDto } from './dto/query-arquivo.dto';
 import { ReabrirDto } from '../../common/dto/reabrir.dto';
 import type { ResponsavelArquivo } from './interfaces/arquivo-repository.interface';
 
@@ -48,10 +48,14 @@ export class ArquivosController {
     private readonly auditLogsService: AuditLogsService,
   ) {}
 
-  private async toResponse(arquivo: Arquivo, user: JwtPayload): Promise<ArquivoResponseDto> {
+  private async toResponse(
+    arquivo: Arquivo,
+    user: JwtPayload,
+    departamentoId?: string,
+  ): Promise<ArquivoResponseDto> {
     const [departamentoIds, dossies] = await Promise.all([
       this.arquivosService.findDepartamentoIds(arquivo.id),
-      this.arquivosService.countDossiesByArquivo([arquivo.id], user),
+      this.arquivosService.countDossiesByArquivo([arquivo.id], user, departamentoId),
     ]);
     return new ArquivoResponseDto({ arquivo, departamentoIds, dossies: dossies.get(arquivo.id) });
   }
@@ -67,7 +71,7 @@ export class ArquivosController {
     const ids = result.data.map((arquivo) => arquivo.id);
     const [departamentoIdsByArquivo, dossiesByArquivo] = await Promise.all([
       this.arquivosService.findDepartamentoIdsByArquivos(ids),
-      this.arquivosService.countDossiesByArquivo(ids, user),
+      this.arquivosService.countDossiesByArquivo(ids, user, query.departamentoId),
     ]);
     const data = result.data.map(
       (arquivo) =>
@@ -108,10 +112,11 @@ export class ArquivosController {
   @ApiResponse({ status: 404, description: 'Arquivo not found' })
   async findOne(
     @Param('id') id: string,
+    @Query() { departamentoId }: QueryDetalheArquivoDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<ArquivoResponseDto> {
     const arquivo = await this.arquivosService.findOne(id, user);
-    return this.toResponse(arquivo, user);
+    return this.toResponse(arquivo, user, departamentoId);
   }
 
   @Post()
