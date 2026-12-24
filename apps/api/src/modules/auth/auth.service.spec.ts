@@ -47,7 +47,7 @@ function makeRefreshToken(overrides: Partial<RefreshToken> = {}): RefreshToken {
 describe('AuthService', () => {
   let service: AuthService;
   let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'updatePassword'>>;
-  let mockJwtService: jest.Mocked<Pick<JwtService, 'sign' | 'decode'>>;
+  let mockJwtService: jest.Mocked<Pick<JwtService, 'sign' | 'verify'>>;
   let mockConfigService: jest.Mocked<Pick<ConfigService, 'get' | 'getOrThrow'>>;
   let mockRefreshTokenRepo: {
     find: jest.Mock;
@@ -72,7 +72,7 @@ describe('AuthService', () => {
 
     mockJwtService = {
       sign: jest.fn().mockReturnValue('signed-token'),
-      decode: jest.fn(),
+      verify: jest.fn().mockReturnValue({ sub: 'user-uuid-1', rememberMe: false }),
     };
 
     mockConfigService = {
@@ -232,7 +232,7 @@ describe('AuthService', () => {
       mockRefreshTokenRepo.save.mockResolvedValue({});
       mockUsersService.findById.mockResolvedValue(makeUser());
 
-      const result = await service.refreshTokens('user-uuid-1', 'raw-refresh-token');
+      const result = await service.refreshTokens('raw-refresh-token');
 
       expect(result).toHaveProperty('accessToken');
       expect(result).toHaveProperty('refreshToken');
@@ -244,7 +244,7 @@ describe('AuthService', () => {
       mockRefreshTokenRepo.find.mockResolvedValue([makeRefreshToken()]);
 
       await expect(
-        service.refreshTokens('user-uuid-1', 'invalid-token'),
+        service.refreshTokens('invalid-token'),
       ).rejects.toThrow(UnauthorizedException);
     });
 
@@ -257,7 +257,7 @@ describe('AuthService', () => {
       mockRefreshTokenRepo.delete.mockResolvedValue({});
 
       await expect(
-        service.refreshTokens('user-uuid-1', 'expired-token'),
+        service.refreshTokens('expired-token'),
       ).rejects.toThrow(UnauthorizedException);
 
       expect(mockRefreshTokenRepo.delete).toHaveBeenCalledWith({ id: expiredToken.id });
@@ -271,7 +271,7 @@ describe('AuthService', () => {
       mockUsersService.findById.mockResolvedValue(null);
 
       await expect(
-        service.refreshTokens('user-uuid-1', 'raw-token'),
+        service.refreshTokens('raw-token'),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -283,7 +283,7 @@ describe('AuthService', () => {
       mockUsersService.findById.mockResolvedValue(makeUser({ isActive: false }));
 
       await expect(
-        service.refreshTokens('user-uuid-1', 'raw-token'),
+        service.refreshTokens('raw-token'),
       ).rejects.toThrow(UnauthorizedException);
     });
   });

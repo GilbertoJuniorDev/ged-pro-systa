@@ -222,7 +222,7 @@ describe('AuthController (integration)', () => {
     it('should return 401 when no matching token found in database', async () => {
       const fakeToken = jwtService.sign(
         { sub: 'user-uuid-1' },
-        { secret: JWT_SECRET, expiresIn: 900 },
+        { secret: 'test-refresh-secret-key-32-chars!', expiresIn: 900 },
       );
       mockRefreshTokenRepo.find.mockResolvedValue([]);
 
@@ -360,7 +360,7 @@ describe('AuthController (integration)', () => {
     it('should return 401 when no bearer token is provided', async () => {
       const refreshToken = jwtService.sign(
         { sub: 'user-uuid-1' },
-        { secret: JWT_SECRET, expiresIn: 900 },
+        { secret: 'test-refresh-secret-key-32-chars!', expiresIn: 900 },
       );
       await request(app.getHttpServer())
         .post('/auth/logout')
@@ -375,7 +375,7 @@ describe('AuthController (integration)', () => {
       );
       const refreshToken = jwtService.sign(
         { sub: 'user-uuid-1' },
-        { secret: JWT_SECRET, expiresIn: 900 },
+        { secret: 'test-refresh-secret-key-32-chars!', expiresIn: 900 },
       );
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
       mockRefreshTokenRepo.find.mockResolvedValue([

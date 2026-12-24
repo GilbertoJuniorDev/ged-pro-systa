@@ -18,6 +18,12 @@ import { MailService } from '../mail/mail.service';
 /** Custo (rounds) do bcrypt para hashes gerados pela aplicação */
 const BCRYPT_ROUNDS = 12;
 
+/** Conteúdo do refresh token, como `login` o assina. */
+interface RefreshTokenClaims {
+  readonly sub: string;
+  readonly rememberMe?: boolean;
+}
+
 /** Converte uma string de duração (ex: "15m", "7d") para segundos */
 function parseDurationToSeconds(duration: string): number {
   const match = /^(\d+)(ms|s|m|h|d|w)$/.exec(duration);
@@ -103,31 +109,28 @@ export class AuthService {
     return { accessToken, refreshToken, expiresIn: accessExpiresIn, user: { id: user.id, email: user.email, name: user.name, role: user.role } };
   }
 
-  async refreshTokens(
-    userId: string,
-    refreshToken: string,
-    rememberMe = false,
-  ): Promise<AuthTokensResponse> {
+  async refreshTokens(refreshToken: string): Promise<AuthTokensResponse> {
+    const { sub: userId, rememberMe } = this.verifyRefreshToken(refreshToken);
+
     const storedTokens = await this.refreshTokenRepo.find({
       where: { userId },
     });
 
     let matchedToken: RefreshToken | null = null;
     for (const stored of storedTokens) {
-      const matches = await bcrypt.compare(refreshToken, stored.token);
-      if (matches) {
+      // Uma sessão vencida nunca é a atual: sai do banco sem ser comparada.
+      if (stored.expiresAt < new Date()) {
+        await this.refreshTokenRepo.delete({ id: stored.id });
+        continue;
+      }
+      if (await bcrypt.compare(refreshToken, stored.token)) {
         matchedToken = stored;
         break;
       }
     }
 
     if (!matchedToken) {
-      throw new UnauthorizedException('Refresh token inválido');
-    }
-
-    if (matchedToken.expiresAt < new Date()) {
-      await this.refreshTokenRepo.delete({ id: matchedToken.id });
-      throw new UnauthorizedException('Refresh token expirado');
+      throw new UnauthorizedException('Refresh token inválido ou expirado');
     }
 
     await this.refreshTokenRepo.delete({ id: matchedToken.id });
@@ -143,7 +146,18 @@ export class AuthService {
 
     // findById usa select:false para passwordHash — ele não é carregado
     const { passwordHash: _omit, ...safeUser } = user;
-    return this.login(safeUser, rememberMe);
+    return this.login(safeUser, rememberMe ?? false);
+  }
+
+  /** Só segue com um token assinado por esta API e ainda válido; o conteúdo dele não basta. */
+  private verifyRefreshToken(refreshToken: string): RefreshTokenClaims {
+    try {
+      return this.jwtService.verify<RefreshTokenClaims>(refreshToken, {
+        secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
+      });
+    } catch {
+      throw new UnauthorizedException('Refresh token inválido ou expirado');
+    }
   }
 
   async logout(userId: string, refreshToken: string): Promise<void> {
