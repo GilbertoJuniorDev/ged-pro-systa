@@ -8,7 +8,9 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { JwtPayload } from '@ged/types';
+import { comoExcecaoHttp } from './erro-do-pedido';
 import { errorDetails } from './error-details';
+import { pilhaComCausas } from './pilha-com-causas';
 import { ErrorLogsService } from '../../modules/error-logs/error-logs.service';
 import {
   ERROR_LOG_LEVEL,
@@ -21,13 +23,16 @@ interface AuthedRequest extends Request {
   id?: string;
 }
 
+const MENSAGEM_DE_ERRO_INTERNO = 'Erro interno do servidor';
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
   constructor(private readonly errorLogsService: ErrorLogsService) {}
 
-  catch(exception: unknown, host: ArgumentsHost): void {
+  catch(lancado: unknown, host: ArgumentsHost): void {
+    const exception = comoExcecaoHttp(lancado);
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<AuthedRequest>();
@@ -39,15 +44,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const exceptionResponse = isHttp ? exception.getResponse() : null;
 
-    const message =
-      typeof exceptionResponse === 'string'
-        ? exceptionResponse
-        : ((exceptionResponse as Record<string, unknown> | null)?.[
-            'message'
-          ] as string | undefined) ??
-          (exception instanceof Error
-            ? exception.message
-            : 'Internal server error');
+    // O cliente só recebe a mensagem de uma exceção HTTP, escrita para ele. A de qualquer
+    // outra pode descrever a infraestrutura: fica no log.
+    const message = isHttp ? mensagemHttp(exception) : MENSAGEM_DE_ERRO_INTERNO;
+    const mensagemDoLog = isHttp ? String(message) : mensagemOriginal(exception);
+    const pilha = pilhaComCausas(exception);
 
     const code = isHttp
       ? exception.name.replace('Exception', '').toUpperCase()
@@ -76,12 +77,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
       .log({
         source: ERROR_LOG_SOURCE.API,
         level,
-        message: typeof message === 'string' ? message : String(message),
-        stack: exception instanceof Error ? exception.stack : undefined,
+        message: mensagemDoLog,
+        stack: pilha,
         code,
         statusCode,
         method: request.method,
-        url: request.originalUrl ?? request.url,
+        url: semToken(request.originalUrl ?? request.url),
         userAgent: request.headers['user-agent'],
         ip: request.ip,
         userId: request.user?.sub,
@@ -99,9 +100,27 @@ export class AllExceptionsFilter implements ExceptionFilter {
     // Log estruturado no stdout para tail/observabilidade local
     if (level !== ERROR_LOG_LEVEL.WARN) {
       this.logger.error(
-        `${request.method} ${request.url} → ${statusCode} ${code}: ${String(message)}`,
-        exception instanceof Error ? exception.stack : undefined,
+        `${request.method} ${semToken(request.url)} → ${statusCode} ${code}: ${mensagemDoLog}`,
+        pilha,
       );
     }
   }
+}
+
+// O download do portal leva o token no próprio link.
+function semToken(url: string): string {
+  return url.replace(/([?&]token=)[^&]*/gi, '$1[REDACTED]');
+}
+
+// Na validação de um DTO é uma lista, com uma mensagem por campo.
+function mensagemHttp(exception: HttpException): unknown {
+  const resposta = exception.getResponse();
+  if (typeof resposta === 'string') return resposta;
+  return ('message' in resposta ? resposta.message : undefined) ?? exception.message;
+}
+
+// Nunca vazia: o error log exige uma mensagem.
+function mensagemOriginal(exception: unknown): string {
+  if (!(exception instanceof Error)) return String(exception);
+  return exception.message || exception.name;
 }

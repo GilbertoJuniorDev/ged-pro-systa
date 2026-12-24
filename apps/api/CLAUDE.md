@@ -44,6 +44,8 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - Output: Response DTO plano com `constructor(partial) { Object.assign(this, partial) }` — nunca vazar a entidade crua.
 - Sucesso é envelopado por `TransformInterceptor` → `{ success, data, message, timestamp }`.
 - Erro: lançar exceção Nest padrão (`NotFoundException`, `ConflictException`, `BadRequestException`, `ForbiddenException`) com **mensagem em PT-BR**; `AllExceptionsFilter` formata `{ success:false, error:{ code, message, statusCode } }` e persiste em Mongo `error_logs`.
+- Exceção que não é HTTP responde 500 com "Erro interno do servidor"; a mensagem, a pilha e cada `cause` ficam só no log. Ao trocar um erro por outro, passe o original em `cause`.
+- Falha do Storage diante do cliente: `exigirStorage(...)` (`modules/storage/storage-indisponivel.ts`), que responde 503 com a causa.
 - Swagger em `/api/docs`: decorar controllers com `@ApiTags`, `@ApiOperation`, `@ApiResponse`.
 
 ## Documentos: filtros, totais e Validade

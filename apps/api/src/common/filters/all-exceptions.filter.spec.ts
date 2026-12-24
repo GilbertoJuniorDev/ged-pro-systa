@@ -4,6 +4,7 @@ import {
   HttpStatus,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 import { type ErrorLogsService } from '../../modules/error-logs/error-logs.service';
@@ -130,6 +131,77 @@ describe('AllExceptionsFilter', () => {
     expect(arg?.stack).toBe(err.stack);
   });
 
+  it('should answer a non-HTTP exception with a generic message and keep the real one in the log', () => {
+    const err = new Error('connect ECONNREFUSED 10.0.0.5:5432');
+
+    filter.catch(err, buildHost(request, response));
+
+    expect(response.status).toHaveBeenCalledWith(500);
+    const [corpo] = response.json.mock.calls[0] ?? [];
+    expect(corpo.error).toEqual({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Erro interno do servidor',
+      statusCode: 500,
+    });
+    const [log] = errorLogsService.log.mock.calls[0] ?? [];
+    expect(log?.message).toBe('connect ECONNREFUSED 10.0.0.5:5432');
+    expect(log?.stack).toBe(err.stack);
+    expect(Logger.prototype.error).toHaveBeenCalledWith(
+      expect.stringContaining('connect ECONNREFUSED 10.0.0.5:5432'),
+      err.stack,
+    );
+  });
+
+  // O error log exige uma mensagem: sem ela o registro se perderia.
+  it.each([
+    ['an Error without a message', Object.assign(new Error(), { name: 'AggregateError' }), 'AggregateError'],
+    ['a thrown value that is not an Error', 'falhou', 'falhou'],
+  ])('should log something readable for %s', (_caso, lancado, mensagem) => {
+    filter.catch(lancado, buildHost(request, response));
+
+    expect(response.json.mock.calls[0]?.[0].error.message).toBe('Erro interno do servidor');
+    expect(errorLogsService.log.mock.calls[0]?.[0].message).toBe(mensagem);
+  });
+
+  it('should keep the message of an HttpException and log its whole chain of causes', () => {
+    const origem = new Error('getaddrinfo ENOTFOUND storage.interno');
+    // Como nos erros do SDK: o nome vem depois da criação, e há dados que não podem ir ao log.
+    const causa = Object.assign(new Error('Access Denied', { cause: origem }), {
+      name: 'AccessDenied',
+      $response: { headers: { authorization: 'credencial-secreta' } },
+    });
+    const exc = new ServiceUnavailableException('Storage indisponível, tente novamente', { cause: causa });
+
+    filter.catch(exc, buildHost(request, response));
+
+    const [corpo] = response.json.mock.calls[0] ?? [];
+    expect(corpo.error).toEqual({
+      code: 'SERVICEUNAVAILABLE',
+      message: 'Storage indisponível, tente novamente',
+      statusCode: 503,
+    });
+    const [log] = errorLogsService.log.mock.calls[0] ?? [];
+    expect(log?.message).toBe('Storage indisponível, tente novamente');
+    expect(log?.stack).toContain(exc.stack);
+    expect(log?.stack).toContain('Causa: AccessDenied: Access Denied');
+    expect(log?.stack).toContain('Causa: Error: getaddrinfo ENOTFOUND storage.interno');
+    expect(JSON.stringify(log)).not.toContain('credencial-secreta');
+    expect(Logger.prototype.error).toHaveBeenCalledWith(
+      expect.stringContaining('503'),
+      expect.stringContaining('Causa: AccessDenied: Access Denied'),
+    );
+  });
+
+  it('should stop at a cause that repeats', () => {
+    const err = new Error('a');
+    err.cause = new Error('b', { cause: err });
+
+    filter.catch(err, buildHost(request, response));
+
+    const [log] = errorLogsService.log.mock.calls[0] ?? [];
+    expect(log?.stack?.match(/Causa: /g)).toHaveLength(1);
+  });
+
   it('should include request metadata (method, url, ip, userAgent, requestId, userId, userEmail)', () => {
     filter.catch(new NotFoundException('x'), buildHost(request, response));
 
@@ -141,6 +213,17 @@ describe('AllExceptionsFilter', () => {
     expect(arg?.requestId).toBe('req-1');
     expect(arg?.userId).toBe('user-1');
     expect(arg?.userEmail).toBe('u@test.com');
+  });
+
+  it('should keep the token of a link out of the log', () => {
+    request['url'] = request['originalUrl'] = '/public/documents/1/download?token=abc.def&x=1';
+
+    filter.catch(new Error('falhou'), buildHost(request, response));
+
+    expect(errorLogsService.log.mock.calls[0]?.[0].url).toBe(
+      '/public/documents/1/download?token=[REDACTED]&x=1',
+    );
+    expect(JSON.stringify(jest.mocked(Logger.prototype.error).mock.calls)).not.toContain('abc.def');
   });
 
   it('should not throw when errorLogsService.log rejects (fail-safe)', () => {

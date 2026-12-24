@@ -1,8 +1,9 @@
 import { anoNoFusoDaInstancia, hojeNoFusoDaInstancia } from '@ged/utils';
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import { ForbiddenException, type INestApplication, Logger, ValidationPipe } from '@nestjs/common';
 import * as request from 'supertest';
 import { ConfigModule } from '@nestjs/config';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
@@ -146,6 +147,9 @@ describe('Protocolar (integration)', () => {
   let auditoria: { log: jest.Mock };
   let departamentosDoUsuario: jest.Mock;
   let guardados: Buffer[];
+  let apagarDoStorage: jest.Mock;
+  let antesDeGuardar: () => Promise<void>;
+  let applyConfidentiality: { execute: jest.Mock };
 
   function token(sub = 'user-uuid-1', role = 'ADMIN'): string {
     return `Bearer ${jwtService.sign({ sub, email: 'u@ged.local', role })}`;
@@ -176,13 +180,21 @@ describe('Protocolar (integration)', () => {
     auditoria = { log: jest.fn().mockResolvedValue(undefined) };
     departamentosDoUsuario = jest.fn().mockResolvedValue([]);
     guardados = [];
+    antesDeGuardar = () => Promise.resolve();
+    apagarDoStorage = jest.fn().mockResolvedValue(undefined);
+    applyConfidentiality = {
+      execute: jest.fn(async ({ requestedNivelAcesso }: { requestedNivelAcesso?: string }) => ({
+        nivelAcesso: requestedNivelAcesso ?? NIVEL_ACESSO.RESTRITO,
+      })),
+    };
     const storage = {
       save: jest.fn(async ({ buffer }: { buffer: Buffer }) => {
         guardados.push(buffer);
+        await antesDeGuardar();
         return { chave: `chave-${banco.documents.size + 1}`, tamanho: buffer.length };
       }),
       getStream: jest.fn(async () => Readable.from([CONTEUDO])),
-      delete: jest.fn(),
+      delete: apagarDoStorage,
     };
     const documentRepository: IDocumentRepository = {
       count: jest.fn(),
@@ -229,14 +241,7 @@ describe('Protocolar (integration)', () => {
         },
         { provide: getDataSourceToken(), useValue: fakeDataSource(banco) },
         { provide: STORAGE_SERVICE, useValue: storage },
-        {
-          provide: ApplyDocumentConfidentialityUseCase,
-          useValue: {
-            execute: jest.fn(async ({ requestedNivelAcesso }: { requestedNivelAcesso?: string }) => ({
-              nivelAcesso: requestedNivelAcesso ?? NIVEL_ACESSO.RESTRITO,
-            })),
-          },
-        },
+        { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
         { provide: AuditLogsService, useValue: auditoria },
         { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn().mockResolvedValue(true) } },
         { provide: UserDepartmentsService, useValue: { findByUserId: departamentosDoUsuario } },
@@ -495,6 +500,63 @@ describe('Protocolar (integration)', () => {
     it('should refuse an envio that is not a UUID', async () => {
       await protocolar({ envioId: 'abc' }).expect(400);
       expect(banco.documents.size).toBe(0);
+    });
+  });
+
+  describe('Protocolo que falha depois de guardar o Conteúdo', () => {
+    const ENVIO = '44444444-4444-4444-8444-444444444444';
+    const RECUSA = 'Você não tem permissão para gerenciar o nível de acesso deste documento';
+    let logDeErro: jest.SpyInstance;
+
+    beforeEach(() => {
+      logDeErro = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => logDeErro.mockRestore());
+
+    it('should answer with the original error and remove the Conteúdo', async () => {
+      applyConfidentiality.execute.mockRejectedValue(new ForbiddenException(RECUSA));
+
+      const { body } = await protocolar().expect(403);
+
+      expect(body.error.message).toBe(RECUSA);
+      expect(apagarDoStorage).toHaveBeenCalledWith('chave-1');
+      expect(logDeErro).not.toHaveBeenCalled();
+    });
+
+    it('should answer with the original error and log the Chave when the Conteúdo cannot be removed', async () => {
+      applyConfidentiality.execute.mockRejectedValue(new ForbiddenException(RECUSA));
+      apagarDoStorage.mockRejectedValue(new Error('conexão recusada'));
+
+      const { body } = await protocolar().expect(403);
+
+      expect(body.error.message).toBe(RECUSA);
+      expect(logDeErro).toHaveBeenCalledWith(
+        expect.stringMatching(/órfão.*chave-1.*conexão recusada/),
+        expect.stringContaining('conexão recusada'),
+      );
+    });
+
+    // Dois envios iguais e simultâneos: o segundo só descobre o primeiro dentro da transação.
+    it('should answer a simultaneous envio with the Documento registered when its copy cannot be removed', async () => {
+      apagarDoStorage.mockRejectedValue(new Error('conexão recusada'));
+      // Os dois guardam o Conteúdo antes de qualquer registro, e um registra antes do outro.
+      antesDeGuardar = async () => {
+        const vez = guardados.length;
+        while (guardados.length < 2 || banco.documents.size < vez - 1) await esperar(1);
+      };
+
+      const respostas = await Promise.all([
+        protocolar({ envioId: ENVIO }).expect(201),
+        protocolar({ envioId: ENVIO }).expect(201),
+      ]);
+
+      const dados = respostas.map((r) => r.body.data);
+      expect(guardados).toHaveLength(2);
+      expect(dados.map((d) => d.jaRegistrado).sort()).toEqual([false, true]);
+      expect(dados[0].id).toBe(dados[1].id);
+      expect(banco.documents.size).toBe(1);
+      expect(logDeErro).toHaveBeenCalledWith(expect.stringMatching(/órfão.*chave-/), expect.anything());
     });
   });
 

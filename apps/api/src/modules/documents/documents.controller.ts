@@ -12,13 +12,14 @@ import {
   Post,
   Query,
   Req,
+  Next,
   Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import type { StreamableFile } from '@nestjs/common';
-import type { Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -205,13 +206,15 @@ export class DocumentsController {
   @ApiOperation({ summary: 'Download the document file' })
   @ApiResponse({ status: 200, description: 'File stream' })
   @ApiResponse({ status: 404, description: 'Document not found' })
+  @ApiResponse({ status: 503, description: 'Storage unavailable' })
   async download(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,
     @Res({ passthrough: true }) res: Response,
+    @Next() next: NextFunction,
   ): Promise<StreamableFile> {
     const { document, stream } = await this.documentsService.getDownload(id, user);
-    return entregarConteudo(res, document, stream);
+    return entregarConteudo(res, next, document, stream);
   }
 
   @Post()

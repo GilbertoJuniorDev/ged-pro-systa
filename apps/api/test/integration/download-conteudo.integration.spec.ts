@@ -10,7 +10,7 @@ import { ConfigModule } from '@nestjs/config';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
-import { APP_GUARD, Reflector } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, Reflector } from '@nestjs/core';
 import {
   DOCUMENT_FASE,
   DocumentAccessDepartment,
@@ -23,10 +23,11 @@ import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
-import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
+import { AllExceptionsFilter } from '@/common/filters/all-exceptions.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
+import { ErrorLogsService } from '@/modules/error-logs/error-logs.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ClassesService } from '@/modules/classes/classes.service';
 import { DocumentsController } from '@/modules/documents/documents.controller';
@@ -111,6 +112,7 @@ describe('Download do Conteúdo (integration)', () => {
   let documento: typeof documentoBase;
   let abrirStream: () => Readable | Promise<Readable>;
   let logDeErro: jest.SpyInstance;
+  const errorLog = { log: jest.fn() };
 
   beforeAll(async () => {
     const findById = (id: string) => Promise.resolve(id === DOC_ID ? documento : null);
@@ -141,6 +143,8 @@ describe('Download do Conteúdo (integration)', () => {
         { provide: USER_PERMISSIONS_SERVICE, useValue: {} },
         { provide: UserDepartmentsService, useValue: { findByUserId: () => Promise.resolve([]) } },
         { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(true) } },
+        { provide: ErrorLogsService, useValue: errorLog },
+        { provide: APP_FILTER, useClass: AllExceptionsFilter },
         JwtStrategy,
         Reflector,
         RolesGuard,
@@ -154,7 +158,6 @@ describe('Download do Conteúdo (integration)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.useGlobalFilters(new HttpExceptionFilter());
     app.useGlobalInterceptors(new TransformInterceptor());
     // Servidor e cliente HTTP de verdade: só assim se vê o que chega quando a conexão cai.
     const server: Server = await app.listen(0, '127.0.0.1');
@@ -168,6 +171,7 @@ describe('Download do Conteúdo (integration)', () => {
 
   beforeEach(() => {
     logDeErro = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    errorLog.log.mockReset().mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -237,7 +241,6 @@ describe('Download do Conteúdo (integration)', () => {
 
     it.each([
       ['is larger than', 3 * PARTE - 1],
-      ['is much larger than', PARTE],
       ['is smaller than', 3 * PARTE + 1],
     ])(
       'should make the client fail when the Conteúdo %s the size recorded in the Documento',
@@ -255,6 +258,67 @@ describe('Download do Conteúdo (integration)', () => {
       abrirStream = () => streamQueCai(emPartes(conteudo), new Error('checksum diferente'));
 
       await expect(baixarTudo()).rejects.toThrow();
+    });
+
+    // O que o cliente recebe quando nenhum byte do Conteúdo chegou a sair.
+    async function esperarErro(status: number, code: string, message: string): Promise<void> {
+      const resposta = await baixar();
+      const corpo: unknown = await resposta.json();
+
+      expect(resposta.status).toBe(status);
+      expect(resposta.headers.get('content-type')).toContain('application/json');
+      expect(resposta.headers.get('content-disposition')).toBeNull();
+      expect(corpo).toEqual({
+        success: false,
+        error: { code, message, statusCode: status },
+        timestamp: expect.any(String),
+      });
+    }
+
+    const esperarStorageIndisponivel = () =>
+      esperarErro(503, 'SERVICEUNAVAILABLE', 'Storage indisponível, tente novamente');
+
+    function esperarNoErrorLog(statusCode: number, causa: string): void {
+      expect(errorLog.log).toHaveBeenCalledTimes(1);
+      expect(errorLog.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusCode,
+          url: expect.stringContaining(DOC_ID),
+          stack: expect.stringContaining(causa),
+        }),
+      );
+    }
+
+    it('should answer that the Storage is unavailable when it does not open the Conteúdo', async () => {
+      guardar(randomBytes(10));
+      abrirStream = () => Promise.reject(new Error('getaddrinfo ENOTFOUND storage.interno'));
+
+      await esperarStorageIndisponivel();
+      esperarNoErrorLog(503, 'getaddrinfo ENOTFOUND storage.interno');
+    });
+
+    it.each([
+      ['before the first byte', 0],
+      ['in the only part of the Conteúdo', 1],
+    ])('should answer that the Storage is unavailable when it fails %s', async (_caso, partes) => {
+      const conteudo = randomBytes(PARTE);
+      guardar(conteudo);
+      abrirStream = () => streamQueCai(emPartes(conteudo).slice(0, partes), new Error('conexão perdida'));
+
+      await esperarStorageIndisponivel();
+      esperarNoErrorLog(503, 'conexão perdida');
+    });
+
+    // Tentar de novo não resolve: o Conteúdo guardado não é o que o Documento registra.
+    it.each([
+      ['more than recorded', 3 * PARTE, PARTE],
+      ['less than recorded', PARTE, 4 * PARTE],
+      ['bytes for an empty Conteúdo', 10, 0],
+    ])('should not ask to try again when the Storage has %s', async (_caso, guardado, registrado) => {
+      guardar(randomBytes(guardado), { arquivoTamanho: registrado });
+
+      await esperarErro(500, 'INTERNAL_SERVER_ERROR', 'Erro interno do servidor');
+      esperarNoErrorLog(500, `bytes; o tamanho gravado é ${registrado}`);
     });
 
     // Cliente que pode desconectar quando quiser; `fetch` não garante quando fecha a conexão.
@@ -320,6 +384,41 @@ describe('Download do Conteúdo (integration)', () => {
       }
 
       afterEach(() => servidor.fechar());
+
+      // Sem `ListBucket`, a AWS nega o acesso também quando a Chave não existe.
+      it.each([
+        ['a missing Chave', 404, 'NoSuchKey'],
+        ['no access', 403, 'AccessDenied'],
+      ])('should give the same answer for %s, and log the difference', async (_caso, status, codigo) => {
+        guardar(randomBytes(10));
+        servidor = await storageComServidor(
+          (_req, res) => {
+            res.writeHead(status, { 'content-type': 'application/xml' });
+            res.end(`<Error><Code>${codigo}</Code><Message>negado</Message></Error>`);
+          },
+          { conexaoMs: 1_000, semRespostaMs: 2_000, leitorParadoMs: 60_000 },
+        );
+        abrirStream = () => servidor.storage.getStream('chave') as Promise<Readable>;
+
+        await esperarStorageIndisponivel();
+        esperarNoErrorLog(503, codigo);
+        expect(JSON.stringify([errorLog.log.mock.calls, logDeErro.mock.calls])).not.toMatch(
+          /segredo-de-teste|chave-de-teste|Signature/,
+        );
+      });
+
+      it('should answer that the Storage is unavailable when it stops responding', async () => {
+        guardar(randomBytes(10));
+        servidor = await storageComServidor(() => undefined, {
+          conexaoMs: 1_000,
+          semRespostaMs: 200,
+          leitorParadoMs: 60_000,
+        });
+        abrirStream = () => servidor.storage.getStream('chave') as Promise<Readable>;
+
+        await esperarStorageIndisponivel();
+        esperarNoErrorLog(503, 'TimeoutError');
+      });
 
       it('should deliver the whole Conteúdo when the client is slow but keeps reading', async () => {
         const conteudo = randomBytes(12 * MB);

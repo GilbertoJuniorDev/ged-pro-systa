@@ -12,6 +12,7 @@ import type {
 import { stripCnpjMask, stripCpfMask } from '@ged/utils';
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
+import { exigirStorage } from '../storage/storage-indisponivel';
 import {
   PublicDocumentsRepository,
   type PaginatedPublicDocumentEntities,
@@ -135,7 +136,7 @@ export class PublicDocumentsService {
       await this.assertValidDownloadToken(id, token);
     }
 
-    const stream = await this.storageService.getStream(document.arquivoChave);
+    const stream = await exigirStorage(this.storageService.getStream(document.arquivoChave));
     return { document, stream };
   }
 

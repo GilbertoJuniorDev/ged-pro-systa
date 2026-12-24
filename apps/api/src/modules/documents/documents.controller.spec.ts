@@ -481,7 +481,7 @@ describe('DocumentsController', () => {
       documentsService.getDownload.mockResolvedValue({ document, stream });
       const res = { set: jest.fn(), once: jest.fn() } as unknown as Response;
 
-      const result = await controller.download('doc-1', makeJwtPayload(), res);
+      const result = await controller.download('doc-1', makeJwtPayload(), res, jest.fn());
 
       expect(res.set).toHaveBeenCalledWith({
         'Content-Type': 'application/pdf',
@@ -496,7 +496,7 @@ describe('DocumentsController', () => {
       documentsService.getDownload.mockRejectedValue(new NotFoundException());
       const res = { set: jest.fn(), once: jest.fn() } as unknown as Response;
 
-      await expect(controller.download('missing', makeJwtPayload(), res)).rejects.toThrow(
+      await expect(controller.download('missing', makeJwtPayload(), res, jest.fn())).rejects.toThrow(
         NotFoundException,
       );
       expect(res.set).not.toHaveBeenCalled();

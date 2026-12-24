@@ -1,8 +1,8 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Next, Param, Post, Query, Req, Res } from '@nestjs/common';
 import type { StreamableFile } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import type { PaginatedPublicDocuments, PublicDocumentDto, RegisterAccessResult } from '@ged/types';
 import { Public } from '../../common/decorators/public.decorator';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
@@ -97,12 +97,14 @@ export class PublicDocumentsController {
   @ApiResponse({ status: 200, description: 'Stream do arquivo' })
   @ApiResponse({ status: 403, description: 'Token de download ausente ou inválido' })
   @ApiResponse({ status: 404, description: 'Documento público não encontrado' })
+  @ApiResponse({ status: 503, description: 'Storage indisponível' })
   async download(
     @Param('id') id: string,
     @Query('token') token: string | undefined,
     @Res({ passthrough: true }) res: Response,
+    @Next() next: NextFunction,
   ): Promise<StreamableFile> {
     const { document, stream } = await this.publicDocumentsService.getDownload(id, token);
-    return entregarConteudo(res, document, stream);
+    return entregarConteudo(res, next, document, stream);
   }
 }

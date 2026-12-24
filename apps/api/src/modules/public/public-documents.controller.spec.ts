@@ -187,7 +187,7 @@ describe('PublicDocumentsController', () => {
       publicDocumentsService.getDownload.mockResolvedValue({ document, stream });
       const res = makeResponse();
 
-      const result = await controller.download('doc-1', 'valid-token', res as unknown as Response);
+      const result = await controller.download('doc-1', 'valid-token', res as unknown as Response, jest.fn());
 
       expect(publicDocumentsService.getDownload).toHaveBeenCalledWith('doc-1', 'valid-token');
       expect(res.set).toHaveBeenCalledWith({
@@ -204,7 +204,7 @@ describe('PublicDocumentsController', () => {
       publicDocumentsService.getDownload.mockResolvedValue({ document, stream });
       const res = makeResponse();
 
-      await controller.download('doc-1', undefined, res as unknown as Response);
+      await controller.download('doc-1', undefined, res as unknown as Response, jest.fn());
 
       expect(publicDocumentsService.getDownload).toHaveBeenCalledWith('doc-1', undefined);
     });

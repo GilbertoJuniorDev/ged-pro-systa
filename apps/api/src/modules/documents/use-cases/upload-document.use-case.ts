@@ -3,7 +3,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
-  ServiceUnavailableException,
+  Logger,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -20,7 +20,8 @@ import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../../nivel-
 import type { JwtPayload } from '@ged/types';
 import { nomeDoDocumentoPeloFicheiro } from '@ged/utils';
 import { STORAGE_SERVICE } from '../../storage/interfaces/storage.interface';
-import type { IStorageService, SavedFile } from '../../storage/interfaces/storage.interface';
+import type { IStorageService } from '../../storage/interfaces/storage.interface';
+import { exigirStorage } from '../../storage/storage-indisponivel';
 import {
   DOCUMENT_RELATIONS,
   DOCUMENT_REPOSITORY,
@@ -88,6 +89,8 @@ class EnvioRepetidoError extends Error {}
 
 @Injectable()
 export class UploadDocumentUseCase {
+  private readonly logger = new Logger(UploadDocumentUseCase.name);
+
   constructor(
     @Inject(DOCUMENT_REPOSITORY)
     private readonly documentRepository: IDocumentRepository,
@@ -185,7 +188,13 @@ export class UploadDocumentUseCase {
       };
     }
 
-    const saved = await this.saveToStorage(file);
+    const saved = await exigirStorage(
+      this.storageService.save({
+        buffer: file.buffer,
+        originalName: file.originalname,
+        mimeType: file.mimetype,
+      }),
+    );
 
     try {
       const document = await this.dataSource.transaction(async (manager) => {
@@ -246,7 +255,7 @@ export class UploadDocumentUseCase {
       });
       return { document, jaRegistrado: false };
     } catch (error) {
-      await this.storageService.delete(saved.chave);
+      await this.descartarConteudo(saved.chave);
       if (id && error instanceof EnvioRepetidoError) {
         const registrado = await this.registradoAntes(id, hash);
         if (registrado) return { document: registrado, jaRegistrado: true };
@@ -265,19 +274,16 @@ export class UploadDocumentUseCase {
     return document;
   }
 
-  // Falha do Storage (rede, credencial, bucket) não vira 500 genérico: o usuário
-  // recebe uma mensagem clara; a causa original segue no `cause` para o error log.
-  private async saveToStorage(file: Express.Multer.File): Promise<SavedFile> {
+  // Nunca lança: quem chamou ainda tem de responder com o erro do Protocolo, ou com o
+  // Documento que o mesmo envio já registrou.
+  private async descartarConteudo(chave: string): Promise<void> {
     try {
-      return await this.storageService.save({
-        buffer: file.buffer,
-        originalName: file.originalname,
-        mimeType: file.mimetype,
-      });
+      await this.storageService.delete(chave);
     } catch (error) {
-      throw new ServiceUnavailableException('Storage indisponível, tente novamente', {
-        cause: error,
-      });
+      this.logger.error(
+        `Conteúdo órfão no Storage, Chave ${chave}: ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof Error ? error.stack : undefined,
+      );
     }
   }
 }

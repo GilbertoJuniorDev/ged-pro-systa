@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import type { PublicDocumentDto, RegisterAccessInput } from '@/types';
 import { useRegisterAccess } from '@/hooks/use-public-documents';
+import { mensagemDaFalhaNoDownload } from '@/lib/falha-no-download';
 import { downloadPublicFile } from '@/lib/public-download';
 
 const VISITANTE_STORAGE_KEY = 'ged:portal:visitante';
@@ -58,8 +59,8 @@ export function usePortalDownload() {
   const requestDownload = useCallback(
     (document: PublicDocumentDto) => {
       if (!document.exigeCadastro) {
-        void downloadPublicFile(document.id, document.arquivoNome).catch(() => {
-          toast.error('Erro ao baixar o arquivo.');
+        void downloadPublicFile(document.id, document.arquivoNome).catch((error: unknown) => {
+          toast.error(mensagemDaFalhaNoDownload(error));
         });
         return;
       }
@@ -74,8 +75,8 @@ export function usePortalDownload() {
         { documentId: document.id, input: visitante },
         {
           onSuccess: ({ downloadToken }) => {
-            void downloadPublicFile(document.id, document.arquivoNome, downloadToken).catch(() => {
-              toast.error('Erro ao baixar o arquivo.');
+            void downloadPublicFile(document.id, document.arquivoNome, downloadToken).catch((error: unknown) => {
+              toast.error(mensagemDaFalhaNoDownload(error));
             });
           },
         },

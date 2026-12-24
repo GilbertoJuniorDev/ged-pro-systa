@@ -1,24 +1,28 @@
 import { Logger, StreamableFile } from '@nestjs/common';
-import type { Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import { pipeline, Transform } from 'node:stream';
 import type { TransformCallback } from 'node:stream';
 import type { Document } from '@ged/database';
 import { buildContentDisposition } from './content-disposition';
+import { storageIndisponivel } from './storage-indisponivel';
 
 const logger = new Logger('EntregaDoConteudo');
 
 // Única saída de Conteúdo para o cliente HTTP, no download interno e no do portal: ele
-// recebe o Conteúdo inteiro ou a conexão é encerrada com erro.
+// recebe o Conteúdo inteiro, uma resposta de erro ou, se parte dele já saiu, a conexão é
+// encerrada com erro.
 export function entregarConteudo(
   res: Response,
+  next: NextFunction,
   document: Pick<Document, 'id' | 'arquivoNome' | 'arquivoMimeType' | 'arquivoTamanho'>,
   conteudo: NodeJS.ReadableStream,
 ): StreamableFile {
-  res.set({
+  const cabecalhos = {
     'Content-Type': document.arquivoMimeType,
     'Content-Length': String(document.arquivoTamanho),
     'Content-Disposition': buildContentDisposition(document.arquivoNome),
-  });
+  };
+  res.set(cabecalhos);
 
   // `pipeline` repassa a `conferido` qualquer falha de `conteudo`, inclusive um fechamento
   // sem erro antes do fim; o callback é obrigatório, mas o tratamento fica no errorHandler.
@@ -31,9 +35,23 @@ export function entregarConteudo(
 
   // O tratamento padrão do Nest finaliza a resposta como se estivesse completa
   return new StreamableFile(conferido).setErrorHandler((erro) => {
+    if (!res.headersSent) {
+      // Nada saiu ainda: o erro segue para o AllExceptionsFilter, que responde e registra.
+      for (const cabecalho of Object.keys(cabecalhos)) res.removeHeader(cabecalho);
+      next(erro instanceof TamanhoDiferenteError ? erro : storageIndisponivel(erro));
+      return;
+    }
     logger.error(`Download do Documento ${document.id} interrompido: ${erro.message}`, erro.stack);
     res.destroy();
   });
+}
+
+// O Conteúdo guardado não é o que o Documento registra. Não é uma indisponibilidade: tentar de
+// novo daria no mesmo, por isso é um erro interno.
+class TamanhoDiferenteError extends Error {
+  constructor(recebido: number, esperado: number) {
+    super(`o Storage entregou ${recebido} bytes; o tamanho gravado é ${esperado}`);
+  }
 }
 
 // Retém sempre o último pedaço até o stream terminar bem e com o tamanho esperado. Com
@@ -66,9 +84,7 @@ class ConferenciaDeTamanho extends Transform {
     callback(null, this.retido);
   }
 
-  private tamanhoDiferente(): Error {
-    return new Error(
-      `o Storage entregou ${this.recebido} bytes até a interrupção; o tamanho gravado é ${this.esperado}`,
-    );
+  private tamanhoDiferente(): TamanhoDiferenteError {
+    return new TamanhoDiferenteError(this.recebido, this.esperado);
   }
 }
