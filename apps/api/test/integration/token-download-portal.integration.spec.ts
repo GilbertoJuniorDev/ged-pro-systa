@@ -68,7 +68,7 @@ function documentoPublico(id: string) {
     arquivoNome: 'edital.txt',
     arquivoChave: 'chave',
     arquivoMimeType: 'text/plain',
-    arquivoTamanho: 10,
+    arquivoTamanho: Buffer.byteLength(CONTEUDO),
     isActive: true,
     destaque: false,
     exigeCadastro: true,

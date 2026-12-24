@@ -10,6 +10,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
+import { buildContentDisposition } from './content-disposition';
 import type { IStorageService, SaveFileInput, SavedFile } from './interfaces/storage.interface';
 
 @Injectable()
@@ -84,15 +85,4 @@ function buildChave(now: Date): string {
   const yyyy = String(now.getUTCFullYear());
   const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
   return `documentos/${yyyy}/${mm}/${randomUUID()}`;
-}
-
-// RFC 6266: `filename` com fallback ASCII seguro (sem aspas/barra/não-ASCII) para
-// clientes antigos; `filename*` (RFC 5987) carrega o nome original em UTF-8.
-function buildContentDisposition(originalName: string): string {
-  const asciiFallback = originalName.replace(/[^\x20-\x7e]|["\\]/g, '_');
-  const encoded = encodeURIComponent(originalName).replace(
-    /['()*]/g,
-    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
-  );
-  return `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
 }

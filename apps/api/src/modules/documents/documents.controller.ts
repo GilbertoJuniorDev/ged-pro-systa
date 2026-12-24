@@ -13,14 +13,13 @@ import {
   Query,
   Req,
   Res,
-  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import type { StreamableFile } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import type { Readable } from 'node:stream';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
@@ -41,6 +40,7 @@ import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import { QueryDocumentDto, QueryIndicadoresDto } from './dto/query-document.dto';
+import { entregarConteudo } from '../storage/entregar-conteudo';
 import { ExigeModoUso, SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
 import { ExcluirDocumentDto } from './dto/excluir-document.dto';
 import { QueryLixeiraDto } from './dto/query-lixeira.dto';
@@ -209,14 +209,7 @@ export class DocumentsController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
     const { document, stream } = await this.documentsService.getDownload(id, user);
-    res.set({
-      'Content-Type': document.arquivoMimeType,
-      'Content-Disposition': `attachment; filename="${encodeURIComponent(document.arquivoNome)}"`,
-    });
-    // IStorageService types this as the generic NodeJS.ReadableStream, but the concrete
-    // implementation (S3StorageService) checks that the S3 GetObject Body is a real Node
-    // Readable before returning it — StreamableFile requires that concrete type.
-    return new StreamableFile(stream as Readable);
+    return entregarConteudo(res, document, stream);
   }
 
   @Post()
