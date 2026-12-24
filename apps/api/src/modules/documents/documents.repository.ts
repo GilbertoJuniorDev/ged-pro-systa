@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, Repository } from 'typeorm';
+import { IsNull, LessThan, Not, Repository } from 'typeorm';
 import { Document } from '@ged/database';
 import { aplicarFiltroDeDocumentos } from './filtro-documentos';
 import { DOCUMENT_RELATIONS } from './interfaces/document-repository.interface';
@@ -116,11 +116,23 @@ export class DocumentsRepository implements IDocumentRepository {
     return this.repo.findOneOrFail({ where: { id }, relations: DOCUMENT_RELATIONS });
   }
 
-  async delete(id: string): Promise<void> {
-    await this.repo.delete(id);
+  async restaurarDaLixeira(id: string): Promise<Document | null> {
+    const { affected } = await this.repo.update(
+      { id, excluidoEm: Not(IsNull()) },
+      { excluidoEm: null, motivoExclusao: null, excluidoPor: null },
+    );
+    if (affected !== 1) {
+      return null;
+    }
+    return this.repo.findOneOrFail({ where: { id }, relations: DOCUMENT_RELATIONS });
   }
 
   findExpiradosNaLixeira(limite: Date): Promise<Document[]> {
     return this.repo.find({ where: { excluidoEm: LessThan(limite) }, order: { excluidoEm: 'ASC' } });
+  }
+
+  async apagarSeExpirado(id: string, limite: Date): Promise<boolean> {
+    const { affected } = await this.repo.delete({ id, excluidoEm: LessThan(limite) });
+    return affected === 1;
   }
 }

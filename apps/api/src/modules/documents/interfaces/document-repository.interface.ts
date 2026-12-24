@@ -131,7 +131,6 @@ export interface IDocumentRepository {
   findNomes(id: string): Promise<NomesDoDocumento>;
   create(data: CreateDocumentData): Promise<Document>;
   update(id: string, data: UpdateDocumentData): Promise<Document>;
-  delete(id: string): Promise<void>;
   // Escrita condicional sobre um pedido de exclusão: só grava se o documento continua fora da
   // Lixeira com o MESMO pedido pendente que foi lido (mesmo solicitadaEm e solicitadaPor).
   // `null` = o pedido mudou no meio do caminho (decidido, cancelado ou substituído).
@@ -140,6 +139,12 @@ export interface IDocumentRepository {
     pedido: PedidoDeExclusaoLido,
     data: UpdateDocumentData,
   ): Promise<Document | null>;
+  // Tira da Lixeira só se o documento ainda está nela. `null` = já não está (purgado ou
+  // restaurado por outra requisição).
+  restaurarDaLixeira(id: string): Promise<Document | null>;
   // Na Lixeira desde antes de `limite` — candidatos à purga definitiva.
   findExpiradosNaLixeira(limite: Date): Promise<Document[]>;
+  // Exclusão definitiva: só apaga se, neste instante, o documento continua na Lixeira desde
+  // antes de `limite`. `false` = não apagou (restaurado, excluído de novo ou já apagado).
+  apagarSeExpirado(id: string, limite: Date): Promise<boolean>;
 }

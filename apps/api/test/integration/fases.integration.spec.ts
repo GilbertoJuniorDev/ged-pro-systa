@@ -172,8 +172,9 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
       if (!loaded) throw new Error('not found');
       return loaded;
     },
-    delete: jest.fn(),
+    restaurarDaLixeira: jest.fn(),
     findExpiradosNaLixeira: jest.fn(),
+    apagarSeExpirado: jest.fn(),
     findNomes: async () => ({ departamentoNome: null, protocoladoPor: null }),
     atualizarSePedidoPendente: jest.fn(),
   };

@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException, NotFoundException, StreamableFile } from '@nestjs/common';
 import { ROLE, NIVEL_ACESSO, DOCUMENT_FASE } from '@ged/database';
@@ -475,16 +476,17 @@ describe('DocumentsController', () => {
 
   describe('download', () => {
     it('sets response headers and returns a StreamableFile', async () => {
-      const document = makeDocument();
-      const stream = {} as NodeJS.ReadableStream;
+      const document = makeDocument({ arquivoTamanho: 8 });
+      const stream = Readable.from([Buffer.from('contrato')]);
       documentsService.getDownload.mockResolvedValue({ document, stream });
-      const res = { set: jest.fn() } as unknown as Response;
+      const res = { set: jest.fn(), once: jest.fn() } as unknown as Response;
 
-      const result = await controller.download('doc-1', makeJwtPayload(), res);
+      const result = await controller.download('doc-1', makeJwtPayload(), res, jest.fn());
 
       expect(res.set).toHaveBeenCalledWith({
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="contrato.pdf"`,
+        'Content-Length': '8',
+        'Content-Disposition': `attachment; filename="contrato.pdf"; filename*=UTF-8''contrato.pdf`,
       });
       expect(documentsService.getDownload).toHaveBeenCalledWith('doc-1', makeJwtPayload());
       expect(result).toBeInstanceOf(StreamableFile);
@@ -492,9 +494,9 @@ describe('DocumentsController', () => {
 
     it('throws NotFoundException when the document does not exist', async () => {
       documentsService.getDownload.mockRejectedValue(new NotFoundException());
-      const res = { set: jest.fn() } as unknown as Response;
+      const res = { set: jest.fn(), once: jest.fn() } as unknown as Response;
 
-      await expect(controller.download('missing', makeJwtPayload(), res)).rejects.toThrow(
+      await expect(controller.download('missing', makeJwtPayload(), res, jest.fn())).rejects.toThrow(
         NotFoundException,
       );
       expect(res.set).not.toHaveBeenCalled();

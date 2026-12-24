@@ -12,16 +12,14 @@ import {
   Post,
   Query,
   Req,
+  Next,
   Res,
-  StreamableFile,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
-import type { Readable } from 'node:stream';
-import type { Response } from 'express';
+import type { StreamableFile } from '@nestjs/common';
+import type { NextFunction, Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -29,6 +27,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { UploadComLimite } from '../../common/upload/upload-com-limite';
 import type { DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 import type { Document } from '@ged/database';
@@ -41,26 +40,30 @@ import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import { QueryDocumentDto, QueryIndicadoresDto } from './dto/query-document.dto';
+import { entregarConteudo } from '../storage/entregar-conteudo';
 import { ExigeModoUso, SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
 import { ExcluirDocumentDto } from './dto/excluir-document.dto';
 import { QueryLixeiraDto } from './dto/query-lixeira.dto';
 import { RecusarExclusaoDto } from './dto/recusar-exclusao.dto';
 import { DocumentoNaLixeiraResponseDto } from './dto/documento-na-lixeira-response.dto';
 import { purgaEm } from './lixeira/lixeira';
+import { tipoDeConteudoAceito } from './tipo-do-conteudo';
 
-// Multer decorators evaluate at class-definition time (before Nest DI is up), so this
-// reads STORAGE_MAX_FILE_SIZE directly from process.env rather than via ConfigService.
-const MAX_FILE_SIZE = Number(process.env['STORAGE_MAX_FILE_SIZE']) || 26_214_400;
-const ALLOWED_MIME_TYPES = [
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'image/jpeg',
-  'image/png',
-  'text/plain',
-];
+const ConteudoInterceptor = UploadComLimite({
+  campo: 'arquivo',
+  variavel: 'STORAGE_MAX_FILE_SIZE',
+  oQue: 'O Conteúdo',
+  multer: {
+    defParamCharset: 'utf8',
+    fileFilter: (_req, file, callback) => {
+      if (!tipoDeConteudoAceito(file.mimetype)) {
+        callback(new BadRequestException('Tipo de arquivo não permitido'), false);
+        return;
+      }
+      callback(null, true);
+    },
+  },
+});
 
 interface PaginatedLixeiraResponse {
   readonly data: DocumentoNaLixeiraResponseDto[];
@@ -203,42 +206,26 @@ export class DocumentsController {
   @ApiOperation({ summary: 'Download the document file' })
   @ApiResponse({ status: 200, description: 'File stream' })
   @ApiResponse({ status: 404, description: 'Document not found' })
+  @ApiResponse({ status: 503, description: 'Storage unavailable' })
   async download(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,
     @Res({ passthrough: true }) res: Response,
+    @Next() next: NextFunction,
   ): Promise<StreamableFile> {
     const { document, stream } = await this.documentsService.getDownload(id, user);
-    res.set({
-      'Content-Type': document.arquivoMimeType,
-      'Content-Disposition': `attachment; filename="${encodeURIComponent(document.arquivoNome)}"`,
-    });
-    // IStorageService types this as the generic NodeJS.ReadableStream, but the concrete
-    // implementation (S3StorageService) checks that the S3 GetObject Body is a real Node
-    // Readable before returning it — StreamableFile requires that concrete type.
-    return new StreamableFile(stream as Readable);
+    return entregarConteudo(res, next, document, stream);
   }
 
   @Post()
   @Permissions('DOCUMENTS_CREATE')
   @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(
-    FileInterceptor('arquivo', {
-      storage: memoryStorage(),
-      limits: { fileSize: MAX_FILE_SIZE },
-      fileFilter: (_req, file, callback) => {
-        if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
-          callback(new BadRequestException('Tipo de arquivo não permitido'), false);
-          return;
-        }
-        callback(null, true);
-      },
-    }),
-  )
+  @UseInterceptors(ConteudoInterceptor)
   @ApiOperation({ summary: 'Upload a new document' })
   @ApiResponse({ status: 201, description: 'Document created successfully' })
   @ApiResponse({ status: 400, description: 'Invalid file, departamento, Classe or dossiê' })
   @ApiResponse({ status: 409, description: 'envioId already used by another document' })
+  @ApiResponse({ status: 413, description: 'File above STORAGE_MAX_FILE_SIZE' })
   async create(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,

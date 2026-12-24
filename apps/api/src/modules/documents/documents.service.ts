@@ -23,6 +23,7 @@ import { FILTRO_VALIDADE } from '@ged/types';
 import type { DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
+import { exigirStorage } from '../storage/storage-indisponivel';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
@@ -445,11 +446,11 @@ export class DocumentsService {
       const document = await this.decidirPedido(id, pedido, SEM_PEDIDO_DE_EXCLUSAO);
       return { tipo: 'PEDIDO_CANCELADO', document, anterior };
     }
-    const document = await this.documentRepository.update(id, {
-      excluidoEm: null,
-      motivoExclusao: null,
-      excluidoPor: null,
-    });
+    // A purga, ou outra restauração, pode ter terminado depois da leitura acima.
+    const document = await this.documentRepository.restaurarDaLixeira(id);
+    if (document === null) {
+      throw new NotFoundException('Documento não encontrado na Lixeira');
+    }
     return { tipo: 'RESTAURADO', document, anterior };
   }
 
@@ -755,7 +756,7 @@ export class DocumentsService {
   ): Promise<{ document: Document; stream: NodeJS.ReadableStream }> {
     // findOne(id, user) já aplica assertCanAccess — download herda o mesmo escopo.
     const document = await this.findOne(id, user);
-    const stream = await this.storageService.getStream(document.arquivoChave);
+    const stream = await exigirStorage(this.storageService.getStream(document.arquivoChave));
     return { document, stream };
   }
 

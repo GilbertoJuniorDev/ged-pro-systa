@@ -113,10 +113,14 @@ function fakeDocumentRepository(
       if (!loaded) throw new Error('not found');
       return loaded;
     },
-    delete: async (id: string) => {
-      rows.delete(id);
+    restaurarDaLixeira: async (id: string) => {
+      const current = rows.get(id);
+      if (!current || current.excluidoEm === null) return null;
+      rows.set(id, { ...current, excluidoEm: null, motivoExclusao: null, excluidoPor: null });
+      return carregar(rows, id);
     },
     findExpiradosNaLixeira: async () => [],
+    apagarSeExpirado: async () => false,
   };
 }
 

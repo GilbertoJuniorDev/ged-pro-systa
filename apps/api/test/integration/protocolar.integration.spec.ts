@@ -1,7 +1,9 @@
 import { anoNoFusoDaInstancia, hojeNoFusoDaInstancia } from '@ged/utils';
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import { ForbiddenException, type INestApplication, Logger, ValidationPipe } from '@nestjs/common';
 import * as request from 'supertest';
 import { ConfigModule } from '@nestjs/config';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
@@ -44,10 +46,25 @@ import {
 } from '@/modules/tipos-documentais/tipos-documentais.service';
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
 import { InMemoryTipoDocumentalRepository } from '../fakes/tipos-documentais.fakes';
+import {
+  DOC,
+  DOCX,
+  EXECUTAVEL,
+  JPEG,
+  OFFICE_COM_SENHA,
+  PNG,
+  RTF,
+  TIPO,
+  XLS,
+  XLSX,
+  ole,
+  pdf,
+  zip,
+} from '../fixtures/conteudos';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
-const CONTEUDO = Buffer.from('conteúdo do contrato');
+const CONTEUDO = pdf('conteúdo do contrato');
 const SHA256_CONTEUDO = createHash('sha256').update(CONTEUDO).digest('hex');
 // CPF/CNPJ com dígitos verificadores válidos (gerados para teste).
 const CPF_VALIDO = '529.982.247-25';
@@ -130,16 +147,25 @@ describe('Protocolar (integration)', () => {
   let oficioId: string;
   let auditoria: { log: jest.Mock };
   let departamentosDoUsuario: jest.Mock;
+  let guardados: Buffer[];
+  let apagarDoStorage: jest.Mock;
+  let antesDeGuardar: () => Promise<void>;
+  let applyConfidentiality: { execute: jest.Mock };
 
   function token(sub = 'user-uuid-1', role = 'ADMIN'): string {
     return `Bearer ${jwtService.sign({ sub, email: 'u@ged.local', role })}`;
   }
 
-  function protocolar(campos: Record<string, string> = {}): request.Test {
+  function protocolar(
+    campos: Record<string, string> = {},
+    nomeDoConteudo = 'contrato.pdf',
+    conteudo = CONTEUDO,
+    contentType: string = TIPO.PDF,
+  ): request.Test {
     const req = request(app.getHttpServer())
       .post('/documents')
       .set('Authorization', token())
-      .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' });
+      .attach('arquivo', conteudo, { filename: nomeDoConteudo, contentType });
     const todos: Record<string, string> = {
       origem: 'NATO_DIGITAL',
       tipoDocumentalId: oficioId,
@@ -154,13 +180,22 @@ describe('Protocolar (integration)', () => {
     oficioId = (await banco.tiposDocumentais.create({ nome: 'Ofício' })).id;
     auditoria = { log: jest.fn().mockResolvedValue(undefined) };
     departamentosDoUsuario = jest.fn().mockResolvedValue([]);
-    const storage = {
-      save: jest.fn(async ({ buffer }: { buffer: Buffer }) => ({
-        chave: `chave-${banco.documents.size + 1}`,
-        tamanho: buffer.length,
+    guardados = [];
+    antesDeGuardar = () => Promise.resolve();
+    apagarDoStorage = jest.fn().mockResolvedValue(undefined);
+    applyConfidentiality = {
+      execute: jest.fn(async ({ requestedNivelAcesso }: { requestedNivelAcesso?: string }) => ({
+        nivelAcesso: requestedNivelAcesso ?? NIVEL_ACESSO.RESTRITO,
       })),
-      getStream: jest.fn(),
-      delete: jest.fn(),
+    };
+    const storage = {
+      save: jest.fn(async ({ buffer }: { buffer: Buffer }) => {
+        guardados.push(buffer);
+        await antesDeGuardar();
+        return { chave: `chave-${banco.documents.size + 1}`, tamanho: buffer.length };
+      }),
+      getStream: jest.fn(async () => Readable.from([CONTEUDO])),
+      delete: apagarDoStorage,
     };
     const documentRepository: IDocumentRepository = {
       count: jest.fn(),
@@ -168,8 +203,9 @@ describe('Protocolar (integration)', () => {
       findById: (id: string) => banco.carregarDocumento(id),
       create: jest.fn(),
       update: jest.fn(),
-      delete: jest.fn(),
+      restaurarDaLixeira: jest.fn(),
       findExpiradosNaLixeira: jest.fn(),
+      apagarSeExpirado: jest.fn(),
       findNomes: async () => ({ departamentoNome: null, protocoladoPor: null }),
       atualizarSePedidoPendente: jest.fn(),
     };
@@ -206,14 +242,7 @@ describe('Protocolar (integration)', () => {
         },
         { provide: getDataSourceToken(), useValue: fakeDataSource(banco) },
         { provide: STORAGE_SERVICE, useValue: storage },
-        {
-          provide: ApplyDocumentConfidentialityUseCase,
-          useValue: {
-            execute: jest.fn(async ({ requestedNivelAcesso }: { requestedNivelAcesso?: string }) => ({
-              nivelAcesso: requestedNivelAcesso ?? NIVEL_ACESSO.RESTRITO,
-            })),
-          },
-        },
+        { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
         { provide: AuditLogsService, useValue: auditoria },
         { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn().mockResolvedValue(true) } },
         { provide: UserDepartmentsService, useValue: { findByUserId: departamentosDoUsuario } },
@@ -264,6 +293,132 @@ describe('Protocolar (integration)', () => {
 
     const numeros = respostas.map((r) => r.body.data.numeroProtocolo).sort();
     expect(numeros).toEqual([`${ano}/000001`, `${ano}/000002`, `${ano}/000003`]);
+  });
+
+  describe('nome do Conteúdo', () => {
+    it.each([
+      ['acentos', 'Relatório de Gestão.pdf', 'Relatório de Gestão'],
+      ['travessão', 'Ata — março.pdf', 'Ata — março'],
+      ['aspas curvas', 'Contrato “Água Boa”.pdf', 'Contrato “Água Boa”'],
+      ['emoji', 'Aprovação ✅📄.pdf', 'Aprovação ✅📄'],
+      ['só ASCII', 'contrato.pdf', 'contrato'],
+    ])('should store, show and download the name as written: %s', async (_caso, arquivoNome, nome) => {
+      const { body: criado } = await protocolar({}, arquivoNome).expect(201);
+      const id: string = criado.data.id;
+
+      // Sem nome informado, o Documento herda o do Conteúdo.
+      expect(criado.data).toMatchObject({ arquivoNome, nome });
+      const { body: detalhe } = await request(app.getHttpServer())
+        .get(`/documents/${id}`)
+        .set('Authorization', token())
+        .expect(200);
+      expect(detalhe.data).toMatchObject({ arquivoNome, nome });
+      const download = await request(app.getHttpServer())
+        .get(`/documents/${id}/download`)
+        .set('Authorization', token())
+        .expect(200);
+      const [, nomeBaixado = ''] =
+        /filename\*=UTF-8''(.+)$/.exec(download.headers['content-disposition']) ?? [];
+      expect(decodeURIComponent(nomeBaixado)).toBe(arquivoNome);
+    });
+
+    it('should keep the nome informed along with the name of the Conteúdo', async () => {
+      const { body } = await protocolar({ nome: 'Prestação de contas' }, 'Balanço.pdf').expect(201);
+
+      expect(body.data).toMatchObject({ nome: 'Prestação de contas', arquivoNome: 'Balanço.pdf' });
+    });
+  });
+
+  describe('tipo do Conteúdo', () => {
+    const enviar = (conteudo: Buffer, tipo: string, campos: Record<string, string> = {}) =>
+      protocolar(campos, 'contrato', conteudo, tipo);
+
+    it.each([
+      ['PDF', CONTEUDO, TIPO.PDF],
+      ['PDF com 1024 bytes antes do cabeçalho', Buffer.concat([Buffer.alloc(1024, ' '), CONTEUDO]), TIPO.PDF],
+      ['Word antigo', DOC, TIPO.DOC],
+      ['Excel antigo', XLS, TIPO.XLS],
+      ['Excel 95', ole(['Book']), TIPO.XLS],
+      ['RTF salvo como .doc', RTF, TIPO.DOC],
+      ['tabela HTML salva como .xls', Buffer.from('<html><table><tr><td>ação</td></tr></table></html>'), TIPO.XLS],
+      ['CSV em latin1 salvo como .xls', Buffer.from('mês;situação\r\n1;paga\r\n', 'latin1'), TIPO.XLS],
+      ['texto Unicode do Excel salvo como .xls', Buffer.from('\ufeffmês\tvalor\r\n1\t2\r\n', 'utf16le'), TIPO.XLS],
+      ['Word novo', DOCX, TIPO.DOCX],
+      ['Excel novo', XLSX, TIPO.XLSX],
+      ['Word novo com senha', OFFICE_COM_SENHA, TIPO.DOCX],
+      ['Excel novo com senha', OFFICE_COM_SENHA, TIPO.XLSX],
+      ['Word com a lista de tipos no fim do ZIP', zip(['word/document2.xml', '[Content_Types].xml']), TIPO.DOCX],
+      ['Excel com comentário no ZIP', zip(['[Content_Types].xml', 'xl/workbook.xml'], 'exportado'), TIPO.XLSX],
+      ['JPEG', JPEG, TIPO.JPEG],
+      ['PNG', PNG, TIPO.PNG],
+      ['texto em UTF-8', Buffer.from('Relatório de gestão — ação'), TIPO.TEXTO],
+      ['texto em UTF-8 com BOM', Buffer.from('\ufeffação'), TIPO.TEXTO],
+      ['texto em latin1', Buffer.from('ação', 'latin1'), TIPO.TEXTO],
+      ['texto em UTF-16 com BOM', Buffer.from('\ufeffação', 'utf16le'), TIPO.TEXTO],
+      ['texto em UTF-16 big-endian com BOM', Buffer.from('\ufeffação', 'utf16le').swap16(), TIPO.TEXTO],
+      ['texto vazio', Buffer.alloc(0), TIPO.TEXTO],
+    ])('should accept %s and store it as sent', async (_caso, conteudo, tipo) => {
+      const { body } = await enviar(conteudo, tipo).expect(201);
+
+      expect(body.data.arquivoMimeType).toBe(tipo);
+      expect(guardados).toEqual([conteudo]);
+    });
+
+    it.each([
+      ['executável como PDF', EXECUTAVEL, TIPO.PDF, 'PDF'],
+      ['executável com um cabeçalho de PDF dentro', Buffer.concat([EXECUTAVEL, CONTEUDO]), TIPO.PDF, 'PDF'],
+      ['PDF com mais de 1024 bytes antes do cabeçalho', Buffer.concat([Buffer.alloc(1025, ' '), CONTEUDO]), TIPO.PDF, 'PDF'],
+      ['PDF vazio', Buffer.alloc(0), TIPO.PDF, 'PDF'],
+      ['executável como Word antigo', EXECUTAVEL, TIPO.DOC, 'Word (.doc)'],
+      ['contêiner OLE que não é do Office como Word antigo', ole(['Instalador']), TIPO.DOC, 'Word (.doc)'],
+      ['Excel antigo como Word antigo', XLS, TIPO.DOC, 'Word (.doc)'],
+      ['Word antigo como Excel antigo', DOC, TIPO.XLS, 'Excel (.xls)'],
+      ['RTF cortado antes da assinatura como Word antigo', Buffer.from('{\\rt'), TIPO.DOC, 'Word (.doc)'],
+      ['HTML como Word antigo', Buffer.from('<html><table></table></html>'), TIPO.DOC, 'Word (.doc)'],
+      ['executável como Excel antigo', EXECUTAVEL, TIPO.XLS, 'Excel (.xls)'],
+      ['PDF como Excel antigo', CONTEUDO, TIPO.XLS, 'Excel (.xls)'],
+      ['RTF como Excel antigo', RTF, TIPO.XLS, 'Excel (.xls)'],
+      ['Excel antigo vazio', Buffer.alloc(0), TIPO.XLS, 'Excel (.xls)'],
+      ['ZIP comum como Word novo', zip(['leia-me.txt', 'word/nota.txt']), TIPO.DOCX, 'Word (.docx)'],
+      ['ZIP comum como Excel novo', zip(['programa.exe']), TIPO.XLSX, 'Excel (.xlsx)'],
+      ['ZIP com um Word dentro como Word novo', zip(['contrato.docx']), TIPO.DOCX, 'Word (.docx)'],
+      ['ZIP cortado como Word novo', DOCX.subarray(0, 100), TIPO.DOCX, 'Word (.docx)'],
+      ['Word novo como Excel novo', DOCX, TIPO.XLSX, 'Excel (.xlsx)'],
+      ['Excel novo como Word novo', XLSX, TIPO.DOCX, 'Word (.docx)'],
+      ['Word antigo como Word novo', DOC, TIPO.DOCX, 'Word (.docx)'],
+      ['PNG como JPEG', PNG, TIPO.JPEG, 'JPEG'],
+      ['JPEG como PNG', JPEG, TIPO.PNG, 'PNG'],
+      ['executável como texto', EXECUTAVEL, TIPO.TEXTO, 'texto'],
+      ['texto com bytes nulos', Buffer.from('linha\0linha'), TIPO.TEXTO, 'texto'],
+      ['UTF-16 com caractere nulo', Buffer.from('\ufeffa\0b', 'utf16le'), TIPO.TEXTO, 'texto'],
+    ])('should refuse %s before the Storage and the numeração', async (_caso, conteudo, tipo, nome) => {
+      const { body } = await enviar(conteudo, tipo).expect(400);
+
+      expect(body.error.message).toContain(`O conteúdo do documento não é do tipo informado: ${nome}.`);
+      expect(guardados).toEqual([]);
+      expect(banco.documents.size).toBe(0);
+      const { body: seguinte } = await protocolar().expect(201);
+      expect(seguinte.data.numeroProtocolo).toBe(`${anoNoFusoDaInstancia()}/000001`);
+    });
+
+    it('should answer a repeated envio with the Documento registered before the conferência', async () => {
+      const envioId = '44444444-4444-4444-8444-444444444444';
+      const { body: primeira } = await protocolar({ envioId }).expect(201);
+      // Registrado quando o tipo ainda não era conferido.
+      const registrado = banco.documents.get(primeira.data.id);
+      banco.documents.set(primeira.data.id, {
+        ...registrado,
+        hashSha256: createHash('sha256').update(EXECUTAVEL).digest('hex'),
+      });
+
+      const { body } = await enviar(EXECUTAVEL, TIPO.PDF, { envioId }).expect(201);
+
+      expect(body.data).toMatchObject({
+        id: primeira.data.id,
+        numeroProtocolo: primeira.data.numeroProtocolo,
+        jaRegistrado: true,
+      });
+    });
   });
 
   describe('envio repetido (a resposta se perdeu e a pessoa tentou de novo)', () => {
@@ -355,6 +510,63 @@ describe('Protocolar (integration)', () => {
     it('should refuse an envio that is not a UUID', async () => {
       await protocolar({ envioId: 'abc' }).expect(400);
       expect(banco.documents.size).toBe(0);
+    });
+  });
+
+  describe('Protocolo que falha depois de guardar o Conteúdo', () => {
+    const ENVIO = '44444444-4444-4444-8444-444444444444';
+    const RECUSA = 'Você não tem permissão para gerenciar o nível de acesso deste documento';
+    let logDeErro: jest.SpyInstance;
+
+    beforeEach(() => {
+      logDeErro = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => logDeErro.mockRestore());
+
+    it('should answer with the original error and remove the Conteúdo', async () => {
+      applyConfidentiality.execute.mockRejectedValue(new ForbiddenException(RECUSA));
+
+      const { body } = await protocolar().expect(403);
+
+      expect(body.error.message).toBe(RECUSA);
+      expect(apagarDoStorage).toHaveBeenCalledWith('chave-1');
+      expect(logDeErro).not.toHaveBeenCalled();
+    });
+
+    it('should answer with the original error and log the Chave when the Conteúdo cannot be removed', async () => {
+      applyConfidentiality.execute.mockRejectedValue(new ForbiddenException(RECUSA));
+      apagarDoStorage.mockRejectedValue(new Error('conexão recusada'));
+
+      const { body } = await protocolar().expect(403);
+
+      expect(body.error.message).toBe(RECUSA);
+      expect(logDeErro).toHaveBeenCalledWith(
+        expect.stringMatching(/órfão.*chave-1.*conexão recusada/),
+        expect.stringContaining('conexão recusada'),
+      );
+    });
+
+    // Dois envios iguais e simultâneos: o segundo só descobre o primeiro dentro da transação.
+    it('should answer a simultaneous envio with the Documento registered when its copy cannot be removed', async () => {
+      apagarDoStorage.mockRejectedValue(new Error('conexão recusada'));
+      // Os dois guardam o Conteúdo antes de qualquer registro, e um registra antes do outro.
+      antesDeGuardar = async () => {
+        const vez = guardados.length;
+        while (guardados.length < 2 || banco.documents.size < vez - 1) await esperar(1);
+      };
+
+      const respostas = await Promise.all([
+        protocolar({ envioId: ENVIO }).expect(201),
+        protocolar({ envioId: ENVIO }).expect(201),
+      ]);
+
+      const dados = respostas.map((r) => r.body.data);
+      expect(guardados).toHaveLength(2);
+      expect(dados.map((d) => d.jaRegistrado).sort()).toEqual([false, true]);
+      expect(dados[0].id).toBe(dados[1].id);
+      expect(banco.documents.size).toBe(1);
+      expect(logDeErro).toHaveBeenCalledWith(expect.stringMatching(/órfão.*chave-/), expect.anything());
     });
   });
 

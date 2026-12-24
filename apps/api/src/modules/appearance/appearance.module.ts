@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { MulterModule } from '@nestjs/platform-express';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppearanceSetting, PortalAppearance } from '@ged/database';
+import { limiteDaConfiguracao } from '../../common/upload/upload-com-limite';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
 import { SystemAppearanceController } from './system-appearance.controller';
@@ -16,6 +18,7 @@ import { PORTAL_APPEARANCE_REPOSITORY } from './interfaces/portal-appearance-rep
 @Module({
   imports: [
     TypeOrmModule.forFeature([AppearanceSetting, PortalAppearance]),
+    MulterModule.registerAsync(limiteDaConfiguracao('BRANDING_LOGO_MAX_SIZE')),
     AuditLogsModule,
     UserPermissionsModule,
   ],

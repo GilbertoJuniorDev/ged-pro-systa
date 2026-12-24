@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
@@ -27,7 +28,10 @@ const makeHttpRequest = (overrides: Partial<HttpRequest> = {}): HttpRequest => (
   ...overrides,
 });
 
-const makeResponse = (): jest.Mocked<Pick<Response, 'set'>> => ({ set: jest.fn() });
+const makeResponse = (): jest.Mocked<Pick<Response, 'set' | 'once'>> => ({
+  set: jest.fn(),
+  once: jest.fn(),
+});
 
 describe('PublicDocumentsController', () => {
   let controller: PublicDocumentsController;
@@ -173,35 +177,34 @@ describe('PublicDocumentsController', () => {
   });
 
   describe('download', () => {
-    it('should set Content-Type/Content-Disposition headers and return a StreamableFile', async () => {
+    it('should set Content-Type/Content-Length/Content-Disposition headers and return a StreamableFile', async () => {
       const document = {
         arquivoMimeType: 'application/pdf',
         arquivoNome: 'edital.pdf',
+        arquivoTamanho: 6,
       } as Document;
-      const stream = {
-        // Minimal Readable-shaped stub — StreamableFile only needs it to be stream-like.
-        pipe: jest.fn(),
-      } as unknown as NodeJS.ReadableStream;
+      const stream = Readable.from([Buffer.from('edital')]);
       publicDocumentsService.getDownload.mockResolvedValue({ document, stream });
       const res = makeResponse();
 
-      const result = await controller.download('doc-1', 'valid-token', res as unknown as Response);
+      const result = await controller.download('doc-1', 'valid-token', res as unknown as Response, jest.fn());
 
       expect(publicDocumentsService.getDownload).toHaveBeenCalledWith('doc-1', 'valid-token');
       expect(res.set).toHaveBeenCalledWith({
         'Content-Type': 'application/pdf',
-        'Content-Disposition': 'attachment; filename="edital.pdf"',
+        'Content-Length': '6',
+        'Content-Disposition': `attachment; filename="edital.pdf"; filename*=UTF-8''edital.pdf`,
       });
       expect(result).toBeInstanceOf(StreamableFile);
     });
 
     it('should pass undefined as the token when the query param is absent', async () => {
       const document = { arquivoMimeType: 'application/pdf', arquivoNome: 'edital.pdf' } as Document;
-      const stream = { pipe: jest.fn() } as unknown as NodeJS.ReadableStream;
+      const stream = Readable.from([Buffer.from('edital')]);
       publicDocumentsService.getDownload.mockResolvedValue({ document, stream });
       const res = makeResponse();
 
-      await controller.download('doc-1', undefined, res as unknown as Response);
+      await controller.download('doc-1', undefined, res as unknown as Response, jest.fn());
 
       expect(publicDocumentsService.getDownload).toHaveBeenCalledWith('doc-1', undefined);
     });

@@ -32,6 +32,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { PublicModule } from './modules/public/public.module';
 import { ModoUsoModule } from './modules/modo-uso/modo-uso.module';
 import { ModoUsoGuard } from './modules/modo-uso/modo-uso.guard';
+import { limitesDeRequisicao } from './config/limites-de-requisicao';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
@@ -44,16 +45,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     }),
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
-        const ttl = Number(config.get('THROTTLE_TTL'));
-        const limit = Number(config.get('THROTTLE_LIMIT'));
-        return [
-          {
-            ttl: Number.isFinite(ttl) && ttl > 0 ? ttl : 60_000,
-            limit: Number.isFinite(limit) && limit > 0 ? limit : 100,
-          },
-        ];
-      },
+      useFactory: limitesDeRequisicao,
     }),
     ScheduleModule.forRoot(),
     DatabaseModule,

@@ -46,7 +46,7 @@ const makeDossie = (overrides: Partial<Dossie> = {}): Dossie =>
 
 const makeFile = (overrides: Partial<Express.Multer.File> = {}): Express.Multer.File =>
   ({
-    buffer: Buffer.from('conteudo'),
+    buffer: Buffer.from('%PDF-1.4'),
     originalname: 'contrato.pdf',
     mimetype: 'application/pdf',
     size: 8,
@@ -92,8 +92,9 @@ describe('UploadDocumentUseCase', () => {
       findById: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
-      delete: jest.fn(),
+      restaurarDaLixeira: jest.fn(),
       findExpiradosNaLixeira: jest.fn(),
+      apagarSeExpirado: jest.fn(),
       findNomes: jest.fn(),
       atualizarSePedidoPendente: jest.fn(),
     };

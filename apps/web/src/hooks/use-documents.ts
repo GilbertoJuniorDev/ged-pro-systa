@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
 import { downloadFile } from '../lib/download';
+import { mensagemDaFalhaNoDownload } from '../lib/falha-no-download';
 import type {
   NivelAcesso,
   DocumentDto,
@@ -258,9 +259,6 @@ export function useDownloadDocument() {
   return useMutation({
     mutationFn: ({ id, filename }: { id: string; filename: string }) =>
       downloadFile(`/documents/${id}/download`, session?.user?.accessToken, filename),
-    onError: (err) => {
-      const message = err instanceof Error ? err.message : 'Erro ao baixar documento';
-      toast.error(message);
-    },
+    onError: (err) => toast.error(mensagemDaFalhaNoDownload(err)),
   });
 }

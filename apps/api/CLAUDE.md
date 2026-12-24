@@ -13,6 +13,8 @@ Camadas por feature-module: **`Controller → Service → Repository (via token 
 > **CQRS e EventEmitter/Domain Events são planejados, NÃO implementados.** Não invente essas estruturas — siga o padrão de `users`/`company`/`permissions`.
 >
 > **Storage:** um único adapter, `S3StorageService` (`modules/storage/`), injetado pelo token `STORAGE_SERVICE` (`IStorageService`: `save`/`getStream`/`delete`). Não há seleção de provedor nem outros adapters — provedores compatíveis com S3 (MinIO em dev, R2, Wasabi) entram via `S3_ENDPOINT`.
+>
+> Limites de espera (`LIMITES_DO_STORAGE`, em `s3-storage.service.ts`): 5 s por tentativa de conexão; 30 s sem o Storage responder ou avançar; 2 min sem o cliente consumir o download. `save` e `delete` repetem até 3 vezes, então somam mais. Conteúdo para cliente HTTP sai só por `entregarConteudo`, que fecha o stream quando a resposta fecha.
 
 ## DI por token de interface
 
@@ -42,6 +44,8 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - Output: Response DTO plano com `constructor(partial) { Object.assign(this, partial) }` — nunca vazar a entidade crua.
 - Sucesso é envelopado por `TransformInterceptor` → `{ success, data, message, timestamp }`.
 - Erro: lançar exceção Nest padrão (`NotFoundException`, `ConflictException`, `BadRequestException`, `ForbiddenException`) com **mensagem em PT-BR**; `AllExceptionsFilter` formata `{ success:false, error:{ code, message, statusCode } }` e persiste em Mongo `error_logs`.
+- Exceção que não é HTTP responde 500 com "Erro interno do servidor"; a mensagem, a pilha e cada `cause` ficam só no log. Ao trocar um erro por outro, passe o original em `cause`.
+- Falha do Storage diante do cliente: `exigirStorage(...)` (`modules/storage/storage-indisponivel.ts`), que responde 503 com a causa.
 - Swagger em `/api/docs`: decorar controllers com `@ApiTags`, `@ApiOperation`, `@ApiResponse`.
 
 ## Documentos: filtros, totais e Validade
@@ -50,6 +54,11 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - Indicador novo no Dashboard conta com o filtro da lista que o atalho abre, e entra em `test/db/dashboard-listas.db-spec.ts`.
 - Apto para transferência e aguardando Destinação, em SQL, só em `modules/documents/ciclo-de-vida-sql.ts`, espelho de `calcularCicloDeVida`.
 - A Validade tem uma regra só, em `modules/documents/validade.ts`: vale até o fim do próprio dia em São Paulo, e sem Validade conta como válido. Não use `CURRENT_DATE` nem `new Date('AAAA-MM-DD')`.
+
+## Tipo do Conteúdo
+
+- `modules/documents/tipo-do-conteudo.ts` é a única lista de tipos aceitos ao Protocolar, cada um com a conferência pelo próprio conteúdo. Tipo novo entra só ali (e no `documento-dropzone.tsx` da web).
+- A conferência vem depois da busca por envio repetido e antes do Storage e do Número de protocolo. Nos testes, os Conteúdos mínimos de cada tipo estão em `test/fixtures/conteudos.ts`.
 
 ## Aparência e Logos
 

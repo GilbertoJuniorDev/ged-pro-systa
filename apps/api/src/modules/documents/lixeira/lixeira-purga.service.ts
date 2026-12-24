@@ -8,6 +8,10 @@ import { DOCUMENT_REPOSITORY } from '../interfaces/document-repository.interface
 import type { IDocumentRepository } from '../interfaces/document-repository.interface';
 import { limiteDePurga } from './lixeira';
 
+function mensagemDe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 // Rotina diária: apaga de vez os Documentos com mais de 30 dias na Lixeira — a linha e o
 // Conteúdo no Storage. O versioning do S3 (ADR 0001) segue como rede de segurança
 // operacional, não como extensão da Lixeira.
@@ -31,40 +35,64 @@ export class LixeiraPurgaService {
     }
   }
 
-  // Devolve quantos Documentos foram apagados.
+  // Devolve quantos Documentos foram apagados. A falha em um não impede os demais.
   async purgar(agora: Date): Promise<number> {
-    const expirados = await this.documentRepository.findExpiradosNaLixeira(limiteDePurga(agora));
+    const limite = limiteDePurga(agora);
+    const expirados = await this.documentRepository.findExpiradosNaLixeira(limite);
+    let apagados = 0;
     for (const document of expirados) {
-      await this.purgarDocumento(document);
+      if (await this.apagarLinha(document, limite)) {
+        apagados += 1;
+        // A linha sai primeiro: linha apontando para Conteúdo inexistente seria um bug real;
+        // Conteúdo órfão no Storage só ocupa espaço (e é avisado no log).
+        await this.apagarConteudo(document);
+        await this.auditar(document);
+      }
     }
-    return expirados.length;
+    return apagados;
   }
 
-  private async purgarDocumento(document: Document): Promise<void> {
-    // A linha sai primeiro: linha apontando para Conteúdo inexistente seria um bug real;
-    // Conteúdo órfão no Storage só ocupa espaço (e é avisado no log).
-    await this.documentRepository.delete(document.id);
+  // `false` = segue no banco: saiu da Lixeira depois da leitura, ou o banco falhou.
+  private async apagarLinha(document: Document, limite: Date): Promise<boolean> {
+    try {
+      return await this.documentRepository.apagarSeExpirado(document.id, limite);
+    } catch (error) {
+      this.logger.error(`Falha ao purgar o Documento ${document.id}: ${mensagemDe(error)}`);
+      return false;
+    }
+  }
+
+  private async apagarConteudo(document: Document): Promise<void> {
     try {
       await this.storageService.delete(document.arquivoChave);
     } catch (error) {
       this.logger.warn(
-        `Falha ao remover o Conteúdo ${document.arquivoChave} do storage: ${error instanceof Error ? error.message : String(error)}`,
+        `Falha ao remover o Conteúdo ${document.arquivoChave} do storage: ${mensagemDe(error)}`,
       );
     }
-    void this.auditLogsService.log({
-      usuarioId: null,
-      acao: 'PURGAR_DOCUMENTO',
-      entidade: 'Document',
-      entidadeId: document.id,
-      dadosAnteriores: {
-        nome: document.nome,
-        numeroProtocolo: document.numeroProtocolo,
-        arquivoChave: document.arquivoChave,
-        excluidoEm: document.excluidoEm,
-        motivoExclusao: document.motivoExclusao,
-        excluidoPor: document.excluidoPor,
-      },
-      dadosNovos: null,
-    });
+  }
+
+  private async auditar(document: Document): Promise<void> {
+    try {
+      await this.auditLogsService.log({
+        usuarioId: null,
+        acao: 'PURGAR_DOCUMENTO',
+        entidade: 'Document',
+        entidadeId: document.id,
+        dadosAnteriores: {
+          nome: document.nome,
+          numeroProtocolo: document.numeroProtocolo,
+          arquivoChave: document.arquivoChave,
+          excluidoEm: document.excluidoEm,
+          motivoExclusao: document.motivoExclusao,
+          excluidoPor: document.excluidoPor,
+        },
+        dadosNovos: null,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Documento ${document.id} purgado sem registro na Auditoria: ${mensagemDe(error)}`,
+      );
+    }
   }
 }

@@ -7,6 +7,7 @@ import { detectarTipoDocumento } from '@ged/utils';
 import type { PublicDocumentDto, RegisterAccessInput } from '@/types';
 import { useRegisterAccess } from '@/hooks/use-public-documents';
 import { Dialog } from '@/components/ui/dialog';
+import { mensagemDaFalhaNoDownload } from '@/lib/falha-no-download';
 import { downloadPublicFile } from '@/lib/public-download';
 import { saveVisitante } from './use-portal-download';
 import { cadastroDownloadSchema, type CadastroDownloadFormData } from './cadastro-download-schema';
@@ -49,8 +50,8 @@ export function CadastroDownloadModal({ document: doc, onClose }: CadastroDownlo
       {
         onSuccess: ({ downloadToken }) => {
           saveVisitante(input);
-          void downloadPublicFile(doc.id, doc.arquivoNome, downloadToken).catch(() => {
-            toast.error('Erro ao baixar o arquivo.');
+          void downloadPublicFile(doc.id, doc.arquivoNome, downloadToken).catch((error: unknown) => {
+            toast.error(mensagemDaFalhaNoDownload(error));
           });
           onClose();
         },

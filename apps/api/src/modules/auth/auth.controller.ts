@@ -47,7 +47,8 @@ export class AuthController {
   ) {}
 
   @Public()
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  // Por IP, que uma empresa inteira pode compartilhar. O de cada pessoa: limite-de-login.ts
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Autenticar usuário e obter tokens JWT' })
@@ -77,23 +78,7 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Tokens renovados com sucesso' })
   @ApiResponse({ status: 401, description: 'Refresh token inválido ou expirado' })
   async refresh(@Body() dto: RefreshTokenDto) {
-    // O JWT_REFRESH_SECRET é validado pelo JwtRefreshStrategy; aqui é uma rota pública
-    // que recebe o refreshToken no body e delega ao service.
-    // Precisamos decodificar o sub sem verificar via guard, então o service faz isso.
-    const decoded = this.authService['jwtService'].decode(dto.refreshToken) as {
-      sub?: string;
-      rememberMe?: boolean;
-    } | null;
-
-    if (!decoded?.sub) {
-      throw new UnauthorizedException('Refresh token inválido');
-    }
-
-    return this.authService.refreshTokens(
-      decoded.sub,
-      dto.refreshToken,
-      decoded.rememberMe ?? false,
-    );
+    return this.authService.refreshTokens(dto.refreshToken);
   }
 
   @Post('logout')

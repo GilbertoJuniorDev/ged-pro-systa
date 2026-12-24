@@ -267,7 +267,7 @@ describe('PublicDocumentsService', () => {
       expect(documentLeadRepo.save).toHaveBeenCalled();
       expect(jwtService.signAsync).toHaveBeenCalledWith(
         { sub: 'doc-1', scope: 'portal-download' },
-        { expiresIn: '10m' },
+        { expiresIn: '10m', audience: 'portal-download' },
       );
       expect(result).toEqual({ downloadToken: 'signed-jwt-token' });
     });

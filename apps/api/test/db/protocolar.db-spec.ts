@@ -10,6 +10,7 @@ import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-docu
 import type { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import type { TiposDocumentaisService } from '@/modules/tipos-documentais/tipos-documentais.service';
 import type { UserPermissionsService } from '@/modules/user-permissions/user-permissions.service';
+import { pdf } from '../fixtures/conteudos';
 import { createTestDataSource } from './test-database';
 
 // Contra Postgres real: é a trava da sequência do ano que separa dois envios simultâneos, e um
@@ -72,7 +73,7 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
         actingUser: { sub: quem.id, email: quem.email, role: ROLE.ADMIN },
       },
       {
-        buffer: Buffer.from(conteudo),
+        buffer: pdf(conteudo),
         originalname: 'clique.pdf',
         mimetype: 'application/pdf',
       } as Express.Multer.File,

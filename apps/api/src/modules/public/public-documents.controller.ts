@@ -1,11 +1,12 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Next, Param, Post, Query, Req, Res } from '@nestjs/common';
+import type { StreamableFile } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { Readable } from 'node:stream';
-import type { Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import type { PaginatedPublicDocuments, PublicDocumentDto, RegisterAccessResult } from '@ged/types';
 import { Public } from '../../common/decorators/public.decorator';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
+import { entregarConteudo } from '../storage/entregar-conteudo';
 import { PublicDocumentsService } from './public-documents.service';
 import type { PublicClasseOption } from './public-documents.repository';
 import { QueryPublicDocumentsDto, QueryRecentesDto } from './dto/query-public-documents.dto';
@@ -96,19 +97,14 @@ export class PublicDocumentsController {
   @ApiResponse({ status: 200, description: 'Stream do arquivo' })
   @ApiResponse({ status: 403, description: 'Token de download ausente ou inválido' })
   @ApiResponse({ status: 404, description: 'Documento público não encontrado' })
+  @ApiResponse({ status: 503, description: 'Storage indisponível' })
   async download(
     @Param('id') id: string,
     @Query('token') token: string | undefined,
     @Res({ passthrough: true }) res: Response,
+    @Next() next: NextFunction,
   ): Promise<StreamableFile> {
     const { document, stream } = await this.publicDocumentsService.getDownload(id, token);
-    res.set({
-      'Content-Type': document.arquivoMimeType,
-      'Content-Disposition': `attachment; filename="${encodeURIComponent(document.arquivoNome)}"`,
-    });
-    // IStorageService types this as the generic NodeJS.ReadableStream, but the concrete
-    // implementation (S3StorageService) checks that the S3 GetObject Body is a real Node
-    // Readable before returning it — StreamableFile requires that concrete type.
-    return new StreamableFile(stream as Readable);
+    return entregarConteudo(res, next, document, stream);
   }
 }

@@ -113,6 +113,8 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3333
+      # A API é publicada direto na rede, sem proxy: o IP do visitante é o da conexão
+      TRUST_PROXY: '0'
       DATABASE_URL: postgresql://${DB_USER:-ged_user}:${DB_PASSWORD:-ged_password}@db:5432/${DB_NAME:-ged_systa}
       REDIS_URL: redis://redis:6379
       MONGO_URL: mongodb://mongo:27017/ged_logs

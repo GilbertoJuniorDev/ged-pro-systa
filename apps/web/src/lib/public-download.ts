@@ -1,3 +1,5 @@
+import { falhaNoDownload } from './falha-no-download';
+
 const BASE_URL = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? '';
 
 // Rota pública (sem JwtAuthGuard) — documentos com exigeCadastro=true exigem um token
@@ -12,7 +14,7 @@ export async function downloadPublicFile(
   const response = await fetch(`${BASE_URL}${path}`);
 
   if (!response.ok) {
-    throw new Error('Erro ao baixar o arquivo');
+    throw await falhaNoDownload(response);
   }
 
   const blob = await response.blob();

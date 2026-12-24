@@ -59,7 +59,7 @@ async function escolher(campo: RegExp, opcao: string | RegExp): Promise<void> {
   await page.locator('[popover]:popover-open').getByRole('option', { name: opcao }).first().click();
 }
 
-async function anexar(name: string, mimeType = 'application/pdf', buffer = Buffer.from(name)): Promise<void> {
+async function anexar(name: string, mimeType = 'application/pdf', buffer = Buffer.from(`%PDF-1.4\n%${name}\n%%EOF\n`)): Promise<void> {
   await page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer });
 }
 

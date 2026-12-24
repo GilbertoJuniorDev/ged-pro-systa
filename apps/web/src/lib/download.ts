@@ -1,3 +1,5 @@
+import { falhaNoDownload } from './falha-no-download';
+
 const BASE_URL = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? '';
 
 // The download route sits behind the global JwtAuthGuard, so a plain <a href> can't
@@ -9,7 +11,7 @@ export async function downloadFile(path: string, token: string | undefined, file
   });
 
   if (!response.ok) {
-    throw new Error('Erro ao baixar o arquivo');
+    throw await falhaNoDownload(response);
   }
 
   const blob = await response.blob();
