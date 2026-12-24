@@ -102,8 +102,10 @@ visitante. `TRUST_PROXY` diz quantos proxies confiáveis há na frente da API:
   só pode ser alcançada por eles. O compose de produção a publica só em `127.0.0.1`.
 - Com outro proxy ou CDN antes do Caddy, use `2` **e** declare os endereços dele em
   `trusted_proxies` no Caddy, que por padrão descarta o `X-Forwarded-For` recebido.
-- As chamadas que o servidor web faz à API em nome do usuário, pela rede do Docker, aparecem com
-  o endereço desse servidor.
+- O servidor web repassa à API, no login, o IP do visitante. As outras chamadas que ele faz em nome
+  do usuário, pela rede do Docker, aparecem com o endereço desse servidor.
+- O login aceita 5 tentativas por minuto de cada pessoa (e-mail e IP) e 30 de cada IP. Com
+  `TRUST_PROXY=0`, os logins pela tela vêm todos do endereço do servidor web e dividem as 30.
 
 ## Ambientes
 

@@ -8,6 +8,15 @@ import { isProfileStale, refreshProfile, selectDepartment, sessionUserOf, update
 import type { AuthUser } from '@/types';
 import type { AuthTokensResponse, MeResponseDto, Role } from '@ged/types';
 
+/**
+ * O IP que o proxy anotou, repassado à API: sem isso, todo login sai com o endereço deste servidor.
+ * Quanto do cabeçalho vale, a API decide (`TRUST_PROXY`).
+ */
+function visitorIp(request: Request): Record<string, string> {
+  const forwardedFor = request.headers.get('x-forwarded-for');
+  return forwardedFor ? { 'X-Forwarded-For': forwardedFor } : {};
+}
+
 const config: NextAuthConfig = {
   trustHost: true,
   providers: [
@@ -19,15 +28,19 @@ const config: NextAuthConfig = {
         rememberMe: { label: 'Lembrar de mim', type: 'checkbox' },
         lastDepartments: { type: 'hidden' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         if (!credentials?.email || !credentials?.password) return null;
 
         try {
-          const response = await apiClient.post<AuthTokensResponse>('/auth/login', {
-            email: credentials.email,
-            password: credentials.password,
-            rememberMe: credentials.rememberMe === 'true',
-          });
+          const response = await apiClient.post<AuthTokensResponse>(
+            '/auth/login',
+            {
+              email: credentials.email,
+              password: credentials.password,
+              rememberMe: credentials.rememberMe === 'true',
+            },
+            { headers: visitorIp(request) },
+          );
 
           const meData = await apiClient.get<MeResponseDto>('/auth/me', {
               token: response.accessToken,

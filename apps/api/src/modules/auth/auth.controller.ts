@@ -47,7 +47,8 @@ export class AuthController {
   ) {}
 
   @Public()
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  // Por IP, que uma empresa inteira pode compartilhar. O de cada pessoa: limite-de-login.ts
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Autenticar usuário e obter tokens JWT' })

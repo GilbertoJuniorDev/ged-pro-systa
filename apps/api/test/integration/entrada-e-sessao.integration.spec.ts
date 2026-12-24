@@ -2,14 +2,16 @@ import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import * as request from 'supertest';
 import * as bcrypt from 'bcrypt';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { PasswordResetToken, RefreshToken, type User } from '@ged/database';
 import { configurarHttp } from '@/config/configurar-http';
 import { validate } from '@/config/env.validation';
+import { limitesDeRequisicao } from '@/config/limites-de-requisicao';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { AuthController } from '@/modules/auth/auth.controller';
@@ -27,6 +29,8 @@ const JWT_REFRESH_SECRET = 'y'.repeat(32);
 const SENHA = 'Senha@12345';
 const ANA = 'ana@ged.local';
 const BIA = 'bia@ged.local';
+const ESCRITORIO = '203.0.113.10';
+const OUTRO_IP = '198.51.100.20';
 
 const ENV: Record<string, unknown> = {
   DATABASE_URL: 'postgresql://ged:ged@localhost:1/ged',
@@ -68,6 +72,7 @@ describe('Entrada e sessão (integration)', () => {
           ignoreEnvFile: true,
           validate: () => validate({ ...ENV, ...env }),
         }),
+        ThrottlerModule.forRootAsync({ inject: [ConfigService], useFactory: limitesDeRequisicao }),
         PassportModule,
         JwtModule.register({ secret: JWT_SECRET }),
       ],
@@ -106,6 +111,7 @@ describe('Entrada e sessão (integration)', () => {
         { provide: DepartmentsService, useValue: {} },
         { provide: UserDepartmentsService, useValue: {} },
         { provide: ModoUsoService, useValue: {} },
+        { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
       ],
     }).compile();
@@ -166,6 +172,67 @@ describe('Entrada e sessão (integration)', () => {
       await renovar(atual).expect(200);
 
       expect(sessoes).toHaveLength(1);
+    });
+  });
+
+  describe('limite do POST /auth/login', () => {
+    // O servidor web repassa o IP do visitante, como o proxy faz em quem chama a API direto.
+    const entrarDe = (ip: string, email: string, senha = SENHA) =>
+      entrar(email, senha).set('X-Forwarded-For', ip);
+
+    async function errarASenha(vezes: number, ip: string, email: string): Promise<void> {
+      for (let i = 0; i < vezes; i++) await entrarDe(ip, email, 'senha-errada').expect(401);
+    }
+
+    describe('atrás do proxy', () => {
+      beforeEach(() => iniciar({ TRUST_PROXY: '1' }));
+
+      it('should block only the person who missed the password, not the whole office', async () => {
+        await errarASenha(5, ESCRITORIO, ANA);
+
+        await entrarDe(ESCRITORIO, ANA).expect(429);
+        await entrarDe(ESCRITORIO, BIA).expect(200);
+      });
+
+      it('should count the same e-mail once, however it is typed', async () => {
+        await errarASenha(3, ESCRITORIO, ANA);
+        await errarASenha(2, ESCRITORIO, ANA.toUpperCase());
+
+        await entrarDe(ESCRITORIO, ANA).expect(429);
+      });
+
+      it('should not let someone elsewhere block a person', async () => {
+        await errarASenha(5, OUTRO_IP, ANA);
+
+        await entrarDe(ESCRITORIO, ANA).expect(200);
+      });
+
+      it('should block one IP that tries many e-mails', async () => {
+        for (let i = 0; i < 30; i++) await errarASenha(1, OUTRO_IP, `pessoa${i}@ged.local`);
+
+        await entrarDe(OUTRO_IP, ANA).expect(429);
+        await entrarDe(ESCRITORIO, ANA).expect(200);
+      });
+
+      it('should refuse a login without a valid e-mail', async () => {
+        const semEmail = request(app.getHttpServer()).post('/auth/login');
+        await semEmail.send({ email: [ANA], password: SENHA }).expect(400);
+        await request(app.getHttpServer()).post('/auth/login').expect(400);
+      });
+
+      it('should not limit the other routes like the login', async () => {
+        for (let i = 0; i < 10; i++) {
+          await renovar('eyJhbGciOiJIUzI1NiJ9.e30.x').set('X-Forwarded-For', ESCRITORIO).expect(401);
+        }
+      });
+    });
+
+    it('should block only the person who missed the password without a proxy as well', async () => {
+      await iniciar();
+      await errarASenha(5, ESCRITORIO, ANA);
+
+      await entrar(ANA).expect(429);
+      await entrar(BIA).expect(200);
     });
   });
 });
