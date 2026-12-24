@@ -1,7 +1,7 @@
 'use client';
 
 import { Lock } from 'lucide-react';
-import { CONFIDENCIALIDADE, type Confidencialidade } from '@/types';
+import { NIVEL_ACESSO, isNivelAcesso, type NivelAcesso } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useDepartments } from '@/hooks/use-departments';
 import { useUsers } from '@/hooks/use-users';
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface ConfidentialitySectionValue {
-  confidencialidade: Confidencialidade;
+  nivelAcesso: NivelAcesso;
   accessDepartamentoIds: string[];
   accessUserIds: string[];
   exigeCadastro: boolean;
@@ -24,15 +24,15 @@ export interface ConfidentialitySectionProps {
   readonly value: ConfidentialitySectionValue;
   readonly onChange: (value: ConfidentialitySectionValue) => void;
   readonly canManage: boolean;
-  readonly errors?: { confidencialidade?: string; accessUserIds?: string };
+  readonly errors?: { nivelAcesso?: string; accessUserIds?: string };
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const LEVEL_OPTIONS: readonly ComboboxOption[] = [
-  { value: CONFIDENCIALIDADE.PUBLICO, label: 'Público' },
-  { value: CONFIDENCIALIDADE.RESTRITO, label: 'Restrito' },
-  { value: CONFIDENCIALIDADE.CONFIDENCIAL, label: 'Confidencial' },
+  { value: NIVEL_ACESSO.PUBLICO, label: 'Público' },
+  { value: NIVEL_ACESSO.RESTRITO, label: 'Restrito' },
+  { value: NIVEL_ACESSO.SIGILOSO, label: 'Sigiloso' },
 ];
 
 const ACCESS_MODE_OPTIONS = [
@@ -67,25 +67,25 @@ export function ConfidentialitySection({ value, onChange, canManage, errors }: C
     .filter((u) => u.id !== currentUserId)
     .map((u) => ({ value: u.id, label: `${u.name} (${u.email})` }));
 
-  const isPublico = value.confidencialidade === CONFIDENCIALIDADE.PUBLICO;
-  const isRestrito = value.confidencialidade === CONFIDENCIALIDADE.RESTRITO;
-  const isConfidencial = value.confidencialidade === CONFIDENCIALIDADE.CONFIDENCIAL;
+  const isPublico = value.nivelAcesso === NIVEL_ACESSO.PUBLICO;
+  const isRestrito = value.nivelAcesso === NIVEL_ACESSO.RESTRITO;
+  const isSigiloso = value.nivelAcesso === NIVEL_ACESSO.SIGILOSO;
 
   // Trocar de nível zera as liberações do nível anterior (departamentos/usuários) e as
   // flags exclusivas do Público — só um tipo de liberação fica ativo por vez, espelhando
   // a regra do backend (ApplyDocumentConfidentialityUseCase). Exceção: ao entrar em
-  // CONFIDENCIAL, accessUserIds não fica vazio — já nasce com o usuário atual (o chip
+  // SIGILOSO, accessUserIds não fica vazio — já nasce com o usuário atual (o chip
   // "Você" é exibido como já concedido, então o valor precisa refletir isso de imediato,
   // sem depender de uma interação extra na MultiCombobox de usuários).
-  function handleLevelChange(nextValue: string) {
-    const next = nextValue as Confidencialidade;
-    const staysPublico = next === CONFIDENCIALIDADE.PUBLICO;
-    const entersConfidencial = next === CONFIDENCIALIDADE.CONFIDENCIAL;
+  function handleLevelChange(next: string) {
+    if (!isNivelAcesso(next)) return;
+    const staysPublico = next === NIVEL_ACESSO.PUBLICO;
+    const entersSigiloso = next === NIVEL_ACESSO.SIGILOSO;
     onChange({
       ...value,
-      confidencialidade: next,
+      nivelAcesso: next,
       accessDepartamentoIds: [],
-      accessUserIds: entersConfidencial && currentUserId ? [currentUserId] : [],
+      accessUserIds: entersSigiloso && currentUserId ? [currentUserId] : [],
       exigeCadastro: staysPublico ? value.exigeCadastro : false,
       destaque: staysPublico ? value.destaque : false,
     });
@@ -102,21 +102,21 @@ export function ConfidentialitySection({ value, onChange, canManage, errors }: C
     <div className="space-y-4">
       <div className="max-w-xs">
         <label className="mb-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-          Confidencialidade
+          Nível de acesso
           {!canManage && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
         </label>
         <Combobox
-          value={value.confidencialidade}
+          value={value.nivelAcesso}
           onValueChange={handleLevelChange}
           options={LEVEL_OPTIONS}
-          placeholder="Selecione a confidencialidade"
+          placeholder="Selecione o nível de acesso"
           disabled={!canManage}
-          error={canManage && !!errors?.confidencialidade}
+          error={canManage && !!errors?.nivelAcesso}
         />
-        {canManage && errors?.confidencialidade && (
-          <p className="mt-1 text-xs text-danger">{errors.confidencialidade}</p>
+        {canManage && errors?.nivelAcesso && (
+          <p className="mt-1 text-xs text-danger">{errors.nivelAcesso}</p>
         )}
-        {canManage && !errors?.confidencialidade && (
+        {canManage && !errors?.nivelAcesso && (
           <p className="mt-1 text-xs text-muted-foreground">Padrão: Restrito.</p>
         )}
         {!canManage && (
@@ -155,7 +155,7 @@ export function ConfidentialitySection({ value, onChange, canManage, errors }: C
                         )}
                       >
                         <span className="font-medium">{option.label}</span>
-                        <span className="text-xs opacity-80">{option.description}</span>
+                        <span className="text-xs">{option.description}</span>
                       </button>
                     );
                   })}
@@ -193,13 +193,13 @@ export function ConfidentialitySection({ value, onChange, canManage, errors }: C
             </div>
           )}
 
-          {isConfidencial && (
+          {isSigiloso && (
             <div>
               <label className="mb-1 block text-sm text-muted-foreground">Usuários com acesso</label>
               {currentUserOption && (
                 <div className="mb-2 flex flex-wrap items-center gap-1.5">
                   <span
-                    title="Você sempre tem acesso a documentos confidenciais que enviar"
+                    title="Você sempre tem acesso a documentos sigilosos que enviar"
                     className="inline-flex items-center gap-1 rounded-md bg-foreground/10 px-2 py-1 text-xs font-medium text-muted-foreground"
                   >
                     <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />

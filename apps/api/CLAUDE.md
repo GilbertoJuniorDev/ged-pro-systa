@@ -44,6 +44,18 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - Erro: lançar exceção Nest padrão (`NotFoundException`, `ConflictException`, `BadRequestException`, `ForbiddenException`) com **mensagem em PT-BR**; `AllExceptionsFilter` formata `{ success:false, error:{ code, message, statusCode } }` e persiste em Mongo `error_logs`.
 - Swagger em `/api/docs`: decorar controllers com `@ApiTags`, `@ApiOperation`, `@ApiResponse`.
 
+## Documentos: filtros, totais e Validade
+
+- `aplicarFiltroDeDocumentos` (`modules/documents/filtro-documentos.ts`) é o **único** predicado da lista, do total, dos indicadores e do Dashboard; Arquivos e Dossiês têm o seu (`filtro-arquivos.ts`, `filtro-dossies.ts`). Filtro novo entra só ali, e os `*.db-spec.ts` comparam número e lista para cada papel.
+- Indicador novo no Dashboard conta com o filtro da lista que o atalho abre, e entra em `test/db/dashboard-listas.db-spec.ts`.
+- Apto para transferência e aguardando Destinação, em SQL, só em `modules/documents/ciclo-de-vida-sql.ts`, espelho de `calcularCicloDeVida`.
+- A Validade tem uma regra só, em `modules/documents/validade.ts`: vale até o fim do próprio dia em São Paulo, e sem Validade conta como válido. Não use `CURRENT_DATE` nem `new Date('AAAA-MM-DD')`.
+
+## Aparência e Logos
+
+- Cada Aparência tem um Logo para fundo claro (`logo_path`) e um para fundo escuro (`logo_dark_path`). Sem um deles, `openLogo` (`modules/appearance/logo-slots.ts`) serve o outro: um só vale para os dois fundos, inclusive o que já existia. `logo_version` muda a cada troca, porque o binário é imutável no cache.
+- `LogoStorageService.save` confere o formato pelo conteúdo e só grava PNG ou WebP. JPEG guardado antes continua sendo servido.
+
 ## Auditoria
 
 Em ações de escrita, disparar (fire-and-forget):
@@ -60,7 +72,7 @@ void this.auditLogsService.log({ usuarioId, acao, entidade, entidadeId, dadosAnt
 4. Guardar o controller (`@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles`/`@Permissions`); `@Public()` só em rota aberta.
 5. Validar input com DTO; retornar via `*ResponseDto`.
 6. `*.spec.ts` ao lado (mockar repos pelo token de DI); integração/e2e em `test/` se tocar HTTP/DB.
-7. `auditLogsService.log(...)` nas mutações. Registrar o módulo em `app.module.ts`.
+7. `auditLogsService.log(...)` nas mutações. Ação ou entidade nova entra em `AUDIT_ACTIONS`/`AUDIT_ENTITIES` (`@ged/types`), com a tradução na web. Registrar o módulo em `app.module.ts`.
 8. Nova env var → registrar em `config/env.validation.ts` (Zod), **não só** no `.env.example`.
 
 ## Revisão

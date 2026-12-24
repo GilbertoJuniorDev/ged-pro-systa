@@ -25,7 +25,7 @@ export default function ErrorBoundary({ error, reset }: Props): React.JSX.Elemen
       <button
         type="button"
         onClick={reset}
-        className="mt-2 rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="mt-2 rounded-pill bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         Tentar novamente
       </button>

@@ -20,7 +20,7 @@ export function useUsers() {
 }
 
 export function useUpdateUser() {
-  const { data: session } = useSession();
+  const { data: session, update } = useSession();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -28,9 +28,11 @@ export function useUpdateUser() {
       apiClient.patch<UserDto>(`/users/${id}`, payload, {
         token: session?.user?.accessToken,
       }),
-    onSuccess: () => {
+    onSuccess: async (user) => {
       void queryClient.invalidateQueries({ queryKey: ['users'] });
       toast.success('Usuário atualizado com sucesso!');
+      // Os próprios nome e departamentos aparecem no menu e na Tarja.
+      if (user.id === session?.user?.id) await update({ name: user.name });
     },
     onError: (err) => {
       const message = err instanceof Error ? err.message : 'Erro ao atualizar usuário';

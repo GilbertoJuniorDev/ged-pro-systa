@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePopover } from './use-popover';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -21,6 +22,8 @@ interface ComboboxProps {
   readonly disabled?: boolean;
   readonly className?: string;
   readonly error?: boolean;
+  /** Para buscar as opções no servidor: recebe o que se digita, e vazio ao abrir. */
+  readonly onSearch?: (query: string) => void;
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -35,12 +38,14 @@ export function Combobox({
   disabled = false,
   className,
   error = false,
+  onSearch,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  const { containerRef, popoverRef, closeAndRefocus } = usePopover(open, () => setOpen(false));
+  const partId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -52,25 +57,19 @@ export function Combobox({
       )
     : options;
 
+  function search(text: string): void {
+    setQuery(text);
+    onSearch?.(text);
+  }
+
   // Focus search on open
   useEffect(() => {
     if (open) {
-      setQuery('');
+      search('');
       setActiveIndex(0);
       requestAnimationFrame(() => searchRef.current?.focus());
     }
-  }, [open]);
-
-  // Close on click outside
-  useEffect(() => {
-    if (!open) return;
-    function handle(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handle);
-    return () => document.removeEventListener('mousedown', handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir
   }, [open]);
 
   // Scroll active item into view
@@ -81,7 +80,7 @@ export function Combobox({
 
   function select(option: ComboboxOption) {
     onValueChange(option.value);
-    setOpen(false);
+    closeAndRefocus();
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -98,9 +97,6 @@ export function Combobox({
         e.preventDefault();
         if (filtered[activeIndex]) select(filtered[activeIndex]);
         break;
-      case 'Escape':
-        setOpen(false);
-        break;
     }
   }
 
@@ -114,9 +110,12 @@ export function Combobox({
         id={id}
         type="button"
         disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-describedby={`${partId}-value`} // com um <label>, o texto do botão não é lido
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          'w-full flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm transition-colors',
+          'min-h-11 w-full flex items-center justify-between gap-2 rounded-lg px-3.5 py-2.5 text-sm transition-colors',
           'border bg-background text-left',
           error
             ? 'border-danger focus:ring-danger'
@@ -126,7 +125,7 @@ export function Combobox({
           disabled && 'opacity-50 cursor-not-allowed',
         )}
       >
-        <span className="flex-1 truncate">
+        <span id={`${partId}-value`} className="flex-1 truncate">
           {selectedOption ? selectedOption.label : placeholder}
         </span>
         <ChevronDown
@@ -140,8 +139,10 @@ export function Combobox({
       {/* Popover */}
       {open && (
         <div
+          ref={popoverRef}
+          popover="manual"
           className={cn(
-            'absolute z-50 mt-2 w-max min-w-full overflow-hidden rounded-xl border border-border',
+            'absolute z-50 mt-2 w-max min-w-[var(--anchor-width,100%)] overflow-hidden rounded-xl border border-border',
             'animate-dropdown-in bg-surface-elevated shadow-lg',
           )}
         >
@@ -152,9 +153,12 @@ export function Combobox({
               ref={searchRef}
               type="text"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => search(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              aria-controls={`${partId}-list`}
+              aria-activedescendant={filtered[activeIndex] && `${partId}-option-${activeIndex}`}
               className={cn(
                 'flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground',
                 'focus:outline-none',
@@ -165,6 +169,7 @@ export function Combobox({
           {/* Options list */}
           <ul
             ref={listRef}
+            id={`${partId}-list`}
             className="max-h-52 overflow-y-auto py-1"
             role="listbox"
           >
@@ -180,6 +185,7 @@ export function Combobox({
                 return (
                   <li
                     key={option.value}
+                    id={`${partId}-option-${i}`}
                     role="option"
                     aria-selected={isSelected}
                     onMouseEnter={() => setActiveIndex(i)}

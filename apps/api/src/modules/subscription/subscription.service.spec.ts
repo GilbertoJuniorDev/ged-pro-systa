@@ -22,6 +22,7 @@ const mockSub = (overrides: Partial<Subscription> = {}): Subscription =>
     nextBillingDate: null,
     lastPaymentDate: null,
     notes: null,
+    armazenamentoContratado: null,
     singleton: 'X',
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),

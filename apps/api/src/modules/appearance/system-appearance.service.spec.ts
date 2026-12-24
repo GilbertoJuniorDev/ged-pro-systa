@@ -15,6 +15,8 @@ const mockSetting = (overrides: Partial<AppearanceSetting> = {}): AppearanceSett
     useDefaultTheme: false,
     logoPath: null,
     logoMimeType: null,
+    logoDarkPath: null,
+    logoDarkMimeType: null,
     logoVersion: 0,
     singleton: 'X',
     createdAt: new Date('2026-01-01'),
@@ -149,7 +151,7 @@ describe('SystemAppearanceService', () => {
   });
 
   describe('deleteLogo', () => {
-    it('clears the logo columns and deletes the file', async () => {
+    it('clears both Logos and deletes the file when no background is given', async () => {
       const existing = mockSetting({ logoPath: 'system/old.png', logoVersion: 3 });
       repo.findSingleton.mockResolvedValue(existing);
       const updated = mockSetting({ logoPath: null, logoVersion: 4 });
@@ -160,6 +162,8 @@ describe('SystemAppearanceService', () => {
       expect(repo.updateLogo).toHaveBeenCalledWith({
         logoPath: null,
         logoMimeType: null,
+        logoDarkPath: null,
+        logoDarkMimeType: null,
         logoVersion: 4,
       });
       expect(logoStorage.deleteInBackground).toHaveBeenCalledWith('system/old.png');
@@ -222,9 +226,9 @@ describe('SystemAppearanceService', () => {
 
       expect(result).toEqual({
         ...setting,
-        primaryColor: '#4f46e5',
-        secondaryColor: '#0ea5e9',
-        backgroundColor: '#0f172a',
+        primaryColor: '#5b1fa6',
+        secondaryColor: '#e6339f',
+        backgroundColor: '#f6f1fd',
       });
       expect(result.id).toBe('appearance-1');
       expect(result.logoPath).toBe('system/logo.png');

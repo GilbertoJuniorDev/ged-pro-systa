@@ -69,7 +69,7 @@ function TelefoneForm({ userId, editing, onDone }: TelefoneFormProps) {
         />
         {errors.numero && <p className="text-danger text-xs mt-0.5">{errors.numero.message}</p>}
       </div>
-      <button type="submit" disabled={isPending} className="px-3 py-1.5 text-xs bg-primary hover:bg-primary-hover text-primary-foreground rounded-lg transition-colors disabled:opacity-50">
+      <button type="submit" disabled={isPending} className="px-3 py-1.5 text-xs bg-primary hover:bg-primary-hover text-primary-foreground rounded-pill transition-colors disabled:opacity-50">
         {isPending ? '…' : editing ? 'Atualizar' : 'Adicionar'}
       </button>
       <button type="button" onClick={onDone} disabled={isPending} className="px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50">

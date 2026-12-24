@@ -1,374 +1,176 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { FileText, Upload, X } from 'lucide-react';
-import { formatBytes } from '@/lib/utils';
-import { CONFIDENCIALIDADE } from '@/types';
-import { useUploadDocument } from '@/hooks/use-documents';
-import { useDepartments } from '@/hooks/use-departments';
-import { useDocumentSeries } from '@/hooks/use-document-series';
-import { useDossieOptions } from '@/hooks/use-dossies';
-import { useAuth } from '@/hooks/use-auth';
-import { usePermissions, isFullAccessRole } from '@/hooks/use-permissions';
-import { Combobox } from '@/components/ui/combobox';
-import { DatePicker } from '@/components/ui/date-picker';
-import { ConfidentialitySection } from '@/components/documents/confidentiality-section';
-import { confidentialitySchema } from '@/components/documents/confidentiality-schema';
+import { nomeDoDocumentoPeloFicheiro } from '@ged/utils';
+import type { DocumentoProtocoladoDto } from '@/types';
+import { useActiveDepartment } from '@/hooks/use-active-department';
+import { useModoUso } from '@/hooks/use-modo-uso';
+import { usePermissions } from '@/hooks/use-permissions';
+import { FormSection } from '@/components/ui/form-section';
+import { LeavePageGuard } from '@/components/ui/leave-page-guard';
+import { ReadOnlyField } from '@/components/ui/read-only-field';
+import { ConfidentialitySection } from './confidentiality-section';
+import { DepartamentoField } from './departamento-field';
+import { DocumentoDropzone } from './documento-dropzone';
+import { AcoesDoProtocolo, AvisoDepartamentoTrocado } from './acoes-do-protocolo';
+import { FalhaDoEnvio, ProgressoDoEnvio } from './envio-do-protocolo';
+import { NomeDescricaoFields } from './nome-descricao-fields';
+import { OndeGuardarFields } from './onde-guardar-fields';
+import { ProtocoloFields } from './protocolo-fields';
+import { useEnvioDoProtocolo } from './use-envio-do-protocolo';
+import { ValidadeField } from './validade-field';
+import { baseSchema, gedSchema, valoresIniciais, type UploadDocumentFormData } from './upload-document-schema';
 
-const ALLOWED_EXTENSIONS = '.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.txt';
-const ALLOWED_MIME_TYPES = [
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'image/jpeg',
-  'image/png',
-  'text/plain',
-];
-const MAX_FILE_SIZE = 26_214_400; // 25MB — mesmo limite do backend
+interface Props {
+  readonly onRegistrado: (documento: DocumentoProtocoladoDto) => void;
+}
 
-const schema = z
-  .object({
-    nome: z
-      .string()
-      .max(200, 'Máximo 200 caracteres')
-      .refine((v) => v === '' || v.length >= 2, 'Mínimo 2 caracteres')
-      .optional()
-      .or(z.literal('')),
-    descricao: z.string().max(1000, 'Máximo 1000 caracteres').optional().or(z.literal('')),
-    validade: z.string().optional().or(z.literal('')),
-    departamentoId: z.string().optional().or(z.literal('')),
-    serieId: z.string().optional().or(z.literal('')),
-    dossieId: z.string().optional().or(z.literal('')),
-    confidentiality: confidentialitySchema,
-  })
-  .superRefine((val, ctx) => {
-    if (val.serieId && !val.departamentoId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['departamentoId'],
-        message: 'Selecione o departamento da série',
-      });
-    }
-  });
-
-type FormData = z.infer<typeof schema>;
-
-export function UploadDocumentForm() {
-  const router = useRouter();
-  const upload = useUploadDocument();
-  const { user } = useAuth();
+export function UploadDocumentForm({ onRegistrado }: Props) {
+  const envio = useEnvioDoProtocolo(onRegistrado);
+  const { department: ativo } = useActiveDepartment();
+  // O departamento em que o formulário foi aberto. Trocado em outra aba, a tela fica com o que foi
+  // digitado (ver `useDepartmentSwitch`), e o envio espera a pessoa dizer para onde vai.
+  const [destino, setDestino] = useState(ativo);
+  const trocado = !!ativo && ativo.id !== destino?.id;
   const { hasPermission } = usePermissions();
   const canManageConfidentiality = hasPermission('DOCUMENTS_MANAGE_CONFIDENTIALITY');
-  const isAdmin = isFullAccessRole(user?.role);
-  const { data: departamentos } = useDepartments(isAdmin);
+  const { isGed } = useModoUso();
 
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const nomeSugerido = useRef('');
 
+  const form = useForm<UploadDocumentFormData>({
+    resolver: zodResolver(isGed ? gedSchema : baseSchema),
+    defaultValues: valoresIniciais(),
+  });
   const {
     register,
     handleSubmit,
     control,
-    watch,
+    getValues,
     setValue,
-    formState: { errors },
-  } = useForm<FormData>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      confidentiality: {
-        confidencialidade: CONFIDENCIALIDADE.RESTRITO,
-        accessDepartamentoIds: [],
-        accessUserIds: [],
-        exigeCadastro: false,
-        destaque: false,
-      },
-    },
-  });
+    formState: { errors, isDirty, isSubmitted, isValid },
+  } = form;
 
-  useEffect(() => {
-    if (user?.selectedDepartmentId) {
-      setValue('departamentoId', user.selectedDepartmentId);
-    }
-  }, [user?.selectedDepartmentId, setValue]);
-
-  const watchedDepartamentoId = watch('departamentoId');
-  const watchedDepartamentoIdOrUndefined =
-    watchedDepartamentoId === '' ? undefined : watchedDepartamentoId;
-  const { data: series } = useDocumentSeries(watchedDepartamentoIdOrUndefined);
-  const { data: dossies } = useDossieOptions(watchedDepartamentoIdOrUndefined);
-
-  useEffect(() => {
-    setValue('serieId', '');
-    setValue('dossieId', '');
-  }, [watchedDepartamentoId, setValue]);
-
-  const departamentoOptions = [
-    { value: '', label: 'Nenhum (apenas repositório)' },
-    ...(isAdmin
-      ? (departamentos ?? []).map((d) => ({ value: d.id, label: d.nome }))
-      : (user?.departamentos ?? [])
-          .filter((d) => d.id === user?.selectedDepartmentId)
-          .map((d) => ({ value: d.id, label: d.nome }))),
-  ];
-  const serieOptions = (series ?? []).map((s) => ({ value: s.id, label: `${s.codigo} — ${s.nome}` }));
-  const dossieOptions = [
-    { value: '', label: 'Nenhum (avulso)' },
-    ...(dossies ?? []).map((d) => ({ value: d.id, label: d.nome })),
-  ];
-
-  function validateAndSetFile(candidate: File | undefined | null) {
-    if (!candidate) return;
-    if (candidate.size > MAX_FILE_SIZE) {
-      setFileError('Documento maior que 25MB. Escolha um documento menor.');
-      return;
-    }
-    if (!ALLOWED_MIME_TYPES.includes(candidate.type)) {
-      setFileError('Tipo de documento não permitido. Use PDF, Word, Excel, imagens ou texto.');
-      return;
-    }
-    setFileError(null);
-    setFile(candidate);
+  function escolherFicheiro(escolhido: File | null) {
+    setFile(escolhido);
+    // Só preenche o nome vazio ou o que ele mesmo sugeriu: o digitado é da pessoa.
+    const atual = getValues('nome');
+    if (atual.trim() !== '' && atual !== nomeSugerido.current) return;
+    nomeSugerido.current = escolhido ? nomeDoDocumentoPeloFicheiro(escolhido.name) : '';
+    setValue('nome', nomeSugerido.current, { shouldDirty: true, shouldValidate: isSubmitted });
   }
 
-  function handleDrop(e: React.DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    setIsDragging(false);
-    validateAndSetFile(e.dataTransfer.files[0]);
+  function usarDepartamentoAtivo() {
+    setDestino(ativo);
+    // Eram do outro departamento.
+    for (const campo of ['arquivoId', 'dossieId', 'classeId'] as const) setValue(campo, '', { shouldDirty: true });
   }
 
-  function onSubmit(data: FormData) {
-    if (!file) {
-      setFileError('Selecione um documento para protocolar');
-      return;
-    }
-    upload.mutate(
-      {
-        file,
-        nome: data.nome === '' ? undefined : data.nome,
-        descricao: data.descricao === '' ? undefined : data.descricao,
-        validade: data.validade === '' ? undefined : data.validade,
-        confidencialidade: data.confidentiality.confidencialidade,
-        departamentoId: data.departamentoId === '' ? undefined : data.departamentoId,
-        serieId: data.serieId === '' ? undefined : data.serieId,
-        dossieId: data.dossieId === '' ? undefined : data.dossieId,
-        destaque: data.confidentiality.destaque,
-        exigeCadastro: data.confidentiality.exigeCadastro,
-        accessDepartamentoIds: data.confidentiality.accessDepartamentoIds,
-        accessUserIds: data.confidentiality.accessUserIds,
-      },
-      { onSuccess: () => router.push('/documents') },
-    );
+  // Com outros campos inválidos o onSubmit não roda: avisa da falta do documento também.
+  function onInvalid() {
+    if (!file) setFileError('Selecione um documento para protocolar');
+  }
+
+  function onSubmit(data: UploadDocumentFormData) {
+    if (!file) return onInvalid();
+    if (!trocado) envio.enviar(file, data, destino?.id);
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-      {/* Dropzone */}
-      <div>
-        <label className="block text-sm text-muted-foreground mb-1.5">
-          Documento <span className="text-danger">*</span>
-        </label>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={ALLOWED_EXTENSIONS}
-          className="sr-only"
-          onChange={(e) => validateAndSetFile(e.target.files?.[0])}
+    <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
+      {/* Trocar de departamento ou sair descarta o que foi preenchido: pergunta antes. */}
+      <LeavePageGuard active={isDirty || file !== null} />
+      <fieldset disabled={envio.isPending} className="min-w-0 space-y-6">
+        <DocumentoDropzone
+          file={file}
+          fileError={fileError}
+          onFileChange={escolherFicheiro}
+          onFileError={setFileError}
+          disabled={envio.isPending}
         />
-        {file ? (
-          <div className="flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3">
-            <FileText className="h-8 w-8 shrink-0 text-primary" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-foreground">{file.name}</p>
-              <p className="text-xs text-muted-foreground">{formatBytes(file.size)}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setFile(null);
-                if (fileInputRef.current) fileInputRef.current.value = '';
-              }}
-              aria-label="Remover documento"
-              className="shrink-0 rounded-lg p-2 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        ) : (
-          <div
-            onClick={() => fileInputRef.current?.click()}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
-            }}
-            role="button"
-            tabIndex={0}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDrop}
-            className={`flex min-h-[160px] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
-              isDragging
-                ? 'border-primary bg-primary-soft'
-                : 'border-border hover:border-muted-foreground'
-            }`}
-          >
-            <Upload className="h-8 w-8 text-muted-foreground" />
-            <p className="text-sm font-medium text-muted-foreground">
-              Arraste um documento ou clique para selecionar
-            </p>
-            <p className="text-xs text-muted-foreground">
-              PDF, Word, Excel, imagens ou texto — máx. 25MB
-            </p>
-          </div>
-        )}
-        {fileError && <p className="text-danger text-xs mt-1">{fileError}</p>}
-      </div>
 
-      <div>
-        <label className="block text-sm text-muted-foreground mb-1" htmlFor="nome">
-          Nome
-        </label>
-        <input
-          id="nome"
-          {...register('nome')}
-          placeholder="ex: Contrato de Prestação de Serviços"
-          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-        />
-        {errors.nome && <p className="text-danger text-xs mt-1">{errors.nome.message}</p>}
-      </div>
-
-      <div>
-        <label className="block text-sm text-muted-foreground mb-1" htmlFor="descricao">
-          Descrição
-        </label>
-        <textarea
-          id="descricao"
-          {...register('descricao')}
-          rows={2}
-          placeholder="Descreva o conteúdo do documento..."
-          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-        />
-        {errors.descricao && <p className="text-danger text-xs mt-1">{errors.descricao.message}</p>}
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm text-muted-foreground mb-1">Departamento</label>
+        <FormSection title="Identificação">
+          <NomeDescricaoFields
+            nome={register('nome')}
+            descricao={register('descricao')}
+            errors={{ nome: errors.nome?.message, descricao: errors.descricao?.message }}
+            exemploNome="Vem do documento escolhido"
+            exemploDescricao="Descreva o conteúdo do documento…"
+          />
           <Controller
-            name="departamentoId"
+            name="protocolo"
             control={control}
             render={({ field }) => (
-              <Combobox
+              <ProtocoloFields
                 value={field.value}
-                onValueChange={field.onChange}
-                options={departamentoOptions}
-                placeholder="Selecione o departamento"
-                error={!!errors.departamentoId}
+                onChange={field.onChange}
+                errors={{
+                  dataDocumento: errors.protocolo?.dataDocumento?.message,
+                  tipoDocumentalId: errors.protocolo?.tipoDocumentalId?.message,
+                  origem: errors.protocolo?.origem?.message,
+                  interessadoNome: errors.protocolo?.interessadoNome?.message,
+                  interessadoDocumento: errors.protocolo?.interessadoDocumento?.message,
+                }}
               />
             )}
           />
-          {errors.departamentoId && (
-            <p className="text-danger text-xs mt-1">{errors.departamentoId.message}</p>
-          )}
-        </div>
-        <div>
-          <label className="block text-sm text-muted-foreground mb-1">Validade</label>
           <Controller
             name="validade"
             control={control}
-            render={({ field }) => (
-              <DatePicker value={field.value} onChange={field.onChange} placeholder="Data de validade" />
-            )}
+            render={({ field }) => <ValidadeField value={field.value} onChange={field.onChange} />}
           />
-        </div>
-      </div>
+        </FormSection>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-sm text-muted-foreground mb-1">Série</label>
-          <Controller
-            name="serieId"
-            control={control}
-            render={({ field }) => (
-              <Combobox
-                value={field.value}
-                onValueChange={field.onChange}
-                options={serieOptions}
-                placeholder={watchedDepartamentoId ? 'Selecione a série' : 'Selecione um departamento primeiro'}
-                disabled={!watchedDepartamentoId}
-                error={!!errors.serieId}
-              />
-            )}
-          />
-          {errors.serieId ? (
-            <p className="text-danger text-xs mt-1">{errors.serieId.message}</p>
-          ) : (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Opcional — você pode classificar o documento depois.
-            </p>
-          )}
-        </div>
-        <div>
-          <label className="block text-sm text-muted-foreground mb-1">Dossiê</label>
-          <Controller
-            name="dossieId"
-            control={control}
-            render={({ field }) => (
-              <Combobox
-                value={field.value ?? ''}
-                onValueChange={field.onChange}
-                options={dossieOptions}
-                placeholder="Nenhum (avulso)"
-                disabled={!watchedDepartamentoId}
-              />
-            )}
-          />
-        </div>
-      </div>
-
-      <div>
-        <Controller
-          name="confidentiality"
-          control={control}
-          render={({ field }) => (
-            <ConfidentialitySection
-              value={field.value}
-              onChange={field.onChange}
-              canManage={canManageConfidentiality}
-              errors={{
-                confidencialidade: errors.confidentiality?.confidencialidade?.message,
-                accessUserIds: errors.confidentiality?.accessUserIds?.message,
-              }}
+        <FormSection title="Onde guardar">
+          {trocado && destino ? (
+            <ReadOnlyField
+              label="Departamento"
+              value={destino.nome}
+              hint="É o departamento em que você começou este protocolo."
             />
+          ) : (
+            <DepartamentoField />
           )}
-        />
-      </div>
+          <OndeGuardarFields
+            form={form}
+            departamentoId={destino?.id}
+            podeMudarNivel={canManageConfidentiality}
+          />
+        </FormSection>
 
-      <div className="flex justify-end gap-3 border-t border-border pt-5">
-        <button
-          type="button"
-          onClick={() => router.push('/documents')}
-          disabled={upload.isPending}
-          className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-        >
-          Cancelar
-        </button>
-        <button
-          type="submit"
-          disabled={upload.isPending}
-          className="px-4 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-lg transition-colors disabled:opacity-50"
-        >
-          {upload.isPending ? 'Protocolando…' : 'Protocolar Documento'}
-        </button>
+        <FormSection title="Acesso">
+          <Controller
+            name="confidentiality"
+            control={control}
+            render={({ field }) => (
+              <ConfidentialitySection
+                value={field.value}
+                onChange={field.onChange}
+                canManage={canManageConfidentiality}
+                errors={{
+                  nivelAcesso: errors.confidentiality?.nivelAcesso?.message,
+                  accessUserIds: errors.confidentiality?.accessUserIds?.message,
+                }}
+              />
+            )}
+          />
+        </FormSection>
+      </fieldset>
+
+      <div className="mt-6 space-y-4 border-t border-border pt-5">
+        {trocado && !envio.isPending && (
+          <AvisoDepartamentoTrocado ativo={ativo.nome} destino={destino?.nome} onUsarAtivo={usarDepartamentoAtivo} />
+        )}
+        {envio.isPending && <ProgressoDoEnvio percent={envio.progresso} />}
+        {envio.falha !== null && !envio.isPending && <FalhaDoEnvio error={envio.falha} />}
+        {isSubmitted && (!isValid || !file) && !envio.isPending && (
+          <p className="text-sm text-danger">Confira os campos destacados acima.</p>
+        )}
+        <AcoesDoProtocolo isPending={envio.isPending} bloqueado={trocado} />
       </div>
     </form>
   );

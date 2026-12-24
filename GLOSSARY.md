@@ -1,6 +1,6 @@
-# GED
+# GED Pro
 
-Gestão Eletrônica de Documentos: guarda, classifica e controla o acesso aos documentos de uma organização ao longo do seu ciclo de vida.
+Sistema de gestão de documentos: guarda, classifica e controla o acesso aos documentos de uma organização ao longo do seu ciclo de vida.
 
 ## Language
 
@@ -15,12 +15,94 @@ Unidade arquivística de um departamento, identificada por código e ano, com lo
 _Avoid_: Pasta, caixa, "arquivo" no sentido de ficheiro/upload
 
 **Documento**:
-Registro de um documento no Acervo: seus metadados, classificação e confidencialidade, mais exatamente um Conteúdo.
+Registro de um documento no Acervo: seus metadados, Classe e Nível de acesso, mais exatamente um Conteúdo.
 _Avoid_: Arquivo, file
 
 **Protocolar**:
 Ato de dar entrada de um novo Documento no Acervo.
 _Avoid_: Upload, enviar, subir
+
+**Número de protocolo**:
+Identificador sequencial que um Documento recebe ao ser Protocolado, no formato ano/sequência, reiniciado a cada ano.
+_Avoid_: ID, código do documento
+
+**Tipo documental**:
+Item de um cadastro controlado que diz que espécie de documento é (Contrato, Certidão, Alvará...).
+_Avoid_: Tipo de arquivo, extensão, categoria
+
+**Interessado**:
+A pessoa ou organização externa a quem um Dossiê ou Documento se refere.
+_Avoid_: Cliente, requerente, dono
+
+**Nível de acesso**:
+Grau de restrição de um Documento, Dossiê ou Arquivo: Público, Restrito ou Sigiloso.
+_Avoid_: Confidencialidade, Confidencial (exceto no rótulo do indicador "Confidenciais", que soma Restritos e Sigilosos)
+
+**Endereçamento**:
+Cadastro hierárquico dos locais físicos (prédio, sala, estante, prateleira, caixa) onde um Arquivo pode estar guardado.
+_Avoid_: Localização em texto livre
+
+**Lixeira**:
+Onde um Documento excluído fica por 30 dias, com motivo, antes de ser apagado de vez junto com seu Conteúdo.
+_Avoid_: Arquivado, inativo
+
+**Exclusão pendente**:
+No GED, estado de um Documento protocolado por erro cuja exclusão foi pedida e aguarda aprovação de outro usuário.
+_Avoid_: Eliminação (que é a Destinação formal)
+
+### Modo de uso
+
+**Modo de uso**:
+Escolha da instância entre RED e GED, que decide quais regras de ciclo de vida valem para todo o Acervo.
+_Avoid_: Plano, tipo de conta
+
+**RED**:
+Modo de uso Repositório Eletrônico de Documentos: guardar, organizar, encontrar e compartilhar, sem ciclo de vida arquivístico.
+_Avoid_: Modo simples
+
+**GED**:
+Modo de uso Gerenciador Eletrônico de Documentos: o RED mais Classe obrigatória, Temporalidade, Fases e Destinação controlada.
+_Avoid_: GED como nome do produto (o produto é o GED Pro)
+
+**Situação**:
+No RED, o estado de um Documento: Ativo, ou Arquivado quando seu Dossiê ou Arquivo foi encerrado.
+_Avoid_: Fase (no RED), status
+
+### Contexto de trabalho
+
+**Departamento ativo**:
+O departamento em que o usuário escolheu trabalhar; listas, indicadores e cadastros das telas de trabalho se referem só a ele.
+_Avoid_: Departamento atual, filtro de departamento
+
+**Tarja**:
+A faixa no topo das telas internas que mostra o Departamento ativo e o Modo de uso, e permite trocar de departamento.
+_Avoid_: Banner, cabeçalho, barra superior
+
+### Classificação e ciclo de vida
+
+**Plano de Classificação**:
+A hierarquia única de Classes da instância, identificadas por código hierárquico.
+_Avoid_: Séries, categorias (no GED)
+
+**Classe**:
+Um nó do Plano de Classificação; só Classes folha recebem Dossiês e Documentos avulsos e têm Temporalidade. No RED é opcional, no GED obrigatória.
+_Avoid_: Série, série documental, categoria (exceto como rótulo de tela no RED)
+
+**Temporalidade**:
+Os prazos de guarda e a Destinação de uma Classe, com base legal, mantidos em versões.
+_Avoid_: Prazos da série
+
+**Fase**:
+No GED, a etapa do ciclo de vida de um Documento: Corrente, Intermediária ou Permanente.
+_Avoid_: Situação (no GED), status
+
+**Destinação**:
+O que acontece com um Documento ao fim dos prazos: Guarda permanente ou Eliminação.
+_Avoid_: Descarte, exclusão
+
+**Classificar documentos**:
+A fila de Dossiês e Documentos avulsos sem Classe que, no GED, ainda não contam prazo nem podem ter Destinação.
+_Avoid_: Classificação (como nome da fila)
 
 ### Armazenamento
 
@@ -55,5 +137,5 @@ A escolha de cada usuário entre claro e escuro; muda a luminosidade da interfac
 _Avoid_: aparência, paleta, modo
 
 **Logo**:
-A imagem de marca enviada pelo admin para uma Aparência; na ausência dela, vale a marca padrão do GED.
+A imagem de marca enviada pelo admin para uma Aparência, com uma versão para fundo claro e outra para fundo escuro; na ausência dela, vale a marca padrão do GED.
 _Avoid_: ícone, avatar, imagem

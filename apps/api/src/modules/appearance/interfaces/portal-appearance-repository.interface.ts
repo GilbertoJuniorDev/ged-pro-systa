@@ -1,4 +1,5 @@
 import type { PortalAppearance } from '@ged/database';
+import type { UpdateLogoData } from '../logo-slots';
 
 export const PORTAL_APPEARANCE_REPOSITORY = 'PORTAL_APPEARANCE_REPOSITORY';
 
@@ -12,15 +13,9 @@ export interface UpdatePortalAppearanceData {
   readonly useDefaultTheme: boolean;
 }
 
-export interface UpdatePortalAppearanceLogoData {
-  readonly logoPath: string | null;
-  readonly logoMimeType: string | null;
-  readonly logoVersion: number;
-}
-
 export interface IPortalAppearanceRepository {
   /** A migration semeia a linha singleton — sempre existe exatamente 1. */
   findSingleton(): Promise<PortalAppearance>;
   update(data: UpdatePortalAppearanceData): Promise<PortalAppearance>;
-  updateLogo(data: UpdatePortalAppearanceLogoData): Promise<PortalAppearance>;
+  updateLogo(data: UpdateLogoData): Promise<PortalAppearance>;
 }

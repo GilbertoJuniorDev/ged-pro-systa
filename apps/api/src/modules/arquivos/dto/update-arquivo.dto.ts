@@ -1,4 +1,19 @@
-import { IsArray, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import {
+  IsArray,
+  IsDateString,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import {
+  NIVEL_ACESSO,
+  SUPORTE_ARQUIVO,
+  type NivelAcesso,
+  type SuporteArquivo,
+} from '@ged/database';
 
 export class UpdateArquivoDto {
   @IsOptional()
@@ -12,33 +27,29 @@ export class UpdateArquivoDto {
   @MaxLength(500)
   readonly descricao?: string | null;
 
+  // Local do Endereçamento onde o Arquivo está guardado (null = sem local).
   @IsOptional()
-  @IsString()
-  @MaxLength(150)
-  readonly predio?: string | null;
+  @IsUUID()
+  readonly enderecamentoId?: string | null;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(150)
-  readonly sala?: string | null;
+  @IsIn(Object.values(SUPORTE_ARQUIVO))
+  readonly suporte?: SuporteArquivo;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(150)
-  readonly estante?: string | null;
+  @IsUUID()
+  readonly responsavelId?: string | null;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(150)
-  readonly prateleira?: string | null;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(150)
-  readonly caixa?: string | null;
+  @IsDateString({ strict: true })
+  readonly dataAbertura?: string;
 
   @IsOptional()
   @IsArray()
   @IsUUID('4', { each: true })
   readonly departamentoIds?: string[];
+
+  @IsOptional()
+  @IsIn(Object.values(NIVEL_ACESSO))
+  readonly nivelAcesso?: NivelAcesso;
 }

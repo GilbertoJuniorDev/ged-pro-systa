@@ -1,0 +1,307 @@
+import type { DataSource, EntityManager, QueryRunner } from 'typeorm';
+import {
+  Arquivo,
+  ArquivoDepartment,
+  Classe,
+  Department,
+  Document,
+  Dossie,
+  Enderecamento,
+  ROLE,
+  User,
+} from '@ged/database';
+import type { Role } from '@ged/database';
+import type { JwtPayload } from '@ged/types';
+import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
+import { ArquivosService, type ArquivoListFilter } from '@/modules/arquivos/arquivos.service';
+import { DossiesRepository } from '@/modules/dossies/dossies.repository';
+import { DossiesService } from '@/modules/dossies/dossies.service';
+import type { DossieQueryFilter } from '@/modules/dossies/interfaces/dossie-repository.interface';
+import { EnderecamentoRepository } from '@/modules/enderecamento/enderecamento.repository';
+import { EnderecamentoService } from '@/modules/enderecamento/enderecamento.service';
+import { createTestDataSource } from './test-database';
+
+// A lista, o total e cada indicador, pelo serviço e contra Postgres real, para cada papel: o
+// número de um indicador é sempre o total da lista que ele abre. Cada teste é revertido.
+describe('Arquivos e Dossiês (Postgres)', () => {
+  let dataSource: DataSource;
+  let queryRunner: QueryRunner;
+  let manager: EntityManager;
+  let arquivos: ArquivosService;
+  let dossies: DossiesService;
+  let fin: string;
+  let rh: string;
+  let predio: string;
+  let classeId: string;
+  let doFin: string;
+  let doRhLiberado: string;
+  let doRh: string;
+
+  beforeAll(async () => {
+    dataSource = await createTestDataSource();
+  });
+  afterAll(async () => {
+    await dataSource?.destroy();
+  });
+
+  const usuario = (role: Role, sub: string): JwtPayload => ({ sub, email: 'x@teste.local', role });
+  const PAPEIS = [
+    ['SUPER_ADMIN', () => usuario(ROLE.SUPER_ADMIN, 'super')],
+    ['ADMIN', () => usuario(ROLE.ADMIN, 'admin')],
+    ['VIEWER do departamento', () => usuario(ROLE.VIEWER, 'do-fin')],
+    ['VIEWER de outro departamento', () => usuario(ROLE.VIEWER, 'do-rh')],
+    ['VIEWER sem departamento', () => usuario(ROLE.VIEWER, 'sem')],
+  ] as const;
+
+  let sequencia = 0;
+  async function arquivo(nome: string, departamentoId: string, campos: Partial<Arquivo> = {}): Promise<string> {
+    sequencia += 1;
+    const { id } = await manager.save(Arquivo, {
+      nome,
+      codigo: `TST-2026-${sequencia}`,
+      ano: 2026,
+      sequencia: 9000 + sequencia,
+      dataAbertura: '2026-01-02',
+      departamentoId,
+      ...campos,
+    });
+    return id;
+  }
+  const dossie = async (nome: string, departamentoId: string, campos: Partial<Dossie> = {}): Promise<string> =>
+    (await manager.save(Dossie, { nome, departamentoId, dataAbertura: new Date(2026, 0, 2), ...campos })).id;
+
+  beforeEach(async () => {
+    queryRunner = dataSource.createQueryRunner();
+    await queryRunner.startTransaction();
+    ({ manager } = queryRunner);
+    sequencia = 0;
+
+    fin = (await manager.save(Department, { nome: 'Financeiro de teste', sigla: 'TSTFIN' })).id;
+    rh = (await manager.save(Department, { nome: 'RH de teste', sigla: 'TSTRH' })).id;
+    predio = (
+      await manager.save(Enderecamento, { nivel: 'PREDIO', nome: 'Sede T', nomeNormalizado: 'sede t', paiId: null })
+    ).id;
+    const caixa = await manager.save(Enderecamento, {
+      nivel: 'CAIXA', nome: 'Caixa T', nomeNormalizado: 'caixa t', paiId: predio,
+    });
+    classeId = (await manager.save(Classe, { codigo: '999.1', nome: 'Classe de teste' })).id;
+
+    doFin = await arquivo('Contratos', fin, { enderecamentoId: caixa.id });
+    await arquivo('Contratos antigos', fin, { status: 'ENCERRADO', ano: 2024, nivelAcesso: 'PUBLICO' });
+    await arquivo('Sindicâncias', fin, { status: 'ENCERRADO', nivelAcesso: 'SIGILOSO', suporte: 'DIGITAL' });
+    doRhLiberado = await arquivo('Admissões', rh, { nivelAcesso: 'PUBLICO' });
+    await manager.save(ArquivoDepartment, { arquivoId: doRhLiberado, departamentoId: fin });
+    doRh = await arquivo('Folha', rh);
+
+    await dossie('Contrato 1', fin, { arquivoId: doFin, classeId });
+    await dossie('Contrato 2', fin, { arquivoId: doFin, status: 'ENCERRADO' });
+    await dossie('Avulso', fin);
+    await dossie('Admissão 1', rh, { arquivoId: doRhLiberado });
+    await dossie('Admissão 2', rh, { arquivoId: doRhLiberado, status: 'ENCERRADO' });
+
+    const departamentos: Record<string, string[]> = { 'do-fin': [fin], 'do-rh': [rh] };
+    const userDepartments = {
+      findByUserId: (id: string) =>
+        Promise.resolve((departamentos[id] ?? []).map((departamentoId) => ({ departamentoId }))),
+    } as never;
+    // Só o que lista, indicadores e remoção usam; as demais dependências não participam.
+    const naoUsado = {} as never;
+    const repo = <T extends object>(entidade: new () => T) => manager.getRepository(entidade);
+    arquivos = new ArquivosService(
+      new ArquivosRepository(
+        repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User),
+      ),
+      naoUsado, userDepartments, naoUsado, naoUsado, naoUsado,
+      new EnderecamentoService(new EnderecamentoRepository(repo(Enderecamento), repo(Arquivo))),
+    );
+    dossies = new DossiesService(
+      new DossiesRepository(repo(Dossie), repo(Document)),
+      naoUsado, naoUsado, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado,
+    );
+  });
+
+  afterEach(async () => {
+    await queryRunner.rollbackTransaction();
+    await queryRunner.release();
+  });
+
+  describe('Indicadores de Arquivos', () => {
+    // total/abertos/encerrados/confidenciais de: sem departamento, FIN ativo, RH ativo.
+    const ESPERADO: Record<string, readonly [string, string, string]> = {
+      SUPER_ADMIN: ['5/3/2/3', '4/2/2/2', '2/2/0/1'],
+      ADMIN: ['5/3/2/3', '4/2/2/2', '2/2/0/1'],
+      'VIEWER do departamento': ['4/2/2/2', '4/2/2/2', '0/0/0/0'],
+      'VIEWER de outro departamento': ['2/2/0/1', '0/0/0/0', '2/2/0/1'],
+      'VIEWER sem departamento': ['0/0/0/0', '0/0/0/0', '0/0/0/0'],
+    };
+
+    it.each(PAPEIS)('should match the lists each indicator opens, for %s', async (papel, quem) => {
+      const filtros = (): readonly ArquivoListFilter[] => [
+        {},
+        { search: 'contrat' },
+        { status: 'ABERTO' },
+        { status: 'ENCERRADO', nivelAcesso: ['SIGILOSO'] },
+        { ano: 2024 },
+        { enderecamentoId: predio },
+        { nivelAcesso: ['RESTRITO', 'SIGILOSO'] },
+      ];
+      for (const [indice, departamentoId] of [undefined, fin, rh].entries()) {
+        // Outros testes não deixam linhas, mas o banco pode ter as suas: fica nas deste teste.
+        const base: ArquivoListFilter = departamentoId ? { departamentoId } : {};
+        const geral = await arquivos.indicadores(base, quem());
+        expect([geral.total, geral.abertos, geral.encerrados, geral.confidenciais].join('/')).toBe(
+          ESPERADO[papel]?.[indice],
+        );
+        for (const extra of filtros()) {
+          const filtro = { ...base, ...extra };
+          const totalDaLista = async (troca: ArquivoListFilter): Promise<number> => {
+            const { total, data } = await arquivos.findAll({ ...filtro, ...troca, limit: 100 }, quem());
+            expect(data).toHaveLength(total);
+            return total;
+          };
+          expect({ extra, ...(await arquivos.indicadores(filtro, quem())) }).toEqual({
+            extra,
+            total: await totalDaLista({ status: undefined }),
+            abertos: await totalDaLista({ status: 'ABERTO' }),
+            encerrados: await totalDaLista({ status: 'ENCERRADO' }),
+            confidenciais: await totalDaLista({ nivelAcesso: ['RESTRITO', 'SIGILOSO'] }),
+          });
+          const pagina2 = await arquivos.findAll({ ...filtro, page: 2, limit: 1 }, quem());
+          expect(pagina2.total).toBe(await totalDaLista({}));
+        }
+      }
+    });
+
+    it('should name the owner departamento of an Arquivo shared with the user', async () => {
+      const { data } = await arquivos.findAll({ departamentoId: fin, search: 'Admiss' }, usuario(ROLE.VIEWER, 'do-fin'));
+      expect(data.map((a) => a.departamento.nome)).toEqual(['RH de teste']);
+      expect((await arquivos.findOne(doRhLiberado, usuario(ROLE.VIEWER, 'do-fin'))).departamento.nome).toBe('RH de teste');
+    });
+  });
+
+  describe('Dossiês de um Arquivo', () => {
+    it('should count only the Dossiês the user can open, but tell that others exist', async () => {
+      const contagem = async (quem: JwtPayload) => {
+        const mapa = await arquivos.countDossiesByArquivo([doFin, doRhLiberado, doRh], quem);
+        return [doFin, doRhLiberado, doRh].map((id) => mapa.get(id));
+      };
+
+      expect(await contagem(usuario(ROLE.ADMIN, 'admin'))).toEqual([
+        { visiveis: 2, temDossies: true },
+        { visiveis: 2, temDossies: true },
+        undefined,
+      ]);
+      // O Arquivo do RH foi liberado ao Financeiro; os Dossiês dele, não.
+      expect(await contagem(usuario(ROLE.VIEWER, 'do-fin'))).toEqual([
+        { visiveis: 2, temDossies: true },
+        { visiveis: 0, temDossies: true },
+        undefined,
+      ]);
+    });
+
+    it('should match the list of the Departamento ativo, when one is given', async () => {
+      for (const [, quem] of PAPEIS) {
+        for (const departamentoId of [fin, rh]) {
+          const ids = [doFin, doRhLiberado, doRh];
+          const mapa = await arquivos.countDossiesByArquivo(ids, quem(), departamentoId);
+          for (const arquivoId of ids) {
+            const { total } = await dossies.findAll({ arquivoId, departamentoId }, quem());
+            expect(mapa.get(arquivoId)?.visiveis ?? 0).toBe(total);
+          }
+          // Remover depende de haver algum Dossiê, de qualquer departamento.
+          expect(ids.map((id) => mapa.get(id)?.temDossies ?? false)).toEqual([true, true, false]);
+        }
+      }
+      const admin = usuario(ROLE.ADMIN, 'admin');
+      expect((await arquivos.countDossiesByArquivo([doRhLiberado], admin, fin)).get(doRhLiberado)?.visiveis).toBe(0);
+      expect((await arquivos.countDossiesByArquivo([doRhLiberado], admin, rh)).get(doRhLiberado)?.visiveis).toBe(2);
+    });
+
+    it('should refuse to remove an Arquivo with Dossiês the user cannot see, and remove an empty one', async () => {
+      const tentar = async (id: string, quem: JwtPayload): Promise<void> => {
+        await manager.query('SAVEPOINT remocao'); // o erro da FK aborta a transação do teste
+        try {
+          await arquivos.remove(id, quem);
+        } catch (error) {
+          await manager.query('ROLLBACK TO SAVEPOINT remocao');
+          throw error;
+        }
+      };
+
+      await expect(tentar(doRhLiberado, usuario(ROLE.VIEWER, 'do-fin'))).rejects.toThrow(
+        'Este Arquivo tem Dossiês. Mova ou remova os Dossiês antes.',
+      );
+      await expect(tentar(doFin, usuario(ROLE.ADMIN, 'admin'))).rejects.toThrow('Este Arquivo tem Dossiês');
+      await tentar(doRh, usuario(ROLE.VIEWER, 'do-rh'));
+      expect(await manager.countBy(Arquivo, { id: doRh })).toBe(0);
+    });
+  });
+
+  describe('Indicadores de Dossiês', () => {
+    const ESPERADO: Record<string, readonly [string, string, string]> = {
+      // total/abertos/encerrados
+      SUPER_ADMIN: ['5/3/2', '3/2/1', '2/1/1'],
+      ADMIN: ['5/3/2', '3/2/1', '2/1/1'],
+      'VIEWER do departamento': ['3/2/1', '3/2/1', '0/0/0'],
+      'VIEWER de outro departamento': ['2/1/1', '0/0/0', '2/1/1'],
+      'VIEWER sem departamento': ['0/0/0', '0/0/0', '0/0/0'],
+    };
+
+    it.each(PAPEIS)('should match the lists each indicator opens, for %s', async (papel, quem) => {
+      const filtros = (): readonly DossieQueryFilter[] => [
+        {},
+        { search: 'contrato' },
+        { status: 'ABERTO' },
+        { arquivoId: doFin },
+        { arquivoId: doRhLiberado, status: 'ENCERRADO' },
+        { classeId },
+      ];
+      for (const [indice, departamentoId] of [undefined, fin, rh].entries()) {
+        const base: DossieQueryFilter = departamentoId ? { departamentoId } : {};
+        const geral = await dossies.indicadores(base, quem());
+        expect([geral.total, geral.abertos, geral.encerrados].join('/')).toBe(ESPERADO[papel]?.[indice]);
+
+        for (const extra of filtros()) {
+          const filtro = { ...base, ...extra };
+          const totalDaLista = async (troca: DossieQueryFilter): Promise<number> => {
+            const { total, data } = await dossies.findAll({ ...filtro, ...troca, limit: 100 }, quem());
+            expect(data).toHaveLength(total);
+            return total;
+          };
+          const indicadores = await dossies.indicadores(filtro, quem());
+          expect({ extra, ...indicadores }).toEqual({
+            extra,
+            total: await totalDaLista({ status: undefined }),
+            abertos: await totalDaLista({ status: 'ABERTO' }),
+            encerrados: await totalDaLista({ status: 'ENCERRADO' }),
+            usaClasse: geral.usaClasse,
+          });
+        }
+      }
+    });
+
+    it('should tell that Classe is used only by Dossiês the user can open, whatever the filters', async () => {
+      const usa = async (filtro: DossieQueryFilter, sub: string, role: Role = ROLE.VIEWER) =>
+        (await dossies.indicadores(filtro, usuario(role, sub))).usaClasse;
+
+      expect(await usa({ departamentoId: fin, search: 'Avulso' }, 'do-fin')).toBe(true);
+      expect(await usa({ departamentoId: rh }, 'do-rh')).toBe(false);
+      expect(await usa({}, 'do-rh')).toBe(false);
+      expect(await usa({ departamentoId: rh }, 'admin', ROLE.ADMIN)).toBe(false);
+    });
+
+    it('should bring the Arquivo of each listed Dossiê, except one the user cannot open', async () => {
+      // Dado antigo: a API hoje exige o mesmo departamento nos dois.
+      await dossie('Cruzado', fin, { arquivoId: doRh });
+      const nomes = async (quem: JwtPayload) =>
+        (await dossies.findAll({ departamentoId: fin }, quem)).data.map((d) => [d.nome, d.arquivo?.nome ?? null]);
+
+      expect(await nomes(usuario(ROLE.ADMIN, 'admin'))).toEqual([
+        ['Avulso', null], ['Contrato 1', 'Contratos'], ['Contrato 2', 'Contratos'], ['Cruzado', 'Folha'],
+      ]);
+      expect(await nomes(usuario(ROLE.VIEWER, 'do-fin'))).toEqual([
+        ['Avulso', null], ['Contrato 1', 'Contratos'], ['Contrato 2', 'Contratos'], ['Cruzado', null],
+      ]);
+    });
+  });
+});

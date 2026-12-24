@@ -5,7 +5,6 @@ import {
   Document,
   DocumentAccessDepartment,
   DocumentAccessUser,
-  DocumentSeries,
   Dossie,
 } from '@ged/database';
 import { DocumentsRepository } from './documents.repository';
@@ -19,13 +18,22 @@ import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { StorageModule } from '../storage/storage.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
+import { ClassesModule } from '../classes/classes.module';
+import { TiposDocumentaisModule } from '../tipos-documentais/tipos-documentais.module';
+import { PROTOCOLO_REPOSITORY, ProtocoloRepository } from './protocolo/protocolo.repository';
+import {
+  HASH_CONTEUDO_REPOSITORY,
+  HashConteudoBackfillService,
+  HashConteudoRepository,
+} from './protocolo/hash-conteudo-backfill.service';
+
+import { LixeiraPurgaService } from './lixeira/lixeira-purga.service';
 
 @NestModule({
   imports: [
     TypeOrmModule.forFeature([
       Document,
       Department,
-      DocumentSeries,
       Dossie,
       DocumentAccessDepartment,
       DocumentAccessUser,
@@ -34,12 +42,18 @@ import { UserPermissionsModule } from '../user-permissions/user-permissions.modu
     StorageModule,
     UserDepartmentsModule,
     UserPermissionsModule,
+    ClassesModule,
+    TiposDocumentaisModule,
   ],
   controllers: [DocumentsController],
   providers: [
     { provide: DOCUMENT_REPOSITORY, useClass: DocumentsRepository },
     DocumentsService,
     UploadDocumentUseCase,
+    { provide: PROTOCOLO_REPOSITORY, useClass: ProtocoloRepository },
+    { provide: HASH_CONTEUDO_REPOSITORY, useClass: HashConteudoRepository },
+    HashConteudoBackfillService,
+    LixeiraPurgaService,
     ApplyDocumentConfidentialityUseCase,
     RolesGuard,
     PermissionsGuard,

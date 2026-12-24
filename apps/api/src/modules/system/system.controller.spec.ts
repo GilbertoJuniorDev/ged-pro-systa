@@ -8,16 +8,16 @@ import type { SystemResourcesDto } from './dto/system-resources.dto';
 
 function makeVersionDto(): SystemVersionDto {
   return {
-    appName: 'GED Pro',
+    appName: 'Systa GED Pro',
     version: '0.0.1',
-    environment: 'test',
-    buildDate: '2026-05-21T00:00:00.000Z',
   };
 }
 
 function makeAdminVersionDto(): AdminSystemVersionDto {
   return {
     ...makeVersionDto(),
+    environment: 'test',
+    startedAt: '2026-05-21T00:00:00.000Z',
     nodeVersion: 'v22.0.0',
     dbVersion: 'PostgreSQL 17.0',
     dbStatus: 'online',

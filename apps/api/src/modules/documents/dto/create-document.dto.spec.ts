@@ -1,7 +1,9 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { CONFIDENCIALIDADE } from '@ged/database';
+import { NIVEL_ACESSO } from '@ged/database';
 import { CreateDocumentDto } from './create-document.dto';
+
+const TIPO_DOCUMENTAL_ID = '44444444-4444-4444-8444-000000000001';
 
 // POST /documents (documents.controller.ts) is a multipart/form-data endpoint
 // (FileInterceptor), so `destaque`/`exigeCadastro` always arrive as raw strings
@@ -12,9 +14,9 @@ describe('CreateDocumentDto', () => {
   // payload-base válido nos testes de coerção de boolean abaixo.
   const requiredFields = {
     nome: 'Contrato',
-    confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+    nivelAcesso: NIVEL_ACESSO.RESTRITO,
     departamentoId: '11111111-1111-1111-1111-111111111111',
-    serieId: '22222222-2222-2222-2222-222222222222',
+    classeId: '22222222-2222-2222-2222-222222222222',
   };
 
   it('coerces multipart string booleans "true"/"false" to real booleans without validation errors', async () => {
@@ -59,8 +61,11 @@ describe('CreateDocumentDto', () => {
     expect(flagErrors[0]?.constraints).toHaveProperty('isBoolean');
   });
 
-  it('validates an empty body when only the file is sent (upload só repositório)', async () => {
-    const instance = plainToInstance(CreateDocumentDto, {});
+  it('validates a body with only the origem and Tipo documental when only the file is sent (upload só repositório)', async () => {
+    const instance = plainToInstance(CreateDocumentDto, {
+      origem: 'NATO_DIGITAL',
+      tipoDocumentalId: TIPO_DOCUMENTAL_ID,
+    });
 
     const errors = await validate(instance);
     expect(errors).toEqual([]);
@@ -70,23 +75,25 @@ describe('CreateDocumentDto', () => {
     const instance = plainToInstance(CreateDocumentDto, {
       nome: '',
       departamentoId: '',
-      serieId: '',
+      classeId: '',
+      origem: 'DIGITALIZADO',
+      tipoDocumentalId: TIPO_DOCUMENTAL_ID,
     });
 
     expect(instance.nome).toBeUndefined();
     expect(instance.departamentoId).toBeUndefined();
-    expect(instance.serieId).toBeUndefined();
+    expect(instance.classeId).toBeUndefined();
 
     const errors = await validate(instance);
     expect(errors).toEqual([]);
   });
 
-  it('still rejects a malformed serieId', async () => {
-    const instance = plainToInstance(CreateDocumentDto, { serieId: 'nope' });
+  it('still rejects a malformed classeId', async () => {
+    const instance = plainToInstance(CreateDocumentDto, { classeId: 'nope' });
 
     const errors = await validate(instance);
-    const serieErrors = errors.filter((e) => e.property === 'serieId');
-    expect(serieErrors).toHaveLength(1);
-    expect(serieErrors[0]?.constraints).toHaveProperty('isUuid');
+    const classeErrors = errors.filter((e) => e.property === 'classeId');
+    expect(classeErrors).toHaveLength(1);
+    expect(classeErrors[0]?.constraints).toHaveProperty('isUuid');
   });
 });

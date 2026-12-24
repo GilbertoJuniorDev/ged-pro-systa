@@ -1,67 +1,85 @@
 'use client';
 
+import Link from 'next/link';
 import { Archive } from 'lucide-react';
-import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useChartPalette } from './chart-colors';
+import { DESTINACAO_FINAL } from '@ged/types';
+import type { DashboardDestinacaoFinalCounts } from '@ged/types';
+import { DESTINACAO_LABEL } from '@/components/admin/plano-classificacao/plano-classificacao-labels';
+import { usePermissions } from '@/hooks/use-permissions';
+import { BarList } from './bar-list';
+import { ChartCard } from './chart-card';
+import { FILA_CLASSIFICAR } from './fila-classificar';
 
-interface DashboardDestinacaoFinalCounts {
-  readonly guardaPermanente: number;
-  readonly eliminacao: number;
-}
+const TITULO = 'Documentos por destinação final';
 
 interface DocumentosPorDestinacaoChartProps {
   readonly data: DashboardDestinacaoFinalCounts;
+  readonly totalDocumentos: number;
+  /** O total da fila Classificar documentos, que o atalho abre: Dossiês e documentos avulsos. */
+  readonly itensSemClasse: number;
 }
 
-/**
- * Guarda Permanente vs Eliminação is one metric (contagem de documentos)
- * sliced by disposition — a magnitude comparison, not distinct series, so it
- * takes the sequential default (one hue) rather than categorical colors.
- */
-export function DocumentosPorDestinacaoChart({ data }: DocumentosPorDestinacaoChartProps) {
-  const { sequential, chrome } = useChartPalette();
-  const total = data.guardaPermanente + data.eliminacao;
-
+export function DocumentosPorDestinacaoChart({
+  data,
+  totalDocumentos,
+  itensSemClasse,
+}: DocumentosPorDestinacaoChartProps) {
+  const comDestinacao = data.guardaPermanente + data.eliminacao;
   const rows = [
-    { label: 'Guarda Permanente', value: data.guardaPermanente },
-    { label: 'Eliminação', value: data.eliminacao },
+    {
+      key: DESTINACAO_FINAL.GUARDA_PERMANENTE,
+      label: DESTINACAO_LABEL.GUARDA_PERMANENTE,
+      value: data.guardaPermanente,
+    },
+    { key: DESTINACAO_FINAL.ELIMINACAO, label: DESTINACAO_LABEL.ELIMINACAO, value: data.eliminacao },
   ];
 
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all hover:shadow-lg">
-      <h3 className="mb-4 font-bold text-foreground">Documentos por Destinação Final</h3>
+    <ChartCard
+      title={TITULO}
+      icon={Archive}
+      empty={comDestinacao === 0 && 'Nenhum documento com destinação definida.'}
+      note={<ForaDoGrafico documentos={totalDocumentos - comDestinacao} itensSemClasse={itensSemClasse} />}
+    >
+      <BarList label={TITULO} rows={rows} />
+    </ChartCard>
+  );
+}
 
-      {total === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-muted-foreground">
-          <Archive className="h-8 w-8" strokeWidth={1.5} aria-hidden="true" />
-          <p className="text-sm">Nenhum documento cadastrado.</p>
-        </div>
-      ) : (
-        <div className="h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={rows} layout="vertical" margin={{ top: 8, right: 24, bottom: 8, left: 8 }}>
-              <XAxis type="number" hide />
-              <YAxis
-                type="category"
-                dataKey="label"
-                tickLine={false}
-                axisLine={false}
-                width={120}
-                tick={{ fill: chrome.axis, fontSize: 13 }}
-              />
-              <Tooltip
-                cursor={{ fill: chrome.grid, opacity: 0.4 }}
-                contentStyle={{ background: chrome.tooltipBg, border: `1px solid ${chrome.tooltipBorder}`, borderRadius: 8 }}
-                labelStyle={{ color: chrome.tooltipText }}
-                itemStyle={{ color: chrome.tooltipText }}
-                formatter={(value) => [value, 'Documentos']}
-              />
-              <Bar dataKey="value" fill={sequential} barSize={20} radius={[0, 4, 4, 0]} isAnimationActive={false}>
-                <LabelList dataKey="value" position="right" fill={chrome.axis} fontSize={13} />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+interface ForaDoGraficoProps {
+  /** Sem Classe, ou com Classe sem Temporalidade. */
+  readonly documentos: number;
+  readonly itensSemClasse: number;
+}
+
+// Duas contas diferentes, cada uma com a sua unidade: um Dossiê na fila pode ter vários documentos.
+function ForaDoGrafico({ documentos, itensSemClasse }: ForaDoGraficoProps) {
+  const { hasModuleAccess, hasPermission } = usePermissions();
+  if (documentos === 0 && itensSemClasse === 0) return null;
+  const abreFila = hasModuleAccess('documentos') && hasPermission(FILA_CLASSIFICAR.permissao);
+
+  return (
+    <div className="mt-5 space-y-1 border-t border-border pt-4 text-sm text-muted-foreground">
+      {documentos > 0 && (
+        <p>
+          {documentos === 1
+            ? '1 documento sem destinação definida não aparece neste gráfico.'
+            : `${documentos.toLocaleString('pt-BR')} documentos sem destinação definida não aparecem neste gráfico.`}
+        </p>
+      )}
+      {itensSemClasse > 0 && (
+        <p>
+          {itensSemClasse === 1 ? '1 item' : `${itensSemClasse.toLocaleString('pt-BR')} itens`} sem Classe na fila
+          (Dossiês e documentos avulsos).{' '}
+          {abreFila && (
+            <Link
+              href={FILA_CLASSIFICAR.href}
+              className="rounded-control font-medium whitespace-nowrap text-primary underline underline-offset-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Classificar agora
+            </Link>
+          )}
+        </p>
       )}
     </div>
   );

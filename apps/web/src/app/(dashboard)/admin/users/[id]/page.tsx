@@ -12,7 +12,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  return { title: `Usuário ${id} — GED Pro` };
+  return { title: `Usuário ${id}` };
 }
 
 export default async function AdminUserDetailPage({ params }: Props) {
@@ -29,13 +29,13 @@ export default async function AdminUserDetailPage({ params }: Props) {
   }
 
   return (
-    <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
         <Link
           href="/admin/users"
-          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex items-center text-sm text-muted-foreground transition-colors hover:text-foreground pointer-coarse:min-h-11"
         >
-          ← Gerenciar Usuários
+          ← Usuários
         </Link>
         <div className="mt-3 flex items-center gap-4">
           <div aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-base font-semibold text-primary ring-1 ring-ring">

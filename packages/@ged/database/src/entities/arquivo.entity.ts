@@ -9,16 +9,27 @@ import {
   Unique,
 } from 'typeorm';
 import { Department } from './department.entity';
+import { Enderecamento } from './enderecamento.entity';
+import { User } from './user.entity';
+import { NIVEL_ACESSO, type NivelAcesso } from './nivel-acesso';
 
 // "Arquivo" aqui é a unidade de guarda física (dossiê/pasta no nível mais externo
 // da hierarquia arquivística), diferente dos campos `arquivo_*` de `Document`
 // (que descrevem o binário anexado ao documento).
 export const ARQUIVO_STATUS = {
   ABERTO: 'ABERTO',
-  FECHADO: 'FECHADO',
+  ENCERRADO: 'ENCERRADO',
 } as const;
 
 export type ArquivoStatus = (typeof ARQUIVO_STATUS)[keyof typeof ARQUIVO_STATUS];
+
+export const SUPORTE_ARQUIVO = {
+  FISICO: 'FISICO',
+  DIGITAL: 'DIGITAL',
+  HIBRIDO: 'HIBRIDO',
+} as const;
+
+export type SuporteArquivo = (typeof SUPORTE_ARQUIVO)[keyof typeof SUPORTE_ARQUIVO];
 
 @Entity('arquivos')
 @Unique(['departamentoId', 'ano', 'sequencia'])
@@ -44,7 +55,7 @@ export class Arquivo {
   @Column({
     name: 'status',
     type: 'enum',
-    enum: ['ABERTO', 'FECHADO'],
+    enum: ['ABERTO', 'ENCERRADO'],
     default: ARQUIVO_STATUS.ABERTO,
   })
   status!: ArquivoStatus;
@@ -55,20 +66,40 @@ export class Arquivo {
   @Column({ name: 'encerrado_por_id', type: 'uuid', nullable: true })
   encerradoPorId!: string | null;
 
-  @Column({ name: 'predio', type: 'varchar', nullable: true })
-  predio!: string | null;
+  // Local físico de guarda (nó do Endereçamento); substitui os antigos campos de texto livre.
+  @Column({ name: 'enderecamento_id', type: 'uuid', nullable: true })
+  enderecamentoId!: string | null;
 
-  @Column({ name: 'sala', type: 'varchar', nullable: true })
-  sala!: string | null;
+  @ManyToOne(() => Enderecamento, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'enderecamento_id' })
+  enderecamento!: Enderecamento | null;
 
-  @Column({ name: 'estante', type: 'varchar', nullable: true })
-  estante!: string | null;
+  @Column({
+    name: 'suporte',
+    type: 'enum',
+    enum: ['FISICO', 'DIGITAL', 'HIBRIDO'],
+    default: SUPORTE_ARQUIVO.FISICO,
+  })
+  suporte!: SuporteArquivo;
 
-  @Column({ name: 'prateleira', type: 'varchar', nullable: true })
-  prateleira!: string | null;
+  @Column({ name: 'responsavel_id', type: 'uuid', nullable: true })
+  responsavelId!: string | null;
 
-  @Column({ name: 'caixa', type: 'varchar', nullable: true })
-  caixa!: string | null;
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'responsavel_id' })
+  responsavel!: User | null;
+
+  // Data de abertura (date: o Postgres devolve 'YYYY-MM-DD').
+  @Column({ name: 'data_abertura', type: 'date' })
+  dataAbertura!: string;
+
+  @Column({
+    name: 'nivel_acesso',
+    type: 'enum',
+    enum: ['PUBLICO', 'RESTRITO', 'SIGILOSO'],
+    default: NIVEL_ACESSO.RESTRITO,
+  })
+  nivelAcesso!: NivelAcesso;
 
   @Column({ name: 'departamento_id', type: 'uuid' })
   departamentoId!: string;

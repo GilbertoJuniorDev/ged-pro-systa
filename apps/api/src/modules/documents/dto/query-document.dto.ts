@@ -1,17 +1,26 @@
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
+import { ArrayNotEmpty, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import {
-  CONFIDENCIALIDADE,
-  type Confidencialidade,
+  NIVEL_ACESSO,
+  type NivelAcesso,
   DOCUMENT_FASE,
   type DocumentFase,
 } from '@ged/database';
+import { FILTRO_VALIDADE, type FiltroValidade } from '@ged/types';
+import { OmitType } from '@nestjs/swagger';
 import { toBoolean } from '../../../common/transforms/to-boolean';
+import { toList } from '../../../common/transforms/to-list';
 
 export class QueryDocumentDto {
   @IsOptional()
   @IsUUID()
   readonly departamentoId?: string;
+
+  // Com departamentoId: traz também os documentos sem departamento que o usuário pode ver.
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  readonly incluirSemDepartamento?: boolean;
 
   @IsOptional()
   @IsUUID()
@@ -24,15 +33,28 @@ export class QueryDocumentDto {
 
   @IsOptional()
   @IsUUID()
-  readonly serieId?: string;
+  readonly classeId?: string;
 
   @IsOptional()
   @IsIn(Object.values(DOCUMENT_FASE))
   readonly fase?: DocumentFase;
 
+  // Só os aptos para transferência; como a Fase, só no GED.
   @IsOptional()
-  @IsIn(Object.values(CONFIDENCIALIDADE))
-  readonly confidencialidade?: Confidencialidade;
+  @Transform(toBoolean)
+  @IsBoolean()
+  readonly aptoTransferencia?: boolean;
+
+  // Um nível, ou vários separados por vírgula (RESTRITO,SIGILOSO).
+  @IsOptional()
+  @Transform(toList)
+  @ArrayNotEmpty()
+  @IsIn(Object.values(NIVEL_ACESSO), { each: true })
+  readonly nivelAcesso?: readonly NivelAcesso[];
+
+  @IsOptional()
+  @IsIn(Object.values(FILTRO_VALIDADE))
+  readonly validade?: FiltroValidade;
 
   @IsOptional()
   @IsString()
@@ -51,3 +73,6 @@ export class QueryDocumentDto {
   @Min(1)
   readonly limit?: number;
 }
+
+// Os mesmos filtros da lista, sem página: os totais são de todas.
+export class QueryIndicadoresDto extends OmitType(QueryDocumentDto, ['page', 'limit'] as const) {}

@@ -1,21 +1,33 @@
+import type { DashboardClasseCount, DashboardTipoDocumentalCount } from '@ged/types';
 import type { AccessScope } from '../../documents/access-scope';
 
 export const DASHBOARD_REPOSITORY = 'DASHBOARD_REPOSITORY';
 
 export interface DashboardFaseCounts {
   readonly corrente: number;
-  readonly intermediario: number;
+  readonly intermediaria: number;
+  readonly permanente: number;
 }
 
-export interface DashboardConfidencialidadeCounts {
+export interface DashboardNivelAcessoCounts {
   readonly publico: number;
   readonly restrito: number;
-  readonly confidencial: number;
+  readonly sigiloso: number;
 }
 
 export interface DashboardDestinacaoFinalCounts {
   readonly guardaPermanente: number;
   readonly eliminacao: number;
+}
+
+export interface DashboardClasseCounts {
+  readonly classes: readonly DashboardClasseCount[];
+  readonly semClasse: number;
+}
+
+export interface DashboardTipoDocumentalCounts {
+  readonly tipos: readonly DashboardTipoDocumentalCount[];
+  readonly semTipo: number;
 }
 
 export interface DashboardDocumentosPorMesRow {
@@ -29,18 +41,38 @@ export interface DashboardDepartamentoCountRow {
   readonly totalDocumentos: number;
 }
 
-// `scope: null` = papel privilegiado (SUPER_ADMIN/ADMIN), sem restrição por departamento.
-// Ver `resolveAccessScope` em `../documents/access-scope.ts` para como o escopo é resolvido.
+export interface DashboardFiltro {
+  // null = papel privilegiado (SUPER_ADMIN/ADMIN), sem restrição. Ver `resolveAccessScope`.
+  readonly accessScope: AccessScope | null;
+  // Sem ele, conta tudo o que o usuário vê.
+  readonly departamentoId?: string;
+}
+
+// Cada contagem usa o predicado da lista correspondente (`aplicarFiltroDe…`), então o número é
+// sempre o total da lista que o indicador abre.
 export interface IDashboardRepository {
-  countTotal(scope: AccessScope | null): Promise<number>;
-  countByFase(scope: AccessScope | null): Promise<DashboardFaseCounts>;
-  countByConfidencialidade(scope: AccessScope | null): Promise<DashboardConfidencialidadeCounts>;
-  countByDestinacaoFinal(scope: AccessScope | null): Promise<DashboardDestinacaoFinalCounts>;
-  countElegiveisTransferencia(scope: AccessScope | null): Promise<number>;
-  sumArmazenamentoBytes(scope: AccessScope | null): Promise<number>;
+  countTotal(filtro: DashboardFiltro): Promise<number>;
+  countByFase(filtro: DashboardFiltro): Promise<DashboardFaseCounts>;
+  countByNivelAcesso(filtro: DashboardFiltro): Promise<DashboardNivelAcessoCounts>;
+  countByDestinacaoFinal(filtro: DashboardFiltro): Promise<DashboardDestinacaoFinalCounts>;
+  // Pela Classe que o item da lista mostra: a própria ou, em Dossiê, a do Dossiê.
+  countByClasse(filtro: DashboardFiltro): Promise<DashboardClasseCounts>;
+  countByTipoDocumental(filtro: DashboardFiltro): Promise<DashboardTipoDocumentalCounts>;
+  countArquivos(filtro: DashboardFiltro): Promise<number>;
+  // Itens da fila Classificar documentos: Dossiês sem Classe + Documentos avulsos sem Classe.
+  countPendentesClassificacao(filtro: DashboardFiltro): Promise<number>;
+  // Ver `../documents/ciclo-de-vida-sql.ts`.
+  countAptosTransferencia(filtro: DashboardFiltro): Promise<number>;
+  countAguardandoDestinacao(filtro: DashboardFiltro): Promise<number>;
+  // Ver `../documents/validade.ts`.
+  countVencidos(filtro: DashboardFiltro): Promise<number>;
+  sumArmazenamentoBytes(filtro: DashboardFiltro): Promise<number>;
+  // Todos os Conteúdos guardados pela empresa, inclusive os da Lixeira, que ainda ocupam espaço.
+  sumArmazenamentoEmpresaBytes(): Promise<number>;
+  // Pelo mês em São Paulo, a partir de `desdeMes` ('AAAA-MM').
   countCriadosPorMes(
-    scope: AccessScope | null,
-    since: Date,
+    filtro: DashboardFiltro,
+    desdeMes: string,
   ): Promise<DashboardDocumentosPorMesRow[]>;
   // Sempre sem escopo — a rota que consome este método já é ADMIN/SUPER_ADMIN-only.
   countPorDepartamento(): Promise<DashboardDepartamentoCountRow[]>;

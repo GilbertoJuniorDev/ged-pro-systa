@@ -6,8 +6,11 @@ import { useUsers, useUpdateUser, useToggleUserActive, useDeleteUser } from './u
 import { apiClient } from '../lib/api-client';
 import type { UserDto } from '../types';
 
+const mockUpdateSession = jest.fn();
+
 jest.mock('next-auth/react', () => ({
-  useSession: jest.fn().mockReturnValue({
+  useSession: () => ({
+    update: mockUpdateSession,
     data: { user: { accessToken: 'test-token', id: 'admin-uuid' } },
     status: 'authenticated',
   }),
@@ -102,6 +105,18 @@ describe('useUpdateUser', () => {
       { token: 'test-token' },
     );
     expect(mockedToast.success).toHaveBeenCalledWith('Usuário atualizado com sucesso!');
+  });
+
+  it.each([
+    ['with the new name when it is the signed-in person', 'admin-uuid', [[{ name: 'Novo Nome' }]]],
+    ['not at all when it is somebody else', 'uuid-1', []],
+  ])('should refresh the session %s', async (_caso, id, chamadas) => {
+    mockedApiClient.patch.mockResolvedValue(makeUserDto({ id, name: 'Novo Nome' }));
+    const { result } = renderHook(() => useUpdateUser(), { wrapper: createWrapper() });
+
+    await act(() => result.current.mutateAsync({ id, payload: { name: 'Novo Nome' } }));
+
+    expect(mockUpdateSession.mock.calls).toEqual(chamadas);
   });
 
   it('should call toast.error when update fails', async () => {

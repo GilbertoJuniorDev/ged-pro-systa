@@ -65,18 +65,58 @@ export interface ModuloDto {
 
 export type ModuleDto = ModuloDto;
 
+/**
+ * Ícones e cores de destaque do departamento: listas fechadas, validadas pela API. O valor é
+ * gravado no banco: acrescente à vontade, mas não renomeie nem retire um existente.
+ */
+export const DEPARTMENT_ICONS = [
+  'calculadora', 'moedas', 'cartao', 'recibo', 'banco', 'grafico',
+  'pessoas', 'cracha', 'acordo', 'capelo', 'estetoscopio', 'coracao',
+  'balanca', 'martelo', 'contrato', 'documento', 'pasta', 'arquivo',
+  'caixa', 'carrinho', 'caminhao', 'armazem', 'fabrica', 'capacete',
+  'ferramenta', 'engrenagem', 'computador', 'servidor', 'escudo', 'cadeado',
+  'chave', 'megafone', 'paleta', 'camera', 'atendimento', 'telefone',
+  'envelope', 'calendario', 'maleta', 'livro', 'globo', 'mapa',
+  'folha', 'lampada', 'raio', 'talheres', 'aviao', 'carro',
+] as const;
+
+export type DepartmentIcon = (typeof DEPARTMENT_ICONS)[number];
+
+export const DEPARTMENT_COLORS = [
+  'violeta', 'azul', 'ciano', 'verde', 'oliva', 'ambar', 'vermelho', 'magenta',
+] as const;
+
+export type DepartmentColor = (typeof DEPARTMENT_COLORS)[number];
+
 export interface DepartmentDto {
   readonly id: string;
   readonly nome: string;
+  /** Sigla única; prefixa o código dos Arquivos novos ("FIN-2026-001"). */
+  readonly sigla: string;
   readonly descricao: string | null;
+  /** `null` = ícone neutro. */
+  readonly icone: DepartmentIcon | null;
+  /** `null` = cor neutra. */
+  readonly cor: DepartmentColor | null;
   readonly isActive: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
+/** Item de `GET /departments`. */
+export interface DepartmentListItemDto extends DepartmentDto {
+  /** Usuários vinculados. */
+  readonly usuariosCount: number;
+  /** Documentos do departamento fora da Lixeira. */
+  readonly documentosCount: number;
+}
+
 export interface UpsertDepartmentInput {
   readonly nome: string;
+  readonly sigla: string;
   readonly descricao?: string | null;
+  readonly icone?: DepartmentIcon | null;
+  readonly cor?: DepartmentColor | null;
   readonly isActive?: boolean;
 }
 
@@ -116,6 +156,113 @@ export interface TelefoneDto {
 
 export type PhoneDto = TelefoneDto;
 
+/**
+ * Tudo o que o sistema grava na Auditoria. A lista é fechada de propósito: uma ação ou um tipo de
+ * item novo entra aqui, e a web só compila depois de lhe dar um nome em português. Registros
+ * antigos podem trazer outros nomes, por isso `AuditLogDto` continua com texto livre.
+ */
+export const AUDIT_ACTIONS = [
+  'LOGIN',
+  'LOGOUT',
+  'CRIAR_USUARIO',
+  'ATUALIZAR_USUARIO',
+  'DELETAR_USUARIO',
+  'ASSIGN_PERMISSION',
+  'REVOKE_PERMISSION',
+  'CREATE_PERMISSION',
+  'UPDATE_PERMISSION',
+  'DELETE_PERMISSION',
+  'CRIAR_DEPARTAMENTO',
+  'ATUALIZAR_DEPARTAMENTO',
+  'DELETAR_DEPARTAMENTO',
+  'CRIAR_DOCUMENTO',
+  'ATUALIZAR_DOCUMENTO',
+  'CLASSIFICAR_DOCUMENTO',
+  'TRANSFERIR_DOCUMENTO',
+  'RECOLHER_DOCUMENTO',
+  'ADOTAR_TEMPORALIDADE_VIGENTE',
+  'EXCLUIR_DOCUMENTO',
+  'RESTAURAR_DOCUMENTO',
+  'PURGAR_DOCUMENTO',
+  'SOLICITAR_EXCLUSAO_DOCUMENTO',
+  'APROVAR_EXCLUSAO_DOCUMENTO',
+  'RECUSAR_EXCLUSAO_DOCUMENTO',
+  'CANCELAR_PEDIDO_EXCLUSAO_DOCUMENTO',
+  'CRIAR_DOSSIE',
+  'ATUALIZAR_DOSSIE',
+  'CLASSIFICAR_DOSSIE',
+  'ENCERRAR_DOSSIE',
+  'REABRIR_DOSSIE',
+  'DELETAR_DOSSIE',
+  'CRIAR_ARQUIVO',
+  'ATUALIZAR_ARQUIVO',
+  'ENCERRAR_ARQUIVO',
+  'REABRIR_ARQUIVO',
+  'REMOVER_ARQUIVO',
+  'ELEVAR_NIVEL_ACESSO_EM_CASCATA',
+  'CRIAR_ENDERECAMENTO',
+  'ATUALIZAR_ENDERECAMENTO',
+  'REMOVER_ENDERECAMENTO',
+  'CRIAR_CLASSE',
+  'ATUALIZAR_CLASSE',
+  'DELETAR_CLASSE',
+  'PUBLICAR_TEMPORALIDADE',
+  'CRIAR_TIPO_DOCUMENTAL',
+  'ATUALIZAR_TIPO_DOCUMENTAL',
+  'EXCLUIR_TIPO_DOCUMENTAL',
+  'TROCAR_MODO_USO',
+  'company.created',
+  'company.updated',
+  'company.address.created',
+  'company.address.updated',
+  'company.address.deleted',
+  'company.phone.created',
+  'company.phone.updated',
+  'company.phone.deleted',
+  'company.email.created',
+  'company.email.updated',
+  'company.email.deleted',
+  'company.cnae.created',
+  'company.cnae.updated',
+  'company.cnae.deleted',
+  'subscription.created',
+  'subscription.updated',
+  'subscription.payment_recorded',
+  'subscription.status_changed',
+  'system_appearance.colors_updated',
+  'system_appearance.logo_updated',
+  'system_appearance.logo_removed',
+  'portal_appearance.updated',
+  'portal_appearance.logo_updated',
+  'portal_appearance.logo_removed',
+] as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export const AUDIT_ENTITIES = [
+  'User',
+  'UserPermission',
+  'Permission',
+  'Department',
+  'Document',
+  'Dossie',
+  'Arquivo',
+  'Enderecamento',
+  'Classe',
+  'Temporalidade',
+  'TipoDocumental',
+  'company',
+  'address',
+  'phone',
+  'email',
+  'cnae',
+  'subscription',
+  'appearance_settings',
+  'portal_appearances',
+] as const;
+
+export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
+
 export interface AuditLogDto {
   readonly id: string;
   readonly usuarioId: string | null;
@@ -150,7 +297,36 @@ export interface PaginatedResult<T> {
 export interface MeResponseDto extends JwtPayload {
   readonly permissoes: string[];
   readonly modulos: string[];
-  readonly departamentos: ReadonlyArray<Pick<DepartmentDto, 'id' | 'nome'>>;
+  readonly departamentos: ReadonlyArray<
+    Pick<DepartmentDto, 'id' | 'nome' | 'sigla' | 'icone' | 'cor'>
+  >;
+  readonly modoUso: ModoUso;
+}
+
+// ── Modo de uso (RED/GED) da instância ───────────────────────────────
+
+export const MODO_USO = {
+  RED: 'RED',
+  GED: 'GED',
+} as const;
+
+export type ModoUso = (typeof MODO_USO)[keyof typeof MODO_USO];
+
+/** `GET /modo-uso`. */
+export interface ModoUsoDto {
+  readonly modoUso: ModoUso;
+  /** ISO 8601; null enquanto o modo nunca foi trocado. */
+  readonly modoAlteradoEm: string | null;
+}
+
+/** `GET /public/modo-uso`, sem login: o modo e mais nada. */
+export interface PublicModoUsoDto {
+  readonly modoUso: ModoUso;
+}
+
+/** `PATCH /modo-uso` — RED → GED com a permissão de trocar modo; GED → RED só Super Admin. */
+export interface TrocarModoUsoInput {
+  readonly modoUso: ModoUso;
 }
 
 // ── Company (Pessoa Jurídica) — singleton ─────────────────────────────
@@ -289,6 +465,8 @@ export interface SubscriptionDto {
   readonly nextBillingDate: string | null;
   readonly lastPaymentDate: string | null;
   readonly notes: string | null;
+  /** Armazenamento contratado em GB (só Super Admin). */
+  readonly armazenamentoContratado: number | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -301,6 +479,7 @@ export interface UpsertSubscriptionInput {
   readonly endDate?: string | null;
   readonly nextBillingDate?: string | null;
   readonly notes?: string | null;
+  readonly armazenamentoContratado?: number | null;
 }
 
 export interface RecordPaymentInput {
@@ -318,7 +497,7 @@ export interface SubscriptionPaymentDto {
   readonly createdAt: string;
 }
 
-// ── GED — Document Series (Classificação/Temporalidade) ────────────────
+// ── GED — Plano de Classificação (Classe) e Temporalidade versionada ──
 
 export const DESTINACAO_FINAL = {
   GUARDA_PERMANENTE: 'GUARDA_PERMANENTE',
@@ -327,74 +506,304 @@ export const DESTINACAO_FINAL = {
 
 export type DestinacaoFinal = (typeof DESTINACAO_FINAL)[keyof typeof DESTINACAO_FINAL];
 
-export interface DocumentSeriesDto {
+export const UNIDADE_PRAZO = {
+  MESES: 'MESES',
+  ANOS: 'ANOS',
+} as const;
+
+export type UnidadePrazo = (typeof UNIDADE_PRAZO)[keyof typeof UNIDADE_PRAZO];
+
+export const EVENTO_INICIO = {
+  ENCERRAMENTO_DOSSIE: 'ENCERRAMENTO_DOSSIE',
+  DATA_DOCUMENTO: 'DATA_DOCUMENTO',
+} as const;
+
+export type EventoInicio = (typeof EVENTO_INICIO)[keyof typeof EVENTO_INICIO];
+
+// Por que a API recusou criar, alterar ou remover uma Classe (`error.details.recusa`). A tela
+// decide por este código, nunca pelo texto da mensagem.
+export const RECUSA_DE_CLASSE = {
+  CODIGO_DUPLICADO: 'CODIGO_DUPLICADO',
+  NAO_ENCONTRADA: 'NAO_ENCONTRADA',
+  MAE_NAO_ENCONTRADA: 'MAE_NAO_ENCONTRADA',
+  MAE_COM_TEMPORALIDADE: 'MAE_COM_TEMPORALIDADE',
+  CICLO: 'CICLO',
+  TEM_FILHAS: 'TEM_FILHAS',
+  TEM_TEMPORALIDADE: 'TEM_TEMPORALIDADE',
+  EM_USO: 'EM_USO',
+} as const;
+
+export type RecusaDeClasse = (typeof RECUSA_DE_CLASSE)[keyof typeof RECUSA_DE_CLASSE];
+
+export interface RecusaDeClasseDetails {
+  readonly recusa: RecusaDeClasse;
+}
+
+export interface ClasseDto {
   readonly id: string;
   readonly codigo: string;
   readonly nome: string;
   readonly descricao: string | null;
-  readonly prazoCorrenteMeses: number;
-  readonly prazoIntermediarioMeses: number;
-  readonly destinacaoFinal: DestinacaoFinal;
-  readonly baseLegal: string | null;
   readonly isActive: boolean;
-  readonly departamentoId: string;
-  readonly seriePaiId: string | null;
+  readonly classeMaeId: string | null;
+  // Vazio = a Classe vale para todos os departamentos.
+  readonly departamentoIds: readonly string[];
+  // Só Classe folha recebe Dossiês/Documentos e tem Temporalidade.
+  readonly folha: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
-export interface UpsertDocumentSeriesInput {
+// Classe embutida nas respostas (código + nome para listas e filtros).
+export interface ClasseResumo {
+  readonly id: string;
+  readonly codigo: string;
+  readonly nome: string;
+}
+
+// Tipo documental: lista controlada mantida pelo administrador, escolhida ao Protocolar.
+export interface TipoDocumentalDto {
+  readonly id: string;
+  readonly nome: string;
+  readonly descricao: string | null;
+  // Inativo: some da escolha ao Protocolar, mas continua nos documentos que o usam.
+  readonly isActive: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface TipoDocumentalResumo {
+  readonly id: string;
+  readonly nome: string;
+}
+
+export interface CreateTipoDocumentalInput {
+  readonly nome: string;
+  readonly descricao?: string | null;
+}
+
+export interface UpdateTipoDocumentalInput {
+  readonly nome?: string;
+  readonly descricao?: string | null;
+  readonly isActive?: boolean;
+}
+
+export interface UpsertClasseInput {
   readonly codigo: string;
   readonly nome: string;
   readonly descricao?: string | null;
-  readonly prazoCorrenteMeses: number;
-  readonly prazoIntermediarioMeses: number;
-  readonly destinacaoFinal: DestinacaoFinal;
-  readonly baseLegal?: string | null;
   readonly isActive?: boolean;
-  readonly departamentoId: string;
-  readonly seriePaiId?: string | null;
+  readonly classeMaeId?: string | null;
+  readonly departamentoIds?: readonly string[];
+}
+
+export interface TemporalidadeDto {
+  readonly id: string;
+  readonly classeId: string;
+  readonly versao: number;
+  readonly prazoCorrente: number;
+  readonly prazoIntermediario: number;
+  readonly unidade: UnidadePrazo;
+  readonly eventoInicio: EventoInicio;
+  readonly destinacao: DestinacaoFinal;
+  readonly baseLegal: string | null;
+  readonly observacao: string | null;
+  // 'YYYY-MM-DD'
+  readonly vigenteDesde: string;
+  readonly criadoPor: string | null;
+  // Nome de quem publicou, só no histórico; nulo quando o usuário foi removido.
+  readonly publicadaPor?: string | null;
+  readonly createdAt: string;
+}
+
+export interface PublishTemporalidadeInput {
+  readonly prazoCorrente: number;
+  readonly prazoIntermediario: number;
+  readonly unidade: UnidadePrazo;
+  readonly eventoInicio: EventoInicio;
+  readonly destinacao: DestinacaoFinal;
+  readonly baseLegal?: string | null;
+  readonly observacao?: string | null;
+  readonly vigenteDesde?: string;
 }
 
 // ── GED — Dossiê ────────────────────────────────────────────────────────
+
+export const DOSSIE_STATUS = {
+  ABERTO: 'ABERTO',
+  ENCERRADO: 'ENCERRADO',
+} as const;
+
+export type DossieStatus = (typeof DOSSIE_STATUS)[keyof typeof DOSSIE_STATUS];
 
 export interface DossieDto {
   readonly id: string;
   readonly nome: string;
   readonly descricao: string | null;
-  readonly isActive: boolean;
+  // Muda só por PATCH /dossies/:id/encerrar e /reabrir.
+  readonly status: DossieStatus;
+  readonly dataAbertura: string;
+  // Encerramento: inicia a contagem por ENCERRAMENTO_DOSSIE; nula enquanto aberto.
+  readonly dataEncerramento: string | null;
   readonly departamentoId: string;
   readonly arquivoId: string | null;
+  // Só na lista; nulo também quando o usuário não pode abrir o Arquivo.
+  readonly arquivo?: Pick<ArquivoDto, 'id' | 'codigo' | 'nome'> | null;
+  readonly nivelAcesso: NivelAcesso;
+  readonly interessadoNome: string | null;
+  // CPF/CNPJ só com dígitos.
+  readonly interessadoDocumento: string | null;
+  readonly classeId: string | null;
+  // Versão da Temporalidade fixada no encerramento; nula enquanto aberto. Ausente no RED.
+  readonly temporalidadeId?: string | null;
   readonly documentsCount: number;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
+// ── GED — Fila Classificar documentos ───────────────────────────────────
+// Dossiês e Documentos avulsos sem Classe: no GED não contam prazo nem podem ser
+// transferidos. GET /classificar-documentos/{dossies,documentos}; POST /classificar-documentos.
+
+export interface ClassificarDocumentosInput {
+  readonly classeId: string;
+  readonly dossieIds?: readonly string[];
+  readonly documentIds?: readonly string[];
+  // Adotado só por Documentos ainda sem departamento.
+  readonly departamentoId?: string;
+}
+
+export interface ClassificacaoEmLoteResult {
+  readonly dossiesClassificados: number;
+  readonly documentosClassificados: number;
+}
+
+// Limite de Dossiês, e também de Documentos, num lote.
+export const MAX_ITENS_POR_LOTE = 200;
+
+// Por que um item da fila não pode ser classificado agora. SEM_ALCANCE: o usuário o lê, mas não
+// pode alterá-lo.
+export const IMPEDIMENTO_CLASSIFICACAO = {
+  SEM_ALCANCE: 'SEM_ALCANCE',
+  FORA_DA_CORRENTE: 'FORA_DA_CORRENTE',
+  DOSSIE_ENCERRADO: 'DOSSIE_ENCERRADO',
+  ARQUIVO_ENCERRADO: 'ARQUIVO_ENCERRADO',
+} as const;
+
+export type ImpedimentoClassificacao =
+  (typeof IMPEDIMENTO_CLASSIFICACAO)[keyof typeof IMPEDIMENTO_CLASSIFICACAO];
+
+export interface SituacaoNaFila {
+  // Nulo: pode ser classificado. Com um impedido no lote, a API recusa o lote inteiro.
+  readonly impedimento: ImpedimentoClassificacao | null;
+  // Dias de calendário sem Classe; 0 = desde hoje.
+  readonly diasSemClasse: number;
+}
+
+export type DossieNaFilaDto = DossieDto & SituacaoNaFila;
+export type DocumentoNaFilaDto = DocumentDto & SituacaoNaFila;
+
+// `error.details` do lote recusado: nada foi gravado, e estes são os itens que o impediram.
+export interface ItemNaoClassificado {
+  readonly tipo: 'dossie' | 'documento';
+  readonly id: string;
+  readonly motivo: string;
+}
+
+export interface LoteRecusadoDetails {
+  readonly itensNaoClassificados: readonly ItemNaoClassificado[];
+}
+
 export interface UpsertDossieInput {
   readonly nome: string;
   readonly descricao?: string | null;
-  readonly isActive?: boolean;
   readonly departamentoId: string;
   readonly arquivoId?: string | null;
+  readonly nivelAcesso?: NivelAcesso;
+  readonly interessadoNome?: string | null;
+  readonly interessadoDocumento?: string | null;
+  // Classe folha do Plano de Classificação, disponível ao departamento do Dossiê.
+  readonly classeId?: string;
 }
 
 export interface DossieQuery {
   readonly departamentoId?: string;
   readonly arquivoId?: string;
+  readonly classeId?: string;
+  // Só Dossiês com Classe.
+  readonly comClasse?: boolean;
   readonly semArquivo?: boolean;
+  readonly status?: DossieStatus;
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
+}
+
+// GET /dossies/indicadores: como ArquivosIndicadoresDto, para a lista de Dossiês.
+export interface DossiesIndicadoresDto {
+  readonly total: number;
+  readonly abertos: number;
+  readonly encerrados: number;
+  // Algum Dossiê do departamento (ou dos avulsos) tem Classe, com ou sem filtros: no RED é o
+  // que faz a coluna "Categoria" existir.
+  readonly usaClasse: boolean;
+}
+
+// ── GED — Endereçamento ─────────────────────────────────────────────────
+
+// Do nível mais externo para o mais interno.
+export const NIVEL_ENDERECAMENTO = {
+  PREDIO: 'PREDIO',
+  SALA: 'SALA',
+  ESTANTE: 'ESTANTE',
+  PRATELEIRA: 'PRATELEIRA',
+  CAIXA: 'CAIXA',
+} as const;
+
+export type NivelEnderecamento = (typeof NIVEL_ENDERECAMENTO)[keyof typeof NIVEL_ENDERECAMENTO];
+
+export interface EnderecamentoDto {
+  readonly id: string;
+  readonly nivel: NivelEnderecamento;
+  readonly nome: string;
+  readonly paiId: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface CreateEnderecamentoInput {
+  readonly nivel: NivelEnderecamento;
+  readonly nome: string;
+  readonly paiId?: string | null;
+}
+
+export interface UpdateEnderecamentoInput {
+  readonly nome?: string;
+  readonly paiId?: string | null;
 }
 
 // ── GED — Arquivo ───────────────────────────────────────────────────────
 
 export const ARQUIVO_STATUS = {
   ABERTO: 'ABERTO',
-  FECHADO: 'FECHADO',
+  ENCERRADO: 'ENCERRADO',
 } as const;
 
 export type ArquivoStatus = (typeof ARQUIVO_STATUS)[keyof typeof ARQUIVO_STATUS];
+
+export const SUPORTE_ARQUIVO = {
+  FISICO: 'FISICO',
+  DIGITAL: 'DIGITAL',
+  HIBRIDO: 'HIBRIDO',
+} as const;
+
+export type SuporteArquivo = (typeof SUPORTE_ARQUIVO)[keyof typeof SUPORTE_ARQUIVO];
+
+// Usuário que responde pelo Arquivo (também a lista de opções do campo).
+export interface ResponsavelArquivoDto {
+  readonly id: string;
+  readonly nome: string;
+}
 
 export interface ArquivoDto {
   readonly id: string;
@@ -404,16 +813,21 @@ export interface ArquivoDto {
   readonly nome: string;
   readonly descricao: string | null;
   readonly status: ArquivoStatus;
+  readonly nivelAcesso: NivelAcesso;
   readonly dataEncerramento: string | null;
   readonly encerradoPorId: string | null;
-  readonly predio: string | null;
-  readonly sala: string | null;
-  readonly estante: string | null;
-  readonly prateleira: string | null;
-  readonly caixa: string | null;
+  readonly enderecamentoId: string | null;
+  readonly suporte: SuporteArquivo;
+  readonly responsavel: ResponsavelArquivoDto | null;
+  readonly dataAbertura: string;
   readonly departamentoId: string;
+  // Nome do dono: o Arquivo pode ter sido liberado por um departamento a que o usuário não tem acesso.
+  readonly departamentoNome: string;
   readonly departamentoIds: readonly string[];
+  // Só os Dossiês que o usuário pode abrir, no departamento pedido na consulta, se houver um.
   readonly dossiesCount: number;
+  // Há algum Dossiê, de qualquer departamento, inclusive os que o usuário não pode abrir: a API recusa remover o Arquivo.
+  readonly temDossies: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -421,99 +835,218 @@ export interface ArquivoDto {
 export interface CreateArquivoInput {
   readonly nome: string;
   readonly descricao?: string | null;
-  readonly predio?: string | null;
-  readonly sala?: string | null;
-  readonly estante?: string | null;
-  readonly prateleira?: string | null;
-  readonly caixa?: string | null;
+  readonly enderecamentoId?: string | null;
+  readonly suporte?: SuporteArquivo;
+  readonly responsavelId?: string | null;
+  readonly dataAbertura?: string;
   readonly departamentoId: string;
   readonly departamentoIds?: readonly string[];
+  readonly nivelAcesso?: NivelAcesso;
 }
 
 export interface UpdateArquivoInput {
   readonly nome?: string;
   readonly descricao?: string | null;
-  readonly predio?: string | null;
-  readonly sala?: string | null;
-  readonly estante?: string | null;
-  readonly prateleira?: string | null;
-  readonly caixa?: string | null;
+  readonly enderecamentoId?: string | null;
+  readonly suporte?: SuporteArquivo;
+  readonly responsavelId?: string | null;
+  readonly dataAbertura?: string;
   readonly departamentoIds?: readonly string[];
+  readonly nivelAcesso?: NivelAcesso;
 }
 
 export interface ArquivoQuery {
   readonly departamentoId?: string;
+  // Arquivos guardados neste local do Endereçamento ou em qualquer sublocal.
+  readonly enderecamentoId?: string;
   readonly status?: ArquivoStatus;
   readonly ano?: number;
+  readonly nivelAcesso?: readonly NivelAcesso[];
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
 }
 
+// GET /arquivos/indicadores: totais gerais dos mesmos filtros e acesso da lista, sem página.
+// Cada um conta o que a lista traz ao ser filtrada por ele, com os demais filtros mantidos:
+// Total, Abertos e Encerrados trocam o filtro de Status; Confidenciais, o de Nível de acesso.
+export interface ArquivosIndicadoresDto {
+  readonly total: number;
+  readonly abertos: number;
+  readonly encerrados: number;
+  // Restritos e Sigilosos.
+  readonly confidenciais: number;
+}
+
 // ── GED — Document ──────────────────────────────────────────────────────
 
-export const CONFIDENCIALIDADE = {
+export const NIVEL_ACESSO = {
   PUBLICO: 'PUBLICO',
   RESTRITO: 'RESTRITO',
-  CONFIDENCIAL: 'CONFIDENCIAL',
+  SIGILOSO: 'SIGILOSO',
 } as const;
 
-export type Confidencialidade = (typeof CONFIDENCIALIDADE)[keyof typeof CONFIDENCIALIDADE];
+export type NivelAcesso = (typeof NIVEL_ACESSO)[keyof typeof NIVEL_ACESSO];
+
+const NIVEIS_ACESSO: readonly string[] = Object.values(NIVEL_ACESSO);
+
+export function isNivelAcesso(value: string): value is NivelAcesso {
+  return NIVEIS_ACESSO.includes(value);
+}
 
 export const DOCUMENT_FASE = {
   CORRENTE: 'CORRENTE',
-  INTERMEDIARIO: 'INTERMEDIARIO',
+  INTERMEDIARIA: 'INTERMEDIARIA',
+  PERMANENTE: 'PERMANENTE',
 } as const;
 
 export type DocumentFase = (typeof DOCUMENT_FASE)[keyof typeof DOCUMENT_FASE];
+
+// Origem do Documento: nasceu digital ou é a digitalização de um original físico.
+export const ORIGEM_DOCUMENTO = {
+  NATO_DIGITAL: 'NATO_DIGITAL',
+  DIGITALIZADO: 'DIGITALIZADO',
+} as const;
+
+export type OrigemDocumento = (typeof ORIGEM_DOCUMENTO)[keyof typeof ORIGEM_DOCUMENTO];
+
+// Situação (só no RED): Arquivado quando o Dossiê ou o Arquivo do Documento foi encerrado.
+export const SITUACAO_DOCUMENTO = {
+  ATIVO: 'ATIVO',
+  ARQUIVADO: 'ARQUIVADO',
+} as const;
+
+export type SituacaoDocumento = (typeof SITUACAO_DOCUMENTO)[keyof typeof SITUACAO_DOCUMENTO];
+
+// Reabrir Dossiê ou Arquivo exige motivo (fica na auditoria).
+export interface ReabrirInput {
+  readonly motivo: string;
+}
+
+// Filtro por Validade: no dia do vencimento ainda é válido; sem Validade, também.
+export const FILTRO_VALIDADE = {
+  VALIDOS: 'VALIDOS',
+  VENCIDOS: 'VENCIDOS',
+} as const;
+
+export type FiltroValidade = (typeof FILTRO_VALIDADE)[keyof typeof FILTRO_VALIDADE];
+
+// GET /documents/indicadores: totais gerais dos mesmos filtros e acesso da lista, sem página.
+// Cada um conta o que a lista traz ao ser filtrada por ele, com os demais filtros mantidos:
+// Total, Válidos e Vencidos trocam o filtro de Validade; Confidenciais, o de Nível de acesso.
+export interface DocumentosIndicadoresDto {
+  readonly total: number;
+  readonly validos: number;
+  readonly vencidos: number;
+  // Restritos e Sigilosos.
+  readonly confidenciais: number;
+  // Algum Documento do departamento (ou dos avulsos) tem Classe, com ou sem filtros: no RED é
+  // o que faz a coluna "Categoria" existir, sem ir e vir a cada página ou busca.
+  readonly usaClasse: boolean;
+}
 
 export interface DocumentDto {
   readonly id: string;
   readonly nome: string;
   readonly descricao: string | null;
   readonly validade: string | null;
-  readonly confidencialidade: Confidencialidade;
+  // Validade anterior a hoje, pela regra do servidor. Não a recalcule na tela.
+  readonly vencido: boolean;
+  // Na listagem e no detalhe: o usuário pode alterar este Documento (além da permissão de cada ação).
+  readonly podeAlterar?: boolean;
+  // Só na listagem: o Dossiê, se o usuário pode abri-lo.
+  readonly dossie?: { readonly id: string; readonly nome: string } | null;
+  // Só no detalhe: nome do departamento, mesmo inativo ou um a que o usuário não pertence.
+  readonly departamentoNome?: string | null;
+  // Na listagem e no detalhe: nome de quem protocolou. Nulo se o usuário foi removido ou não há registro.
+  readonly protocoladoPor?: string | null;
+  readonly nivelAcesso: NivelAcesso;
   readonly departamentoId: string | null;
-  readonly serieId: string | null;
+  // Classe própria (documento avulso) ou, para documento em Dossiê, a Classe do Dossiê.
+  readonly classeId: string | null;
+  readonly classe: ClasseResumo | null;
   readonly dossieId: string | null;
-  readonly fase: DocumentFase;
-  readonly faseCorrenteDesde: string;
-  readonly faseIntermediarioDesde: string | null;
+  // Protocolo (AAAA/NNNNNN) e SHA-256 do Conteúdo; hash nulo só em documento antigo sem backfill.
+  readonly numeroProtocolo: string;
+  readonly hashSha256: string | null;
+  readonly dataDocumento: string;
+  // Nula em documento antigo ("não informado").
+  readonly origem: OrigemDocumento | null;
+  // Nulo em documento antigo ("não informado").
+  readonly tipoDocumentalId: string | null;
+  readonly tipoDocumental: TipoDocumentalResumo | null;
+  readonly interessadoNome: string | null;
+  readonly interessadoDocumento: string | null;
+  // Campos do ciclo de vida: presentes só no modo GED (a API os omite no RED).
+  // Versão da Temporalidade fixada no Documento — base dos vencimentos.
+  readonly temporalidadeId?: string | null;
+  readonly temporalidadeVersao?: number | null;
+  readonly destinacao?: DestinacaoFinal | null;
+  readonly fase?: DocumentFase;
+  // Desde quando o Documento está na Fase atual.
+  readonly faseDesde?: string;
+  readonly vencimentoCorrente?: string | null;
+  readonly vencimentoIntermediario?: string | null;
+  // Estado derivado pelo módulo de ciclo de vida.
+  readonly aptoTransferencia?: boolean;
+  readonly aguardandoDestinacao?: boolean;
+  // Situação: presente só no modo RED (a API a omite no GED, onde vale a Fase).
+  readonly situacao?: SituacaoDocumento;
   readonly arquivoNome: string;
   readonly arquivoMimeType: string;
   readonly arquivoTamanho: number;
   readonly isActive: boolean;
-  readonly vencimentoCorrente: string | null;
-  readonly vencimentoIntermediario: string | null;
-  readonly elegivelTransferencia: boolean;
   readonly destaque: boolean;
   readonly exigeCadastro: boolean;
   readonly acessoDepartamentoIds: string[];
   readonly acessoUsuarioIds: string[];
+  // Pedido de exclusão aguardando aprovação (GED): o selo "Exclusão pendente".
+  readonly exclusaoPendente: ExclusaoPendenteDto | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
+export interface ExclusaoPendenteDto {
+  readonly solicitadaEm: string;
+  // Nulo se o usuário que pediu foi removido.
+  readonly solicitadaPor: string | null;
+  readonly motivo: string;
+}
+
+// POST /documents. `jaRegistrado`: o mesmo envio já tinha criado este Documento, e nada mudou agora.
+export interface DocumentoProtocoladoDto extends DocumentDto {
+  readonly jaRegistrado: boolean;
+}
+
 export interface UploadDocumentInput {
+  // Gerado por quem envia e repetido ao tentar de novo: o mesmo envio registra um Documento só.
+  readonly envioId?: string;
   readonly nome?: string;
   readonly descricao?: string | null;
   readonly validade?: string | null;
-  readonly confidencialidade?: Confidencialidade;
+  readonly nivelAcesso?: NivelAcesso;
   readonly departamentoId?: string;
-  readonly serieId?: string;
+  readonly classeId?: string;
   readonly dossieId?: string | null;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
   readonly accessDepartamentoIds?: string[];
   readonly accessUserIds?: string[];
+  readonly dataDocumento?: string;
+  readonly origem: OrigemDocumento;
+  readonly tipoDocumentalId: string;
+  readonly interessadoNome?: string;
+  readonly interessadoDocumento?: string;
 }
 
 export interface UpdateDocumentInput {
   readonly nome?: string;
   readonly descricao?: string | null;
   readonly validade?: string | null;
-  readonly confidencialidade?: Confidencialidade;
-  readonly serieId?: string;
+  readonly nivelAcesso?: NivelAcesso;
+  // Só para documento ainda sem departamento (não classificado).
+  readonly departamentoId?: string;
+  readonly classeId?: string;
   readonly dossieId?: string | null;
   readonly isActive?: boolean;
   readonly destaque?: boolean;
@@ -526,13 +1059,36 @@ export interface DocumentQuery {
   readonly departamentoId?: string;
   readonly dossieId?: string;
   readonly semDossie?: boolean;
-  readonly serieId?: string;
+  readonly classeId?: string;
   readonly fase?: DocumentFase;
-  readonly confidencialidade?: Confidencialidade;
+  readonly nivelAcesso?: NivelAcesso;
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
 }
+
+// Lixeira: Documento excluído, restaurável até a purga definitiva (30 dias).
+export interface DocumentoNaLixeiraDto {
+  readonly id: string;
+  readonly nome: string;
+  readonly numeroProtocolo: string;
+  readonly arquivoNome: string;
+  readonly departamentoId: string | null;
+  readonly nivelAcesso: NivelAcesso;
+  readonly excluidoEm: string;
+  readonly motivoExclusao: string;
+  // Nulo se o usuário que excluiu foi removido.
+  readonly excluidoPor: string | null;
+  readonly purgaEm: string;
+}
+
+export interface ExcluirDocumentInput {
+  readonly motivo: string;
+}
+
+// Pedido de exclusão (GED) e recusa: ambos exigem motivo.
+export type SolicitarExclusaoInput = ExcluirDocumentInput;
+export type RecusarExclusaoInput = ExcluirDocumentInput;
 
 // ── GED — Public Document Portal ──────────────────────────────────────
 
@@ -550,7 +1106,8 @@ export interface PublicDocumentDto {
   readonly arquivoNome: string;
   readonly arquivoMimeType: string;
   readonly arquivoTamanho: number;
-  readonly serie: { readonly id: string; readonly codigo: string; readonly nome: string };
+  // Classe do Documento avulso ou do seu Dossiê; nula quando não classificado.
+  readonly classe: ClasseResumo | null;
   readonly destaque: boolean;
   readonly exigeCadastro: boolean;
   readonly createdAt: string;
@@ -573,13 +1130,14 @@ export type PaginatedPublicDocuments = PaginatedResult<PublicDocumentDto>;
 
 export interface DashboardFaseCounts {
   readonly corrente: number;
-  readonly intermediario: number;
+  readonly intermediaria: number;
+  readonly permanente: number;
 }
 
-export interface DashboardConfidencialidadeCounts {
+export interface DashboardNivelAcessoCounts {
   readonly publico: number;
   readonly restrito: number;
-  readonly confidencial: number;
+  readonly sigiloso: number;
 }
 
 export interface DashboardDestinacaoFinalCounts {
@@ -587,20 +1145,72 @@ export interface DashboardDestinacaoFinalCounts {
   readonly eliminacao: number;
 }
 
+/** Classe própria do documento ou, em Dossiê, a do Dossiê. */
+export interface DashboardClasseCount {
+  readonly classeId: string;
+  readonly codigo: string;
+  readonly nome: string;
+  readonly total: number;
+}
+
+export interface DashboardTipoDocumentalCount {
+  readonly tipoDocumentalId: string;
+  readonly nome: string;
+  readonly total: number;
+}
+
 export interface DashboardDocumentosPorMes {
   readonly mes: string;
   readonly total: number;
 }
 
-export interface DashboardSummaryDto {
+/** Armazenamento da empresa inteira, qualquer que seja o departamento ou o alcance do usuário. */
+export interface ArmazenamentoEmpresa {
+  readonly usadoBytes: number;
+  /** null = sem limite contratado cadastrado. */
+  readonly contratadoBytes: number | null;
+}
+
+/** KPIs comuns aos dois Modos de uso. */
+interface DashboardSummaryBaseDto {
+  readonly totalArquivos: number;
   readonly totalDocumentos: number;
-  readonly documentosPorFase: DashboardFaseCounts;
-  readonly documentosPorConfidencialidade: DashboardConfidencialidadeCounts;
-  readonly documentosPorDestinacaoFinal: DashboardDestinacaoFinalCounts;
-  readonly documentosElegiveisTransferencia: number;
+  /** Só dos documentos contados em `totalDocumentos`; ver `armazenamentoEmpresa`. */
   readonly armazenamentoTotalBytes: number;
+  readonly armazenamentoEmpresa: ArmazenamentoEmpresa;
+  /** KPI "Vencidos": documentos com validade anterior a hoje. */
+  readonly documentosVencidos: number;
+  readonly documentosPorNivelAcesso: DashboardNivelAcessoCounts;
   readonly documentosCriadosPorMes: readonly DashboardDocumentosPorMes[];
 }
+
+/** Modo RED: sem Fase, prazo nem Destinação. */
+export interface DashboardSummaryRedDto extends DashboardSummaryBaseDto {
+  readonly modoUso: typeof MODO_USO.RED;
+  /** KPI "Confidenciais": documentos Restritos + Sigilosos. */
+  readonly documentosConfidenciais: number;
+  /** Só os tipos com documentos, do maior para o menor. */
+  readonly documentosPorTipoDocumental: readonly DashboardTipoDocumentalCount[];
+  readonly documentosSemTipoDocumental: number;
+}
+
+/** Modo GED: KPIs do ciclo de vida (mesmas regras do módulo de ciclo de vida da API). */
+export interface DashboardSummaryGedDto extends DashboardSummaryBaseDto {
+  readonly modoUso: typeof MODO_USO.GED;
+  // Itens da fila Classificar documentos: Dossiês sem Classe + Documentos avulsos sem Classe.
+  readonly itensPendentesClassificacao: number;
+  readonly documentosAptosTransferencia: number;
+  readonly documentosAguardandoDestinacao: number;
+  readonly documentosPorFase: DashboardFaseCounts;
+  readonly documentosPorDestinacaoFinal: DashboardDestinacaoFinalCounts;
+  /** Só as Classes com documentos, da maior para a menor. */
+  readonly documentosPorClasse: readonly DashboardClasseCount[];
+  /** Documentos, avulsos ou em Dossiê, sem Classe; os itens da fila são `itensPendentesClassificacao`. */
+  readonly documentosSemClasse: number;
+}
+
+/** Resumo do Dashboard: o conjunto de KPIs depende do Modo de uso (`modoUso`). */
+export type DashboardSummaryDto = DashboardSummaryRedDto | DashboardSummaryGedDto;
 
 export interface DashboardDepartamentoCount {
   readonly departamentoId: string;
@@ -617,12 +1227,30 @@ export interface DashboardAdminSummaryDto {
 // ── Appearance — customização visual do sistema e do portal público ────
 // (ambas singleton, single-tenant — mesma lógica de Company/Subscription)
 
-export interface SystemAppearanceDto {
+/** Fundo a que um Logo se destina. */
+export const LOGO_BACKGROUND = { LIGHT: 'light', DARK: 'dark' } as const;
+export type LogoBackground = (typeof LOGO_BACKGROUND)[keyof typeof LOGO_BACKGROUND];
+
+/** Formatos aceitos no envio. A API confere o conteúdo; a tela, só o tipo que o navegador declara. */
+export const LOGO_MIME_TYPES = ['image/png', 'image/webp'] as const;
+export const LOGO_FORMAT_MESSAGE =
+  'Formato não aceito: envie o Logo em PNG ou WebP. SVG e JPEG não são aceitos.';
+
+/**
+ * Logos enviados. Com um só, `hasLogo` é true e ele vale para os dois fundos: a API o serve
+ * qualquer que seja o fundo pedido.
+ */
+export interface LogoPresenceDto {
+  readonly hasLogo: boolean;
+  readonly hasLightLogo: boolean;
+  readonly hasDarkLogo: boolean;
+  readonly logoVersion: number;
+}
+
+export interface SystemAppearanceDto extends LogoPresenceDto {
   readonly primaryColor: string;
   readonly secondaryColor: string;
   readonly backgroundColor: string;
-  readonly hasLogo: boolean;
-  readonly logoVersion: number;
   readonly updatedAt: string;
 }
 
@@ -642,12 +1270,10 @@ export interface SystemAppearanceAdminDto extends SystemAppearanceDto {
   readonly useDefaultTheme: boolean;
 }
 
-export interface PortalAppearanceDto {
+export interface PortalAppearanceDto extends LogoPresenceDto {
   readonly primaryColor: string;
   readonly secondaryColor: string;
   readonly backgroundColor: string;
-  readonly hasLogo: boolean;
-  readonly logoVersion: number;
   readonly heroTitle: string;
   readonly heroSubtitle: string;
   readonly footerMessage: string;
@@ -669,28 +1295,43 @@ export interface UpdatePortalAppearanceInput {
 }
 
 
-// Defaults da aparência — fonte única compartilhada entre o fallback de SSR
-// (apps/web/src/lib/appearance.ts), os formulários do admin e o CSS estático de
-// globals.css. Batem 1:1 com paradas do Tailwind: #4f46e5=indigo-600,
-// #0ea5e9=sky-500, #0f172a=slate-900, #f8fafc=slate-50.
+/** Nome do produto em telas, títulos de página, e-mails e documentação da API. */
+export const PRODUCT_NAME = 'Systa GED Pro';
+
+/** Aviso de direitos dos rodapés (telas, Portal e e-mails). */
+export const COPYRIGHT_NOTICE = '© 2026 Systa Marketing e Tecnologia';
+
+/**
+ * Paleta padrão (marca Systa, ADR 0004), do Sistema e do Portal. Fonte única: API, entidades
+ * do banco, fallback de SSR e formulários do admin leem daqui. Só as migrations repetem os
+ * valores, porque uma migration é um registro do passado. Do fundo só o matiz (violeta) é usado.
+ */
+export const DEFAULT_PALETTE = {
+  primaryColor: '#5b1fa6',
+  secondaryColor: '#e6339f',
+  backgroundColor: '#f6f1fd',
+} as const;
+
+// Defaults da aparência — compartilhados entre o fallback de SSR
+// (apps/web/src/lib/appearance.ts), a API e os formulários do admin.
 
 export const DEFAULT_SYSTEM_APPEARANCE = {
-  primaryColor: '#4f46e5',
-  secondaryColor: '#0ea5e9',
-  backgroundColor: '#0f172a',
+  ...DEFAULT_PALETTE,
   hasLogo: false,
+  hasLightLogo: false,
+  hasDarkLogo: false,
   logoVersion: 0,
 } as const satisfies Omit<SystemAppearanceDto, 'updatedAt'>;
 
 export const DEFAULT_PORTAL_APPEARANCE = {
-  primaryColor: '#4f46e5',
-  secondaryColor: '#0ea5e9',
-  backgroundColor: '#f8fafc',
+  ...DEFAULT_PALETTE,
   hasLogo: false,
+  hasLightLogo: false,
+  hasDarkLogo: false,
   logoVersion: 0,
   heroTitle: 'Portal de Documentos Públicos',
   heroSubtitle:
-    'Consulte e baixe documentos disponibilizados publicamente. Busque por nome, filtre por série e acesse o conteúdo em poucos cliques.',
+    'Consulte e baixe documentos disponibilizados publicamente. Busque por nome, filtre por classe e acesse o conteúdo em poucos cliques.',
   footerMessage:
     'Portal público de consulta e download de documentos. Alguns arquivos exigem um cadastro rápido antes do download.',
 } as const satisfies Omit<PortalAppearanceDto, 'updatedAt'>;

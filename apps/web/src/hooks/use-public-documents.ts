@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
 import type {
+  ClasseResumo,
   PaginatedPublicDocuments,
   PublicDocumentDto,
   RegisterAccessInput,
@@ -15,7 +16,7 @@ import type {
 
 export interface PublicDocumentFilters {
   search?: string;
-  serieId?: string;
+  classeId?: string;
   page?: number;
   limit?: number;
 }
@@ -23,7 +24,7 @@ export interface PublicDocumentFilters {
 function buildQueryString(filters: PublicDocumentFilters): string {
   const params = new URLSearchParams();
   if (filters.search) params.set('search', filters.search);
-  if (filters.serieId) params.set('serieId', filters.serieId);
+  if (filters.classeId) params.set('classeId', filters.classeId);
   if (filters.page) params.set('page', String(filters.page));
   if (filters.limit) params.set('limit', String(filters.limit));
   const qs = params.toString();
@@ -52,13 +53,13 @@ export function usePublicRecentes(limit?: number) {
   });
 }
 
-// Lista completa das séries com pelo menos um documento público, independente da
+// Lista completa das Classes com pelo menos um documento público, independente da
 // página/filtro de `usePublicDocuments` atualmente carregada — usada para popular as
-// opções do filtro de série do portal (ver PortalPageClient).
-export function usePublicSeries() {
+// opções do filtro de Classe do portal (ver PortalPageClient).
+export function usePublicClasses() {
   return useQuery({
-    queryKey: ['public-documents', 'series'],
-    queryFn: () => apiClient.get<PublicDocumentDto['serie'][]>('/public/documents/series'),
+    queryKey: ['public-documents', 'classes'],
+    queryFn: () => apiClient.get<ClasseResumo[]>('/public/documents/classes'),
   });
 }
 

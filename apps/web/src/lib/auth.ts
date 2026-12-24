@@ -2,7 +2,9 @@ import NextAuth from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import type { NextAuthConfig } from 'next-auth';
 import { apiClient } from '@/lib/api-client';
+import { rememberedDepartmentOf } from '@/lib/last-department';
 import { SESSION_ERROR } from '@/lib/session-expiry';
+import { isProfileStale, refreshProfile, selectDepartment, sessionUserOf, updateSession } from '@/lib/session-profile';
 import type { AuthUser } from '@/types';
 import type { AuthTokensResponse, MeResponseDto, Role } from '@ged/types';
 
@@ -15,6 +17,7 @@ const config: NextAuthConfig = {
         email: { label: 'E-mail', type: 'email' },
         password: { label: 'Senha', type: 'password' },
         rememberMe: { label: 'Lembrar de mim', type: 'checkbox' },
+        lastDepartments: { type: 'hidden' },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
@@ -40,7 +43,9 @@ const config: NextAuthConfig = {
             expiresIn: response.expiresIn,
             permissoes: meData.permissoes,
             modulos: meData.modulos,
-            departamentos: meData.departamentos as { id: string; nome: string }[],
+            departamentos: meData.departamentos,
+            modoUso: meData.modoUso,
+            lastDepartmentId: rememberedDepartmentOf(credentials.lastDepartments, response.user.id),
           } satisfies AuthUser;
         } catch (error: unknown) {
           const message = error instanceof Error ? error.message : String(error);
@@ -60,33 +65,19 @@ const config: NextAuthConfig = {
         token.permissoes = authUser.permissoes;
         token.modulos = authUser.modulos;
         token.departamentos = authUser.departamentos;
+        token.modoUso = authUser.modoUso;
         token.expiresAt = Date.now() + authUser.expiresIn * 1000;
-        return token;
+        token.profileCheckedAt = Date.now();
+        return selectDepartment(token, authUser.lastDepartmentId);
       }
 
       if (trigger === 'update') {
-        try {
-          const meData = await apiClient.get<MeResponseDto>('/auth/me', {
-            token: token.accessToken as string,
-          });
-          token.permissoes = meData.permissoes;
-          token.modulos = meData.modulos;
-          token.departamentos = meData.departamentos;
-        } catch {
-          // mantém permissões existentes se a re-busca falhar
-        }
-
-        if (session && ('selectedDepartmentId' in session || 'viewMode' in session)) {
-          token.selectedDepartmentId = session.selectedDepartmentId;
-          token.viewMode = session.viewMode;
-        }
-
-        return token;
+        return updateSession(token, session);
       }
 
       const expiresAt = token.expiresAt as number | undefined;
       if (expiresAt && Date.now() < expiresAt) {
-        return token;
+        return isProfileStale(token) ? refreshProfile(token) : selectDepartment(token);
       }
 
       // O refresh já falhou antes: não adianta martelar a API a cada request.
@@ -105,9 +96,10 @@ const config: NextAuthConfig = {
         token.expiresAt = Date.now() + refreshed.expiresIn * 1000;
       } catch {
         token.error = SESSION_ERROR.REFRESH_TOKEN;
+        return token;
       }
 
-      return token;
+      return refreshProfile(token);
     },
     async session({ session, token }) {
       // Sinaliza para o middleware e para o SessionExpiryProvider que o refresh token
@@ -116,18 +108,8 @@ const config: NextAuthConfig = {
         session.error = SESSION_ERROR.REFRESH_TOKEN;
       }
 
-      session.user = {
-        ...session.user,
-        // @ts-expect-error — extending default session user type
-        sub: token.sub,
-        accessToken: token.accessToken as string,
-        role: token.role as string,
-        permissoes: (token.permissoes ?? []) as string[],
-        modulos: (token.modulos ?? []) as string[],
-        departamentos: (token.departamentos ?? []) as { id: string; nome: string }[],
-        selectedDepartmentId: token.selectedDepartmentId as string | null | undefined,
-        viewMode: token.viewMode as 'department' | 'admin' | null | undefined,
-      };
+      // @ts-expect-error — extending default session user type
+      session.user = { ...session.user, ...sessionUserOf(token) };
       return session;
     },
   },

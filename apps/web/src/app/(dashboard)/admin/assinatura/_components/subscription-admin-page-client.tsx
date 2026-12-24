@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { Spinner } from '@/components/ui/spinner';
 import { SUBSCRIPTION_STATUS } from '@/types';
 import type { SubscriptionStatus } from '@/types';
@@ -16,6 +17,7 @@ import { RecordPaymentDialog } from './record-payment-dialog';
 import { PaymentHistory } from './payment-history';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Combobox } from '@/components/ui/combobox';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface FormState {
   status: SubscriptionStatus;
@@ -25,19 +27,20 @@ interface FormState {
   endDate: string;
   nextBillingDate: string;
   notes: string;
+  /** GB, como texto do input; vazio = não definido. */
+  armazenamentoContratado: string;
 }
 
-const TODAY = () => new Date().toISOString().slice(0, 10);
-
-const EMPTY: FormState = {
+const formVazio = (): FormState => ({
   status: SUBSCRIPTION_STATUS.ACTIVE,
   planName: '',
   valor: '0.00',
-  startDate: TODAY(),
+  startDate: hojeNoFusoDaInstancia(),
   endDate: '',
   nextBillingDate: '',
   notes: '',
-};
+  armazenamentoContratado: '',
+});
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: SubscriptionStatus; label: string }> = [
   { value: SUBSCRIPTION_STATUS.ACTIVE, label: 'Ativa' },
@@ -54,8 +57,9 @@ export function SubscriptionAdminPageClient() {
   const reactivate = useReactivateSubscription();
   const cancel = useCancelSubscription();
 
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const [form, setForm] = useState<FormState>(formVazio);
   const [showPayment, setShowPayment] = useState(false);
+  const [showCancel, setShowCancel] = useState(false);
 
   useEffect(() => {
     if (data) {
@@ -67,6 +71,7 @@ export function SubscriptionAdminPageClient() {
         endDate: data.endDate ? data.endDate.slice(0, 10) : '',
         nextBillingDate: data.nextBillingDate ? data.nextBillingDate.slice(0, 10) : '',
         notes: data.notes ?? '',
+        armazenamentoContratado: data.armazenamentoContratado?.toString() ?? '',
       });
     }
   }, [data]);
@@ -84,19 +89,20 @@ export function SubscriptionAdminPageClient() {
       endDate: form.endDate || null,
       nextBillingDate: form.nextBillingDate || null,
       notes: form.notes || null,
+      armazenamentoContratado: parseArmazenamento(form.armazenamentoContratado),
     });
   };
 
   if (isLoading) {
     return (
-      <main className="flex flex-1 items-center justify-center bg-background">
+      <main className="flex flex-1 items-center justify-center">
         <Spinner />
       </main>
     );
   }
 
   return (
-    <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold text-foreground">Assinatura</h2>
@@ -110,7 +116,7 @@ export function SubscriptionAdminPageClient() {
             <button
               type="button"
               onClick={() => setShowPayment(true)}
-              className="rounded-xl bg-success px-4 py-2 text-sm font-medium text-background hover:bg-success/90"
+              className="rounded-pill bg-success px-4 py-2 text-sm font-medium text-background hover:bg-success/90"
             >
               Registrar pagamento
             </button>
@@ -176,6 +182,16 @@ export function SubscriptionAdminPageClient() {
               onChange={(v) => update('nextBillingDate', v)}
             />
           </div>
+          <Field label="Armazenamento contratado (GB)">
+            <input
+              inputMode="numeric"
+              pattern="[0-9]*"
+              value={form.armazenamentoContratado}
+              onChange={(e) => update('armazenamentoContratado', e.target.value)}
+              className={inputCls}
+              placeholder="Ex: 100"
+            />
+          </Field>
           <label className="md:col-span-2 flex flex-col gap-1">
             <span className="text-xs font-medium text-muted-foreground">Observações</span>
             <textarea
@@ -195,7 +211,7 @@ export function SubscriptionAdminPageClient() {
                   type="button"
                   disabled={suspend.isPending}
                   onClick={() => suspend.mutate()}
-                  className="rounded-xl border border-warning/30 px-4 py-2 text-sm font-medium text-warning hover:bg-warning/20 disabled:opacity-60"
+                  className="rounded-pill border border-warning/30 px-4 py-2 text-sm font-medium text-warning hover:bg-warning/20 disabled:opacity-60"
                 >
                   Suspender
                 </button>
@@ -205,7 +221,7 @@ export function SubscriptionAdminPageClient() {
                   type="button"
                   disabled={reactivate.isPending}
                   onClick={() => reactivate.mutate()}
-                  className="rounded-xl border border-success/30 px-4 py-2 text-sm font-medium text-success hover:bg-success/20 disabled:opacity-60"
+                  className="rounded-pill border border-success/30 px-4 py-2 text-sm font-medium text-success hover:bg-success/20 disabled:opacity-60"
                 >
                   Reativar
                 </button>
@@ -214,10 +230,8 @@ export function SubscriptionAdminPageClient() {
                 <button
                   type="button"
                   disabled={cancel.isPending}
-                  onClick={() => {
-                    if (confirm('Confirma o cancelamento da assinatura?')) cancel.mutate();
-                  }}
-                  className="rounded-xl border border-danger/30 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 disabled:opacity-60"
+                  onClick={() => setShowCancel(true)}
+                  className="rounded-pill border border-danger/30 px-4 py-2 text-sm font-medium text-danger hover:bg-danger/20 disabled:opacity-60"
                 >
                   Cancelar
                 </button>
@@ -229,7 +243,7 @@ export function SubscriptionAdminPageClient() {
           <button
             type="submit"
             disabled={upsert.isPending}
-            className="rounded-xl bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
+            className="rounded-pill bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover disabled:opacity-60"
           >
             {upsert.isPending ? 'Salvando...' : data ? 'Salvar alterações' : 'Criar assinatura'}
           </button>
@@ -240,6 +254,20 @@ export function SubscriptionAdminPageClient() {
         <RecordPaymentDialog subscription={data} onClose={() => setShowPayment(false)} />
       )}
 
+      {showCancel && (
+        <ConfirmDialog
+          title="Cancelar assinatura?"
+          description="Confirma o cancelamento da assinatura?"
+          confirmLabel="Cancelar assinatura"
+          pendingLabel="Cancelando…"
+          cancelLabel="Voltar"
+          tone="danger"
+          isPending={cancel.isPending}
+          onConfirm={() => cancel.mutate(undefined, { onSuccess: () => setShowCancel(false) })}
+          onCancel={() => setShowCancel(false)}
+        />
+      )}
+
       {data && (
         <div className="mt-6">
           <PaymentHistory />
@@ -247,6 +275,13 @@ export function SubscriptionAdminPageClient() {
       )}
     </main>
   );
+}
+
+function parseArmazenamento(value: string): number | null {
+  const trimmed = value.trim();
+  if (trimmed === '') return null;
+  const gb = Number(trimmed);
+  return Number.isInteger(gb) && gb >= 0 ? gb : null;
 }
 
 const inputCls =

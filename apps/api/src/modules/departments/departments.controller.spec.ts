@@ -14,7 +14,10 @@ const makeDepartment = (overrides: Partial<Department> = {}): Department =>
   ({
     id: 'dept-1',
     nome: 'Financeiro',
+    sigla: 'FIN',
     descricao: null,
+    icone: null,
+    cor: null,
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -42,7 +45,7 @@ describe('DepartmentsController', () => {
 
   beforeEach(async () => {
     const mockRepository = {
-      findAll: jest.fn(),
+      findAllComContagens: jest.fn(),
       findAllActive: jest.fn(),
       findById: jest.fn(),
       findByName: jest.fn(),
@@ -70,7 +73,11 @@ describe('DepartmentsController', () => {
 
   describe('findAll', () => {
     it('should return list of departments as DepartmentResponseDto', async () => {
-      const departments = [makeDepartment(), makeDepartment({ id: 'dept-2', nome: 'RH' })];
+      const contagens = { usuariosCount: 2, documentosCount: 5 };
+      const departments = [
+        { ...makeDepartment(), ...contagens },
+        { ...makeDepartment({ id: 'dept-2', nome: 'RH' }), ...contagens },
+      ];
       jest.spyOn(departmentsService, 'findAll').mockResolvedValue(departments);
 
       const result = await controller.findAll();
@@ -104,7 +111,7 @@ describe('DepartmentsController', () => {
     it('should create a department and log the action', async () => {
       const created = makeDepartment();
       jest.spyOn(departmentsService, 'create').mockResolvedValue(created);
-      const dto: CreateDepartmentDto = { nome: 'Financeiro' };
+      const dto: CreateDepartmentDto = { nome: 'Financeiro', sigla: 'FIN' };
 
       const result = await controller.create(makeHttpRequest(), makeJwtPayload(), dto);
 
@@ -122,7 +129,7 @@ describe('DepartmentsController', () => {
 
     it('should throw ConflictException when nome already exists', async () => {
       jest.spyOn(departmentsService, 'create').mockRejectedValue(new ConflictException());
-      const dto: CreateDepartmentDto = { nome: 'Financeiro' };
+      const dto: CreateDepartmentDto = { nome: 'Financeiro', sigla: 'FIN' };
 
       await expect(
         controller.create(makeHttpRequest(), makeJwtPayload(), dto),

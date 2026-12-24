@@ -26,10 +26,7 @@ describe('SystemService', () => {
     it('should return SystemVersionDto with correct shape', () => {
       const result = service.getVersion();
 
-      expect(result.appName).toBe('GED Pro');
-      expect(result.version).toBeDefined();
-      expect(result.environment).toBeDefined();
-      expect(result.buildDate).toBeDefined();
+      expect(result).toEqual({ appName: 'Systa GED Pro', version: expect.any(String) });
     });
   });
 
@@ -93,7 +90,6 @@ describe('SystemService', () => {
 
       expect(result.appName).toBe(base.appName);
       expect(result.version).toBe(base.version);
-      expect(result.environment).toBe(base.environment);
     });
 
     it('should never throw even when both db and redis fail', async () => {

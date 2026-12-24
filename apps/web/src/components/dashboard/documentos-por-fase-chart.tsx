@@ -1,70 +1,27 @@
-'use client';
-
 import { FileStack } from 'lucide-react';
-import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { useChartPalette } from './chart-colors';
+import { DOCUMENT_FASE } from '@ged/types';
+import type { DashboardFaseCounts } from '@ged/types';
+import { FASE_LABEL } from '@/lib/fases';
+import { BarList } from './bar-list';
+import { ChartCard } from './chart-card';
 
-interface DashboardFaseCounts {
-  readonly corrente: number;
-  readonly intermediario: number;
-}
+const TITULO = 'Documentos por fase';
 
-interface DocumentosPorFaseChartProps {
-  readonly data: DashboardFaseCounts;
-}
-
-/**
- * Part-to-whole with only 2 slices → donut, categorical color job (a pie has
- * no axis, so color IS the identity channel — hence the mandatory legend).
- */
-export function DocumentosPorFaseChart({ data }: DocumentosPorFaseChartProps) {
-  const { categorical, chrome } = useChartPalette();
-  const total = data.corrente + data.intermediario;
-
-  const slices = [
-    { key: 'corrente', name: 'Corrente', value: data.corrente, color: categorical.indigo },
-    { key: 'intermediario', name: 'Intermediário', value: data.intermediario, color: categorical.cyan },
+/** As três Fases sempre aparecem, na ordem do ciclo de vida: zero também é informação. */
+export function DocumentosPorFaseChart({ data }: { readonly data: DashboardFaseCounts }) {
+  const rows = [
+    { key: DOCUMENT_FASE.CORRENTE, label: FASE_LABEL.CORRENTE, value: data.corrente },
+    { key: DOCUMENT_FASE.INTERMEDIARIA, label: FASE_LABEL.INTERMEDIARIA, value: data.intermediaria },
+    { key: DOCUMENT_FASE.PERMANENTE, label: FASE_LABEL.PERMANENTE, value: data.permanente },
   ];
 
   return (
-    <div className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm transition-all hover:shadow-lg">
-      <h3 className="mb-4 font-bold text-foreground">Documentos por Fase</h3>
-
-      {total === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-muted-foreground">
-          <FileStack className="h-8 w-8" strokeWidth={1.5} aria-hidden="true" />
-          <p className="text-sm">Nenhum documento cadastrado.</p>
-        </div>
-      ) : (
-        <div className="h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={slices}
-                dataKey="value"
-                nameKey="name"
-                innerRadius="55%"
-                outerRadius="85%"
-                paddingAngle={2}
-                stroke={chrome.surface}
-                strokeWidth={2}
-                isAnimationActive={false}
-              >
-                {slices.map((slice) => (
-                  <Cell key={slice.key} fill={slice.color} />
-                ))}
-              </Pie>
-              <Tooltip
-                contentStyle={{ background: chrome.tooltipBg, border: `1px solid ${chrome.tooltipBorder}`, borderRadius: 8 }}
-                labelStyle={{ color: chrome.tooltipText }}
-                itemStyle={{ color: chrome.tooltipText }}
-                formatter={(value) => [value, 'Documentos']}
-              />
-              <Legend iconType="circle" wrapperStyle={{ color: chrome.axis, fontSize: 13 }} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-    </div>
+    <ChartCard
+      title={TITULO}
+      icon={FileStack}
+      empty={rows.every(({ value }) => value === 0) && 'Nenhum documento com Fase neste departamento.'}
+    >
+      <BarList label={TITULO} rows={rows} />
+    </ChartCard>
   );
 }

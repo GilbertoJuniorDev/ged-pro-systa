@@ -37,7 +37,7 @@ const mockMutate = jest.fn();
 const DOC_ID = '99999999-9999-4999-8999-999999999999';
 const DEPARTAMENTO_ID = '11111111-1111-4111-8111-111111111111';
 const DEPARTAMENTO_EXTRA_ID = '22222222-2222-4222-8222-222222222222';
-const SERIE_ID = '55555555-5555-4555-8555-555555555555';
+const CLASSE_ID = '55555555-5555-4555-8555-555555555555';
 
 function baseDocument(overrides?: Partial<DocumentDto>): DocumentDto {
   return {
@@ -45,24 +45,37 @@ function baseDocument(overrides?: Partial<DocumentDto>): DocumentDto {
     nome: 'Contrato de Prestação de Serviços',
     descricao: null,
     validade: null,
-    confidencialidade: 'RESTRITO',
+    vencido: false,
+    nivelAcesso: 'RESTRITO',
     departamentoId: DEPARTAMENTO_ID,
-    serieId: SERIE_ID,
+    classeId: CLASSE_ID,
+    classe: { id: CLASSE_ID, codigo: '01.1', nome: 'Contratos' },
+    temporalidadeId: null,
+    temporalidadeVersao: null,
     dossieId: null,
+    numeroProtocolo: '2026/000001',
+    hashSha256: null,
+    dataDocumento: '2026-01-01',
+    origem: 'NATO_DIGITAL',
+    tipoDocumentalId: null,
+    tipoDocumental: null,
+    interessadoNome: null,
+    interessadoDocumento: null,
     fase: 'CORRENTE',
-    faseCorrenteDesde: '2026-01-01T00:00:00.000Z',
-    faseIntermediarioDesde: null,
+    faseDesde: '2026-01-01T00:00:00.000Z',
     arquivoNome: 'contrato.pdf',
     arquivoMimeType: 'application/pdf',
     arquivoTamanho: 1024,
     isActive: true,
     vencimentoCorrente: '2027-01-01T00:00:00.000Z',
     vencimentoIntermediario: null,
-    elegivelTransferencia: false,
+    aptoTransferencia: false,
+    aguardandoDestinacao: false,
     destaque: false,
     exigeCadastro: false,
     acessoDepartamentoIds: [DEPARTAMENTO_EXTRA_ID],
     acessoUsuarioIds: [],
+    exclusaoPendente: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -81,9 +94,8 @@ describe('EditConfidentialityDialog', () => {
   it('renders as a modal dialog pre-filled with the document current confidentiality state', () => {
     render(<EditConfidentialityDialog document={baseDocument()} onClose={jest.fn()} />);
 
-    const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByText('Alterar confidencialidade')).toBeInTheDocument();
+    // Ser modal (fundo inerte) é da janela base, provado em test/e2e/janelas.e2e.spec.ts.
+    expect(screen.getByRole('dialog', { name: 'Alterar nível de acesso' })).toHaveAttribute('open');
     expect(screen.getByText('"Contrato de Prestação de Serviços"')).toBeInTheDocument();
 
     // Nível pré-selecionado: Restrito.
@@ -108,7 +120,7 @@ describe('EditConfidentialityDialog', () => {
         {
           id: DOC_ID,
           payload: {
-            confidencialidade: 'RESTRITO',
+            nivelAcesso: 'RESTRITO',
             accessDepartamentoIds: [DEPARTAMENTO_EXTRA_ID],
             accessUserIds: [],
             exigeCadastro: false,

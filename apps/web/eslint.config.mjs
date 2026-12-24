@@ -22,11 +22,9 @@ export default [
   // ADR 0002 — cor só por token semântico (Paleta × Tema). Proíbe rampas cruas do Tailwind
   // (neutro, marca e status), branco/preto, cores arbitrárias (hex/rgb/hsl/--color-*) e a
   // variante `dark:`. Specs ficam de fora (fixtures com classes cruas de propósito).
-  // Portal público: ainda no modelo antigo (rampas retingidas em .ged-portal) — sai
-  // desta exceção quando migrar para os tokens.
   {
     files: ['src/**/*.ts', 'src/**/*.tsx'],
-    ignores: ['src/app/(public)/portal/**', '**/*.spec.ts', '**/*.spec.tsx'],
+    ignores: ['**/*.spec.ts', '**/*.spec.tsx'],
     plugins: { ged: { rules: { 'no-raw-color-classes': rawColorClasses.rawColorClassesRule } } },
     rules: { 'ged/no-raw-color-classes': 'error' },
   },

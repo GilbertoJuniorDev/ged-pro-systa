@@ -3,7 +3,7 @@ import { ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
-import { DashboardSummaryResponseDto } from './dto/dashboard-summary-response.dto';
+import { DashboardSummaryGedResponseDto } from './dto/dashboard-summary-response.dto';
 import { DashboardAdminSummaryResponseDto } from './dto/dashboard-admin-summary-response.dto';
 
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
@@ -13,14 +13,21 @@ const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   ...overrides,
 });
 
-const makeSummaryDto = (): DashboardSummaryResponseDto =>
-  new DashboardSummaryResponseDto({
+const makeSummaryDto = (): DashboardSummaryGedResponseDto =>
+  new DashboardSummaryGedResponseDto({
+    totalArquivos: 3,
     totalDocumentos: 10,
-    documentosPorFase: { corrente: 7, intermediario: 3 },
-    documentosPorConfidencialidade: { publico: 5, restrito: 4, confidencial: 1 },
-    documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },
-    documentosElegiveisTransferencia: 2,
     armazenamentoTotalBytes: 2048,
+    armazenamentoEmpresa: { usadoBytes: 4096, contratadoBytes: null },
+    documentosVencidos: 0,
+    itensPendentesClassificacao: 1,
+    documentosAptosTransferencia: 2,
+    documentosAguardandoDestinacao: 0,
+    documentosPorFase: { corrente: 7, intermediaria: 3, permanente: 0 },
+    documentosPorNivelAcesso: { publico: 5, restrito: 4, sigiloso: 1 },
+    documentosPorDestinacaoFinal: { guardaPermanente: 6, eliminacao: 4 },
+    documentosPorClasse: [{ classeId: 'c-1', codigo: '010.1', nome: 'Notas fiscais', total: 8 }],
+    documentosSemClasse: 2,
     documentosCriadosPorMes: [{ mes: '2026-07', total: 4 }],
   });
 
@@ -57,9 +64,9 @@ describe('DashboardController', () => {
       dashboardService.getSummary.mockResolvedValue(dto);
       const user = makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER });
 
-      const result = await controller.summary(user);
+      const result = await controller.summary({ departamentoId: 'dept-1' }, user);
 
-      expect(dashboardService.getSummary).toHaveBeenCalledWith(user);
+      expect(dashboardService.getSummary).toHaveBeenCalledWith(user, 'dept-1');
       expect(result).toEqual(dto);
     });
   });

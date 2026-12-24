@@ -1,117 +1,130 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import type { DepartmentDto } from '@/types';
+import type { DepartmentListItemDto } from '@/types';
+import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useUpdateDepartment } from '@/hooks/use-departments';
 import { Checkbox } from '@/components/ui/checkbox';
-
-const schema = z.object({
-  nome: z.string().min(2, 'Mínimo 2 caracteres').max(100, 'Máximo 100 caracteres'),
-  descricao: z.string().max(255).optional().or(z.literal('')),
-  isActive: z.boolean().optional(),
-});
-
-type FormData = z.infer<typeof schema>;
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Dialog } from '@/components/ui/dialog';
+import { DepartamentoFields } from './departamento-fields';
+import { departamentoSchema, type DepartamentoFormData } from './departamento-schema';
 
 interface Props {
-  departamento: DepartmentDto;
+  departamento: DepartmentListItemDto;
   onClose: () => void;
 }
 
 export function EditDepartamentoDialog({ departamento, onClose }: Props) {
   const update = useUpdateDepartment();
+  const { departmentId: activeId, departments } = useActiveDepartment();
+  const [isActive, setIsActive] = useState(departamento.isActive);
+  /** O que falta gravar, à espera da confirmação de inativar. */
+  const [awaitingConfirm, setAwaitingConfirm] = useState<DepartamentoFormData | null>(null);
   const {
     register,
     handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
-
-  useEffect(() => {
-    reset({
+    control,
+    formState: { errors, isDirty },
+  } = useForm<DepartamentoFormData>({
+    resolver: zodResolver(departamentoSchema),
+    defaultValues: {
       nome: departamento.nome,
+      sigla: departamento.sigla,
       descricao: departamento.descricao ?? '',
-      isActive: departamento.isActive,
-    });
-  }, [departamento, reset]);
+      icone: departamento.icone,
+      cor: departamento.cor,
+    },
+  });
 
-  function onSubmit(data: FormData) {
-    update.mutate(
-      {
-        id: departamento.id,
-        payload: {
-          nome: data.nome,
-          descricao: data.descricao ?? null,
-          isActive: data.isActive,
-        },
-      },
-      { onSuccess: onClose },
-    );
-  }
+  const save = (data: DepartamentoFormData) =>
+    update.mutate({ id: departamento.id, payload: { ...data, isActive } }, { onSuccess: onClose });
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-    >
-      <div className="bg-surface-elevated border border-border rounded-2xl shadow-xl w-full max-w-md mx-4 p-6">
-        <h2 className="text-base font-semibold text-foreground mb-5">Editar Departamento</h2>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div>
-            <label className="block text-sm text-muted-foreground mb-1" htmlFor="edit-nome">
-              Nome <span className="text-danger">*</span>
-            </label>
-            <input
-              id="edit-nome"
-              {...register('nome')}
-              className="w-full rounded-lg bg-background border border-border px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+    <>
+      <Dialog
+        title="Editar Departamento"
+        onClose={onClose}
+        onSubmit={handleSubmit((data) => {
+          if (departamento.isActive && !isActive) setAwaitingConfirm(data);
+          else save(data);
+        })}
+        submitLabel="Salvar"
+        pendingLabel="Salvando…"
+        isPending={update.isPending}
+        isDirty={isDirty || isActive !== departamento.isActive}
+      >
+        <DepartamentoFields
+          register={register}
+          control={control}
+          errors={errors}
+          siglaHelp="Vale para Arquivos novos; os já criados mantêm o código atual."
+        />
+        <div className="flex items-center gap-3">
+          <Checkbox
+            id="departamento-ativo"
+            checked={isActive}
+            onChange={(event) => setIsActive(event.target.checked)}
+          />
+          <label className="cursor-pointer text-sm text-muted-foreground" htmlFor="departamento-ativo">
+            Departamento ativo
+          </label>
+        </div>
+      </Dialog>
+
+      {awaitingConfirm && (
+        <ConfirmDialog
+          title="Inativar departamento?"
+          description={
+            <InativarDescricao
+              departamento={departamento}
+              isActiveDepartment={departamento.id === activeId}
+              hasOther={departments.some(({ id }) => id !== departamento.id)}
             />
-            {errors.nome && <p className="text-danger text-xs mt-1">{errors.nome.message}</p>}
-          </div>
-          <div>
-            <label className="block text-sm text-muted-foreground mb-1" htmlFor="edit-descricao">
-              Descrição
-            </label>
-            <textarea
-              id="edit-descricao"
-              {...register('descricao')}
-              rows={2}
-              className="w-full rounded-lg bg-background border border-border px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-            />
-            {errors.descricao && <p className="text-danger text-xs mt-1">{errors.descricao.message}</p>}
-          </div>
-          <div className="flex items-center gap-3">
-            <Checkbox
-              id="edit-isActive"
-              {...register('isActive')}
-            />
-            <label className="text-sm text-muted-foreground cursor-pointer" htmlFor="edit-isActive">
-              Departamento ativo
-            </label>
-          </div>
-          <div className="flex gap-3 justify-end pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={update.isPending}
-              className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={update.isPending}
-              className="px-4 py-2 text-sm bg-primary hover:bg-primary-hover text-primary-foreground rounded-lg transition-colors disabled:opacity-50"
-            >
-              {update.isPending ? 'Salvando…' : 'Salvar'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          }
+          confirmLabel="Inativar"
+          pendingLabel="Inativando…"
+          tone="danger"
+          isPending={update.isPending}
+          onConfirm={() => save(awaitingConfirm)}
+          onCancel={() => setAwaitingConfirm(null)}
+        />
+      )}
+    </>
+  );
+}
+
+interface InativarDescricaoProps {
+  readonly departamento: DepartmentListItemDto;
+  /** É nele que quem está inativando trabalha agora. */
+  readonly isActiveDepartment: boolean;
+  /** Há outro para onde ir. */
+  readonly hasOther: boolean;
+}
+
+function InativarDescricao({ departamento, isActiveDepartment, hasOther }: InativarDescricaoProps) {
+  const { nome, documentosCount } = departamento;
+  const documentos =
+    documentosCount === 0
+      ? 'nenhum documento'
+      : `${documentosCount.toLocaleString('pt-BR')} ${documentosCount === 1 ? 'documento' : 'documentos'}`;
+
+  return (
+    <>
+      <p>
+        <span className="font-medium text-foreground">“{nome}”</span> tem {documentos}, sem contar a Lixeira. Os
+        Arquivos, Dossiês e documentos dele saem de todas as listas de trabalho, inclusive para
+        administradores, até ele ser reativado. Um link direto continua abrindo cada item.
+      </p>
+      {isActiveDepartment && (
+        <p className="mt-2">
+          {hasOther
+            ? 'Ele é o seu Departamento ativo: ao inativá-lo, você passa a trabalhar em outro.'
+            : 'Ele é o seu Departamento ativo e não há outro disponível: as telas de trabalho só voltam a abrir quando um departamento for cadastrado ou reativado em Configurações.'}
+        </p>
+      )}
+    </>
   );
 }

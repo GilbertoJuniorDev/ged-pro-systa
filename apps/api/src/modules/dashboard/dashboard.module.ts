@@ -1,15 +1,17 @@
 import { Module as NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Department, Document, DocumentSeries, User } from '@ged/database';
+import { Arquivo, Department, Document, Dossie, User } from '@ged/database';
 import { DashboardRepository } from './dashboard.repository';
 import { DashboardService } from './dashboard.service';
 import { DashboardController } from './dashboard.controller';
 import { DASHBOARD_REPOSITORY } from './interfaces/dashboard-repository.interface';
+import { SubscriptionModule } from '../subscription/subscription.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 
 @NestModule({
   imports: [
-    TypeOrmModule.forFeature([Document, DocumentSeries, Department, User]),
+    TypeOrmModule.forFeature([Document, Arquivo, Department, User, Dossie]),
+    SubscriptionModule,
     UserDepartmentsModule,
   ],
   controllers: [DashboardController],

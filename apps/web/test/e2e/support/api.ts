@@ -1,0 +1,57 @@
+import type { APIRequestContext, APIResponse, BrowserContext } from '@playwright/test';
+
+/** O corpo de um pedido à API: JSON (`data`) ou formulário com ficheiros (`multipart`). */
+export interface CorpoDoPedido {
+  readonly data?: unknown;
+  readonly multipart?: Record<
+    string,
+    string | { readonly name: string; readonly mimeType: string; readonly buffer: Buffer }
+  >;
+}
+
+interface Pedido extends CorpoDoPedido {
+  readonly method: string;
+  readonly token?: string;
+}
+
+/** Pede à API e devolve a resposta como veio, para o teste que verifica a recusa. */
+export function chamarApi(
+  request: APIRequestContext,
+  url: string,
+  { method, token, ...corpo }: Pedido,
+): Promise<APIResponse> {
+  return request.fetch(url, {
+    method,
+    headers: token ? { authorization: `Bearer ${token}` } : undefined,
+    ...corpo,
+  });
+}
+
+/** Pede à API e devolve o `data` da resposta (`undefined` num 204). Falha se ela recusar. */
+export async function pedirApi<T>(request: APIRequestContext, url: string, pedido: Pedido): Promise<T> {
+  const resposta = await chamarApi(request, url, pedido);
+  if (!resposta.ok()) {
+    throw new Error(`${pedido.method} ${url}: ${resposta.status()} ${await resposta.text()}`);
+  }
+  if (resposta.status() === 204) return undefined as T;
+  return ((await resposta.json()) as { data: T }).data;
+}
+
+/** O token da sessão web aberta neste contexto; ela mesma o renova quando vence. */
+export async function tokenDaSessao(context: BrowserContext): Promise<string> {
+  const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
+    user?: { accessToken?: string };
+  } | null;
+  const token = sessao?.user?.accessToken;
+  if (!token) throw new Error('Este contexto não tem uma sessão web aberta.');
+  return token;
+}
+
+/** `pedirApi` como quem está com a sessão web aberta neste contexto. */
+export async function pedirPelaSessao<T>(
+  context: BrowserContext,
+  url: string,
+  pedido: Omit<Pedido, 'token'>,
+): Promise<T> {
+  return pedirApi<T>(context.request, url, { ...pedido, token: await tokenDaSessao(context) });
+}

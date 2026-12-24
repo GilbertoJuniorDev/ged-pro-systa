@@ -1,19 +1,21 @@
+import { anoNoFusoDaInstancia } from '@ged/utils';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
-import { Arquivo, ArquivoDepartment, Department } from '@ged/database';
+import { Arquivo, ArquivoDepartment, Department, NIVEL_ACESSO } from '@ged/database';
+import type { NivelAcesso, SuporteArquivo } from '@ged/database';
 import { formatArquivoCodigo } from '../arquivo-codigo';
 
 export interface CreateArquivoData {
   readonly nome: string;
   readonly descricao?: string | null;
-  readonly predio?: string | null;
-  readonly sala?: string | null;
-  readonly estante?: string | null;
-  readonly prateleira?: string | null;
-  readonly caixa?: string | null;
+  readonly enderecamentoId: string | null;
+  readonly suporte: SuporteArquivo;
+  readonly responsavelId: string | null;
+  readonly dataAbertura: string;
   readonly departamentoId: string;
   readonly departamentoIds?: readonly string[];
+  readonly nivelAcesso?: NivelAcesso;
 }
 
 // A alocação de sequência corre dentro da transação, atrás de um advisory lock por
@@ -48,7 +50,7 @@ export class CreateArquivoUseCase {
       }
     }
 
-    const ano = new Date().getFullYear();
+    const ano = anoNoFusoDaInstancia();
 
     for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
       try {
@@ -66,7 +68,7 @@ export class CreateArquivoUseCase {
             .andWhere('arquivo.ano = :ano', { ano })
             .getRawOne<{ max: number | null }>();
           const sequencia = (raw?.max ?? 0) + 1;
-          const codigo = formatArquivoCodigo(ano, sequencia);
+          const codigo = formatArquivoCodigo(departamento.sigla, ano, sequencia);
 
           const arquivo = manager.create(Arquivo, {
             codigo,
@@ -74,12 +76,12 @@ export class CreateArquivoUseCase {
             sequencia,
             nome: data.nome,
             descricao: data.descricao ?? null,
-            predio: data.predio ?? null,
-            sala: data.sala ?? null,
-            estante: data.estante ?? null,
-            prateleira: data.prateleira ?? null,
-            caixa: data.caixa ?? null,
+            enderecamentoId: data.enderecamentoId,
+            suporte: data.suporte,
+            responsavelId: data.responsavelId,
+            dataAbertura: data.dataAbertura,
             departamentoId: data.departamentoId,
+            nivelAcesso: data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO,
           });
           const saved = await manager.save(Arquivo, arquivo);
 

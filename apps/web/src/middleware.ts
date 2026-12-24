@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
+import { DEPARTMENT_SELECTION_ROUTE, needsDepartmentSelection } from '@/lib/active-department';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
 
 const PUBLIC_ROUTES = ['/login', '/reset-password'];
@@ -15,6 +16,34 @@ const SUPER_ADMIN_ROUTES_PREFIX = [
   '/admin/assinatura',
   '/admin/logs',
 ];
+
+/**
+ * Endereços que mudaram de lugar. O desvio vem depois das regras de acesso: quem não abria o
+ * endereço antigo continua sem abrir. Nenhum destino é, ele mesmo, um endereço antigo.
+ */
+const MOVED_ROUTES: Readonly<Record<string, string>> = {
+  '/admin/aparencia-portal': '/admin/aparencia?aba=portal',
+  '/admin/aparencia-sistema': '/admin/aparencia',
+  '/admin/settings': '/configuracoes',
+  '/admin/plano-classificacao': '/documents/classificacao',
+  '/admin/sobre': '/sobre',
+};
+
+// O antigo detalhe do Arquivo é o próprio Arquivo aberto no Acervo.
+const ARQUIVO_DETAIL_ROUTE = /^\/documents\/arquivos\/([^/]+)$/;
+
+/** O endereço novo, com os parâmetros do antigo; `null` se a tela não mudou de lugar. */
+function movedTarget(nextUrl: NextRequest['nextUrl']): NextRequest['nextUrl'] | null {
+  const arquivoId = ARQUIVO_DETAIL_ROUTE.exec(nextUrl.pathname)?.[1];
+  const movedTo = arquivoId === undefined ? MOVED_ROUTES[nextUrl.pathname] : '/documents';
+  if (!movedTo) return null;
+  const target = nextUrl.clone();
+  const { pathname, searchParams } = new URL(movedTo, nextUrl);
+  target.pathname = pathname;
+  searchParams.forEach((value, name) => target.searchParams.set(name, value));
+  if (arquivoId !== undefined) target.searchParams.set('arquivo', arquivoId);
+  return target;
+}
 
 /**
  * Mapeamento de prefixo de rota → slug do módulo exigido.
@@ -65,6 +94,11 @@ export default auth((req) => {
     return NextResponse.next();
   }
 
+  // Sem Departamento ativo válido (nunca escolhido, inativado ou desvinculado), escolhe-se antes.
+  if (session && needsDepartmentSelection(session.user, nextUrl.pathname)) {
+    return NextResponse.redirect(new URL(DEPARTMENT_SELECTION_ROUTE, nextUrl));
+  }
+
   if (session && nextUrl.pathname.startsWith(ADMIN_ROUTES_PREFIX)) {
     const role = (session.user as { role?: string } | undefined)?.role;
     if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
@@ -97,9 +131,16 @@ export default auth((req) => {
     }
   }
 
+  const target = movedTarget(nextUrl);
+  if (target) return NextResponse.redirect(target);
+
   return NextResponse.next();
 });
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  // Arquivos da marca (public/brand) abrem sem login: só imagens, direto nessa pasta.
+  // Qualquer outro endereço sob /brand continua protegido (ver middleware.spec.ts).
+  matcher: [
+    '/((?!api|_next/static|_next/image|favicon.ico|brand/[^/]+\\.(?:png|svg|webp)$).*)',
+  ],
 };

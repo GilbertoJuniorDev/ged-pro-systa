@@ -3,192 +3,160 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { FileStack } from 'lucide-react';
-import type { Confidencialidade, DocumentDto, DocumentFase } from '@/types';
-import { useDeleteDocument, useDownloadDocument } from '@/hooks/use-documents';
+import type { DocumentDto } from '@/types';
+import { useDownloadDocument } from '@/hooks/use-documents';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { usePermissions } from '@/hooks/use-permissions';
-import {
-  DataTable,
-  DataTableHead,
-  DataTableTh,
-  DataTableBody,
-  DataTableRow,
-  DataTableTd,
-} from '@/components/ui/data-table';
-import { TableSkeletonRows } from '@/components/ui/table-skeleton-rows';
-import { EmptyState } from '@/components/ui/empty-state';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
+import { useModoUso } from '@/hooks/use-modo-uso';
+import { ListTable } from '@/components/ui/list-table';
 import { formatBytes } from '@/lib/utils';
+import { rotuloClasseDoDocumento } from '@/lib/classes';
+import { ClassificarDialog } from '../classificar-dialog';
+import { ClassificarNaLinha } from '../classificar-na-linha';
+import { EditDocumentClassificationDialog } from '../edit-document-classification-dialog';
+import { ExcluirDocumentoDialog } from '../excluir-documento-dialog';
+import { ExclusaoPendenteBadge } from '../exclusao-pendente-badge';
+import { FaseBadge } from '../fase-badge';
+import { NivelAcessoBadge } from '../nivel-acesso-badge';
+import { rowActions } from '../row-actions';
+import { SemDepartamentoBadge } from '../sem-departamento-badge';
+import { SituacaoBadge } from '../situacao-badge';
+import { ValidadeDoDocumento } from '../validade-do-documento';
 
-const CONFIDENCIALIDADE_BADGE: Record<Confidencialidade, string> = {
-  PUBLICO: 'bg-foreground/5 text-muted-foreground',
-  RESTRITO: 'ring-1 ring-inset ring-warning/40 text-warning',
-  CONFIDENCIAL: 'bg-danger/10 text-danger',
-};
-
-const CONFIDENCIALIDADE_LABEL: Record<Confidencialidade, string> = {
-  PUBLICO: 'Público',
-  RESTRITO: 'Restrito',
-  CONFIDENCIAL: 'Confidencial',
-};
-
-const FASE_LABEL: Record<DocumentFase, string> = {
-  CORRENTE: 'Corrente',
-  INTERMEDIARIO: 'Intermediário',
-};
+type Janela = 'classificar' | 'editar' | 'excluir';
 
 interface Props {
-  documents: readonly DocumentDto[];
-  isLoading: boolean;
-  departamentoNomeById: (departamentoId: string) => string;
-  showDossieColumn?: boolean;
-  emptyTitle: string;
-  emptySuggestions?: readonly string[];
+  readonly label: string;
+  /** `undefined` = carregando. */
+  readonly documents: readonly DocumentDto[] | undefined;
+  readonly error?: string | false;
+  readonly showDossieColumn?: boolean;
+  /** No RED: se a Classe, como "Categoria", é usada. No GED a coluna existe sempre. */
+  readonly usaClasse?: boolean;
+  readonly emptyTitle: string;
+  readonly emptySuggestions?: readonly string[];
 }
 
+const avulsoSemClasse = (doc: DocumentDto): boolean => doc.dossieId === null && doc.classe === null;
+
 export function DocumentsTable({
+  label,
   documents,
-  isLoading,
-  departamentoNomeById,
-  showDossieColumn = true,
+  error,
+  showDossieColumn = false,
+  usaClasse = false,
   emptyTitle,
   emptySuggestions,
 }: Props) {
-  const { drillDossie } = useExplorerParams();
+  const { hrefFor } = useExplorerParams();
   const downloadDocument = useDownloadDocument();
-  const deleteDocument = useDeleteDocument();
   const { hasPermission } = usePermissions();
-  const canEdit = hasPermission('DOCUMENTS_EDIT');
-  const [deleteTarget, setDeleteTarget] = useState<DocumentDto | null>(null);
-  const [editTarget, setEditTarget] = useState<DocumentDto | null>(null);
+  const { isGed } = useModoUso();
+  const [janela, setJanela] = useState<{ readonly tipo: Janela; readonly doc: DocumentDto } | null>(null);
+  const fechar = () => setJanela(null);
 
-  const columns = showDossieColumn ? 7 : 6;
+  // A API exige a permissão E o alcance de escrita sobre este documento (`podeAlterar`).
+  const pode = (permissao: string, doc: DocumentDto): boolean =>
+    doc.podeAlterar === true && hasPermission(permissao);
 
   return (
     <>
-      <DataTable>
-        <DataTableHead>
-          <DataTableTh>Nome</DataTableTh>
-          <DataTableTh>Departamento</DataTableTh>
-          {showDossieColumn && <DataTableTh>Dossiê</DataTableTh>}
-          <DataTableTh>Confidencialidade</DataTableTh>
-          <DataTableTh>Fase</DataTableTh>
-          <DataTableTh align="right">Tamanho</DataTableTh>
-          <DataTableTh align="right">Ações</DataTableTh>
-        </DataTableHead>
-        <DataTableBody>
-          {isLoading ? (
-            <TableSkeletonRows columns={columns} />
-          ) : documents.length === 0 ? (
-            <tr>
-              <td colSpan={columns}>
-                <EmptyState
-                  icon={<FileStack className="h-8 w-8" strokeWidth={1.5} />}
-                  title={emptyTitle}
-                  suggestions={emptySuggestions}
+      <ListTable
+        label={label}
+        columns={[
+          {
+            header: 'Nome',
+            cell: (doc) => doc.nome,
+            note: (doc) => (
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground tabular-nums">{doc.numeroProtocolo}</span>
+                {doc.departamentoId === null && <SemDepartamentoBadge />}
+                {doc.exclusaoPendente && <ExclusaoPendenteBadge document={doc} />}
+              </span>
+            ),
+          },
+          showDossieColumn && {
+            header: 'Dossiê',
+            cell: (doc) =>
+              doc.dossie ? (
+                <Link
+                  href={hrefFor({ arquivo: undefined, dossie: doc.dossie.id, page: undefined })}
+                  className="inline-flex items-center rounded-sm text-primary transition-colors hover:text-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11"
+                >
+                  {doc.dossie.nome}
+                </Link>
+              ) : doc.dossieId === null ? (
+                'Avulso'
+              ) : (
+                'Em dossiê'
+              ),
+          },
+          (isGed || usaClasse) && {
+            header: isGed ? 'Classe' : 'Categoria',
+            cell: (doc) => (doc.classe || isGed ? rotuloClasseDoDocumento(doc) : 'Sem categoria'),
+            note: (doc) =>
+              isGed &&
+              avulsoSemClasse(doc) &&
+              doc.fase === 'CORRENTE' &&
+              pode('DOCUMENTS_CLASSIFY', doc) && (
+                <ClassificarNaLinha
+                  nome={doc.nome}
+                  onClassificar={() => setJanela({ tipo: 'classificar', doc })}
                 />
-              </td>
-            </tr>
-          ) : (
-            documents.map((doc) => (
-              <DataTableRow key={doc.id}>
-                <DataTableTd>
-                  <Link
-                    href={`/documents/${doc.id}`}
-                    className="font-medium text-foreground transition-colors hover:text-primary-hover"
-                  >
-                    {doc.nome}
-                  </Link>
-                </DataTableTd>
-                <DataTableTd className="text-muted-foreground">
-                  {doc.departamentoId ? (
-                    departamentoNomeById(doc.departamentoId)
-                  ) : (
-                    <span className="italic text-muted-foreground">Não classificado</span>
-                  )}
-                </DataTableTd>
-                {showDossieColumn && (
-                  <DataTableTd className="text-muted-foreground">
-                    {doc.dossieId ? (
-                      <button
-                        onClick={() => drillDossie(undefined, doc.dossieId as string)}
-                        className="cursor-pointer text-primary transition-colors hover:text-primary-hover"
-                      >
-                        Ver dossiê →
-                      </button>
-                    ) : (
-                      <span className="italic text-muted-foreground">Avulso</span>
-                    )}
-                  </DataTableTd>
-                )}
-                <DataTableTd>
-                  <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${CONFIDENCIALIDADE_BADGE[doc.confidencialidade]}`}
-                  >
-                    {CONFIDENCIALIDADE_LABEL[doc.confidencialidade]}
-                  </span>
-                </DataTableTd>
-                <DataTableTd>
-                  <span
-                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                      doc.fase === 'CORRENTE'
-                        ? 'bg-primary-soft text-primary'
-                        : 'bg-foreground/5 text-muted-foreground'
-                    }`}
-                  >
-                    {FASE_LABEL[doc.fase]}
-                  </span>
-                </DataTableTd>
-                <DataTableTd align="right" className="tabular-nums text-muted-foreground">
-                  {formatBytes(doc.arquivoTamanho)}
-                </DataTableTd>
-                <DataTableTd align="right">
-                  <div className="flex justify-end gap-2">
-                    <button
-                      onClick={() => downloadDocument.mutate({ id: doc.id, filename: doc.arquivoNome })}
-                      disabled={downloadDocument.isPending}
-                      className="cursor-pointer rounded-lg border border-primary/40 px-3 py-1 text-xs text-primary transition-colors hover:border-primary hover:text-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Baixar
-                    </button>
-                    {canEdit && (
-                      <button
-                        onClick={() => setEditTarget(doc)}
-                        className="cursor-pointer rounded-lg border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-muted-foreground hover:text-foreground"
-                      >
-                        Editar
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setDeleteTarget(doc)}
-                      className="cursor-pointer rounded-lg border border-danger/40 px-3 py-1 text-xs text-danger transition-colors hover:border-danger"
-                    >
-                      Remover
-                    </button>
-                  </div>
-                </DataTableTd>
-              </DataTableRow>
-            ))
-          )}
-        </DataTableBody>
-      </DataTable>
+              ),
+          },
+          { header: 'Nível de acesso', cell: (doc) => <NivelAcessoBadge nivel={doc.nivelAcesso} /> },
+          isGed
+            ? { header: 'Fase', cell: (doc) => doc.fase && <FaseBadge fase={doc.fase} /> }
+            : { header: 'Situação', cell: (doc) => doc.situacao && <SituacaoBadge situacao={doc.situacao} /> },
+          { header: 'Validade', cell: (doc) => <ValidadeDoDocumento documento={doc} /> },
+          {
+            header: 'Tamanho',
+            cell: (doc) => formatBytes(doc.arquivoTamanho),
+            align: 'right',
+            className: 'whitespace-nowrap tabular-nums',
+          },
+        ]}
+        rows={documents}
+        rowKey={(doc) => doc.id}
+        rowLabel={(doc) => doc.nome}
+        error={error}
+        empty={{
+          icon: <FileStack className="size-8" strokeWidth={1.5} aria-hidden="true" />,
+          title: emptyTitle,
+          suggestions: emptySuggestions,
+        }}
+        rowHref={(doc) => `/documents/${doc.id}`}
+        isHighlighted={(doc) => isGed && avulsoSemClasse(doc)}
+        actions={(doc) =>
+          rowActions({
+            abrir: `/documents/${doc.id}`,
+            baixar: () => downloadDocument.mutate({ id: doc.id, filename: doc.arquivoNome }),
+            editar: pode('DOCUMENTS_EDIT', doc) && (() => setJanela({ tipo: 'editar', doc })),
+            // No GED a exclusão direta não existe: o menu pede a exclusão, que outro usuário aprova.
+            excluir: pode('DOCUMENTS_DELETE', doc) &&
+              !doc.exclusaoPendente && {
+                label: isGed ? 'Pedir exclusão' : 'Excluir',
+                onSelect: () => setJanela({ tipo: 'excluir', doc }),
+              },
+          })
+        }
+      />
 
-      {deleteTarget && (
-        <ConfirmDialog
-          title="Remover documento?"
-          description={`O documento "${deleteTarget.nome}" e o arquivo enviado serão removidos permanentemente.`}
-          confirmLabel="Remover"
-          pendingLabel="Removendo…"
-          tone="danger"
-          isPending={deleteDocument.isPending}
-          onConfirm={() => deleteDocument.mutate(deleteTarget.id, { onSettled: () => setDeleteTarget(null) })}
-          onCancel={() => setDeleteTarget(null)}
-        />
+      {janela?.tipo === 'excluir' && <ExcluirDocumentoDialog documento={janela.doc} onClose={fechar} />}
+      {janela?.tipo === 'editar' && (
+        <EditDocumentClassificationDialog document={janela.doc} onClose={fechar} />
       )}
-
-      {editTarget && (
-        <EditDocumentClassificationDialog document={editTarget} onClose={() => setEditTarget(null)} />
+      {janela?.tipo === 'classificar' && (
+        <ClassificarDialog
+          item={{
+            tipo: 'documento',
+            id: janela.doc.id,
+            nome: janela.doc.nome,
+            departamentoId: janela.doc.departamentoId,
+          }}
+          onClose={fechar}
+        />
       )}
     </>
   );

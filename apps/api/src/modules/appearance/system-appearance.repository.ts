@@ -5,8 +5,8 @@ import { AppearanceSetting } from '@ged/database';
 import type {
   ISystemAppearanceRepository,
   UpdateSystemAppearanceColorsData,
-  UpdateSystemAppearanceLogoData,
 } from './interfaces/system-appearance-repository.interface';
+import type { UpdateLogoData } from './logo-slots';
 
 @Injectable()
 export class SystemAppearanceRepository implements ISystemAppearanceRepository {
@@ -30,13 +30,9 @@ export class SystemAppearanceRepository implements ISystemAppearanceRepository {
     return this.repo.findOneOrFail({ where: { id: existing.id } });
   }
 
-  async updateLogo(data: UpdateSystemAppearanceLogoData): Promise<AppearanceSetting> {
+  async updateLogo(data: UpdateLogoData): Promise<AppearanceSetting> {
     const existing = await this.findSingleton();
-    await this.repo.update(existing.id, {
-      logoPath: data.logoPath,
-      logoMimeType: data.logoMimeType,
-      logoVersion: data.logoVersion,
-    });
+    await this.repo.update(existing.id, data);
     return this.repo.findOneOrFail({ where: { id: existing.id } });
   }
 }

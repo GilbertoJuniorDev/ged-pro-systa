@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, type SelectQueryBuilder } from 'typeorm';
-import { CONFIDENCIALIDADE, Document } from '@ged/database';
+import { NIVEL_ACESSO, Document } from '@ged/database';
 
 export interface PublicDocumentQueryFilter {
   readonly search?: string;
-  readonly serieId?: string;
+  readonly classeId?: string;
   readonly page?: number;
   readonly limit?: number;
 }
@@ -21,7 +21,7 @@ export interface PaginatedPublicDocumentEntities {
   readonly limit: number;
 }
 
-export interface PublicSerieOption {
+export interface PublicClasseOption {
   readonly id: string;
   readonly codigo: string;
   readonly nome: string;
@@ -33,7 +33,7 @@ const RECENTES_LIMIT_CAP = 20;
 
 // Repositório isolado do módulo público: NUNCA reutiliza DOCUMENT_REPOSITORY/
 // IDocumentRepository (department-scoped, usado pelo módulo admin `documents`). Todo
-// método aqui filtra incondicionalmente confidencialidade=PUBLICO e is_active=true — não
+// método aqui filtra incondicionalmente nivelAcesso=PUBLICO e is_active=true — não
 // existe parâmetro para desligar esse filtro, nem um caminho que o pule.
 @Injectable()
 export class PublicDocumentsRepository {
@@ -45,13 +45,16 @@ export class PublicDocumentsRepository {
   private baseQuery(): SelectQueryBuilder<Document> {
     return this.repo
       .createQueryBuilder('document')
-      .leftJoinAndSelect('document.serie', 'serie')
-      .andWhere('document.confidencialidade = :confidencialidade', {
-        confidencialidade: CONFIDENCIALIDADE.PUBLICO,
+      // Documento avulso tem Classe própria; documento em Dossiê usa a Classe do Dossiê.
+      .leftJoinAndSelect('document.classe', 'classe')
+      .leftJoinAndSelect('document.dossie', 'dossie')
+      .leftJoinAndSelect('dossie.classe', 'classe_dossie')
+      .andWhere('document.nivelAcesso = :nivelAcesso', {
+        nivelAcesso: NIVEL_ACESSO.PUBLICO,
       })
       .andWhere('document.is_active = :isActive', { isActive: true })
-      // Documento não classificado (sem série) não tem temporalidade a exibir — fora do portal.
-      .andWhere('document.serie_id IS NOT NULL');
+      // Documento na Lixeira nunca aparece no portal.
+      .andWhere('document.excluido_em IS NULL');
   }
 
   async listar(filter: PublicDocumentQueryFilter): Promise<PaginatedPublicDocumentEntities> {
@@ -64,8 +67,10 @@ export class PublicDocumentsRepository {
     if (filter.search) {
       qb.andWhere('document.nome ILIKE :search', { search: `%${filter.search}%` });
     }
-    if (filter.serieId) {
-      qb.andWhere('document.serie_id = :serieId', { serieId: filter.serieId });
+    if (filter.classeId) {
+      qb.andWhere('(document.classe_id = :classeId OR dossie.classe_id = :classeId)', {
+        classeId: filter.classeId,
+      });
     }
 
     const [data, total] = await qb.getManyAndCount();
@@ -88,16 +93,18 @@ export class PublicDocumentsRepository {
     return this.baseQuery().andWhere('document.id = :id', { id }).getOne();
   }
 
-  // Projeção enxuta (id/codigo/nome da série) para popular o filtro do portal com a lista
-  // completa de séries disponíveis — não a entidade Document inteira, então `select`
-  // substitui por completo os selects automáticos de `leftJoinAndSelect` em baseQuery().
-  listarSeriesDisponiveis(): Promise<PublicSerieOption[]> {
+  // Projeção enxuta (id/codigo/nome da Classe efetiva — própria do avulso ou do Dossiê)
+  // para popular o filtro do portal com a lista completa de Classes disponíveis — não a
+  // entidade Document inteira, então `select` substitui por completo os selects
+  // automáticos de `leftJoinAndSelect` em baseQuery().
+  listarClassesDisponiveis(): Promise<PublicClasseOption[]> {
     return this.baseQuery()
-      .select('serie.id', 'id')
-      .addSelect('serie.codigo', 'codigo')
-      .addSelect('serie.nome', 'nome')
+      .select('COALESCE(classe.id, classe_dossie.id)', 'id')
+      .addSelect('COALESCE(classe.codigo, classe_dossie.codigo)', 'codigo')
+      .addSelect('COALESCE(classe.nome, classe_dossie.nome)', 'nome')
+      .andWhere('COALESCE(classe.id, classe_dossie.id) IS NOT NULL')
       .distinct(true)
-      .orderBy('serie.nome', 'ASC')
-      .getRawMany<PublicSerieOption>();
+      .orderBy('codigo', 'ASC')
+      .getRawMany<PublicClasseOption>();
   }
 }

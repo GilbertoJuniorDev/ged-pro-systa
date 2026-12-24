@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Company } from '@ged/database';
+import type { ModoUso } from '@ged/database';
 import type {
   ICompanyRepository,
   UpsertCompanyData,
@@ -41,6 +42,11 @@ export class CompanyRepository implements ICompanyRepository {
     }
     const created = this.repo.create(payload);
     return this.repo.save(created);
+  }
+
+  async alterarModoUso(id: string, modoUso: ModoUso, modoAlteradoEm: Date): Promise<Company> {
+    await this.repo.update(id, { modoUso, modoAlteradoEm });
+    return this.repo.findOneOrFail({ where: { id } });
   }
 }
 

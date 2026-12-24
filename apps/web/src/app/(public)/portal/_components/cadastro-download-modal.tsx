@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { detectarTipoDocumento } from '@ged/utils';
 import type { PublicDocumentDto, RegisterAccessInput } from '@/types';
 import { useRegisterAccess } from '@/hooks/use-public-documents';
+import { Dialog } from '@/components/ui/dialog';
 import { downloadPublicFile } from '@/lib/public-download';
 import { saveVisitante } from './use-portal-download';
 import { cadastroDownloadSchema, type CadastroDownloadFormData } from './cadastro-download-schema';
@@ -28,19 +27,11 @@ export function CadastroDownloadModal({ document: doc, onClose }: CadastroDownlo
     register,
     handleSubmit,
     control,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<CadastroDownloadFormData>({
     resolver: zodResolver(cadastroDownloadSchema),
     defaultValues: { email: '', nome: '', documento: '' },
   });
-
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
 
   function onSubmit(data: CadastroDownloadFormData) {
     const tipoDocumento = detectarTipoDocumento(data.documento);
@@ -68,58 +59,22 @@ export function CadastroDownloadModal({ document: doc, onClose }: CadastroDownlo
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="cadastro-download-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Dialog
+      title="Cadastro para download"
+      description={
+        <>
+          <p>Este documento exige um cadastro rápido antes do download.</p>
+          <p className="mt-2 font-medium text-primary">{doc.nome}</p>
+        </>
+      }
+      onClose={onClose}
+      onSubmit={handleSubmit(onSubmit)}
+      submitLabel="Cadastrar e baixar"
+      pendingLabel="Enviando…"
+      isPending={registerAccess.isPending}
+      isDirty={isDirty}
     >
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <div className="mb-1 flex items-start justify-between gap-4">
-          <div>
-            <h2 id="cadastro-download-title" className="text-lg font-semibold text-slate-900">
-              Cadastro para download
-            </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Este documento exige um cadastro rápido antes do download.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar"
-            className="shrink-0 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <p className="mb-5 truncate text-sm font-medium text-indigo-600">{doc.nome}</p>
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <CadastroDownloadFields register={register} control={control} errors={errors} />
-
-          <div className="flex justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-slate-600 transition-colors hover:text-slate-900"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={registerAccess.isPending}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
-            >
-              {registerAccess.isPending ? 'Enviando…' : 'Cadastrar e baixar'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      <CadastroDownloadFields register={register} control={control} errors={errors} />
+    </Dialog>
   );
 }

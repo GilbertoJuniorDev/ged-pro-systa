@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { JwtPayload } from '@ged/types';
+import { errorDetails } from './error-details';
 import { ErrorLogsService } from '../../modules/error-logs/error-logs.service';
 import {
   ERROR_LOG_LEVEL,
@@ -65,6 +66,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         code,
         message,
         statusCode,
+        ...errorDetails(exceptionResponse),
       },
       timestamp: new Date().toISOString(),
     });

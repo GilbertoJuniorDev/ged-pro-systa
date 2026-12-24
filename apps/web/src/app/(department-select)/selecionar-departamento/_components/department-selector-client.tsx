@@ -1,76 +1,70 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { signOut, useSession } from 'next-auth/react';
 import { toast } from 'sonner';
-import { Building2, FolderX, Loader2, ShieldCheck } from 'lucide-react';
+import { FolderX, LogOut, Settings } from 'lucide-react';
+import { Logo } from '@/components/branding/logo';
+import type { SessionDepartment } from '@/lib/active-department';
 import { cn } from '@/lib/utils';
+import { DepartmentCards, MAX_WITHOUT_SEARCH, type SelectableDepartment } from './department-cards';
 
-interface Departamento {
-  readonly id: string;
-  readonly nome: string;
-}
+const FOOTER_ACTION =
+  'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 interface DepartmentSelectorClientProps {
-  readonly departamentos: Departamento[];
-  readonly role: string;
+  readonly departamentos: readonly SelectableDepartment[];
+  /** Administrador sem departamentos: pode ir cadastrá-los. */
+  readonly canOpenSettings: boolean;
   readonly name: string;
 }
 
 export function DepartmentSelectorClient({
   departamentos,
-  role,
+  canOpenSettings,
   name,
 }: DepartmentSelectorClientProps) {
   const router = useRouter();
   const { update } = useSession();
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [isAdminPending, setIsAdminPending] = useState(false);
 
-  const isBusy = pendingId !== null || isAdminPending;
   const firstName = name?.trim().split(' ')[0] || 'usuário';
 
-  async function handleSelectDepartment(departamento: Departamento) {
-    if (isBusy) return;
+  async function handleSelectDepartment(departamento: SessionDepartment) {
+    if (pendingId !== null) return;
     setPendingId(departamento.id);
     try {
-      await update({ selectedDepartmentId: departamento.id, viewMode: 'department' });
+      const session = await update({ selectedDepartmentId: departamento.id });
+      if (session?.user?.selectedDepartmentId !== departamento.id) {
+        throw new Error('Departamento recusado pela sessão');
+      }
       router.push('/');
     } catch {
       toast.error('Não foi possível selecionar o departamento. Tente novamente.');
+      router.refresh(); // a lista pode ter mudado
       setPendingId(null);
     }
   }
 
-  async function handleAdminAccess() {
-    if (isBusy) return;
-    setIsAdminPending(true);
-    try {
-      await update({ selectedDepartmentId: null, viewMode: 'admin' });
-      router.push('/admin/settings');
-    } catch {
-      toast.error('Não foi possível entrar na visualização admin. Tente novamente.');
-      setIsAdminPending(false);
-    }
-  }
-
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-background">
+    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-canvas">
       {/* Fundo decorativo */}
       <div className="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-primary opacity-10 mix-blend-multiply blur-3xl" />
       <div className="pointer-events-none absolute -left-24 bottom-0 h-96 w-96 rounded-full bg-secondary opacity-10 mix-blend-multiply blur-3xl" />
 
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-16 sm:px-10">
+      <main
+        className={cn(
+          'relative z-10 flex flex-1 flex-col items-center px-6 py-10 sm:px-10 sm:py-16',
+          // Com busca, a lista encolhe ao digitar: centralizada, o campo sairia do lugar.
+          departamentos.length <= MAX_WITHOUT_SEARCH && 'justify-center',
+        )}
+      >
         <div className="w-full max-w-4xl animate-fade-in">
           {/* Logo */}
           <div className="mb-10 flex items-center justify-center">
-            <div className="mr-3 flex h-8 w-8 items-center justify-center rounded-lg bg-primary shadow-md">
-              <svg className="h-5 w-5 text-primary-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-            </div>
-            <span className="text-lg font-bold tracking-tight text-foreground">GED Pro</span>
+            <Logo scope="system" />
           </div>
 
           {/* Cabeçalho */}
@@ -79,7 +73,9 @@ export function DepartmentSelectorClient({
               Olá, {firstName}
             </h1>
             <p className="text-lg text-muted-foreground">
-              Selecione um departamento para continuar
+              {departamentos.length > 0
+                ? 'Em qual departamento você vai trabalhar agora?'
+                : 'Não há departamento disponível para você'}
             </p>
           </div>
 
@@ -91,76 +87,37 @@ export function DepartmentSelectorClient({
               </span>
               <div>
                 <h2 className="text-lg font-semibold text-foreground">
-                  Nenhum departamento vinculado
+                  Nenhum departamento disponível
                 </h2>
                 <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                  Você ainda não está vinculado a nenhum departamento. Entre em contato com um
-                  administrador para solicitar acesso.
+                  {canOpenSettings
+                    ? 'O sistema ainda não tem departamentos ativos. Cadastre ou reative um em Configurações para começar a trabalhar.'
+                    : 'Você não está vinculado a nenhum departamento ativo. Peça acesso a um administrador.'}
                 </p>
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-              {departamentos.map((departamento) => {
-                const isThisPending = pendingId === departamento.id;
-                return (
-                  <button
-                    key={departamento.id}
-                    type="button"
-                    onClick={() => handleSelectDepartment(departamento)}
-                    disabled={isBusy}
-                    aria-busy={isThisPending}
-                    className={cn(
-                      'group relative flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-border bg-surface px-6 py-8 text-center transition-all duration-200',
-                      'hover:-translate-y-0.5 hover:border-primary hover:bg-primary-soft hover:shadow-lg',
-                      'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                      'active:scale-[0.98]',
-                      isBusy && !isThisPending && 'pointer-events-none opacity-50',
-                      isThisPending && 'border-primary bg-primary-soft',
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        'flex h-12 w-12 items-center justify-center rounded-full bg-primary-soft text-primary transition-colors duration-200',
-                        'group-hover:bg-primary group-hover:text-primary-foreground',
-                        isThisPending && 'bg-primary text-primary-foreground',
-                      )}
-                    >
-                      {isThisPending ? (
-                        <Loader2 className="h-5 w-5 animate-spin" />
-                      ) : (
-                        <Building2 className="h-5 w-5" />
-                      )}
-                    </span>
-                    <span className="text-base font-semibold text-foreground">
-                      {departamento.nome}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <DepartmentCards
+              departamentos={departamentos}
+              pendingId={pendingId}
+              onSelect={(departamento) => void handleSelectDepartment(departamento)}
+            />
           )}
         </div>
-      </div>
+      </main>
 
-      {/* Escape hatch — apenas SUPER_ADMIN */}
-      {(role === 'SUPER_ADMIN' || role === 'ADMIN') && (
-        <div className="relative z-10 flex justify-end px-6 pb-6 sm:px-10">
-          <button
-            type="button"
-            onClick={handleAdminAccess}
-            disabled={isBusy}
-            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-primary disabled:pointer-events-none disabled:opacity-50"
-          >
-            {isAdminPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <ShieldCheck className="h-3.5 w-3.5" />
-            )}
-            Visualização Admin
-          </button>
-        </div>
-      )}
+      <div className="relative z-10 flex flex-wrap justify-end gap-2 px-6 pb-6 sm:px-10">
+        {canOpenSettings && (
+          <Link href="/admin/departamentos" className={FOOTER_ACTION}>
+            <Settings className="size-4" aria-hidden="true" />
+            Abrir Configurações
+          </Link>
+        )}
+        <button type="button" onClick={() => signOut({ callbackUrl: '/login' })} className={FOOTER_ACTION}>
+          <LogOut className="size-4" aria-hidden="true" />
+          Sair
+        </button>
+      </div>
     </div>
   );
 }

@@ -97,9 +97,9 @@ describe('PortalAppearanceController', () => {
   it('DELETE /logo delegates to service.deleteLogo', async () => {
     service.deleteLogo.mockResolvedValue(mockSetting({ logoPath: null, logoVersion: 2 }));
 
-    const result = await controller.deleteLogo(user);
+    const result = await controller.deleteLogo(user, 'dark');
 
-    expect(service.deleteLogo).toHaveBeenCalledWith('user-1');
+    expect(service.deleteLogo).toHaveBeenCalledWith('user-1', 'dark');
     expect(result.hasLogo).toBe(false);
   });
 });

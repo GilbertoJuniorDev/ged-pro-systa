@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { LOGO_FORMAT_MESSAGE } from '@ged/types';
 import { randomUUID } from 'node:crypto';
 import { createReadStream, promises as fs } from 'node:fs';
-import { dirname, extname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { ReadStream } from 'node:fs';
 
 export type LogoScope = 'system' | 'portal';
@@ -13,11 +14,31 @@ export interface SavedLogo {
   readonly mimeType: string;
 }
 
-const EXTENSION_BY_MIME_TYPE: Record<string, string> = {
-  'image/png': '.png',
-  'image/jpeg': '.jpg',
-  'image/webp': '.webp',
-};
+interface LogoFormat {
+  readonly mimeType: string;
+  readonly extension: string;
+}
+
+/**
+ * Formato pelos primeiros bytes: o nome e o tipo declarados no envio não provam nada. Só PNG e
+ * WebP. SVG fica de fora porque pode trazer script e o arquivo é servido sem login; JPEG, porque
+ * não tem fundo transparente (os já guardados continuam sendo servidos).
+ */
+function detectLogoFormat(buffer: Buffer): LogoFormat | null {
+  if (
+    buffer.toString('latin1', 0, 8) === '\x89PNG\r\n\x1a\n' &&
+    buffer.toString('latin1', 12, 16) === 'IHDR'
+  ) {
+    return { mimeType: 'image/png', extension: '.png' };
+  }
+  if (
+    buffer.toString('latin1', 0, 4) === 'RIFF' &&
+    /^WEBPVP8[ LX]$/.test(buffer.toString('latin1', 8, 16))
+  ) {
+    return { mimeType: 'image/webp', extension: '.webp' };
+  }
+  return null;
+}
 
 function isEnoent(error: unknown): boolean {
   return (
@@ -49,19 +70,17 @@ export class LogoStorageService {
   }
 
   async save(scope: LogoScope, file: Express.Multer.File): Promise<SavedLogo> {
-    // `extname` devolve '' (string vazia) e nunca null/undefined, então um `??` aqui
-    // nunca dispararia e um upload sem extensão geraria arquivo sem sufixo.
-    const originalExtension = extname(file.originalname);
-    const extension =
-      EXTENSION_BY_MIME_TYPE[file.mimetype] ??
-      (originalExtension.length > 0 ? originalExtension : '.png');
-    const relativePath = `${scope}/logo-${randomUUID()}${extension}`;
+    const format = detectLogoFormat(file.buffer);
+    if (!format) {
+      throw new BadRequestException(LOGO_FORMAT_MESSAGE);
+    }
+    const relativePath = `${scope}/logo-${randomUUID()}${format.extension}`;
     const absolutePath = this.absolutePathFor(relativePath);
 
     await fs.mkdir(dirname(absolutePath), { recursive: true });
     await fs.writeFile(absolutePath, file.buffer);
 
-    return { path: relativePath, mimeType: file.mimetype };
+    return { path: relativePath, mimeType: format.mimeType };
   }
 
   getReadStream(relativePath: string): ReadStream {

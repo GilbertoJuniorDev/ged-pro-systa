@@ -19,14 +19,18 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import type { JwtPayload } from '@ged/types';
+import type { DossiesIndicadoresDto, JwtPayload } from '@ged/types';
+import { DOSSIE_STATUS, MODO_USO } from '@ged/database';
 import type { Dossie } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
+import { auditarCascataNivelAcesso } from '../nivel-acesso/auditar-cascata';
 import { DossiesService } from './dossies.service';
 import { CreateDossieDto } from './dto/create-dossie.dto';
 import { UpdateDossieDto } from './dto/update-dossie.dto';
 import { DossieResponseDto } from './dto/dossie-response.dto';
-import { QueryDossieDto } from './dto/query-dossie.dto';
+import { ReabrirDto } from '../../common/dto/reabrir.dto';
+import { QueryDossieDto, QueryIndicadoresDossieDto } from './dto/query-dossie.dto';
 
 interface PaginatedDossieResponse {
   readonly data: DossieResponseDto[];
@@ -43,11 +47,20 @@ export class DossiesController {
   constructor(
     private readonly dossiesService: DossiesService,
     private readonly auditLogsService: AuditLogsService,
+    private readonly modoUsoService: ModoUsoService,
   ) {}
+
+  // No RED, respostas de Dossiê omitem a Temporalidade (spec #30, "Modo de uso").
+  private exibeCicloDeVida(): Promise<boolean> {
+    return this.modoUsoService.permite([MODO_USO.GED]);
+  }
 
   private async toResponse(dossie: Dossie, user: JwtPayload): Promise<DossieResponseDto> {
     const counts = await this.dossiesService.countDocumentsByDossie([dossie.id], user);
-    return new DossieResponseDto({ ...dossie, documentsCount: counts.get(dossie.id) ?? 0 });
+    return new DossieResponseDto(
+      { ...dossie, documentsCount: counts.get(dossie.id) ?? 0 },
+      await this.exibeCicloDeVida(),
+    );
   }
 
   @Get()
@@ -62,11 +75,26 @@ export class DossiesController {
       result.data.map((d) => d.id),
       user,
     );
+    const exibirCicloDeVida = await this.exibeCicloDeVida();
     const data = result.data.map(
       (dossie) =>
-        new DossieResponseDto({ ...dossie, documentsCount: counts.get(dossie.id) ?? 0 }),
+        new DossieResponseDto(
+          { ...dossie, documentsCount: counts.get(dossie.id) ?? 0 },
+          exibirCicloDeVida,
+        ),
     );
     return { data, total: result.total, page: result.page, limit: result.limit };
+  }
+
+  // Antes de ':id' para não ser capturada como id.
+  @Get('indicadores')
+  @ApiOperation({ summary: 'Totais gerais dos filtros da lista de Dossiês, sem página' })
+  @ApiResponse({ status: 200, description: 'Total, abertos, encerrados e uso de Classe' })
+  indicadores(
+    @Query() query: QueryIndicadoresDossieDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<DossiesIndicadoresDto> {
+    return this.dossiesService.indicadores(query, user);
   }
 
   @Get(':id')
@@ -92,7 +120,7 @@ export class DossiesController {
     @CurrentUser() currentUser: JwtPayload,
     @Body() dto: CreateDossieDto,
   ): Promise<DossieResponseDto> {
-    const dossie = await this.dossiesService.create(dto);
+    const dossie = await this.dossiesService.create(dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'CRIAR_DOSSIE',
@@ -103,13 +131,18 @@ export class DossiesController {
         id: dossie.id,
         nome: dossie.nome,
         descricao: dossie.descricao,
-        isActive: dossie.isActive,
+        status: dossie.status,
         departamentoId: dossie.departamentoId,
+        classeId: dossie.classeId,
+        nivelAcesso: dossie.nivelAcesso,
       },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return new DossieResponseDto({ ...dossie, documentsCount: 0 });
+    return new DossieResponseDto(
+      { ...dossie, documentsCount: 0 },
+      await this.exibeCicloDeVida(),
+    );
   }
 
   @Patch(':id')
@@ -123,8 +156,8 @@ export class DossiesController {
     @Param('id') id: string,
     @Body() dto: UpdateDossieDto,
   ): Promise<DossieResponseDto> {
-    const before = await this.dossiesService.findOne(id);
-    const dossie = await this.dossiesService.update(id, dto);
+    const before = await this.dossiesService.findOne(id, currentUser);
+    const { dossie, alteracoesEmCascata } = await this.dossiesService.update(id, dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'ATUALIZAR_DOSSIE',
@@ -134,16 +167,91 @@ export class DossiesController {
         id: before.id,
         nome: before.nome,
         descricao: before.descricao,
-        isActive: before.isActive,
+        status: before.status,
         departamentoId: before.departamentoId,
+        classeId: before.classeId,
+        nivelAcesso: before.nivelAcesso,
       },
       dadosNovos: {
         id: dossie.id,
         nome: dossie.nome,
         descricao: dossie.descricao,
-        isActive: dossie.isActive,
+        status: dossie.status,
         departamentoId: dossie.departamentoId,
+        classeId: dossie.classeId,
+        nivelAcesso: dossie.nivelAcesso,
       },
+      ipCliente: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+    });
+    auditarCascataNivelAcesso(
+      this.auditLogsService,
+      alteracoesEmCascata,
+      { entidade: 'Dossie', entidadeId: dossie.id },
+      {
+        usuarioId: currentUser.sub,
+        ipCliente: req.ip ?? null,
+        userAgent: req.headers['user-agent'] ?? null,
+      },
+    );
+    return this.toResponse(dossie, currentUser);
+  }
+
+  @Patch(':id/encerrar')
+  @Permissions('DOSSIES_MANAGE')
+  @ApiOperation({ summary: 'Encerrar um dossiê' })
+  @ApiResponse({ status: 200, description: 'Dossiê encerrado com sucesso' })
+  @ApiResponse({ status: 404, description: 'Dossiê não encontrado' })
+  @ApiResponse({ status: 409, description: 'Dossiê já encerrado ou em Arquivo encerrado' })
+  async encerrar(
+    @Req() req: HttpRequest,
+    @CurrentUser() currentUser: JwtPayload,
+    @Param('id') id: string,
+  ): Promise<DossieResponseDto> {
+    const dossie = await this.dossiesService.encerrar(id, currentUser);
+    const response = await this.toResponse(dossie, currentUser);
+    void this.auditLogsService.log({
+      usuarioId: currentUser.sub,
+      acao: 'ENCERRAR_DOSSIE',
+      entidade: 'Dossie',
+      entidadeId: dossie.id,
+      dadosAnteriores: { status: DOSSIE_STATUS.ABERTO, dataEncerramento: null },
+      dadosNovos: {
+        status: response.status,
+        dataEncerramento: response.dataEncerramento,
+        temporalidadeId: dossie.temporalidadeId,
+      },
+      ipCliente: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+    });
+    return response;
+  }
+
+  @Patch(':id/reabrir')
+  @Permissions('DOSSIES_MANAGE')
+  @ApiOperation({ summary: 'Reabrir um dossiê encerrado (exige motivo)' })
+  @ApiResponse({ status: 200, description: 'Dossiê reaberto com sucesso' })
+  @ApiResponse({ status: 404, description: 'Dossiê não encontrado' })
+  @ApiResponse({
+    status: 409,
+    description: 'Dossiê já aberto, em Arquivo encerrado ou com documento fora da Fase Corrente',
+  })
+  async reabrir(
+    @Req() req: HttpRequest,
+    @CurrentUser() currentUser: JwtPayload,
+    @Param('id') id: string,
+    @Body() dto: ReabrirDto,
+  ): Promise<DossieResponseDto> {
+    const before = await this.dossiesService.findOne(id, currentUser);
+    const anterior = new DossieResponseDto({ ...before, documentsCount: 0 });
+    const dossie = await this.dossiesService.reabrir(id, currentUser);
+    void this.auditLogsService.log({
+      usuarioId: currentUser.sub,
+      acao: 'REABRIR_DOSSIE',
+      entidade: 'Dossie',
+      entidadeId: dossie.id,
+      dadosAnteriores: { status: anterior.status, dataEncerramento: anterior.dataEncerramento },
+      dadosNovos: { status: dossie.status, motivo: dto.motivo },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
@@ -161,8 +269,8 @@ export class DossiesController {
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
   ): Promise<void> {
-    const before = await this.dossiesService.findOne(id);
-    await this.dossiesService.remove(id);
+    const before = await this.dossiesService.findOne(id, currentUser);
+    await this.dossiesService.remove(id, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'DELETAR_DOSSIE',
@@ -172,8 +280,10 @@ export class DossiesController {
         id: before.id,
         nome: before.nome,
         descricao: before.descricao,
-        isActive: before.isActive,
+        status: before.status,
         departamentoId: before.departamentoId,
+        classeId: before.classeId,
+        nivelAcesso: before.nivelAcesso,
       },
       dadosNovos: null,
       ipCliente: req.ip ?? null,

@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { Company } from '@ged/database';
+import type { Company, ModoUso } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import type {
   ICompanyRepository,
@@ -23,12 +23,17 @@ export class CompanyService {
 
   async getSingleton(): Promise<Company> {
     const company = await this.companyRepository.findSingleton();
-    if (!company) throw new NotFoundException('Company not registered');
+    if (!company) throw new NotFoundException('Dados da Empresa ainda não cadastrados');
     return company;
   }
 
   findSingletonOrNull(): Promise<Company | null> {
     return this.companyRepository.findSingleton();
+  }
+
+  /** Grava só o Modo de uso — regras e auditoria da troca ficam em `ModoUsoService.trocar`. */
+  alterarModoUso(id: string, modoUso: ModoUso, modoAlteradoEm: Date): Promise<Company> {
+    return this.companyRepository.alterarModoUso(id, modoUso, modoAlteradoEm);
   }
 
   async upsert(
@@ -38,7 +43,7 @@ export class CompanyService {
     const existing = await this.companyRepository.findSingleton();
 
     if (!existing && (await this.cnpjConflictExists(data.cnpj))) {
-      throw new ConflictException('CNPJ already registered');
+      throw new ConflictException('CNPJ já cadastrado');
     }
 
     const saved = await this.companyRepository.upsert(data);

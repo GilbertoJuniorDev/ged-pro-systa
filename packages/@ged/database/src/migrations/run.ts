@@ -35,6 +35,23 @@ import { AddArquivoIdToDossies1782950400013 } from './1782950400013-AddArquivoId
 import { MakeDocumentClassificationOptional1782950400014 } from './1782950400014-MakeDocumentClassificationOptional';
 import { CreateAppearanceSettings1782950400015 } from './1782950400015-CreateAppearanceSettings';
 import { AddUseDefaultThemeToAppearance1782950400016 } from './1782950400016-AddUseDefaultThemeToAppearance';
+import { AddModoUsoToCompany1782950432000 } from './1782950432000-AddModoUsoToCompany';
+import { RenameConfidencialidadeToNivelAcesso1782950433000 } from './1782950433000-RenameConfidencialidadeToNivelAcesso';
+import { AddNivelAcessoToArquivoDossie1782950434000 } from './1782950434000-AddNivelAcessoToArquivoDossie';
+import { CreateClassesAndTemporalidades1782950435000 } from './1782950435000-CreateClassesAndTemporalidades';
+import { DropDocumentSeries1782950438000 } from './1782950438000-DropDocumentSeries';
+import { FasePermanenteEFaseDesde1782950441000 } from './1782950441000-FasePermanenteEFaseDesde';
+import { EncerramentoDossieArquivo1782950442000 } from './1782950442000-EncerramentoDossieArquivo';
+import { AddLixeiraToDocuments1782950443000 } from './1782950443000-AddLixeiraToDocuments';
+import { AddExclusaoPendenteToDocuments1782950444000 } from './1782950444000-AddExclusaoPendenteToDocuments';
+import { AddProtocoloToDocuments1782950445000 } from './1782950445000-AddProtocoloToDocuments';
+import { CreateTiposDocumentais1782950446000 } from './1782950446000-CreateTiposDocumentais';
+import { AddSiglaToDepartments1782950447000 } from './1782950447000-AddSiglaToDepartments';
+import { CreateEnderecamento1782950448000 } from './1782950448000-CreateEnderecamento';
+import { PaletaPadraoSysta1782950502000 } from './1782950502000-PaletaPadraoSysta';
+import { AddIconeCorToDepartments1782950507000 } from './1782950507000-AddIconeCorToDepartments';
+import { AddSemClasseDesdeToDocuments1782950520000 } from './1782950520000-AddSemClasseDesdeToDocuments';
+import { AddLogoEscuroToAppearance1782950524000 } from './1782950524000-AddLogoEscuroToAppearance';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -81,6 +98,23 @@ const dataSource = new DataSource({
     MakeDocumentClassificationOptional1782950400014,
     CreateAppearanceSettings1782950400015,
     AddUseDefaultThemeToAppearance1782950400016,
+    AddModoUsoToCompany1782950432000,
+    RenameConfidencialidadeToNivelAcesso1782950433000,
+    AddNivelAcessoToArquivoDossie1782950434000,
+    CreateClassesAndTemporalidades1782950435000,
+    DropDocumentSeries1782950438000,
+    FasePermanenteEFaseDesde1782950441000,
+    EncerramentoDossieArquivo1782950442000,
+    AddLixeiraToDocuments1782950443000,
+    AddExclusaoPendenteToDocuments1782950444000,
+    AddProtocoloToDocuments1782950445000,
+    CreateTiposDocumentais1782950446000,
+    AddSiglaToDepartments1782950447000,
+    CreateEnderecamento1782950448000,
+    PaletaPadraoSysta1782950502000,
+    AddIconeCorToDepartments1782950507000,
+    AddSemClasseDesdeToDocuments1782950520000,
+    AddLogoEscuroToAppearance1782950524000,
   ],
   migrationsTableName: 'migrations',
 });

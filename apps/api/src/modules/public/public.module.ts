@@ -9,6 +9,7 @@ import { PublicDocumentsController } from './public-documents.controller';
 import { PublicDocumentsService } from './public-documents.service';
 import { PublicDocumentsRepository } from './public-documents.repository';
 import { PublicAppearanceController } from './public-appearance.controller';
+import { PublicModoUsoController } from './public-modo-uso.controller';
 
 @Module({
   imports: [
@@ -25,7 +26,7 @@ import { PublicAppearanceController } from './public-appearance.controller';
       }),
     }),
   ],
-  controllers: [PublicDocumentsController, PublicAppearanceController],
+  controllers: [PublicDocumentsController, PublicAppearanceController, PublicModoUsoController],
   providers: [PublicDocumentsService, PublicDocumentsRepository],
 })
 export class PublicModule {}

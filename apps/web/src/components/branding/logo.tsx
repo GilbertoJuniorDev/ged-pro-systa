@@ -2,38 +2,38 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { PRODUCT_NAME } from '@ged/types';
 import { buildLogoUrl, type LogoScope } from '@/lib/appearance';
 import { tokenVar } from '@/lib/theme-style';
+import { cn } from '@/lib/utils';
+import type { LogoBackground } from '@/types';
 import { usePublicPortalAppearance, usePublicSystemAppearance } from '@/hooks/use-public-appearance';
+import { BrandMark, hasBrandLockup } from './brand-mark';
 
 interface LogoProps {
   readonly scope: LogoScope;
   readonly variant?: 'mark' | 'mark+wordmark';
+  /** Sobre a barra lateral: o nome usa o texto dela, legível com qualquer Paleta. */
+  readonly onSidebar?: boolean;
   readonly className?: string;
 }
 
-const WORDMARK: Record<LogoScope, string> = {
-  system: 'GED Pro',
-  portal: 'GED Pro',
-};
-
-// Sistema: tokens semânticos (ADR 0002). Portal: aliases próprios até a fatia do portal.
-const MARK_COLOR_VAR: Record<LogoScope, string> = {
-  system: tokenVar('primary'),
-  portal: 'var(--portal-color-primary)',
-};
-
-const MARK_FOREGROUND_VAR: Record<LogoScope, string> = {
-  system: tokenVar('primary-foreground'),
-  portal: 'var(--portal-color-primary-foreground)',
-};
+/**
+ * Logos enviados a mostrar. Com os dois, ambos vão no HTML e o CSS mostra o do fundo, como na
+ * marca padrão (`BrandMark`): sem piscar na hidratação, e certo em trechos de Tema fixo.
+ */
+const ONE_FOR_BOTH = [{ background: undefined, visibility: 'block' }] as const;
+const ONE_PER_BACKGROUND = [
+  { background: 'light', visibility: 'on-light-only' },
+  { background: 'dark', visibility: 'on-dark-only' },
+] as const satisfies readonly { readonly background: LogoBackground; readonly visibility: string }[];
 
 /**
  * Logo compartilhado do sistema/portal — usa o logo customizado (upload do admin) quando
- * configurado, com fallback para a marca "documento" embutida. `scope` decide de qual
+ * configurado, com fallback para a marca da Systa (`lib/brand-files.ts`). `scope` decide de qual
  * config (sistema ou portal — independentes) ler `hasLogo`/`logoVersion`.
  */
-export function Logo({ scope, variant = 'mark+wordmark', className }: LogoProps) {
+export function Logo({ scope, variant = 'mark+wordmark', onSidebar = false, className }: LogoProps) {
   const systemQuery = usePublicSystemAppearance(scope === 'system');
   const portalQuery = usePublicPortalAppearance(scope === 'portal');
   const { data } = scope === 'system' ? systemQuery : portalQuery;
@@ -46,57 +46,57 @@ export function Logo({ scope, variant = 'mark+wordmark', className }: LogoProps)
   useEffect(() => setFailed(false), [logoVersion, scope]);
 
   const hasLogo = (data?.hasLogo ?? false) && !failed;
-  const logoUrl = buildLogoUrl(scope, logoVersion);
+  const logos = data?.hasLightLogo && data.hasDarkLogo ? ONE_PER_BACKGROUND : ONE_FOR_BOTH;
 
   // O fallback para a marca padrão é visualmente indistinguível de "sem logo" — sem
   // este aviso uma falha (ex.: CORP bloqueando a imagem) volta a ser invisível.
-  const handleLogoError = () => {
+  const handleLogoError = (logoUrl: string) => {
     console.warn(`[Logo] Falha ao carregar o logo (${scope}) em ${logoUrl}; usando a marca padrão.`);
     setFailed(true);
   };
 
+  const showLockup = !hasLogo && variant === 'mark+wordmark' && hasBrandLockup();
+
   return (
-    <span className={`inline-flex items-center gap-3 ${className ?? ''}`}>
+    // Logo largo e nome que não cabem lado a lado ficam um sobre o outro.
+    <span
+      data-logo
+      className={cn('inline-flex max-w-full items-center gap-x-2.5', hasLogo && 'flex-wrap gap-y-0.5', className)}
+    >
       {hasLogo ? (
-        <span className="relative block h-8 w-8 shrink-0">
-          <Image
-            src={logoUrl}
-            alt={WORDMARK[scope]}
-            fill
-            sizes="32px"
-            style={{ objectFit: 'contain' }}
-            // `unoptimized` é obrigatório aqui, não uma otimização: buildLogoUrl usa
-            // NEXT_PUBLIC_API_URL (http://localhost:3333), que só faz sentido para o
-            // BROWSER. O otimizador de imagem do Next roda no servidor -- dentro do
-            // container `web`, em Docker -- onde localhost:3333 não tem nada escutando
-            // (a API responde em http://api:3333). Sem isto o logo simplesmente não
-            // carrega em Docker. Servir direto também não custa nada: é um PNG de 32px.
-            unoptimized
-            onError={handleLogoError}
-          />
-        </span>
+        logos.map(({ background, visibility }) => {
+          const logoUrl = buildLogoUrl(scope, logoVersion, background);
+          return (
+            <span key={visibility} className={visibility}>
+              <Image
+                src={logoUrl}
+                alt={PRODUCT_NAME}
+                // Só o espaço reservado até a imagem chegar: a proporção de verdade é a dela.
+                width={32}
+                height={32}
+                className={cn('h-8 w-auto object-contain', variant === 'mark' ? 'max-w-14' : 'max-w-40')}
+                // `unoptimized` é obrigatório aqui, não uma otimização: buildLogoUrl usa
+                // NEXT_PUBLIC_API_URL (http://localhost:3333), que só faz sentido para o
+                // BROWSER. O otimizador de imagem do Next roda no servidor -- dentro do
+                // container `web`, em Docker -- onde localhost:3333 não tem nada escutando
+                // (a API responde em http://api:3333). Sem isto o logo simplesmente não
+                // carrega em Docker. Servir direto também não custa nada: é uma imagem pequena.
+                unoptimized
+                onError={() => handleLogoError(logoUrl)}
+              />
+            </span>
+          );
+        })
       ) : (
-        <span
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg shadow-md"
-          style={{ backgroundColor: MARK_COLOR_VAR[scope] }}
-        >
-          <svg
-            className="h-5 w-5"
-            style={{ color: MARK_FOREGROUND_VAR[scope] }}
-            fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-            />
-          </svg>
-        </span>
+        <BrandMark kind={showLockup ? 'lockup' : 'mark'} />
       )}
 
-      {variant === 'mark+wordmark' && (
-        <span className="text-xl font-bold tracking-tight" style={{ color: MARK_COLOR_VAR[scope] }}>
-          {WORDMARK[scope]}
+      {variant === 'mark+wordmark' && !showLockup && (
+        <span
+          className="whitespace-nowrap font-heading text-lg leading-6 font-bold tracking-tight"
+          style={{ color: tokenVar(onSidebar ? 'sidebar-foreground' : 'primary') }}
+        >
+          {PRODUCT_NAME}
         </span>
       )}
     </span>

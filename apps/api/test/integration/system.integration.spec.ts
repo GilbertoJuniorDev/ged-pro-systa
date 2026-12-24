@@ -22,7 +22,7 @@ describe('SystemController (integration)', () => {
   let mockDataSource: { query: jest.Mock };
   let mockRedisClient: { ping: jest.Mock };
 
-  function makeToken(role: 'ADMIN' | 'VIEWER'): string {
+  function makeToken(role: 'SUPER_ADMIN' | 'ADMIN' | 'VIEWER'): string {
     return jwtService.sign({ sub: 'user-uuid-1', email: 'user@ged.local', role });
   }
 
@@ -77,67 +77,61 @@ describe('SystemController (integration)', () => {
     await app.close();
   });
 
+  const get = (path: string, role: 'SUPER_ADMIN' | 'ADMIN' | 'VIEWER') =>
+    request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${makeToken(role)}`);
+
   describe('GET /system/version', () => {
-    it('should return 200 with SystemVersionDto when authenticated', async () => {
-      const token = makeToken('VIEWER');
+    it.each(['SUPER_ADMIN', 'ADMIN', 'VIEWER'] as const)(
+      'should tell %s only the product name and version, nothing about the environment',
+      async (role) => {
+        const { body } = await get('/system/version', role).expect(200);
 
-      const { body } = await request(app.getHttpServer())
-        .get('/system/version')
-        .set('Authorization', `Bearer ${token}`)
-        .expect(200);
-
-      expect(body.success).toBe(true);
-      expect(body.data.appName).toBe('GED Pro');
-      expect(body.data.version).toBeDefined();
-      expect(body.data.environment).toBeDefined();
-    });
+        expect(body.data).toEqual({
+          appName: 'Systa GED Pro',
+          version: expect.stringMatching(/^\d+\.\d+\.\d+$/),
+        });
+      },
+    );
 
     it('should return 401 when no token is provided', () => {
       return request(app.getHttpServer()).get('/system/version').expect(401);
     });
   });
 
-  describe('GET /system/version/admin', () => {
-    it('should return 403 when user is not ADMIN', async () => {
-      const token = makeToken('VIEWER');
+  describe.each(['/system/version/admin', '/system/resources'])('GET %s', (path) => {
+    it.each(['ADMIN', 'VIEWER'] as const)('should refuse %s without leaking details', async (role) => {
+      const { body } = await get(path, role).expect(403);
 
-      await request(app.getHttpServer())
-        .get('/system/version/admin')
-        .set('Authorization', `Bearer ${token}`)
-        .expect(403);
+      expect(body.data).toBeUndefined();
     });
 
-    it('should return 200 with AdminSystemVersionDto when user is ADMIN', async () => {
-      const adminToken = makeToken('ADMIN');
+    it('should return 401 when no token is provided', () => {
+      return request(app.getHttpServer()).get(path).expect(401);
+    });
 
-      const mockUsersServiceInModule = app.get<{ findById: jest.Mock }>('UsersService');
-      mockUsersServiceInModule.findById.mockResolvedValue({
-        id: 'user-uuid-1',
-        email: 'admin@ged.local',
-        role: 'ADMIN',
-        isActive: true,
+    it('should answer the Super Admin', async () => {
+      await get(path, 'SUPER_ADMIN').expect(200);
+    });
+  });
+
+  describe('GET /system/version/admin', () => {
+    it('should give the Super Admin the services, the environment and when the API started', async () => {
+      const { body } = await get('/system/version/admin', 'SUPER_ADMIN').expect(200);
+
+      expect(body.data).toMatchObject({
+        dbStatus: 'online',
+        redisStatus: 'online',
+        environment: expect.any(String),
+        nodeVersion: expect.any(String),
+        dependencies: expect.any(Array),
       });
-
-      const { body } = await request(app.getHttpServer())
-        .get('/system/version/admin')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .expect(200);
-
-      expect(body.success).toBe(true);
-      expect(body.data.dbStatus).toBe('online');
-      expect(body.data.redisStatus).toBe('online');
-      expect(body.data.nodeVersion).toBeDefined();
-      expect(body.data.dependencies).toBeInstanceOf(Array);
+      expect(Date.parse(body.data.startedAt)).toBeLessThanOrEqual(Date.now());
     });
 
     it('should return dbStatus offline when database is unavailable', async () => {
       mockDataSource.query.mockRejectedValueOnce(new Error('connection refused'));
-      const adminToken = makeToken('ADMIN');
 
-      const { body } = await request(app.getHttpServer())
-        .get('/system/version/admin')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .expect(200);
+      const { body } = await get('/system/version/admin', 'SUPER_ADMIN').expect(200);
 
       expect(body.data.dbStatus).toBe('offline');
     });

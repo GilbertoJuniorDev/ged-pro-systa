@@ -30,4 +30,14 @@ describe('Pagination', () => {
     render(<Pagination total={2} page={1} limit={20} onPageChange={jest.fn()} itemLabel={['item', 'itens']} />);
     expect(screen.getByText(/2 itens ·/)).toBeInTheDocument();
   });
+
+  it('goes to the last page when the current one no longer exists', () => {
+    const onPageChange = jest.fn();
+    const { rerender } = render(
+      <Pagination total={41} page={3} limit={20} onPageChange={onPageChange} itemLabel={['item', 'itens']} />,
+    );
+    expect(onPageChange).not.toHaveBeenCalled();
+    rerender(<Pagination total={40} page={3} limit={20} onPageChange={onPageChange} itemLabel={['item', 'itens']} />);
+    expect(onPageChange).toHaveBeenCalledWith(2);
+  });
 });

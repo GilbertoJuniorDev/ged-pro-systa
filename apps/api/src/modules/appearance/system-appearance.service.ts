@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AppearanceSetting } from '@ged/database';
-import { DEFAULT_SYSTEM_APPEARANCE } from '@ged/types';
+import { DEFAULT_SYSTEM_APPEARANCE, LOGO_BACKGROUND, type LogoBackground } from '@ged/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { LogoEditor } from './logo-editor';
+import type { LogoFile } from './logo-slots';
 import { LogoStorageService } from './logo-storage.service';
 import {
   SYSTEM_APPEARANCE_REPOSITORY,
@@ -9,19 +11,23 @@ import {
   type UpdateSystemAppearanceColorsData,
 } from './interfaces/system-appearance-repository.interface';
 
-export interface SystemAppearanceLogoFile {
-  readonly stream: NodeJS.ReadableStream;
-  readonly mimeType: string;
-}
-
 @Injectable()
 export class SystemAppearanceService {
+  private readonly logo: LogoEditor<AppearanceSetting>;
+
   constructor(
     @Inject(SYSTEM_APPEARANCE_REPOSITORY)
     private readonly repository: ISystemAppearanceRepository,
-    private readonly logoStorage: LogoStorageService,
+    logoStorage: LogoStorageService,
     private readonly auditLogsService: AuditLogsService,
-  ) {}
+  ) {
+    this.logo = new LogoEditor(
+      { scope: 'system', entidade: 'appearance_settings' },
+      repository,
+      logoStorage,
+      auditLogsService,
+    );
+  }
 
   getSingleton(): Promise<AppearanceSetting> {
     return this.repository.findSingleton();
@@ -73,72 +79,21 @@ export class SystemAppearanceService {
     };
   }
 
-  async uploadLogo(requesterId: string, file: Express.Multer.File): Promise<AppearanceSetting> {
-    const existing = await this.repository.findSingleton();
-    const saved = await this.logoStorage.save('system', file);
-
-    let updated: AppearanceSetting;
-    try {
-      updated = await this.repository.updateLogo({
-        logoPath: saved.path,
-        logoMimeType: saved.mimeType,
-        logoVersion: existing.logoVersion + 1,
-      });
-    } catch (error) {
-      await this.logoStorage.delete(saved.path);
-      throw error;
-    }
-
-    if (existing.logoPath) {
-      this.logoStorage.deleteInBackground(existing.logoPath);
-    }
-
-    void this.auditLogsService.log({
-      usuarioId: requesterId,
-      acao: 'system_appearance.logo_updated',
-      entidade: 'appearance_settings',
-      entidadeId: updated.id,
-      dadosAnteriores: { logoPath: existing.logoPath },
-      dadosNovos: { logoPath: updated.logoPath },
-    });
-
-    return updated;
+  uploadLogo(
+    requesterId: string,
+    file: Express.Multer.File,
+    background: LogoBackground = LOGO_BACKGROUND.LIGHT,
+  ): Promise<AppearanceSetting> {
+    return this.logo.upload(requesterId, file, background);
   }
 
-  async deleteLogo(requesterId: string): Promise<AppearanceSetting> {
-    const existing = await this.repository.findSingleton();
-    const updated = await this.repository.updateLogo({
-      logoPath: null,
-      logoMimeType: null,
-      logoVersion: existing.logoVersion + 1,
-    });
-
-    if (existing.logoPath) {
-      this.logoStorage.deleteInBackground(existing.logoPath);
-    }
-
-    void this.auditLogsService.log({
-      usuarioId: requesterId,
-      acao: 'system_appearance.logo_removed',
-      entidade: 'appearance_settings',
-      entidadeId: updated.id,
-      dadosAnteriores: { logoPath: existing.logoPath },
-      dadosNovos: { logoPath: null },
-    });
-
-    return updated;
+  /** Sem `background`, remove os dois e volta à marca padrão. */
+  deleteLogo(requesterId: string, background?: LogoBackground): Promise<AppearanceSetting> {
+    return this.logo.remove(requesterId, background);
   }
 
-  async getLogoFile(): Promise<SystemAppearanceLogoFile | null> {
-    const setting = await this.repository.findSingleton();
-    if (!setting.logoPath || !setting.logoMimeType) return null;
-
-    const exists = await this.logoStorage.exists(setting.logoPath);
-    if (!exists) return null;
-
-    return {
-      stream: this.logoStorage.getReadStream(setting.logoPath),
-      mimeType: setting.logoMimeType,
-    };
+  /** O Logo de um fundo; com um só enviado, ele vale para os dois. */
+  getLogoFile(background: LogoBackground = LOGO_BACKGROUND.LIGHT): Promise<LogoFile | null> {
+    return this.logo.open(background);
   }
 }

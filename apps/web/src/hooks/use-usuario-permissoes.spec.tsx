@@ -10,9 +10,12 @@ import {
 import { apiClient } from '../lib/api-client';
 import type { UserPermissionDto } from '../types';
 
+const mockUpdateSession = jest.fn();
+
 jest.mock('next-auth/react', () => ({
-  useSession: jest.fn().mockReturnValue({
-    data: { user: { accessToken: 'test-token' } },
+  useSession: () => ({
+    update: mockUpdateSession,
+    data: { user: { accessToken: 'test-token', id: 'admin-uuid' } },
     status: 'authenticated',
   }),
 }));
@@ -83,6 +86,28 @@ describe('useUsuarioPermissoes', () => {
 
     expect(result.current.fetchStatus).toBe('idle');
     expect(mockedApiClient.get).not.toHaveBeenCalled();
+  });
+});
+
+// `update()` sem dados não relê o perfil: a permissão só valeria na próxima releitura.
+describe.each([
+  ['assigning', useAssignPermissao],
+  ['revoking', useRevokePermissao],
+])('session after %s', (_ato, useAto) => {
+  it.each([
+    ['refresh when it is the signed-in person', 'admin-uuid', [[{}]]],
+    ['stay as it is for somebody else', USER_ID, []],
+  ])('should %s', async (_caso, userId, chamadas) => {
+    jest.clearAllMocks();
+    mockedApiClient.post.mockResolvedValue(makeUsuarioPermissao());
+    mockedApiClient.delete.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useAto(userId), { wrapper: createWrapper() });
+
+    await act(async () => {
+      await result.current.mutateAsync('perm-uuid-1');
+    });
+
+    expect(mockUpdateSession.mock.calls).toEqual(chamadas);
   });
 });
 

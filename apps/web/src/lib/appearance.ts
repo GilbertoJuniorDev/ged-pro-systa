@@ -3,7 +3,7 @@ import {
   DEFAULT_SYSTEM_APPEARANCE as SHARED_DEFAULT_SYSTEM_APPEARANCE,
 } from '@ged/types';
 import { apiClient } from './api-client';
-import type { PortalAppearanceDto, SystemAppearanceDto } from '@/types';
+import type { LogoBackground, PortalAppearanceDto, SystemAppearanceDto } from '@/types';
 
 const APPEARANCE_REVALIDATE_SECONDS = 60;
 
@@ -65,8 +65,10 @@ export type LogoScope = 'system' | 'portal';
  * Único ponto que monta essa URL: evita dois lugares divergentes esquecerem o `?v=`.
  * Usada pelo navegador (via `<Logo />`), então sempre a URL pública (NEXT_PUBLIC_API_URL),
  * nunca API_INTERNAL_URL (que só existe dentro da rede Docker).
+ *
+ * `background` só faz falta quando os dois Logos existem: com um só, a API o devolve sempre.
  */
-export function buildLogoUrl(scope: LogoScope, logoVersion: number): string {
+export function buildLogoUrl(scope: LogoScope, logoVersion: number, background?: LogoBackground): string {
   const base = process.env.NEXT_PUBLIC_API_URL ?? '';
-  return `${base}/public/appearance/${scope}/logo?v=${logoVersion}`;
+  return `${base}/public/appearance/${scope}/logo?v=${logoVersion}${background ? `&background=${background}` : ''}`;
 }

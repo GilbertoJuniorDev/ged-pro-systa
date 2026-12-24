@@ -5,10 +5,11 @@ import { toast } from 'sonner';
 import {
   useDossies,
   useDossie,
-  useDossieOptions,
   useCreateDossie,
   useUpdateDossie,
   useDeleteDossie,
+  useEncerrarDossie,
+  useReabrirDossie,
 } from './use-dossies';
 import { apiClient } from '../lib/api-client';
 import type { DossieDto, PaginatedResult } from '../types';
@@ -38,11 +39,18 @@ const mockedApiClient = apiClient as jest.Mocked<typeof apiClient>;
 function makeDossie(overrides: Partial<DossieDto> = {}): DossieDto {
   return {
     id: 'dossie-1',
+    nivelAcesso: 'RESTRITO',
     nome: 'Contratos 2026',
     descricao: null,
-    isActive: true,
+    status: 'ABERTO',
+    dataAbertura: '2026-01-01',
+    dataEncerramento: null,
     departamentoId: 'dept-1',
     arquivoId: null,
+    interessadoNome: null,
+    interessadoDocumento: null,
+    classeId: null,
+    temporalidadeId: null,
     documentsCount: 0,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
@@ -134,24 +142,6 @@ describe('useDossie', () => {
   });
 });
 
-describe('useDossieOptions', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('should unwrap the paginated result into a plain array capped at 100', async () => {
-    const dossies = [makeDossie(), makeDossie({ id: 'dossie-2' })];
-    mockedApiClient.get.mockResolvedValue({ data: dossies, total: 2, page: 1, limit: 100 });
-
-    const { result } = renderHook(() => useDossieOptions('dept-1'), { wrapper: createWrapper() });
-
-    await waitFor(() => expect(result.current.data).toEqual(dossies));
-    expect(mockedApiClient.get).toHaveBeenCalledWith('/dossies?departamentoId=dept-1&limit=100', {
-      token: 'test-token',
-    });
-  });
-});
-
 describe('useCreateDossie', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -215,5 +205,54 @@ describe('useDeleteDossie', () => {
       token: 'test-token',
     });
     expect(toast.success).toHaveBeenCalledWith('Dossiê removido com sucesso!');
+  });
+});
+
+describe('useEncerrarDossie / useReabrirDossie', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('should patch the encerrar endpoint and toast success', async () => {
+    mockedApiClient.patch.mockResolvedValue(
+      makeDossie({ status: 'ENCERRADO', dataEncerramento: '2026-06-01' }),
+    );
+    const { result } = renderHook(() => useEncerrarDossie(), { wrapper: createWrapper() });
+
+    result.current.mutate('dossie-1');
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockedApiClient.patch).toHaveBeenCalledWith('/dossies/dossie-1/encerrar', undefined, {
+      token: 'test-token',
+    });
+    expect(toast.success).toHaveBeenCalledWith('Dossiê encerrado com sucesso!');
+  });
+
+  it('should patch the reabrir endpoint with the motivo', async () => {
+    mockedApiClient.patch.mockResolvedValue(makeDossie());
+    const { result } = renderHook(() => useReabrirDossie(), { wrapper: createWrapper() });
+
+    result.current.mutate({ id: 'dossie-1', motivo: 'Faltou documento' });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockedApiClient.patch).toHaveBeenCalledWith(
+      '/dossies/dossie-1/reabrir',
+      { motivo: 'Faltou documento' },
+      { token: 'test-token' },
+    );
+  });
+
+  it('should toast the API message when reopening is refused', async () => {
+    mockedApiClient.patch.mockRejectedValue(
+      new Error('Só é possível reabrir o Dossiê com todos os documentos na Fase Corrente'),
+    );
+    const { result } = renderHook(() => useReabrirDossie(), { wrapper: createWrapper() });
+
+    result.current.mutate({ id: 'dossie-1', motivo: 'Faltou documento' });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(toast.error).toHaveBeenCalledWith(
+      'Só é possível reabrir o Dossiê com todos os documentos na Fase Corrente',
+    );
   });
 });

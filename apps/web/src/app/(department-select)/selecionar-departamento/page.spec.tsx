@@ -1,0 +1,45 @@
+import { render, screen } from '@testing-library/react';
+import { apiClient } from '@/lib/api-client';
+import { auth } from '@/lib/auth';
+import SelecionarDepartamentoPage from './page';
+
+jest.mock('@/lib/auth', () => ({ auth: jest.fn() }));
+jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() } }));
+jest.mock('next/navigation', () => ({
+  redirect: jest.fn(),
+  useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }),
+}));
+jest.mock('next-auth/react', () => ({ signOut: jest.fn(), useSession: () => ({ update: jest.fn() }) }));
+jest.mock('@/components/branding/logo', () => ({ Logo: () => null }));
+
+const FIN = { id: 'dept-fin', nome: 'Financeiro' };
+const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
+const get = jest.mocked(apiClient.get);
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  (auth as jest.Mock).mockResolvedValue({
+    user: { name: 'Maria', role: 'VIEWER', accessToken: 't', departamentos: [FIN, RH], selectedDepartmentId: null },
+  });
+});
+
+describe('SelecionarDepartamentoPage', () => {
+  it('should arrive with the icon, colour and sigla, which the session does not keep', async () => {
+    get.mockResolvedValue({ departamentos: [{ ...FIN, sigla: 'FIN', icone: 'moedas', cor: 'verde' }] });
+    render(await SelecionarDepartamentoPage());
+
+    const fin = screen.getByRole('button', { name: 'Financeiro' });
+    expect(fin).toHaveAccessibleDescription('FIN');
+    expect(fin.querySelector('[data-icone="moedas"][data-cor="verde"]')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Recursos Humanos' })).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith('/auth/me', expect.objectContaining({ token: 't' }));
+  });
+
+  it('should still let the person in, with neutral icons, when the API does not answer', async () => {
+    get.mockRejectedValue(new Error('fora do ar'));
+    render(await SelecionarDepartamentoPage());
+
+    const fin = screen.getByRole('button', { name: 'Financeiro' });
+    expect(fin.querySelector('[data-icone="neutro"][data-cor="neutra"]')).toBeInTheDocument();
+  });
+});

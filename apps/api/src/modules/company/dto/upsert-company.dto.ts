@@ -12,7 +12,7 @@ import {
 export class UpsertCompanyDto {
   @IsString()
   @Length(14, 14)
-  @Matches(/^\d{14}$/, { message: 'cnpj must contain exactly 14 digits' })
+  @Matches(/^\d{14}$/, { message: 'O CNPJ deve ter 14 dígitos' })
   readonly cnpj!: string;
 
   @IsString()

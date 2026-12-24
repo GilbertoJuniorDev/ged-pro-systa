@@ -1,14 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 import { Document } from '@ged/database';
-import { accessScopeSqlFragment } from './access-scope';
+import { aplicarFiltroDeDocumentos } from './filtro-documentos';
+import { DOCUMENT_RELATIONS } from './interfaces/document-repository.interface';
 import type {
   IDocumentRepository,
   CreateDocumentData,
   UpdateDocumentData,
   DocumentQueryFilter,
   PaginatedDocuments,
+  PedidoDeExclusaoLido,
+  NomesDoDocumento,
 } from './interfaces/document-repository.interface';
 
 @Injectable()
@@ -25,64 +28,99 @@ export class DocumentsRepository implements IDocumentRepository {
 
     const qb = this.repo
       .createQueryBuilder('document')
-      .leftJoinAndSelect('document.serie', 'serie')
+      .leftJoinAndSelect('document.classe', 'classe')
+      .leftJoinAndSelect('document.temporalidade', 'temporalidade')
+      .leftJoinAndSelect('document.dossie', 'dossie')
+      .leftJoinAndSelect('dossie.classe', 'dossieClasse')
+      .leftJoinAndSelect('dossie.arquivo', 'dossieArquivo')
+      .leftJoinAndSelect('document.tipoDocumental', 'tipoDocumental')
+      // Do autor, só o nome: nunca o e-mail nem o papel.
+      .leftJoin('document.autor', 'autor')
+      .addSelect(['autor.id', 'autor.name'])
       .orderBy('document.createdAt', 'DESC')
       .addOrderBy('document.id', 'DESC')
       .skip(skip)
       .take(limit);
 
-    if (filter.departamentoId) {
-      qb.andWhere('document.departamento_id = :departamentoId', {
-        departamentoId: filter.departamentoId,
-      });
+    if (filter.lixeira) {
+      qb.orderBy('document.excluidoEm', 'DESC').addOrderBy('document.id', 'DESC');
     }
-    if (filter.dossieId !== undefined) {
-      qb.andWhere('document.dossie_id = :dossieId', { dossieId: filter.dossieId });
+    if (filter.exclusaoPendente) {
+      qb.orderBy('document.exclusaoSolicitadaEm', 'ASC').addOrderBy('document.id', 'ASC');
     }
-    if (filter.semDossie) {
-      qb.andWhere('document.dossie_id IS NULL');
-    }
-    if (filter.serieId) {
-      qb.andWhere('document.serie_id = :serieId', { serieId: filter.serieId });
-    }
-    if (filter.fase) {
-      qb.andWhere('document.fase = :fase', { fase: filter.fase });
-    }
-    if (filter.confidencialidade) {
-      qb.andWhere('document.confidencialidade = :confidencialidade', {
-        confidencialidade: filter.confidencialidade,
-      });
-    }
-    if (filter.search) {
-      qb.andWhere('(document.nome ILIKE :search OR document.arquivo_nome ILIKE :search)', {
-        search: `%${filter.search}%`,
-      });
-    }
-    if (filter.accessScope) {
-      const { userId, userDepartamentoIds } = filter.accessScope;
-      qb.andWhere(accessScopeSqlFragment('document'), { userDepartamentoIds, userId });
-    }
+    aplicarFiltroDeDocumentos(qb, filter);
 
     const [data, total] = await qb.getManyAndCount();
     return { data, total, page, limit };
   }
 
+  count(filter: DocumentQueryFilter): Promise<number> {
+    const qb = this.repo.createQueryBuilder('document').leftJoin('document.dossie', 'dossie');
+    aplicarFiltroDeDocumentos(qb, filter);
+    return qb.getCount();
+  }
+
   findById(id: string): Promise<Document | null> {
-    return this.repo.findOne({ where: { id }, relations: ['serie'] });
+    return this.repo.findOne({ where: { id }, relations: DOCUMENT_RELATIONS });
+  }
+
+  async findNomes(id: string): Promise<NomesDoDocumento> {
+    const nomes = await this.repo
+      .createQueryBuilder('document')
+      .leftJoin('document.departamento', 'departamento')
+      .leftJoin('document.autor', 'autor')
+      .select('departamento.nome', 'departamentoNome')
+      .addSelect('autor.name', 'protocoladoPor')
+      .where('document.id = :id', { id })
+      .getRawOne<NomesDoDocumento>();
+    return nomes ?? { departamentoNome: null, protocoladoPor: null };
   }
 
   async create(data: CreateDocumentData): Promise<Document> {
     const document = this.repo.create(data);
     const saved = await this.repo.save(document);
-    return this.repo.findOneOrFail({ where: { id: saved.id }, relations: ['serie'] });
+    return this.repo.findOneOrFail({ where: { id: saved.id }, relations: DOCUMENT_RELATIONS });
   }
 
   async update(id: string, data: UpdateDocumentData): Promise<Document> {
     await this.repo.update(id, data);
-    return this.repo.findOneOrFail({ where: { id }, relations: ['serie'] });
+    return this.repo.findOneOrFail({ where: { id }, relations: DOCUMENT_RELATIONS });
+  }
+
+  async atualizarSePedidoPendente(
+    id: string,
+    pedido: PedidoDeExclusaoLido,
+    data: UpdateDocumentData,
+  ): Promise<Document | null> {
+    const qb = this.repo
+      .createQueryBuilder()
+      .update(Document)
+      .set(data)
+      .where('id = :id', { id })
+      .andWhere('excluido_em IS NULL')
+      // Date do JS tem milissegundos; timestamptz, microssegundos.
+      .andWhere("date_trunc('milliseconds', exclusao_solicitada_em) = :solicitadaEm", {
+        solicitadaEm: pedido.solicitadaEm,
+      });
+    if (pedido.solicitadaPor === null) {
+      qb.andWhere('exclusao_solicitada_por IS NULL');
+    } else {
+      qb.andWhere('exclusao_solicitada_por = :solicitadaPor', {
+        solicitadaPor: pedido.solicitadaPor,
+      });
+    }
+    const { affected } = await qb.execute();
+    if (affected !== 1) {
+      return null;
+    }
+    return this.repo.findOneOrFail({ where: { id }, relations: DOCUMENT_RELATIONS });
   }
 
   async delete(id: string): Promise<void> {
     await this.repo.delete(id);
+  }
+
+  findExpiradosNaLixeira(limite: Date): Promise<Document[]> {
+    return this.repo.find({ where: { excluidoEm: LessThan(limite) }, order: { excluidoEm: 'ASC' } });
   }
 }

@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   // pois criar symlinks no Windows requer Developer Mode ou permissão de admin.
   // Para builds Docker, defina NEXT_BUILD_STANDALONE=true.
   ...(process.env.NEXT_BUILD_STANDALONE === 'true' && { output: 'standalone' }),
+  // Só em desenvolvimento: no canto padrão, o botão do Next cobre o menu do usuário.
+  devIndicators: { position: 'bottom-right' },
   images: {
     remotePatterns: apiRemotePattern(),
   },

@@ -21,15 +21,16 @@ const makeArquivo = (overrides: Partial<Arquivo> = {}): Arquivo =>
     status: ARQUIVO_STATUS.ABERTO,
     dataEncerramento: null,
     encerradoPorId: null,
-    predio: null,
-    sala: null,
-    estante: null,
-    prateleira: null,
-    caixa: null,
+    enderecamentoId: null,
+    enderecamento: null,
+    suporte: 'FISICO',
+    responsavelId: null,
+    responsavel: null,
+    dataAbertura: '2026-01-01',
     departamentoId: 'dept-1',
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
-    departamento: {} as Department,
+    departamento: { nome: 'Financeiro' } as Department,
     ...overrides,
   }) as Arquivo;
 
@@ -120,7 +121,7 @@ describe('ArquivosController', () => {
       arquivosService.findDepartamentoIdsByArquivos.mockResolvedValue(
         new Map([['arquivo-1', ['dept-2']]]),
       );
-      arquivosService.countDossiesByArquivo.mockResolvedValue(new Map([['arquivo-2', 3]]));
+      arquivosService.countDossiesByArquivo.mockResolvedValue(new Map([['arquivo-2', { visiveis: 0, temDossies: true }]]));
 
       const result = await controller.findAll({}, makeJwtPayload());
 
@@ -132,11 +133,27 @@ describe('ArquivosController', () => {
       ]);
       expect(arquivosService.countDossiesByArquivo).toHaveBeenCalledTimes(1);
       expect(result.data[0]).toEqual(
-        expect.objectContaining({ id: 'arquivo-1', departamentoIds: ['dept-2'], dossiesCount: 0 }),
+        expect.objectContaining({ id: 'arquivo-1', departamentoIds: ['dept-2'], dossiesCount: 0, temDossies: false }),
       );
       expect(result.data[1]).toEqual(
-        expect.objectContaining({ id: 'arquivo-2', departamentoIds: [], dossiesCount: 3 }),
+        expect.objectContaining({ id: 'arquivo-2', departamentoNome: 'Financeiro', departamentoIds: [], dossiesCount: 0, temDossies: true }),
       );
+    });
+  });
+
+  describe('dossiesCount', () => {
+    it('should count in the departamento of the request, in the list and in the detail', async () => {
+      arquivosService.findAll.mockResolvedValue({ data: [makeArquivo()], total: 1, page: 1, limit: 20 });
+      arquivosService.findOne.mockResolvedValue(makeArquivo());
+      const user = makeJwtPayload();
+
+      await controller.findAll({ departamentoId: 'dept-1' }, user);
+      await controller.findOne('arquivo-1', { departamentoId: 'dept-1' }, user);
+
+      expect(arquivosService.countDossiesByArquivo.mock.calls).toEqual([
+        [['arquivo-1'], user, 'dept-1'],
+        [['arquivo-1'], user, 'dept-1'],
+      ]);
     });
   });
 
@@ -145,7 +162,7 @@ describe('ArquivosController', () => {
       arquivosService.findOne.mockResolvedValue(makeArquivo());
       arquivosService.findDepartamentoIds.mockResolvedValue(['dept-2']);
 
-      const result = await controller.findOne('arquivo-1', makeJwtPayload());
+      const result = await controller.findOne('arquivo-1', {}, makeJwtPayload());
 
       expect(result.id).toBe('arquivo-1');
       expect(result.departamentoIds).toEqual(['dept-2']);
@@ -154,7 +171,7 @@ describe('ArquivosController', () => {
     it('should throw NotFoundException when arquivo does not exist', async () => {
       arquivosService.findOne.mockRejectedValue(new NotFoundException());
 
-      await expect(controller.findOne('non-existent', makeJwtPayload())).rejects.toThrow(
+      await expect(controller.findOne('non-existent', {}, makeJwtPayload())).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -169,7 +186,7 @@ describe('ArquivosController', () => {
       const result = await controller.create(makeHttpRequest(), makeJwtPayload(), dto);
 
       expect(result.id).toBe('arquivo-1');
-      expect(arquivosService.create).toHaveBeenCalledWith(dto);
+      expect(arquivosService.create).toHaveBeenCalledWith(dto, expect.objectContaining({ sub: expect.any(String) }));
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           usuarioId: 'admin-uuid',
@@ -184,21 +201,23 @@ describe('ArquivosController', () => {
   describe('encerrar / reabrir', () => {
     it('should encerrar an arquivo and log the action', async () => {
       arquivosService.findOne.mockResolvedValue(makeArquivo());
-      arquivosService.encerrar.mockResolvedValue(makeArquivo({ status: ARQUIVO_STATUS.FECHADO }));
+      arquivosService.encerrar.mockResolvedValue(makeArquivo({ status: ARQUIVO_STATUS.ENCERRADO }));
 
       const result = await controller.encerrar(makeHttpRequest(), makeJwtPayload(), 'arquivo-1');
 
-      expect(result.status).toBe(ARQUIVO_STATUS.FECHADO);
+      expect(result.status).toBe(ARQUIVO_STATUS.ENCERRADO);
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({ acao: 'ENCERRAR_ARQUIVO', entidadeId: 'arquivo-1' }),
       );
     });
 
     it('should reabrir an arquivo and log the action', async () => {
-      arquivosService.findOne.mockResolvedValue(makeArquivo({ status: ARQUIVO_STATUS.FECHADO }));
+      arquivosService.findOne.mockResolvedValue(makeArquivo({ status: ARQUIVO_STATUS.ENCERRADO }));
       arquivosService.reabrir.mockResolvedValue(makeArquivo({ status: ARQUIVO_STATUS.ABERTO }));
 
-      const result = await controller.reabrir(makeHttpRequest(), makeJwtPayload(), 'arquivo-1');
+      const result = await controller.reabrir(makeHttpRequest(), makeJwtPayload(), 'arquivo-1', {
+        motivo: 'Juntada',
+      });
 
       expect(result.status).toBe(ARQUIVO_STATUS.ABERTO);
       expect(auditLogsService.log).toHaveBeenCalledWith(

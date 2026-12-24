@@ -19,14 +19,17 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import type { JwtPayload } from '@ged/types';
+import type { ArquivosIndicadoresDto, JwtPayload } from '@ged/types';
 import type { Arquivo } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { auditarCascataNivelAcesso } from '../nivel-acesso/auditar-cascata';
 import { ArquivosService } from './arquivos.service';
 import { CreateArquivoDto } from './dto/create-arquivo.dto';
 import { UpdateArquivoDto } from './dto/update-arquivo.dto';
 import { ArquivoResponseDto } from './dto/arquivo-response.dto';
-import { QueryArquivoDto } from './dto/query-arquivo.dto';
+import { QueryArquivoDto, QueryDetalheArquivoDto, QueryIndicadoresArquivoDto } from './dto/query-arquivo.dto';
+import { ReabrirDto } from '../../common/dto/reabrir.dto';
+import type { ResponsavelArquivo } from './interfaces/arquivo-repository.interface';
 
 interface PaginatedArquivoResponse {
   readonly data: ArquivoResponseDto[];
@@ -45,16 +48,16 @@ export class ArquivosController {
     private readonly auditLogsService: AuditLogsService,
   ) {}
 
-  private async toResponse(arquivo: Arquivo): Promise<ArquivoResponseDto> {
-    const [departamentoIds, dossiesCount] = await Promise.all([
+  private async toResponse(
+    arquivo: Arquivo,
+    user: JwtPayload,
+    departamentoId?: string,
+  ): Promise<ArquivoResponseDto> {
+    const [departamentoIds, dossies] = await Promise.all([
       this.arquivosService.findDepartamentoIds(arquivo.id),
-      this.arquivosService.countDossiesByArquivo([arquivo.id]),
+      this.arquivosService.countDossiesByArquivo([arquivo.id], user, departamentoId),
     ]);
-    return new ArquivoResponseDto({
-      ...arquivo,
-      departamentoIds,
-      dossiesCount: dossiesCount.get(arquivo.id) ?? 0,
-    });
+    return new ArquivoResponseDto({ arquivo, departamentoIds, dossies: dossies.get(arquivo.id) });
   }
 
   @Get()
@@ -66,19 +69,41 @@ export class ArquivosController {
   ): Promise<PaginatedArquivoResponse> {
     const result = await this.arquivosService.findAll(query, user);
     const ids = result.data.map((arquivo) => arquivo.id);
-    const [departamentoIdsByArquivo, dossiesCountByArquivo] = await Promise.all([
+    const [departamentoIdsByArquivo, dossiesByArquivo] = await Promise.all([
       this.arquivosService.findDepartamentoIdsByArquivos(ids),
-      this.arquivosService.countDossiesByArquivo(ids),
+      this.arquivosService.countDossiesByArquivo(ids, user, query.departamentoId),
     ]);
     const data = result.data.map(
       (arquivo) =>
         new ArquivoResponseDto({
-          ...arquivo,
+          arquivo,
           departamentoIds: departamentoIdsByArquivo.get(arquivo.id) ?? [],
-          dossiesCount: dossiesCountByArquivo.get(arquivo.id) ?? 0,
+          dossies: dossiesByArquivo.get(arquivo.id),
         }),
     );
     return { data, total: result.total, page: result.page, limit: result.limit };
+  }
+
+  // Antes de ':id' para não ser capturada como id.
+  @Get('indicadores')
+  @ApiOperation({ summary: 'Totais gerais dos filtros da lista de Arquivos, sem página' })
+  @ApiResponse({ status: 200, description: 'Total, abertos, encerrados e confidenciais' })
+  indicadores(
+    @Query() query: QueryIndicadoresArquivoDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<ArquivosIndicadoresDto> {
+    return this.arquivosService.indicadores(query, user);
+  }
+
+  @Get('responsaveis')
+  @Permissions('ARQUIVOS_MANAGE')
+  @ApiOperation({ summary: 'Usuários ativos que podem ser responsáveis por um Arquivo' })
+  @ApiResponse({
+    status: 200,
+    description: 'Opções de responsável, por nome (fora de ADMIN: só colegas de departamento)',
+  })
+  findResponsaveis(@CurrentUser() user: JwtPayload): Promise<ResponsavelArquivo[]> {
+    return this.arquivosService.findResponsaveisDisponiveis(user);
   }
 
   @Get(':id')
@@ -87,10 +112,11 @@ export class ArquivosController {
   @ApiResponse({ status: 404, description: 'Arquivo not found' })
   async findOne(
     @Param('id') id: string,
+    @Query() { departamentoId }: QueryDetalheArquivoDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<ArquivoResponseDto> {
     const arquivo = await this.arquivosService.findOne(id, user);
-    return this.toResponse(arquivo);
+    return this.toResponse(arquivo, user, departamentoId);
   }
 
   @Post()
@@ -104,7 +130,7 @@ export class ArquivosController {
     @CurrentUser() currentUser: JwtPayload,
     @Body() dto: CreateArquivoDto,
   ): Promise<ArquivoResponseDto> {
-    const arquivo = await this.arquivosService.create(dto);
+    const arquivo = await this.arquivosService.create(dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'CRIAR_ARQUIVO',
@@ -116,11 +142,16 @@ export class ArquivosController {
         codigo: arquivo.codigo,
         nome: arquivo.nome,
         departamentoId: arquivo.departamentoId,
+        nivelAcesso: arquivo.nivelAcesso,
+        enderecamentoId: arquivo.enderecamentoId,
+        suporte: arquivo.suporte,
+        responsavelId: arquivo.responsavelId,
+        dataAbertura: arquivo.dataAbertura,
       },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.toResponse(arquivo);
+    return this.toResponse(arquivo, currentUser);
   }
 
   @Patch(':id')
@@ -135,19 +166,47 @@ export class ArquivosController {
     @Param('id') id: string,
     @Body() dto: UpdateArquivoDto,
   ): Promise<ArquivoResponseDto> {
-    const before = await this.arquivosService.findOne(id);
-    const arquivo = await this.arquivosService.update(id, dto);
+    const before = await this.arquivosService.findOne(id, currentUser);
+    const { arquivo, alteracoesEmCascata } = await this.arquivosService.update(id, dto, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'ATUALIZAR_ARQUIVO',
       entidade: 'Arquivo',
       entidadeId: arquivo.id,
-      dadosAnteriores: { id: before.id, nome: before.nome, descricao: before.descricao },
-      dadosNovos: { id: arquivo.id, nome: arquivo.nome, descricao: arquivo.descricao },
+      dadosAnteriores: {
+        id: before.id,
+        nome: before.nome,
+        descricao: before.descricao,
+        nivelAcesso: before.nivelAcesso,
+        enderecamentoId: before.enderecamentoId,
+        suporte: before.suporte,
+        responsavelId: before.responsavelId,
+        dataAbertura: before.dataAbertura,
+      },
+      dadosNovos: {
+        id: arquivo.id,
+        nome: arquivo.nome,
+        descricao: arquivo.descricao,
+        nivelAcesso: arquivo.nivelAcesso,
+        enderecamentoId: arquivo.enderecamentoId,
+        suporte: arquivo.suporte,
+        responsavelId: arquivo.responsavelId,
+        dataAbertura: arquivo.dataAbertura,
+      },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.toResponse(arquivo);
+    auditarCascataNivelAcesso(
+      this.auditLogsService,
+      alteracoesEmCascata,
+      { entidade: 'Arquivo', entidadeId: arquivo.id },
+      {
+        usuarioId: currentUser.sub,
+        ipCliente: req.ip ?? null,
+        userAgent: req.headers['user-agent'] ?? null,
+      },
+    );
+    return this.toResponse(arquivo, currentUser);
   }
 
   @Patch(':id/encerrar')
@@ -160,7 +219,7 @@ export class ArquivosController {
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
   ): Promise<ArquivoResponseDto> {
-    const before = await this.arquivosService.findOne(id);
+    const before = await this.arquivosService.findOne(id, currentUser);
     const arquivo = await this.arquivosService.encerrar(id, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
@@ -172,32 +231,36 @@ export class ArquivosController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.toResponse(arquivo);
+    return this.toResponse(arquivo, currentUser);
   }
 
   @Patch(':id/reabrir')
   @Permissions('ARQUIVOS_MANAGE')
   @ApiOperation({ summary: 'Reabrir um arquivo encerrado' })
   @ApiResponse({ status: 200, description: 'Arquivo reaberto com sucesso' })
-  @ApiResponse({ status: 409, description: 'Arquivo já está aberto' })
+  @ApiResponse({
+    status: 409,
+    description: 'Arquivo já está aberto ou tem documento fora da Fase Corrente',
+  })
   async reabrir(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
+    @Body() dto: ReabrirDto,
   ): Promise<ArquivoResponseDto> {
-    const before = await this.arquivosService.findOne(id);
-    const arquivo = await this.arquivosService.reabrir(id);
+    const before = await this.arquivosService.findOne(id, currentUser);
+    const arquivo = await this.arquivosService.reabrir(id, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'REABRIR_ARQUIVO',
       entidade: 'Arquivo',
       entidadeId: arquivo.id,
-      dadosAnteriores: { status: before.status },
-      dadosNovos: { status: arquivo.status },
+      dadosAnteriores: { status: before.status, dataEncerramento: before.dataEncerramento },
+      dadosNovos: { status: arquivo.status, motivo: dto.motivo },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.toResponse(arquivo);
+    return this.toResponse(arquivo, currentUser);
   }
 
   @Delete(':id')
@@ -206,13 +269,14 @@ export class ArquivosController {
   @ApiOperation({ summary: 'Delete an arquivo' })
   @ApiResponse({ status: 204, description: 'Arquivo deleted successfully' })
   @ApiResponse({ status: 404, description: 'Arquivo not found' })
+  @ApiResponse({ status: 409, description: 'Arquivo com Dossiês' })
   async remove(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
   ): Promise<void> {
-    const before = await this.arquivosService.findOne(id);
-    await this.arquivosService.remove(id);
+    const before = await this.arquivosService.findOne(id, currentUser);
+    await this.arquivosService.remove(id, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'REMOVER_ARQUIVO',

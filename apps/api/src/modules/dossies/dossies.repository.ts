@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Document, Dossie } from '@ged/database';
+import { Document, DOCUMENT_FASE, DOSSIE_STATUS, Dossie } from '@ged/database';
 import { accessScopeSqlFragment } from '../documents/access-scope';
+import { aplicarFiltroDeDossies } from './filtro-dossies';
 import type {
   IDossieRepository,
   DossieQueryFilter,
   PaginatedDossies,
   CreateDossieData,
+  EncerramentoDossie,
   UpdateDossieData,
 } from './interfaces/dossie-repository.interface';
 
@@ -31,30 +33,31 @@ export class DossiesRepository implements IDossieRepository {
       .addOrderBy('dossie.id', 'ASC')
       .skip(skip)
       .take(limit);
-
-    if (filter.departamentoId) {
-      qb.andWhere('dossie.departamento_id = :departamentoId', {
-        departamentoId: filter.departamentoId,
-      });
-    } else if (filter.allowedDepartamentoIds) {
-      qb.andWhere('dossie.departamento_id = ANY(:allowedDepartamentoIds)', {
-        allowedDepartamentoIds: [...filter.allowedDepartamentoIds],
-      });
+    if (filter.allowedDepartamentoIds) {
+      // O nome do Arquivo só sai para quem pode abri-lo (mesma regra de ArquivosRepository).
+      qb.leftJoinAndSelect(
+        'dossie.arquivo',
+        'arquivo',
+        `(arquivo.departamento_id = ANY(:departamentosDoArquivo)
+          OR EXISTS (
+            SELECT 1 FROM arquivo_departments ad
+            WHERE ad.arquivo_id = arquivo.id AND ad.departamento_id = ANY(:departamentosDoArquivo)
+          ))`,
+        { departamentosDoArquivo: [...filter.allowedDepartamentoIds] },
+      );
+    } else {
+      qb.leftJoinAndSelect('dossie.arquivo', 'arquivo');
     }
-    if (filter.arquivoId !== undefined) {
-      qb.andWhere('dossie.arquivo_id = :arquivoId', { arquivoId: filter.arquivoId });
-    }
-    if (filter.semArquivo) {
-      qb.andWhere('dossie.arquivo_id IS NULL');
-    }
-    if (filter.search) {
-      qb.andWhere('(dossie.nome ILIKE :search OR dossie.descricao ILIKE :search)', {
-        search: `%${filter.search}%`,
-      });
-    }
+    aplicarFiltroDeDossies(qb, filter);
 
     const [data, total] = await qb.getManyAndCount();
     return { data, total, page, limit };
+  }
+
+  count(filter: DossieQueryFilter): Promise<number> {
+    const qb = this.repo.createQueryBuilder('dossie');
+    aplicarFiltroDeDossies(qb, filter);
+    return qb.getCount();
   }
 
   findById(id: string): Promise<Dossie | null> {
@@ -71,8 +74,65 @@ export class DossiesRepository implements IDossieRepository {
     return this.repo.findOneOrFail({ where: { id } });
   }
 
-  async delete(id: string): Promise<void> {
-    await this.repo.delete(id);
+  async delete(id: string, semClasseDesde: Date | null): Promise<void> {
+    await this.repo.manager.transaction(async (manager) => {
+      // A FK solta o documento (SET NULL); a Temporalidade vinha do Dossiê e sai junto.
+      await manager.update(
+        Document,
+        { dossieId: id },
+        { classeId: null, temporalidadeId: null, ...(semClasseDesde && { semClasseDesde }) },
+      );
+      await manager.delete(Dossie, id);
+    });
+  }
+
+  async reclassificar(
+    id: string,
+    classeId: string,
+    temporalidadeId: string | null,
+  ): Promise<void> {
+    await this.repo.manager.transaction(async (manager) => {
+      await manager.update(Dossie, id, { classeId, temporalidadeId: null });
+      // Documento em Dossiê não tem Classe própria; só a versão aplicada muda.
+      await manager.update(Document, { dossieId: id }, { classeId: null, temporalidadeId });
+    });
+  }
+
+  temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
+    return this.documentRepo
+      .createQueryBuilder('document')
+      .where('document.dossie_id = :id', { id })
+      .andWhere('document.fase <> :corrente', { corrente: DOCUMENT_FASE.CORRENTE })
+      .getExists();
+  }
+
+  async encerrar(id: string, encerramento: EncerramentoDossie): Promise<Dossie> {
+    const { dataEncerramento, temporalidadeId } = encerramento;
+    await this.repo.manager.transaction(async (manager) => {
+      await manager.update(Dossie, id, {
+        status: DOSSIE_STATUS.ENCERRADO,
+        dataEncerramento,
+        temporalidadeId,
+      });
+      if (temporalidadeId !== null) {
+        // Documento fora da Corrente mantém a versão: adotar a nova é ato explícito.
+        await manager.update(
+          Document,
+          { dossieId: id, fase: DOCUMENT_FASE.CORRENTE },
+          { temporalidadeId },
+        );
+      }
+    });
+    return this.repo.findOneOrFail({ where: { id } });
+  }
+
+  async reabrir(id: string): Promise<Dossie> {
+    await this.repo.update(id, {
+      status: DOSSIE_STATUS.ABERTO,
+      dataEncerramento: null,
+      temporalidadeId: null,
+    });
+    return this.repo.findOneOrFail({ where: { id } });
   }
 
   async countDocumentsByDossie(
@@ -87,6 +147,7 @@ export class DossiesRepository implements IDossieRepository {
       .select('document.dossie_id', 'dossieId')
       .addSelect('COUNT(*)', 'count')
       .where('document.dossie_id = ANY(:dossieIds)', { dossieIds: [...dossieIds] })
+      .andWhere('document.excluido_em IS NULL')
       .groupBy('document.dossie_id');
 
     if (accessScope) {

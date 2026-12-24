@@ -1,45 +1,43 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
 import { Sidebar } from './sidebar';
+
+const mockStartNavigation = jest.fn();
 
 jest.mock('next/navigation', () => ({
   usePathname: jest.fn(),
 }));
 
 jest.mock('@/providers/navigation-provider', () => ({
-  useNavigation: () => ({ startNavigation: jest.fn() }),
+  useNavigation: () => ({ startNavigation: mockStartNavigation }),
 }));
 
-jest.mock('@/hooks/use-permissions', () => ({
-  usePermissions: () => ({ hasModuleAccess: () => true }),
+let mockUser: Record<string, unknown>;
+
+jest.mock('next-auth/react', () => ({
+  useSession: () => ({ data: { user: mockUser }, status: 'authenticated' }),
 }));
 
 jest.mock('./user-menu', () => ({
   UserMenu: () => <div data-testid="user-menu-mock" />,
 }));
 
-jest.mock('./theme-toggle', () => ({
-  ThemeToggle: () => <button type="button" aria-label="Alternar tema" />,
-}));
-
 jest.mock('@/components/branding/logo', () => ({
-  Logo: () => <span data-testid="logo-mock">GED Pro</span>,
+  Logo: () => <span data-testid="logo-mock">Systa GED Pro</span>,
 }));
 
 jest.mock('next/link', () => ({
   __esModule: true,
-  default: function MockLink({
-    children,
-    href,
-    className,
-  }: {
-    children: React.ReactNode;
-    href: string;
-    className?: string;
-  }) {
+  default: function MockLink({ children, onClick, ...props }: React.ComponentProps<'a'>) {
     return (
-      <a href={href} className={className}>
+      <a
+        {...props}
+        onClick={(event) => {
+          event.preventDefault();
+          onClick?.(event);
+        }}
+      >
         {children}
       </a>
     );
@@ -48,107 +46,191 @@ jest.mock('next/link', () => ({
 
 const mockUsePathname = usePathname as jest.MockedFunction<typeof usePathname>;
 
+/**
+ * A barra de ícones e a completa ficam juntas no HTML, e o CSS mostra uma; aqui, sem CSS, as
+ * duas contam. Só a de ícones tem botões de grupo com o nome puro, sem "Expandir".
+ */
+function rail() {
+  const [icons] = screen.getAllByRole('navigation', { name: 'Principal' });
+  return within(icons ?? document.body);
+}
+
 const defaultUser = {
   name: 'Test User',
   email: 'test@example.com',
-  role: 'USER',
+  role: 'VIEWER',
 };
 
 describe('Sidebar', () => {
-  it('should render all navigation links', () => {
+  beforeAll(() => {
+    // O jsdom não tem matchMedia; a troca de largura se prova no Playwright.
+    window.matchMedia = jest.fn().mockReturnValue({
+      matches: false,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    });
+  });
+
+  beforeEach(() => {
+    mockUser = { ...defaultUser, modulos: ['documentos'], modoUso: 'GED' };
+  });
+
+  it('should mark the current route link', () => {
     mockUsePathname.mockReturnValue('/');
 
     render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
-    expect(screen.getByText('Dashboard')).toBeInTheDocument();
-    expect(screen.getByText('Acervo')).toBeInTheDocument();
+    expect(screen.getByText('Dashboard').closest('a')).toHaveAttribute('aria-current', 'page');
   });
 
-  it('should apply active styles to the current route link', () => {
-    mockUsePathname.mockReturnValue('/');
+  describe('gaveta', () => {
+    beforeEach(() => mockUsePathname.mockReturnValue('/'));
 
-    render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+    it('should exist only when isOpen', () => {
+      const { rerender } = render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    const dashboardLink = screen.getByText('Dashboard').closest('a');
-    expect(dashboardLink).toHaveClass('bg-primary-soft');
+      rerender(<Sidebar user={defaultUser} isOpen onClose={jest.fn()} />);
+      expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['the close button is clicked', () => fireEvent.click(screen.getByLabelText('Fechar menu'))],
+      ['Esc is pressed', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
+      [
+        'an item is chosen',
+        () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Acervo' })),
+      ],
+      [
+        'the current page is chosen',
+        () => fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Dashboard' })),
+      ],
+    ])('should call onClose when %s', (_case, act) => {
+      const onClose = jest.fn();
+      render(<Sidebar user={defaultUser} isOpen onClose={onClose} />);
+      onClose.mockClear();
+
+      act();
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('should call onClose when the route changes by itself, as in the browser back button', () => {
+      const onClose = jest.fn();
+      const { rerender } = render(<Sidebar user={defaultUser} isOpen onClose={onClose} />);
+      onClose.mockClear();
+
+      mockUsePathname.mockReturnValue('/sobre');
+      rerender(<Sidebar user={defaultUser} isOpen onClose={onClose} />);
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
   });
 
-  it('should reflect the isOpen prop in the sidebar translate classes', () => {
-    mockUsePathname.mockReturnValue('/');
+  describe('barra de ícones', () => {
+    it('should name every item and mark the current page', () => {
+      mockUsePathname.mockReturnValue('/documents');
+      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
-    const { rerender } = render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+      expect(rail().getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/');
+      expect(rail().getByRole('link', { name: 'Acervo' })).toHaveAttribute('aria-current', 'page');
+      for (const grupo of ['Gestão documental', 'Configurações']) {
+        expect(rail().getByRole('button', { name: grupo })).toHaveAttribute('aria-expanded', 'false');
+      }
+    });
 
-    const aside = screen.getByRole('complementary');
-    expect(aside.className).toContain('-translate-x-full');
+    it('should list the items of a group, with its own page first', () => {
+      mockUsePathname.mockReturnValue('/sobre');
+      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
-    rerender(<Sidebar user={defaultUser} isOpen onClose={jest.fn()} />);
+      fireEvent.click(rail().getByRole('button', { name: 'Configurações' }));
 
-    expect(aside.className).not.toContain('-translate-x-full');
-    expect(aside.className).toContain('translate-x-0');
+      const links = within(rail().getByRole('list', { name: 'Configurações' })).getAllByRole('link');
+      expect(links[0]).toHaveAttribute('href', '/configuracoes');
+      expect(links[0]).not.toHaveAttribute('aria-current');
+      expect(links.at(-1)).toHaveAttribute('href', '/sobre');
+      expect(links.at(-1)).toHaveAttribute('aria-current', 'page');
+    });
+
+    it('should close the group when an item is chosen', () => {
+      mockUsePathname.mockReturnValue('/');
+      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+      fireEvent.click(rail().getByRole('button', { name: 'Gestão documental' }));
+
+      fireEvent.click(rail().getByRole('link', { name: 'Transferências' }));
+
+      expect(rail().queryByRole('list')).not.toBeInTheDocument();
+    });
   });
 
-  it('should call onClose when the mobile close button is clicked', () => {
+  it('should open Portal in a new tab, close the drawer and show no loading', () => {
     mockUsePathname.mockReturnValue('/');
     const onClose = jest.fn();
-
     render(<Sidebar user={defaultUser} isOpen onClose={onClose} />);
+    onClose.mockClear();
 
-    fireEvent.click(screen.getByLabelText('Fechar menu'));
+    mockStartNavigation.mockClear();
+    const links = screen.getAllByRole('link', { name: 'Portal (abre em nova aba)' });
+    expect(links).toHaveLength(3); // ícones, completa e gaveta
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', '/portal');
+      expect(link).toHaveAttribute('target', '_blank');
+    }
+    fireEvent.click(links[2] as HTMLElement);
 
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mockStartNavigation).not.toHaveBeenCalled();
   });
 
-  it('should render Explorador as an active child link when on /documents', () => {
-    mockUsePathname.mockReturnValue('/documents');
+  it('should leave Minha assinatura to the user menu', () => {
+    mockUsePathname.mockReturnValue('/');
+    render(<Sidebar user={{ ...defaultUser, role: 'SUPER_ADMIN' }} isOpen={false} onClose={jest.fn()} />);
 
-    render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-    const inventarioLink = screen.getByText('Explorador').closest('a');
-    expect(inventarioLink).toHaveAttribute('href', '/documents');
-    expect(inventarioLink).toHaveClass('bg-primary-soft');
+    expect(screen.queryByText(/minha assinatura/i)).not.toBeInTheDocument();
   });
 
-  it('should render Acervo as a non-navigable group header', () => {
-    mockUsePathname.mockReturnValue('/documents');
+  it.each([
+    ['/', 'Dashboard'],
+    ['/documents', 'Acervo'],
+    ['/documents/doc-1', 'Acervo'],
+    ['/documents/lixeira', 'Acervo'],
+    ['/documents/arquivos', 'Arquivos'],
+    ['/documents/upload', 'Protocolo'],
+    ['/documents/transferencias', 'Transferências'],
+    ['/documents/classificacao', 'Plano de Classificação'],
+    ['/configuracoes', 'Configurações'],
+    ['/admin/users/new', 'Usuários'],
+    ['/admin/aparencia', 'Aparência'],
+    ['/sobre', 'Sobre'],
+  ])('should mark a single item on %s: %s', (pathname, label) => {
+    mockUser = { ...mockUser, role: 'ADMIN' };
+    mockUsePathname.mockReturnValue(pathname);
+    render(<Sidebar user={{ ...defaultUser, role: 'ADMIN' }} isOpen onClose={jest.fn()} />);
 
-    render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-    const documentos = screen.getByText('Acervo');
-    expect(documentos.closest('a')).toBeNull();
-
-    const header = documentos.closest('button');
-    expect(header).not.toBeNull();
-    expect(header).not.toHaveClass('bg-primary-soft');
+    const gaveta = within(screen.getByRole('dialog', { name: 'Menu' }));
+    const marcados = gaveta.getAllByRole('link', { current: 'page' });
+    expect(marcados.map((link) => link.textContent)).toEqual([label]);
   });
 
-  it('should activate only the deepest matching child on a nested route', () => {
-    mockUsePathname.mockReturnValue('/documents/upload');
-
-    render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
-
-    expect(screen.getByText('Protocolar').closest('a')).toHaveClass('bg-primary-soft');
-    expect(screen.getByText('Explorador').closest('a')).not.toHaveClass('bg-primary-soft');
-  });
-
-  it('should toggle the Acervo group header without navigating', () => {
+  it('should expand and collapse a group header without navigating', () => {
     mockUsePathname.mockReturnValue('/');
 
     render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
-    const header = screen.getByLabelText('Expandir Acervo');
+    const header = screen.getByLabelText('Expandir Gestão documental');
+    expect(screen.getByText('Gestão documental').closest('a')).toBeNull();
     expect(header).toHaveAttribute('aria-expanded', 'false');
 
     fireEvent.click(header);
 
-    expect(screen.getByLabelText('Recolher Acervo')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Recolher Gestão documental')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('should render UserMenu component in the footer', () => {
+  it('should render the user menu in each fixed sidebar', () => {
     mockUsePathname.mockReturnValue('/');
 
     render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
-    expect(screen.getByLabelText('Alternar tema')).toBeInTheDocument();
-    expect(screen.getByTestId('user-menu-mock')).toBeInTheDocument();
+    expect(screen.getAllByTestId('user-menu-mock')).toHaveLength(2);
   });
 });

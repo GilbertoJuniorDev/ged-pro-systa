@@ -58,7 +58,9 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           checked={checked}
           disabled={disabled}
           onChange={handleChange}
-          className="peer sr-only"
+          className={`peer absolute inset-0 m-0 h-full w-full opacity-0 ${
+            disabled ? 'cursor-not-allowed' : 'cursor-pointer'
+          }`}
           {...rest}
         />
 

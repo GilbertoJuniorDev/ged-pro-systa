@@ -12,6 +12,7 @@ import {
   useDeleteCompanyPhone,
 } from '@/hooks/use-company-phones';
 import { Combobox } from '@/components/ui/combobox';
+import { useDirtyForm } from './dirty-forms';
 
 const schema = z.object({
   tipo: z.enum(['CELULAR', 'RESIDENCIAL', 'COMERCIAL']),
@@ -26,10 +27,11 @@ function PhoneForm({ editing, onDone }: { editing?: CompanyPhoneDto; onDone: () 
   const update = useUpdateCompanyPhone();
   const isPending = create.isPending || update.isPending;
 
-  const { register, handleSubmit, control, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, control, formState: { errors, isDirty } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: editing ?? { tipo: 'COMERCIAL', numero: '' },
   });
+  useDirtyForm(isDirty);
 
   function onSubmit(data: FormData) {
     if (editing) update.mutate({ id: editing.id, payload: data }, { onSuccess: onDone });
@@ -58,7 +60,7 @@ function PhoneForm({ editing, onDone }: { editing?: CompanyPhoneDto; onDone: () 
       </div>
       <div className="flex gap-2 justify-end pt-1">
         <button type="button" onClick={onDone} disabled={isPending} className="px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50">Cancelar</button>
-        <button type="submit" disabled={isPending} className="px-3 py-1.5 text-xs bg-primary hover:bg-primary-hover text-primary-foreground rounded-lg disabled:opacity-50">{isPending ? 'Salvando…' : editing ? 'Atualizar' : 'Adicionar'}</button>
+        <button type="submit" disabled={isPending} className="px-3 py-1.5 text-xs bg-primary hover:bg-primary-hover text-primary-foreground rounded-pill disabled:opacity-50">{isPending ? 'Salvando…' : editing ? 'Atualizar' : 'Adicionar'}</button>
       </div>
     </form>
   );
@@ -73,7 +75,7 @@ export function CompanyPhoneList() {
   return (
     <section>
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-base font-semibold text-foreground">Telefones</h3>
+        <h2 className="text-base font-semibold text-foreground">Telefones</h2>
         {!showForm && !editTarget && (
           <button onClick={() => setShowForm(true)} className="text-xs text-primary hover:text-primary-hover">+ Adicionar</button>
         )}

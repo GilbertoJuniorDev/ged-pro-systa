@@ -2,6 +2,7 @@
 
 import { useSession } from 'next-auth/react';
 import type { Role } from '@ged/types';
+import type { SessionDepartment } from '@/lib/active-department';
 
 interface AuthSessionUser {
   id?: string | null;
@@ -11,9 +12,8 @@ interface AuthSessionUser {
   sub?: string;
   accessToken?: string;
   role?: Role;
-  departamentos?: { id: string; nome: string }[];
+  departamentos?: readonly SessionDepartment[];
   selectedDepartmentId?: string | null;
-  viewMode?: 'department' | 'admin' | null;
 }
 
 export function useAuth() {

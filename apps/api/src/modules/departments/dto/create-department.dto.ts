@@ -1,4 +1,7 @@
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import type { DepartmentColor, DepartmentIcon } from '@ged/types';
+import { IsCorDepartamento, IsIconeDepartamento } from './icone-cor';
+import { IsSiglaDepartamento } from './sigla';
 
 export class CreateDepartmentDto {
   @IsString()
@@ -6,8 +9,17 @@ export class CreateDepartmentDto {
   @MaxLength(100)
   readonly nome!: string;
 
+  @IsSiglaDepartamento()
+  readonly sigla!: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(255)
   readonly descricao?: string | null;
+
+  @IsIconeDepartamento()
+  readonly icone?: DepartmentIcon | null;
+
+  @IsCorDepartamento()
+  readonly cor?: DepartmentColor | null;
 }

@@ -16,7 +16,7 @@ import {
   PublicDocumentsRepository,
   type PaginatedPublicDocumentEntities,
   type PublicDocumentQueryFilter,
-  type PublicSerieOption,
+  type PublicClasseOption,
 } from './public-documents.repository';
 import { PublicDocumentResponseDto } from './dto/public-document-response.dto';
 
@@ -71,11 +71,11 @@ export class PublicDocumentsService {
     return documents.map((document) => this.toPublicDto(document));
   }
 
-  // Lista completa das séries com pelo menos um documento PUBLICO+ativo — usada para
+  // Lista completa das Classes com pelo menos um documento PUBLICO+ativo — usada para
   // popular o filtro do portal independente da página/filtro de listagem atualmente
-  // aplicado (ver PublicDocumentsRepository.listarSeriesDisponiveis()).
-  series(): Promise<PublicSerieOption[]> {
-    return this.publicDocumentsRepository.listarSeriesDisponiveis();
+  // aplicado (ver PublicDocumentsRepository.listarClassesDisponiveis()).
+  classes(): Promise<PublicClasseOption[]> {
+    return this.publicDocumentsRepository.listarClassesDisponiveis();
   }
 
   // 404 tanto para documento inexistente quanto para documento existente mas não
@@ -167,11 +167,8 @@ export class PublicDocumentsService {
   // (chave interna do storage) e `departamentoId` nunca são lidos aqui, então não podem
   // vazar para a resposta HTTP.
   private toPublicDto(document: Document): PublicDocumentDto {
-    if (!document.serie) {
-      throw new Error(
-        `Documento público ${document.id} carregado sem a série associada (serieId=${document.serieId})`,
-      );
-    }
+    // Documento avulso tem Classe própria; documento em Dossiê usa a Classe do Dossiê.
+    const classe = document.classe ?? document.dossie?.classe ?? null;
     return new PublicDocumentResponseDto({
       id: document.id,
       nome: document.nome,
@@ -179,11 +176,7 @@ export class PublicDocumentsService {
       arquivoNome: document.arquivoNome,
       arquivoMimeType: document.arquivoMimeType,
       arquivoTamanho: document.arquivoTamanho,
-      serie: {
-        id: document.serie.id,
-        codigo: document.serie.codigo,
-        nome: document.serie.nome,
-      },
+      classe: classe && { id: classe.id, codigo: classe.codigo, nome: classe.nome },
       destaque: document.destaque,
       exigeCadastro: document.exigeCadastro,
       createdAt: document.createdAt,

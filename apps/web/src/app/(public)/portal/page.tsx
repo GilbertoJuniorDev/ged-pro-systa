@@ -3,7 +3,7 @@ import { getPortalAppearance } from '@/lib/appearance';
 import { PortalPageClient } from './_components/portal-page-client';
 
 export const metadata: Metadata = {
-  title: 'Portal de Documentos Públicos — GED Pro',
+  title: 'Portal de Documentos Públicos',
   description:
     'Consulte, pesquise e baixe documentos públicos disponibilizados pela organização. Alguns arquivos exigem um cadastro rápido antes do download.',
 };

@@ -1,16 +1,23 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { signOut, useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { Tooltip } from '@/components/ui/tooltip';
+import { usePopover } from '@/components/ui/use-popover';
+import { cn } from '@/lib/utils';
+import { navItemClass } from './sidebar-styles';
+import { UserMenuItems } from './user-menu-items';
 
-interface UserMenuProps {
+export interface UserMenuProps {
   readonly user: {
     readonly name?: string | null;
     readonly email?: string | null;
     readonly role?: string;
   };
-  readonly departamentos?: readonly { id: string; nome: string }[];
+  /** Chamado ao seguir um link do menu. */
+  readonly onLinkClick?: (href: string) => void;
+  /** Só o avatar, com o menu aberto ao lado (barra recolhida). */
+  readonly compact?: boolean;
 }
 
 function getInitials(name?: string | null): string {
@@ -23,102 +30,74 @@ function getInitials(name?: string | null): string {
     .join('');
 }
 
-export function UserMenu({ user, departamentos }: UserMenuProps) {
-  const [isOpen, setIsOpen] = useState<boolean>(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { update } = useSession();
-  const router = useRouter();
-  const canSwitchDepartment =
-    (departamentos?.length ?? 0) > 0 || user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
-
-  async function handleSwitchDepartment() {
-    setIsOpen(false);
-    await update({ selectedDepartmentId: null, viewMode: null });
-    router.push('/selecionar-departamento');
-  }
+export function UserMenu({ user, onLinkClick, compact = false }: UserMenuProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const { containerRef, popoverRef, closeAndRefocus } = usePopover(isOpen, () => setIsOpen(false), {
+    side: compact ? 'right' : 'bottom',
+  });
+  const isSuperAdmin = user.role === 'SUPER_ADMIN';
+  const menuLabel = user.name ? `Menu de ${user.name}` : 'Menu do usuário';
 
   useEffect(() => {
-    function handleMouseDown(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleMouseDown);
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
-    };
-  }, []);
+    if (isOpen) popoverRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+  }, [isOpen, popoverRef]);
+
+  const avatar = (
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-sidebar-highlight/40 bg-sidebar-accent text-sm font-bold text-sidebar-highlight">
+      {getInitials(user.name)}
+    </span>
+  );
+  const triggerProps = {
+    type: 'button',
+    onClick: () => setIsOpen((prev) => !prev),
+    'aria-expanded': isOpen,
+    'aria-haspopup': 'menu',
+  } as const;
 
   return (
     <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-foreground/5"
-        aria-expanded={isOpen}
-        aria-haspopup="menu"
-      >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary-soft text-sm font-bold text-primary">
-          {getInitials(user.name)}
-        </span>
-        <div className="flex-1 text-left min-w-0">
-          <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
-          <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-        </div>
-        <svg
-          className={`w-4 h-4 text-muted-foreground transition-transform shrink-0 ${isOpen ? 'rotate-180' : ''}`}
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
+      {compact ? (
+        <Tooltip label={menuLabel} disabled={isOpen}>
+          <button
+            {...triggerProps}
+            aria-label={menuLabel}
+            className={navItemClass(isOpen, 'mx-auto size-11 cursor-pointer justify-center')}
+          >
+            {avatar}
+          </button>
+        </Tooltip>
+      ) : (
+        <button {...triggerProps} className={navItemClass(isOpen, 'w-full cursor-pointer gap-3 px-3 py-2')}>
+          {avatar}
+          <span className="min-w-0 flex-1 text-left">
+            <span className="block truncate text-sm font-medium text-sidebar-foreground">{user.name}</span>
+            <span className="block truncate text-xs font-normal text-sidebar-muted-foreground">
+              {user.email}
+            </span>
+          </span>
+          <ChevronDown
+            className={cn('size-4 shrink-0 transition-transform duration-(--motion-base)', isOpen && 'rotate-180')}
+            aria-hidden="true"
+          />
+        </button>
+      )}
 
       {isOpen && (
         <div
-          role="menu"
-          className="absolute bottom-full left-0 right-0 mb-2 origin-bottom animate-scale-in rounded-xl border border-border bg-surface-elevated p-1 shadow-lg"
+          ref={popoverRef}
+          popover="manual"
+          className="absolute bottom-full z-50 mb-2 w-60 animate-fade-in rounded-card border border-border bg-surface-elevated p-1.5 text-foreground shadow-lg"
         >
-          <div className="border-b border-border px-3 py-2">
-            <p className="text-sm font-medium text-foreground">{user.name}</p>
+          <div className="break-words border-b border-border px-3 py-2">
+            <p className="text-sm font-medium">{user.name}</p>
             <p className="text-xs text-muted-foreground">{user.email}</p>
           </div>
-          {canSwitchDepartment && (
-            <button
-              role="menuitem"
-              type="button"
-              onClick={handleSwitchDepartment}
-              className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-foreground/5"
-            >
-              <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4"
-                />
-              </svg>
-              Trocar Departamento
-            </button>
-          )}
-          <button
-            role="menuitem"
-            type="button"
-            onClick={() => signOut({ callbackUrl: '/login' })}
-            className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-danger transition-colors hover:bg-danger/10"
-          >
-            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-              />
-            </svg>
-            Sair
-          </button>
+          <UserMenuItems
+            label={menuLabel}
+            isSuperAdmin={isSuperAdmin}
+            onDone={closeAndRefocus}
+            onLinkClick={onLinkClick}
+          />
         </div>
       )}
     </div>

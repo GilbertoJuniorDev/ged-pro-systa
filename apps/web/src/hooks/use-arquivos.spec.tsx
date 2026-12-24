@@ -40,6 +40,7 @@ function makeArquivo(overrides: Partial<ArquivoDto> = {}): ArquivoDto {
   return {
     id: 'arquivo-1',
     codigo: '2026-001',
+    nivelAcesso: 'RESTRITO',
     ano: 2026,
     sequencia: 1,
     nome: 'Contratos 2026',
@@ -47,14 +48,15 @@ function makeArquivo(overrides: Partial<ArquivoDto> = {}): ArquivoDto {
     status: 'ABERTO',
     dataEncerramento: null,
     encerradoPorId: null,
-    predio: null,
-    sala: null,
-    estante: null,
-    prateleira: null,
-    caixa: null,
+    enderecamentoId: null,
+    suporte: 'FISICO',
+    responsavel: null,
+    dataAbertura: '2026-01-01',
     departamentoId: 'dept-1',
+    departamentoNome: 'Financeiro',
     departamentoIds: [],
     dossiesCount: 0,
+    temDossies: false,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -188,7 +190,7 @@ describe('useEncerrarArquivo / useReabrirArquivo', () => {
   });
 
   it('should patch the encerrar endpoint', async () => {
-    mockedApiClient.patch.mockResolvedValue(makeArquivo({ status: 'FECHADO' }));
+    mockedApiClient.patch.mockResolvedValue(makeArquivo({ status: 'ENCERRADO' }));
     const { result } = renderHook(() => useEncerrarArquivo(), { wrapper: createWrapper() });
 
     await act(async () => {
@@ -200,17 +202,19 @@ describe('useEncerrarArquivo / useReabrirArquivo', () => {
     });
   });
 
-  it('should patch the reabrir endpoint', async () => {
+  it('should patch the reabrir endpoint with the motivo', async () => {
     mockedApiClient.patch.mockResolvedValue(makeArquivo({ status: 'ABERTO' }));
     const { result } = renderHook(() => useReabrirArquivo(), { wrapper: createWrapper() });
 
     await act(async () => {
-      await result.current.mutateAsync('arquivo-1');
+      await result.current.mutateAsync({ id: 'arquivo-1', motivo: 'Juntada de documento' });
     });
 
-    expect(mockedApiClient.patch).toHaveBeenCalledWith('/arquivos/arquivo-1/reabrir', undefined, {
-      token: 'test-token',
-    });
+    expect(mockedApiClient.patch).toHaveBeenCalledWith(
+      '/arquivos/arquivo-1/reabrir',
+      { motivo: 'Juntada de documento' },
+      { token: 'test-token' },
+    );
   });
 });
 

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { validate } from './config/env.validation';
 import { DatabaseModule } from './database/database.module';
@@ -20,12 +21,17 @@ import { SystemModule } from './modules/system/system.module';
 import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { AppearanceModule } from './modules/appearance/appearance.module';
 import { StorageModule } from './modules/storage/storage.module';
-import { DocumentSeriesModule } from './modules/document-series/document-series.module';
+import { ClassesModule } from './modules/classes/classes.module';
+import { TiposDocumentaisModule } from './modules/tipos-documentais/tipos-documentais.module';
 import { DossiesModule } from './modules/dossies/dossies.module';
+import { ClassificarDocumentosModule } from './modules/classificar-documentos/classificar-documentos.module';
 import { ArquivosModule } from './modules/arquivos/arquivos.module';
+import { EnderecamentoModule } from './modules/enderecamento/enderecamento.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { PublicModule } from './modules/public/public.module';
+import { ModoUsoModule } from './modules/modo-uso/modo-uso.module';
+import { ModoUsoGuard } from './modules/modo-uso/modo-uso.guard';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
@@ -49,6 +55,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
         ];
       },
     }),
+    ScheduleModule.forRoot(),
     DatabaseModule,
     MongoDatabaseModule,
     UsersModule,
@@ -61,14 +68,18 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     AuditLogsModule,
     ErrorLogsModule,
     CompanyModule,
+    ModoUsoModule,
     SubscriptionModule,
     SystemModule,
     SystemSettingsModule,
     AppearanceModule,
     StorageModule,
-    DocumentSeriesModule,
+    ClassesModule,
+    TiposDocumentaisModule,
     ArquivosModule,
+    EnderecamentoModule,
     DossiesModule,
+    ClassificarDocumentosModule,
     DocumentsModule,
     DashboardModule,
     PublicModule,
@@ -81,6 +92,11 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    // Depois do JwtAuthGuard: recusa rotas @SomenteGed() no modo RED.
+    {
+      provide: APP_GUARD,
+      useClass: ModoUsoGuard,
     },
     {
       provide: APP_FILTER,

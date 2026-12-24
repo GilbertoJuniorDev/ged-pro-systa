@@ -12,7 +12,8 @@ export { UserPermission } from './entities/user-permission.entity';
 export { Department } from './entities/department.entity';
 export { UserDepartment } from './entities/user-department.entity';
 export { AuditLog } from './entities/audit-log.entity';
-export { Company } from './entities/company.entity';
+export { Company, MODO_USO } from './entities/company.entity';
+export type { ModoUso } from './entities/company.entity';
 export {
   Subscription,
   SUBSCRIPTION_STATUS,
@@ -22,20 +23,40 @@ export { SubscriptionPayment } from './entities/subscription-payment.entity';
 export { SystemSetting } from './entities/system-setting.entity';
 export { AppearanceSetting } from './entities/appearance-setting.entity';
 export { PortalAppearance } from './entities/portal-appearance.entity';
+export { Classe } from './entities/classe.entity';
+export { TipoDocumental } from './entities/tipo-documental.entity';
+export { ClasseDepartment } from './entities/classe-department.entity';
 export {
-  DocumentSeries,
+  Temporalidade,
+  UNIDADE_PRAZO,
+  type UnidadePrazo,
+  EVENTO_INICIO,
+  type EventoInicio,
   DESTINACAO_FINAL,
   type DestinacaoFinal,
-} from './entities/document-series.entity';
-export { Dossie } from './entities/dossie.entity';
-export { Arquivo, ARQUIVO_STATUS, type ArquivoStatus } from './entities/arquivo.entity';
+} from './entities/temporalidade.entity';
+export { Dossie, DOSSIE_STATUS, type DossieStatus } from './entities/dossie.entity';
+export {
+  Arquivo,
+  ARQUIVO_STATUS,
+  type ArquivoStatus,
+  SUPORTE_ARQUIVO,
+  type SuporteArquivo,
+} from './entities/arquivo.entity';
+export {
+  Enderecamento,
+  NIVEL_ENDERECAMENTO,
+  type NivelEnderecamento,
+} from './entities/enderecamento.entity';
 export { ArquivoDepartment } from './entities/arquivo-department.entity';
 export {
   Document,
-  CONFIDENCIALIDADE,
-  type Confidencialidade,
+  NIVEL_ACESSO,
+  type NivelAcesso,
   DOCUMENT_FASE,
   type DocumentFase,
+  ORIGEM_DOCUMENTO,
+  type OrigemDocumento,
 } from './entities/document.entity';
 export {
   DocumentLead,

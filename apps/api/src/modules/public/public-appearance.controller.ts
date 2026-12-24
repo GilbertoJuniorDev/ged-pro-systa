@@ -1,10 +1,12 @@
-import { Controller, Get, NotFoundException, Res, StreamableFile } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Query, Res, StreamableFile } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Readable } from 'node:stream';
 import type { Response } from 'express';
-import type { PortalAppearanceDto, SystemAppearanceDto } from '@ged/types';
+import type { LogoBackground, PortalAppearanceDto, SystemAppearanceDto } from '@ged/types';
 import { Public } from '../../common/decorators/public.decorator';
+import { logoPresence, type LogoFile } from '../appearance/logo-slots';
+import { logoBackgroundPipe } from '../appearance/logo-upload';
 import { SystemAppearanceService } from '../appearance/system-appearance.service';
 import { PortalAppearanceService } from '../appearance/portal-appearance.service';
 
@@ -13,11 +15,6 @@ const APPEARANCE_THROTTLE = { default: { limit: 30, ttl: 60_000 } };
 // Binário do logo é servido sempre com `?v=<logoVersion>` (cache-busting) — o navegador
 // já resolve a maior parte das repetições via Cache-Control, então pode ser mais generoso.
 const LOGO_THROTTLE = { default: { limit: 60, ttl: 60_000 } };
-
-interface LogoFile {
-  readonly stream: NodeJS.ReadableStream;
-  readonly mimeType: string;
-}
 
 @ApiTags('public-appearance')
 @Controller('public/appearance')
@@ -37,8 +34,7 @@ export class PublicAppearanceController {
       primaryColor: setting.primaryColor,
       secondaryColor: setting.secondaryColor,
       backgroundColor: setting.backgroundColor,
-      hasLogo: setting.logoPath !== null,
-      logoVersion: setting.logoVersion,
+      ...logoPresence(setting),
       updatedAt: setting.updatedAt.toISOString(),
     };
   }
@@ -46,10 +42,13 @@ export class PublicAppearanceController {
   @Public()
   @Throttle(LOGO_THROTTLE)
   @Get('system/logo')
-  @ApiOperation({ summary: 'Binário do logo do sistema' })
+  @ApiOperation({ summary: 'Binário do Logo do sistema para um dos fundos; com um só enviado, ele vale para os dois' })
   @ApiResponse({ status: 404, description: 'Nenhum logo configurado' })
-  async systemLogo(@Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
-    const file = await this.systemAppearanceService.getLogoFile();
+  async systemLogo(
+    @Res({ passthrough: true }) res: Response,
+    @Query('background', logoBackgroundPipe) background?: LogoBackground,
+  ): Promise<StreamableFile> {
+    const file = await this.systemAppearanceService.getLogoFile(background);
     return streamLogo(file, res);
   }
 
@@ -63,8 +62,7 @@ export class PublicAppearanceController {
       primaryColor: setting.primaryColor,
       secondaryColor: setting.secondaryColor,
       backgroundColor: setting.backgroundColor,
-      hasLogo: setting.logoPath !== null,
-      logoVersion: setting.logoVersion,
+      ...logoPresence(setting),
       heroTitle: setting.heroTitle,
       heroSubtitle: setting.heroSubtitle,
       footerMessage: setting.footerMessage,
@@ -75,10 +73,13 @@ export class PublicAppearanceController {
   @Public()
   @Throttle(LOGO_THROTTLE)
   @Get('portal/logo')
-  @ApiOperation({ summary: 'Binário do logo do portal público' })
+  @ApiOperation({ summary: 'Binário do Logo do portal público para um dos fundos; com um só enviado, ele vale para os dois' })
   @ApiResponse({ status: 404, description: 'Nenhum logo configurado' })
-  async portalLogo(@Res({ passthrough: true }) res: Response): Promise<StreamableFile> {
-    const file = await this.portalAppearanceService.getLogoFile();
+  async portalLogo(
+    @Res({ passthrough: true }) res: Response,
+    @Query('background', logoBackgroundPipe) background?: LogoBackground,
+  ): Promise<StreamableFile> {
+    const file = await this.portalAppearanceService.getLogoFile(background);
     return streamLogo(file, res);
   }
 }

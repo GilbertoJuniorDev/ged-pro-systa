@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import { MailerService } from '@nestjs-modules/mailer';
+import Handlebars from 'handlebars';
 import { MailService, type CriticalErrorAlertData } from './mail.service';
 
 describe('MailService', () => {
@@ -31,9 +34,9 @@ describe('MailService', () => {
 
       expect(mockMailerService.sendMail).toHaveBeenCalledWith({
         to,
-        subject: 'Redefinição de senha — GED Pro',
+        subject: 'Redefinição de senha — Systa GED Pro',
         template: 'reset-password',
-        context: { name, resetUrl },
+        context: expect.objectContaining({ name, resetUrl }),
       });
     });
 
@@ -150,9 +153,9 @@ describe('MailService', () => {
 
       expect(mockMailerService.sendMail).toHaveBeenCalledWith({
         to,
-        subject: 'Redefinição de senha — GED Pro',
+        subject: 'Redefinição de senha — Systa GED Pro',
         template: 'reset-password',
-        context: { name, resetUrl },
+        context: expect.objectContaining({ name, resetUrl }),
       });
     });
 
@@ -163,5 +166,56 @@ describe('MailService', () => {
         service.sendPasswordReset('fail@ged.local', 'http://example.com', 'User'),
       ).rejects.toThrow('SMTP error');
     });
+  });
+});
+
+describe('E-mails com a marca', () => {
+  /** HTML do último e-mail: o template real com o contexto que o serviço enviou. */
+  async function renderLastEmail(send: (service: MailService) => Promise<void>) {
+    const sendMail = jest.fn().mockResolvedValue({});
+    const module = await Test.createTestingModule({
+      providers: [MailService, { provide: MailerService, useValue: { sendMail } }],
+    }).compile();
+    await send(module.get(MailService));
+
+    const { subject, template, context } = sendMail.mock.calls[0][0] as {
+      subject: string;
+      template: string;
+      context: Record<string, unknown>;
+    };
+    const source = readFileSync(join(__dirname, 'templates', `${template}.hbs`), 'utf-8');
+    // `strict`, como no MailModule: variável que o serviço não enviou é erro.
+    const html = Handlebars.compile(source, { strict: true })(context);
+    return { subject, html };
+  }
+
+  const emails: ReadonlyArray<readonly [string, (service: MailService) => Promise<void>]> = [
+    [
+      'redefinição de senha',
+      (service) => service.sendPasswordReset('a@b.c', 'http://localhost/reset?token=1', 'Ana'),
+    ],
+    [
+      'alerta de erro crítico',
+      (service) =>
+        service.sendCriticalErrorAlert('a@b.c', {
+          level: 'fatal',
+          source: 'api',
+          message: 'falhou',
+          userId: 'user-1',
+          requestId: 'req-1',
+          stack: 'Error: falhou',
+          timestamp: '2026-05-22T10:00:00.000Z',
+        }),
+    ],
+  ];
+
+  it.each(emails)('should show the product name and the Systa footer when sending %s', async (_, send) => {
+    const { subject, html } = await renderLastEmail(send);
+
+    expect(subject).toContain('Systa GED Pro');
+    expect(html).toMatch(/<title>[^<]*Systa GED Pro[^<]*<\/title>/);
+    expect(html).toMatch(/<h1>Systa GED Pro/);
+    expect(html).toContain('© 2026 Systa Marketing e Tecnologia');
+    expect(html.replaceAll('Systa GED Pro', '')).not.toContain('GED Pro');
   });
 });

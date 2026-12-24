@@ -44,6 +44,10 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
         nome: 'SETTINGS_EDIT',
         descricao: 'Editar configurações do sistema',
       },
+      {
+        nome: 'MODO_USO_CHANGE',
+        descricao: 'Trocar o Modo de uso de RED para GED (GED para RED só o Super Admin)',
+      },
     ],
   },
   {
@@ -55,7 +59,7 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
     permissions: [
       {
         nome: 'DOCUMENTS_MANAGE_CONFIDENTIALITY',
-        descricao: 'Gerenciar confidencialidade e acesso de documentos',
+        descricao: 'Gerenciar o nível de acesso e quem pode acessar os documentos',
       },
       {
         nome: 'DOCUMENTS_CREATE',
@@ -67,7 +71,15 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
       },
       {
         nome: 'DOCUMENTS_DELETE',
-        descricao: 'Remover documentos',
+        descricao: 'Excluir documentos (enviar à Lixeira) e restaurá-los da Lixeira',
+      },
+      {
+        nome: 'DOCUMENTS_APPROVE_DELETE',
+        descricao: 'Aprovar ou recusar pedidos de exclusão de documentos (GED)',
+      },
+      {
+        nome: 'DOCUMENTS_CLASSIFY',
+        descricao: 'Classificar documentos e dossiês da fila Classificar documentos',
       },
       {
         nome: 'DOSSIES_MANAGE',
@@ -75,11 +87,11 @@ const MODULE_SEEDS: ReadonlyArray<ModuleSeed> = [
       },
       {
         nome: 'ARQUIVOS_MANAGE',
-        descricao: 'Criar, editar, encerrar e remover arquivos',
+        descricao: 'Criar, editar, encerrar e remover arquivos e manter o Endereçamento',
       },
       {
         nome: 'DOCUMENT_SERIES_MANAGE',
-        descricao: 'Criar, editar e remover séries documentais',
+        descricao: 'Gerir o Plano de Classificação e publicar Temporalidades',
       },
     ],
   },

@@ -1,4 +1,5 @@
-import type { AuthTokensResponse, JwtPayload } from '@ged/types';
+import type { AuthTokensResponse, JwtPayload, ModoUso } from '@ged/types';
+import type { SessionDepartment } from '@/lib/active-department';
 import type { SessionError } from '@/lib/session-expiry';
 
 export type {
@@ -10,7 +11,10 @@ export type {
   PermissionDto,
   ModuloDto,
   ModuleDto,
+  ModoUso,
+  ModoUsoDto,
   DepartmentDto,
+  DepartmentListItemDto,
   UpsertDepartmentInput,
   PessoaFisicaDto,
   PhysicalPersonDto,
@@ -42,9 +46,21 @@ export type {
   SubscriptionStatus,
   SubscriptionPaymentDto,
   DestinacaoFinal,
-  DocumentSeriesDto,
-  UpsertDocumentSeriesInput,
+  ClasseDto,
+  ClasseResumo,
+  TipoDocumentalDto,
+  TipoDocumentalResumo,
+  CreateTipoDocumentalInput,
+  UpdateTipoDocumentalInput,
+  UpsertClasseInput,
+  TemporalidadeDto,
+  PublishTemporalidadeInput,
+  UnidadePrazo,
+  EventoInicio,
   DossieDto,
+  DossieStatus,
+  ReabrirInput,
+  SituacaoDocumento,
   UpsertDossieInput,
   DossieQuery,
   ArquivoDto,
@@ -52,9 +68,26 @@ export type {
   CreateArquivoInput,
   UpdateArquivoInput,
   ArquivoQuery,
-  Confidencialidade,
+  SuporteArquivo,
+  ResponsavelArquivoDto,
+  EnderecamentoDto,
+  CreateEnderecamentoInput,
+  UpdateEnderecamentoInput,
+  NivelEnderecamento,
+  NivelAcesso,
   DocumentFase,
+  OrigemDocumento,
   DocumentDto,
+  ArquivosIndicadoresDto,
+  DocumentosIndicadoresDto,
+  DossiesIndicadoresDto,
+  FiltroValidade,
+  DocumentoNaLixeiraDto,
+  ExcluirDocumentInput,
+  ExclusaoPendenteDto,
+  SolicitarExclusaoInput,
+  RecusarExclusaoInput,
+  DocumentoProtocoladoDto,
   UploadDocumentInput,
   UpdateDocumentInput,
   DocumentQuery,
@@ -64,32 +97,48 @@ export type {
   TipoDocumento,
   PaginatedPublicDocuments,
   DashboardFaseCounts,
-  DashboardConfidencialidadeCounts,
+  DashboardNivelAcessoCounts,
   DashboardDestinacaoFinalCounts,
   DashboardDocumentosPorMes,
   DashboardSummaryDto,
+  DashboardSummaryRedDto,
+  DashboardSummaryGedDto,
   DashboardDepartamentoCount,
-  DashboardAdminSummaryDto,
+  LogoBackground,
   SystemAppearanceDto,
   UpdateSystemAppearanceInput,
   SystemAppearanceAdminDto,
   PortalAppearanceDto,
   UpdatePortalAppearanceInput,
   PortalAppearanceAdminDto,
+  ClassificarDocumentosInput,
+  ClassificacaoEmLoteResult,
+  DocumentoNaFilaDto,
+  DossieNaFilaDto,
+  ImpedimentoClassificacao,
+  ItemNaoClassificado,
+  SituacaoNaFila,
 } from '@ged/types';
 export {
   SUBSCRIPTION_STATUS,
+  MAX_ITENS_POR_LOTE,
   DESTINACAO_FINAL,
-  CONFIDENCIALIDADE,
+  UNIDADE_PRAZO,
+  EVENTO_INICIO,
+  NIVEL_ACESSO,
   DOCUMENT_FASE,
+  ORIGEM_DOCUMENTO,
   ARQUIVO_STATUS,
+  SUPORTE_ARQUIVO,
+  NIVEL_ENDERECAMENTO,
+  DOSSIE_STATUS,
+  SITUACAO_DOCUMENTO,
+  isNivelAcesso,
 } from '@ged/types';
 
 export interface SystemVersionDto {
   readonly appName: string;
   readonly version: string;
-  readonly environment: string;
-  readonly buildDate: string;
 }
 
 export interface DependencyInfo {
@@ -98,7 +147,10 @@ export interface DependencyInfo {
   readonly license: string;
 }
 
+/** Só o Super Admin recebe. */
 export interface AdminSystemVersionDto extends SystemVersionDto {
+  readonly environment: string;
+  readonly startedAt: string;
   readonly nodeVersion: string;
   readonly dbVersion: string;
   readonly dbStatus: 'online' | 'offline';
@@ -135,6 +187,8 @@ export interface ApiError {
   message: string;
   statusCode: number;
   code: string;
+  /** Dados do erro, em alguns casos: por exemplo, os itens que impediram um lote. */
+  details?: unknown;
 }
 
 export interface ApiResponse<T> {
@@ -154,7 +208,10 @@ export interface AuthUser {
   expiresIn: AuthTokensResponse['expiresIn'];
   permissoes: string[];
   modulos: string[];
-  departamentos: { id: string; nome: string }[];
+  departamentos: readonly SessionDepartment[];
+  modoUso: ModoUso;
+  /** O departamento que a pessoa usou por último neste dispositivo. */
+  lastDepartmentId?: string;
 }
 
 // next-auth module augmentation — expõe campos customizados em session.user
@@ -173,9 +230,9 @@ declare module 'next-auth' {
       expiresIn?: number;
       permissoes?: string[];
       modulos?: string[];
-      departamentos?: { id: string; nome: string }[];
+      departamentos?: readonly SessionDepartment[];
+      modoUso?: ModoUso;
       selectedDepartmentId?: string | null;
-      viewMode?: 'department' | 'admin' | null;
     };
   }
 }

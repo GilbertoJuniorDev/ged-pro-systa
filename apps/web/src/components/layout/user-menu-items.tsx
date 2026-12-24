@@ -1,0 +1,77 @@
+'use client';
+
+import Link from 'next/link';
+import { signOut } from 'next-auth/react';
+import { useTheme } from 'next-themes';
+import { CreditCard, LogOut, Moon, Sun } from 'lucide-react';
+import { moveFocus } from '@/components/ui/menu-focus';
+import { cn } from '@/lib/utils';
+
+const SUBSCRIPTION_HREF = '/configuracoes/assinatura';
+const ITEM =
+  'flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-control px-3 py-2 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+const ITEM_NEUTRAL = cn(ITEM, 'text-foreground hover:bg-foreground/5');
+const ICON = 'size-4 shrink-0';
+
+interface UserMenuItemsProps {
+  readonly label: string;
+  readonly isSuperAdmin: boolean;
+  /** Fecha o menu e devolve o foco ao botão dele. */
+  readonly onDone: () => void;
+  readonly onLinkClick?: (href: string) => void;
+}
+
+export function UserMenuItems({ label, isSuperAdmin, onDone, onLinkClick }: UserMenuItemsProps) {
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+  const ThemeIcon = isDark ? Sun : Moon;
+
+  return (
+    <div
+      role="menu"
+      aria-label={label}
+      className="pt-1"
+      onKeyDown={(event) => {
+        // O Tab segue a partir do botão do menu.
+        if (event.key === 'Tab') onDone();
+        else moveFocus(event);
+      }}
+    >
+      <button
+        role="menuitem"
+        type="button"
+        className={ITEM_NEUTRAL}
+        onClick={() => {
+          setTheme(isDark ? 'light' : 'dark');
+          onDone();
+        }}
+      >
+        <ThemeIcon className={ICON} aria-hidden="true" />
+        {isDark ? 'Ativar tema claro' : 'Ativar tema escuro'}
+      </button>
+      {isSuperAdmin && (
+        <Link
+          role="menuitem"
+          href={SUBSCRIPTION_HREF}
+          className={ITEM_NEUTRAL}
+          onClick={() => {
+            onDone();
+            onLinkClick?.(SUBSCRIPTION_HREF);
+          }}
+        >
+          <CreditCard className={ICON} aria-hidden="true" />
+          Minha assinatura
+        </Link>
+      )}
+      <button
+        role="menuitem"
+        type="button"
+        onClick={() => signOut({ callbackUrl: '/login' })}
+        className={cn(ITEM, 'text-danger hover:bg-danger/10')}
+      >
+        <LogOut className={ICON} aria-hidden="true" />
+        Sair
+      </button>
+    </div>
+  );
+}

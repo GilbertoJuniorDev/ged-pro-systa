@@ -1,24 +1,37 @@
 'use client';
 
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
 import { downloadFile } from '../lib/download';
 import type {
-  Confidencialidade,
+  NivelAcesso,
   DocumentDto,
+  DocumentoProtocoladoDto,
   DocumentFase,
+  DocumentosIndicadoresDto,
+  FiltroValidade,
+  ExcluirDocumentInput,
+  OrigemDocumento,
   UpdateDocumentInput,
 } from '../types';
+import { invalidarAcervo } from './invalidar-acervo';
 
 export interface DocumentFilters {
   departamentoId?: string;
   dossieId?: string;
   semDossie?: boolean;
-  serieId?: string;
+  /** Junto com `departamentoId`: traz também os Documentos sem departamento. */
+  incluirSemDepartamento?: boolean;
+  classeId?: string;
   fase?: DocumentFase;
-  confidencialidade?: Confidencialidade;
+  /** Só os aptos para transferência (GED). */
+  aptoTransferencia?: boolean;
+  /** Um ou mais níveis. */
+  nivelAcesso?: readonly NivelAcesso[];
+  validade?: FiltroValidade;
   search?: string;
   page?: number;
   limit?: number;
@@ -33,17 +46,26 @@ export interface PaginatedDocuments {
 
 export interface UploadDocumentPayload {
   file: File;
+  /** Repetido ao tentar de novo: a API registra um Documento só. */
+  envioId?: string;
   nome?: string;
   descricao?: string | null;
   validade?: string | null;
-  confidencialidade?: Confidencialidade;
+  nivelAcesso?: NivelAcesso;
   departamentoId?: string;
-  serieId?: string;
+  classeId?: string;
   dossieId?: string | null;
   destaque?: boolean;
   exigeCadastro?: boolean;
   accessDepartamentoIds?: string[];
   accessUserIds?: string[];
+  // Protocolo: data do documento ('YYYY-MM-DD'), Tipo documental, origem e Interessado
+  // (CPF/CNPJ só dígitos).
+  dataDocumento?: string;
+  tipoDocumentalId: string;
+  origem: OrigemDocumento;
+  interessadoNome?: string;
+  interessadoDocumento?: string;
 }
 
 function buildQueryString(filters: DocumentFilters): string {
@@ -51,9 +73,12 @@ function buildQueryString(filters: DocumentFilters): string {
   if (filters.departamentoId) params.set('departamentoId', filters.departamentoId);
   if (filters.dossieId) params.set('dossieId', filters.dossieId);
   if (filters.semDossie) params.set('semDossie', 'true');
-  if (filters.serieId) params.set('serieId', filters.serieId);
+  if (filters.incluirSemDepartamento) params.set('incluirSemDepartamento', 'true');
+  if (filters.classeId) params.set('classeId', filters.classeId);
   if (filters.fase) params.set('fase', filters.fase);
-  if (filters.confidencialidade) params.set('confidencialidade', filters.confidencialidade);
+  if (filters.aptoTransferencia) params.set('aptoTransferencia', 'true');
+  if (filters.nivelAcesso) params.set('nivelAcesso', filters.nivelAcesso.join(','));
+  if (filters.validade) params.set('validade', filters.validade);
   if (filters.search) params.set('search', filters.search);
   if (filters.page) params.set('page', String(filters.page));
   if (filters.limit) params.set('limit', String(filters.limit));
@@ -74,6 +99,24 @@ export function useDocuments(filters: DocumentFilters = {}) {
   });
 }
 
+/**
+ * Totais gerais dos filtros da lista, iguais em qualquer página. Ao trocar de filtro, `data` segue
+ * com os anteriores (`isPlaceholderData`) até os novos chegarem: não os mostre como atuais.
+ */
+export function useDocumentosIndicadores(filters: Omit<DocumentFilters, 'page' | 'limit'>) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['documents', 'indicadores', filters],
+    queryFn: () =>
+      apiClient.get<DocumentosIndicadoresDto>(`/documents/indicadores${buildQueryString(filters)}`, {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useDocument(id: string | undefined) {
   const { data: session } = useSession();
 
@@ -87,30 +130,40 @@ export function useDocument(id: string | undefined) {
   });
 }
 
+/** Protocolar. `progresso` (0 a 100) é do ficheiro; a falha é da tela, que guarda o digitado. */
 export function useUploadDocument() {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
+  const [progresso, setProgresso] = useState(0);
 
-  return useMutation({
+  const mutation = useMutation({
+    onMutate: () => setProgresso(0),
     mutationFn: (payload: UploadDocumentPayload) => {
       const formData = new FormData();
-      formData.append('arquivo', payload.file);
+      if (payload.envioId) formData.append('envioId', payload.envioId);
       if (payload.nome) formData.append('nome', payload.nome);
       if (payload.descricao) formData.append('descricao', payload.descricao);
       if (payload.validade) formData.append('validade', payload.validade);
-      if (payload.confidencialidade) formData.append('confidencialidade', payload.confidencialidade);
+      if (payload.nivelAcesso) formData.append('nivelAcesso', payload.nivelAcesso);
       if (payload.departamentoId) formData.append('departamentoId', payload.departamentoId);
-      if (payload.serieId) formData.append('serieId', payload.serieId);
+      if (payload.classeId) formData.append('classeId', payload.classeId);
       if (payload.dossieId) formData.append('dossieId', payload.dossieId);
       if (payload.destaque !== undefined) formData.append('destaque', String(payload.destaque));
       if (payload.exigeCadastro !== undefined) formData.append('exigeCadastro', String(payload.exigeCadastro));
+      formData.append('origem', payload.origem);
+      formData.append('tipoDocumentalId', payload.tipoDocumentalId);
+      if (payload.dataDocumento) formData.append('dataDocumento', payload.dataDocumento);
+      if (payload.interessadoNome) formData.append('interessadoNome', payload.interessadoNome);
+      if (payload.interessadoDocumento) {
+        formData.append('interessadoDocumento', payload.interessadoDocumento);
+      }
       // `[]` suffix (not a bare repeated key): the API's multer stack (multer -> append-field)
       // only turns a repeated *bare* key into an array starting from its 2nd occurrence — a
       // single value stays a raw string, which would fail CreateDocumentDto's
       // `@IsUUID('all', { each: true })`. The `field[]` suffix always yields an array, even
       // for exactly one value (verified against append-field@1.0.0, the version this repo's
       // multer@1.4.5-lts.x pulls in) — and a single value is the common case here (e.g. a
-      // Confidencial document with only the acting user granted).
+      // Sigiloso document with only the acting user granted).
       if (payload.accessDepartamentoIds) {
         payload.accessDepartamentoIds.forEach((id) => formData.append('accessDepartamentoIds[]', id));
       }
@@ -118,19 +171,22 @@ export function useUploadDocument() {
         payload.accessUserIds.forEach((id) => formData.append('accessUserIds[]', id));
       }
 
-      return apiClient.post<DocumentDto>('/documents', formData, {
+      // Por último: os campos chegam à API antes do Conteúdo.
+      formData.append('arquivo', payload.file);
+
+      return apiClient.upload<DocumentoProtocoladoDto>('/documents', formData, {
         token: session?.user?.accessToken,
+        onProgress: setProgresso,
       });
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
-      toast.success('Documento enviado com sucesso!');
-    },
-    onError: (err) => {
-      const message = err instanceof Error ? err.message : 'Erro ao enviar documento';
-      toast.error(message);
+    onSuccess: ({ numeroProtocolo }) => {
+      invalidarAcervo(queryClient);
+      // Também para quem saiu da tela antes da resposta, e não verá o comprovante.
+      toast.success(`Documento protocolado: ${numeroProtocolo}`);
     },
   });
+
+  return { ...mutation, progresso };
 }
 
 export function useUpdateDocument() {
@@ -143,7 +199,7 @@ export function useUpdateDocument() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      invalidarAcervo(queryClient);
       toast.success('Documento atualizado com sucesso!');
     },
     onError: (err) => {
@@ -157,17 +213,20 @@ export function useDeleteDocument() {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
 
+  // Exclusão direta (RED): manda o documento para a Lixeira, com motivo.
   return useMutation({
-    mutationFn: (id: string) =>
-      apiClient.delete<void>(`/documents/${id}`, {
+    mutationFn: ({ id, motivo }: { id: string } & ExcluirDocumentInput) =>
+      apiClient.request<void>(`/documents/${id}`, {
+        method: 'DELETE',
+        body: { motivo },
         token: session?.user?.accessToken,
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
-      toast.success('Documento removido com sucesso!');
+    onSuccess: (_data, { id }) => {
+      invalidarAcervo(queryClient, id);
+      toast.success('Documento enviado para a Lixeira');
     },
     onError: (err) => {
-      const message = err instanceof Error ? err.message : 'Erro ao remover documento';
+      const message = err instanceof Error ? err.message : 'Erro ao excluir documento';
       toast.error(message);
     },
   });
@@ -183,7 +242,7 @@ export function useTransferDocument() {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['documents'] });
+      invalidarAcervo(queryClient);
       toast.success('Documento transferido para a fase intermediária!');
     },
     onError: (err) => {

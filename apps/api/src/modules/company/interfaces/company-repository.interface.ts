@@ -1,4 +1,4 @@
-import type { Company } from '@ged/database';
+import type { Company, ModoUso } from '@ged/database';
 
 export interface UpsertCompanyData {
   readonly cnpj: string;
@@ -18,4 +18,5 @@ export interface UpsertCompanyData {
 export interface ICompanyRepository {
   findSingleton(): Promise<Company | null>;
   upsert(data: UpsertCompanyData): Promise<Company>;
+  alterarModoUso(id: string, modoUso: ModoUso, modoAlteradoEm: Date): Promise<Company>;
 }

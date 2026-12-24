@@ -1,6 +1,7 @@
 'use client';
 
 import { FileStack } from 'lucide-react';
+import { Pagination } from '@/components/ui/pagination';
 import type { PublicDocumentDto } from '@/types';
 import { PortalDocumentCard, PortalDocumentCardSkeleton } from './portal-document-card';
 
@@ -25,12 +26,10 @@ export function PortalDocumentsGrid({
   onPageChange,
   onDownload,
 }: PortalDocumentsGridProps) {
-  const totalPages = total > 0 ? Math.ceil(total / limit) : 1;
-
   if (isError) {
     return (
       <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <p className="rounded-control border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           Erro ao carregar documentos. Tente novamente em instantes.
         </p>
       </section>
@@ -39,15 +38,15 @@ export function PortalDocumentsGrid({
 
   return (
     <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-      <h2 className="mb-5 text-xl font-semibold text-slate-900">
+      <h2 className="mb-5 text-xl font-semibold text-foreground">
         {isLoading
           ? 'Documentos'
           : `${total} documento${total !== 1 ? 's' : ''} encontrado${total !== 1 ? 's' : ''}`}
       </h2>
 
       {!isLoading && documents.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center text-slate-500">
-          <FileStack className="h-8 w-8" strokeWidth={1.5} />
+        <div className="flex flex-col items-center gap-2 rounded-card border border-dashed border-border bg-surface px-4 py-16 text-center text-muted-foreground">
+          <FileStack className="h-8 w-8" strokeWidth={1.5} aria-hidden="true" />
           <p>Nenhum documento encontrado com os filtros atuais.</p>
         </div>
       ) : (
@@ -60,31 +59,13 @@ export function PortalDocumentsGrid({
         </div>
       )}
 
-      {total > 0 && (
-        <div className="mt-8 flex items-center justify-between text-sm text-slate-600">
-          <span>
-            Página {page} de {totalPages}
-          </span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => onPageChange(Math.max(1, page - 1))}
-              disabled={page <= 1}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 transition-colors hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Anterior
-            </button>
-            <button
-              type="button"
-              onClick={() => onPageChange(Math.min(totalPages, page + 1))}
-              disabled={page >= totalPages}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 transition-colors hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Próxima
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        total={total}
+        page={page}
+        limit={limit}
+        onPageChange={onPageChange}
+        itemLabel={['documento', 'documentos']}
+      />
     </section>
   );
 }

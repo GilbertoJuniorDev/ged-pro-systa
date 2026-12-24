@@ -1,6 +1,6 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException, NotFoundException, StreamableFile } from '@nestjs/common';
-import { ROLE, CONFIDENCIALIDADE, DOCUMENT_FASE } from '@ged/database';
+import { ROLE, NIVEL_ACESSO, DOCUMENT_FASE } from '@ged/database';
 import type { Document } from '@ged/database';
 import type { Response } from 'express';
 import type { JwtPayload } from '@ged/types';
@@ -19,13 +19,19 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
     nome: 'Contrato',
     descricao: null,
     validade: null,
-    confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+    nivelAcesso: NIVEL_ACESSO.RESTRITO,
     departamentoId: 'dept-1',
-    serieId: 'serie-1',
+    classeId: 'classe-1',
+    temporalidadeId: 'temporalidade-1',
     dossieId: null,
     fase: DOCUMENT_FASE.CORRENTE,
-    faseCorrenteDesde: new Date('2026-01-01'),
-    faseIntermediarioDesde: null,
+    faseDesde: new Date('2026-01-01'),
+    numeroProtocolo: '2026/000001',
+    hashSha256: null,
+    dataDocumento: new Date('2026-01-01'),
+    origem: null,
+    interessadoNome: null,
+    interessadoDocumento: null,
     arquivoNome: 'contrato.pdf',
     arquivoChave: 'drive-file-id',
     arquivoMimeType: 'application/pdf',
@@ -44,26 +50,42 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
     nome: 'Contrato',
     descricao: null,
     validade: null,
-    confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+    nivelAcesso: NIVEL_ACESSO.RESTRITO,
     departamentoId: 'dept-1',
-    serieId: 'serie-1',
+    classeId: 'classe-1',
+    classe: { id: 'classe-1', codigo: '010.1', nome: 'Contratos' },
     dossieId: null,
-    fase: DOCUMENT_FASE.CORRENTE,
-    faseCorrenteDesde: new Date('2026-01-01'),
-    faseIntermediarioDesde: null,
+    numeroProtocolo: '2026/000001',
+    hashSha256: null,
+    dataDocumento: new Date('2026-01-01'),
+    origem: null,
+    tipoDocumentalId: null,
+    tipoDocumental: null,
+    interessadoNome: null,
+    interessadoDocumento: null,
     arquivoNome: 'contrato.pdf',
     arquivoMimeType: 'application/pdf',
     arquivoTamanho: 1024,
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
-    vencimentoCorrente: new Date('2026-07-01'),
-    vencimentoIntermediario: null,
-    elegivelTransferencia: false,
+    cicloDeVida: {
+      temporalidadeId: 'temporalidade-1',
+      temporalidadeVersao: 1,
+      destinacao: 'ELIMINACAO',
+      fase: overrides.fase ?? DOCUMENT_FASE.CORRENTE,
+      faseDesde: new Date('2026-01-01'),
+      vencimentoCorrente: new Date('2026-07-01'),
+      vencimentoIntermediario: null,
+      aptoTransferencia: false,
+      aguardandoDestinacao: false,
+    },
     destaque: false,
     exigeCadastro: false,
+    situacao: null,
     acessoDepartamentoIds: [],
     acessoUsuarioIds: [],
+    exclusaoPendente: null,
     ...overrides,
   });
 
@@ -88,14 +110,17 @@ describe('DocumentsController', () => {
   beforeEach(async () => {
     const mockDocumentsService = {
       findAll: jest.fn(),
+      alteravelPor: jest.fn().mockResolvedValue((document: Document) => document.departamentoId === 'dept-1'),
       findOne: jest.fn(),
       upload: jest.fn(),
       update: jest.fn(),
-      remove: jest.fn(),
+      findOneParaAlterar: jest.fn(),
       transferir: jest.fn(),
       getDownload: jest.fn(),
       toResponseDto: jest.fn(),
       getAccessGrants: jest.fn(),
+      exibeCicloDeVida: jest.fn().mockResolvedValue(true),
+      nomesDoDocumento: jest.fn().mockResolvedValue({ departamentoNome: null, protocoladoPor: null }),
     };
 
     auditLogsService = { log: jest.fn().mockResolvedValue(undefined) };
@@ -123,9 +148,46 @@ describe('DocumentsController', () => {
 
       const result = await controller.findAll({}, makeJwtPayload());
 
-      expect(result).toEqual({ data: [makeResponseDto()], total: 1, page: 1, limit: 20 });
+      expect(result).toEqual({ data: [{ ...makeResponseDto(), podeAlterar: true, dossie: null, protocoladoPor: null }], total: 1, page: 1, limit: 20 });
       expect(documentsService.findAll).toHaveBeenCalledWith({}, makeJwtPayload());
-      expect(documentsService.toResponseDto).toHaveBeenCalledWith(documents[0]);
+      expect(documentsService.toResponseDto).toHaveBeenCalledWith(documents[0], undefined, true);
+    });
+
+    it('tells who can change each document, and the Dossiê name only to them', async () => {
+      const dossie = { id: 'dossie-1', nome: 'Fornecedores' } as Document['dossie'];
+      documentsService.findAll.mockResolvedValue({
+        data: [
+          makeDocument({ dossieId: 'dossie-1', dossie }),
+          makeDocument({ departamentoId: 'dept-2', dossieId: 'dossie-1', dossie }),
+        ],
+        total: 2,
+        page: 1,
+        limit: 20,
+      });
+      documentsService.toResponseDto.mockReturnValue(makeResponseDto({ dossieId: 'dossie-1' }));
+
+      const { data } = await controller.findAll({}, makeJwtPayload());
+
+      expect(data.map(({ podeAlterar, dossie: resumo }) => [podeAlterar, resumo])).toEqual([
+        [true, { id: 'dossie-1', nome: 'Fornecedores' }],
+        [false, null],
+      ]);
+    });
+
+    it('tells the name of who protocolou each document, and nothing else about them', async () => {
+      const autor = { id: 'user-1', name: 'Ana Souza', email: 'ana@ged.local' } as Document['autor'];
+      documentsService.findAll.mockResolvedValue({
+        data: [makeDocument({ autor }), makeDocument({ autor: null })],
+        total: 2,
+        page: 1,
+        limit: 20,
+      });
+      documentsService.toResponseDto.mockReturnValue(makeResponseDto());
+
+      const { data } = await controller.findAll({}, makeJwtPayload());
+
+      expect(data.map(({ protocoladoPor }) => protocoladoPor)).toEqual(['Ana Souza', null]);
+      expect(JSON.stringify(data)).not.toMatch(/user-1|ana@ged\.local/);
     });
 
     it('forwards search and semDossie query params to the service untouched', async () => {
@@ -160,6 +222,19 @@ describe('DocumentsController', () => {
       );
     });
 
+    it.each([
+      ['the own departamento', 'dept-1', true],
+      ['another departamento', 'dept-2', false],
+    ])('tells whether the user can change it, and the names of a document of %s', async (_caso, departamentoId, pode) => {
+      documentsService.findOne.mockResolvedValue(makeDocument({ departamentoId }));
+      documentsService.toResponseDto.mockReturnValue(makeResponseDto({ departamentoId }));
+      documentsService.nomesDoDocumento.mockResolvedValue({ departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
+
+      const result = await controller.findOne('doc-1', makeJwtPayload());
+
+      expect(result).toMatchObject({ podeAlterar: pode, departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
+    });
+
     it('loads access grants and passes them to toResponseDto', async () => {
       const document = makeDocument();
       const grants = { acessoDepartamentoIds: ['dept-1'], acessoUsuarioIds: ['user-1'] };
@@ -170,7 +245,7 @@ describe('DocumentsController', () => {
       const result = await controller.findOne('doc-1', makeJwtPayload());
 
       expect(documentsService.getAccessGrants).toHaveBeenCalledWith('doc-1');
-      expect(documentsService.toResponseDto).toHaveBeenCalledWith(document, grants);
+      expect(documentsService.toResponseDto).toHaveBeenCalledWith(document, grants, true);
       expect(result.acessoDepartamentoIds).toEqual(['dept-1']);
       expect(result.acessoUsuarioIds).toEqual(['user-1']);
     });
@@ -179,15 +254,17 @@ describe('DocumentsController', () => {
   describe('create', () => {
     const dto: CreateDocumentDto = {
       nome: 'Contrato',
-      confidencialidade: CONFIDENCIALIDADE.RESTRITO,
+      nivelAcesso: NIVEL_ACESSO.RESTRITO,
       departamentoId: 'dept-1',
-      serieId: 'serie-1',
+      classeId: 'classe-1',
+      origem: 'NATO_DIGITAL',
+      tipoDocumentalId: 'tipo-1',
     };
     const file = { originalname: 'contrato.pdf' } as Express.Multer.File;
 
     it('uploads a document and logs the action', async () => {
       const created = makeDocument();
-      documentsService.upload.mockResolvedValue(created);
+      documentsService.upload.mockResolvedValue({ document: created, jaRegistrado: false });
       documentsService.toResponseDto.mockReturnValue(makeResponseDto());
 
       const result = await controller.create(makeHttpRequest(), makeJwtPayload(), dto, file);
@@ -210,7 +287,7 @@ describe('DocumentsController', () => {
     it('carries destaque and exigeCadastro through to the response when set on upload', async () => {
       const dtoWithFlags: CreateDocumentDto = { ...dto, destaque: true, exigeCadastro: true };
       const created = makeDocument({ destaque: true, exigeCadastro: true });
-      documentsService.upload.mockResolvedValue(created);
+      documentsService.upload.mockResolvedValue({ document: created, jaRegistrado: false });
       documentsService.toResponseDto.mockReturnValue(
         makeResponseDto({ destaque: true, exigeCadastro: true }),
       );
@@ -230,11 +307,11 @@ describe('DocumentsController', () => {
       expect(result.exigeCadastro).toBe(true);
     });
 
-    it('uploads without nome/serieId/departamentoId (upload só repositório) and logs null classification', async () => {
-      const created = makeDocument({ departamentoId: null, serieId: null });
-      documentsService.upload.mockResolvedValue(created);
+    it('uploads without nome/classeId/departamentoId (upload só repositório) and logs null classification', async () => {
+      const created = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
+      documentsService.upload.mockResolvedValue({ document: created, jaRegistrado: false });
       documentsService.toResponseDto.mockReturnValue(
-        makeResponseDto({ departamentoId: null, serieId: null }),
+        makeResponseDto({ departamentoId: null, classeId: null, classe: null, temporalidadeId: null }),
       );
       const emptyDto = {} as CreateDocumentDto;
 
@@ -247,7 +324,7 @@ describe('DocumentsController', () => {
       );
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
-          dadosNovos: expect.objectContaining({ departamentoId: null, serieId: null }),
+          dadosNovos: expect.objectContaining({ departamentoId: null, classeId: null }),
         }),
       );
     });
@@ -279,7 +356,7 @@ describe('DocumentsController', () => {
     it('updates a document and logs before/after data', async () => {
       const before = makeDocument();
       const updated = makeDocument({ nome: 'Contrato Renovado' });
-      documentsService.findOne.mockResolvedValue(before);
+      documentsService.findOneParaAlterar.mockResolvedValue(before);
       documentsService.update.mockResolvedValue(updated);
       documentsService.toResponseDto.mockReturnValue(makeResponseDto({ nome: 'Contrato Renovado' }));
       const dto: UpdateDocumentDto = { nome: 'Contrato Renovado' };
@@ -304,7 +381,7 @@ describe('DocumentsController', () => {
       const updated = makeDocument({ nome: 'Contrato Renovado' });
       const grantsBefore = { acessoDepartamentoIds: ['dept-1'], acessoUsuarioIds: [] };
       const grantsAfter = { acessoDepartamentoIds: ['dept-1', 'dept-2'], acessoUsuarioIds: [] };
-      documentsService.findOne.mockResolvedValue(before);
+      documentsService.findOneParaAlterar.mockResolvedValue(before);
       documentsService.getAccessGrants
         .mockResolvedValueOnce(grantsBefore)
         .mockResolvedValueOnce(grantsAfter);
@@ -319,7 +396,7 @@ describe('DocumentsController', () => {
       expect(documentsService.getAccessGrants).toHaveBeenCalledTimes(2);
       expect(documentsService.getAccessGrants).toHaveBeenNthCalledWith(1, 'doc-1');
       expect(documentsService.getAccessGrants).toHaveBeenNthCalledWith(2, 'doc-1');
-      expect(documentsService.toResponseDto).toHaveBeenCalledWith(updated, grantsAfter);
+      expect(documentsService.toResponseDto).toHaveBeenCalledWith(updated, grantsAfter, true);
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           dadosAnteriores: expect.objectContaining(grantsBefore),
@@ -329,7 +406,7 @@ describe('DocumentsController', () => {
     });
 
     it('throws NotFoundException when the document does not exist', async () => {
-      documentsService.findOne.mockRejectedValue(new NotFoundException());
+      documentsService.findOneParaAlterar.mockRejectedValue(new NotFoundException());
 
       await expect(
         controller.update(makeHttpRequest(), makeJwtPayload(), 'missing', {}),
@@ -340,7 +417,7 @@ describe('DocumentsController', () => {
     it('carries destaque and exigeCadastro through to the response when updated', async () => {
       const before = makeDocument();
       const updated = makeDocument({ destaque: true, exigeCadastro: true });
-      documentsService.findOne.mockResolvedValue(before);
+      documentsService.findOneParaAlterar.mockResolvedValue(before);
       documentsService.update.mockResolvedValue(updated);
       documentsService.toResponseDto.mockReturnValue(
         makeResponseDto({ destaque: true, exigeCadastro: true }),
@@ -358,24 +435,28 @@ describe('DocumentsController', () => {
   describe('transferir', () => {
     it('transfers the document and logs the action', async () => {
       const transferred = makeDocument({
-        fase: DOCUMENT_FASE.INTERMEDIARIO,
-        faseIntermediarioDesde: new Date('2026-07-06'),
+        fase: DOCUMENT_FASE.INTERMEDIARIA,
+        faseDesde: new Date('2026-07-06'),
       });
-      documentsService.transferir.mockResolvedValue(transferred);
+      documentsService.transferir.mockResolvedValue({
+        document: transferred,
+        anterior: { fase: DOCUMENT_FASE.CORRENTE, faseDesde: '2026-01-01' },
+      });
       documentsService.toResponseDto.mockReturnValue(
-        makeResponseDto({ fase: DOCUMENT_FASE.INTERMEDIARIO }),
+        makeResponseDto({ fase: DOCUMENT_FASE.INTERMEDIARIA }),
       );
 
       const result = await controller.transferir(makeHttpRequest(), makeJwtPayload(), 'doc-1');
 
-      expect(documentsService.transferir).toHaveBeenCalledWith('doc-1');
-      expect(result.fase).toBe(DOCUMENT_FASE.INTERMEDIARIO);
+      expect(documentsService.transferir).toHaveBeenCalledWith('doc-1', makeJwtPayload());
+      expect(result.fase).toBe(DOCUMENT_FASE.INTERMEDIARIA);
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           acao: 'TRANSFERIR_DOCUMENTO',
           entidade: 'Document',
           entidadeId: 'doc-1',
-          dadosAnteriores: { fase: 'CORRENTE' },
+          dadosAnteriores: { fase: 'CORRENTE', faseDesde: '2026-01-01' },
+          dadosNovos: { fase: 'INTERMEDIARIA', faseDesde: '2026-07-06' },
         }),
       );
     });
@@ -388,35 +469,6 @@ describe('DocumentsController', () => {
       await expect(
         controller.transferir(makeHttpRequest(), makeJwtPayload(), 'doc-1'),
       ).rejects.toThrow(ConflictException);
-      expect(auditLogsService.log).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('remove', () => {
-    it('deletes a document and logs the action', async () => {
-      documentsService.findOne.mockResolvedValue(makeDocument());
-      documentsService.remove.mockResolvedValue(undefined);
-
-      await expect(
-        controller.remove(makeHttpRequest(), makeJwtPayload(), 'doc-1'),
-      ).resolves.toBeUndefined();
-      expect(documentsService.remove).toHaveBeenCalledWith('doc-1');
-      expect(auditLogsService.log).toHaveBeenCalledWith(
-        expect.objectContaining({
-          acao: 'DELETAR_DOCUMENTO',
-          entidade: 'Document',
-          entidadeId: 'doc-1',
-          dadosNovos: null,
-        }),
-      );
-    });
-
-    it('throws NotFoundException when the document does not exist', async () => {
-      documentsService.findOne.mockRejectedValue(new NotFoundException());
-
-      await expect(
-        controller.remove(makeHttpRequest(), makeJwtPayload(), 'missing'),
-      ).rejects.toThrow(NotFoundException);
       expect(auditLogsService.log).not.toHaveBeenCalled();
     });
   });

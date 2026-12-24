@@ -9,13 +9,16 @@ import { validate } from 'class-validator';
 import { QueryDossieDto } from './query-dossie.dto';
 
 describe('QueryDossieDto', () => {
-  it('coerces the query string "true"/"false" for semArquivo without validation errors', async () => {
-    const instance = plainToInstance(QueryDossieDto, { semArquivo: 'true' });
+  it.each(['semArquivo', 'comClasse'] as const)(
+    'coerces the query string "true"/"false" for %s without validation errors',
+    async (campo) => {
+      const instance = plainToInstance(QueryDossieDto, { [campo]: 'true' });
 
-    expect(instance.semArquivo).toBe(true);
-    const errors = await validate(instance);
-    expect(errors.filter((e) => e.property === 'semArquivo')).toEqual([]);
-  });
+      expect(instance[campo]).toBe(true);
+      const errors = await validate(instance);
+      expect(errors.filter((e) => e.property === campo)).toEqual([]);
+    },
+  );
 
   it('rejects an invalid uuid for arquivoId', async () => {
     const instance = plainToInstance(QueryDossieDto, { arquivoId: 'not-a-uuid' });

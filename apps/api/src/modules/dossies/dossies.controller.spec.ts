@@ -1,24 +1,35 @@
+import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { ROLE, Department, Arquivo } from '@ged/database';
+import { ROLE, Department } from '@ged/database';
 import type { Dossie } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { ClassesService } from '../classes/classes.service';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
+import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { DossiesController } from './dossies.controller';
+import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { CreateDossieDto } from './dto/create-dossie.dto';
 import type { UpdateDossieDto } from './dto/update-dossie.dto';
+
+// Modo RED: Classe opcional. A obrigatoriedade no GED é coberta em
+// test/integration/classificar-documentos.integration.spec.ts.
+const modoRed = { permite: jest.fn(async (modos: readonly string[]) => modos.includes('RED')) };
 
 const makeDossie = (overrides: Partial<Dossie> = {}): Dossie =>
   ({
     id: 'dossie-1',
     nome: 'Contratos 2026',
     descricao: null,
-    isActive: true,
+    status: 'ABERTO',
+    dataAbertura: new Date('2026-01-01'),
+    dataEncerramento: null,
     departamentoId: 'dept-1',
     arquivoId: null,
     createdAt: new Date('2026-01-01'),
@@ -69,7 +80,7 @@ describe('DossiesController', () => {
     };
 
     const mockArquivoRepository = {
-      findOne: jest.fn(),
+      findById: jest.fn(),
     };
 
     auditLogsService = {
@@ -80,11 +91,16 @@ describe('DossiesController', () => {
       controllers: [DossiesController],
       providers: [
         DossiesService,
+        { provide: ModoUsoService, useValue: modoRed },
         { provide: DOSSIE_REPOSITORY, useValue: mockRepository },
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
-        { provide: getRepositoryToken(Arquivo), useValue: mockArquivoRepository },
+        { provide: ARQUIVO_REPOSITORY, useValue: mockArquivoRepository },
         { provide: AuditLogsService, useValue: auditLogsService },
         { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
+        { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
+        { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
+        { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
+        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
       ],
     })
       .overrideGuard(PermissionsGuard)
@@ -152,7 +168,7 @@ describe('DossiesController', () => {
       const result = await controller.create(makeHttpRequest(), makeJwtPayload(), dto);
 
       expect(result.id).toBe('dossie-1');
-      expect(dossiesService.create).toHaveBeenCalledWith(dto);
+      expect(dossiesService.create).toHaveBeenCalledWith(dto, makeJwtPayload());
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           usuarioId: 'admin-uuid',
@@ -179,13 +195,15 @@ describe('DossiesController', () => {
       const before = makeDossie();
       const updated = makeDossie({ nome: 'Contratos 2026 v2' });
       jest.spyOn(dossiesService, 'findOne').mockResolvedValue(before);
-      jest.spyOn(dossiesService, 'update').mockResolvedValue(updated);
+      jest
+        .spyOn(dossiesService, 'update')
+        .mockResolvedValue({ dossie: updated, alteracoesEmCascata: [] });
       const dto: UpdateDossieDto = { nome: 'Contratos 2026 v2' };
 
       const result = await controller.update(makeHttpRequest(), makeJwtPayload(), 'dossie-1', dto);
 
       expect(result.nome).toBe('Contratos 2026 v2');
-      expect(dossiesService.update).toHaveBeenCalledWith('dossie-1', dto);
+      expect(dossiesService.update).toHaveBeenCalledWith('dossie-1', dto, makeJwtPayload());
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           acao: 'ATUALIZAR_DOSSIE',
@@ -214,7 +232,7 @@ describe('DossiesController', () => {
       await expect(
         controller.remove(makeHttpRequest(), makeJwtPayload(), 'dossie-1'),
       ).resolves.toBeUndefined();
-      expect(dossiesService.remove).toHaveBeenCalledWith('dossie-1');
+      expect(dossiesService.remove).toHaveBeenCalledWith('dossie-1', makeJwtPayload());
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
           acao: 'DELETAR_DOSSIE',

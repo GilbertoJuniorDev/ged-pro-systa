@@ -63,6 +63,10 @@ export class Subscription {
   @Column({ name: 'notes', type: 'text', nullable: true })
   notes!: string | null;
 
+  /** Armazenamento contratado, em GB. Dado do Super Admin (P6); null = não definido. */
+  @Column({ name: 'armazenamento_contratado', type: 'integer', nullable: true })
+  armazenamentoContratado!: number | null;
+
   @Column({
     name: 'singleton',
     type: 'char',

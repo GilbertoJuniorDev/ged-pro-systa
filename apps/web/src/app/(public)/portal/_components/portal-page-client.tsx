@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import type { ComboboxOption } from '@/components/ui/combobox';
-import { usePublicDocuments, usePublicSeries } from '@/hooks/use-public-documents';
+import { useState } from 'react';
+import { usePublicClasses, usePublicDocuments } from '@/hooks/use-public-documents';
+import { usePublicModoUso } from '@/hooks/use-public-modo-uso';
 import { PortalHero } from './portal-hero';
 import { PortalDestaques } from './portal-destaques';
 import { PortalRecentes } from './portal-recentes';
@@ -14,11 +14,11 @@ import { usePortalDownload } from './use-portal-download';
 const PAGE_LIMIT = 12;
 
 // Orquestrador do portal: mantém o estado de busca/filtro/paginação e o resultado de
-// usePublicDocuments aqui (em vez de dentro do grid). As opções do filtro de série vêm de
-// usePublicSeries() (GET /public/documents/series) — a lista completa de séries com pelo
+// usePublicDocuments aqui (em vez de dentro do grid). As opções do filtro de Classe vêm de
+// usePublicClasses() (GET /public/documents/classes) — a lista completa de Classes com pelo
 // menos um documento público, independente da página/filtro atualmente carregado — e não
-// são mais derivadas da página de resultados corrente (o que escondia séries fora da
-// página atual e fazia a própria lista de opções encolher ao aplicar um filtro).
+// são derivadas da página de resultados corrente (o que esconderia Classes fora da
+// página atual e faria a própria lista de opções encolher ao aplicar um filtro).
 interface PortalPageClientProps {
   readonly heroTitle: string;
   readonly heroSubtitle: string;
@@ -26,37 +26,28 @@ interface PortalPageClientProps {
 
 export function PortalPageClient({ heroTitle, heroSubtitle }: PortalPageClientProps) {
   const [search, setSearch] = useState('');
-  const [serieId, setSerieId] = useState('');
+  const [classeId, setClasseId] = useState('');
   const [page, setPage] = useState(1);
 
   const { data, isLoading, isError } = usePublicDocuments({
     search: search.trim() || undefined,
-    serieId: serieId || undefined,
+    classeId: classeId || undefined,
     page,
     limit: PAGE_LIMIT,
   });
 
-  const { data: seriesData } = usePublicSeries();
+  const { data: classes = [] } = usePublicClasses();
+  const modoUso = usePublicModoUso();
 
   const { pendingDocument, requestDownload, closeModal } = usePortalDownload();
-
-  const serieOptions = useMemo<ComboboxOption[]>(() => {
-    return [
-      { value: '', label: 'Todas as séries' },
-      ...(seriesData ?? []).map((serie) => ({
-        value: serie.id,
-        label: `${serie.codigo} — ${serie.nome}`,
-      })),
-    ];
-  }, [seriesData]);
 
   function handleSearchChange(value: string) {
     setSearch(value);
     setPage(1);
   }
 
-  function handleSerieChange(value: string) {
-    setSerieId(value);
+  function handleClasseChange(value: string) {
+    setClasseId(value);
     setPage(1);
   }
 
@@ -70,9 +61,10 @@ export function PortalPageClient({ heroTitle, heroSubtitle }: PortalPageClientPr
         <PortalSearchFilter
           search={search}
           onSearchChange={handleSearchChange}
-          serieId={serieId}
-          onSerieChange={handleSerieChange}
-          serieOptions={serieOptions}
+          classeId={classeId}
+          onClasseChange={handleClasseChange}
+          classes={classes}
+          modoUso={modoUso}
         />
       </section>
 

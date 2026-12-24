@@ -12,6 +12,7 @@ import {
   useDeleteCompanyCnae,
 } from '@/hooks/use-company-cnaes';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useDirtyForm } from './dirty-forms';
 
 const schema = z.object({
   codigo: z.string().length(7, 'CNAE deve ter 7 dígitos').regex(/^\d+$/, 'Apenas números'),
@@ -26,10 +27,11 @@ function CnaeForm({ editing, onDone }: { editing?: CompanyCnaeDto; onDone: () =>
   const update = useUpdateCompanyCnae();
   const isPending = create.isPending || update.isPending;
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, formState: { errors, isDirty } } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: editing ?? { codigo: '', descricao: '', principal: false },
   });
+  useDirtyForm(isDirty);
 
   function onSubmit(data: FormData) {
     if (editing) update.mutate({ id: editing.id, payload: data }, { onSuccess: onDone });
@@ -56,7 +58,7 @@ function CnaeForm({ editing, onDone }: { editing?: CompanyCnaeDto; onDone: () =>
       </label>
       <div className="flex gap-2 justify-end pt-1">
         <button type="button" onClick={onDone} disabled={isPending} className="px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50">Cancelar</button>
-        <button type="submit" disabled={isPending} className="px-3 py-1.5 text-xs bg-primary hover:bg-primary-hover text-primary-foreground rounded-lg disabled:opacity-50">{isPending ? 'Salvando…' : editing ? 'Atualizar' : 'Adicionar'}</button>
+        <button type="submit" disabled={isPending} className="px-3 py-1.5 text-xs bg-primary hover:bg-primary-hover text-primary-foreground rounded-pill disabled:opacity-50">{isPending ? 'Salvando…' : editing ? 'Atualizar' : 'Adicionar'}</button>
       </div>
     </form>
   );
@@ -71,7 +73,7 @@ export function CompanyCnaeList() {
   return (
     <section>
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-base font-semibold text-foreground">CNAEs</h3>
+        <h2 className="text-base font-semibold text-foreground">CNAEs</h2>
         {!showForm && !editTarget && (
           <button onClick={() => setShowForm(true)} className="text-xs text-primary hover:text-primary-hover">+ Adicionar</button>
         )}

@@ -1,21 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X } from 'lucide-react';
+import { DOCUMENT_FASE } from '@ged/types';
 import type { DocumentDto, UpdateDocumentInput } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
-import { useDepartments } from '@/hooks/use-departments';
-import { useDocumentSeries } from '@/hooks/use-document-series';
-import { useDossieOptions } from '@/hooks/use-dossies';
-import { useAuth } from '@/hooks/use-auth';
-import { isFullAccessRole } from '@/hooks/use-permissions';
+import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
+import { useModoUso } from '@/hooks/use-modo-uso';
+import { useOpcoesDeDossie } from '@/hooks/use-opcoes-do-acervo';
+import { usePermissions } from '@/hooks/use-permissions';
 import { Combobox } from '@/components/ui/combobox';
+import { Dialog } from '@/components/ui/dialog';
+import { InfoNote } from '@/components/ui/info-note';
+import { ClasseField } from './classe-field';
+import { DepartamentoField } from './departamento-field';
 
 const schema = z.object({
-  serieId: z.string().optional().or(z.literal('')),
+  classeId: z.string().optional().or(z.literal('')),
   dossieId: z.string().optional().or(z.literal('')),
 });
 
@@ -28,160 +30,121 @@ interface Props {
 
 export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   const updateDocument = useUpdateDocument();
-  const { user } = useAuth();
-  const isAdmin = isFullAccessRole(user?.role);
-  const { data: departamentos } = useDepartments(isAdmin);
+  const { departmentId } = useActiveDepartment();
+  const nomeDepartamento = useDepartmentName();
+  const { isGed } = useModoUso();
+  const rotulo = isGed ? 'Classe' : 'Categoria';
+  const podeClassificar = usePermissions().hasPermission('DOCUMENTS_CLASSIFY');
 
-  const isDepartamentoLocked = document.departamentoId !== null;
-  const [departamentoId, setDepartamentoId] = useState(document.departamentoId ?? '');
-  const effectiveDepartamentoId = isDepartamentoLocked
-    ? (document.departamentoId ?? undefined)
-    : departamentoId ?? undefined;
-
-  const { data: series } = useDocumentSeries(effectiveDepartamentoId);
-  const { data: dossies } = useDossieOptions(effectiveDepartamentoId);
+  // Documento ainda sem departamento: a classificação o leva para o Departamento ativo.
+  const semDepartamento = document.departamentoId === null;
+  const departamentoId = document.departamentoId ?? departmentId;
 
   const {
     handleSubmit,
     control,
-    setValue,
-    formState: { errors },
+    watch,
+    formState: { errors, isDirty },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
-      serieId: document.serieId ?? '',
+      classeId: document.classeId ?? '',
       dossieId: document.dossieId ?? '',
     },
   });
 
-  useEffect(() => {
-    if (isDepartamentoLocked) return;
-    setValue('serieId', '');
-    setValue('dossieId', '');
-  }, [departamentoId, isDepartamentoLocked, setValue]);
-
-  const departamentoOptions = isAdmin
-    ? (departamentos ?? []).map((d) => ({ value: d.id, label: d.nome }))
-    : (user?.departamentos ?? [])
-        .filter((d) => d.id === user?.selectedDepartmentId)
-        .map((d) => ({ value: d.id, label: d.nome }));
-  const departamentoNomeAtual = document.departamentoId
-    ? (departamentos?.find((d) => d.id === document.departamentoId)?.nome ?? '—')
-    : null;
-  const serieOptions = (series ?? []).map((s) => ({ value: s.id, label: `${s.codigo} — ${s.nome}` }));
-  const dossieOptions = [
-    { value: '', label: 'Nenhum (avulso)' },
-    ...(dossies ?? []).map((d) => ({ value: d.id, label: d.nome })),
-  ];
+  // Documento em Dossiê não tem Classe própria: usa a do Dossiê.
+  const dossieId = watch('dossieId') ?? '';
+  const emDossie = dossieId !== '';
+  const dossies = useOpcoesDeDossie({ query: { departamentoId }, value: dossieId });
 
   function onSubmit(data: FormData) {
-    const serieChanged = !!data.serieId && data.serieId !== (document.serieId ?? '');
+    const classeChanged = !data.dossieId && !!data.classeId && data.classeId !== (document.classeId ?? '');
     const dossieChanged = data.dossieId !== (document.dossieId ?? '');
-    if (!serieChanged && !dossieChanged) {
+    if (!classeChanged && !dossieChanged) {
       onClose();
       return;
     }
     const payload: UpdateDocumentInput = {
-      ...(serieChanged ? { serieId: data.serieId } : {}),
+      ...(semDepartamento ? { departamentoId } : {}),
+      ...(classeChanged ? { classeId: data.classeId } : {}),
       ...(dossieChanged ? { dossieId: data.dossieId === '' ? null : data.dossieId } : {}),
     };
     updateDocument.mutate({ id: document.id, payload }, { onSuccess: onClose });
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
+    <Dialog
+      title="Alterar classificação"
+      description={
+        semDepartamento
+          ? `"${document.nome}" está sem departamento. Ao salvar, ele vai para ${nomeDepartamento(departamentoId ?? null) ?? '—'}, o Departamento ativo.`
+          : `"${document.nome}"`
+      }
+      onClose={onClose}
+      onSubmit={handleSubmit(onSubmit)}
+      submitLabel="Salvar"
+      pendingLabel="Salvando…"
+      isPending={updateDocument.isPending}
+      isDirty={isDirty}
     >
-      <div className="w-full max-w-md rounded-2xl border border-border bg-surface-elevated p-6 shadow-xl">
-        <div className="mb-5 flex items-start justify-between">
-          <div className="min-w-0">
-            <p className="font-semibold text-foreground">Alterar classificação</p>
-            <p className="mt-0.5 truncate text-sm text-muted-foreground">&quot;{document.nome}&quot;</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar"
-            className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+      {/* A API recusa trocar a Temporalidade depois da Corrente; o que a mantém ainda vale. */}
+      {isGed && document.fase !== DOCUMENT_FASE.CORRENTE && (
+        <InfoNote>
+          <p>
+            Este documento está fora da Fase Corrente. Só é aceita uma mudança que mantenha a
+            Temporalidade dele, como levá-lo a um Dossiê com a mesma versão.
+          </p>
+        </InfoNote>
+      )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div>
-            <label className="mb-1 block text-sm text-muted-foreground">Departamento</label>
-            {isDepartamentoLocked ? (
-              <p className="rounded-lg border border-border bg-foreground/10 px-3.5 py-2.5 text-sm text-foreground">
-                {departamentoNomeAtual}
-              </p>
-            ) : (
-              <Combobox
-                value={departamentoId}
-                onValueChange={setDepartamentoId}
-                options={departamentoOptions}
-                placeholder="Selecione o departamento"
-              />
-            )}
-          </div>
+      <DepartamentoField
+        nome={semDepartamento ? undefined : (nomeDepartamento(document.departamentoId) ?? '—')}
+      />
 
-          <div>
-            <label className="mb-1 block text-sm text-muted-foreground">Série</label>
-            <Controller
-              name="serieId"
-              control={control}
-              render={({ field }) => (
-                <Combobox
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  options={serieOptions}
-                  placeholder={effectiveDepartamentoId ? 'Selecione a série' : 'Selecione um departamento primeiro'}
-                  disabled={!effectiveDepartamentoId}
-                  error={!!errors.serieId}
-                />
-              )}
+      <Controller
+        name="classeId"
+        control={control}
+        render={({ field }) => (
+          <ClasseField
+            id="classificacao-classeId"
+            label={rotulo}
+            placeholder={`Selecione a ${rotulo}`}
+            departamentoId={departamentoId}
+            value={emDossie ? '' : field.value}
+            onChange={field.onChange}
+            disabled={emDossie || !podeClassificar}
+            error={errors.classeId?.message}
+            hint={
+              emDossie
+                ? `O documento usa a ${rotulo} do Dossiê.`
+                : podeClassificar
+                  ? undefined
+                  : `Só quem pode classificar documentos muda a ${rotulo}.`
+            }
+          />
+        )}
+      />
+
+      <div>
+        <label htmlFor="classificacao-dossieId" className="mb-1 block text-sm text-muted-foreground">
+          Dossiê
+        </label>
+        <Controller
+          name="dossieId"
+          control={control}
+          render={({ field }) => (
+            <Combobox
+              id="classificacao-dossieId"
+              value={field.value ?? ''}
+              onValueChange={field.onChange}
+              options={[{ value: '', label: 'Nenhum (avulso)' }, ...dossies.options]}
+              onSearch={dossies.onSearch}
+              placeholder="Nenhum (avulso)"
             />
-            {errors.serieId && <p className="mt-1 text-xs text-danger">{errors.serieId.message}</p>}
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm text-muted-foreground">Dossiê</label>
-            <Controller
-              name="dossieId"
-              control={control}
-              render={({ field }) => (
-                <Combobox
-                  value={field.value ?? ''}
-                  onValueChange={field.onChange}
-                  options={dossieOptions}
-                  placeholder="Nenhum (avulso)"
-                  disabled={!effectiveDepartamentoId}
-                />
-              )}
-            />
-          </div>
-
-          <div className="flex justify-end gap-3 border-t border-border pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={updateDocument.isPending}
-              className="px-4 py-2 text-sm text-foreground transition-colors hover:text-foreground disabled:opacity-50"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={updateDocument.isPending}
-              className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
-            >
-              {updateDocument.isPending ? 'Salvando…' : 'Salvar'}
-            </button>
-          </div>
-        </form>
+          )}
+        />
       </div>
-    </div>
+    </Dialog>
   );
 }

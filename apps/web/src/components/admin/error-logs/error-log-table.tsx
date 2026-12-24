@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Bug } from 'lucide-react';
 import {
   useErrorLogs,
   type ErrorLogDto,
@@ -10,6 +11,9 @@ import {
 } from '@/hooks/use-error-logs';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
+import { ListTable } from '@/components/ui/list-table';
+import { Pagination } from '@/components/ui/pagination';
+import { ErrorLogDetail, SOURCE_LABELS } from './error-log-detail';
 
 interface Props {
   initialFilters?: ErrorLogFilters;
@@ -19,12 +23,6 @@ const LEVEL_COLORS: Record<ErrorLogLevel, string> = {
   warn: 'bg-surface text-warning border-warning/30',
   error: 'bg-danger/10 text-danger border-danger/30',
   fatal: 'bg-primary-soft text-primary border-primary/40',
-};
-
-const SOURCE_LABELS: Record<ErrorLogSource, string> = {
-  api: 'API',
-  'web-client': 'Web (browser)',
-  'web-server': 'Web (SSR)',
 };
 
 const SOURCE_OPTIONS: readonly ComboboxOption[] = [
@@ -72,7 +70,7 @@ export function ErrorLogTable({ initialFilters }: Props) {
   });
   const [selected, setSelected] = useState<ErrorLogDto | null>(null);
 
-  const { data, isLoading, isError } = useErrorLogs(filters);
+  const { data, isError } = useErrorLogs(filters);
 
   function handleFilter(e: React.FormEvent<HTMLFormElement>): void {
     e.preventDefault();
@@ -95,9 +93,6 @@ export function ErrorLogTable({ initialFilters }: Props) {
   function goToPage(page: number): void {
     setFilters((prev) => ({ ...prev, page }));
   }
-
-  const totalPages = data ? Math.ceil(data.total / (data.limit ?? 20)) : 1;
-  const currentPage = data?.page ?? 1;
 
   return (
     <div className="space-y-4">
@@ -122,6 +117,7 @@ export function ErrorLogTable({ initialFilters }: Props) {
         <input
           name="search"
           placeholder="Buscar mensagem"
+          aria-label="Buscar mensagem"
           value={form.search}
           onChange={(e) => setForm((f) => ({ ...f, search: e.target.value }))}
           className="w-64 rounded-lg border border-border bg-surface px-3 py-2 text-sm"
@@ -140,7 +136,7 @@ export function ErrorLogTable({ initialFilters }: Props) {
         />
         <button
           type="submit"
-          className="rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover"
+          className="rounded-pill bg-primary px-4 py-2 text-sm text-primary-foreground transition-colors hover:bg-primary-hover"
         >
           Filtrar
         </button>
@@ -153,203 +149,53 @@ export function ErrorLogTable({ initialFilters }: Props) {
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[900px] text-sm">
-          <thead>
-            <tr className="border-b border-border bg-foreground/5">
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Data</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Origem</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Nível</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Mensagem</th>
-              <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">Usuário</th>
-              <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-muted-foreground">Ações</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {isLoading ? (
-              Array.from({ length: 8 }).map((_, i) => (
-                <tr key={i}>
-                  {Array.from({ length: 7 }).map((__, j) => (
-                    <td key={j} className="px-4 py-3">
-                      <div
-                        className="h-4 animate-pulse rounded bg-foreground/10"
-                        style={{ width: `${50 + ((j * 11) % 40)}%` }}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : isError ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-danger">
-                  Erro ao carregar logs.
-                </td>
-              </tr>
-            ) : data?.data.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                  Nenhum log encontrado.
-                </td>
-              </tr>
-            ) : (
-              data?.data.map((log) => (
-                <tr
-                  key={log.id}
-                  className="transition-colors hover:bg-foreground/5"
-                >
-                  <td className="whitespace-nowrap px-4 py-3 text-muted-foreground">
-                    {new Date(log.createdAt).toLocaleString('pt-BR')}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {SOURCE_LABELS[log.source]}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-block rounded border px-2 py-0.5 font-mono text-xs uppercase ${LEVEL_COLORS[log.level]}`}
-                    >
-                      {log.level}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
-                    {log.statusCode ?? '—'}
-                  </td>
-                  <td className="max-w-md truncate px-4 py-3 text-muted-foreground">
-                    {log.message}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-muted-foreground">
-                    {log.userEmail ?? log.userId ?? '—'}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setSelected(log)}
-                      className="text-xs text-primary hover:underline"
-                    >
-                      Detalhes
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <ListTable
+        label="Erros registrados"
+        columns={[
+          {
+            header: 'Data',
+            cell: (log) => new Date(log.createdAt).toLocaleString('pt-BR'),
+            className: 'md:whitespace-nowrap',
+          },
+          { header: 'Origem', cell: (log) => SOURCE_LABELS[log.source] },
+          {
+            header: 'Nível',
+            cell: (log) => (
+              <span
+                className={`inline-block rounded border px-2 py-0.5 font-mono text-xs uppercase ${LEVEL_COLORS[log.level]}`}
+              >
+                {log.level}
+              </span>
+            ),
+          },
+          { header: 'Status', cell: (log) => log.statusCode ?? '—', className: 'font-mono text-xs' },
+          { header: 'Mensagem', cell: (log) => log.message, className: 'md:max-w-60 md:truncate 2xl:max-w-md' },
+          { header: 'Usuário', cell: (log) => log.userEmail ?? log.userId ?? '—', className: 'text-xs' },
+        ]}
+        rows={data?.data}
+        rowKey={(log) => log.id}
+        rowLabel={(log) => log.message}
+        error={isError && 'Erro ao carregar logs.'}
+        empty={{
+          icon: <Bug className="size-8" strokeWidth={1.5} aria-hidden="true" />,
+          title: 'Nenhum log encontrado.',
+        }}
+        actions={(log) => [{ label: 'Detalhes', onSelect: () => setSelected(log) }]}
+      />
 
-      {data && data.total > 0 && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>
-            {data.total} registro{data.total !== 1 ? 's' : ''} · Página{' '}
-            {currentPage} de {totalPages}
-          </span>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => goToPage(currentPage - 1)}
-              disabled={currentPage <= 1}
-              className="rounded-lg border border-border px-3 py-1.5 transition-colors hover:border-muted-foreground disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Anterior
-            </button>
-            <button
-              type="button"
-              onClick={() => goToPage(currentPage + 1)}
-              disabled={currentPage >= totalPages}
-              className="rounded-lg border border-border px-3 py-1.5 transition-colors hover:border-muted-foreground disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Próxima
-            </button>
-          </div>
-        </div>
+      {data && (
+        <Pagination
+          total={data.total}
+          page={data.page ?? 1}
+          limit={data.limit ?? 20}
+          onPageChange={goToPage}
+          itemLabel={['registro', 'registros']}
+        />
       )}
 
       {selected && (
         <ErrorLogDetail log={selected} onClose={() => setSelected(null)} />
       )}
-    </div>
-  );
-}
-
-interface DetailProps {
-  readonly log: ErrorLogDto;
-  readonly onClose: () => void;
-}
-
-function ErrorLogDetail({ log, onClose }: DetailProps): React.JSX.Element {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-stretch justify-end bg-background/80"
-      onClick={onClose}
-    >
-      <div
-        className="flex h-full w-full max-w-2xl flex-col overflow-y-auto bg-surface-elevated p-6 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h3 className="text-lg font-semibold text-foreground">
-              {SOURCE_LABELS[log.source]} · {log.level.toUpperCase()}
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {new Date(log.createdAt).toLocaleString('pt-BR')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground"
-            aria-label="Fechar"
-          >
-            ✕
-          </button>
-        </div>
-
-        <Field label="Mensagem">{log.message}</Field>
-        {log.code && <Field label="Código">{log.code}</Field>}
-        {log.statusCode !== null && (
-          <Field label="Status HTTP">{log.statusCode}</Field>
-        )}
-        {log.method && log.url && (
-          <Field label="Requisição">{`${log.method} ${log.url}`}</Field>
-        )}
-        {log.userEmail && <Field label="Usuário">{log.userEmail}</Field>}
-        {log.userId && <Field label="User ID">{log.userId}</Field>}
-        {log.requestId && <Field label="Request ID">{log.requestId}</Field>}
-        {log.ip && <Field label="IP">{log.ip}</Field>}
-        {log.userAgent && <Field label="User Agent">{log.userAgent}</Field>}
-        {log.stack && (
-          <Field label="Stack trace">
-            <pre className="max-h-96 overflow-auto rounded bg-foreground/5 p-3 text-xs text-foreground">
-              {log.stack}
-            </pre>
-          </Field>
-        )}
-        {log.context && Object.keys(log.context).length > 0 && (
-          <Field label="Contexto">
-            <pre className="max-h-64 overflow-auto rounded bg-foreground/5 p-3 text-xs text-foreground">
-              {JSON.stringify(log.context, null, 2)}
-            </pre>
-          </Field>
-        )}
-      </div>
-    </div>
-  );
-}
-
-interface FieldProps {
-  readonly label: string;
-  readonly children: React.ReactNode;
-}
-
-function Field({ label, children }: FieldProps): React.JSX.Element {
-  return (
-    <div className="mb-3">
-      <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-        {label}
-      </div>
-      <div className="mt-1 break-words text-sm text-foreground">
-        {children}
-      </div>
     </div>
   );
 }

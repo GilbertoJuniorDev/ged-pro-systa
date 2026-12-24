@@ -1,28 +1,58 @@
 'use client';
 
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import Link from 'next/link';
+import type { DocumentoProtocoladoDto } from '@/types';
+import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
+import { ComprovanteProtocolo } from '@/components/documents/comprovante-protocolo';
 import { UploadDocumentForm } from '@/components/documents/upload-document-form';
+import { EmptyState } from '@/components/ui/empty-state';
 
 export function UploadPageClient() {
+  const [registrado, setRegistrado] = useState<DocumentoProtocoladoDto | null>(null);
+  const { user } = useAuth();
+  const { hasPermission } = usePermissions();
+  // Uma releitura da sessão que falha a deixa vazia: não é falta de permissão, nem motivo para
+  // desmontar o formulário e perder o que foi digitado.
+  const podeProtocolar = !user || hasPermission('DOCUMENTS_CREATE');
+  const tituloRef = useRef<HTMLHeadingElement>(null);
+
+  function protocolarOutro() {
+    flushSync(() => setRegistrado(null));
+    tituloRef.current?.focus();
+  }
+
   return (
-    <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 lg:p-8">
-      <div className="mb-8">
-        <div className="flex items-center gap-3 mb-1">
+    <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+      <div className="mx-auto max-w-4xl">
+        <div className="mb-6">
           <Link
             href="/documents"
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             ← Acervo
           </Link>
+          <h1 ref={tituloRef} tabIndex={-1} className="text-2xl font-bold text-foreground focus:outline-none">
+            Protocolar Documento
+          </h1>
+          {!registrado && podeProtocolar && (
+            <p className="text-muted-foreground">
+              Registre a entrada de um documento e receba o Número de protocolo.
+            </p>
+          )}
         </div>
-        <h1 className="text-2xl font-bold text-foreground">Protocolar Documento</h1>
-        <p className="text-muted-foreground">
-          Protocole um novo documento e classifique-o por departamento, série e dossiê.
-        </p>
-      </div>
 
-      <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
-        <UploadDocumentForm />
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
+          {registrado ? (
+            <ComprovanteProtocolo documento={registrado} onNovo={protocolarOutro} />
+          ) : podeProtocolar ? (
+            <UploadDocumentForm onRegistrado={setRegistrado} />
+          ) : (
+            <EmptyState title="Você não tem permissão para protocolar documentos." />
+          )}
+        </div>
       </div>
     </main>
   );

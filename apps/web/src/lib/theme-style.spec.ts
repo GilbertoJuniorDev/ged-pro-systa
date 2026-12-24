@@ -48,8 +48,8 @@ describe('semanticTokenVars', () => {
 });
 
 describe('buildSystemThemeCss', () => {
-  // Contract do ADR 0002: fora do portal ninguém usa mais rampa crua do Tailwind (a regra
-  // de lint ged/no-raw-color-classes garante), então o sistema emite só os tokens `--ged-*`.
+  // Contrato do ADR 0002: ninguém usa rampa crua do Tailwind (a regra de lint
+  // ged/no-raw-color-classes garante), então só os tokens `--ged-*` são emitidos.
   it('não retinge mais as rampas do Tailwind — só tokens semânticos', () => {
     const css = buildSystemThemeCss(systemAppearance({ primaryColor: '#16a34a' }));
 
@@ -64,8 +64,8 @@ describe('buildSystemThemeCss', () => {
     expect(buildSystemThemeCss(systemAppearance())).toContain(':root:root,');
   });
 
-  it('usa :root:root.light no bloco claro, que fica no mesmo elemento que :root', () => {
-    expect(buildSystemThemeCss(systemAppearance())).toContain(':root:root.light,');
+  it('usa :root:root.dark no bloco escuro, que fica no mesmo elemento que :root', () => {
+    expect(buildSystemThemeCss(systemAppearance())).toContain(':root:root.dark,');
   });
 
   it('nunca envolve o CSS em @layer, que perderia para regras sem layer', () => {
@@ -92,33 +92,32 @@ describe('buildSystemThemeCss', () => {
 });
 
 describe('buildPortalThemeCss', () => {
-  it('tem escopo no wrapper do portal, nunca em :root', () => {
+  // O wrapper é também um trecho `.light`: a regra tem de vencer a `.light.light` do Sistema,
+  // venha o <style> que vier por último. O jsdom ignora especificidade, então o teste é do seletor.
+  it('tem escopo só no wrapper do Portal, mais específico que o .light.light do Sistema', () => {
     const css = buildPortalThemeCss(portalAppearance());
 
-    expect(css).toContain(`.${PORTAL_THEME_CLASS}.${PORTAL_THEME_CLASS}{`);
-    expect(css).not.toContain(':root');
+    expect(css.match(/[^{}]+(?=\{)/g)).toEqual(['.ged-portal.ged-portal.ged-portal']);
   });
 
-  // Declarar os aliases dentro do escopo é o que faz `var()` resolver contra a rampa do
-  // PORTAL. Em :root eles resolveriam contra a do sistema e herdariam o valor congelado.
-  it('declara os aliases --portal-color-* dentro do mesmo bloco das rampas', () => {
-    const css = buildPortalThemeCss(portalAppearance());
+  it('emite só os tokens da Paleta do Portal, sempre os do Tema claro', () => {
+    const palette = { primaryColor: '#b91c1c', secondaryColor: '#0ea5e9', backgroundColor: '#fff7ed' };
+    const css = buildPortalThemeCss(palette);
 
-    expect(css).toContain('--portal-color-primary:var(--color-indigo-700);');
-    expect(css).toContain('--portal-color-surface:var(--color-slate-50);');
-    expect(css.match(/\{/g)).toHaveLength(1);
-  });
-
-  it('retinge as rampas do portal sem depender da cor do sistema', () => {
-    const css = buildPortalThemeCss(portalAppearance({ primaryColor: '#b91c1c' }));
-
-    expect(css).toContain('--color-indigo-600:#b91c1c;');
+    for (const [property, value] of Object.entries(
+      semanticTokenVars(deriveSemanticTokens(palette, 'light').tokens),
+    )) {
+      expect(css).toContain(`${property}:${value};`);
+    }
+    expect(css).not.toMatch(/--color-|--portal-color-/);
   });
 
   it('cai nos defaults quando a cor salva está corrompida', () => {
-    const css = buildPortalThemeCss(portalAppearance({ backgroundColor: 'nao-e-cor' }));
+    const css = buildPortalThemeCss(portalAppearance({ backgroundColor: '</style><script>' }));
+    const fallback = deriveSemanticTokens(DEFAULT_PORTAL_APPEARANCE, 'light').tokens;
 
-    expect(css).toContain('--color-slate-50:#f8fafc;');
+    expect(css).toContain(`--ged-background:${fallback.background};`);
+    expect(css).not.toContain('<');
   });
 });
 
@@ -162,10 +161,10 @@ describe('buildSystemThemeCss — tokens semânticos por Tema', () => {
     }
   });
 
-  it('sem classe no <html>, vale o Tema escuro (padrão)', () => {
+  it('sem classe no <html>, vale o Tema claro (padrão)', () => {
     mountTheme(systemAppearance(palette));
 
-    expect(tokenAt(document.documentElement, 'background')).toBe(dark.background);
+    expect(tokenAt(document.documentElement, 'background')).toBe(light.background);
   });
 
   it.each([
@@ -208,6 +207,20 @@ describe('buildSystemThemeCss — tokens semânticos por Tema', () => {
       '<div class="light"><div class="dark"><span id="alvo"></span></div></div>';
 
     expect(tokenAt(document.getElementById('alvo')!, 'surface')).toBe(dark.surface);
+  });
+
+  it('o Portal fica claro e com a Paleta dele, mesmo com o Sistema em Tema escuro', () => {
+    const portal = { primaryColor: '#b91c1c', secondaryColor: '#0ea5e9', backgroundColor: '#fff7ed' };
+    const esperado = deriveSemanticTokens(portal, 'light').tokens;
+    document.head.innerHTML =
+      `<style>${buildSystemThemeCss(systemAppearance(palette))}</style>` +
+      `<style>${buildPortalThemeCss(portal)}</style>`;
+    document.documentElement.className = 'dark';
+    document.body.innerHTML = `<div class="${PORTAL_THEME_CLASS} light"><dialog id="janela"></dialog></div>`;
+
+    for (const token of SEMANTIC_TOKEN_NAMES) {
+      expect(tokenAt(document.getElementById('janela')!, token)).toBe(esperado[token]);
+    }
   });
 
   it('Paleta corrompida cai nos tokens da Paleta padrão', () => {
