@@ -82,6 +82,10 @@ services:
       THROTTLE_TTL: ${THROTTLE_TTL:-60000}
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100}
       PORT: 3333
+      # Um proxy confiável na frente da API: o Caddy do host (ver infra/Caddyfile). Valor
+      # fixo, para o .env do servidor não o trocar por engano. Com outro proxy ou CDN antes
+      # do Caddy, ver docs/ENVIRONMENT.md.
+      TRUST_PROXY: '1'
       DATABASE_URL: postgresql://${DB_USER:-ged_user}:${DB_PASSWORD:-ged_password}@db:5432/${DB_NAME:-ged_systa}?sslmode=disable
       REDIS_URL: redis://redis:6379
       MONGO_URL: ${MONGO_URL:-mongodb://mongo:27017/ged_logs}

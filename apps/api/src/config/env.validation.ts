@@ -53,6 +53,14 @@ const baseEnvSchema = z.object({
   SEED_ADMIN_PASSWORD: z.string().min(12).optional(),
   THROTTLE_TTL: z.coerce.number().int().positive().default(60_000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
+  // Quantos proxies confiáveis há na frente da API. Sem z.coerce, que leria ' ' ou '1e1'
+  // como número: só dígitos valem, e um typo impede o startup.
+  TRUST_PROXY: z
+    .preprocess(
+      (v) => (v === '' || v === undefined ? '0' : v),
+      z.string().regex(/^\d+$/, 'TRUST_PROXY deve ser um número inteiro maior ou igual a 0'),
+    )
+    .transform(Number),
 });
 
 const envSchema = baseEnvSchema.refine(

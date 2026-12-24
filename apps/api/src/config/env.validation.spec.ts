@@ -38,4 +38,30 @@ describe('validate (env)', () => {
       },
     );
   });
+
+  describe('TRUST_PROXY', () => {
+    it.each([
+      ['absent', {}],
+      ['an empty string', { TRUST_PROXY: '' }],
+    ])('should trust no proxy when the variable is %s', (_caso, env) => {
+      expect(validate({ ...BASE_ENV, ...env }).TRUST_PROXY).toBe(0);
+    });
+
+    it.each([
+      ['0', 0],
+      ['1', 1],
+      ['2', 2],
+    ])('should parse the number of proxies when the variable is "%s"', (value, esperado) => {
+      expect(validate({ ...BASE_ENV, TRUST_PROXY: value }).TRUST_PROXY).toBe(esperado);
+    });
+
+    it.each(['true', 'false', 'um', '-1', '1.5', ' ', '0x1', '1e1', '10.0.0.0/8'])(
+      'should fail with a PT-BR message when the variable is "%s"',
+      (value) => {
+        expect(() => validate({ ...BASE_ENV, TRUST_PROXY: value })).toThrow(
+          /TRUST_PROXY deve ser um número inteiro maior ou igual a 0/,
+        );
+      },
+    );
+  });
 });

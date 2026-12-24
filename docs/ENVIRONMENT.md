@@ -49,6 +49,7 @@ MAIL_FROM=noreply@ged.local
 APP_URL=http://localhost:3000
 NODE_ENV=development
 PORT=3333
+TRUST_PROXY=0              # nº de proxies confiáveis na frente da API; ver "IP do visitante"
 ```
 
 ## Validação no Startup da API
@@ -80,9 +81,28 @@ o que está explicitamente mapeado lá.
 | `S3_FORCE_PATH_STYLE` | API | — (`true`/`false`) | `false` |
 | `S3_ACCESS_KEY_ID` | API | — (junto com o secret) | cadeia padrão de credenciais do SDK |
 | `S3_SECRET_ACCESS_KEY` | API | — (junto com o key id) | cadeia padrão de credenciais do SDK |
+| `TRUST_PROXY` | API | — (inteiro ≥ 0) | `0` |
 | `NEXTAUTH_SECRET` | Web | ✅ | — |
 | `NEXTAUTH_URL` | Web | ✅ | — |
 | `NEXT_PUBLIC_API_URL` | Web | ✅ | — |
+
+## IP do visitante (`TRUST_PROXY`)
+
+Os limites de requisições, os cadastros do portal, a Auditoria e o log de erros usam o IP do
+visitante. `TRUST_PROXY` diz quantos proxies confiáveis há na frente da API:
+
+| Instalação | Valor |
+|---|---|
+| API publicada direto na rede (`docker-compose.yml`, `docker-compose.dev.yml`) ou fora do Docker | `0`: vale o endereço da conexão, e o cabeçalho `X-Forwarded-For` é ignorado |
+| Produção, atrás do Caddy (`docker-compose.prod.yml`) | `1`: vale o IP que o Caddy anota em `X-Forwarded-For` |
+
+- Os arquivos do compose fixam o valor; o do `.env` só vale para a API rodando fora do Docker.
+- O número tem de ser igual ao de proxies que toda requisição pública atravessa, e a porta da API
+  só pode ser alcançada por eles. O compose de produção a publica só em `127.0.0.1`.
+- Com outro proxy ou CDN antes do Caddy, use `2` **e** declare os endereços dele em
+  `trusted_proxies` no Caddy, que por padrão descarta o `X-Forwarded-For` recebido.
+- As chamadas que o servidor web faz à API em nome do usuário, pela rede do Docker, aparecem com
+  o endereço desse servidor.
 
 ## Ambientes
 
