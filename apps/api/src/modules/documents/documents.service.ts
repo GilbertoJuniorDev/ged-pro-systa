@@ -445,11 +445,11 @@ export class DocumentsService {
       const document = await this.decidirPedido(id, pedido, SEM_PEDIDO_DE_EXCLUSAO);
       return { tipo: 'PEDIDO_CANCELADO', document, anterior };
     }
-    const document = await this.documentRepository.update(id, {
-      excluidoEm: null,
-      motivoExclusao: null,
-      excluidoPor: null,
-    });
+    // A purga, ou outra restauração, pode ter terminado depois da leitura acima.
+    const document = await this.documentRepository.restaurarDaLixeira(id);
+    if (document === null) {
+      throw new NotFoundException('Documento não encontrado na Lixeira');
+    }
     return { tipo: 'RESTAURADO', document, anterior };
   }
 

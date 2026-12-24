@@ -60,7 +60,11 @@ function carregar(rows: Map<string, DocumentRow>, id: string): Document | null {
 
 // Fake do repositório: espelha o contrato de DocumentQueryFilter.lixeira (fora da Lixeira por
 // padrão; só a Lixeira quando `lixeira: true`) e de somenteAlteraveis (escopo de escrita).
-function fakeDocumentRepository(rows: Map<string, DocumentRow>): IDocumentRepository {
+// `aoLer` simula a purga, ou outra requisição, agindo logo depois de esta carregar o documento.
+function fakeDocumentRepository(
+  rows: Map<string, DocumentRow>,
+  aoLer: { fn: (() => void) | null },
+): IDocumentRepository {
   return {
     count: jest.fn(),
     findAll: async (filter: DocumentQueryFilter) => {
@@ -76,7 +80,13 @@ function fakeDocumentRepository(rows: Map<string, DocumentRow>): IDocumentReposi
         );
       return { data: docs, total: docs.length, page: 1, limit: 20 };
     },
-    findById: async (id: string) => carregar(rows, id),
+    findById: async (id: string) => {
+      const loaded = carregar(rows, id);
+      const hook = aoLer.fn;
+      aoLer.fn = null;
+      hook?.();
+      return loaded;
+    },
     create: jest.fn(),
     update: async (id: string, data: UpdateDocumentData) => {
       const current = rows.get(id);
@@ -86,10 +96,14 @@ function fakeDocumentRepository(rows: Map<string, DocumentRow>): IDocumentReposi
       if (!loaded) throw new Error('not found');
       return loaded;
     },
-    delete: async (id: string) => {
-      rows.delete(id);
+    restaurarDaLixeira: async (id: string) => {
+      const current = rows.get(id);
+      if (!current || current.excluidoEm === null) return null;
+      rows.set(id, { ...current, excluidoEm: null, motivoExclusao: null, excluidoPor: null });
+      return carregar(rows, id);
     },
     findExpiradosNaLixeira: async () => [],
+    apagarSeExpirado: async () => false,
     findNomes: async () => ({ departamentoNome: null, protocoladoPor: null }),
     atualizarSePedidoPendente: jest.fn(),
   };
@@ -99,6 +113,7 @@ describe('Lixeira (integration)', () => {
   let app: INestApplication;
   let jwtService: JwtService;
   let rows: Map<string, DocumentRow>;
+  let aoLer: { fn: (() => void) | null };
   let modoAtual: ModoUso;
   let auditLog: jest.Mock;
   let storageDelete: jest.Mock;
@@ -176,6 +191,7 @@ describe('Lixeira (integration)', () => {
 
   beforeEach(async () => {
     rows = new Map();
+    aoLer = { fn: null };
     modoAtual = MODO_USO.RED;
     auditLog = jest.fn().mockResolvedValue(undefined);
     storageDelete = jest.fn().mockResolvedValue(undefined);
@@ -190,7 +206,7 @@ describe('Lixeira (integration)', () => {
       providers: [
         DocumentsService,
         { provide: ClassesService, useValue: {} },
-        { provide: DOCUMENT_REPOSITORY, useValue: fakeDocumentRepository(rows) },
+        { provide: DOCUMENT_REPOSITORY, useValue: fakeDocumentRepository(rows, aoLer) },
         { provide: getRepositoryToken(Dossie), useValue: { findOne: jest.fn() } },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
@@ -518,6 +534,34 @@ describe('Lixeira (integration)', () => {
       documento();
 
       await http().post(`/documents/${DOC_ID}/restaurar`).set('Authorization', token()).expect(404);
+    });
+
+    it.each([
+      ['purged', () => rows.delete(DOC_ID)],
+      ['restored by someone else', () => documento()],
+    ])(
+      'should answer 404, without auditing, when the document is %s before the restauração is saved',
+      async (_caso, outraAcao) => {
+        naLixeira();
+        aoLer.fn = outraAcao;
+
+        const { body } = await http()
+          .post(`/documents/${DOC_ID}/restaurar`)
+          .set('Authorization', token())
+          .expect(404);
+
+        expect(body.error.message).toBe('Documento não encontrado na Lixeira');
+        expect(auditLog).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should answer 404 for a document already purged', async () => {
+      const { body } = await http()
+        .post(`/documents/${DOC_ID}/restaurar`)
+        .set('Authorization', token())
+        .expect(404);
+
+      expect(body.error.message).toBe('Documento não encontrado na Lixeira');
     });
 
     it('should answer 404 outside the read or the write scope', async () => {

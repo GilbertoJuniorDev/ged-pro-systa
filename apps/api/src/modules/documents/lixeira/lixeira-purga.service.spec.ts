@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { Document } from '@ged/database';
 import type { IDocumentRepository } from '../interfaces/document-repository.interface';
 import type { IStorageService } from '../../storage/interfaces/storage.interface';
@@ -18,16 +19,34 @@ function linha(id: string, excluidoEm: Date | null): Linha {
   };
 }
 
-// Banco em memória com a mesma regra do repositório: na Lixeira antes do limite.
-function montar(linhas: Linha[], storageDelete: jest.Mock = jest.fn().mockResolvedValue(undefined)) {
+function expirado(l: Linha | undefined, limite: Date): boolean {
+  return l !== undefined && l.excluidoEm !== null && l.excluidoEm < limite;
+}
+
+interface Opcoes {
+  readonly storageDelete?: jest.Mock;
+  // Outra requisição que altera o banco depois da leitura dos vencidos.
+  readonly aposLer?: (banco: Map<string, Linha>) => void;
+  // Id do Documento que o banco não consegue apagar.
+  readonly falhaAoApagar?: string;
+}
+
+// Banco em memória com a mesma regra do repositório: na Lixeira antes do limite, tanto ao
+// listar quanto no instante de apagar.
+function montar(linhas: Linha[], opcoes: Opcoes = {}) {
+  const { storageDelete = jest.fn().mockResolvedValue(undefined), aposLer, falhaAoApagar } = opcoes;
   const banco = new Map(linhas.map((l) => [l.id, l]));
   const repo = {
     findNomes: jest.fn(),
     atualizarSePedidoPendente: jest.fn(),
-    findExpiradosNaLixeira: async (limite: Date) =>
-      [...banco.values()].filter((l) => l.excluidoEm !== null && l.excluidoEm < limite) as Document[],
-    delete: async (id: string) => {
-      banco.delete(id);
+    findExpiradosNaLixeira: async (limite: Date) => {
+      const lidos = [...banco.values()].filter((l) => expirado(l, limite)) as Document[];
+      aposLer?.(banco);
+      return lidos;
+    },
+    apagarSeExpirado: async (id: string, limite: Date) => {
+      if (id === falhaAoApagar) throw new Error('conexão perdida');
+      return expirado(banco.get(id), limite) && banco.delete(id);
     },
   } as unknown as IDocumentRepository;
   const storage = { delete: storageDelete } as unknown as IStorageService;
@@ -39,6 +58,17 @@ function montar(linhas: Linha[], storageDelete: jest.Mock = jest.fn().mockResolv
 const AGORA = new Date('2026-12-31T03:00:00Z');
 
 describe('LixeiraPurgaService.purgar', () => {
+  let logError: jest.SpyInstance;
+
+  beforeEach(() => {
+    logError = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('should delete row and Conteúdo of documents more than 30 days in the Lixeira, and audit each', async () => {
     const { banco, storageDelete, auditLog, service } = montar([
       linha('1', new Date('2026-11-30T12:00:00Z')), // 30 dias e 15h
@@ -71,10 +101,58 @@ describe('LixeiraPurgaService.purgar', () => {
       .mockResolvedValue(undefined);
     const { banco, service } = montar(
       [linha('1', new Date('2026-10-01T00:00:00Z')), linha('2', new Date('2026-10-02T00:00:00Z'))],
-      storageDelete,
+      { storageDelete },
     );
 
     await expect(service.purgar(AGORA)).resolves.toBe(2);
     expect(banco.size).toBe(0);
+  });
+
+  it.each([
+    ['restored', null],
+    ['restored and excluded again', new Date('2026-12-31T02:59:59Z')],
+  ])(
+    'should keep a Documento, its Conteúdo and the Auditoria untouched when it was %s after the expired ones were read',
+    async (_caso, excluidoEm) => {
+      const { banco, storageDelete, auditLog, service } = montar(
+        [linha('1', new Date('2026-10-01T00:00:00Z')), linha('2', new Date('2026-10-02T00:00:00Z'))],
+        { aposLer: (linhas) => linhas.set('1', linha('1', excluidoEm)) },
+      );
+
+      await expect(service.purgar(AGORA)).resolves.toBe(1);
+
+      expect([...banco.keys()]).toEqual(['1']);
+      expect(storageDelete.mock.calls).toEqual([['chave-2']]);
+      expect(auditLog.mock.calls.map(([registro]) => registro.entidadeId)).toEqual(['2']);
+    },
+  );
+
+  it('should log the id and keep purging the others when the banco fails for one', async () => {
+    const { banco, storageDelete, auditLog, service } = montar(
+      [linha('1', new Date('2026-10-01T00:00:00Z')), linha('2', new Date('2026-10-02T00:00:00Z'))],
+      { falhaAoApagar: '1' },
+    );
+
+    await expect(service.purgar(AGORA)).resolves.toBe(1);
+
+    expect([...banco.keys()]).toEqual(['1']);
+    expect(storageDelete.mock.calls).toEqual([['chave-2']]);
+    expect(auditLog.mock.calls.map(([registro]) => registro.entidadeId)).toEqual(['2']);
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(logError.mock.calls[0][0]).toContain('Documento 1');
+  });
+
+  it('should log the id and keep purging the others when the Auditoria fails for one', async () => {
+    const { auditLog, service } = montar([
+      linha('1', new Date('2026-10-01T00:00:00Z')),
+      linha('2', new Date('2026-10-02T00:00:00Z')),
+    ]);
+    auditLog.mockRejectedValueOnce(new Error('conexão perdida'));
+
+    await expect(service.purgar(AGORA)).resolves.toBe(2);
+
+    expect(auditLog).toHaveBeenCalledTimes(2);
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(logError.mock.calls[0][0]).toContain('Documento 1');
   });
 });

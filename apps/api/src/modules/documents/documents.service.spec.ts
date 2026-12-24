@@ -139,8 +139,9 @@ describe('DocumentsService', () => {
       findById: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
-      delete: jest.fn(),
+      restaurarDaLixeira: jest.fn(),
       findExpiradosNaLixeira: jest.fn(),
+      apagarSeExpirado: jest.fn(),
       findNomes: jest.fn(),
       atualizarSePedidoPendente: jest.fn(),
     };
