@@ -31,6 +31,7 @@ export interface PublicDownload {
 }
 
 const DOWNLOAD_TOKEN_SCOPE = 'portal-download';
+const DOWNLOAD_TOKEN_AUDIENCE = 'portal-download';
 const DOWNLOAD_TOKEN_TTL = '10m';
 
 // Payload assinado exclusivamente por registrarAcesso() abaixo, com exatamente este
@@ -118,7 +119,7 @@ export class PublicDocumentsService {
 
     const downloadToken = await this.jwtService.signAsync(
       { sub: document.id, scope: DOWNLOAD_TOKEN_SCOPE },
-      { expiresIn: DOWNLOAD_TOKEN_TTL },
+      { expiresIn: DOWNLOAD_TOKEN_TTL, audience: DOWNLOAD_TOKEN_AUDIENCE },
     );
 
     return { downloadToken };
@@ -147,11 +148,13 @@ export class PublicDocumentsService {
     try {
       // O generic apenas anota o formato que ESTE service sempre assina em
       // registrarAcesso(); verifyAsync já garante (via exceção em caso contrário) que a
-      // assinatura (JWT_SECRET) e a expiração (10 min) são válidas antes de chegarmos
-      // aqui — não é uma suposição não verificada sobre um payload externo.
-      payload = await this.jwtService.verifyAsync<DownloadTokenPayload>(token);
+      // assinatura (JWT_SECRET), a expiração (10 min) e a audience são válidas antes de
+      // chegarmos aqui — não é uma suposição não verificada sobre um payload externo.
+      payload = await this.jwtService.verifyAsync<DownloadTokenPayload>(token, {
+        audience: DOWNLOAD_TOKEN_AUDIENCE,
+      });
     } catch {
-      // Nunca vaza o erro cru da lib de JWT (expirado/malformado/assinatura errada) —
+      // Nunca vaza o erro cru da lib de JWT (expirado/malformado/assinatura ou audience errada) —
       // todos os casos de verificação falha viram o mesmo 403 genérico.
       throw new ForbiddenException('Token de acesso inválido ou expirado');
     }

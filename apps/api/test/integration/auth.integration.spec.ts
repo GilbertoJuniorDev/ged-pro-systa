@@ -256,6 +256,44 @@ describe('AuthController (integration)', () => {
       expect(body.data.role).toBe('ADMIN');
     });
 
+    it('should accept the access token issued by the login', async () => {
+      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
+      jest.spyOn(bcrypt, 'hash').mockResolvedValue('rt-hash' as never);
+      mockUsersService.findByEmail.mockResolvedValue(makeUser());
+      const { body: login } = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'admin@ged.local', password: 'Admin@12345' })
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${login.data.accessToken}`)
+        .expect(200);
+    });
+
+    it.each([
+      ['has a scope', { scope: 'outra-finalidade' }],
+      ['has an audience', { aud: 'outra-finalidade' }],
+      ['has no user', { sub: undefined }],
+      ['has an empty user', { sub: '' }],
+      ['has no email', { email: undefined }],
+      ['has an empty email', { email: '' }],
+      ['has no role', { role: undefined }],
+      ['has an unknown role', { role: 'MANAGER' }],
+    ])('should return 401 when the token %s', async (_caso, diferenca) => {
+      const token = jwtService.sign(
+        { sub: 'user-uuid-1', email: 'admin@ged.local', role: 'ADMIN', ...diferenca },
+        { secret: JWT_SECRET },
+      );
+
+      const { body } = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(401);
+
+      expect(body.success).toBe(false);
+    });
+
     it('should include the instance modo de uso when JWT is valid', async () => {
       mockModoUsoService.obterModoAtual.mockResolvedValue({ modoUso: 'RED', modoAlteradoEm: null });
       const token = jwtService.sign(
