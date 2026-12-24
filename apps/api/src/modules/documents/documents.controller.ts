@@ -19,6 +19,7 @@ import {
 } from '@nestjs/common';
 import type { StreamableFile } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import { memoryStorage } from 'multer';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
@@ -61,6 +62,25 @@ const ALLOWED_MIME_TYPES = [
   'image/png',
   'text/plain',
 ];
+
+// O Multer 2 aceita a opção, mas os tipos do Nest ainda não a declaram.
+interface OpcoesDeUpload extends MulterOptions {
+  /** Codificação do nome do Conteúdo no envio. O navegador usa UTF-8; o padrão do Multer é latin1. */
+  readonly defParamCharset: 'utf8';
+}
+
+const OPCOES_DO_CONTEUDO: OpcoesDeUpload = {
+  storage: memoryStorage(),
+  limits: { fileSize: MAX_FILE_SIZE },
+  defParamCharset: 'utf8',
+  fileFilter: (_req, file, callback) => {
+    if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      callback(new BadRequestException('Tipo de arquivo não permitido'), false);
+      return;
+    }
+    callback(null, true);
+  },
+};
 
 interface PaginatedLixeiraResponse {
   readonly data: DocumentoNaLixeiraResponseDto[];
@@ -215,19 +235,7 @@ export class DocumentsController {
   @Post()
   @Permissions('DOCUMENTS_CREATE')
   @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(
-    FileInterceptor('arquivo', {
-      storage: memoryStorage(),
-      limits: { fileSize: MAX_FILE_SIZE },
-      fileFilter: (_req, file, callback) => {
-        if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
-          callback(new BadRequestException('Tipo de arquivo não permitido'), false);
-          return;
-        }
-        callback(null, true);
-      },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('arquivo', OPCOES_DO_CONTEUDO))
   @ApiOperation({ summary: 'Upload a new document' })
   @ApiResponse({ status: 201, description: 'Document created successfully' })
   @ApiResponse({ status: 400, description: 'Invalid file, departamento, Classe or dossiê' })

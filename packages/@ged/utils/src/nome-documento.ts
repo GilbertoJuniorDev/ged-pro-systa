@@ -7,5 +7,6 @@ export const NOME_DOCUMENTO_MAX = 200;
 export function nomeDoDocumentoPeloFicheiro(nomeDoFicheiro: string): string {
   const semExtensao = nomeDoFicheiro.replace(/\.[^./\\]+$/, '').trim();
   const base = semExtensao.length >= 2 ? semExtensao : nomeDoFicheiro.trim();
-  return base.slice(0, NOME_DOCUMENTO_MAX);
+  // O limite pode cair no meio de um emoji, que ocupa duas posições: a metade não fica.
+  return base.slice(0, NOME_DOCUMENTO_MAX).replace(/[\uD800-\uDBFF]$/, '');
 }

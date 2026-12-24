@@ -1,5 +1,6 @@
 import { anoNoFusoDaInstancia, hojeNoFusoDaInstancia } from '@ged/utils';
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import * as request from 'supertest';
@@ -135,11 +136,14 @@ describe('Protocolar (integration)', () => {
     return `Bearer ${jwtService.sign({ sub, email: 'u@ged.local', role })}`;
   }
 
-  function protocolar(campos: Record<string, string> = {}): request.Test {
+  function protocolar(
+    campos: Record<string, string> = {},
+    nomeDoConteudo = 'contrato.pdf',
+  ): request.Test {
     const req = request(app.getHttpServer())
       .post('/documents')
       .set('Authorization', token())
-      .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' });
+      .attach('arquivo', CONTEUDO, { filename: nomeDoConteudo, contentType: 'application/pdf' });
     const todos: Record<string, string> = {
       origem: 'NATO_DIGITAL',
       tipoDocumentalId: oficioId,
@@ -159,7 +163,7 @@ describe('Protocolar (integration)', () => {
         chave: `chave-${banco.documents.size + 1}`,
         tamanho: buffer.length,
       })),
-      getStream: jest.fn(),
+      getStream: jest.fn(async () => Readable.from([CONTEUDO])),
       delete: jest.fn(),
     };
     const documentRepository: IDocumentRepository = {
@@ -264,6 +268,40 @@ describe('Protocolar (integration)', () => {
 
     const numeros = respostas.map((r) => r.body.data.numeroProtocolo).sort();
     expect(numeros).toEqual([`${ano}/000001`, `${ano}/000002`, `${ano}/000003`]);
+  });
+
+  describe('nome do Conteúdo', () => {
+    it.each([
+      ['acentos', 'Relatório de Gestão.pdf', 'Relatório de Gestão'],
+      ['travessão', 'Ata — março.pdf', 'Ata — março'],
+      ['aspas curvas', 'Contrato “Água Boa”.pdf', 'Contrato “Água Boa”'],
+      ['emoji', 'Aprovação ✅📄.pdf', 'Aprovação ✅📄'],
+      ['só ASCII', 'contrato.pdf', 'contrato'],
+    ])('should store, show and download the name as written: %s', async (_caso, arquivoNome, nome) => {
+      const { body: criado } = await protocolar({}, arquivoNome).expect(201);
+      const id: string = criado.data.id;
+
+      // Sem nome informado, o Documento herda o do Conteúdo.
+      expect(criado.data).toMatchObject({ arquivoNome, nome });
+      const { body: detalhe } = await request(app.getHttpServer())
+        .get(`/documents/${id}`)
+        .set('Authorization', token())
+        .expect(200);
+      expect(detalhe.data).toMatchObject({ arquivoNome, nome });
+      const download = await request(app.getHttpServer())
+        .get(`/documents/${id}/download`)
+        .set('Authorization', token())
+        .expect(200);
+      const [, nomeBaixado = ''] =
+        /filename\*=UTF-8''(.+)$/.exec(download.headers['content-disposition']) ?? [];
+      expect(decodeURIComponent(nomeBaixado)).toBe(arquivoNome);
+    });
+
+    it('should keep the nome informed along with the name of the Conteúdo', async () => {
+      const { body } = await protocolar({ nome: 'Prestação de contas' }, 'Balanço.pdf').expect(201);
+
+      expect(body.data).toMatchObject({ nome: 'Prestação de contas', arquivoNome: 'Balanço.pdf' });
+    });
   });
 
   describe('envio repetido (a resposta se perdeu e a pessoa tentou de novo)', () => {

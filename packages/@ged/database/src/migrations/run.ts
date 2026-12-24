@@ -52,6 +52,7 @@ import { PaletaPadraoSysta1782950502000 } from './1782950502000-PaletaPadraoSyst
 import { AddIconeCorToDepartments1782950507000 } from './1782950507000-AddIconeCorToDepartments';
 import { AddSemClasseDesdeToDocuments1782950520000 } from './1782950520000-AddSemClasseDesdeToDocuments';
 import { AddLogoEscuroToAppearance1782950524000 } from './1782950524000-AddLogoEscuroToAppearance';
+import { CorrigirNomesComAcento1782950525000 } from './1782950525000-CorrigirNomesComAcento';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -115,6 +116,7 @@ const dataSource = new DataSource({
     AddIconeCorToDepartments1782950507000,
     AddSemClasseDesdeToDocuments1782950520000,
     AddLogoEscuroToAppearance1782950524000,
+    CorrigirNomesComAcento1782950525000,
   ],
   migrationsTableName: 'migrations',
 });
