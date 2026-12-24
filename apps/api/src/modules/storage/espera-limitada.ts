@@ -34,6 +34,12 @@ export class EsperaLimitada extends Transform {
     callback(null, pedaco);
   }
 
+  // O Storage entregou tudo: daqui em diante só falta quem lê
+  override _flush(callback: TransformCallback): void {
+    clearTimeout(this.prazo);
+    callback();
+  }
+
   override _destroy(erro: Error | null, callback: (erro?: Error | null) => void): void {
     clearTimeout(this.prazo);
     super._destroy(erro, callback);
