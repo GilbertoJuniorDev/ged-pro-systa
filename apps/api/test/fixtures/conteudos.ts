@@ -72,6 +72,7 @@ export const DOCX = zip(['[Content_Types].xml', '_rels/.rels', 'word/document.xm
 export const XLSX = zip(['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml']);
 export const DOC = ole(['1Table', 'WordDocument']);
 export const XLS = ole(['Workbook']);
+export const RTF = Buffer.from('{\\rtf1\\ansi Contrato}');
 /** Word ou Excel novo salvo com senha: o ZIP vai cifrado dentro de um contêiner OLE. */
 export const OFFICE_COM_SENHA = ole(['EncryptionInfo', 'EncryptedPackage']);
 export const JPEG = Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex');

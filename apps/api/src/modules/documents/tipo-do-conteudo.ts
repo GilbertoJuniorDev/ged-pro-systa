@@ -14,7 +14,11 @@ const TIPOS_DE_CONTEUDO: ReadonlyMap<string, TipoDeConteudo> = new Map([
   ['application/pdf', { nome: 'PDF', confere: ehPdf }],
   [
     'application/msword',
-    { nome: 'Word (.doc)', confere: (c: Buffer) => temStreamOle(c, ['worddocument']) },
+    // O Word também grava e abre RTF com a extensão .doc.
+    {
+      nome: 'Word (.doc)',
+      confere: (c: Buffer) => temStreamOle(c, ['worddocument']) || ehRtf(c),
+    },
   ],
   [
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -23,7 +27,10 @@ const TIPOS_DE_CONTEUDO: ReadonlyMap<string, TipoDeConteudo> = new Map([
   [
     'application/vnd.ms-excel',
     // `Book` é o Excel 95 e anteriores.
-    { nome: 'Excel (.xls)', confere: (c: Buffer) => temStreamOle(c, ['workbook', 'book']) },
+    {
+      nome: 'Excel (.xls)',
+      confere: (c: Buffer) => temStreamOle(c, ['workbook', 'book']) || ehPlanilhaEmTexto(c),
+    },
   ],
   [
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -78,6 +85,18 @@ function ehPdf(conteudo: Buffer): boolean {
 function ehTexto(conteudo: Buffer): boolean {
   const utf16 = comecaCom(conteudo, '\xff\xfe') || comecaCom(conteudo, '\xfe\xff');
   return !conteudo.includes('\0', 0, utf16 ? 'utf16le' : 'latin1');
+}
+
+function ehRtf(conteudo: Buffer): boolean {
+  return comecaCom(conteudo, '{\\rtf');
+}
+
+/**
+ * Relatórios de outros sistemas saem como .xls contendo uma tabela HTML ou XML, ou um CSV, e o
+ * Excel os abre. O CSV não tem assinatura: vale qualquer texto que não seja de outro tipo aceito.
+ */
+function ehPlanilhaEmTexto(conteudo: Buffer): boolean {
+  return conteudo.length > 0 && ehTexto(conteudo) && !ehPdf(conteudo) && !ehRtf(conteudo);
 }
 
 const ENTRADA_OLE = 128;
