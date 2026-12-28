@@ -30,12 +30,12 @@ export class UserDepartmentsRepository implements IUserDepartmentRepository {
     });
   }
 
-  async createMany(usuarioId: string, departamentoIds: string[]): Promise<void> {
+  async createMany(usuarioId: string, departamentoIds: string[], perfilId: string): Promise<void> {
     if (departamentoIds.length === 0) {
       return;
     }
     const rows = departamentoIds.map((departamentoId) =>
-      this.repo.create({ usuarioId, departamentoId }),
+      this.repo.create({ usuarioId, departamentoId, perfilId }),
     );
     await this.repo.save(rows);
   }

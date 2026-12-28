@@ -27,13 +27,15 @@ export class UserDepartmentsService {
     return map;
   }
 
+  /** Os departamentos acrescentados recebem `perfilId`; os que ficam mantêm o perfil que têm. */
   async syncForUser(
     userId: string,
     departmentIds: string[],
+    perfilId: string,
     manager?: EntityManager,
   ): Promise<void> {
     if (manager) {
-      await this.syncWithManager(manager, userId, departmentIds);
+      await this.syncWithManager(manager, userId, departmentIds, perfilId);
       return;
     }
 
@@ -46,14 +48,19 @@ export class UserDepartmentsService {
       await this.repository.removeMany(userId, toRemove);
     }
     if (toAdd.length > 0) {
-      await this.repository.createMany(userId, toAdd);
+      await this.repository.createMany(userId, toAdd, perfilId);
     }
+  }
+
+  async removeAllForUser(userId: string, manager: EntityManager): Promise<void> {
+    await manager.delete(UserDepartment, { usuarioId: userId });
   }
 
   private async syncWithManager(
     manager: EntityManager,
     userId: string,
     departmentIds: string[],
+    perfilId: string,
   ): Promise<void> {
     const current = await manager.find(UserDepartment, { where: { usuarioId: userId } });
     const currentIds = current.map((row) => row.departamentoId);
@@ -65,7 +72,7 @@ export class UserDepartmentsService {
     }
     if (toAdd.length > 0) {
       const rows = toAdd.map((departamentoId) =>
-        manager.create(UserDepartment, { usuarioId: userId, departamentoId }),
+        manager.create(UserDepartment, { usuarioId: userId, departamentoId, perfilId }),
       );
       await manager.save(UserDepartment, rows);
     }

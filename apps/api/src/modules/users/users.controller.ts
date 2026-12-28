@@ -91,6 +91,7 @@ export class UsersController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
+    const departamentos = await this.userDepartmentsService.findByUserId(user.id);
     return new UserResponseDto({
       id: user.id,
       name: user.name,
@@ -98,7 +99,7 @@ export class UsersController {
       role: user.role,
       isActive: user.isActive,
       createdAt: user.createdAt,
-      departamentoIds: dto.departamentoIds ?? [],
+      departamentoIds: departamentos.map((userDepartment) => userDepartment.departamentoId),
     });
   }
 

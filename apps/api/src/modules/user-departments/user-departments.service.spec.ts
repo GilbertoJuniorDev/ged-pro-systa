@@ -81,16 +81,16 @@ describe('UserDepartmentsService', () => {
         mockUd({ departamentoId: 'dept-2' }),
       ]);
 
-      await service.syncForUser('user-1', ['dept-2', 'dept-3']);
+      await service.syncForUser('user-1', ['dept-2', 'dept-3'], 'perfil-1');
 
       expect(mockRepository.removeMany).toHaveBeenCalledWith('user-1', ['dept-1']);
-      expect(mockRepository.createMany).toHaveBeenCalledWith('user-1', ['dept-3']);
+      expect(mockRepository.createMany).toHaveBeenCalledWith('user-1', ['dept-3'], 'perfil-1');
     });
 
     it('should not call removeMany/createMany when nothing changed', async () => {
       mockRepository.findByUserId.mockResolvedValue([mockUd({ departamentoId: 'dept-1' })]);
 
-      await service.syncForUser('user-1', ['dept-1']);
+      await service.syncForUser('user-1', ['dept-1'], 'perfil-1');
 
       expect(mockRepository.removeMany).not.toHaveBeenCalled();
       expect(mockRepository.createMany).not.toHaveBeenCalled();
@@ -110,7 +110,7 @@ describe('UserDepartmentsService', () => {
     it('should diff via the manager and skip the injected repository entirely', async () => {
       const manager = makeMockManager([mockUd({ departamentoId: 'dept-1' })]);
 
-      await service.syncForUser('user-1', ['dept-2'], manager as unknown as EntityManager);
+      await service.syncForUser('user-1', ['dept-2'], 'perfil-1', manager as unknown as EntityManager);
 
       expect(manager.delete).toHaveBeenCalled();
       expect(manager.save).toHaveBeenCalled();
@@ -122,7 +122,7 @@ describe('UserDepartmentsService', () => {
     it('should not touch the manager when nothing changed', async () => {
       const manager = makeMockManager([mockUd({ departamentoId: 'dept-1' })]);
 
-      await service.syncForUser('user-1', ['dept-1'], manager as unknown as EntityManager);
+      await service.syncForUser('user-1', ['dept-1'], 'perfil-1', manager as unknown as EntityManager);
 
       expect(manager.delete).not.toHaveBeenCalled();
       expect(manager.save).not.toHaveBeenCalled();
