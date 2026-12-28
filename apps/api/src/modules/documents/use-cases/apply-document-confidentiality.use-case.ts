@@ -1,10 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { In } from 'typeorm';
 import { NIVEL_ACESSO, DocumentAccessDepartment, DocumentAccessUser } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
-import { UserPermissionsService } from '../../user-permissions/user-permissions.service';
+import { USER_PERMISSIONS_SERVICE, type IPermissionChecker } from '../../../common/guards/permissions.guard';
 import { canManageConfidentiality } from '../authorization/can-manage-confidentiality';
 
 export interface ApplyConfidentialityInput {
@@ -21,7 +21,9 @@ export interface ApplyConfidentialityResult {
 
 @Injectable()
 export class ApplyDocumentConfidentialityUseCase {
-  constructor(private readonly userPermissionsService: UserPermissionsService) {}
+  constructor(
+    @Inject(USER_PERMISSIONS_SERVICE) private readonly permissionChecker: IPermissionChecker,
+  ) {}
 
   async execute(
     input: ApplyConfidentialityInput,
@@ -40,7 +42,7 @@ export class ApplyDocumentConfidentialityUseCase {
     // requested" path (requestsManagement === false) skips the permission check entirely —
     // that's the safe, no-op-equivalent default, not a denial.
     if (requestsManagement) {
-      const allowed = await canManageConfidentiality(input.actingUser, this.userPermissionsService);
+      const allowed = await canManageConfidentiality(input.actingUser, this.permissionChecker);
       if (!allowed) {
         throw new ForbiddenException(
           'Você não tem permissão para gerenciar o nível de acesso deste documento',

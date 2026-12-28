@@ -32,6 +32,11 @@ describe('refreshProfile', () => {
     expect(get).toHaveBeenCalledWith('/auth/me', expect.objectContaining({ token: 't' }));
   });
 
+  it('should follow a perfil given or taken away since the login', async () => {
+    get.mockResolvedValue({ role: 'ADMIN', permissoes: [], modulos: [], departamentos: [], modoUso: 'GED' });
+    expect(await refreshProfile({ role: 'VIEWER' })).toMatchObject({ role: 'ADMIN' });
+  });
+
   it('should keep the choice and the profile when the API does not answer', async () => {
     get.mockRejectedValue(new Error('fora do ar'));
 

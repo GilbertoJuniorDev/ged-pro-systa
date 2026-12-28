@@ -19,7 +19,7 @@ import { limiteDaConfiguracao } from '../../common/upload/upload-com-limite';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { StorageModule } from '../storage/storage.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
-import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
+import { AcessoModule } from '../acesso/acesso.module';
 import { ClassesModule } from '../classes/classes.module';
 import { TiposDocumentaisModule } from '../tipos-documentais/tipos-documentais.module';
 import { PROTOCOLO_REPOSITORY, ProtocoloRepository } from './protocolo/protocolo.repository';
@@ -44,7 +44,7 @@ import { LixeiraPurgaService } from './lixeira/lixeira-purga.service';
     AuditLogsModule,
     StorageModule,
     UserDepartmentsModule,
-    UserPermissionsModule,
+    AcessoModule,
     ClassesModule,
     TiposDocumentaisModule,
   ],

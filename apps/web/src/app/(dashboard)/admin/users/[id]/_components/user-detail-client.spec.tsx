@@ -13,29 +13,43 @@ jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn(), patch: jest.
 const api = jest.mocked(apiClient);
 const update = jest.fn();
 const ANA: UserDto = {
-  id: 'ana', name: 'Ana', email: 'ana@ged.local', role: 'ADMIN', isActive: true, createdAt: '2026-01-01T00:00:00Z', departamentoIds: [],
+  id: 'ana', name: 'Ana', email: 'ana@ged.local', role: 'ADMIN', isActive: true, createdAt: '2026-01-01T00:00:00Z',
+  perfilEmpresa: null, departamentos: [{ departamentoId: 'rh', perfil: { id: 'consulta', nome: 'Consulta' } }],
 };
 
-function abrirCredenciais(quemEntrou: string): void {
+const PERFIS = [
+  { id: 'consulta', nome: 'Consulta', escopo: 'DEPARTAMENTO', descricao: null, permissoes: ['VISUALIZAR'] },
+  { id: 'gestor', nome: 'Gestor', escopo: 'DEPARTAMENTO', descricao: null, permissoes: ['VISUALIZAR', 'EXCLUIR'] },
+];
+const RESPOSTAS: Readonly<Record<string, unknown>> = {
+  '/perfis': PERFIS,
+  '/perfis/concessao': { empresa: {}, departamentos: {}, demaisDepartamentos: {} },
+  '/departments': [{ id: 'rh', nome: 'RH', isActive: true }],
+};
+
+function abrirAba(aba: string, quemEntrou: string): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
     data: { user: { id: quemEntrou, role: 'SUPER_ADMIN', accessToken: 't' } },
     update,
   });
-  api.get.mockResolvedValue([]);
+  api.get.mockImplementation((caminho: string) => Promise.resolve(RESPOSTAS[caminho] ?? null));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <UserDetailClient user={ANA} />
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Credenciais' }));
+  fireEvent.click(screen.getByRole('button', { name: aba }));
 }
 
 beforeEach(() => jest.resetAllMocks());
+beforeAll(() => {
+  Element.prototype.scrollIntoView ??= jest.fn();
+});
 
 it('should let the signed-in person change their own name, but not deactivate themselves', async () => {
   api.patch.mockResolvedValue({ ...ANA, name: 'Ana Souza' });
-  abrirCredenciais('ana');
+  abrirAba('Credenciais', 'ana');
 
   expect(screen.getByRole('button', { name: 'Desativar' })).toBeDisabled();
   expect(screen.getByText('Você não pode desativar o próprio usuário.')).toBeInTheDocument();
@@ -47,6 +61,34 @@ it('should let the signed-in person change their own name, but not deactivate th
 });
 
 it('should keep deactivating somebody else available', () => {
-  abrirCredenciais('outra-pessoa');
+  abrirAba('Credenciais', 'outra-pessoa');
   expect(screen.getByRole('button', { name: 'Desativar' })).toBeEnabled();
+});
+
+it('should change the perfil of somebody else, sending only the perfis', async () => {
+  api.patch.mockResolvedValue(ANA);
+  abrirAba('Perfis', 'outra-pessoa');
+  const salvar = await screen.findByRole('button', { name: 'Salvar perfis' });
+  expect(salvar).toBeDisabled();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'RH' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Gestor' }));
+  await waitFor(() => expect(salvar).toBeEnabled());
+  fireEvent.click(salvar);
+
+  await waitFor(() =>
+    expect(api.patch).toHaveBeenCalledWith(
+      '/users/ana',
+      { perfilEmpresaId: null, departamentos: [{ departamentoId: 'rh', perfilId: 'gestor' }] },
+      { token: 't' },
+    ),
+  );
+  await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+});
+
+it('should show the own perfis, with why they cannot be changed', async () => {
+  abrirAba('Perfis', 'ana');
+  expect(await screen.findByText(/Ninguém altera os próprios perfis/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'RH' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Salvar perfis' })).not.toBeInTheDocument();
 });

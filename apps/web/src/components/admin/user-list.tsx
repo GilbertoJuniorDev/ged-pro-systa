@@ -8,13 +8,14 @@ import {
   CircleOff,
   Pencil,
   Plus,
-  ShieldCheck,
   SquareArrowOutUpRight,
   Trash2,
   Users,
 } from 'lucide-react';
+import { ROLE } from '@ged/types';
 import type { UserDto } from '@/types';
 import { useDepartments } from '@/hooks/use-departments';
+import { usePerfis } from '@/hooks/use-perfis';
 import { useUsers, useToggleUserActive, useDeleteUser } from '@/hooks/use-users';
 import { ROLE_LABELS } from '@/lib/role-labels';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -23,13 +24,6 @@ import { ListTable } from '@/components/ui/list-table';
 import { AtivoBadge } from './ativo-badge';
 import { DepartamentosDoUsuario } from './departamentos-do-usuario';
 import { EditUserDialog } from './edit-user-dialog';
-import { UsuarioPermissoesModal } from './usuario-permissoes/usuario-permissoes-modal';
-
-const ROLE_COLORS: Record<string, string> = {
-  ADMIN: 'bg-primary-soft text-primary ring-1 ring-ring/30',
-  VIEWER: 'bg-foreground/10 text-foreground ring-1 ring-border',
-  SUPER_ADMIN: 'bg-info/10 text-info ring-1 ring-info/40',
-};
 
 function UserInitials({ name }: { name: string }) {
   const initials = name
@@ -50,15 +44,19 @@ export function UserList() {
   const { data: session } = useSession();
   const { data: users, isError } = useUsers();
   const { data: departamentos } = useDepartments();
+  const { data: perfis } = usePerfis();
   const { mutateAsync: toggleActive } = useToggleUserActive();
   const deleteUser = useDeleteUser();
 
   const [editingUser, setEditingUser] = useState<UserDto | null>(null);
   const [deletingUser, setDeletingUser] = useState<UserDto | null>(null);
-  const [permissoesUser, setPermissoesUser] = useState<UserDto | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const currentUserId = session?.user?.id;
+
+  const acessaTodos = ({ role, perfilEmpresa }: UserDto) =>
+    role === ROLE.SUPER_ADMIN ||
+    perfis?.find(({ id }) => id === perfilEmpresa?.id)?.permissoes.includes('ACESSAR_TODOS_DEPARTAMENTOS') === true;
 
   const handleToggleActive = async (user: UserDto) => {
     setTogglingId(user.id);
@@ -74,7 +72,6 @@ export function UserList() {
     const proprio = (verbo: string) => (isSelf ? `Você não pode ${verbo} o próprio usuário.` : undefined);
     return [
       { label: 'Ver detalhes', icon: SquareArrowOutUpRight, href: `/admin/users/${user.id}` },
-      { label: 'Gerenciar permissões', icon: ShieldCheck, onSelect: () => setPermissoesUser(user) },
       {
         label: 'Editar usuário',
         icon: Pencil,
@@ -134,18 +131,15 @@ export function UserList() {
             ),
           },
           {
-            header: 'Função',
-            cell: (user) => (
-              <span
-                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_COLORS[user.role] ?? ROLE_COLORS.VIEWER}`}
-              >
-                {ROLE_LABELS[user.role] ?? user.role}
-              </span>
-            ),
+            header: 'Perfil da empresa',
+            cell: (user) =>
+              user.role === ROLE.SUPER_ADMIN ? ROLE_LABELS[ROLE.SUPER_ADMIN] : (user.perfilEmpresa?.nome ?? 'Nenhum'),
           },
           {
             header: 'Departamentos',
-            cell: (user) => <DepartamentosDoUsuario user={user} departamentos={departamentos} />,
+            cell: (user) => (
+              <DepartamentosDoUsuario user={user} acessaTodos={acessaTodos(user)} departamentos={departamentos} />
+            ),
           },
           {
             header: 'Status',
@@ -166,14 +160,6 @@ export function UserList() {
 
       {editingUser && (
         <EditUserDialog user={editingUser} onClose={() => setEditingUser(null)} />
-      )}
-
-      {permissoesUser && (
-        <UsuarioPermissoesModal
-          userId={permissoesUser.id}
-          userName={permissoesUser.name}
-          onClose={() => setPermissoesUser(null)}
-        />
       )}
 
       {deletingUser && (

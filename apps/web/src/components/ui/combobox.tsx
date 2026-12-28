@@ -10,6 +10,8 @@ import { usePopover } from './use-popover';
 export interface ComboboxOption {
   readonly label: string;
   readonly value: string;
+  /** Aparece desabilitada, com este motivo embaixo do nome. */
+  readonly disabledReason?: string;
 }
 
 interface ComboboxProps {
@@ -79,6 +81,7 @@ export function Combobox({
   }, [activeIndex]);
 
   function select(option: ComboboxOption) {
+    if (option.disabledReason) return;
     onValueChange(option.value);
     closeAndRefocus();
   }
@@ -188,12 +191,14 @@ export function Combobox({
                     id={`${partId}-option-${i}`}
                     role="option"
                     aria-selected={isSelected}
+                    aria-disabled={option.disabledReason ? true : undefined}
                     onMouseEnter={() => setActiveIndex(i)}
                     onClick={() => select(option)}
                     className={cn(
-                      'flex items-center gap-2.5 px-3 py-2 text-sm cursor-pointer transition-colors select-none',
+                      'flex items-center gap-2.5 px-3 py-2 text-sm transition-colors select-none',
                       isActive ? 'bg-foreground/10' : 'hover:bg-foreground/5',
                       isSelected ? 'text-primary' : 'text-foreground',
+                      option.disabledReason ? 'cursor-not-allowed text-muted-foreground' : 'cursor-pointer',
                     )}
                   >
                     <Check
@@ -202,7 +207,14 @@ export function Combobox({
                         isSelected ? 'opacity-100 text-primary' : 'opacity-0',
                       )}
                     />
-                    <span className="truncate">{option.label}</span>
+                    {option.disabledReason ? (
+                      <span className="min-w-0 max-w-72 wrap-anywhere">
+                        {option.label}
+                        <span className="block text-xs">{option.disabledReason}</span>
+                      </span>
+                    ) : (
+                      <span className="truncate">{option.label}</span>
+                    )}
                   </li>
                 );
               })

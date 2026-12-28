@@ -19,15 +19,17 @@ jest.mock('../../hooks/use-create-user', () => ({
 }));
 
 jest.mock('../../hooks/use-departments', () => ({
-  useDepartments: jest.fn().mockReturnValue({ data: [] }),
+  useDepartments: jest.fn().mockReturnValue({ data: [{ id: 'rh', nome: 'RH', isActive: true }] }),
 }));
 
-jest.mock('../../hooks/use-modules', () => ({
-  useModules: jest.fn().mockReturnValue({ data: [] }),
-}));
-
-jest.mock('../../hooks/use-permission-management', () => ({
-  usePermissionsManagement: jest.fn().mockReturnValue({ data: [] }),
+jest.mock('../../hooks/use-perfis', () => ({
+  usePerfis: jest.fn().mockReturnValue({
+    data: [
+      { id: 'auditor', nome: 'Auditor', escopo: 'EMPRESA', descricao: null, permissoes: ['CONSULTAR_AUDITORIA'] },
+      { id: 'consulta', nome: 'Consulta', escopo: 'DEPARTAMENTO', descricao: null, permissoes: ['VISUALIZAR'] },
+    ],
+  }),
+  useConcessao: jest.fn().mockReturnValue({ data: { empresa: {}, departamentos: {}, demaisDepartamentos: {} } }),
 }));
 
 const mockPush = jest.fn();
@@ -43,13 +45,12 @@ function setup() {
 
 function fillValidForm(overrides?: Partial<{
   email: string; password: string; confirmPassword: string;
-  role: string; nome: string; sobrenome: string; cpf: string;
+  nome: string; sobrenome: string; cpf: string;
 }>) {
   const data = {
     email: 'ana@test.com',
     password: 'Password123',
     confirmPassword: 'Password123',
-    role: 'VIEWER',
     nome: 'Ana',
     sobrenome: 'Souza',
     cpf: '52998224725',
@@ -64,6 +65,10 @@ function fillValidForm(overrides?: Partial<{
   fireEvent.change(screen.getByLabelText(/CPF/), { target: { value: data.cpf } });
 }
 
+beforeAll(() => {
+  Element.prototype.scrollIntoView ??= jest.fn();
+});
+
 describe('CreateUserForm', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -77,7 +82,7 @@ describe('CreateUserForm', () => {
     expect(screen.getByLabelText('E-mail')).toBeInTheDocument();
     expect(screen.getByLabelText('Senha')).toBeInTheDocument();
     expect(screen.getByLabelText('Confirmar senha')).toBeInTheDocument();
-    expect(screen.getByLabelText('Função')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Função')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Nome')).toBeInTheDocument();
     expect(screen.getByLabelText('Sobrenome')).toBeInTheDocument();
     expect(screen.getByLabelText(/CPF/)).toBeInTheDocument();
@@ -97,14 +102,49 @@ describe('CreateUserForm', () => {
         name: 'Ana Souza',
         email: 'ana@test.com',
         password: 'Password123',
-        role: 'VIEWER',
         pessoaFisica: {
           nome: 'Ana',
           sobrenome: 'Souza',
           cpf: '52998224725',
         },
+        perfilEmpresaId: null,
+        departamentos: [],
       });
     });
+  });
+
+  it('should create a person with the perfis chosen', async () => {
+    mockMutateAsync.mockResolvedValue({});
+    render(<CreateUserForm />);
+    fillValidForm();
+    for (const [campo, perfil] of [['Perfil da empresa', 'Auditor'], ['RH', 'Consulta']]) {
+      fireEvent.click(screen.getByLabelText(campo));
+      fireEvent.click(screen.getByRole('option', { name: perfil }));
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
+
+    await waitFor(() =>
+      expect(mockMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          perfilEmpresaId: 'auditor',
+          departamentos: [{ departamentoId: 'rh', perfilId: 'consulta' }],
+        }),
+      ),
+    );
+  });
+
+  it('should keep what was typed when the registration is refused', async () => {
+    mockMutateAsync.mockRejectedValue(new Error('E-mail já cadastrado')); // o hook mostra o aviso
+    render(<CreateUserForm />);
+    fillValidForm();
+
+    fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
+
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /criar usuário/i })).toBeEnabled());
+    expect(screen.getByLabelText('E-mail')).toHaveValue('ana@test.com');
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('should create a person without CPF', async () => {

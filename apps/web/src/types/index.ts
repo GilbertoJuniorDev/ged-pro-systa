@@ -23,8 +23,6 @@ export type {
   TelefoneDto,
   PhoneDto,
   AuditLogDto,
-  UsuarioPermissaoDto,
-  UserPermissionDto,
   PaginatedResult,
   MeResponseDto,
   CompanyDto,

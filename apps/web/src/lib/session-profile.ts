@@ -5,7 +5,7 @@ import type { DepartmentSelection, SessionDepartment } from './active-department
 import { apiClient } from './api-client';
 
 /**
- * Perfil guardado no token da sessão: permissões, módulos, departamentos e Modo de uso, como em
+ * Perfil guardado no token da sessão: função, permissões, módulos, departamentos e Modo de uso, como em
  * `GET /auth/me`. É relido de tempos em tempos para que ninguém continue num departamento
  * inativado ou do qual foi desvinculado.
  */
@@ -69,14 +69,14 @@ export function sessionUserOf(token: JWT) {
 export async function refreshProfile(token: JWT): Promise<JWT> {
   const checked = { ...token, profileCheckedAt: Date.now() };
   try {
-    const { permissoes, modulos, departamentos, modoUso } = await apiClient.get<MeResponseDto>(
+    const { role, permissoes, modulos, departamentos, modoUso } = await apiClient.get<MeResponseDto>(
       '/auth/me',
       {
         token: token.accessToken as string,
         signal: AbortSignal.timeout(PROFILE_TIMEOUT_MS),
       },
     );
-    return selectDepartment({ ...checked, permissoes, modulos, departamentos, modoUso });
+    return selectDepartment({ ...checked, role, permissoes, modulos, departamentos, modoUso });
   } catch {
     // Sem resposta da API, ou fora do prazo, fica o perfil que já havia.
     return selectDepartment(checked);

@@ -147,8 +147,8 @@ export class ArquivosService {
     return arquivo;
   }
 
-  // Fora dos papéis privilegiados, só colegas de departamento podem ser responsáveis: a lista
-  // de opções não expõe usuários de outros departamentos.
+  // Fora dos papéis privilegiados, só quem tem acesso aos mesmos departamentos pode ser
+  // responsável: a lista de opções não expõe os demais usuários.
   async findResponsaveisDisponiveis(user: JwtPayload): Promise<ResponsavelArquivo[]> {
     const allowed = await this.resolveAllowedDepartamentos(user);
     if (allowed !== null && allowed.length === 0) return [];

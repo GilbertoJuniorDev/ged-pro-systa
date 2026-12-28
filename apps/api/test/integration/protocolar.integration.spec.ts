@@ -61,6 +61,7 @@ import {
   pdf,
   zip,
 } from '../fixtures/conteudos';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -248,6 +249,7 @@ describe('Protocolar (integration)', () => {
         { provide: UserDepartmentsService, useValue: { findByUserId: departamentosDoUsuario } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         PermissionsGuard,

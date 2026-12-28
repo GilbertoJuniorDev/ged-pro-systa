@@ -5,7 +5,6 @@ import { User } from '@ged/database';
 import type {
   IUserRepository,
   CreateUserData,
-  UpdateUserData,
 } from './interfaces/user-repository.interface';
 
 @Injectable()
@@ -24,11 +23,11 @@ export class UsersRepository implements IUserRepository {
   }
 
   findById(id: string): Promise<User | null> {
-    return this.repo.findOne({ where: { id } });
+    return this.repo.findOne({ where: { id }, relations: { perfilEmpresa: true } });
   }
 
   findAll(): Promise<User[]> {
-    return this.repo.find({ order: { createdAt: 'DESC' } });
+    return this.repo.find({ order: { createdAt: 'DESC' }, relations: { perfilEmpresa: true } });
   }
 
   async create(data: CreateUserData): Promise<User> {
@@ -38,19 +37,5 @@ export class UsersRepository implements IUserRepository {
 
   async updatePassword(id: string, passwordHash: string): Promise<void> {
     await this.repo.update(id, { passwordHash });
-  }
-
-  async update(id: string, data: UpdateUserData): Promise<User> {
-    await this.repo.update(id, data);
-    return this.repo.findOneOrFail({ where: { id } });
-  }
-
-  async remove(id: string): Promise<void> {
-    await this.repo.delete(id);
-  }
-
-  async setActive(id: string, isActive: boolean): Promise<User> {
-    await this.repo.update(id, { isActive });
-    return this.repo.findOneOrFail({ where: { id } });
   }
 }

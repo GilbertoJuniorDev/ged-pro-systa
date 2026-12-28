@@ -40,6 +40,7 @@ import { PublicDocumentsRepository } from '@/modules/public/public-documents.rep
 import { PublicDocumentsService } from '@/modules/public/public-documents.service';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { type StorageDeTeste, storageComServidor } from '../fakes/storage.fakes';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DOC_ID = '33333333-3333-4333-8333-333333333333';
@@ -146,6 +147,7 @@ describe('Download do Conteúdo (integration)', () => {
         { provide: ErrorLogsService, useValue: errorLog },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         PermissionsGuard,

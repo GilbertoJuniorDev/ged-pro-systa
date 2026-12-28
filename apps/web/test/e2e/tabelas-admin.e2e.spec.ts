@@ -22,7 +22,7 @@ const TABELAS = [
   { rota: '/admin/permissoes', nome: 'Permissões', campos: ['Nome', 'Módulo', 'Descrição', 'Criada em'], acoes: true },
   { rota: '/admin/tipos-documentais', nome: 'Tipos documentais', campos: ['Nome', 'Descrição', 'Status'], acoes: true },
   { rota: '/documents/temporalidade', nome: 'Tabela de Temporalidade', campos: ['Classe', 'Fase Corrente', 'Fase Intermediária', 'Destinação', 'Base legal', 'Versão vigente'], acoes: true },
-  { rota: '/admin/users', nome: 'Usuários do sistema', campos: ['Usuário', 'Função', 'Departamentos', 'Status'], acoes: true },
+  { rota: '/admin/users', nome: 'Usuários do sistema', campos: ['Usuário', 'Perfil da empresa', 'Departamentos', 'Status'], acoes: true },
   { rota: '/admin/audit-logs', nome: 'Registros de auditoria', campos: ['Data', 'Ação', 'Tipo de item', 'ID do item', 'ID do usuário', 'IP', 'Alterações'], acoes: false },
   { rota: '/admin/logs', nome: 'Erros registrados', campos: ['Data', 'Origem', 'Nível', 'Status', 'Mensagem', 'Usuário'], acoes: true },
   { rota: '/admin/assinatura', nome: 'Histórico de Pagamentos', campos: ['Data do Pagamento', 'Valor', 'Próx. Vencimento', 'Obs.'], acoes: false },

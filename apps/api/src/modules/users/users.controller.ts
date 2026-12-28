@@ -7,27 +7,40 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
-import { ROLE } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import { ROLE, type User } from '@ged/database';
+import type { AuditAction, JwtPayload } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UsersService } from './users.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import type { CreateAuditLogData } from '../audit-logs/dto/create-audit-log.dto';
+import type { MudancaDePerfil } from '../perfis/concessao/dar-perfis.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ToggleUserStatusDto } from './dto/toggle-user-status.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { CreateUserWithProfileUseCase } from './use-cases/create-user-with-profile.use-case';
-import { UpdateUserWithDepartmentsUseCase } from './use-cases/update-user-with-departments.use-case';
+import { UpdateUserUseCase } from './use-cases/update-user.use-case';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
+
+// Os perfis têm registro próprio (`registrarPerfis`).
+function dadosAuditados({ id, name, email, isActive }: User): Record<string, unknown> {
+  return { id, name, email, isActive };
+}
+
+function acaoDaMudanca({ anterior, novo }: MudancaDePerfil): AuditAction {
+  if (anterior === null) return 'CONCEDER_PERFIL';
+  return novo === null ? 'RETIRAR_PERFIL' : 'TROCAR_PERFIL';
+}
 
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -35,7 +48,7 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly createUserWithProfileUseCase: CreateUserWithProfileUseCase,
-    private readonly updateUserWithDepartmentsUseCase: UpdateUserWithDepartmentsUseCase,
+    private readonly updateUserUseCase: UpdateUserUseCase,
     private readonly userDepartmentsService: UserDepartmentsService,
     private readonly auditLogsService: AuditLogsService,
   ) {}
@@ -47,20 +60,7 @@ export class UsersController {
     const departmentsByUser = await this.userDepartmentsService.findByUserIds(
       users.map((user) => user.id),
     );
-    return users.map(
-      (user) =>
-        new UserResponseDto({
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          isActive: user.isActive,
-          createdAt: user.createdAt,
-          departamentoIds: (departmentsByUser.get(user.id) ?? []).map(
-            (userDepartment) => userDepartment.departamentoId,
-          ),
-        }),
-    );
+    return users.map((user) => new UserResponseDto(user, departmentsByUser.get(user.id) ?? []));
   }
 
   @Post()
@@ -71,114 +71,51 @@ export class UsersController {
     @Body() dto: CreateUserDto,
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<UserResponseDto> {
-    const user = await this.createUserWithProfileUseCase.execute({
-      name: dto.name,
-      email: dto.email,
-      password: dto.password,
-      role: dto.role,
-      actingUserRole: currentUser.role,
-      pessoaFisica: dto.pessoaFisica,
-      permissaoIds: dto.permissaoIds,
-      departamentoIds: dto.departamentoIds,
-    });
-    void this.auditLogsService.log({
-      usuarioId: currentUser.sub,
+    const { id, mudancas } = await this.createUserWithProfileUseCase.execute(currentUser.sub, dto);
+    const user = await this.buscar(id);
+    this.registrar(req, currentUser, id, {
       acao: 'CRIAR_USUARIO',
-      entidade: 'User',
-      entidadeId: user.id,
       dadosAnteriores: null,
-      dadosNovos: { id: user.id, name: user.name, email: user.email, role: user.role, isActive: user.isActive },
-      ipCliente: req.ip ?? null,
-      userAgent: req.headers['user-agent'] ?? null,
+      dadosNovos: dadosAuditados(user),
     });
-    const departamentos = await this.userDepartmentsService.findByUserId(user.id);
-    return new UserResponseDto({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      isActive: user.isActive,
-      createdAt: user.createdAt,
-      departamentoIds: departamentos.map((userDepartment) => userDepartment.departamentoId),
-    });
+    this.registrarPerfis(req, currentUser, id, mudancas);
+    return this.responder(user);
   }
 
   @Get(':id')
   @Roles(ROLE.ADMIN)
-  async findOne(@Param('id') id: string): Promise<UserResponseDto> {
-    const user = await this.usersService.findById(id);
-    if (!user) {
-      throw new NotFoundException('Usuário não encontrado');
-    }
-    const departamentos = await this.userDepartmentsService.findByUserId(id);
-    return new UserResponseDto({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      isActive: user.isActive,
-      createdAt: user.createdAt,
-      departamentoIds: departamentos.map((userDepartment) => userDepartment.departamentoId),
-    });
+  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<UserResponseDto> {
+    return this.responder(await this.buscar(id));
   }
 
   @Patch(':id')
   @Roles(ROLE.ADMIN)
   async update(
     @Req() req: HttpRequest,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateUserDto,
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<UserResponseDto> {
-    const userBefore = await this.usersService.findById(id);
-    const user = await this.updateUserWithDepartmentsUseCase.execute({
-      id,
-      actingUserRole: currentUser.role,
-      data: { name: dto.name, role: dto.role },
-      departamentoIds: dto.departamentoIds,
-    });
-    void this.auditLogsService.log({
-      usuarioId: currentUser.sub,
+    const userBefore = await this.buscar(id);
+    const mudancas = await this.updateUserUseCase.execute(currentUser.sub, id, dto);
+    const user = await this.buscar(id);
+    this.registrar(req, currentUser, id, {
       acao: 'ATUALIZAR_USUARIO',
-      entidade: 'User',
-      entidadeId: user.id,
-      dadosAnteriores: userBefore
-        ? { id: userBefore.id, name: userBefore.name, email: userBefore.email, role: userBefore.role, isActive: userBefore.isActive }
-        : null,
-      dadosNovos: { id: user.id, name: user.name, email: user.email, role: user.role, isActive: user.isActive },
-      ipCliente: req.ip ?? null,
-      userAgent: req.headers['user-agent'] ?? null,
+      dadosAnteriores: dadosAuditados(userBefore),
+      dadosNovos: dadosAuditados(user),
     });
-    const departamentos = await this.userDepartmentsService.findByUserId(id);
-    return new UserResponseDto({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      isActive: user.isActive,
-      createdAt: user.createdAt,
-      departamentoIds: departamentos.map((userDepartment) => userDepartment.departamentoId),
-    });
+    this.registrarPerfis(req, currentUser, id, mudancas);
+    return this.responder(user);
   }
 
   @Patch(':id/status')
   @Roles(ROLE.ADMIN)
   async setActive(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ToggleUserStatusDto,
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<UserResponseDto> {
-    const user = await this.usersService.setActive(id, dto.isActive, currentUser.sub);
-    const departamentos = await this.userDepartmentsService.findByUserId(id);
-    return new UserResponseDto({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      isActive: user.isActive,
-      createdAt: user.createdAt,
-      departamentoIds: departamentos.map((userDepartment) => userDepartment.departamentoId),
-    });
+    return this.responder(await this.usersService.setActive(id, dto.isActive, currentUser.sub));
   }
 
   @Delete(':id')
@@ -186,22 +123,64 @@ export class UsersController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @Req() req: HttpRequest,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<void> {
     const userBefore = await this.usersService.findById(id);
     await this.usersService.remove(id, currentUser.sub);
-    void this.auditLogsService.log({
-      usuarioId: currentUser.sub,
+    this.registrar(req, currentUser, id, {
       acao: 'DELETAR_USUARIO',
-      entidade: 'User',
-      entidadeId: id,
-      dadosAnteriores: userBefore
-        ? { id: userBefore.id, name: userBefore.name, email: userBefore.email, role: userBefore.role, isActive: userBefore.isActive }
-        : null,
+      dadosAnteriores: userBefore && dadosAuditados(userBefore),
       dadosNovos: null,
+    });
+  }
+
+  private async buscar(id: string): Promise<User> {
+    const user = await this.usersService.findById(id);
+    if (!user) throw new NotFoundException('Usuário não encontrado');
+    return user;
+  }
+
+  private async responder(user: User): Promise<UserResponseDto> {
+    return new UserResponseDto(user, await this.userDepartmentsService.findByUserId(user.id));
+  }
+
+  private registrar(
+    req: HttpRequest,
+    autor: JwtPayload,
+    usuarioId: string,
+    registro: Pick<CreateAuditLogData, 'acao' | 'dadosAnteriores' | 'dadosNovos'>,
+  ): void {
+    void this.auditLogsService.log({
+      ...registro,
+      usuarioId: autor.sub,
+      entidade: 'User',
+      entidadeId: usuarioId,
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
+  }
+
+  /** Um registro por perfil dado, trocado ou retirado. */
+  private registrarPerfis(
+    req: HttpRequest,
+    autor: JwtPayload,
+    usuarioId: string,
+    mudancas: readonly MudancaDePerfil[],
+  ): void {
+    for (const mudanca of mudancas) {
+      const { departamento, anterior, novo } = mudanca;
+      const dados = (perfil: MudancaDePerfil['novo']) =>
+        perfil && {
+          perfilId: perfil.id,
+          perfil: perfil.nome,
+          ...(departamento && { departamentoId: departamento.id, departamento: departamento.nome }),
+        };
+      this.registrar(req, autor, usuarioId, {
+        acao: acaoDaMudanca(mudanca),
+        dadosAnteriores: dados(anterior),
+        dadosNovos: dados(novo),
+      });
+    }
   }
 }

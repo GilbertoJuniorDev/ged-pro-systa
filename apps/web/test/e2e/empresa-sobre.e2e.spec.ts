@@ -3,11 +3,12 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { MODO_USO } from '@ged/types';
+import { MODO_USO, PERFIL_PRONTO } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
-import { chamarApi, tokenDaSessao } from './support/api';
+import { chamarApi, pedirPelaSessao, tokenDaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { darPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
 import { measureOverflow } from './support/visual-layout';
@@ -17,7 +18,7 @@ import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
 /**
  * Empresa e modo de uso, e Sobre, com cliques reais: pelo Super Admin e por outra pessoa
  * (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`), como administradora e como usuária comum. O teste muda
- * o papel dela e o Modo de uso da instância, e devolve os dois no fim, mesmo com falha. Faz 3 logins.
+ * o perfil da empresa dela e o Modo de uso da instância, e devolve os dois no fim, mesmo com falha. Faz 3 logins.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -33,7 +34,7 @@ let admin: BrowserContext;
 let page: Page;
 let modo: ModeSwitcher | undefined;
 let apiUrl = '';
-let devolverPapel: (() => Promise<unknown>) | undefined;
+let devolverPerfis: (() => Promise<unknown>) | undefined;
 
 const pedir = async (context: BrowserContext, method: string, rota: string, data?: unknown) =>
   chamarApi(context.request, apiUrl + rota, { method, token: await tokenDaSessao(context), data });
@@ -84,7 +85,7 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => {
   try {
-    await devolverPapel?.();
+    await devolverPerfis?.();
   } finally {
     await modo?.restore();
     await admin?.close();
@@ -106,19 +107,13 @@ test('o endereço antigo leva ao Sobre, onde o Super Admin vê o estado dos serv
 test('administrador e usuário comum não recebem dados de serviço nem de ambiente', async ({ browser }) => {
   test.skip(USUARIO.email === '', 'Requer E2E_USER_EMAIL/E2E_USER_PASSWORD no ambiente');
   test.setTimeout(240_000);
-  const lista = (await (await pedir(admin, 'GET', '/users')).json()) as {
-    data: readonly { id: string; email: string; role: string }[];
-  };
-  const usuario = lista.data.find((u) => u.email === USUARIO.email);
-  if (!usuario) throw new Error('Usuário não encontrado.');
-  const mudarPapel = async (role: string) => {
-    const resposta = await pedir(admin, 'PATCH', `/users/${usuario.id}`, { role });
-    if (!resposta.ok()) throw new Error(`Papel ${role}: ${resposta.status()} ${await resposta.text()}`);
-  };
-  devolverPapel = () => mudarPapel(usuario.role);
+  const comoAdmin = <T>(method: string, rota: string, data?: unknown) =>
+    pedirPelaSessao<T>(admin, apiUrl + rota, { method, data });
 
   for (const role of ['ADMIN', 'VIEWER']) {
-    await mudarPapel(role);
+    const perfilEmpresaId = role === 'ADMIN' ? PERFIL_PRONTO.ADMINISTRADOR : null;
+    const devolver = await darPerfis(comoAdmin, USUARIO.email, { perfilEmpresaId });
+    devolverPerfis ??= devolver;
     const outro = await (browser as Browser).newContext({ viewport: { width: 1280, height: 800 } });
     outro.setDefaultNavigationTimeout(120_000);
     const tela = await outro.newPage();

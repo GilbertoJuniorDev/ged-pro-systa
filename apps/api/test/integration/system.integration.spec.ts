@@ -13,6 +13,7 @@ import { RolesGuard } from '@/common/guards/roles.guard';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { SystemController } from '@/modules/system/system.controller';
 import { SystemService, REDIS_CLIENT } from '@/modules/system/system.service';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
@@ -57,6 +58,7 @@ describe('SystemController (integration)', () => {
         { provide: REDIS_CLIENT, useValue: mockRedisClient },
         { provide: 'UsersService', useValue: mockUsersService },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         {
           provide: APP_GUARD,

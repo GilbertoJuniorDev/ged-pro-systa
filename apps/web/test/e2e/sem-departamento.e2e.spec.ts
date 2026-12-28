@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
-import { MODO_USO } from '@ged/types';
+import { MODO_USO, PERFIL_PRONTO } from '@ged/types';
 
 import { pedirApi, type CorpoDoPedido } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
@@ -70,7 +70,7 @@ async function entrarComoSolicitante(): Promise<string> {
       data: {
         ...SOLICITANTE,
         name: 'Solicitante e2e',
-        role: 'ADMIN',
+        perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR,
         pessoaFisica: { nome: 'Solicitante', sobrenome: 'e2e', cpf: '39053344705' },
       },
     });

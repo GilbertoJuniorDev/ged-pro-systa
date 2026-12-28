@@ -1,19 +1,20 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
-import { MODO_USO } from '@ged/types';
+import { MODO_USO, PERFIL_PRONTO } from '@ged/types';
 
 import { pedirApi } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { darPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
-import { passarAoModo } from './support/visual-check';
+import { passarAoModo, refreshSession } from './support/visual-check';
 import { measureOverflow } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE } from './support/visual-state';
 
 /**
  * Classificar documentos, Transferências e Exclusões pendentes (GED), com cliques reais, pelo
- * administrador e por um usuário comum (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`, sem a permissão
- * "classificar", que o teste dá e tira). O departamento (`E2E_DEPARTMENT`) precisa de três
+ * administrador e por um usuário comum (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`, a quem o
+ * teste dá o perfil Gestor documental no departamento e depois devolve os que tinha). O departamento (`E2E_DEPARTMENT`) precisa de três
  * Documentos avulsos sem Classe, de um Dossiê aberto com Classe, de aptos e de não aptos para
  * transferência; e a instância, de um Documento sem departamento protocolado por outra pessoa.
  * O que o teste classifica volta a ficar sem Classe, contando os dias a partir de hoje.
@@ -25,7 +26,6 @@ const USUARIO = {
   email: process.env['E2E_USER_EMAIL'] ?? '',
   password: process.env['E2E_USER_PASSWORD'] ?? '',
 };
-const PERMISSAO = 'DOCUMENTS_CLASSIFY';
 const FILA = '/documents/classificar-documentos';
 const TRANSFERENCIAS = '/documents/transferencias';
 const EXCLUSOES = '/documents/exclusoes-pendentes';
@@ -49,7 +49,7 @@ let modo: ModeSwitcher | undefined;
 let apiUrl = '';
 let token = '';
 let departamentoId = '';
-let desfazerPermissao: (() => Promise<void>) | undefined;
+let desfazerPerfis: (() => Promise<unknown>) | undefined;
 let avulsos: readonly Item[] = [];
 const classificados = new Set<string>();
 
@@ -129,7 +129,7 @@ test.afterAll(async () => {
   try {
     if (classificados.size > 0) await tirarClasse(classificados);
   } finally {
-    await desfazerPermissao?.();
+    await desfazerPerfis?.();
     await modo?.restore();
     await comum?.close();
     await admin?.close();
@@ -186,14 +186,9 @@ test('usuário comum: o que não pode classificar não é selecionável e diz po
   test.skip(USUARIO.email === '' || USUARIO.password === '', 'Requer E2E_USER_EMAIL/E2E_USER_PASSWORD');
   test.setTimeout(240_000);
   const [, , terceiro] = avulsos as readonly [Item, Item, Item];
-  const usuario = (await api<readonly { id: string; email: string }[]>('GET', '/users')).find((u) => u.email === USUARIO.email);
-  const permissao = (await api<readonly { id: string; nome: string }[]>('GET', '/permissions')).find((p) => p.nome === PERMISSAO);
-  if (!usuario || !permissao) throw new Error('Usuário ou permissão não encontrados.');
-  const atuais = await api<readonly { permissaoNome: string }[]>('GET', `/users/${usuario.id}/permissions`);
-  if (!atuais.some((p) => p.permissaoNome === PERMISSAO)) {
-    await api('POST', `/users/${usuario.id}/permissions`, { permissaoId: permissao.id });
-    desfazerPermissao = () => api('DELETE', `/users/${usuario.id}/permissions/${permissao.id}`);
-  }
+  desfazerPerfis = await darPerfis(api, USUARIO.email, {
+    departamentos: [{ departamentoId, perfilId: PERFIL_PRONTO.GESTOR_DOCUMENTAL }],
+  });
 
   const tela = await entrarComoUsuarioComum(browser);
   await tela.goto(FILA);
@@ -216,6 +211,9 @@ test('usuário comum: o que não pode classificar não é selecionável e diz po
   await expect(aviso(tela, '1 documento classificado')).toBeVisible();
   await expect(linha(tela, terceiro.nome)).toHaveCount(0);
 
+  // Sem o perfil, deixa de poder na mesma sessão.
+  await desfazerPerfis();
+  await refreshSession(tela.context(), MODO_USO.GED);
   await tela.goto(EXCLUSOES);
   await expect(tela.getByText('Você não tem permissão para aprovar exclusões.')).toBeVisible();
 });

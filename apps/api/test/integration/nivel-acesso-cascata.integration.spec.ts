@@ -26,6 +26,7 @@ import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-c
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ClassesService } from '@/modules/classes/classes.service';
 import { EnderecamentoService } from '@/modules/enderecamento/enderecamento.service';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT_ID = '0b9a2f7e-3c1d-4e5f-8a6b-7c8d9e0f1a2b';
@@ -255,6 +256,7 @@ describe('Nível de acesso em cascata (integration)', () => {
         RolesGuard,
         PermissionsGuard,
         JwtStrategy,
+        contaDoToken,
         Reflector,
         { provide: APP_GUARD, useFactory: (r: Reflector) => new JwtAuthGuard(r), inject: [Reflector] },
       ],

@@ -60,3 +60,25 @@ it('should point to nothing when the search finds nothing', () => {
   fireEvent.keyDown(busca, { key: 'Enter' });
   expect(onValueChange).not.toHaveBeenCalled();
 });
+
+it('should show why an option is not available, and never choose it', () => {
+  const onValueChange = jest.fn();
+  render(
+    <Combobox
+      value=""
+      onValueChange={onValueChange}
+      options={[{ value: 'a', label: 'Gestor', disabledReason: 'Você não tem "Excluir".' }, { value: 'b', label: 'Consulta' }]}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button'));
+
+  const gestor = screen.getByRole('option', { name: /Gestor/ });
+  expect(gestor).toHaveAttribute('aria-disabled', 'true');
+  expect(gestor).toHaveTextContent('Você não tem "Excluir".');
+  expect(screen.getByRole('option', { name: 'Consulta' })).not.toHaveAttribute('aria-disabled');
+
+  fireEvent.click(gestor);
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Buscar…' }), { key: 'Enter' });
+  expect(onValueChange).not.toHaveBeenCalled();
+  expect(screen.getByRole('listbox')).toBeInTheDocument();
+});

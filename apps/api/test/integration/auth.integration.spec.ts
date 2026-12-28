@@ -14,7 +14,7 @@ import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { UsersService, USER_REPOSITORY } from '@/modules/users/users.service';
 import { MailService } from '@/modules/mail/mail.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
-import { UserPermissionsService } from '@/modules/user-permissions/user-permissions.service';
+import { PonteModeloAntigo } from '@/modules/acesso/ponte-modelo-antigo';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { DepartmentsService } from '@/modules/departments/departments.service';
 import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
@@ -23,6 +23,7 @@ import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { APP_GUARD } from '@nestjs/core';
 import type { User } from '@ged/database';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
@@ -58,7 +59,7 @@ describe('AuthController (integration)', () => {
     delete: jest.Mock;
   };
   let mockMailService: jest.Mocked<Pick<MailService, 'sendPasswordReset'>>;
-  let mockUserPermissionsService: jest.Mocked<Pick<UserPermissionsService, 'findByUserId'>>;
+  let mockPonte: jest.Mocked<Pick<PonteModeloAntigo, 'permissoesAntigas'>>;
   let mockAuditLogsService: jest.Mocked<Pick<AuditLogsService, 'log'>>;
   let mockDepartmentsService: jest.Mocked<Pick<DepartmentsService, 'findAllActive'>>;
   let mockUserDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
@@ -91,8 +92,8 @@ describe('AuthController (integration)', () => {
       sendPasswordReset: jest.fn().mockResolvedValue(undefined),
     };
 
-    mockUserPermissionsService = {
-      findByUserId: jest.fn().mockResolvedValue([]),
+    mockPonte = {
+      permissoesAntigas: jest.fn().mockResolvedValue({ permissoes: [], modulos: [] }),
     };
 
     mockAuditLogsService = {
@@ -132,12 +133,13 @@ describe('AuthController (integration)', () => {
       providers: [
         AuthService,
         JwtStrategy,
+        contaDoToken,
         { provide: UsersService, useValue: mockUsersService },
         { provide: USER_REPOSITORY, useValue: {} },
         { provide: getRepositoryToken(RefreshToken), useValue: mockRefreshTokenRepo },
         { provide: getRepositoryToken(PasswordResetToken), useValue: mockPasswordResetTokenRepo },
         { provide: MailService, useValue: mockMailService },
-        { provide: UserPermissionsService, useValue: mockUserPermissionsService },
+        { provide: PonteModeloAntigo, useValue: mockPonte },
         { provide: AuditLogsService, useValue: mockAuditLogsService },
         { provide: DepartmentsService, useValue: mockDepartmentsService },
         { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },

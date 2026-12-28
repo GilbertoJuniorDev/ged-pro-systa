@@ -1,15 +1,10 @@
 import { BadRequestException, Injectable, Inject, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { ROLE, RefreshToken } from '@ged/database';
-import type { User } from '@ged/database';
+import type { EntityManager } from 'typeorm';
+import { ROLE, RefreshToken, User } from '@ged/database';
 import type { Role } from '@ged/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import type {
-  IUserRepository,
-  CreateUserData,
-  UpdateUserData,
-} from './interfaces/user-repository.interface';
+import { MudancaDeContasService } from '../perfis/concessao/mudanca-de-contas.service';
+import type { IUserRepository, CreateUserData } from './interfaces/user-repository.interface';
 
 export const USER_REPOSITORY = 'USER_REPOSITORY';
 
@@ -19,8 +14,7 @@ export class UsersService {
     @Inject(USER_REPOSITORY)
     private readonly userRepository: IUserRepository,
     private readonly auditLogsService: AuditLogsService,
-    @InjectRepository(RefreshToken)
-    private readonly refreshTokenRepo: Repository<RefreshToken>,
+    private readonly mudancaDeContas: MudancaDeContasService,
   ) {}
 
   findByEmail(email: string): Promise<User | null> {
@@ -47,44 +41,44 @@ export class UsersService {
     return this.userRepository.updatePassword(id, passwordHash);
   }
 
-  async update(id: string, data: UpdateUserData): Promise<User> {
-    const user = await this.userRepository.findById(id);
-    if (!user) throw new NotFoundException('Usuário não encontrado');
-    return this.userRepository.update(id, data);
-  }
-
   async remove(id: string, currentUserId: string): Promise<void> {
-    if (id === currentUserId) {
-      throw new BadRequestException('Não é possível excluir o próprio usuário');
-    }
-    const user = await this.userRepository.findById(id);
-    if (!user) throw new NotFoundException('Usuário não encontrado');
-    if (user.role === ROLE.SUPER_ADMIN) {
-      throw new BadRequestException('Não é possível remover/desativar o Super Admin');
-    }
+    // Antes da trava: dentro dela, só o `manager` lê, para não pedir outra conexão ao pool.
     const hasActions = await this.auditLogsService.hasLogsByUser(id);
-    if (hasActions) {
-      throw new BadRequestException(
-        'Usuário possui ações registradas no sistema. Use a desativação em vez da exclusão.',
-      );
-    }
-    return this.userRepository.remove(id);
+    await this.mudancaDeContas.executar(currentUserId, async (manager, autor) => {
+      const alvo = await this.exigirAlvo(manager, id);
+      if (alvo.id === autor.usuarioId) {
+        throw new BadRequestException('Não é possível excluir o próprio usuário');
+      }
+      if (hasActions) {
+        throw new BadRequestException(
+          'Usuário possui ações registradas no sistema. Use a desativação em vez da exclusão.',
+        );
+      }
+      await manager.delete(User, { id });
+    });
   }
 
   async setActive(id: string, isActive: boolean, currentUserId: string): Promise<User> {
-    if (id === currentUserId) {
-      throw new BadRequestException('Não é possível alterar o status do próprio usuário');
-    }
-    const user = await this.userRepository.findById(id);
+    const user = await this.mudancaDeContas.executar(currentUserId, async (manager, autor) => {
+      const alvo = await this.exigirAlvo(manager, id);
+      if (alvo.id === autor.usuarioId) {
+        throw new BadRequestException('Não é possível alterar o status do próprio usuário');
+      }
+      await manager.update(User, { id }, { isActive });
+      // Ao desativar, revoga todas as sessões ativas do usuário
+      if (!isActive) await manager.delete(RefreshToken, { userId: id });
+      return alvo;
+    });
+    return { ...user, isActive };
+  }
+
+  /** Compare quem age com o `id` devolvido, e não com o do pedido, que pode vir em maiúsculas. */
+  private async exigirAlvo(manager: EntityManager, id: string): Promise<User> {
+    const user = await manager.findOne(User, { where: { id }, relations: { perfilEmpresa: true } });
     if (!user) throw new NotFoundException('Usuário não encontrado');
     if (user.role === ROLE.SUPER_ADMIN) {
       throw new BadRequestException('Não é possível remover/desativar o Super Admin');
     }
-    const updated = await this.userRepository.setActive(id, isActive);
-    // Ao desativar, revoga todas as sessões ativas do usuário
-    if (!isActive) {
-      await this.refreshTokenRepo.delete({ userId: id });
-    }
-    return updated;
+    return user;
   }
 }

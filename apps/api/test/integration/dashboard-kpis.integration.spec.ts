@@ -47,6 +47,7 @@ import {
   ESTADO_CICLO_DE_VIDA,
   type TemporalidadeAplicada,
 } from '@/modules/documents/ciclo-de-vida';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const MEU = '5b0f8a52-6f0e-4c8e-9d0c-0c3f3f7a1a01';
@@ -265,6 +266,7 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
           },
         },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         {

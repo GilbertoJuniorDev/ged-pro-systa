@@ -4,10 +4,10 @@ import { SystemSetting } from '@ged/database';
 import { SystemSettingsRepository } from './system-settings.repository';
 import { SystemSettingsService } from './system-settings.service';
 import { SystemSettingsController } from './system-settings.controller';
-import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
+import { AcessoModule } from '../acesso/acesso.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([SystemSetting]), UserPermissionsModule],
+  imports: [TypeOrmModule.forFeature([SystemSetting]), AcessoModule],
   providers: [SystemSettingsRepository, SystemSettingsService],
   controllers: [SystemSettingsController],
   exports: [SystemSettingsService],

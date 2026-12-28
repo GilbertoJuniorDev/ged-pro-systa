@@ -26,7 +26,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import type { JwtPayload, MeResponseDto } from '@ged/types';
-import { UserPermissionsService } from '../user-permissions/user-permissions.service';
+import { PonteModeloAntigo } from '../acesso/ponte-modelo-antigo';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DepartmentsService } from '../departments/departments.service';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
@@ -39,7 +39,7 @@ import { PRIVILEGED_ROLES } from '../documents/access-scope';
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
-    private readonly userPermissionsService: UserPermissionsService,
+    private readonly ponteModeloAntigo: PonteModeloAntigo,
     private readonly auditLogsService: AuditLogsService,
     private readonly departmentsService: DepartmentsService,
     private readonly userDepartmentsService: UserDepartmentsService,
@@ -107,23 +107,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Retornar dados do usuário autenticado' })
   @ApiResponse({ status: 200, description: 'Dados do usuário autenticado' })
   async me(@CurrentUser() user: JwtPayload): Promise<MeResponseDto> {
-    const ups = await this.userPermissionsService.findByUserId(user.sub);
-
-    const permissoes = ups
-      .map((up) => (up as unknown as { permissao?: { nome?: string } }).permissao?.nome)
-      .filter((nome): nome is string => typeof nome === 'string');
-
-    const moduloSlugs = [
-      ...new Set(
-        ups
-          .map(
-            (up) =>
-              (up as unknown as { permissao?: { modulo?: { slug?: string } } }).permissao?.modulo
-                ?.slug,
-          )
-          .filter((slug): slug is string => typeof slug === 'string'),
-      ),
-    ];
+    const { permissoes, modulos } = await this.ponteModeloAntigo.permissoesAntigas(user.sub);
 
     // Departamentos que podem ser o Departamento ativo: só os ativos. Papéis privilegiados já
     // têm acesso irrestrito na API, então recebem todos; os demais, os seus vínculos.
@@ -142,7 +126,7 @@ export class AuthController {
 
     const { modoUso } = await this.modoUsoService.obterModoAtual();
 
-    return { ...user, permissoes, modulos: moduloSlugs, departamentos, modoUso };
+    return { ...user, permissoes, modulos, departamentos, modoUso };
   }
 
   @Public()

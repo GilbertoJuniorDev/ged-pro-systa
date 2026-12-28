@@ -26,20 +26,36 @@ export interface AuthTokensResponse {
   };
 }
 
+export interface PerfilResumoDto {
+  readonly id: string;
+  readonly nome: string;
+}
+
 export interface UserDto {
   readonly id: string;
   readonly name: string;
   readonly email: string;
+  /** Distingue a Systa (Super Admin) dos demais. O que a pessoa pode fazer vem dos perfis. */
   readonly role: Role;
   readonly isActive: boolean;
   readonly createdAt: string;
-  readonly departamentoIds: readonly string[];
+  readonly perfilEmpresa: PerfilResumoDto | null;
+  readonly departamentos: readonly {
+    readonly departamentoId: string;
+    readonly perfil: PerfilResumoDto;
+  }[];
 }
 
-export interface UpdateUserPayload {
+/** Os perfis de uma pessoa, no cadastro e na edição. O que não é enviado fica como está. */
+export interface PerfisDoUsuarioInput {
+  /** `null` = nenhum. */
+  readonly perfilEmpresaId?: string | null;
+  /** A lista inteira: o departamento que faltar é retirado. */
+  readonly departamentos?: readonly { readonly departamentoId: string; readonly perfilId: string }[];
+}
+
+export interface UpdateUserPayload extends PerfisDoUsuarioInput {
   readonly name?: string;
-  readonly role?: Extract<Role, 'ADMIN' | 'VIEWER'>;
-  readonly departamentoIds?: readonly string[];
 }
 
 export interface PermissaoDto {
@@ -168,6 +184,9 @@ export const AUDIT_ACTIONS = [
   'CRIAR_USUARIO',
   'ATUALIZAR_USUARIO',
   'DELETAR_USUARIO',
+  'CONCEDER_PERFIL',
+  'TROCAR_PERFIL',
+  'RETIRAR_PERFIL',
   'ASSIGN_PERMISSION',
   'REVOKE_PERMISSION',
   'CREATE_PERMISSION',
@@ -276,17 +295,6 @@ export interface AuditLogDto {
   readonly dadosNovos: Record<string, unknown> | null;
   readonly createdAt: string;
 }
-
-export interface UsuarioPermissaoDto {
-  readonly id: string;
-  readonly usuarioId: string;
-  readonly permissaoId: string;
-  readonly permissaoNome: string;
-  readonly permissaoDescricao: string | null;
-  readonly createdAt: string;
-}
-
-export type UserPermissionDto = UsuarioPermissaoDto;
 
 export interface PaginatedResult<T> {
   readonly data: T[];

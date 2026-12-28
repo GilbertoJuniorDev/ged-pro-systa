@@ -4,29 +4,17 @@ import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
-import type { ApiResponse } from '../types';
+import type { PerfisDoUsuarioInput, UserDto } from '@ged/types';
 
-interface CreateUserPayload {
+interface CreateUserPayload extends PerfisDoUsuarioInput {
   readonly name: string;
   readonly email: string;
   readonly password: string;
-  readonly role?: string;
-  readonly permissaoIds?: readonly string[];
-  readonly departamentoIds?: readonly string[];
   readonly pessoaFisica: {
     readonly nome: string;
     readonly sobrenome: string;
     readonly cpf: string | null;
   };
-}
-
-interface UserCreated {
-  readonly id: string;
-  readonly name: string;
-  readonly email: string;
-  readonly role: string;
-  readonly isActive: boolean;
-  readonly createdAt: string;
 }
 
 export function useCreateUser() {
@@ -35,7 +23,7 @@ export function useCreateUser() {
 
   return useMutation({
     mutationFn: (payload: CreateUserPayload) =>
-      apiClient.post<ApiResponse<UserCreated>>('/users', payload, {
+      apiClient.post<UserDto>('/users', payload, {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {
