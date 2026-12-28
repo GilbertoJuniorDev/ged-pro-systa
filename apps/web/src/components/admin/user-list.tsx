@@ -15,7 +15,8 @@ import {
 import { ROLE } from '@ged/types';
 import type { UserDto } from '@/types';
 import { useDepartments } from '@/hooks/use-departments';
-import { usePerfis } from '@/hooks/use-perfis';
+import { useModoUso } from '@/hooks/use-modo-uso';
+import { useConcessao, usePerfis } from '@/hooks/use-perfis';
 import { useUsers, useToggleUserActive, useDeleteUser } from '@/hooks/use-users';
 import { ROLE_LABELS } from '@/lib/role-labels';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -24,6 +25,7 @@ import { ListTable } from '@/components/ui/list-table';
 import { AtivoBadge } from './ativo-badge';
 import { DepartamentosDoUsuario } from './departamentos-do-usuario';
 import { EditUserDialog } from './edit-user-dialog';
+import { motivoParaNaoAgirNaConta } from './perfis-do-usuario/perfis-escolhidos';
 
 function UserInitials({ name }: { name: string }) {
   const initials = name
@@ -45,6 +47,8 @@ export function UserList() {
   const { data: users, isError } = useUsers();
   const { data: departamentos } = useDepartments();
   const { data: perfis } = usePerfis();
+  const { data: concessao } = useConcessao();
+  const { modoUso } = useModoUso();
   const { mutateAsync: toggleActive } = useToggleUserActive();
   const deleteUser = useDeleteUser();
 
@@ -69,7 +73,8 @@ export function UserList() {
 
   function acoes(user: UserDto): readonly MenuAction[] {
     const isSelf = user.id === currentUserId;
-    const proprio = (verbo: string) => (isSelf ? `Você não pode ${verbo} o próprio usuário.` : undefined);
+    const impedimento = (verbo: string) =>
+      isSelf ? `Você não pode ${verbo} o próprio usuário.` : motivoParaNaoAgirNaConta(user, concessao, modoUso);
     return [
       { label: 'Ver detalhes', icon: SquareArrowOutUpRight, href: `/admin/users/${user.id}` },
       {
@@ -81,14 +86,14 @@ export function UserList() {
         label: user.isActive ? 'Desativar usuário' : 'Ativar usuário',
         icon: user.isActive ? CircleOff : CircleCheck,
         disabledReason:
-          togglingId === user.id ? 'Alteração em andamento…' : proprio(user.isActive ? 'desativar' : 'ativar'),
+          togglingId === user.id ? 'Alteração em andamento…' : impedimento(user.isActive ? 'desativar' : 'ativar'),
         onSelect: () => void handleToggleActive(user),
       },
       {
         label: 'Excluir usuário',
         icon: Trash2,
         tone: 'danger',
-        disabledReason: proprio('excluir'),
+        disabledReason: impedimento('excluir'),
         onSelect: () => setDeletingUser(user),
       },
     ];

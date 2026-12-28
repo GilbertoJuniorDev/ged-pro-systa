@@ -75,6 +75,8 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
   usuarioId: { label: 'Usuário (ID)' },
   perfil: { label: 'Perfil' },
   perfilId: { label: 'Perfil (ID)' },
+  perfilEmpresa: { label: 'Perfil da empresa' },
+  perfisPorDepartamento: { label: 'Perfis nos departamentos' },
   departamento: { label: 'Departamento' },
   permissaoId: { label: 'Permissão (ID)' },
   permissaoNome: {

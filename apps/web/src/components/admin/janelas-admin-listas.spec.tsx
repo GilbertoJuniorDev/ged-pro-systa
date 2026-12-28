@@ -30,8 +30,12 @@ const ERRO = {
   createdAt: DATAS.createdAt,
 };
 
+const NADA_FALTA = { empresa: {}, departamentos: {}, demaisDepartamentos: {} };
+
 async function abrir(lista: ReactElement, dados: unknown): Promise<void> {
-  api.get.mockResolvedValue(dados);
+  api.get.mockImplementation((caminho: string) =>
+    Promise.resolve(caminho === '/perfis/concessao' ? NADA_FALTA : dados),
+  );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}>{lista}</QueryClientProvider>);
   await waitFor(() => expect(client.isFetching()).toBe(0));
@@ -143,11 +147,18 @@ describe('departamentos na lista de usuários', () => {
     { id: 'aud', nome: 'Auditor', escopo: 'EMPRESA', descricao: null, permissoes: ['CONSULTAR_AUDITORIA'] },
   ];
 
+  const RESPOSTAS: Readonly<Record<string, unknown>> = {
+    '/perfis': PERFIS,
+    '/perfis/concessao': {
+      empresa: {}, departamentos: { d1: {} }, demaisDepartamentos: { consulta: ['ACESSAR_SIGILOSOS'] },
+    },
+  };
+
   async function abrirCom(usuario: object, departamentos: () => Promise<unknown> = async () => DEPARTAMENTOS) {
     api.get.mockImplementation((caminho: string) =>
       caminho === '/departments'
         ? departamentos()
-        : Promise.resolve(caminho === '/perfis' ? PERFIS : [{ ...USUARIO, ...usuario }]),
+        : Promise.resolve(RESPOSTAS[caminho] ?? [{ ...USUARIO, ...usuario }]),
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><UserList /></QueryClientProvider>);
@@ -177,6 +188,27 @@ describe('departamentos na lista de usuários', () => {
     await abrirCom(usuario);
     expect(celula(1)).toHaveTextContent(perfil);
     expect(celula()).toHaveTextContent('Todos');
+  });
+
+  it('should not offer to deactivate or remove who has permissions the signed-in person lacks, and say why', async () => {
+    const acao = (nome: string) => screen.getByRole('menuitem', { name: nome });
+    await abrirCom(em('d0', 'd1'));
+    fireEvent.click(screen.getByRole('button', { name: /^Ações/ }));
+
+    for (const nome of ['Desativar usuário', 'Excluir usuário']) {
+      expect(acao(nome)).toHaveAttribute('aria-disabled', 'true');
+      expect(acao(nome)).toHaveAccessibleDescription(
+        'Só age nesta conta quem tem as permissões dela. Você não tem "Acessar sigilosos".',
+      );
+    }
+    expect(acao('Editar usuário')).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('should offer both for who has the perfil only where the signed-in person can take it away', async () => {
+    await abrirCom(em('d1'));
+    fireEvent.click(screen.getByRole('button', { name: /^Ações/ }));
+
+    expect(screen.getByRole('menuitem', { name: 'Desativar usuário' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('should show the perfil of the company of who only reaches the own departments', async () => {

@@ -27,12 +27,12 @@ const RESPOSTAS: Readonly<Record<string, unknown>> = {
   '/departments': [{ id: 'rh', nome: 'RH', isActive: true }],
 };
 
-function abrirAba(aba: string, quemEntrou: string): void {
+function abrirAba(aba: string, quemEntrou: string, respostas = RESPOSTAS): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
     data: { user: { id: quemEntrou, role: 'SUPER_ADMIN', accessToken: 't' } },
     update,
   });
-  api.get.mockImplementation((caminho: string) => Promise.resolve(RESPOSTAS[caminho] ?? null));
+  api.get.mockImplementation((caminho: string) => Promise.resolve(respostas[caminho] ?? null));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -63,6 +63,15 @@ it('should let the signed-in person change their own name, but not deactivate th
 it('should keep deactivating somebody else available', () => {
   abrirAba('Credenciais', 'outra-pessoa');
   expect(screen.getByRole('button', { name: 'Desativar' })).toBeEnabled();
+});
+
+it('should not deactivate who has a permission the signed-in person lacks, and say why', async () => {
+  abrirAba('Credenciais', 'outra-pessoa', {
+    '/perfis/concessao': { empresa: {}, departamentos: {}, demaisDepartamentos: { consulta: ['ACESSAR_SIGILOSOS'] } },
+  });
+
+  expect(await screen.findByText(/Só age nesta conta.*Você não tem "Acessar sigilosos"/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Desativar' })).toBeDisabled();
 });
 
 it('should change the perfil of somebody else, sending only the perfis', async () => {
