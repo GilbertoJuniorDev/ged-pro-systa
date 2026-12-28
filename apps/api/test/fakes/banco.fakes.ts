@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { FindOperator, type DataSource, type EntityManager } from 'typeorm';
+import { FindOperator, type DataSource, type EntityManager, type Repository } from 'typeorm';
 import { Department, Perfil, User, UserDepartment } from '@ged/database';
 
 type Entidade = abstract new () => object;
@@ -68,7 +68,8 @@ export class BancoFalso {
           : this.gravar(entidade, dados),
       ),
     update: (entidade: Entidade, where: Onde, dados: Linha) => {
-      for (const linha of this.filtrar(entidade, where)) Object.assign(linha, dados);
+      const informados = Object.entries(dados).filter(([, valor]) => valor !== undefined);
+      for (const linha of this.filtrar(entidade, where)) Object.assign(linha, Object.fromEntries(informados));
       return Promise.resolve();
     },
     delete: (entidade: Entidade, where: Onde) => {
@@ -83,17 +84,35 @@ export class BancoFalso {
   readonly dataSource = {
     manager: this.manager,
     transaction: async <T>(executar: (manager: EntityManager) => Promise<T>): Promise<T> => {
-      const antes = new Map(
-        [...this.tabelas].map(([entidade, linhas]) => [entidade, linhas.map((l) => ({ ...l }))]),
+      const antes = [...this.tabelas].map(
+        ([entidade, linhas]) => [entidade, linhas.map((linha) => ({ linha, copia: { ...linha } }))] as const,
       );
       try {
         return await executar(this.manager);
       } catch (error) {
-        this.tabelas = antes;
+        // Devolve os valores às mesmas linhas, que o teste pode ter em mãos.
+        this.tabelas = new Map(
+          antes.map(([entidade, linhas]) => [entidade, linhas.map(({ linha, copia }) => Object.assign(linha, copia))]),
+        );
         throw error;
       }
     },
   } as unknown as DataSource;
+
+  repositorio<T extends object>(entidade: abstract new () => T): Repository<T> {
+    const porId = (criterio: string | Onde): Onde => (typeof criterio === 'string' ? { id: criterio } : criterio);
+    return {
+      find: (busca?: Busca) => Promise.resolve(this.buscar(entidade, busca ?? {})),
+      findOne: (busca: Busca) => Promise.resolve(this.buscar(entidade, busca)[0] ?? null),
+      findOneOrFail: (busca: Busca) => Promise.resolve(this.buscar(entidade, busca)[0]),
+      create: (dados: Linha) => ({ ...dados }),
+      save: (dados: Linha) => Promise.resolve(this.gravar(entidade, dados)),
+      update: (criterio: string | Onde, dados: Linha) =>
+        this.manager.update(entidade as never, porId(criterio) as never, dados as never),
+      delete: (criterio: string | Onde) =>
+        this.manager.delete(entidade as never, porId(criterio) as never),
+    } as unknown as Repository<T>;
+  }
 
   private tabela(entidade: Entidade): Linha[] {
     const linhas = this.tabelas.get(entidade) ?? [];

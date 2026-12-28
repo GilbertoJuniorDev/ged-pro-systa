@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { comDuplicidadeTraduzida } from '../../common/database/duplicidade';
 import type { Address, PhysicalPerson, Phone } from '@ged/database';
 import type {
   IPhysicalPersonRepository,
@@ -21,6 +22,11 @@ import type {
   CreatePhoneData,
   UpdatePhoneData,
 } from './interfaces/phone-repository.interface';
+
+const REPETIDO = {
+  cpf: 'CPF já cadastrado',
+  user_id: 'Este usuário já tem dados pessoais cadastrados',
+} as const;
 
 export const PHYSICAL_PERSON_REPOSITORY = 'PHYSICAL_PERSON_REPOSITORY';
 export const ADDRESS_REPOSITORY = 'ADDRESS_REPOSITORY';
@@ -55,12 +61,12 @@ export class PhysicalPersonService {
 
     const existsByUser = await this.pfRepository.findByUserId(userId);
     if (existsByUser) {
-      throw new ConflictException('Este usuário já tem dados pessoais cadastrados');
+      throw new ConflictException(REPETIDO.user_id);
     }
 
     await this.assertCpfLivre(data.cpf);
 
-    return this.pfRepository.create({ ...data, userId });
+    return comDuplicidadeTraduzida(REPETIDO, () => this.pfRepository.create({ ...data, userId }));
   }
 
   async update(
@@ -72,7 +78,7 @@ export class PhysicalPersonService {
     this.assertOwnerOrAdmin(requesterId, requesterRole, userId);
     const pf = await this.findByUserId(userId);
     await this.assertCpfLivre(data.cpf, pf.id);
-    return this.pfRepository.update(pf.id, data);
+    return comDuplicidadeTraduzida(REPETIDO, () => this.pfRepository.update(pf.id, data));
   }
 
   // ── Addresses ────────────────────────────────────────────────────
@@ -174,7 +180,7 @@ export class PhysicalPersonService {
     if (!cpf) return;
     const existsByCpf = await this.pfRepository.findByCpf(cpf);
     if (existsByCpf && existsByCpf.id !== excetoId) {
-      throw new ConflictException('CPF já cadastrado');
+      throw new ConflictException(REPETIDO.cpf);
     }
   }
 

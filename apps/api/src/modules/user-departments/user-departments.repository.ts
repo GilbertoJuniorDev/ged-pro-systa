@@ -14,7 +14,7 @@ export class UserDepartmentsRepository implements IUserDepartmentRepository {
   findByUserId(userId: string): Promise<UserDepartment[]> {
     return this.repo.find({
       where: { usuarioId: userId },
-      relations: ['departamento'],
+      relations: { departamento: true, perfil: true },
       order: { createdAt: 'ASC' },
     });
   }
@@ -25,25 +25,8 @@ export class UserDepartmentsRepository implements IUserDepartmentRepository {
     }
     return this.repo.find({
       where: { usuarioId: In(userIds) },
-      relations: ['departamento'],
+      relations: { departamento: true, perfil: true },
       order: { createdAt: 'ASC' },
     });
-  }
-
-  async createMany(usuarioId: string, departamentoIds: string[], perfilId: string): Promise<void> {
-    if (departamentoIds.length === 0) {
-      return;
-    }
-    const rows = departamentoIds.map((departamentoId) =>
-      this.repo.create({ usuarioId, departamentoId, perfilId }),
-    );
-    await this.repo.save(rows);
-  }
-
-  async removeMany(usuarioId: string, departamentoIds: string[]): Promise<void> {
-    if (departamentoIds.length === 0) {
-      return;
-    }
-    await this.repo.delete({ usuarioId, departamentoId: In(departamentoIds) });
   }
 }

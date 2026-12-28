@@ -226,3 +226,15 @@ export interface PerfilDto {
   /** Todas as que o perfil tem, inclusive as que o Modo de uso atual não mostra. */
   readonly permissoes: readonly CodigoPermissao[];
 }
+
+/** Id do perfil → as permissões dele que faltam a quem está conectado. Ausente: pode conceder. */
+export type FaltaPorPerfil = Readonly<Record<string, readonly CodigoPermissao[]>>;
+
+/** `GET /perfis/concessao`: quais perfis a pessoa conectada pode dar ou retirar. */
+export interface ConcessaoDto {
+  readonly empresa: FaltaPorPerfil;
+  /** Por id do departamento, só aqueles em que ela tem um perfil. */
+  readonly departamentos: Readonly<Record<string, FaltaPorPerfil>>;
+  /** Nos demais departamentos, igual em todos. */
+  readonly demaisDepartamentos: FaltaPorPerfil;
+}

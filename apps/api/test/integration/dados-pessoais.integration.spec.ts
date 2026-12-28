@@ -5,8 +5,8 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { PhysicalPerson, type User } from '@ged/database';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
+import { PhysicalPerson, User } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
@@ -20,60 +20,29 @@ import {
   PHYSICAL_PERSON_REPOSITORY,
   PhysicalPersonService,
 } from '@/modules/physical-person/physical-person.service';
-import type { IPhysicalPersonRepository } from '@/modules/physical-person/interfaces/physical-person-repository.interface';
+import { PhysicalPersonRepository } from '@/modules/physical-person/physical-person.repository';
+import { DarPerfisService } from '@/modules/perfis/concessao/dar-perfis.service';
+import { MudancaDeContasService } from '@/modules/perfis/concessao/mudanca-de-contas.service';
 import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { CreateUserWithProfileUseCase } from '@/modules/users/use-cases/create-user-with-profile.use-case';
-import { UpdateUserWithDepartmentsUseCase } from '@/modules/users/use-cases/update-user-with-departments.use-case';
+import { UpdateUserUseCase } from '@/modules/users/use-cases/update-user.use-case';
 import { UsersController } from '@/modules/users/users.controller';
 import { UsersService } from '@/modules/users/users.service';
 import { contaDoToken } from '../fakes/acesso.fakes';
+import { BancoFalso } from '../fakes/banco.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const CPF_ANA = '52998224725';
 const CPF_BIA = '39053344705';
 
-type Pessoa = Pick<PhysicalPerson, 'id' | 'userId' | 'nome' | 'sobrenome' | 'cpf' | 'createdAt'>;
-
 describe('Dados pessoais (integration)', () => {
   let app: INestApplication;
   let token: string;
-  let pessoas: Pessoa[];
-  let usuarios: Partial<User>[];
+  const banco = new BancoFalso();
 
-  function gravar(dados: Partial<Pessoa>): Pessoa {
-    const pessoa = { ...dados, id: `pf-${pessoas.length + 1}`, createdAt: new Date('2026-01-01') } as Pessoa;
-    pessoas.push(pessoa);
-    return pessoa;
-  }
-
-  // Iguala nulo a nulo, ao contrário do Postgres: procurar por "sem CPF" acharia outra pessoa.
-  const repositorio = {
-    findByUserId: (userId: string) => Promise.resolve(pessoas.find((p) => p.userId === userId) ?? null),
-    findById: (id: string) => Promise.resolve(pessoas.find((p) => p.id === id) ?? null),
-    findByCpf: (cpf: string) => Promise.resolve(pessoas.find((p) => p.cpf === cpf) ?? null),
-    create: (dados: Partial<Pessoa>) => Promise.resolve(gravar(dados)),
-    update: (id: string, dados: Partial<Pessoa>) => {
-      const pessoa = pessoas.find((p) => p.id === id);
-      const informados = Object.entries(dados).filter(([, valor]) => valor !== undefined);
-      return Promise.resolve(Object.assign(pessoa ?? {}, Object.fromEntries(informados)));
-    },
-  } as unknown as IPhysicalPersonRepository;
-
-  const manager = {
-    findOne: (entidade: unknown, { where }: { where: { email?: string; cpf?: string } }) =>
-      Promise.resolve(
-        (entidade === PhysicalPerson
-          ? pessoas.find((p) => p.cpf === where.cpf)
-          : usuarios.find((u) => u.email === where.email)) ?? null,
-      ),
-    create: (_entidade: unknown, dados: unknown) => dados,
-    save: (entidade: unknown, dados: Partial<Pessoa> & Partial<User>) => {
-      if (entidade === PhysicalPerson) return Promise.resolve(gravar(dados));
-      const usuario = { ...dados, id: `user-${usuarios.length + 1}` };
-      usuarios.push(usuario);
-      return Promise.resolve(usuario);
-    },
-  };
+  // O banco falso iguala nulo a nulo, ao contrário do Postgres: procurar por "sem CPF" acharia
+  // outra pessoa.
+  const pessoas = () => banco.linhas(PhysicalPerson);
 
   const http = (metodo: 'get' | 'post' | 'patch', caminho: string, corpo?: object) =>
     request(app.getHttpServer())[metodo](caminho).set('Authorization', `Bearer ${token}`).send(corpo);
@@ -91,16 +60,16 @@ describe('Dados pessoais (integration)', () => {
       controllers: [UsersController, PhysicalPersonController],
       providers: [
         PhysicalPersonService,
-        { provide: PHYSICAL_PERSON_REPOSITORY, useValue: repositorio },
+        { provide: PHYSICAL_PERSON_REPOSITORY, useClass: PhysicalPersonRepository },
+        { provide: getRepositoryToken(PhysicalPerson), useValue: banco.repositorio(PhysicalPerson) },
         { provide: ADDRESS_REPOSITORY, useValue: {} },
         { provide: PHONE_REPOSITORY, useValue: {} },
         CreateUserWithProfileUseCase,
-        {
-          provide: getDataSourceToken(),
-          useValue: { transaction: (executar: (m: unknown) => unknown) => executar(manager) },
-        },
-        { provide: UsersService, useValue: {} },
-        { provide: UpdateUserWithDepartmentsUseCase, useValue: {} },
+        DarPerfisService,
+        MudancaDeContasService,
+        { provide: getDataSourceToken(), useValue: banco.dataSource },
+        { provide: UsersService, useValue: { findById: (id: string) => banco.manager.findOne(User, { where: { id } }) } },
+        { provide: UpdateUserUseCase, useValue: {} },
         { provide: UserDepartmentsService, useValue: { findByUserId: () => Promise.resolve([]) } },
         { provide: AuditLogsService, useValue: { log: () => Promise.resolve() } },
         JwtStrategy,
@@ -128,8 +97,8 @@ describe('Dados pessoais (integration)', () => {
   });
 
   beforeEach(() => {
-    pessoas = [];
-    usuarios = [];
+    banco.limpar();
+    banco.inserir(User, { id: 'admin', role: 'SUPER_ADMIN', isActive: true });
   });
 
   describe('cadastro de usuário', () => {
@@ -138,7 +107,7 @@ describe('Dados pessoais (integration)', () => {
       await cadastrar('b@ged.local', { nome: 'Bia', sobrenome: 'Souza', cpf: null }).expect(201);
       await cadastrar('c@ged.local', { nome: 'Caio', sobrenome: 'Souza', cpf: ' ' }).expect(201);
 
-      expect(pessoas.map(({ nome, cpf }) => [nome, cpf])).toEqual([['Ana', null], ['Bia', null], ['Caio', null]]);
+      expect(pessoas().map(({ nome, cpf }) => [nome, cpf])).toEqual([['Ana', null], ['Bia', null], ['Caio', null]]);
     });
 
     it('should store only the digits of the CPF and refuse it for another person', async () => {
@@ -146,14 +115,14 @@ describe('Dados pessoais (integration)', () => {
       const { body } = await cadastrar('b@ged.local', { nome: 'Bia', sobrenome: 'Lima', cpf: CPF_ANA }).expect(409);
 
       expect(body.error.message).toBe('CPF já cadastrado');
-      expect(pessoas.map(({ cpf }) => cpf)).toEqual([CPF_ANA]);
+      expect(pessoas().map(({ cpf }) => cpf)).toEqual([CPF_ANA]);
     });
 
     it.each(['12345678901', '11111111111', '5299822472', '---'])('should refuse the invalid CPF %s', async (cpf) => {
       const { body } = await cadastrar('a@ged.local', { nome: 'Ana', sobrenome: 'Souza', cpf }).expect(400);
 
       expect(JSON.stringify(body.error)).toContain('CPF inválido');
-      expect(pessoas).toEqual([]);
+      expect(pessoas()).toEqual([]);
     });
 
     it.each([{ dataNascimento: '1990-05-15' }, { sexo: 'F' }])('should not take %j', async (retirado) => {
@@ -171,7 +140,7 @@ describe('Dados pessoais (integration)', () => {
 
       const { body } = await http('get', rota('u1')).expect(200);
       expect(body.data).toEqual({
-        id: 'pf-1', userId: 'u1', nome: 'Aline', sobrenome: 'Souza', cpf: null, createdAt: '2026-01-01T00:00:00.000Z',
+        id: expect.any(String), userId: 'u1', nome: 'Aline', sobrenome: 'Souza', cpf: null, createdAt: '2026-01-01T00:00:00.000Z',
       });
     });
 
@@ -192,7 +161,7 @@ describe('Dados pessoais (integration)', () => {
 
       await http('patch', rota('u2'), { cpf: '12345678901' }).expect(400);
       await http('patch', rota('u2'), { cpf: CPF_ANA }).expect(409);
-      expect(pessoas.map(({ cpf }) => cpf)).toEqual([CPF_ANA, CPF_BIA]);
+      expect(pessoas().map(({ cpf }) => cpf)).toEqual([CPF_ANA, CPF_BIA]);
     });
 
     it.each([{ dataNascimento: '1990-05-15' }, { sexo: 'F' }])('should not take %j', async (retirado) => {
