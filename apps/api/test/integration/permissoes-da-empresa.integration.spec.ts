@@ -162,7 +162,8 @@ const ITEM = {
   mudancas: [],
   departamentoIds: [], createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01'),
 };
-const LISTAS = ['findAll', 'findVigentes', 'findHistorico', 'findByUserId'];
+const LISTAS = ['findAll', 'findVigentes', 'findHistorico'];
+const VAZIOS = new Map<string, unknown>([['findByUserId', []], ['findByUserIds', new Map()]]);
 
 /** Um serviço que aceita tudo: aqui só importa quem chega até ele. */
 const queAceitaTudo = (servico: Type): object => {
@@ -170,7 +171,7 @@ const queAceitaTudo = (servico: Type): object => {
   return Object.fromEntries(
     metodos.map((nome) => [
       nome,
-      () => Promise.resolve(nome === 'findByUserIds' ? new Map() : LISTAS.includes(nome) ? [ITEM] : ITEM),
+      () => Promise.resolve(VAZIOS.get(nome) ?? (LISTAS.includes(nome) ? [ITEM] : ITEM)),
     ]),
   );
 };

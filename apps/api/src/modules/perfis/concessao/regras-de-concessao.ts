@@ -1,4 +1,4 @@
-import type { CodigoPermissao } from '@ged/types';
+import { PERMISSOES, type CodigoPermissao } from '@ged/types';
 import { temNaEmpresa, temNoDepartamento, type Acesso } from '../../acesso/acesso';
 
 /** Onde o perfil vale para quem o recebe: na empresa ou em um departamento. */
@@ -21,3 +21,19 @@ export function permissoesQueFaltam(
       : !temNoDepartamento(autor, codigo, alcance.departamentoId),
   );
 }
+
+/**
+ * Desativar, reativar ou excluir uma conta tira ou devolve todos os perfis dela de uma vez: exige o
+ * mesmo que retirar cada um. Devolve as permissões que faltam, sem repetir.
+ */
+export function permissoesQueFaltamParaAgirNaConta(autor: Acesso, alvo: Acesso): CodigoPermissao[] {
+  const daEmpresa = permissoesQueFaltam(autor, alvo.empresa?.permissoes ?? [], 'EMPRESA');
+  const dosDepartamentos = [...alvo.departamentos].flatMap(([departamentoId, { permissoes }]) =>
+    permissoesQueFaltam(autor, permissoes, { departamentoId }),
+  );
+  return [...new Set([...daEmpresa, ...dosDepartamentos])];
+}
+
+/** Como as mensagens citam as permissões: pelos nomes da matriz, entre aspas. */
+export const nomesDasPermissoes = (codigos: readonly CodigoPermissao[]): string =>
+  codigos.map((codigo) => `"${PERMISSOES.find((p) => p.codigo === codigo)?.rotulo ?? codigo}"`).join(', ');

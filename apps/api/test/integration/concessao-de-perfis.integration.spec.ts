@@ -11,7 +11,6 @@ import { Department, Perfil, RefreshToken, User, UserDepartment } from '@ged/dat
 import { PERFIL_PRONTO, type CodigoPermissao, type Escopo } from '@ged/types';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -95,7 +94,7 @@ describe('Dar perfis às pessoas (integration)', () => {
           useValue: { log: auditoria, hasLogsByUser: temRegistros },
         },
         UsersService, UserDepartmentsService, PerfisService, DarPerfisService, MudancaDeContasService,
-        CreateUserWithProfileUseCase, UpdateUserUseCase, ContaAtualService, JwtStrategy, RolesGuard,
+        CreateUserWithProfileUseCase, UpdateUserUseCase, ContaAtualService, JwtStrategy,
         { provide: APP_GUARD, useClass: JwtAuthGuard },
       ],
     }).compile();
@@ -298,11 +297,68 @@ describe('Dar perfis às pessoas (integration)', () => {
       expect(banco.linhas(User)).toHaveLength(3);
     });
 
-    it('should let only a Super Admin change the name of one', async () => {
-      await editar(ada, systa, { name: 'Outro nome' }).expect(403);
+    it('should let only a Super Admin read or change the account of one', async () => {
+      const outra = pessoa('Outra', { role: 'SUPER_ADMIN' });
+
+      await pedir(ada, 'get', `/users/${systa.id}`).expect(404);
+      for (const corpo of [{}, { name: 'Outro nome' }, { departamentos: [] }, { perfilEmpresaId: auditor.id }]) {
+        const { body } = await editar(ada, systa, corpo).expect(403);
+        expect(body.data).toBeUndefined();
+      }
       expect(banco.linhas(User).find((u) => u.id === systa.id)?.name).toBe('Systa');
 
-      await editar(systa, systa, { name: 'Systa Suporte' }).expect(200);
+      await pedir(systa, 'get', `/users/${outra.id}`).expect(200);
+      await editar(systa, outra, { name: 'Systa Suporte' }).expect(200);
+    });
+
+    describe('agir na conta de outra pessoa', () => {
+      const ativar = (autor: User, isActive: boolean) =>
+        pedir(autor, 'patch', `/users/${ana.id}/status`, { isActive });
+      const excluir = (autor: User) => pedir(autor, 'delete', `/users/${ana.id}`);
+      const estaAtiva = () => banco.linhas(User).find((u) => u.id === ana.id)?.isActive;
+
+      it('should require every permission of the perfis the person has in each departamento', async () => {
+        vincular(ana, rh, consulta);
+        vincular(ana, fin, comSigilosos);
+
+        const { body } = await ativar(ada, false).expect(403);
+        await excluir(ada).expect(403);
+
+        expect(body.error.message).toBe(
+          'Você não pode agir na conta de Ana, que tem permissões que você não tem: "Acessar sigilosos".',
+        );
+        expect(estaAtiva()).toBe(true);
+        ana.isActive = false;
+        await ativar(ada, true).expect(403);
+        expect(estaAtiva()).toBe(false);
+      });
+
+      it('should require the permissions in the same departamento, and not in another one', async () => {
+        semTodosOsDepartamentos();
+        vincular(ada, rh, gestor);
+        vincular(ada, fin, consulta);
+        const dela = vincular(ana, fin, gestor);
+
+        await ativar(ada, false).expect(403);
+
+        dela.departamentoId = rh.id;
+        await ativar(ada, false).expect(200);
+      });
+
+      it('should require the permissions of the perfil da empresa the person has', async () => {
+        administrador.permissoes = ADMINISTRADOR.filter((p) => p !== 'CONSULTAR_AUDITORIA');
+        ana.perfilEmpresaId = auditor.id;
+
+        await ativar(ada, false).expect(403);
+        await excluir(ada).expect(403);
+      });
+
+      it('should let the Super Admin act on anyone', async () => {
+        vincular(ana, fin, comSigilosos);
+
+        await ativar(systa, false).expect(200);
+        await excluir(systa).expect(204);
+      });
     });
 
     it('should refuse an id that is not a UUID', async () => {
@@ -516,6 +572,27 @@ describe('Dar perfis às pessoas (integration)', () => {
           dadosNovos: { perfilId: gestor.id, perfil: 'Gestor documental', ...noFin },
         },
       ]);
+    });
+
+    it('should keep the perfis a removed person had', async () => {
+      ana.perfilEmpresaId = auditor.id;
+      vincular(ana, fin, consulta);
+      vincular(ana, rh, gestor);
+
+      await pedir(ada, 'delete', `/users/${ana.id}`).expect(204);
+
+      expect(auditoria).toHaveBeenCalledWith(
+        expect.objectContaining({
+          acao: 'DELETAR_USUARIO',
+          entidadeId: ana.id,
+          dadosAnteriores: {
+            id: ana.id, name: 'Ana', email: 'ana@ged.local', isActive: true,
+            perfilEmpresa: 'Auditor',
+            perfisPorDepartamento: ['Financeiro: Consulta', 'RH: Gestor documental'],
+          },
+          dadosNovos: null,
+        }),
+      );
     });
 
     it('should record nothing for perfis that stay the same or were refused', async () => {

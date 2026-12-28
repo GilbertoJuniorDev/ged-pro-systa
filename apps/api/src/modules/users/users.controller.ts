@@ -14,7 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
-import type { User } from '@ged/database';
+import type { User, UserDepartment } from '@ged/database';
 import type { AuditAction, JwtPayload } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -31,9 +31,17 @@ import { CreateUserWithProfileUseCase } from './use-cases/create-user-with-profi
 import { UpdateUserUseCase } from './use-cases/update-user.use-case';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 
-// Os perfis têm registro próprio (`registrarPerfis`).
+// Os perfis dados, trocados e retirados têm registro próprio (`registrarPerfis`).
 function dadosAuditados({ id, name, email, isActive }: User): Record<string, unknown> {
   return { id, name, email, isActive };
+}
+
+/** O que se perde com a conta: a exclusão não deixa outro lugar onde ver os perfis dela. */
+function perfisAuditados(user: User, vinculos: readonly UserDepartment[]): Record<string, unknown> {
+  return {
+    perfilEmpresa: user.perfilEmpresa?.nome ?? null,
+    perfisPorDepartamento: vinculos.map(({ departamento, perfil }) => `${departamento.nome}: ${perfil.nome}`),
+  };
 }
 
 function acaoDaMudanca({ anterior, novo }: MudancaDePerfil): AuditAction {
@@ -81,8 +89,13 @@ export class UsersController {
   }
 
   @Get(':id')
-  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<UserResponseDto> {
-    return this.responder(await this.buscar(id));
+  async findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() currentUser: JwtPayload,
+  ): Promise<UserResponseDto> {
+    const user = await this.usersService.findVisivel(id, currentUser.role);
+    if (!user) throw new NotFoundException('Usuário não encontrado');
+    return this.responder(user);
   }
 
   @Patch(':id')
@@ -121,10 +134,11 @@ export class UsersController {
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<void> {
     const userBefore = await this.usersService.findById(id);
+    const perfisAntes = await this.userDepartmentsService.findByUserId(id);
     await this.usersService.remove(id, currentUser.sub);
     this.registrar(req, currentUser, id, {
       acao: 'DELETAR_USUARIO',
-      dadosAnteriores: userBefore && dadosAuditados(userBefore),
+      dadosAnteriores: userBefore && { ...dadosAuditados(userBefore), ...perfisAuditados(userBefore, perfisAntes) },
       dadosNovos: null,
     });
   }
