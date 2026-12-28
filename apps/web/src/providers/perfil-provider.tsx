@@ -6,11 +6,16 @@ import { useQuery } from '@tanstack/react-query';
 import type { MeResponseDto } from '@ged/types';
 import { PerfilContext } from '@/hooks/use-perfil';
 import { fetchPerfil } from '@/lib/perfil';
+import { retryUnlessRefused } from '@/lib/query-retry';
 import { isSessionBehind } from '@/lib/session-profile';
 
 /** Somados, menos de um minuto: é o prazo para uma mudança de perfil aparecer nas telas. */
 const RELER_A_CADA_MS = 45_000;
 const VALE_POR_MS = 10_000;
+
+/** O acesso à API venceu. Quem o renova é a sessão: repetir a leitura com o mesmo não adianta. */
+const acessoVencido = (error: Error | null): boolean =>
+  error !== null && 'statusCode' in error && error.statusCode === 401;
 
 interface PerfilProviderProps {
   /** O perfil que o servidor leu ao abrir a página; nulo se a API não respondeu a tempo. */
@@ -34,6 +39,7 @@ export function PerfilProvider({ inicial, children }: PerfilProviderProps) {
     initialData: inicial ?? undefined,
     staleTime: VALE_POR_MS,
     refetchInterval: RELER_A_CADA_MS,
+    retry: (failureCount, falha) => !acessoVencido(falha) && retryUnlessRefused(failureCount, falha),
   });
 
   const behind = user !== undefined && data !== undefined && isSessionBehind(user, data);
@@ -43,14 +49,21 @@ export function PerfilProvider({ inicial, children }: PerfilProviderProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [behind, dataUpdatedAt]);
 
-  function tentarDeNovo(): void {
-    // Acesso vencido: quem o renova é a sessão, e só porque a pessoa pediu. A leitura repetida já o usa.
-    if (error && 'statusCode' in error && error.statusCode === 401) void update({});
-    void refetch();
+  const accessToken = user?.accessToken;
+  useEffect(() => {
+    // A sessão foi renovada: a leitura que o acesso vencido impediu não espera a próxima.
+    if (acessoVencido(error)) void refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessToken]);
+
+  async function tentarDeNovo(): Promise<void> {
+    const { error: falha } = await refetch();
+    // Só porque a pessoa pediu: sozinha, a tela parada não prolonga a sessão.
+    if (acessoVencido(falha)) await update({});
   }
 
   return (
-    <PerfilContext.Provider value={{ perfil: data ?? null, falhou: isError && data === undefined, tentarDeNovo }}>
+    <PerfilContext.Provider value={{ perfil: data ?? null, falhou: isError && data === undefined, tentarDeNovo: () => void tentarDeNovo() }}>
       {children}
     </PerfilContext.Provider>
   );

@@ -17,6 +17,10 @@ export function UploadPageClient() {
   // Uma releitura da sessão que falha a deixa vazia: não é falta de permissão, nem motivo para
   // desmontar o formulário e perder o que foi digitado.
   const podeProtocolar = !user || temNoDepartamento('PROTOCOLAR');
+  // Outra aba pode trocar de departamento, ou o perfil mudar, com o formulário preenchido: ele se
+  // esconde, e volta como estava quando a pessoa puder protocolar de novo.
+  const [abriu, setAbriu] = useState(podeProtocolar);
+  if (podeProtocolar && !abriu) setAbriu(true);
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
   function protocolarOutro() {
@@ -47,10 +51,15 @@ export function UploadPageClient() {
         <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
           {registrado ? (
             <ComprovanteProtocolo documento={registrado} onNovo={protocolarOutro} />
-          ) : podeProtocolar ? (
-            <UploadDocumentForm onRegistrado={setRegistrado} />
           ) : (
-            <EmptyState title="Você não tem permissão para protocolar documentos." />
+            <>
+              {!podeProtocolar && <EmptyState title="Você não tem permissão para protocolar documentos." />}
+              {abriu && (
+                <div hidden={!podeProtocolar}>
+                  <UploadDocumentForm onRegistrado={setRegistrado} />
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

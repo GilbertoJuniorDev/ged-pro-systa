@@ -32,13 +32,15 @@ function Tela() {
 }
 
 async function abrir(inicial: MeResponseDto | null) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const client = new QueryClient();
+  const tela = () => (
     <QueryClientProvider client={client}>
       <PerfilProvider inicial={inicial}><Tela /></PerfilProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(tela());
   await passar(0);
+  return { rerender: () => rerender(tela()) };
 }
 
 const passar = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
@@ -79,25 +81,69 @@ it('should read the perfil by itself when the server could not', async () => {
 it('should tell the screens when the perfil could not be read at all', async () => {
   get.mockRejectedValue(new Error('fora do ar'));
   await abrir(null);
+  await passar(10_000);
 
   expect(screen.getByText('Falhou')).toBeInTheDocument();
 });
 
-it.each([
-  ['renew the session when its access expired', { statusCode: 401 }, 1],
-  ['leave the session alone when the API is down', {}, 0],
-])('should, on a new try, %s', async (_caso, falha, vezes) => {
-  get.mockRejectedValue(Object.assign(new Error('falha'), falha));
+describe('com o acesso à API vencido', () => {
+  /** A API só responde a quem chega com o acesso novo, que a sessão dá quando lhe pedem. */
+  function vencerAcesso() {
+    get.mockImplementation((_rota, opcoes) =>
+      opcoes?.token === 'novo'
+        ? Promise.resolve(GESTOR_NO_FIN)
+        : Promise.reject(Object.assign(new Error('vencido'), { statusCode: 401 })),
+    );
+  }
+
+  it('should not renew the session by itself, on a screen left open', async () => {
+    vencerAcesso();
+    await abrir(CONSULTA_NO_FIN);
+
+    await passar(50_000);
+
+    expect(get).toHaveBeenCalledTimes(1); // repetir com o mesmo acesso não adianta
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('should read the perfil as soon as the session is renewed', async () => {
+    vencerAcesso();
+    const { rerender } = await abrir(CONSULTA_NO_FIN);
+    await passar(50_000);
+
+    user = { ...user, accessToken: 'novo' };
+    rerender();
+    await passar(0);
+
+    expect(screen.getByText('Pode protocolar')).toBeInTheDocument();
+  });
+
+  it('should renew it when the person tries again after the API was down', async () => {
+    get.mockRejectedValue(new Error('fora do ar'));
+    const { rerender } = await abrir(null);
+    await passar(10_000);
+    vencerAcesso();
+    update.mockImplementation(async () => {
+      user = { ...user, accessToken: 'novo' };
+      rerender();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Falhou' }));
+    await passar(0);
+
+    expect(screen.getByText('Pode protocolar')).toBeInTheDocument();
+  });
+});
+
+it('should leave the session alone when a new try finds the API still down', async () => {
+  get.mockRejectedValue(new Error('fora do ar'));
   await abrir(null);
-  await passar(60_000);
-  expect(update).not.toHaveBeenCalled(); // sozinha, a tela parada não prolonga a sessão
-  const antes = get.mock.calls.length;
+  await passar(10_000);
 
   fireEvent.click(screen.getByRole('button', { name: 'Falhou' }));
-  await passar(0);
+  await passar(10_000);
 
-  expect(update).toHaveBeenCalledTimes(vezes);
-  expect(get.mock.calls.length).toBeGreaterThan(antes);
+  expect(update).not.toHaveBeenCalled();
 });
 
 it('should show a change of perfil within a minute, on a screen left open', async () => {
