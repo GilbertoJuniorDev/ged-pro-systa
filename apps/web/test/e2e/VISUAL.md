@@ -99,6 +99,8 @@ Em `apps/web/visual-results/` (ignorada no git):
   `empresa-sobre.e2e.spec.ts`, que mede e grava os prints desses estados);
 - o cadastro de usuário em RED e GED, os perfis de uma pessoa (dados, trocados, sem poder ser dados e os
   próprios), a lista com todos os departamentos e o registro da Auditoria aberto (veja `usuarios-auditoria.e2e.spec.ts`, que mede e grava os prints desses estados);
+- criar e editar um perfil em RED e GED, as ações com o motivo de não poder e a troca de modo com perfis que
+  guardam permissões do GED (veja `perfis.e2e.spec.ts`, que mede e grava os prints desses estados);
 - o Protocolo preenchido, enviando, com falha, com campos a corrigir e o comprovante (veja
   `protocolo.e2e.spec.ts`, que mede e grava os prints desses estados);
 - o Detalhe do Documento nas Fases Intermediária e Permanente, com exclusão pendente, de outro departamento e
@@ -131,3 +133,5 @@ No #72, `/admin/sobre` saiu (só desvia para `/sobre`) e a aba `/admin/empresa?a
 Continuam 43.
 
 No #80, `/admin/perfis` entrou. São 44 telas.
+
+No #83, `/admin/modulos` e `/admin/permissoes` saíram: só desviam para `/admin/perfis`. São 42 telas.

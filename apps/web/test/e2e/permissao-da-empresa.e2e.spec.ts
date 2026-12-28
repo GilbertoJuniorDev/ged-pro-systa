@@ -3,11 +3,12 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { PERFIL_PRONTO, type CodigoPermissao, type PerfilDto, type UserDto } from '@ged/types';
+import { PERFIL_PRONTO, type CodigoPermissao, type CriarPerfilInput, type UserDto } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
 import { chamarApi, pedirPelaSessao, tokenDaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { criarPerfil, removerPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
 import { measureOverflow } from './support/visual-layout';
 import { VISUAL_OUT_DIR } from './support/visual-state';
@@ -15,9 +16,8 @@ import { VISUAL_OUT_DIR } from './support/visual-state';
 /**
  * O que cada permissão da empresa abre, com cliques reais, na tela e na API. A mesma pessoa troca de
  * perfil a cada parte: só gerencia departamentos, só troca o Modo de uso (que não é trocado), é
- * Administrador. As duas primeiras precisam de um perfil só com aquela permissão, e a última de um
- * de departamento só com "Acessar sigilosos". Cria duas pessoas e as deixa desativadas no fim. Faz
- * 4 logins, 3 da mesma pessoa.
+ * Administrador. Cria os perfis de que precisa e os remove no fim; cria duas pessoas e as deixa sem
+ * perfil e desativadas. Faz 4 logins, 3 da mesma pessoa.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -25,13 +25,13 @@ test.describe.configure({ mode: 'serial' });
 const DORA = { email: 'e2e-departamentos@ged.local', password: 'Departamentos-e2e-2026!' };
 const TITO = { email: 'e2e-sigilosos@ged.local', password: 'Sigilosos-e2e-2026!' };
 const SETOR = 'Teste e2e Zeladoria';
+const PREFIXO = 'Teste e2e só';
 const LARGURAS = [375, 768, 1024, 1440] as const;
 
 let admin: BrowserContext;
 let dela: BrowserContext | undefined;
 let page: Page;
 let apiUrl = '';
-let perfis: readonly PerfilDto[] = [];
 const criados: string[] = [];
 
 const comoAdmin = <T>(method: string, rota: string, data?: unknown): Promise<T> =>
@@ -60,11 +60,9 @@ async function pessoaCom(quem: typeof DORA, nome: string, seus: Perfis): Promise
   criados.push((await comoAdmin<UserDto>('POST', '/users', { ...quem, ...seus, name: `${nome} e2e`, pessoaFisica })).id);
 }
 
-/** Perfil que só tem esta permissão. Nenhum vem pronto; sem ele, o teste é pulado com o motivo. */
-function perfilSoCom(permissao: CodigoPermissao): string {
-  const id = perfis.find(({ permissoes }) => permissoes.join() === permissao)?.id;
-  test.skip(!id, `Requer um perfil só com ${permissao}`);
-  return id ?? '';
+/** Um perfil só com esta permissão; no departamento, Visualizar vem sempre junto. */
+async function perfilSoCom(permissao: CodigoPermissao, escopo: CriarPerfilInput['escopo'] = 'EMPRESA'): Promise<string> {
+  return (await criarPerfil(comoAdmin, { nome: `${PREFIXO} ${permissao}`, escopo, permissoes: [permissao] })).id;
 }
 
 /** Uma sessão nova da Dora, com o perfil da empresa pedido e nenhum departamento. */
@@ -122,14 +120,15 @@ test.beforeAll(async ({ browser }) => {
   if (!['localhost', '127.0.0.1'].includes(new URL(apiUrl).hostname)) {
     throw new Error(`Este teste cria um usuário e só roda contra uma API local; esta é ${apiUrl}.`);
   }
-  perfis = await comoAdmin<readonly PerfilDto[]>('GET', '/perfis');
   await removerSetor();
+  await removerPerfis(comoAdmin, PREFIXO); // os que ficaram de uma execução interrompida
 });
 
 test.afterAll(async () => {
   try {
     if (apiUrl) await removerSetor();
     for (const id of new Set(criados)) await comoAdmin('PATCH', `/users/${id}/status`, { isActive: false });
+    if (apiUrl) await removerPerfis(comoAdmin, PREFIXO);
   } finally {
     await dela?.close();
     await admin?.close();
@@ -138,7 +137,7 @@ test.afterAll(async () => {
 
 test('quem só gerencia departamentos entra sem nenhum, abre as Configurações e só vê o que é seu', async () => {
   test.setTimeout(240_000);
-  await entrarCom(perfilSoCom('GERENCIAR_DEPARTAMENTOS'));
+  await entrarCom(await perfilSoCom('GERENCIAR_DEPARTAMENTOS'));
   await entrarSemDepartamento();
   await medir('selecao');
   await page.getByRole('link', { name: 'Abrir Configurações' }).click();
@@ -187,7 +186,7 @@ test('ela não abre as outras partes, na tela nem na API, e continua lendo o que
 
 test('quem só troca o Modo de uso vê só essa parte da tela da empresa', async () => {
   test.setTimeout(240_000);
-  await entrarCom(perfilSoCom('TROCAR_MODO_USO'));
+  await entrarCom(await perfilSoCom('TROCAR_MODO_USO'));
   await entrarSemDepartamento();
   await page.getByRole('link', { name: 'Abrir Configurações' }).click();
   const itens = itensDeConfiguracoes().getByRole('heading', { level: 2 });
@@ -206,7 +205,7 @@ test('quem só troca o Modo de uso vê só essa parte da tela da empresa', async
 
 test('o Administrador desativa quem acessa sigilosos, mas não reativa nem exclui, e lê o motivo', async () => {
   test.setTimeout(240_000);
-  const perfilId = perfilSoCom('ACESSAR_SIGILOSOS');
+  const perfilId = await perfilSoCom('ACESSAR_SIGILOSOS', 'DEPARTAMENTO');
   const [setor] = await comoAdmin<readonly { id: string }[]>('GET', '/departments');
   if (!setor) throw new Error('Cadastre um departamento antes de rodar este teste.');
   await pessoaCom(TITO, 'Tito', { perfilEmpresaId: null, departamentos: [{ departamentoId: setor.id, perfilId }] });

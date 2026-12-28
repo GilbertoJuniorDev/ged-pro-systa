@@ -1,7 +1,10 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { ESCOPO, type Escopo, type PerfilDto } from '@ged/types';
 
+import { pedirPelaSessao } from './support/api';
 import { simularRegistros } from './support/janelas-admin';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { API_URL } from './support/visual-api';
 
 /**
  * Tabela base (`ListTable`) nas telas de administração, com clique, toque e teclado reais: forma
@@ -14,12 +17,20 @@ test.describe.configure({ mode: 'serial' });
 let context: BrowserContext;
 let page: Page;
 
-const TABELAS = [
+interface Tabela {
+  readonly rota: string;
+  readonly nome: string;
+  readonly campos: readonly string[];
+  /** Depois dos `campos`, uma coluna por perfil deste escopo: a empresa cria, renomeia e remove perfis. */
+  readonly perfis?: Escopo;
+  readonly acoes: boolean;
+}
+
+const TABELAS: readonly Tabela[] = [
   { rota: '/admin/departamentos', nome: 'Departamentos', campos: ['Nome', 'Sigla', 'Usuários', 'Documentos', 'Descrição', 'Status'], acoes: true },
-  { rota: '/admin/modulos', nome: 'Módulos', campos: ['Nome', 'Slug', 'Descrição', 'Status'], acoes: true },
-  { rota: '/admin/perfis', nome: 'Perfis da empresa', campos: ['Permissão', 'Administrador', 'Auditor'], acoes: false },
-  { rota: '/admin/perfis', nome: 'Perfis do departamento', campos: ['Permissão', 'Consulta', 'Gestor documental', 'Protocolista'], acoes: false },
-  { rota: '/admin/permissoes', nome: 'Permissões', campos: ['Nome', 'Módulo', 'Descrição', 'Criada em'], acoes: true },
+  { rota: '/admin/perfis', nome: 'Perfis da empresa', campos: ['Perfil', 'Quem tem'], acoes: true },
+  { rota: '/admin/perfis', nome: 'Permissões dos perfis da empresa', campos: ['Permissão'], perfis: ESCOPO.EMPRESA, acoes: false },
+  { rota: '/admin/perfis', nome: 'Permissões dos perfis do departamento', campos: ['Permissão'], perfis: ESCOPO.DEPARTAMENTO, acoes: false },
   { rota: '/admin/tipos-documentais', nome: 'Tipos documentais', campos: ['Nome', 'Descrição', 'Status'], acoes: true },
   { rota: '/documents/temporalidade', nome: 'Tabela de Temporalidade', campos: ['Classe', 'Fase Corrente', 'Fase Intermediária', 'Destinação', 'Base legal', 'Versão vigente'], acoes: true },
   { rota: '/admin/users', nome: 'Usuários do sistema', campos: ['Usuário', 'Perfil da empresa', 'Departamentos', 'Status'], acoes: true },
@@ -27,14 +38,19 @@ const TABELAS = [
   { rota: '/admin/logs', nome: 'Erros registrados', campos: ['Data', 'Origem', 'Nível', 'Status', 'Mensagem', 'Usuário'], acoes: true },
   { rota: '/admin/assinatura', nome: 'Histórico de Pagamentos', campos: ['Data do Pagamento', 'Valor', 'Próx. Vencimento', 'Obs.'], acoes: false },
   { rota: '/sobre', nome: 'Dependências Principais', campos: ['Pacote', 'Versão', 'Licença'], acoes: false },
-] as const;
+];
 
 const PAGAMENTO = {
   id: 'p1', subscriptionId: 's1', valor: '1500.00', paidAt: '2026-06-15', nextBillingDate: '2026-07-15',
   notes: `Nota ${'x'.repeat(90)}`, createdAt: '2026-06-15T12:00:00Z',
 };
 
-const tabela = (nome: string) => page.getByRole('table', { name: nome });
+async function nomesDosPerfis(escopo: Escopo): Promise<readonly string[]> {
+  const perfis = await pedirPelaSessao<readonly PerfilDto[]>(context, `${API_URL}/perfis`, { method: 'GET' });
+  return perfis.filter((perfil) => perfil.escopo === escopo).map(({ nome }) => nome);
+}
+
+const tabela = (nome: string) => page.getByRole('table', { name: nome, exact: true });
 const linhas = (nome: string) => tabela(nome).locator('tbody').getByRole('row');
 const menu = () => page.getByRole('menu');
 const menuDe = (item: string | RegExp) => page.locator('main').getByRole('button', { name: item });
@@ -75,9 +91,10 @@ test.afterAll(async () => {
   await context?.close();
 });
 
-for (const { rota, nome, campos, acoes } of TABELAS) {
+for (const { rota, nome, campos: fixos, perfis, acoes } of TABELAS) {
   test(`${nome}: cartões com todos os campos no celular, tabela a partir de 768 px`, async () => {
     test.setTimeout(150_000);
+    const campos = [...fixos, ...(perfis ? await nomesDosPerfis(perfis) : [])];
     for (const width of [375, 767, 768, 1024]) {
       await irPara(rota, width);
       const linha = linhas(nome).first();
