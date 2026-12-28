@@ -37,12 +37,17 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - **Role-based**: `@Roles(ROLE.ADMIN)` + `@UseGuards(JwtAuthGuard, RolesGuard)`.
 - **Permission-based**: `@Permissions('nome')` + `PermissionsGuard` (**ADMIN faz bypass**).
 - `@CurrentUser()` extrai o `JwtPayload` (`{ sub, email, role }`). bcrypt 12 rounds.
+- O token só diz quem é: `ContaAtualService` (`modules/acesso/`) relê a conta no banco a cada pedido. Quem foi desativado ou excluído recebe 401, e perfil dado ou retirado vale no pedido seguinte.
 
 ## Perfis (ADR 0006, em implantação)
 
 - As permissões são a lista `PERMISSOES` (`@ged/types`, `perfis.ts`), a mesma da web. Permissão nova entra só ali; o banco guarda o código em `perfis.permissoes`.
 - `users.perfil_empresa_id` é opcional; todo `user_departments` tem `perfil_id`. Os perfis prontos vêm da migration, com os ids fixos de `PERFIL_PRONTO`: nunca os procure pelo nome, que a empresa pode mudar.
-- As checagens de acesso ainda são as de papel e permissão acima. Enquanto a tela cadastra por papel, `perfisPeloPapel` (`modules/users/constants/`) dá os perfis: Admin e Super Admin não têm vínculos de departamento.
+- **O que alguém pode**: `lerAcesso(manager, usuarioId)` e `temNaEmpresa`, `temNoDepartamento`, `temEmAlgumDepartamento` (`modules/acesso/acesso.ts`). Checagem nova usa só isto. "Acessar todos os departamentos" e o Super Admin já estão resolvidos ali.
+- **Checagens antigas** (`@Roles`, `@Permissions`, `hasPermission`, `role`) passam todas por `modules/acesso/ponte-modelo-antigo.ts`, que as responde pelos perfis. A ponte some no #96: migre a checagem para `acesso.ts` e não acrescente nada a ela.
+- **Dar, trocar e retirar perfil**: só por `DarPerfisService.aplicar` (`modules/perfis/concessao/`), dentro de `MudancaDeContasService.executar`. A regra de quem pode conceder é `permissoesQueFaltam`, a mesma que `GET /perfis/concessao` usa para a tela dizer o motivo.
+- **Sempre resta um Administrador ativo**: todo ato que muda perfil, desativa ou exclui conta passa por `MudancaDeContasService.executar`, que põe os pedidos em fila e desfaz o que deixaria a empresa sem nenhum. Dentro dele use só o `manager` recebido: outra conexão pode travar o pool. Prova com pedidos simultâneos: `test/db/dar-perfis.db-spec.ts`.
+- **Testes HTTP** de acesso usam a decisão real com dados em memória: `BancoFalso` (`test/fakes/banco.fakes.ts`). Num teste em que o acesso não importa, `contaDoToken` (`test/fakes/acesso.fakes.ts`) vale o que o token diz.
 
 ## Contrato HTTP
 
