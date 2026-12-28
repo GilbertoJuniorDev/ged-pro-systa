@@ -17,6 +17,10 @@ export const emptyToNull = ({ value }: { value: unknown }): unknown => {
   return value;
 };
 
+// CPF de uma pessoa, opcional: só os dígitos; vazio = sem CPF, tanto ao cadastrar como ao editar.
+export const cpfOuNulo = ({ value }: { value: unknown }): unknown =>
+  emptyToNull({ value }) === null ? null : somenteDigitos({ value });
+
 export function cpfOuCnpjValido(valor: string): boolean {
   if (!/^\d+$/.test(valor)) return false;
   return isValidCpf(valor) || isValidCnpj(valor);
@@ -30,6 +34,19 @@ export function assertInteressadoComNome(
   if (documento && !nome) {
     throw new BadRequestException('Informe o nome do Interessado junto com o CPF/CNPJ');
   }
+}
+
+export function IsCpf(options?: ValidationOptions): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: 'isCpf',
+      validator: {
+        validate: (value: unknown) => typeof value === 'string' && isValidCpf(value),
+        defaultMessage: () => 'CPF inválido',
+      },
+    },
+    options,
+  );
 }
 
 export function IsCpfOuCnpj(options?: ValidationOptions): PropertyDecorator {

@@ -50,7 +50,7 @@ describe('Perfis dos cadastros por papel (Postgres)', () => {
       password: 'Senha-Teste-1',
       role,
       actingUserRole: ROLE.SUPER_ADMIN,
-      pessoaFisica: { nome: 'Ana', sobrenome: 'Souza', cpf: '00000000191', dataNascimento: '1990-05-15', sexo: 'F' },
+      pessoaFisica: { nome: 'Ana', sobrenome: 'Souza', cpf: '00000000191' },
       departamentoIds,
     });
     return id;

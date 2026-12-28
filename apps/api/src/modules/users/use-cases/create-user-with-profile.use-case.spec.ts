@@ -13,8 +13,6 @@ const mockPfData = {
   nome: 'Ana',
   sobrenome: 'Souza',
   cpf: '12345678901',
-  dataNascimento: '1990-05-15',
-  sexo: 'F' as const,
 };
 
 const mockCreateData = {

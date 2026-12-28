@@ -9,9 +9,7 @@ import type { PessoaFisicaDto } from '../types';
 export interface CreatePessoaFisicaPayload {
   nome: string;
   sobrenome: string;
-  cpf: string;
-  dataNascimento: string;
-  sexo: 'M' | 'F' | 'O';
+  cpf: string | null;
 }
 
 export type UpdatePessoaFisicaPayload = Partial<CreatePessoaFisicaPayload>;

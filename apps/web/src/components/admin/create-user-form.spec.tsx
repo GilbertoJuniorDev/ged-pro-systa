@@ -44,7 +44,6 @@ function setup() {
 function fillValidForm(overrides?: Partial<{
   email: string; password: string; confirmPassword: string;
   role: string; nome: string; sobrenome: string; cpf: string;
-  dataNascimento: string; sexo: string;
 }>) {
   const data = {
     email: 'ana@test.com',
@@ -53,9 +52,7 @@ function fillValidForm(overrides?: Partial<{
     role: 'VIEWER',
     nome: 'Ana',
     sobrenome: 'Souza',
-    cpf: '12345678901',
-    dataNascimento: '1990-05-15',
-    sexo: 'F',
+    cpf: '52998224725',
     ...overrides,
   };
 
@@ -65,38 +62,6 @@ function fillValidForm(overrides?: Partial<{
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: data.nome } });
   fireEvent.change(screen.getByLabelText('Sobrenome'), { target: { value: data.sobrenome } });
   fireEvent.change(screen.getByLabelText(/CPF/), { target: { value: data.cpf } });
-  setDataNascimento(data.dataNascimento);
-  setSexo(data.sexo);
-}
-
-/** dataNascimento no formato YYYY-MM-DD */
-function setDataNascimento(dataNascimento: string) {
-  const [year, month, day] = dataNascimento.split('-').map(Number);
-  const MONTHS_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-
-  fireEvent.click(screen.getByLabelText('Data de nascimento'));
-  const toggleView = screen.getByLabelText('Alternar visualização do calendário');
-  fireEvent.click(toggleView); // days -> months
-  fireEvent.click(toggleView); // months -> years
-
-  // O range de anos exibido é centrado no ano atual — navega até o ano alvo entrar no range.
-  for (let guard = 0; guard < 30; guard++) {
-    const [rangeStart, rangeEnd] = (screen.getByText(/^\d{4}\s+–\s+\d{4}$/).textContent ?? '')
-      .split('–')
-      .map((s) => Number(s.trim()));
-    if (year >= rangeStart && year <= rangeEnd) break;
-    fireEvent.click(screen.getByLabelText(year < rangeStart ? 'Anterior' : 'Próximo'));
-  }
-
-  fireEvent.click(screen.getByRole('button', { name: String(year) }));
-  fireEvent.click(screen.getByRole('button', { name: MONTHS_SHORT[month - 1] }));
-  fireEvent.click(screen.getByRole('button', { name: String(day) }));
-}
-
-function setSexo(sexo: string) {
-  const SEXO_LABELS: Record<string, string> = { M: 'Masculino', F: 'Feminino', O: 'Outro' };
-  fireEvent.click(screen.getByLabelText('Sexo'));
-  fireEvent.click(screen.getByRole('option', { name: SEXO_LABELS[sexo] }));
 }
 
 describe('CreateUserForm', () => {
@@ -116,8 +81,8 @@ describe('CreateUserForm', () => {
     expect(screen.getByLabelText('Nome')).toBeInTheDocument();
     expect(screen.getByLabelText('Sobrenome')).toBeInTheDocument();
     expect(screen.getByLabelText(/CPF/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Data de nascimento')).toBeInTheDocument();
-    expect(screen.getByLabelText('Sexo')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Data de nascimento')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Sexo')).not.toBeInTheDocument();
   });
 
   it('should call mutateAsync with full payload including pessoaFisica on valid submit', async () => {
@@ -136,12 +101,34 @@ describe('CreateUserForm', () => {
         pessoaFisica: {
           nome: 'Ana',
           sobrenome: 'Souza',
-          cpf: '12345678901',
-          dataNascimento: '1990-05-15',
-          sexo: 'F',
+          cpf: '52998224725',
         },
       });
     });
+  });
+
+  it('should create a person without CPF', async () => {
+    mockMutateAsync.mockResolvedValue({});
+    render(<CreateUserForm />);
+    fillValidForm({ cpf: '' });
+
+    fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
+
+    await waitFor(() =>
+      expect(mockMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ pessoaFisica: { nome: 'Ana', sobrenome: 'Souza', cpf: null } }),
+      ),
+    );
+  });
+
+  it('should show validation error when the CPF check digits are wrong', async () => {
+    render(<CreateUserForm />);
+    fillValidForm({ cpf: '12345678901' });
+
+    fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
+
+    expect(await screen.findByText('CPF inválido')).toBeInTheDocument();
+    expect(mockMutateAsync).not.toHaveBeenCalled();
   });
 
   it('should show validation error when passwords do not match', async () => {

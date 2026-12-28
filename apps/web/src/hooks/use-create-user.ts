@@ -16,9 +16,7 @@ interface CreateUserPayload {
   readonly pessoaFisica: {
     readonly nome: string;
     readonly sobrenome: string;
-    readonly cpf: string;
-    readonly dataNascimento: string;
-    readonly sexo: 'M' | 'F' | 'O';
+    readonly cpf: string | null;
   };
 }
 

@@ -1,13 +1,11 @@
-import type { Gender, AddressType, PhoneType } from '@ged/database';
+import type { AddressType, PhoneType } from '@ged/database';
 
 export class PhysicalPersonResponseDto {
   readonly id!: string;
   readonly userId!: string;
   readonly nome!: string;
   readonly sobrenome!: string;
-  readonly cpf!: string;
-  readonly dataNascimento!: Date;
-  readonly sexo!: Gender;
+  readonly cpf!: string | null;
   readonly createdAt!: Date;
 
   constructor(partial: PhysicalPersonResponseDto) {

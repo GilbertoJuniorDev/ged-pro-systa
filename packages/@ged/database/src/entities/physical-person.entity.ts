@@ -10,14 +10,6 @@ import {
 } from 'typeorm';
 import { User } from './user.entity';
 
-export const GENDER = {
-  MALE: 'M',
-  FEMALE: 'F',
-  OTHER: 'O',
-} as const;
-
-export type Gender = (typeof GENDER)[keyof typeof GENDER];
-
 @Entity('physical_persons')
 export class PhysicalPerson {
   @PrimaryGeneratedColumn('uuid')
@@ -36,18 +28,9 @@ export class PhysicalPerson {
   @Column({ name: 'sobrenome' })
   sobrenome!: string;
 
-  @Column({ name: 'cpf', unique: true, length: 11 })
-  cpf!: string;
-
-  @Column({ name: 'data_nascimento', type: 'date' })
-  dataNascimento!: Date;
-
-  @Column({
-    name: 'sexo',
-    type: 'enum',
-    enum: ['M', 'F', 'O'],
-  })
-  sexo!: Gender;
+  /** Só dígitos; nulo quando não informado. */
+  @Column({ name: 'cpf', type: 'varchar', unique: true, length: 11, nullable: true })
+  cpf!: string | null;
 
   @OneToMany('Address', 'physicalPerson')
   addresses!: unknown[];

@@ -1,6 +1,6 @@
-import { IsDateString, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
-import { GENDER } from '@ged/database';
-import type { Gender } from '@ged/database';
+import { Transform } from 'class-transformer';
+import { IsOptional, IsString, MinLength } from 'class-validator';
+import { IsCpf, cpfOuNulo } from '../../../common/validators/cpf-cnpj';
 
 export class UpdatePhysicalPersonDto {
   @IsOptional()
@@ -13,11 +13,9 @@ export class UpdatePhysicalPersonDto {
   @MinLength(2)
   readonly sobrenome?: string;
 
+  // Ausente mantém o CPF; vazio ou nulo o retira.
   @IsOptional()
-  @IsDateString()
-  readonly dataNascimento?: string;
-
-  @IsOptional()
-  @IsEnum(GENDER)
-  readonly sexo?: Gender;
+  @Transform(cpfOuNulo)
+  @IsCpf()
+  readonly cpf?: string | null;
 }

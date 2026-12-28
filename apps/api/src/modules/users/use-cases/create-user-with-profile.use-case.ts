@@ -45,10 +45,8 @@ export class CreateUserWithProfileUseCase {
         throw new ConflictException('E-mail já cadastrado');
       }
 
-      const existingByCpf = await manager.findOne(PhysicalPerson, {
-        where: { cpf: data.pessoaFisica.cpf },
-      });
-      if (existingByCpf) {
+      const cpf = data.pessoaFisica.cpf ?? null;
+      if (cpf !== null && (await manager.findOne(PhysicalPerson, { where: { cpf } }))) {
         throw new ConflictException('CPF já cadastrado');
       }
 
@@ -65,9 +63,7 @@ export class CreateUserWithProfileUseCase {
         userId: savedUser.id,
         nome: data.pessoaFisica.nome,
         sobrenome: data.pessoaFisica.sobrenome,
-        cpf: data.pessoaFisica.cpf,
-        dataNascimento: new Date(data.pessoaFisica.dataNascimento),
-        sexo: data.pessoaFisica.sexo,
+        cpf,
       });
       await manager.save(PhysicalPerson, pessoaFisica);
 

@@ -56,6 +56,11 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
   id: { label: 'ID' },
   nome: { label: 'Nome' },
   name: { label: 'Nome' },
+  sobrenome: { label: 'Sobrenome' },
+  cpf: { label: 'CPF' },
+  // O cadastro não guarda mais estes dois; registros antigos podem citá-los.
+  dataNascimento: { label: 'Data de nascimento', escrever: data },
+  sexo: { label: 'Sexo', escrever: opcoes({ M: 'Masculino', F: 'Feminino', O: 'Outro' }) },
   email: { label: 'E-mail' },
   role: { label: 'Função', escrever: opcoes(ROLE_LABELS) },
   isActive: { label: 'Ativo' },

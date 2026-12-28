@@ -1,19 +1,17 @@
-import type { PhysicalPerson, Gender } from '@ged/database';
+import type { PhysicalPerson } from '@ged/database';
 
 export interface CreatePhysicalPersonData {
   readonly userId: string;
   readonly nome: string;
   readonly sobrenome: string;
-  readonly cpf: string;
-  readonly dataNascimento: Date;
-  readonly sexo: Gender;
+  readonly cpf: string | null;
 }
 
 export interface UpdatePhysicalPersonData {
   readonly nome?: string;
   readonly sobrenome?: string;
-  readonly dataNascimento?: Date;
-  readonly sexo?: Gender;
+  /** Ausente mantém o atual; nulo o retira. */
+  readonly cpf?: string | null;
 }
 
 export interface IPhysicalPersonRepository {

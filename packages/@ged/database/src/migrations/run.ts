@@ -54,6 +54,7 @@ import { AddSemClasseDesdeToDocuments1782950520000 } from './1782950520000-AddSe
 import { AddLogoEscuroToAppearance1782950524000 } from './1782950524000-AddLogoEscuroToAppearance';
 import { CorrigirNomesComAcento1782950525000 } from './1782950525000-CorrigirNomesComAcento';
 import { CreatePerfis1782951080000 } from './1782951080000-CreatePerfis';
+import { CpfOpcional1782951081000 } from './1782951081000-CpfOpcional';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -119,6 +120,7 @@ const dataSource = new DataSource({
     AddLogoEscuroToAppearance1782950524000,
     CorrigirNomesComAcento1782950525000,
     CreatePerfis1782951080000,
+    CpfOpcional1782951081000,
   ],
   migrationsTableName: 'migrations',
 });

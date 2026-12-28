@@ -58,10 +58,7 @@ export class PhysicalPersonService {
       throw new ConflictException('Este usuário já tem dados pessoais cadastrados');
     }
 
-    const existsByCpf = await this.pfRepository.findByCpf(data.cpf);
-    if (existsByCpf) {
-      throw new ConflictException('CPF já cadastrado');
-    }
+    await this.assertCpfLivre(data.cpf);
 
     return this.pfRepository.create({ ...data, userId });
   }
@@ -74,6 +71,7 @@ export class PhysicalPersonService {
   ): Promise<PhysicalPerson> {
     this.assertOwnerOrAdmin(requesterId, requesterRole, userId);
     const pf = await this.findByUserId(userId);
+    await this.assertCpfLivre(data.cpf, pf.id);
     return this.pfRepository.update(pf.id, data);
   }
 
@@ -170,6 +168,15 @@ export class PhysicalPersonService {
   }
 
   // ── Private helpers ───────────────────────────────────────────────
+
+  // Sem CPF não há o que repetir. `excetoId`: a própria pessoa, ao editar.
+  private async assertCpfLivre(cpf: string | null | undefined, excetoId?: string): Promise<void> {
+    if (!cpf) return;
+    const existsByCpf = await this.pfRepository.findByCpf(cpf);
+    if (existsByCpf && existsByCpf.id !== excetoId) {
+      throw new ConflictException('CPF já cadastrado');
+    }
+  }
 
   private assertOwnerOrAdmin(
     requesterId: string,

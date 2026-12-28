@@ -12,7 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { GENDER, ADDRESS_TYPE, PHONE_TYPE } from '@ged/database';
+import { ADDRESS_TYPE, PHONE_TYPE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -54,8 +54,6 @@ export class PhysicalPersonController {
       nome: pf.nome,
       sobrenome: pf.sobrenome,
       cpf: pf.cpf,
-      dataNascimento: pf.dataNascimento,
-      sexo: pf.sexo,
       createdAt: pf.createdAt,
     });
   }
@@ -72,9 +70,7 @@ export class PhysicalPersonController {
       userId,
       nome: dto.nome,
       sobrenome: dto.sobrenome,
-      cpf: dto.cpf,
-      dataNascimento: new Date(dto.dataNascimento),
-      sexo: GENDER[dto.sexo as keyof typeof GENDER] ?? dto.sexo,
+      cpf: dto.cpf ?? null,
     });
     return new PhysicalPersonResponseDto({
       id: pf.id,
@@ -82,8 +78,6 @@ export class PhysicalPersonController {
       nome: pf.nome,
       sobrenome: pf.sobrenome,
       cpf: pf.cpf,
-      dataNascimento: pf.dataNascimento,
-      sexo: pf.sexo,
       createdAt: pf.createdAt,
     });
   }
@@ -98,8 +92,7 @@ export class PhysicalPersonController {
     const pf = await this.physicalPersonService.update(user.sub, user.role, userId, {
       nome: dto.nome,
       sobrenome: dto.sobrenome,
-      dataNascimento: dto.dataNascimento ? new Date(dto.dataNascimento) : undefined,
-      sexo: dto.sexo,
+      cpf: dto.cpf,
     });
     return new PhysicalPersonResponseDto({
       id: pf.id,
@@ -107,8 +100,6 @@ export class PhysicalPersonController {
       nome: pf.nome,
       sobrenome: pf.sobrenome,
       cpf: pf.cpf,
-      dataNascimento: pf.dataNascimento,
-      sexo: pf.sexo,
       createdAt: pf.createdAt,
     });
   }

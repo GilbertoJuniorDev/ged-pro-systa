@@ -42,8 +42,6 @@ const makeCreateUserDto = (overrides: Partial<CreateUserDto> = {}): CreateUserDt
     nome: 'Novo',
     sobrenome: 'Usuário',
     cpf: '12345678901',
-    dataNascimento: '1990-05-15',
-    sexo: 'F',
   },
   ...overrides,
 });

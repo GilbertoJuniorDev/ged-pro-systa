@@ -71,7 +71,7 @@ async function entrarComoSolicitante(): Promise<string> {
         ...SOLICITANTE,
         name: 'Solicitante e2e',
         role: 'ADMIN',
-        pessoaFisica: { nome: 'Solicitante', sobrenome: 'e2e', cpf: '39053344705', dataNascimento: '1990-01-01', sexo: 'M' },
+        pessoaFisica: { nome: 'Solicitante', sobrenome: 'e2e', cpf: '39053344705' },
       },
     });
     solicitanteId = criado.id;
