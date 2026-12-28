@@ -1,4 +1,7 @@
-import { MODO_USO, type ModoUso } from '@ged/types';
+import { MODO_USO, PERMISSOES, type ModoUso } from '@ged/types';
+
+/** As que os perfis guardam no RED sem que apareçam, e que a troca põe em vigor. */
+export const PERMISSOES_SO_DO_GED = PERMISSOES.filter(({ modos }) => !modos.includes(MODO_USO.RED));
 
 interface ModoDescrito {
   readonly modo: ModoUso;
@@ -47,5 +50,9 @@ export const MUDANCAS_PARA_GED: readonly { readonly titulo: string; readonly tex
     titulo: 'Vai para a fila',
     texto:
       'O que estiver sem Classe entra em Classificar documentos. O que já tem Categoria continua classificado, mas só conta prazo o documento que tiver uma Temporalidade.',
+  },
+  {
+    titulo: 'Passa a valer',
+    texto: `Nos perfis que já as têm, ${PERMISSOES_SO_DO_GED.map(({ rotulo }) => `"${rotulo}"`).join(' e ')}. O RED guarda essas permissões sem mostrá-las.`,
   },
 ];
