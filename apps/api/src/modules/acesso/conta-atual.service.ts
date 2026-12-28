@@ -2,7 +2,8 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { User } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import { PERMISSOES_DA_EMPRESA, type JwtPayload, type PermissaoDaEmpresa } from '@ged/types';
+import { lerAcesso, temNaEmpresa } from './acesso';
 import { papelAntigo } from './ponte-modelo-antigo';
 
 /**
@@ -19,5 +20,11 @@ export class ContaAtualService {
       throw new UnauthorizedException('Token de acesso inválido');
     }
     return { sub, email, role: papelAntigo(usuario) };
+  }
+
+  /** O que o perfil da empresa permite agora; o Super Admin pode tudo. */
+  async permissoesDaEmpresa(usuarioId: string): Promise<PermissaoDaEmpresa[]> {
+    const acesso = await lerAcesso(this.dataSource.manager, usuarioId);
+    return acesso ? PERMISSOES_DA_EMPRESA.filter((codigo) => temNaEmpresa(acesso, codigo)) : [];
   }
 }

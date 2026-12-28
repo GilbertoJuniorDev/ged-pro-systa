@@ -1,8 +1,11 @@
 import { Test, type TestingModule } from '@nestjs/testing';
+import type { JwtPayload } from '@ged/types';
 import { SystemSettingsController } from './system-settings.controller';
 import { SystemSettingsService } from './system-settings.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissaoDaEmpresaGuard } from '../acesso/exige-permissao';
+
+const SUPER_ADMIN: JwtPayload = { sub: 'systa', email: 'systa@ged.local', role: 'SUPER_ADMIN' };
 
 describe('SystemSettingsController', () => {
   let controller: SystemSettingsController;
@@ -35,7 +38,7 @@ describe('SystemSettingsController', () => {
     it('should return key and value from service', async () => {
       service.get.mockResolvedValue('admin@ged.local');
 
-      const result = await controller.findOne('error_alert_email');
+      const result = await controller.findOne('error_alert_email', SUPER_ADMIN);
 
       expect(result).toEqual({ key: 'error_alert_email', value: 'admin@ged.local' });
       expect(service.get).toHaveBeenCalledWith('error_alert_email');
@@ -44,7 +47,7 @@ describe('SystemSettingsController', () => {
     it('should return null value when setting is not configured', async () => {
       service.get.mockResolvedValue(null);
 
-      const result = await controller.findOne('error_alert_email');
+      const result = await controller.findOne('error_alert_email', SUPER_ADMIN);
 
       expect(result).toEqual({ key: 'error_alert_email', value: null });
     });
@@ -56,7 +59,7 @@ describe('SystemSettingsController', () => {
 
       const result = await controller.update('error_alert_email', {
         value: 'new@ged.local',
-      });
+      }, SUPER_ADMIN);
 
       expect(service.set).toHaveBeenCalledWith('error_alert_email', 'new@ged.local');
       expect(result).toEqual({ key: 'error_alert_email', value: 'new@ged.local' });
@@ -65,7 +68,7 @@ describe('SystemSettingsController', () => {
     it('should set null when value is omitted in body', async () => {
       service.set.mockResolvedValue(undefined);
 
-      const result = await controller.update('error_alert_email', {});
+      const result = await controller.update('error_alert_email', {}, SUPER_ADMIN);
 
       expect(service.set).toHaveBeenCalledWith('error_alert_email', null);
       expect(result).toEqual({ key: 'error_alert_email', value: null });
@@ -76,7 +79,7 @@ describe('SystemSettingsController', () => {
 
       const result = await controller.update('error_alert_email', {
         value: null,
-      });
+      }, SUPER_ADMIN);
 
       expect(service.set).toHaveBeenCalledWith('error_alert_email', null);
       expect(result).toEqual({ key: 'error_alert_email', value: null });

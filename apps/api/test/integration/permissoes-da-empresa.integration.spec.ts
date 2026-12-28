@@ -280,6 +280,17 @@ describe('Permissões da empresa em cada rota (integration)', () => {
     }
   });
 
+  it.each<[Rota]>([
+    [['GET', '/system-settings/error_alert_email']],
+    [['PUT', '/system-settings/error_alert_email', { value: 'ti@ged.local' }]],
+  ])('should keep the setting of the technical logs to the Super Admin: %j', async (rota) => {
+    perfil.permissoes = [...PERMISSOES_DA_EMPRESA];
+    await pedir(rota).expect(403);
+
+    ana.role = 'SUPER_ADMIN';
+    await aceito(rota);
+  });
+
   it.each(COM_FICHEIRO.map((rota) => [rota]))('should refuse a Logo from who does not edit the Aparência: %j', async (rota) => {
     perfil.permissoes = PERMISSOES_DA_EMPRESA.filter((codigo) => codigo !== 'EDITAR_CONFIGURACOES');
     await pedir(rota).expect(403);

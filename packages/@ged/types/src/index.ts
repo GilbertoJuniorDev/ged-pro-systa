@@ -1,3 +1,5 @@
+import type { PermissaoDaEmpresa } from './perfis';
+
 export * from './perfis';
 
 export const ROLE = {
@@ -304,7 +306,10 @@ export interface PaginatedResult<T> {
 }
 
 export interface MeResponseDto extends JwtPayload {
+  /** Códigos do modelo antigo, só para o que ainda não migrou para os perfis. */
   readonly permissoes: string[];
+  /** O que o perfil da empresa permite agora; todas, no Super Admin. */
+  readonly permissoesDaEmpresa: PermissaoDaEmpresa[];
   readonly modulos: string[];
   readonly departamentos: ReadonlyArray<
     Pick<DepartmentDto, 'id' | 'nome' | 'sigla' | 'icone' | 'cor'>

@@ -10,7 +10,10 @@ import { BancoFalso } from './banco.fakes';
  */
 export const contaDoToken = {
   provide: ContaAtualService,
-  useValue: { resolver: (token: JwtPayload): Promise<JwtPayload> => Promise.resolve(token) },
+  useValue: {
+    resolver: (token: JwtPayload): Promise<JwtPayload> => Promise.resolve(token),
+    permissoesDaEmpresa: (): Promise<PermissaoDaEmpresa[]> => Promise.resolve([]),
+  },
 };
 
 /** O banco em que cada pessoa dos tokens de teste, pelo `sub`, tem estas permissões da empresa. */
