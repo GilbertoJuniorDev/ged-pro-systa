@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
 import { useSession } from 'next-auth/react';
+import type { PermissaoDoDepartamento } from '@ged/types';
 import type { DocumentDto } from '@/types';
 import { CicloDeVida } from './ciclo-de-vida';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 
@@ -59,15 +61,20 @@ const CORRENTE: Partial<DocumentDto> = {
 };
 const SEM_PRAZO = { temporalidadeId: null, temporalidadeVersao: null, destinacao: null, vencimentoCorrente: null };
 
+const FIN = { id: 'dept-fin', nome: 'Financeiro' };
+
 function abrir(
   campos: Partial<DocumentDto>,
-  { modoUso = 'GED', permissoes = [] }: { modoUso?: 'RED' | 'GED'; permissoes?: readonly string[] } = {},
+  { modoUso = 'GED', permissoes = [] }: { modoUso?: 'RED' | 'GED'; permissoes?: readonly PermissaoDoDepartamento[] } = {},
 ) {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { id: 'u1', role: 'VIEWER', accessToken: 't', modoUso, permissoes } },
+    data: { user: { id: 'u1', role: 'VIEWER', accessToken: 't', modoUso, departamentoAtivo: FIN } },
     status: 'authenticated',
   });
-  render(<CicloDeVida document={documento(campos)} dossie={campos.dossieId ? DOSSIE : undefined} onAct={jest.fn()} />);
+  render(
+    <CicloDeVida document={documento(campos)} dossie={campos.dossieId ? DOSSIE : undefined} onAct={jest.fn()} />,
+    comPerfil(perfilCom([{ ...FIN, permissoes }])),
+  );
 }
 
 const etapas = () => within(screen.getByRole('region', { name: 'Ciclo de vida' })).getAllByRole('listitem');
@@ -138,10 +145,10 @@ describe('Ciclo de vida do Documento', () => {
     expect(textos().join(' ')).not.toMatch(/prevista para|cumprido/i);
   });
 
-  it.each([
-    ['Transferir', CORRENTE, ['DOCUMENTS_EDIT']],
-    ['Classificar', { ...CORRENTE, ...SEM_PRAZO, classe: null, classeId: null }, ['DOCUMENTS_CLASSIFY']],
-    ['Classificar dossiê', { ...CORRENTE, ...SEM_PRAZO, classe: null, classeId: null, dossieId: 'd-1' }, ['DOCUMENTS_CLASSIFY']],
+  it.each<[string, Partial<DocumentDto>, PermissaoDoDepartamento[]]>([
+    ['Transferir', CORRENTE, ['EDITAR_DOCUMENTOS']],
+    ['Classificar', { ...CORRENTE, ...SEM_PRAZO, classe: null, classeId: null }, ['CLASSIFICAR']],
+    ['Classificar dossiê', { ...CORRENTE, ...SEM_PRAZO, classe: null, classeId: null, dossieId: 'd-1' }, ['CLASSIFICAR']],
   ])('should offer "%s" only with the permission and on a document the person can change', (acao, campos, permissoes) => {
     abrir(campos, { permissoes });
     expect(screen.getAllByRole('button').map((botao) => botao.textContent)).toEqual([acao]);
@@ -149,9 +156,9 @@ describe('Ciclo de vida do Documento', () => {
 
   it.each([
     ['sem a permissão', CORRENTE, []],
-    ['documento que não pode alterar', { ...CORRENTE, podeAlterar: false }, ['DOCUMENTS_EDIT', 'DOCUMENTS_CLASSIFY']],
-    ['sem Temporalidade', { ...CORRENTE, ...SEM_PRAZO }, ['DOCUMENTS_EDIT', 'DOCUMENTS_CLASSIFY']],
-    ['fora da Fase Corrente', { ...CORRENTE, fase: 'INTERMEDIARIA' }, ['DOCUMENTS_EDIT', 'DOCUMENTS_CLASSIFY']],
+    ['documento que não pode alterar', { ...CORRENTE, podeAlterar: false }, ['EDITAR_DOCUMENTOS', 'CLASSIFICAR']],
+    ['sem Temporalidade', { ...CORRENTE, ...SEM_PRAZO }, ['EDITAR_DOCUMENTOS', 'CLASSIFICAR']],
+    ['fora da Fase Corrente', { ...CORRENTE, fase: 'INTERMEDIARIA' }, ['EDITAR_DOCUMENTOS', 'CLASSIFICAR']],
   ] as const)('should offer no action: %s', (_caso, campos, permissoes) => {
     abrir(campos, { permissoes });
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

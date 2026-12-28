@@ -23,8 +23,8 @@ interface EditConfidentialityDialogProps {
 
 export function EditConfidentialityDialog({ document, onClose }: EditConfidentialityDialogProps) {
   const updateDocument = useUpdateDocument();
-  const { hasPermission } = usePermissions();
-  const canManageConfidentiality = hasPermission('DOCUMENTS_MANAGE_CONFIDENTIALITY');
+  const { temNoDepartamento } = usePermissions();
+  const canManageConfidentiality = temNoDepartamento('GERENCIAR_NIVEL_ACESSO');
 
   const {
     control,

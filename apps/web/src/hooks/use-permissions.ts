@@ -1,33 +1,22 @@
 'use client';
 
 import { useSession } from 'next-auth/react';
-import { ROLE, type PermissaoDaEmpresa } from '@ged/types';
+import type { PermissaoDaEmpresa, PermissaoDoDepartamento } from '@ged/types';
 import { temPermissaoDaEmpresa } from '@/lib/route-access';
+import { usePerfil } from './use-perfil';
 
-export function isFullAccessRole(role?: string): boolean {
-  return role === ROLE.ADMIN || role === ROLE.SUPER_ADMIN;
-}
-
+/** O que a pessoa conectada pode fazer: as mesmas permissões que a API confere, nunca o papel. */
 export function usePermissions() {
   const { data: session } = useSession();
+  const { perfil } = usePerfil();
   const user = session?.user;
-  const permissoes = user?.permissoes ?? [];
-  const modulos = user?.modulos ?? [];
+  const activeId = user?.departamentoAtivo?.id;
+  const noAtivo = perfil?.departamentos.find(({ id }) => id === activeId)?.permissoes ?? [];
 
-  function hasPermission(name: string): boolean {
-    if (isFullAccessRole(user?.role)) return true;
-    return permissoes.includes(name);
-  }
-
-  function hasModuleAccess(slug: string): boolean {
-    if (isFullAccessRole(user?.role)) return true;
-    return modulos.includes(slug);
-  }
-
-  /** Pelo perfil da empresa, e não pelo papel: é a mesma permissão que a API confere. */
-  function temNaEmpresa(codigo: PermissaoDaEmpresa): boolean {
-    return temPermissaoDaEmpresa(user ?? {}, codigo);
-  }
-
-  return { permissoes, modulos, hasPermission, hasModuleAccess, temNaEmpresa };
+  return {
+    /** Pelo perfil dela no Departamento ativo: muda quando ela troca de departamento. */
+    temNoDepartamento: (codigo: PermissaoDoDepartamento): boolean => noAtivo.includes(codigo),
+    /** Pelo perfil da empresa, em qualquer departamento. */
+    temNaEmpresa: (codigo: PermissaoDaEmpresa): boolean => temPermissaoDaEmpresa(user ?? {}, codigo),
+  };
 }

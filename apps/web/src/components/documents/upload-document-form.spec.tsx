@@ -10,6 +10,7 @@ import { useArquivo, useArquivos } from '../../hooks/use-arquivos';
 import { ApiError } from '../../lib/api-client';
 import { useTiposDocumentais } from '../../hooks/use-tipos-documentais';
 import { hasUnsavedChanges } from '../../hooks/use-unsaved-changes';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
@@ -147,8 +148,13 @@ function setup({
   entrarNoDepartamento('dept-1', { role, modoUso });
 }
 
+const DEPARTAMENTOS = [
+  { id: 'dept-1', nome: 'Financeiro' },
+  { id: 'dept-rh', nome: 'Recursos Humanos' },
+];
+
 function entrarNoDepartamento(
-  selectedDepartmentId: string,
+  departamentoId: string,
   { role = 'VIEWER', modoUso = 'RED' }: { role?: string; modoUso?: string } = {},
 ) {
   useSession.mockReturnValue({
@@ -156,12 +162,8 @@ function entrarNoDepartamento(
       user: {
         role,
         accessToken: 'test-token',
-        selectedDepartmentId,
+        departamentoAtivo: DEPARTAMENTOS.find(({ id }) => id === departamentoId),
         modoUso,
-        departamentos: [
-          { id: 'dept-1', nome: 'Financeiro' },
-          { id: 'dept-rh', nome: 'Recursos Humanos' },
-        ],
       },
     },
     status: 'authenticated',
@@ -169,7 +171,7 @@ function entrarNoDepartamento(
 }
 
 function renderForm() {
-  return render(<UploadDocumentForm onRegistrado={onRegistrado} />);
+  return render(<UploadDocumentForm onRegistrado={onRegistrado} />, comPerfil(perfilCom(DEPARTAMENTOS)));
 }
 
 function attachFile(container: HTMLElement, nome = 'contrato.pdf', lastModified = 1) {

@@ -1,33 +1,28 @@
 import type { DepartmentDto } from '@ged/types';
 import { abreConfiguracoes, type QuemAbre } from './route-access';
 
-/**
- * Departamento da sessão: só os ativos a que o usuário tem acesso (`GET /auth/me`). Não acrescente
- * campos: a lista vai no cookie, que tem limite de tamanho (ver `session-profile.spec.ts`). O resto
- * vem de `useDepartmentDetails` ou, no servidor, de `fetchDepartmentDetails`.
- */
+/** O que a sessão guarda do departamento escolhido. O resto vem do perfil do usuário (`usePerfil`). */
 export type SessionDepartment = Pick<DepartmentDto, 'id' | 'nome'>;
 
 /** O que a sessão guarda sobre o Departamento ativo. */
 export interface DepartmentSelection extends QuemAbre {
-  readonly departamentos?: readonly SessionDepartment[];
-  readonly selectedDepartmentId?: string | null;
-}
-
-/** O departamento escolhido, se o usuário ainda tem acesso a ele. */
-export function findActiveDepartment(session: DepartmentSelection): SessionDepartment | null {
-  return session.departamentos?.find(({ id }) => id === session.selectedDepartmentId) ?? null;
+  /** Sem ele, a pessoa ainda não escolheu ou perdeu o que tinha. */
+  readonly departamentoAtivo?: SessionDepartment | null;
+  /** Há ao menos um departamento em que a pessoa pode trabalhar. */
+  readonly temDepartamentos?: boolean;
 }
 
 /**
- * Escolha válida para a lista atual: a pedida, se o acesso continua; senão o único
- * departamento, que dispensa a seleção; senão nenhuma.
+ * O primeiro destes ids que a pessoa ainda tem; senão o único departamento, que dispensa a
+ * seleção; senão nenhum.
  */
-export function resolveSelection(session: DepartmentSelection): string | null {
-  const active = findActiveDepartment(session);
-  if (active) return active.id;
-  const [only, ...others] = session.departamentos ?? [];
-  return only && others.length === 0 ? only.id : null;
+export function chooseDepartment(
+  departamentos: readonly SessionDepartment[],
+  ...ids: readonly unknown[]
+): SessionDepartment | null {
+  const chosen = ids.flatMap((id) => departamentos.find((departamento) => departamento.id === id) ?? [])[0];
+  const department = chosen ?? (departamentos.length === 1 ? departamentos[0] : undefined);
+  return department ? { id: department.id, nome: department.nome } : null;
 }
 
 export const DEPARTMENT_SELECTION_ROUTE = '/selecionar-departamento';
@@ -53,12 +48,12 @@ export function isSettingsPath(pathname: string): boolean {
  * sem departamentos, ou com um perfil da empresa e nenhum de departamento.
  */
 export function canWorkWithoutDepartment(session: DepartmentSelection): boolean {
-  return (session.departamentos ?? []).length === 0 && abreConfiguracoes(session);
+  return session.temDepartamentos !== true && abreConfiguracoes(session);
 }
 
 /** A tela exige um Departamento ativo que a sessão não tem? */
 export function needsDepartmentSelection(session: DepartmentSelection, pathname: string): boolean {
-  if (pathname === DEPARTMENT_SELECTION_ROUTE || findActiveDepartment(session)) return false;
+  if (pathname === DEPARTMENT_SELECTION_ROUTE || session.departamentoAtivo) return false;
   return !(canWorkWithoutDepartment(session) && isSettingsPath(pathname));
 }
 

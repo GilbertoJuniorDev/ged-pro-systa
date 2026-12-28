@@ -34,8 +34,8 @@ export function UploadDocumentForm({ onRegistrado }: Props) {
   // digitado (ver `useDepartmentSwitch`), e o envio espera a pessoa dizer para onde vai.
   const [destino, setDestino] = useState(ativo);
   const trocado = !!ativo && ativo.id !== destino?.id;
-  const { hasPermission } = usePermissions();
-  const canManageConfidentiality = hasPermission('DOCUMENTS_MANAGE_CONFIDENTIALITY');
+  const { temNoDepartamento } = usePermissions();
+  const canManageConfidentiality = temNoDepartamento('GERENCIAR_NIVEL_ACESSO');
   const { isGed } = useModoUso();
 
   const [file, setFile] = useState<File | null>(null);

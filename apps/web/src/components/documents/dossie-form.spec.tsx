@@ -7,6 +7,7 @@ import { apiClient } from '@/lib/api-client';
 import { CreateDossieDialog } from './create-dossie-dialog';
 import { EditDossieDialog } from './edit-dossie-dialog';
 import { ArquivoPanel } from './explorer/arquivo-panel';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 // As janelas e os hooks de verdade: só a sessão, a URL e a rede são simuladas.
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -60,7 +61,7 @@ function entrar(user: Record<string, unknown> = {}): void {
     data: {
       user: {
         id: 'u1', role: 'ADMIN', accessToken: 't', modoUso: 'GED',
-        departamentos: [FIN, RH], selectedDepartmentId: FIN.id, ...user,
+        departamentoAtivo: FIN, ...user,
       },
     },
     status: 'authenticated',
@@ -69,7 +70,7 @@ function entrar(user: Record<string, unknown> = {}): void {
 
 async function abrir(janela: ReactElement): Promise<void> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}>{janela}</QueryClientProvider>);
+  render(<QueryClientProvider client={client}>{janela}</QueryClientProvider>, comPerfil(perfilCom([FIN, RH])));
   await waitFor(() => expect(client.isFetching()).toBe(0));
 }
 

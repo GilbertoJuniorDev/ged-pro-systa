@@ -31,7 +31,7 @@ type Janela =
 export function TransferenciaList() {
   const { params, setParams, hrefFor } = useExplorerParams();
   const { departmentId } = useActiveDepartment();
-  const { hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   const [janela, setJanela] = useState<Janela | null>(null);
   const soAptos = params.aptos === '1';
 
@@ -60,12 +60,12 @@ export function TransferenciaList() {
     const item = situacao === 'SEM_CLASSE' ? itemAClassificar(documento, documento.dossie) : null;
     return [
       item !== null &&
-        hasPermission('DOCUMENTS_CLASSIFY') && {
+        temNoDepartamento('CLASSIFICAR') && {
           label: item.tipo === 'dossie' ? 'Classificar dossiê' : 'Classificar',
           onSelect: () => setJanela({ tipo: 'classificar', item }),
         },
       (situacao === 'APTO' || situacao === 'AGUARDANDO') &&
-        hasPermission('DOCUMENTS_EDIT') && {
+        temNoDepartamento('EDITAR_DOCUMENTOS') && {
           label: 'Transferir',
           onSelect: () => setJanela({ tipo: 'transferir', documento }),
         },

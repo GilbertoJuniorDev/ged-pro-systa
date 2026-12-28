@@ -54,9 +54,9 @@ interface ForaDoGraficoProps {
 
 // Duas contas diferentes, cada uma com a sua unidade: um Dossiê na fila pode ter vários documentos.
 function ForaDoGrafico({ documentos, itensSemClasse }: ForaDoGraficoProps) {
-  const { hasModuleAccess, hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   if (documentos === 0 && itensSemClasse === 0) return null;
-  const abreFila = hasModuleAccess('documentos') && hasPermission(FILA_CLASSIFICAR.permissao);
+  const abreFila = temNoDepartamento('VISUALIZAR') && temNoDepartamento(FILA_CLASSIFICAR.permissao);
 
   return (
     <div className="mt-5 space-y-1 border-t border-border pt-4 text-sm text-muted-foreground">

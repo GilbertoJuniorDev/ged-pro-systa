@@ -10,9 +10,9 @@ import { SYSTEM_ITEMS, WORK_ITEMS } from './sidebar-nav-items';
 /** O menu de quem está usando: só o que a pessoa pode abrir, na ordem da definição. */
 export function useNavSections(): readonly NavSection[] {
   const { session } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   const { permite } = useModoUso();
-  const access = { podeAbrir: (href: string) => podeAbrirRota(href, session?.user ?? {}), hasPermission, permite };
+  const access = { podeAbrir: (href: string) => podeAbrirRota(href, session?.user ?? {}), temNoDepartamento, permite };
 
   return [
     { items: filterNavItems(WORK_ITEMS, access) },

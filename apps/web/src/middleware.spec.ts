@@ -37,34 +37,33 @@ describe('middleware: arquivos da marca', () => {
 
 describe('middleware: Departamento ativo', () => {
   const FIN = { id: 'dept-fin', nome: 'Financeiro' };
-  const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
 
   const destino = (path: string, user: Record<string, unknown>): string | null => {
-    const req = Object.assign(new NextRequest(`http://ged.local${path}`), {
-      auth: { user: { modulos: ['documentos'], ...user } },
-    });
+    const req = Object.assign(new NextRequest(`http://ged.local${path}`), { auth: { user } });
     const handler = middleware as unknown as (req: NextRequest) => NextResponse;
     const location = handler(req).headers.get('location');
     return location === null ? null : new URL(location).pathname;
   };
 
   it('should send a session without a valid department to the selection', () => {
-    const departamentos = [FIN, RH];
-    for (const selectedDepartmentId of [null, undefined, 'dept-inativado']) {
-      const user = { role: 'ADMIN', departamentos, selectedDepartmentId };
-      expect(destino('/documents', user)).toBe('/selecionar-departamento');
-      expect(destino('/admin/users', user)).toBe('/selecionar-departamento');
-    }
+    const user = {
+      role: 'ADMIN', permissoesDaEmpresa: ['GERENCIAR_USUARIOS_PERFIS'], departamentoAtivo: null, temDepartamentos: true,
+    };
+    expect(destino('/documents', user)).toBe('/selecionar-departamento');
+    expect(destino('/admin/users', user)).toBe('/selecionar-departamento');
   });
 
   it('should open the screens to who has a department, and the selection to anyone', () => {
-    const user = { role: 'VIEWER', departamentos: [FIN], selectedDepartmentId: FIN.id };
-    expect(destino('/documents', user)).toBeNull();
-    expect(destino('/selecionar-departamento', { role: 'VIEWER', departamentos: [] })).toBeNull();
+    expect(destino('/documents', { role: 'VIEWER', departamentoAtivo: FIN, temDepartamentos: true })).toBeNull();
+    expect(
+      destino('/selecionar-departamento', { role: 'VIEWER', departamentoAtivo: null, temDepartamentos: false }),
+    ).toBeNull();
   });
 
   it('should leave Configurações open to an admin of an instance without departments', () => {
-    const user = { role: 'ADMIN', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], departamentos: [] };
+    const user = {
+      role: 'ADMIN', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], departamentoAtivo: null, temDepartamentos: false,
+    };
     expect(destino('/admin/departamentos', user)).toBeNull();
     expect(destino('/', user)).toBe('/selecionar-departamento');
   });

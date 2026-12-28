@@ -61,7 +61,7 @@ function motivoParaNaoVincular(arquivo: ArquivoDto, departamentoAtivo: string | 
 function DossiesDoArquivo({ arquivo }: { readonly arquivo: ArquivoDto }) {
   const { params, setParams } = useExplorerParams();
   const { departmentId } = useActiveDepartment();
-  const { hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   const [showCreate, setShowCreate] = useState(false);
   // Os filtros do endereço são da lista de onde se veio, e a trilha volta a ela com eles.
   const { data, isError } = useDossies({
@@ -80,10 +80,10 @@ function DossiesDoArquivo({ arquivo }: { readonly arquivo: ArquivoDto }) {
         <h3 id="dossies-do-arquivo" className="text-lg font-semibold text-foreground">
           Dossiês deste arquivo
         </h3>
-        {hasPermission('DOSSIES_MANAGE') && impedimento && (
+        {temNoDepartamento('GERENCIAR_DOSSIES') && impedimento && (
           <p className="text-sm text-muted-foreground">{impedimento}</p>
         )}
-        {hasPermission('DOSSIES_MANAGE') && !impedimento && (
+        {temNoDepartamento('GERENCIAR_DOSSIES') && !impedimento && (
           <button
             type="button"
             onClick={() => setShowCreate(true)}

@@ -47,13 +47,13 @@ export function DossiesTable({
   emptySuggestions,
 }: Props) {
   const { hrefFor } = useExplorerParams();
-  const { hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   const { isGed } = useModoUso();
   const { data: classes } = useClasses();
   const [janela, setJanela] = useState<{ readonly tipo: Janela; readonly dossie: DossieDto } | null>(null);
 
-  const podeGerir = hasPermission('DOSSIES_MANAGE');
-  const podeClassificar = hasPermission('DOCUMENTS_CLASSIFY');
+  const podeGerir = temNoDepartamento('GERENCIAR_DOSSIES');
+  const podeClassificar = temNoDepartamento('CLASSIFICAR');
   const abrir = (d: DossieDto) => hrefFor({ dossie: d.id, page: undefined });
 
   return (

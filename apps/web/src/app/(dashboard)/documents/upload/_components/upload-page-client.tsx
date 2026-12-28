@@ -13,10 +13,10 @@ import { EmptyState } from '@/components/ui/empty-state';
 export function UploadPageClient() {
   const [registrado, setRegistrado] = useState<DocumentoProtocoladoDto | null>(null);
   const { user } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   // Uma releitura da sessão que falha a deixa vazia: não é falta de permissão, nem motivo para
   // desmontar o formulário e perder o que foi digitado.
-  const podeProtocolar = !user || hasPermission('DOCUMENTS_CREATE');
+  const podeProtocolar = !user || temNoDepartamento('PROTOCOLAR');
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
   function protocolarOutro() {

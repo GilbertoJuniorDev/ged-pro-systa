@@ -10,7 +10,7 @@ const PAGE_LIMIT = 20;
 
 export function DossieDocumentsPanel({ dossieId }: { dossieId: string }) {
   const { params, setParams } = useExplorerParams();
-  const podeProtocolar = usePermissions().hasPermission('DOCUMENTS_CREATE');
+  const podeProtocolar = usePermissions().temNoDepartamento('PROTOCOLAR');
   const { data, isError } = useDocuments({
     dossieId,
     search: params.q || undefined,

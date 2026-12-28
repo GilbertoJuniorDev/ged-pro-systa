@@ -14,6 +14,7 @@ import { EditDocumentClassificationDialog } from './edit-document-classification
 import { EditDossieDialog } from './edit-dossie-dialog';
 import { DocumentsExplorer } from './explorer/documents-explorer';
 import { TransferenciaList } from './transferencia-list';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 let busca = '';
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -212,7 +213,7 @@ const esc = () => fireEvent.keyDown(document.body, { key: 'Escape' });
 function entrar(user: Record<string, unknown>): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({ data: { user }, status: 'authenticated' });
 }
-const USUARIO = { id: MARIA.id, role: 'SUPER_ADMIN', accessToken: 'token', selectedDepartmentId: FIN.id, departamentos: [FIN] };
+const USUARIO = { id: MARIA.id, role: 'SUPER_ADMIN', accessToken: 'token', departamentoAtivo: FIN };
 
 const naApp = (client: QueryClient, elemento: ReactElement) => (
   <QueryClientProvider client={client}>{elemento}</QueryClientProvider>
@@ -220,7 +221,7 @@ const naApp = (client: QueryClient, elemento: ReactElement) => (
 
 async function abrir(elemento: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const { rerender } = render(naApp(client, elemento));
+  const { rerender } = render(naApp(client, elemento), comPerfil(perfilCom([FIN])));
   // As opções chegam depois da janela: não podem marcá-la como alterada.
   await waitFor(() => expect(client.isFetching()).toBe(0));
   return (proximo: ReactElement) => rerender(naApp(client, proximo));
@@ -236,7 +237,6 @@ beforeEach(() => {
   entrar(USUARIO);
   api.get.mockImplementation(async (caminho: string) => {
     if (caminho === '/departments') return [FIN];
-    if (caminho === '/auth/me') return { departamentos: [{ ...FIN, sigla: 'FIN' }] };
     if (caminho === '/classes') return [CLASSE];
     if (caminho === '/arquivos/responsaveis') return [MARIA];
     return caminho.includes('?') ? { data: [], total: 0, page: 1, limit: 100 } : [];
@@ -293,7 +293,7 @@ it.each([
   ['Arquivo', <CreateArquivoDialog key="a" onClose={onClose} />],
   ['Dossiê', <CreateDossieDialog key="d" onClose={onClose} />],
 ])('should not count as a change the department that arrives after the window opens: novo %s', async (_, elemento) => {
-  entrar({ ...USUARIO, selectedDepartmentId: undefined });
+  entrar({ ...USUARIO, departamentoAtivo: null });
   const atualizar = await abrir(elemento);
   entrar(USUARIO);
   atualizar(cloneElement(elemento));

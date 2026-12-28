@@ -12,8 +12,8 @@ interface AuthSessionUser {
   sub?: string;
   accessToken?: string;
   role?: Role;
-  departamentos?: readonly SessionDepartment[];
-  selectedDepartmentId?: string | null;
+  departamentoAtivo?: SessionDepartment | null;
+  temDepartamentos?: boolean;
 }
 
 export function useAuth() {

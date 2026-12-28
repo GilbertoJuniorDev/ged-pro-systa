@@ -1,4 +1,4 @@
-import type { AuthTokensResponse, JwtPayload, ModoUso, PermissaoDaEmpresa } from '@ged/types';
+import type { AuthTokensResponse, JwtPayload, MeResponseDto, ModoUso, PermissaoDaEmpresa } from '@ged/types';
 import type { SessionDepartment } from '@/lib/active-department';
 import type { SessionError } from '@/lib/session-expiry';
 
@@ -200,11 +200,8 @@ export interface AuthUser {
   accessToken: AuthTokensResponse['accessToken'];
   refreshToken: AuthTokensResponse['refreshToken'];
   expiresIn: AuthTokensResponse['expiresIn'];
-  permissoes: string[];
-  permissoesDaEmpresa: PermissaoDaEmpresa[];
-  modulos: string[];
-  departamentos: readonly SessionDepartment[];
-  modoUso: ModoUso;
+  /** O que `GET /auth/me` respondeu no login. */
+  perfil: MeResponseDto;
   /** O departamento que a pessoa usou por último neste dispositivo. */
   lastDepartmentId?: string;
 }
@@ -223,13 +220,11 @@ declare module 'next-auth' {
       accessToken?: string;
       refreshToken?: string;
       expiresIn?: number;
-      permissoes?: string[];
       /** O que o perfil da empresa permite; todas, no Super Admin. */
       permissoesDaEmpresa?: PermissaoDaEmpresa[];
-      modulos?: string[];
-      departamentos?: readonly SessionDepartment[];
       modoUso?: ModoUso;
-      selectedDepartmentId?: string | null;
+      departamentoAtivo?: SessionDepartment | null;
+      temDepartamentos?: boolean;
     };
   }
 }

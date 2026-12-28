@@ -3,10 +3,11 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import type { NextAuthConfig } from 'next-auth';
 import { apiClient } from '@/lib/api-client';
 import { rememberedDepartmentOf } from '@/lib/last-department';
+import { fetchPerfil } from '@/lib/perfil';
 import { SESSION_ERROR } from '@/lib/session-expiry';
-import { isProfileStale, refreshProfile, selectDepartment, sessionUserOf, updateSession } from '@/lib/session-profile';
+import { applyProfile, isProfileStale, refreshProfile, sessionUserOf, updateSession } from '@/lib/session-profile';
 import type { AuthUser } from '@/types';
-import type { AuthTokensResponse, MeResponseDto, Role } from '@ged/types';
+import type { AuthTokensResponse, Role } from '@ged/types';
 
 /**
  * O IP que o proxy anotou, repassado à API: sem isso, todo login sai com o endereço deste servidor.
@@ -42,10 +43,6 @@ const config: NextAuthConfig = {
             { headers: visitorIp(request) },
           );
 
-          const meData = await apiClient.get<MeResponseDto>('/auth/me', {
-              token: response.accessToken,
-            });
-
           return {
             id: response.user.id,
             email: response.user.email,
@@ -54,11 +51,7 @@ const config: NextAuthConfig = {
             accessToken: response.accessToken,
             refreshToken: response.refreshToken,
             expiresIn: response.expiresIn,
-            permissoes: meData.permissoes,
-            permissoesDaEmpresa: meData.permissoesDaEmpresa,
-            modulos: meData.modulos,
-            departamentos: meData.departamentos,
-            modoUso: meData.modoUso,
+            perfil: await fetchPerfil(response.accessToken),
             lastDepartmentId: rememberedDepartmentOf(credentials.lastDepartments, response.user.id),
           } satisfies AuthUser;
         } catch (error: unknown) {
@@ -75,15 +68,8 @@ const config: NextAuthConfig = {
         const authUser = user as AuthUser;
         token.accessToken = authUser.accessToken;
         token.refreshToken = authUser.refreshToken;
-        token.role = authUser.role;
-        token.permissoes = authUser.permissoes;
-        token.permissoesDaEmpresa = authUser.permissoesDaEmpresa;
-        token.modulos = authUser.modulos;
-        token.departamentos = authUser.departamentos;
-        token.modoUso = authUser.modoUso;
         token.expiresAt = Date.now() + authUser.expiresIn * 1000;
-        token.profileCheckedAt = Date.now();
-        return selectDepartment(token, authUser.lastDepartmentId);
+        return applyProfile(token, authUser.perfil, authUser.lastDepartmentId);
       }
 
       if (trigger === 'update') {
@@ -92,7 +78,7 @@ const config: NextAuthConfig = {
 
       const expiresAt = token.expiresAt as number | undefined;
       if (expiresAt && Date.now() < expiresAt) {
-        return isProfileStale(token) ? refreshProfile(token) : selectDepartment(token);
+        return isProfileStale(token) ? refreshProfile(token) : token;
       }
 
       // O refresh já falhou antes: não adianta martelar a API a cada request.

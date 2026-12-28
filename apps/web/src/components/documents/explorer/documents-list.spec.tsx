@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { apiClient } from '@/lib/api-client';
 import { DocumentsPageClient } from '@/app/(dashboard)/documents/_components/documents-page-client';
+import { comPerfil, perfilCom } from '../../../../test/perfil';
 
 // A tela e os hooks de verdade: só a sessão, a URL e a rede são simuladas.
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -37,7 +38,7 @@ function abrir(search: string, modoUso: 'RED' | 'GED' = 'GED') {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
   (useSession as jest.Mock).mockReturnValue({
     data: {
-      user: { id: 'u1', role: 'ADMIN', accessToken: 't', modoUso, departamentos: [FIN], selectedDepartmentId: FIN.id },
+      user: { id: 'u1', role: 'ADMIN', accessToken: 't', modoUso, departamentoAtivo: FIN },
     },
     status: 'authenticated',
   });
@@ -46,6 +47,7 @@ function abrir(search: string, modoUso: 'RED' | 'GED' = 'GED') {
     <QueryClientProvider client={client}>
       <DocumentsPageClient />
     </QueryClientProvider>,
+    comPerfil(perfilCom([FIN])),
   );
 }
 

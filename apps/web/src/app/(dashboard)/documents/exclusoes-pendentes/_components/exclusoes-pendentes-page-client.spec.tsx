@@ -15,7 +15,6 @@ jest.mock('@/hooks/use-exclusao-pendente', () => ({
 }));
 
 jest.mock('@/hooks/use-permissions', () => ({
-  isFullAccessRole: (role?: string) => role === 'ADMIN' || role === 'SUPER_ADMIN',
   usePermissions: jest.fn(),
 }));
 
@@ -24,11 +23,11 @@ jest.mock('@/hooks/use-modo-uso', () => ({
 }));
 
 jest.mock('@/hooks/use-departments', () => ({
-  useDepartments: jest.fn().mockReturnValue({ data: [{ id: 'dept-1', nome: 'Financeiro' }] }),
+  useAllDepartments: jest.fn().mockReturnValue({ data: [{ id: 'dept-1', nome: 'Financeiro' }] }),
 }));
 
 jest.mock('@/hooks/use-auth', () => ({
-  useAuth: jest.fn().mockReturnValue({ user: { id: 'eu', role: 'ADMIN', selectedDepartmentId: 'dept-1', departamentos: [{ id: 'dept-1', nome: 'Financeiro' }] } }),
+  useAuth: jest.fn().mockReturnValue({ user: { id: 'eu', role: 'ADMIN', departamentoAtivo: { id: 'dept-1', nome: 'Financeiro' } } }),
 }));
 
 /** As ações ficam no menu da linha. */
@@ -80,7 +79,7 @@ function pedido(overrides: Partial<DocumentDto> = {}): DocumentDto {
 }
 
 function comPermissao(permitido: boolean): void {
-  (usePermissions as jest.Mock).mockReturnValue({ hasPermission: () => permitido });
+  (usePermissions as jest.Mock).mockReturnValue({ temNoDepartamento: () => permitido, temNaEmpresa: () => false });
 }
 
 function listar(itens: DocumentDto[]): void {

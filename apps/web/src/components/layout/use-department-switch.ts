@@ -76,7 +76,7 @@ export function useDepartmentSwitch(): DepartmentSwitch & {
     setPendingId(id);
     setConfirmedId(id);
     const session = await update({ selectedDepartmentId: id }).catch(() => null);
-    if (session?.user?.selectedDepartmentId !== id) {
+    if (session?.user?.departamentoAtivo?.id !== id) {
       setConfirmedId(null);
       toast.error('Não foi possível trocar de departamento. Tente novamente.');
     }

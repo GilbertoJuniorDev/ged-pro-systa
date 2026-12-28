@@ -2,8 +2,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import type { PermissaoDoDepartamento } from '@ged/types';
 import { apiClient } from '@/lib/api-client';
 import { TransferenciaList } from './transferencia-list';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 const replace = jest.fn();
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -35,17 +37,17 @@ const doc = (nome: string, outros: object = {}) => ({
 
 let documentos: ReturnType<typeof doc>[];
 
-function abrir(search = '', permissoes = ['DOCUMENTS_EDIT', 'DOCUMENTS_CLASSIFY']) {
+const FIN = { id: 'dept-fin', nome: 'Financeiro' };
+
+function abrir(search = '', permissoes: readonly PermissaoDoDepartamento[] = ['EDITAR_DOCUMENTOS', 'CLASSIFICAR']) {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
   (useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
         role: 'VIEWER',
-        permissoes,
         accessToken: 't',
         modoUso: 'GED',
-        departamentos: [{ id: 'dept-fin', nome: 'Financeiro' }],
-        selectedDepartmentId: 'dept-fin',
+        departamentoAtivo: FIN,
       },
     },
     status: 'authenticated',
@@ -54,6 +56,7 @@ function abrir(search = '', permissoes = ['DOCUMENTS_EDIT', 'DOCUMENTS_CLASSIFY'
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TransferenciaList />
     </QueryClientProvider>,
+    comPerfil(perfilCom([{ ...FIN, permissoes }])),
   );
 }
 
@@ -175,9 +178,9 @@ describe('TransferenciaList', () => {
     expect(within(semPrazo).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it.each([
+  it.each<[string, PermissaoDoDepartamento[], object]>([
     ['sem a permissão de editar', [], {}],
-    ['num item que o usuário só pode ler', ['DOCUMENTS_EDIT', 'DOCUMENTS_CLASSIFY'], { podeAlterar: false }],
+    ['num item que o usuário só pode ler', ['EDITAR_DOCUMENTOS', 'CLASSIFICAR'], { podeAlterar: false }],
   ])('não oferece ações %s', async (_caso, permissoes, campos) => {
     documentos = [
       doc('Nota 1', { aptoTransferencia: true, ...campos }),

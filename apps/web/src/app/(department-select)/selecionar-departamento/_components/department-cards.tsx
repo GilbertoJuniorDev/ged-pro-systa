@@ -1,18 +1,17 @@
 'use client';
 
 import { useId, useState } from 'react';
+import type { DepartamentoDoUsuarioDto } from '@ged/types';
 import { DepartmentIcon } from '@/components/departments/department-icon';
 import { SearchInput } from '@/components/ui/search-input';
 import { Spinner } from '@/components/ui/spinner';
 import type { SessionDepartment } from '@/lib/active-department';
-import type { DepartmentDetails } from '@/lib/department-details';
 import { cn, normalizeText } from '@/lib/utils';
 
 /** Acima disso, achar um cartão com os olhos fica lento: aparece a busca. */
 export const MAX_WITHOUT_SEARCH = 8;
 
-/** Sem os detalhes (a API não respondeu), o cartão mostra o nome e o ícone neutro. */
-export type SelectableDepartment = SessionDepartment & Partial<DepartmentDetails>;
+export type SelectableDepartment = Pick<DepartamentoDoUsuarioDto, 'id' | 'nome' | 'sigla' | 'icone' | 'cor'>;
 
 interface DepartmentCardsProps {
   readonly departamentos: readonly SelectableDepartment[];
@@ -25,7 +24,7 @@ export function DepartmentCards({ departamentos, pendingId, onSelect }: Departme
   const temBusca = departamentos.length > MAX_WITHOUT_SEARCH;
   const termo = temBusca ? normalizeText(busca) : '';
   const encontrados = departamentos.filter(({ nome, sigla }) =>
-    normalizeText(`${nome} ${sigla ?? ''}`).includes(termo),
+    normalizeText(`${nome} ${sigla}`).includes(termo),
   );
 
   return (
@@ -74,7 +73,7 @@ function DepartmentCard({ departamento, isPending, isDisabled, onSelect }: Depar
       disabled={isDisabled}
       aria-busy={isPending}
       aria-labelledby={`${id}-nome`}
-      aria-describedby={departamento.sigla ? `${id}-sigla` : undefined}
+      aria-describedby={`${id}-sigla`}
       className={cn(
         'flex size-full cursor-pointer items-center gap-4 rounded-card border border-border bg-surface p-4 text-left transition duration-(--motion-base) sm:flex-col sm:justify-center sm:px-6 sm:py-8 sm:text-center',
         'hover:-translate-y-0.5 hover:border-primary hover:shadow-lg',
@@ -94,11 +93,9 @@ function DepartmentCard({ departamento, isPending, isDisabled, onSelect }: Depar
         <span id={`${id}-nome`} className="block break-words font-heading font-semibold text-foreground">
           {departamento.nome}
         </span>
-        {departamento.sigla && (
-          <span id={`${id}-sigla`} className="mt-1 block font-mono text-xs text-muted-foreground">
-            {departamento.sigla}
-          </span>
-        )}
+        <span id={`${id}-sigla`} className="mt-1 block font-mono text-xs text-muted-foreground">
+          {departamento.sigla}
+        </span>
       </span>
     </button>
   );

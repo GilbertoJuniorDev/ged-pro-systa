@@ -1,8 +1,7 @@
 'use client';
 
-import { useAuth } from '@/hooks/use-auth';
-import { useDepartments } from '@/hooks/use-departments';
-import { isFullAccessRole } from '@/hooks/use-permissions';
+import { useActiveDepartment } from '@/hooks/use-active-department';
+import { useAllDepartments } from '@/hooks/use-departments';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
 
 interface Props {
@@ -13,14 +12,13 @@ interface Props {
 }
 
 /**
- * Setores adicionais com acesso ao Arquivo. Só administradores leem todos os departamentos: os já
+ * Setores adicionais com acesso ao Arquivo. Nem todos podem listar todos os departamentos: os já
  * liberados que a pessoa não vê são contados e continuam liberados.
  */
 export function SetoresField({ departamentoId, values, onChange }: Props) {
-  const { user } = useAuth();
-  const isAdmin = isFullAccessRole(user?.role);
-  const { data: todos, isFetching } = useDepartments(isAdmin);
-  const conhecidos = todos ?? user?.departamentos ?? [];
+  const { departments } = useActiveDepartment();
+  const { data: todos, isFetching } = useAllDepartments();
+  const conhecidos = todos ?? departments;
   const ocultos = values.filter((id) => !conhecidos.some((d) => d.id === id));
 
   return (

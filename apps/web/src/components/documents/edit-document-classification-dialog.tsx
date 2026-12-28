@@ -34,7 +34,7 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   const nomeDepartamento = useDepartmentName();
   const { isGed } = useModoUso();
   const rotulo = isGed ? 'Classe' : 'Categoria';
-  const podeClassificar = usePermissions().hasPermission('DOCUMENTS_CLASSIFY');
+  const podeClassificar = usePermissions().temNoDepartamento('CLASSIFICAR');
 
   // Documento ainda sem departamento: a classificação o leva para o Departamento ativo.
   const semDepartamento = document.departamentoId === null;

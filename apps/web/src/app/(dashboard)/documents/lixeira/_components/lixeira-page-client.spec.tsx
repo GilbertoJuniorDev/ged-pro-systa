@@ -10,16 +10,15 @@ jest.mock('@/hooks/use-lixeira', () => ({
 }));
 
 jest.mock('@/hooks/use-permissions', () => ({
-  isFullAccessRole: (role?: string) => role === 'ADMIN' || role === 'SUPER_ADMIN',
   usePermissions: jest.fn(),
 }));
 
 jest.mock('@/hooks/use-departments', () => ({
-  useDepartments: jest.fn().mockReturnValue({ data: [{ id: 'dept-1', nome: 'Financeiro' }] }),
+  useAllDepartments: jest.fn().mockReturnValue({ data: [{ id: 'dept-1', nome: 'Financeiro' }] }),
 }));
 
 jest.mock('@/hooks/use-auth', () => ({
-  useAuth: jest.fn().mockReturnValue({ user: { role: 'ADMIN', selectedDepartmentId: 'dept-1', departamentos: [{ id: 'dept-1', nome: 'Financeiro' }] } }),
+  useAuth: jest.fn().mockReturnValue({ user: { role: 'ADMIN', departamentoAtivo: { id: 'dept-1', nome: 'Financeiro' } } }),
 }));
 
 const mockRestaurar = jest.fn();
@@ -41,7 +40,7 @@ function item(overrides: Partial<DocumentoNaLixeiraDto> = {}): DocumentoNaLixeir
 }
 
 function comPermissao(permitido: boolean): void {
-  (usePermissions as jest.Mock).mockReturnValue({ hasPermission: () => permitido });
+  (usePermissions as jest.Mock).mockReturnValue({ temNoDepartamento: () => permitido, temNaEmpresa: () => false });
 }
 
 beforeEach(() => {

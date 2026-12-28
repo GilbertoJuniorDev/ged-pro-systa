@@ -3,8 +3,8 @@ import { ROLE, type PermissaoDaEmpresa } from '@ged/types';
 /** O que a sessão diz de quem está usando, para decidir quais telas a pessoa abre. */
 export interface QuemAbre {
   readonly role?: string;
-  readonly modulos?: readonly string[];
   readonly permissoesDaEmpresa?: readonly string[];
+  readonly departamentoAtivo?: { readonly id: string } | null;
 }
 
 /**
@@ -34,10 +34,8 @@ export function temPermissaoDaEmpresa(
   return role === ROLE.SUPER_ADMIN || permissoesDaEmpresa.includes(codigo);
 }
 
-/** O módulo Documentos vem do modelo antigo, em que o Administrador tem todos. */
-function abreAcervo({ role, modulos = [] }: QuemAbre): boolean {
-  return role === ROLE.ADMIN || modulos.includes('documentos');
-}
+/** Todo perfil do departamento deixa visualizar o Acervo dele: basta estar em um. */
+const abreAcervo = ({ departamentoAtivo }: QuemAbre): boolean => departamentoAtivo != null;
 
 export function podeAbrirRota(pathname: string, quem: QuemAbre): boolean {
   if (quem.role === ROLE.SUPER_ADMIN) return true;

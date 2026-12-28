@@ -3,10 +3,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
+import type { MeResponseDto } from '@ged/types';
 import type { ArquivoDto } from '@/types';
 import { apiClient } from '@/lib/api-client';
 import { CreateArquivoDialog } from './create-arquivo-dialog';
 import { EditArquivoDialog } from './edit-arquivo-dialog';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 // As janelas e os hooks de verdade: só a sessão e a rede são simuladas.
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -31,13 +33,14 @@ const ARQUIVO: ArquivoDto = {
 
 const api = jest.mocked(apiClient);
 let respostas: Record<string, unknown>;
+let perfil: MeResponseDto;
 
 function entrar(user: Record<string, unknown> = {}): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        id: MARIA.id, sub: MARIA.id, role: 'ADMIN', accessToken: 't', modoUso: 'GED',
-        departamentos: [FIN, RH], selectedDepartmentId: FIN.id, ...user,
+        id: MARIA.id, role: 'VIEWER', permissoesDaEmpresa: ['ACESSAR_TODOS_DEPARTAMENTOS'], accessToken: 't',
+        modoUso: 'GED', departamentoAtivo: FIN, ...user,
       },
     },
     status: 'authenticated',
@@ -46,7 +49,7 @@ function entrar(user: Record<string, unknown> = {}): void {
 
 async function abrir(janela: ReactElement): Promise<void> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}>{janela}</QueryClientProvider>);
+  render(<QueryClientProvider client={client}>{janela}</QueryClientProvider>, comPerfil(perfil));
   await waitFor(() => expect(client.isFetching()).toBe(0));
 }
 
@@ -76,9 +79,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   Element.prototype.scrollIntoView = jest.fn();
   entrar();
+  perfil = perfilCom([{ ...FIN, sigla: 'FIN' }, { ...RH, sigla: 'RH' }]);
   respostas = {
     '/departments': [FIN, RH, JUR],
-    '/auth/me': { departamentos: [{ ...FIN, sigla: 'FIN' }, { ...RH, sigla: 'RH' }] },
     '/enderecamentos': [SEDE, SALA],
     '/arquivos/responsaveis': [MARIA],
   };
@@ -132,8 +135,8 @@ describe('Novo Arquivo', () => {
     expect(await criar()).toMatchObject({ dataAbertura: '2026-12-31' });
   });
 
-  it('should explain the code without a sigla when it cannot be read', async () => {
-    delete respostas['/auth/me'];
+  it('should explain the code without a sigla when the perfil does not bring it', async () => {
+    perfil = perfilCom([RH]);
     await abrir(<CreateArquivoDialog onClose={jest.fn()} />);
 
     expect(screen.getByText('Sigla do departamento, ano e número')).toBeInTheDocument();
@@ -249,7 +252,7 @@ describe('Editar Arquivo de outro departamento', () => {
   });
 
   it('should keep, and count, the setores the person has no access to', async () => {
-    entrar({ role: 'VIEWER' });
+    entrar({ permissoesDaEmpresa: [] });
     await abrir(
       <EditArquivoDialog arquivo={{ ...ARQUIVO, departamentoIds: [FIN.id, JUR.id] }} onClose={jest.fn()} />,
     );

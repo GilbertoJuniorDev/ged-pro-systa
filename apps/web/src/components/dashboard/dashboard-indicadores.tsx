@@ -12,7 +12,7 @@ import {
   Tags,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { DOCUMENT_FASE, FILTRO_VALIDADE, MODO_USO } from '@ged/types';
+import { DOCUMENT_FASE, FILTRO_VALIDADE, MODO_USO, type PermissaoDoDepartamento } from '@ged/types';
 import type { DashboardSummaryDto } from '@/types';
 import { CONFIDENCIAIS } from '@/hooks/use-explorer-params';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -24,7 +24,7 @@ import type { StatCardProps } from './stat-card';
 
 interface Indicador extends StatCardProps {
   /** Permissão que a tela do atalho exige; sem ela, fica só o número. */
-  readonly permissao?: string;
+  readonly permissao?: PermissaoDoDepartamento;
   readonly detalhe?: ReactNode;
 }
 
@@ -126,8 +126,8 @@ function indicadoresDoModo(resumo: DashboardSummaryDto): Indicador[] {
 }
 
 export function DashboardIndicadores({ resumo }: { readonly resumo: DashboardSummaryDto }) {
-  const { hasModuleAccess, hasPermission } = usePermissions();
-  const abreDocumentos = hasModuleAccess('documentos');
+  const { temNoDepartamento } = usePermissions();
+  const abreDocumentos = temNoDepartamento('VISUALIZAR');
 
   return (
     <ul
@@ -147,7 +147,7 @@ export function DashboardIndicadores({ resumo }: { readonly resumo: DashboardSum
           <StatCard
             {...indicador}
             action={
-              abreDocumentos && (permissao === undefined || hasPermission(permissao))
+              abreDocumentos && (permissao === undefined || temNoDepartamento(permissao))
                 ? action
                 : undefined
             }

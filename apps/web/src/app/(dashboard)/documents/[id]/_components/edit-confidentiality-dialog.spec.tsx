@@ -1,11 +1,13 @@
+import type { ReactElement } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { DocumentDto } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
+import { comPerfil, perfilCom } from '../../../../../../test/perfil';
 import { EditConfidentialityDialog } from './edit-confidentiality-dialog';
 
 jest.mock('next-auth/react', () => ({
   useSession: jest.fn().mockReturnValue({
-    data: { user: { id: 'user-1', accessToken: 'test-token', role: 'ADMIN', permissoes: [], modulos: [] } },
+    data: { user: { id: 'user-1', accessToken: 'test-token', departamentoAtivo: { id: '11111111-1111-4111-8111-111111111111' } } },
     status: 'authenticated',
   }),
 }));
@@ -33,6 +35,8 @@ jest.mock('@/hooks/use-users', () => ({
 }));
 
 const mockMutate = jest.fn();
+const renderizar = (janela: ReactElement) =>
+  render(janela, comPerfil(perfilCom([{ id: DEPARTAMENTO_ID, nome: 'Financeiro' }])));
 
 const DOC_ID = '99999999-9999-4999-8999-999999999999';
 const DEPARTAMENTO_ID = '11111111-1111-4111-8111-111111111111';
@@ -92,7 +96,7 @@ describe('EditConfidentialityDialog', () => {
   });
 
   it('renders as a modal dialog pre-filled with the document current confidentiality state', () => {
-    render(<EditConfidentialityDialog document={baseDocument()} onClose={jest.fn()} />);
+    renderizar(<EditConfidentialityDialog document={baseDocument()} onClose={jest.fn()} />);
 
     // Ser modal (fundo inerte) é da janela base, provado em test/e2e/janelas.e2e.spec.ts.
     expect(screen.getByRole('dialog', { name: 'Alterar nível de acesso' })).toHaveAttribute('open');
@@ -111,7 +115,7 @@ describe('EditConfidentialityDialog', () => {
       opts?.onSuccess?.();
     });
 
-    render(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
+    renderizar(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
@@ -136,7 +140,7 @@ describe('EditConfidentialityDialog', () => {
 
   it('calls onClose without mutating when Cancelar is clicked', () => {
     const onClose = jest.fn();
-    render(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
+    renderizar(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
 
@@ -146,7 +150,7 @@ describe('EditConfidentialityDialog', () => {
 
   it('calls onClose without mutating when the close (X) button is clicked', () => {
     const onClose = jest.fn();
-    render(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
+    renderizar(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
 

@@ -16,7 +16,7 @@ interface RecentDocumentsListProps {
   readonly documents: readonly RecentDocument[];
   readonly isLoading: boolean;
   readonly isError: boolean;
-  /** Sem o módulo Documentos, o Detalhe não abre: a linha não é um link. */
+  /** Sem poder visualizar o Acervo, o Detalhe não abre: a linha não é um link. */
   readonly abreDetalhe: boolean;
 }
 

@@ -12,6 +12,7 @@ import { CreateArquivoDialog } from './create-arquivo-dialog';
 import { CreateDossieDialog } from './create-dossie-dialog';
 import { DocumentsExplorer } from './explorer/documents-explorer';
 import { TransferenciaList } from './transferencia-list';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 // As telas e os hooks de verdade: só a sessão, a URL e a rede são simuladas.
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -42,7 +43,7 @@ let respostas: Record<string, unknown>;
 function abrir(tela: ReactElement, search = '') {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{tela}</QueryClientProvider>);
+  return render(<QueryClientProvider client={client}>{tela}</QueryClientProvider>, comPerfil(perfilCom([FIN, RH])));
 }
 
 /** Consultas feitas a um recurso, com os filtros enviados. */
@@ -55,7 +56,7 @@ function consultas(recurso: string): URLSearchParams[] {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  respostas = { '/departments': [FIN, RH], '/classes': [], '/users': [], '/enderecamentos': [], '/arquivos/responsaveis': [], '/auth/me': { departamentos: [FIN, RH] } };
+  respostas = { '/departments': [FIN, RH], '/classes': [], '/users': [], '/enderecamentos': [], '/arquivos/responsaveis': [] };
   get.mockImplementation((path) => {
     const { pathname } = new URL(path, 'http://ged.local');
     return Promise.resolve(respostas[pathname] ?? { data: [], total: 0, page: 1, limit: 20 });
@@ -66,10 +67,10 @@ beforeEach(() => {
       user: {
         id: 'admin-1',
         role: 'ADMIN',
+        permissoesDaEmpresa: ['ACESSAR_TODOS_DEPARTAMENTOS'],
         accessToken: 't',
         modoUso: 'GED',
-        departamentos: [FIN, RH],
-        selectedDepartmentId: FIN.id,
+        departamentoAtivo: FIN,
       },
     },
     status: 'authenticated',
@@ -152,8 +153,7 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
           role: 'ADMIN',
           accessToken: 't',
           modoUso: 'RED',
-          departamentos: [FIN, RH],
-          selectedDepartmentId: RH.id,
+          departamentoAtivo: RH,
         },
       },
       status: 'authenticated',

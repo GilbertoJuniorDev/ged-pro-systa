@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { FileStack } from 'lucide-react';
+import type { PermissaoDoDepartamento } from '@ged/types';
 import type { DocumentDto } from '@/types';
 import { useDownloadDocument } from '@/hooks/use-documents';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
@@ -50,14 +51,14 @@ export function DocumentsTable({
 }: Props) {
   const { hrefFor } = useExplorerParams();
   const downloadDocument = useDownloadDocument();
-  const { hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   const { isGed } = useModoUso();
   const [janela, setJanela] = useState<{ readonly tipo: Janela; readonly doc: DocumentDto } | null>(null);
   const fechar = () => setJanela(null);
 
   // A API exige a permissão E o alcance de escrita sobre este documento (`podeAlterar`).
-  const pode = (permissao: string, doc: DocumentDto): boolean =>
-    doc.podeAlterar === true && hasPermission(permissao);
+  const pode = (permissao: PermissaoDoDepartamento, doc: DocumentDto): boolean =>
+    doc.podeAlterar === true && temNoDepartamento(permissao);
 
   return (
     <>
@@ -98,7 +99,7 @@ export function DocumentsTable({
               isGed &&
               avulsoSemClasse(doc) &&
               doc.fase === 'CORRENTE' &&
-              pode('DOCUMENTS_CLASSIFY', doc) && (
+              pode('CLASSIFICAR', doc) && (
                 <ClassificarNaLinha
                   nome={doc.nome}
                   onClassificar={() => setJanela({ tipo: 'classificar', doc })}
@@ -132,9 +133,9 @@ export function DocumentsTable({
           rowActions({
             abrir: `/documents/${doc.id}`,
             baixar: () => downloadDocument.mutate({ id: doc.id, filename: doc.arquivoNome }),
-            editar: pode('DOCUMENTS_EDIT', doc) && (() => setJanela({ tipo: 'editar', doc })),
+            editar: pode('EDITAR_DOCUMENTOS', doc) && (() => setJanela({ tipo: 'editar', doc })),
             // No GED a exclusão direta não existe: o menu pede a exclusão, que outro usuário aprova.
-            excluir: pode('DOCUMENTS_DELETE', doc) &&
+            excluir: pode('EXCLUIR', doc) &&
               !doc.exclusaoPendente && {
                 label: isGed ? 'Pedir exclusão' : 'Excluir',
                 onSelect: () => setJanela({ tipo: 'excluir', doc }),

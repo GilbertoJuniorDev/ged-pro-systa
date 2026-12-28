@@ -2,9 +2,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import type { PermissaoDoDepartamento } from '@ged/types';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { DocumentsPageClient } from '@/app/(dashboard)/documents/_components/documents-page-client';
 import { ArquivosPageClient } from '@/app/(dashboard)/documents/arquivos/_components/arquivos-page-client';
+import { comPerfil, perfilCom } from '../../../../test/perfil';
 
 // As telas e os hooks de verdade: só a sessão, a URL e a rede são simuladas.
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -43,7 +45,7 @@ const pagina = (...itens: unknown[]) => ({ data: itens, total: itens.length, pag
 
 interface Usuario {
   readonly modoUso?: 'RED' | 'GED';
-  readonly permissoes?: readonly string[];
+  readonly permissoes?: readonly PermissaoDoDepartamento[];
 }
 
 const TELAS = {
@@ -54,21 +56,23 @@ const TELAS = {
 function abrir(
   nome: keyof typeof TELAS,
   search = '',
-  { modoUso = 'GED', permissoes = ['ARQUIVOS_MANAGE', 'DOSSIES_MANAGE'] }: Usuario = {},
+  { modoUso = 'GED', permissoes = ['GERENCIAR_ARQUIVOS', 'GERENCIAR_DOSSIES'] }: Usuario = {},
 ) {
   jest.mocked(usePathname).mockReturnValue(TELAS[nome].path);
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
   (useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        id: 'u1', role: 'VIEWER', accessToken: 't', modoUso, permissoes, modulos: ['documentos'],
-        departamentos: [FIN, RH], selectedDepartmentId: FIN.id,
+        id: 'u1', role: 'VIEWER', accessToken: 't', modoUso, departamentoAtivo: FIN,
       },
     },
     status: 'authenticated',
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{TELAS[nome].tela}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>{TELAS[nome].tela}</QueryClientProvider>,
+    comPerfil(perfilCom([{ ...FIN, permissoes }, RH])),
+  );
 }
 
 /** Filtros da última consulta a um recurso. */
