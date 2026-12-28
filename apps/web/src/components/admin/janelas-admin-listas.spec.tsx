@@ -150,7 +150,9 @@ describe('departamentos na lista de usuários', () => {
   const RESPOSTAS: Readonly<Record<string, unknown>> = {
     '/perfis': PERFIS,
     '/perfis/concessao': {
-      empresa: {}, departamentos: { d1: {} }, demaisDepartamentos: { consulta: ['ACESSAR_SIGILOSOS'] },
+      empresa: {},
+      departamentos: { d1: {}, d2: { consulta: ['ACESSAR_SIGILOSOS'] } },
+      demaisDepartamentos: { consulta: ['EXCLUIR', 'ACESSAR_SIGILOSOS'] },
     },
   };
 
@@ -195,13 +197,28 @@ describe('departamentos na lista de usuários', () => {
     await abrirCom(em('d0', 'd1'));
     fireEvent.click(screen.getByRole('button', { name: /^Ações/ }));
 
-    for (const nome of ['Desativar usuário', 'Excluir usuário']) {
+    for (const [nome, faltam] of [
+      ['Desativar usuário', '"Excluir"'],
+      ['Excluir usuário', '"Excluir", "Acessar sigilosos"'],
+    ] as const) {
       expect(acao(nome)).toHaveAttribute('aria-disabled', 'true');
       expect(acao(nome)).toHaveAccessibleDescription(
-        'Só age nesta conta quem tem as permissões dela. Você não tem "Acessar sigilosos".',
+        `Só age nesta conta quem tem as permissões dela. Você não tem ${faltam}.`,
       );
     }
     expect(acao('Editar usuário')).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it.each([
+    [true, 'Desativar usuário', false],
+    [false, 'Ativar usuário', true],
+  ])('should count Acessar sigilosos to activate and to remove, but not to deactivate (active: %s)', async (isActive, nome, bloqueado) => {
+    const bloqueada = (item: string) => screen.getByRole('menuitem', { name: item }).getAttribute('aria-disabled') === 'true';
+    await abrirCom({ ...em('d2'), isActive });
+    fireEvent.click(screen.getByRole('button', { name: /^Ações/ }));
+
+    expect(bloqueada(nome)).toBe(bloqueado);
+    expect(bloqueada('Excluir usuário')).toBe(true);
   });
 
   it('should offer both for who has the perfil only where the signed-in person can take it away', async () => {

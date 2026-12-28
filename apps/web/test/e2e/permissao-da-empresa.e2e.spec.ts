@@ -204,7 +204,7 @@ test('quem só troca o Modo de uso vê só essa parte da tela da empresa', async
   expect(recusas).toEqual([]);
 });
 
-test('o Administrador não desativa nem exclui quem tem uma permissão que ele não tem, e lê o motivo', async () => {
+test('o Administrador desativa quem acessa sigilosos, mas não reativa nem exclui, e lê o motivo', async () => {
   test.setTimeout(240_000);
   const perfilId = perfilSoCom('ACESSAR_SIGILOSOS');
   const [setor] = await comoAdmin<readonly { id: string }[]>('GET', '/departments');
@@ -216,8 +216,12 @@ test('o Administrador não desativa nem exclui quem tem uma permissão que ele n
   await page.goto('/admin/users');
   const acoes = page.getByRole('row').filter({ hasText: TITO.email }).getByRole('button', { name: /^Ações de / });
   await acoes.click();
+  await expect(page.getByRole('menuitem', { name: /^Excluir usuário/ })).toBeDisabled();
+  await page.getByRole('menuitem', { name: /^Desativar usuário/ }).click();
+  await expect(page.getByRole('row').filter({ hasText: TITO.email })).toContainText('Inativo');
+  await acoes.click();
   const motivo = /Só age nesta conta quem tem as permissões dela\. Você não tem "Acessar sigilosos"\./;
-  for (const nome of [/^Desativar usuário/, /^Excluir usuário/]) {
+  for (const nome of [/^Ativar usuário/, /^Excluir usuário/]) {
     const item = page.getByRole('menuitem', { name: nome });
     await expect(item).toBeDisabled();
     await expect(page.getByRole('menu')).toContainText(motivo);
@@ -226,7 +230,7 @@ test('o Administrador não desativa nem exclui quem tem uma permissão que ele n
   if (!(await page.getByRole('menu').isVisible())) await acoes.click(); // mudar a largura fecha o menu
   await page.getByRole('menuitem', { name: 'Ver detalhes' }).click();
   await page.getByRole('button', { name: 'Credenciais' }).click();
-  await expect(page.getByRole('button', { name: /Desativar/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Ativar', exact: true })).toBeDisabled();
   await expect(page.getByText(motivo)).toBeVisible();
   await medir('credenciais');
 });

@@ -212,6 +212,20 @@ export function permissoesVisiveis(
   );
 }
 
+/** O que se faz com a conta de outra pessoa. */
+export type AcaoNaConta = 'desativar' | 'ativar' | 'excluir';
+
+/**
+ * Das permissões da pessoa que faltam a quem age, as que impedem a ação. Desativar protege e não dá
+ * acesso a ninguém: "Acessar sigilosos" não conta, e um Administrador sempre pode bloquear alguém.
+ */
+export function permissoesQueImpedem(
+  acao: AcaoNaConta,
+  faltam: readonly CodigoPermissao[],
+): readonly CodigoPermissao[] {
+  return acao === 'desativar' ? faltam.filter((codigo) => codigo !== 'ACESSAR_SIGILOSOS') : faltam;
+}
+
 /**
  * Ids dos perfis que toda instalação recebe pela migration. São fixos porque a empresa pode mudar
  * o nome e as permissões deles: nunca procure um perfil pronto pelo nome.

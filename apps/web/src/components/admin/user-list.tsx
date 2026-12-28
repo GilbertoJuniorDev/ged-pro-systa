@@ -12,7 +12,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { ROLE } from '@ged/types';
+import { ROLE, type AcaoNaConta } from '@ged/types';
 import type { UserDto } from '@/types';
 import { useDepartments } from '@/hooks/use-departments';
 import { useModoUso } from '@/hooks/use-modo-uso';
@@ -73,8 +73,8 @@ export function UserList() {
 
   function acoes(user: UserDto): readonly MenuAction[] {
     const isSelf = user.id === currentUserId;
-    const impedimento = (verbo: string) =>
-      isSelf ? `Você não pode ${verbo} o próprio usuário.` : motivoParaNaoAgirNaConta(user, concessao, modoUso);
+    const impedimento = (acao: AcaoNaConta) =>
+      isSelf ? `Você não pode ${acao} o próprio usuário.` : motivoParaNaoAgirNaConta(acao, user, concessao, modoUso);
     return [
       { label: 'Ver detalhes', icon: SquareArrowOutUpRight, href: `/admin/users/${user.id}` },
       {

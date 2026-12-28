@@ -67,10 +67,12 @@ it('should keep deactivating somebody else available', () => {
 
 it('should not deactivate who has a permission the signed-in person lacks, and say why', async () => {
   abrirAba('Credenciais', 'outra-pessoa', {
-    '/perfis/concessao': { empresa: {}, departamentos: {}, demaisDepartamentos: { consulta: ['ACESSAR_SIGILOSOS'] } },
+    '/perfis/concessao': {
+      empresa: {}, departamentos: {}, demaisDepartamentos: { consulta: ['BAIXAR', 'ACESSAR_SIGILOSOS'] },
+    },
   });
 
-  expect(await screen.findByText(/Só age nesta conta.*Você não tem "Acessar sigilosos"/)).toBeInTheDocument();
+  expect(await screen.findByText(/Só age nesta conta.*Você não tem "Baixar"\./)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Desativar' })).toBeDisabled();
 });
 

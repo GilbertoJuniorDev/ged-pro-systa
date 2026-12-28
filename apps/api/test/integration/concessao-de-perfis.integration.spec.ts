@@ -289,12 +289,25 @@ describe('Dar perfis às pessoas (integration)', () => {
       expect(banco.linhas(RefreshToken)).toHaveLength(1);
     });
 
-    it('should let nobody deactivate or remove themselves or the Super Admin', async () => {
-      for (const alvo of [ada, systa]) {
-        await pedir(ada, 'patch', `/users/${alvo.id}/status`, { isActive: false }).expect(400);
-        await pedir(ada, 'delete', `/users/${alvo.id}`).expect(400);
-      }
+    it('should let nobody deactivate or remove themselves', async () => {
+      await pedir(ada, 'patch', `/users/${ada.id}/status`, { isActive: false }).expect(400);
+      await pedir(ada, 'delete', `/users/${ada.id}`).expect(400);
+
       expect(banco.linhas(User)).toHaveLength(3);
+    });
+
+    it('should let nobody deactivate or remove a Super Admin, who does not exist for the others', async () => {
+      const outra = pessoa('Outra', { role: 'SUPER_ADMIN' });
+
+      for (const isActive of [false, true]) {
+        const { body } = await pedir(ada, 'patch', `/users/${systa.id}/status`, { isActive }).expect(404);
+        expect(body.error.message).toBe('Usuário não encontrado');
+      }
+      await pedir(ada, 'delete', `/users/${systa.id}`).expect(404);
+
+      await pedir(systa, 'patch', `/users/${outra.id}/status`, { isActive: false }).expect(400);
+      await pedir(systa, 'delete', `/users/${outra.id}`).expect(400);
+      expect(banco.linhas(User).filter((u) => u.isActive)).toHaveLength(4);
     });
 
     it('should let only a Super Admin read or change the account of one', async () => {
@@ -321,16 +334,34 @@ describe('Dar perfis às pessoas (integration)', () => {
         vincular(ana, rh, consulta);
         vincular(ana, fin, comSigilosos);
 
-        const { body } = await ativar(ada, false).expect(403);
-        await excluir(ada).expect(403);
+        const { body } = await excluir(ada).expect(403);
 
         expect(body.error.message).toBe(
           'Você não pode agir na conta de Ana, que tem permissões que você não tem: "Acessar sigilosos".',
         );
-        expect(estaAtiva()).toBe(true);
         ana.isActive = false;
         await ativar(ada, true).expect(403);
         expect(estaAtiva()).toBe(false);
+      });
+
+      it('should not count Acessar sigilosos to deactivate, which gives nobody access', async () => {
+        vincular(ana, fin, comSigilosos);
+
+        await ativar(ada, false).expect(200);
+
+        expect(estaAtiva()).toBe(false);
+      });
+
+      it('should still count the other permissions to deactivate, and name only those', async () => {
+        semTodosOsDepartamentos();
+        vincular(ana, fin, comSigilosos);
+
+        const { body } = await ativar(ada, false).expect(403);
+
+        expect(body.error.message).toBe(
+          'Você não pode agir na conta de Ana, que tem permissões que você não tem: "Visualizar".',
+        );
+        expect(estaAtiva()).toBe(true);
       });
 
       it('should require the permissions in the same departamento, and not in another one', async () => {

@@ -58,7 +58,7 @@ function DadosTab({ user }: { user: UserDto }) {
   const impedimento =
     session?.user?.id === user.id
       ? 'Você não pode desativar o próprio usuário.'
-      : motivoParaNaoAgirNaConta(user, concessao, modoUso);
+      : motivoParaNaoAgirNaConta(user.isActive ? 'desativar' : 'ativar', user, concessao, modoUso);
 
   const {
     register,
