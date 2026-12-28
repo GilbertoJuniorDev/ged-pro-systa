@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
+import { getDataSourceToken } from '@nestjs/typeorm';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import type { Perfil } from '@ged/database';
@@ -12,9 +13,11 @@ import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
+import { DarPerfisService } from '@/modules/perfis/concessao/dar-perfis.service';
 import { PerfisController } from '@/modules/perfis/perfis.controller';
 import { PerfisService, PERFIL_REPOSITORY } from '@/modules/perfis/perfis.service';
 import { contaDoToken } from '../fakes/acesso.fakes';
+import { BancoFalso } from '../fakes/banco.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
@@ -51,6 +54,8 @@ describe('Perfis (integration)', () => {
       controllers: [PerfisController],
       providers: [
         PerfisService,
+        DarPerfisService,
+        { provide: getDataSourceToken(), useValue: new BancoFalso().dataSource },
         { provide: PERFIL_REPOSITORY, useValue: { findAll: () => Promise.resolve([CONSULTA]) } },
         JwtStrategy,
         contaDoToken,

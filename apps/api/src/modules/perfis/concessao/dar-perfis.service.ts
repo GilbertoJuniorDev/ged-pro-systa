@@ -63,7 +63,7 @@ export class DarPerfisService {
       if (novo === undefined || (novo !== null && novo.escopo !== escopo)) {
         throw new BadRequestException('Perfil não encontrado');
       }
-      const anterior = (anteriorId !== null && perfis.get(anteriorId)) || null;
+      const anterior = anteriorId === null ? null : (perfis.get(anteriorId) ?? null);
       for (const perfil of [anterior, novo]) {
         if (perfil) this.exigirPoderConceder(autor, perfil, departamento);
       }
