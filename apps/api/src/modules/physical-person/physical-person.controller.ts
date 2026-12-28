@@ -2,11 +2,11 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   UseGuards,
@@ -41,13 +41,10 @@ export class PhysicalPersonController {
   @Get()
   @ApiOperation({ summary: 'Get physical person profile' })
   async findOne(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @CurrentUser() user: JwtPayload,
   ): Promise<PhysicalPersonResponseDto> {
-    const pf = await this.physicalPersonService.findByUserId(userId);
-    if (user.role !== 'ADMIN' && user.sub !== userId) {
-      throw new ForbiddenException('Acesso negado');
-    }
+    const pf = await this.physicalPersonService.findByUserId(user.sub, userId);
     return new PhysicalPersonResponseDto({
       id: pf.id,
       userId: pf.userId,
@@ -62,11 +59,11 @@ export class PhysicalPersonController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create physical person profile' })
   async create(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @Body() dto: CreatePhysicalPersonDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<PhysicalPersonResponseDto> {
-    const pf = await this.physicalPersonService.create(user.sub, user.role, userId, {
+    const pf = await this.physicalPersonService.create(user.sub, userId, {
       userId,
       nome: dto.nome,
       sobrenome: dto.sobrenome,
@@ -85,11 +82,11 @@ export class PhysicalPersonController {
   @Patch()
   @ApiOperation({ summary: 'Update physical person profile' })
   async update(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @Body() dto: UpdatePhysicalPersonDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<PhysicalPersonResponseDto> {
-    const pf = await this.physicalPersonService.update(user.sub, user.role, userId, {
+    const pf = await this.physicalPersonService.update(user.sub, userId, {
       nome: dto.nome,
       sobrenome: dto.sobrenome,
       cpf: dto.cpf,
@@ -109,10 +106,10 @@ export class PhysicalPersonController {
   @Get('addresses')
   @ApiOperation({ summary: 'List addresses' })
   async findAddresses(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @CurrentUser() user: JwtPayload,
   ): Promise<AddressResponseDto[]> {
-    const addresses = await this.physicalPersonService.findAddresses(user.sub, user.role, userId);
+    const addresses = await this.physicalPersonService.findAddresses(user.sub, userId);
     return addresses.map((e) =>
       new AddressResponseDto({
         id: e.id,
@@ -134,11 +131,11 @@ export class PhysicalPersonController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create an address' })
   async createAddress(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @Body() dto: CreateAddressDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<AddressResponseDto> {
-    const e = await this.physicalPersonService.createAddress(user.sub, user.role, userId, {
+    const e = await this.physicalPersonService.createAddress(user.sub, userId, {
       tipo: ADDRESS_TYPE[dto.tipo as keyof typeof ADDRESS_TYPE] ?? dto.tipo,
       logradouro: dto.logradouro,
       numero: dto.numero,
@@ -166,13 +163,13 @@ export class PhysicalPersonController {
   @Patch('addresses/:addressId')
   @ApiOperation({ summary: 'Update an address' })
   async updateAddress(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @Param('addressId') addressId: string,
     @Body() dto: UpdateAddressDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<AddressResponseDto> {
     const e = await this.physicalPersonService.updateAddress(
-      user.sub, user.role, userId, addressId, dto,
+      user.sub, userId, addressId, dto,
     );
     return new AddressResponseDto({
       id: e.id,
@@ -193,11 +190,11 @@ export class PhysicalPersonController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete an address' })
   async removeAddress(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @Param('addressId') addressId: string,
     @CurrentUser() user: JwtPayload,
   ): Promise<void> {
-    await this.physicalPersonService.removeAddress(user.sub, user.role, userId, addressId);
+    await this.physicalPersonService.removeAddress(user.sub, userId, addressId);
   }
 
   // ── Phones ────────────────────────────────────────────────────────
@@ -205,10 +202,10 @@ export class PhysicalPersonController {
   @Get('phones')
   @ApiOperation({ summary: 'List phones' })
   async findPhones(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @CurrentUser() user: JwtPayload,
   ): Promise<PhoneResponseDto[]> {
-    const phones = await this.physicalPersonService.findPhones(user.sub, user.role, userId);
+    const phones = await this.physicalPersonService.findPhones(user.sub, userId);
     return phones.map((t) =>
       new PhoneResponseDto({
         id: t.id,
@@ -224,11 +221,11 @@ export class PhysicalPersonController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a phone' })
   async createPhone(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @Body() dto: CreatePhoneDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<PhoneResponseDto> {
-    const t = await this.physicalPersonService.createPhone(user.sub, user.role, userId, {
+    const t = await this.physicalPersonService.createPhone(user.sub, userId, {
       tipo: PHONE_TYPE[dto.tipo as keyof typeof PHONE_TYPE] ?? dto.tipo,
       numero: dto.numero,
     });
@@ -244,13 +241,13 @@ export class PhysicalPersonController {
   @Patch('phones/:phoneId')
   @ApiOperation({ summary: 'Update a phone' })
   async updatePhone(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @Param('phoneId') phoneId: string,
     @Body() dto: UpdatePhoneDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<PhoneResponseDto> {
     const t = await this.physicalPersonService.updatePhone(
-      user.sub, user.role, userId, phoneId, dto,
+      user.sub, userId, phoneId, dto,
     );
     return new PhoneResponseDto({
       id: t.id,
@@ -265,11 +262,11 @@ export class PhysicalPersonController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a phone' })
   async removePhone(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @Param('phoneId') phoneId: string,
     @CurrentUser() user: JwtPayload,
   ): Promise<void> {
-    await this.physicalPersonService.removePhone(user.sub, user.role, userId, phoneId);
+    await this.physicalPersonService.removePhone(user.sub, userId, phoneId);
   }
 }
 

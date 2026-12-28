@@ -1,4 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
+import { getDataSourceToken } from '@nestjs/typeorm';
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   PhysicalPersonService,
@@ -9,7 +10,8 @@ import {
 import type { IPhysicalPersonRepository } from './interfaces/physical-person-repository.interface';
 import type { IAddressRepository } from './interfaces/address-repository.interface';
 import type { IPhoneRepository } from './interfaces/phone-repository.interface';
-import type { Address, PhysicalPerson } from '@ged/database';
+import { Perfil, User, type Address, type PhysicalPerson } from '@ged/database';
+import { BancoFalso } from '../../../test/fakes/banco.fakes';
 
 const mockPf = (overrides: Partial<PhysicalPerson> = {}): PhysicalPerson =>
   ({
@@ -73,9 +75,20 @@ describe('PhysicalPersonService', () => {
       remove: jest.fn(),
     } as jest.Mocked<IPhoneRepository>;
 
+    const banco = new BancoFalso();
+    const gerente = banco.inserir(Perfil, {
+      nome: 'Gerente de pessoas', escopo: 'EMPRESA', permissoes: ['GERENCIAR_USUARIOS_PERFIS'],
+    });
+    const conta = (id: string, perfilEmpresaId: string | null) =>
+      banco.inserir(User, { id, role: 'VIEWER', isActive: true, perfilEmpresaId });
+    conta('user-1', null);
+    conta('other-user', null);
+    conta('admin-id', gerente.id);
+
     const testModule: TestingModule = await Test.createTestingModule({
       providers: [
         PhysicalPersonService,
+        { provide: getDataSourceToken(), useValue: banco.dataSource },
         { provide: PHYSICAL_PERSON_REPOSITORY, useValue: mockPfRepository },
         { provide: ADDRESS_REPOSITORY, useValue: mockAddressRepository },
         { provide: PHONE_REPOSITORY, useValue: mockPhoneRepository },
@@ -99,7 +112,7 @@ describe('PhysicalPersonService', () => {
       mockPfRepository.findByCpf.mockResolvedValue(null);
       mockPfRepository.create.mockResolvedValue(pf);
 
-      const result = await service.create('user-1', 'VIEWER', 'user-1', baseData);
+      const result = await service.create('admin-id', 'user-1', baseData);
 
       expect(result).toEqual(pf);
       expect(mockPfRepository.create).toHaveBeenCalledWith(baseData);
@@ -109,7 +122,7 @@ describe('PhysicalPersonService', () => {
       mockPfRepository.findByUserId.mockResolvedValue(mockPf());
 
       await expect(
-        service.create('user-1', 'VIEWER', 'user-1', baseData),
+        service.create('admin-id', 'user-1', baseData),
       ).rejects.toThrow(ConflictException);
     });
 
@@ -118,23 +131,23 @@ describe('PhysicalPersonService', () => {
       mockPfRepository.findByCpf.mockResolvedValue(mockPf({ userId: 'other-user' }));
 
       await expect(
-        service.create('user-1', 'VIEWER', 'user-1', baseData),
+        service.create('admin-id', 'user-1', baseData),
       ).rejects.toThrow(ConflictException);
     });
 
-    it('should throw ForbiddenException when requester is not owner and not ADMIN', async () => {
+    it('should throw ForbiddenException when requester is neither the person nor manages usuários', async () => {
       await expect(
-        service.create('other-user', 'VIEWER', 'user-1', baseData),
+        service.create('other-user', 'user-1', baseData),
       ).rejects.toThrow(ForbiddenException);
     });
 
-    it('should allow ADMIN to create profile for any user', async () => {
+    it('should let who manages usuários create the profile of any user', async () => {
       const pf = mockPf();
       mockPfRepository.findByUserId.mockResolvedValue(null);
       mockPfRepository.findByCpf.mockResolvedValue(null);
       mockPfRepository.create.mockResolvedValue(pf);
 
-      const result = await service.create('admin-id', 'ADMIN', 'user-1', baseData);
+      const result = await service.create('admin-id', 'user-1', baseData);
 
       expect(result).toEqual(pf);
     });
@@ -147,14 +160,14 @@ describe('PhysicalPersonService', () => {
       mockPfRepository.findByUserId.mockResolvedValue(pf);
       mockPfRepository.update.mockResolvedValue(updated);
 
-      const result = await service.update('user-1', 'VIEWER', 'user-1', { nome: 'José' });
+      const result = await service.update('user-1', 'user-1', { nome: 'José' });
 
       expect(result).toEqual(updated);
     });
 
-    it('should throw ForbiddenException when requester is not owner and not ADMIN', async () => {
+    it('should throw ForbiddenException when requester is neither the person nor manages usuários', async () => {
       await expect(
-        service.update('other-user', 'VIEWER', 'user-1', { nome: 'José' }),
+        service.update('other-user', 'user-1', { nome: 'José' }),
       ).rejects.toThrow(ForbiddenException);
     });
 
@@ -162,7 +175,7 @@ describe('PhysicalPersonService', () => {
       mockPfRepository.findByUserId.mockResolvedValue(null);
 
       await expect(
-        service.update('user-1', 'VIEWER', 'user-1', { nome: 'José' }),
+        service.update('user-1', 'user-1', { nome: 'José' }),
       ).rejects.toThrow(NotFoundException);
     });
   });
@@ -175,7 +188,7 @@ describe('PhysicalPersonService', () => {
       mockAddressRepository.findById.mockResolvedValue(address);
 
       await expect(
-        service.removeAddress('user-1', 'VIEWER', 'user-1', 'addr-1'),
+        service.removeAddress('user-1', 'user-1', 'addr-1'),
       ).rejects.toThrow(NotFoundException);
     });
   });

@@ -6,12 +6,12 @@ import { APP_GUARD, Reflector } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
-import { PhysicalPerson, User } from '@ged/database';
+import { Address, Perfil, Phone, PhysicalPerson, User } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
+import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { PhysicalPersonController } from '@/modules/physical-person/physical-person.controller';
 import {
@@ -20,6 +20,8 @@ import {
   PHYSICAL_PERSON_REPOSITORY,
   PhysicalPersonService,
 } from '@/modules/physical-person/physical-person.service';
+import { AddressRepository } from '@/modules/physical-person/address.repository';
+import { PhoneRepository } from '@/modules/physical-person/phone.repository';
 import { PhysicalPersonRepository } from '@/modules/physical-person/physical-person.repository';
 import { DarPerfisService } from '@/modules/perfis/concessao/dar-perfis.service';
 import { MudancaDeContasService } from '@/modules/perfis/concessao/mudanca-de-contas.service';
@@ -28,24 +30,34 @@ import { CreateUserWithProfileUseCase } from '@/modules/users/use-cases/create-u
 import { UpdateUserUseCase } from '@/modules/users/use-cases/update-user.use-case';
 import { UsersController } from '@/modules/users/users.controller';
 import { UsersService } from '@/modules/users/users.service';
-import { contaDoToken } from '../fakes/acesso.fakes';
 import { BancoFalso } from '../fakes/banco.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const CPF_ANA = '52998224725';
 const CPF_BIA = '39053344705';
+const SYSTA = '00000000-0000-4000-8000-0000000000a1';
+const GERENTE = '00000000-0000-4000-8000-0000000000a2';
+const ANA = '00000000-0000-4000-8000-0000000000b1';
+const BIA = '00000000-0000-4000-8000-0000000000b2';
 
 describe('Dados pessoais (integration)', () => {
   let app: INestApplication;
-  let token: string;
   const banco = new BancoFalso();
 
   // O banco falso iguala nulo a nulo, ao contrário do Postgres: procurar por "sem CPF" acharia
   // outra pessoa.
   const pessoas = () => banco.linhas(PhysicalPerson);
 
-  const http = (metodo: 'get' | 'post' | 'patch', caminho: string, corpo?: object) =>
-    request(app.getHttpServer())[metodo](caminho).set('Authorization', `Bearer ${token}`).send(corpo);
+  type Metodo = 'get' | 'post' | 'patch' | 'delete';
+
+  // O papel do token não vale nada: quem a pessoa é está no banco.
+  const pedir = (quem: string, metodo: Metodo, caminho: string, corpo?: object) =>
+    request(app.getHttpServer())
+      [metodo](caminho)
+      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: quem, email: 'x@ged.local', role: 'ADMIN' })}`)
+      .send(corpo);
+
+  const http = (metodo: Metodo, caminho: string, corpo?: object) => pedir(SYSTA, metodo, caminho, corpo);
 
   const cadastrar = (email: string, pessoaFisica: object) =>
     http('post', '/users', { name: 'Ana Souza', email, password: 'Senha-Teste-1', pessoaFisica });
@@ -62,8 +74,10 @@ describe('Dados pessoais (integration)', () => {
         PhysicalPersonService,
         { provide: PHYSICAL_PERSON_REPOSITORY, useClass: PhysicalPersonRepository },
         { provide: getRepositoryToken(PhysicalPerson), useValue: banco.repositorio(PhysicalPerson) },
-        { provide: ADDRESS_REPOSITORY, useValue: {} },
-        { provide: PHONE_REPOSITORY, useValue: {} },
+        { provide: ADDRESS_REPOSITORY, useClass: AddressRepository },
+        { provide: getRepositoryToken(Address), useValue: banco.repositorio(Address) },
+        { provide: PHONE_REPOSITORY, useClass: PhoneRepository },
+        { provide: getRepositoryToken(Phone), useValue: banco.repositorio(Phone) },
         CreateUserWithProfileUseCase,
         DarPerfisService,
         MudancaDeContasService,
@@ -73,9 +87,8 @@ describe('Dados pessoais (integration)', () => {
         { provide: UserDepartmentsService, useValue: { findByUserId: () => Promise.resolve([]) } },
         { provide: AuditLogsService, useValue: { log: () => Promise.resolve() } },
         JwtStrategy,
-        contaDoToken,
+        ContaAtualService,
         Reflector,
-        RolesGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -89,7 +102,6 @@ describe('Dados pessoais (integration)', () => {
     app.useGlobalFilters(new HttpExceptionFilter());
     app.useGlobalInterceptors(new TransformInterceptor());
     await app.init();
-    token = moduleRef.get(JwtService).sign({ sub: 'admin', email: 'admin@ged.local', role: 'ADMIN' });
   });
 
   afterAll(async () => {
@@ -98,7 +110,16 @@ describe('Dados pessoais (integration)', () => {
 
   beforeEach(() => {
     banco.limpar();
-    banco.inserir(User, { id: 'admin', role: 'SUPER_ADMIN', isActive: true });
+    const gerente = banco.inserir(Perfil, {
+      nome: 'Gerente de pessoas', escopo: 'EMPRESA', permissoes: ['GERENCIAR_USUARIOS_PERFIS'],
+    });
+    const auditor = banco.inserir(Perfil, { nome: 'Auditor', escopo: 'EMPRESA', permissoes: ['CONSULTAR_AUDITORIA'] });
+    const conta = (id: string, dados: Partial<User>) =>
+      banco.inserir(User, { id, role: 'VIEWER', isActive: true, perfilEmpresaId: null, ...dados });
+    conta(SYSTA, { role: 'SUPER_ADMIN' });
+    conta(GERENTE, { perfilEmpresaId: gerente.id });
+    conta(ANA, { perfilEmpresaId: auditor.id });
+    conta(BIA, {});
   });
 
   describe('cadastro de usuário', () => {
@@ -134,20 +155,20 @@ describe('Dados pessoais (integration)', () => {
     const rota = (userId: string) => `/users/${userId}/physical-person`;
 
     it('should create, read and edit a person without CPF', async () => {
-      await http('post', rota('u1'), { nome: 'Ana', sobrenome: 'Souza' }).expect(201);
-      await http('post', rota('u2'), { nome: 'Bia', sobrenome: 'Lima' }).expect(201);
-      await http('patch', rota('u1'), { nome: 'Aline', cpf: '' }).expect(200);
+      await http('post', rota(ANA), { nome: 'Ana', sobrenome: 'Souza' }).expect(201);
+      await http('post', rota(BIA), { nome: 'Bia', sobrenome: 'Lima' }).expect(201);
+      await http('patch', rota(ANA), { nome: 'Aline', cpf: '' }).expect(200);
 
-      const { body } = await http('get', rota('u1')).expect(200);
+      const { body } = await http('get', rota(ANA)).expect(200);
       expect(body.data).toEqual({
-        id: expect.any(String), userId: 'u1', nome: 'Aline', sobrenome: 'Souza', cpf: null, createdAt: '2026-01-01T00:00:00.000Z',
+        id: expect.any(String), userId: ANA, nome: 'Aline', sobrenome: 'Souza', cpf: null, createdAt: '2026-01-01T00:00:00.000Z',
       });
     });
 
     it('should add, keep and remove the CPF when editing', async () => {
-      await http('post', rota('u1'), { nome: 'Ana', sobrenome: 'Souza' }).expect(201);
+      await http('post', rota(ANA), { nome: 'Ana', sobrenome: 'Souza' }).expect(201);
       const cpfDepoisDe = async (dados: object): Promise<unknown> =>
-        (await http('patch', rota('u1'), dados).expect(200)).body.data.cpf;
+        (await http('patch', rota(ANA), dados).expect(200)).body.data.cpf;
 
       expect(await cpfDepoisDe({ cpf: '529.982.247-25' })).toBe(CPF_ANA);
       expect(await cpfDepoisDe({ nome: 'Aline' })).toBe(CPF_ANA);
@@ -156,18 +177,124 @@ describe('Dados pessoais (integration)', () => {
     });
 
     it('should refuse an invalid CPF or the one of another person when editing', async () => {
-      await http('post', rota('u1'), { nome: 'Ana', sobrenome: 'Souza', cpf: CPF_ANA }).expect(201);
-      await http('post', rota('u2'), { nome: 'Bia', sobrenome: 'Lima', cpf: CPF_BIA }).expect(201);
+      await http('post', rota(ANA), { nome: 'Ana', sobrenome: 'Souza', cpf: CPF_ANA }).expect(201);
+      await http('post', rota(BIA), { nome: 'Bia', sobrenome: 'Lima', cpf: CPF_BIA }).expect(201);
 
-      await http('patch', rota('u2'), { cpf: '12345678901' }).expect(400);
-      await http('patch', rota('u2'), { cpf: CPF_ANA }).expect(409);
+      await http('patch', rota(BIA), { cpf: '12345678901' }).expect(400);
+      await http('patch', rota(BIA), { cpf: CPF_ANA }).expect(409);
       expect(pessoas().map(({ cpf }) => cpf)).toEqual([CPF_ANA, CPF_BIA]);
     });
 
     it.each([{ dataNascimento: '1990-05-15' }, { sexo: 'F' }])('should not take %j', async (retirado) => {
-      await http('post', rota('u1'), { nome: 'Ana', sobrenome: 'Souza', ...retirado }).expect(400);
-      await http('post', rota('u1'), { nome: 'Ana', sobrenome: 'Souza' }).expect(201);
-      await http('patch', rota('u1'), retirado).expect(400);
+      await http('post', rota(ANA), { nome: 'Ana', sobrenome: 'Souza', ...retirado }).expect(400);
+      await http('post', rota(ANA), { nome: 'Ana', sobrenome: 'Souza' }).expect(201);
+      await http('patch', rota(ANA), retirado).expect(400);
+    });
+  });
+
+  describe('quem abre os dados pessoais', () => {
+    const NOME = { nome: 'Ana', sobrenome: 'Souza' };
+    const ENDERECO = {
+      tipo: 'RESIDENCIAL', logradouro: 'Rua A', numero: '10', bairro: 'Centro', cidade: 'São Paulo', estado: 'SP', cep: '01310100',
+    };
+    const TELEFONE = { tipo: 'CELULAR', numero: '11999990000' };
+    const rota = (userId: string) => `/users/${userId}/physical-person`;
+
+    /** Tudo o que se pode fazer com os dados de `alvo`, com o que cada pedido respondeu. */
+    const tudo = async (quem: string, alvo: string): Promise<number[]> => {
+      const endereco = banco.inserir(Address, { pessoaFisicaId: `pf-${alvo}`, tipo: 'RESIDENCIAL' });
+      const telefone = banco.inserir(Phone, { pessoaFisicaId: `pf-${alvo}`, tipo: 'CELULAR' });
+      const pedidos: [Metodo, string, object?][] = [
+        ['get', ''],
+        ['patch', '', { nome: 'Aline' }],
+        ['get', '/addresses'],
+        ['post', '/addresses', ENDERECO],
+        ['patch', `/addresses/${endereco.id}`, { numero: '11' }],
+        ['delete', `/addresses/${endereco.id}`],
+        ['get', '/phones'],
+        ['post', '/phones', TELEFONE],
+        ['patch', `/phones/${telefone.id}`, { numero: '11888880000' }],
+        ['delete', `/phones/${telefone.id}`],
+      ];
+      const respostas: number[] = [];
+      for (const [metodo, caminho, corpo] of pedidos) {
+        respostas.push((await pedir(quem, metodo, `${rota(alvo)}${caminho}`, corpo)).status);
+      }
+      return respostas;
+    };
+
+    const ACEITOS = [200, 200, 200, 201, 200, 204, 200, 201, 200, 204];
+    const todos = (status: number) => ACEITOS.map(() => status);
+    const comDados = (userId: string, dados: Partial<PhysicalPerson> = {}) =>
+      banco.inserir(PhysicalPerson, { id: `pf-${userId}`, userId, ...NOME, cpf: null, ...dados });
+
+    it.each([
+      ['the person', ANA],
+      ['who manages usuários e perfis', GERENTE],
+      ['the Super Admin', SYSTA],
+    ])('should open every one of them to %s', async (_caso, quem) => {
+      comDados(ANA);
+
+      expect(await tudo(quem, ANA)).toEqual(ACEITOS);
+    });
+
+    it('should let the Super Admin and who manages usuários e perfis register the dados of someone', async () => {
+      await pedir(SYSTA, 'post', rota(ANA), { ...NOME, cpf: CPF_ANA }).expect(201);
+      await pedir(GERENTE, 'post', rota(BIA), { ...NOME, cpf: CPF_BIA }).expect(201);
+    });
+
+    it('should refuse anyone else the same way, whether or not there is something to see', async () => {
+      const ninguem = '00000000-0000-4000-8000-0000000000c1';
+      comDados(BIA);
+
+      expect(await tudo(ANA, BIA)).toEqual(todos(403));
+      expect(await tudo(ANA, GERENTE)).toEqual(todos(403));
+      expect(await tudo(ANA, SYSTA)).toEqual(todos(403));
+      expect(await tudo(ANA, ninguem)).toEqual(todos(403));
+      await pedir(ANA, 'post', rota(GERENTE), NOME).expect(403);
+    });
+
+    it('should hide the dados of the Super Admin from who is not one', async () => {
+      comDados(SYSTA);
+
+      expect(await tudo(GERENTE, SYSTA)).toEqual(todos(404));
+      await pedir(GERENTE, 'post', rota(SYSTA), NOME).expect(404);
+    });
+
+    it('should answer 404 to who manages usuários for someone who does not exist, and 400 for an invalid id', async () => {
+      await pedir(GERENTE, 'post', rota('00000000-0000-4000-8000-0000000000c1'), NOME).expect(404);
+      await pedir(GERENTE, 'get', rota('ana')).expect(400);
+    });
+
+    it('should let the person register and edit their own dados, but never the CPF', async () => {
+      await pedir(ANA, 'post', rota(ANA), { ...NOME, cpf: CPF_ANA }).expect(403);
+      await pedir(ANA, 'post', rota(ANA), NOME).expect(201);
+
+      const { body } = await pedir(ANA, 'patch', rota(ANA), { cpf: CPF_ANA }).expect(403);
+
+      expect(body.error.message).toBe('Só quem gerencia usuários e perfis altera o CPF');
+      expect(pessoas().map(({ cpf }) => cpf)).toEqual([null]);
+    });
+
+    it('should let the person neither change nor remove their CPF, but send it back as it is', async () => {
+      comDados(ANA, { cpf: CPF_ANA });
+
+      await pedir(ANA, 'patch', rota(ANA), { cpf: CPF_BIA }).expect(403);
+      await pedir(ANA, 'patch', rota(ANA), { nome: 'Aline', cpf: null }).expect(403);
+      await pedir(ANA, 'patch', rota(ANA), { nome: 'Aline', cpf: '529.982.247-25' }).expect(200);
+
+      expect(pessoas()).toMatchObject([{ nome: 'Aline', cpf: CPF_ANA }]);
+    });
+
+    it('should let who manages usuários e perfis change any CPF, their own included', async () => {
+      comDados(ANA);
+      comDados(GERENTE);
+
+      await pedir(GERENTE, 'patch', rota(ANA), { cpf: CPF_ANA }).expect(200);
+      await pedir(GERENTE, 'patch', rota(GERENTE), { cpf: CPF_BIA }).expect(200);
+      await pedir(GERENTE, 'patch', rota(ANA), { cpf: null }).expect(200);
+
+      expect(pessoas().map(({ cpf }) => cpf)).toEqual([null, CPF_BIA]);
     });
   });
 });
