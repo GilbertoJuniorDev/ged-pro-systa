@@ -215,6 +215,8 @@ describe('Dar perfis às pessoas (integration)', () => {
       ['the same departamento twice', () => ({ departamentos: [em(fin, consulta), em(fin, gestor)] })],
       ['the old papel', () => ({ role: 'ADMIN' })],
       ['the old permissions', () => ({ permissaoIds: [] })],
+      ['null in the place of the departamentos', () => ({ departamentos: null })],
+      ['null in the place of the name', () => ({ name: null })],
     ])('should refuse %s', async (_caso, corpo) => {
       await editar(systa, ana, corpo()).expect(400);
 
@@ -230,6 +232,12 @@ describe('Dar perfis às pessoas (integration)', () => {
 
       const { passwordHash } = banco.linhas(User).find((u) => u.email === nova.email) ?? {};
       expect(await bcrypt.compare(nova.password, passwordHash ?? '')).toBe(true);
+    });
+
+    it('should refuse a person without the dados pessoais', async () => {
+      const { pessoaFisica: _sem, ...resto } = nova;
+
+      await pedir(ada, 'post', '/users', resto).expect(400);
     });
 
     it('should refuse a repeated e-mail or CPF', async () => {
@@ -288,6 +296,22 @@ describe('Dar perfis às pessoas (integration)', () => {
         await pedir(ada, 'delete', `/users/${alvo.id}`).expect(400);
       }
       expect(banco.linhas(User)).toHaveLength(3);
+    });
+
+    it('should let only a Super Admin change the name of one', async () => {
+      await editar(ada, systa, { name: 'Outro nome' }).expect(403);
+      expect(banco.linhas(User).find((u) => u.id === systa.id)?.name).toBe('Systa');
+
+      await editar(systa, systa, { name: 'Systa Suporte' }).expect(200);
+    });
+
+    it('should refuse an id that is not a UUID', async () => {
+      const invalida = { ...ana, id: 'ana' };
+
+      await pedir(ada, 'get', '/users/ana').expect(400);
+      await editar(ada, invalida, { name: 'Ana Lima' }).expect(400);
+      await pedir(ada, 'patch', '/users/ana/status', { isActive: false }).expect(400);
+      await pedir(ada, 'delete', '/users/ana').expect(400);
     });
 
     it('should remove only a person without records in the Auditoria', async () => {

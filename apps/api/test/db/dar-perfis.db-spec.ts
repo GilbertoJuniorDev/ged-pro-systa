@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { Department, Perfil, PhysicalPerson, ROLE, User, UserDepartment } from '@ged/database';
 import { PERFIL_PRONTO } from '@ged/types';
@@ -130,6 +130,23 @@ describe('Dar perfis (Postgres)', () => {
 
       expect(await dataSource.manager.existsBy(User, { email: ana.email })).toBe(false);
       await dataSource.manager.delete(Perfil, { id: comSigilosos });
+    });
+  });
+
+  describe('a própria conta', () => {
+    // O Postgres acha a mesma pessoa pelo id em maiúsculas.
+    it('should recognise the person however the id is written', async () => {
+      const ada = await administrador('ada');
+      await administrador('bia');
+      const antes = await perfisDe(ada);
+      const id = ada.toUpperCase();
+
+      await expect(contas.setActive(id, false, ada)).rejects.toThrow(BadRequestException);
+      await expect(contas.remove(id, ada)).rejects.toThrow(BadRequestException);
+      await expect(editar.execute(ada, id, { perfilEmpresaId: null })).rejects.toThrow(ForbiddenException);
+
+      expect(await perfisDe(ada)).toEqual(antes);
+      expect(await administradoresAtivos()).toBe(2);
     });
   });
 

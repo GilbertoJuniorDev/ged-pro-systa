@@ -7,6 +7,7 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Req,
@@ -83,7 +84,7 @@ export class UsersController {
 
   @Get(':id')
   @Roles(ROLE.ADMIN)
-  async findOne(@Param('id') id: string): Promise<UserResponseDto> {
+  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<UserResponseDto> {
     return this.responder(await this.buscar(id));
   }
 
@@ -91,7 +92,7 @@ export class UsersController {
   @Roles(ROLE.ADMIN)
   async update(
     @Req() req: HttpRequest,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateUserDto,
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<UserResponseDto> {
@@ -110,7 +111,7 @@ export class UsersController {
   @Patch(':id/status')
   @Roles(ROLE.ADMIN)
   async setActive(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ToggleUserStatusDto,
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<UserResponseDto> {
@@ -122,7 +123,7 @@ export class UsersController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @Req() req: HttpRequest,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<void> {
     const userBefore = await this.usersService.findById(id);
