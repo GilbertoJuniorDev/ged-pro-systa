@@ -13,10 +13,10 @@ jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() } }));
 const api = jest.mocked(apiClient);
 const { ADMINISTRADOR, AUDITOR, GESTOR_DOCUMENTAL, CONSULTA } = PERFIL_PRONTO;
 const PERFIS: readonly PerfilDto[] = [
-  { id: ADMINISTRADOR, nome: 'Administrador', escopo: 'EMPRESA', descricao: null, permissoes: ['ACESSAR_TODOS_DEPARTAMENTOS', 'GERENCIAR_USUARIOS_PERFIS'] },
-  { id: AUDITOR, nome: 'Auditor', escopo: 'EMPRESA', descricao: null, permissoes: ['CONSULTAR_AUDITORIA'] },
-  { id: CONSULTA, nome: 'Consulta', escopo: 'DEPARTAMENTO', descricao: null, permissoes: ['VISUALIZAR', 'BAIXAR'] },
-  { id: GESTOR_DOCUMENTAL, nome: 'Gestor', escopo: 'DEPARTAMENTO', descricao: null, permissoes: ['VISUALIZAR', 'CLASSIFICAR', 'APROVAR_EXCLUSAO'] },
+  { id: ADMINISTRADOR, nome: 'Administrador', escopo: 'EMPRESA', descricao: null, permissoes: ['ACESSAR_TODOS_DEPARTAMENTOS', 'GERENCIAR_USUARIOS_PERFIS'], pessoas: 1 },
+  { id: AUDITOR, nome: 'Auditor', escopo: 'EMPRESA', descricao: null, permissoes: ['CONSULTAR_AUDITORIA'], pessoas: 1 },
+  { id: CONSULTA, nome: 'Consulta', escopo: 'DEPARTAMENTO', descricao: null, permissoes: ['VISUALIZAR', 'BAIXAR'], pessoas: 1 },
+  { id: GESTOR_DOCUMENTAL, nome: 'Gestor', escopo: 'DEPARTAMENTO', descricao: null, permissoes: ['VISUALIZAR', 'CLASSIFICAR', 'APROVAR_EXCLUSAO'], pessoas: 1 },
 ];
 const DEPARTAMENTOS = [
   { id: 'rh', nome: 'RH', isActive: true },
@@ -136,10 +136,12 @@ it('should offer disabled, with the reason, a perfil that cannot be granted in t
   expect(opcao(/^Administrador/)).toHaveTextContent('Você não tem "Acessar todos os departamentos".');
 });
 
-it('should name what is missing in the words of the RED', async () => {
-  await abrir({ modoUso: 'RED', concessao: { ...TUDO, demaisDepartamentos: { [GESTOR_DOCUMENTAL]: ['CLASSIFICAR'] } } });
+it('should name what is missing in the words of the RED, even what it hides', async () => {
+  await abrir({ modoUso: 'RED', concessao: { ...TUDO, demaisDepartamentos: { [GESTOR_DOCUMENTAL]: ['CLASSIFICAR', 'APROVAR_EXCLUSAO'] } } });
   fireEvent.click(campo('RH'));
-  expect(opcao(/^Gestor/)).toHaveTextContent('Você não tem "Definir categoria".');
+  expect(opcao(/^Gestor/)).toHaveTextContent(
+    'Você não tem "Definir categoria", "Aprovar exclusão (só no GED)".',
+  );
 });
 
 it('should lock a perfil that cannot be taken away', async () => {
