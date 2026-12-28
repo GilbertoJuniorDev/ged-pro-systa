@@ -142,6 +142,19 @@ describe('alterações', () => {
     ]);
   });
 
+  // Data de nascimento e sexo saíram do cadastro (#81), mas não do que já foi registrado.
+  it('should open an old record that mentions fields the system no longer keeps', async () => {
+    const janela = await abrir({
+      dadosAnteriores: { cpf: null, dataNascimento: '1990-05-15', sexo: 'F' },
+      dadosNovos: { cpf: '52998224725', dataNascimento: '1990-05-16T00:00:00.000Z', sexo: 'O' },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['CPF', 'Vazio', '52998224725'],
+      ['Data de nascimento', '15/05/1990', '16/05/1990'],
+      ['Sexo', 'Feminino', 'Outro'],
+    ]);
+  });
+
   it('should show unknown fields and values with their original names', async () => {
     const janela = await abrir({
       dadosAnteriores: { campoNovo: 1, nivelAcesso: 'ULTRA', toString: 'a', vigenteDesde: 'sem data' },

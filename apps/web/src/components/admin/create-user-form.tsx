@@ -28,7 +28,12 @@ export function CreateUserForm() {
 
   const form = useForm<CreateUserFormData>({
     resolver: zodResolver(createUserSchema),
-    defaultValues: { role: ROLE.VIEWER, permissaoIds: [], departamentoIds: [] },
+    defaultValues: {
+      role: ROLE.VIEWER,
+      pessoaFisica: { nome: '', sobrenome: '', cpf: '' },
+      permissaoIds: [],
+      departamentoIds: [],
+    },
   });
   const { handleSubmit, reset, control, watch, setValue } = form;
 
@@ -45,7 +50,7 @@ export function CreateUserForm() {
       email: data.email,
       password: data.password,
       role: data.role,
-      pessoaFisica: data.pessoaFisica,
+      pessoaFisica: { ...data.pessoaFisica, cpf: data.pessoaFisica.cpf === '' ? null : data.pessoaFisica.cpf },
       permissaoIds: data.permissaoIds && data.permissaoIds.length > 0 ? data.permissaoIds : undefined,
       departamentoIds:
         data.departamentoIds && data.departamentoIds.length > 0 ? data.departamentoIds : undefined,

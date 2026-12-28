@@ -44,8 +44,6 @@ function makePessoaFisica(overrides: Partial<PessoaFisicaDto> = {}): PessoaFisic
     nome: 'João',
     sobrenome: 'Silva',
     cpf: '12345678901',
-    dataNascimento: '1990-05-15',
-    sexo: 'M',
     ...overrides,
   };
 }
@@ -108,8 +106,6 @@ describe('useCreatePessoaFisica', () => {
         nome: 'João',
         sobrenome: 'Silva',
         cpf: '12345678901',
-        dataNascimento: '1990-05-15',
-        sexo: 'M',
       });
     });
 
@@ -117,7 +113,7 @@ describe('useCreatePessoaFisica', () => {
 
     expect(mockedApiClient.post).toHaveBeenCalledWith(
       `/users/${USER_ID}/pessoa-fisica`,
-      { nome: 'João', sobrenome: 'Silva', cpf: '12345678901', dataNascimento: '1990-05-15', sexo: 'M' },
+      { nome: 'João', sobrenome: 'Silva', cpf: '12345678901' },
       { token: 'test-token' },
     );
     expect(mockedToast.success).toHaveBeenCalledWith('Perfil criado com sucesso!');
@@ -133,8 +129,6 @@ describe('useCreatePessoaFisica', () => {
         nome: 'João',
         sobrenome: 'Silva',
         cpf: '12345678901',
-        dataNascimento: '1990-05-15',
-        sexo: 'M',
       });
     });
 

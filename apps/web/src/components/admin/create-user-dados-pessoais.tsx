@@ -1,8 +1,6 @@
 'use client';
 
-import { Controller, type UseFormReturn } from 'react-hook-form';
-import { Combobox } from '@/components/ui/combobox';
-import { DatePicker } from '@/components/ui/date-picker';
+import type { UseFormReturn } from 'react-hook-form';
 import type { CreateUserFormData } from './create-user-schema';
 
 interface Props {
@@ -12,7 +10,6 @@ interface Props {
 export function CreateUserDadosPessoais({ form }: Props) {
   const {
     register,
-    control,
     formState: { errors },
   } = form;
 
@@ -58,7 +55,7 @@ export function CreateUserDadosPessoais({ form }: Props) {
 
       <div>
         <label htmlFor="pf-cpf" className="block text-sm font-medium text-foreground mb-1.5">
-          CPF <span className="text-muted-foreground font-normal">(somente números)</span>
+          CPF <span className="text-muted-foreground font-normal">(opcional, somente números)</span>
         </label>
         <input
           id="pf-cpf"
@@ -74,57 +71,6 @@ export function CreateUserDadosPessoais({ form }: Props) {
         {errors.pessoaFisica?.cpf && (
           <p className="mt-1.5 text-xs text-danger">{errors.pessoaFisica.cpf.message}</p>
         )}
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="pf-dataNascimento" className="block text-sm font-medium text-foreground mb-1.5">
-            Data de nascimento
-          </label>
-          <Controller
-            name="pessoaFisica.dataNascimento"
-            control={control}
-            render={({ field }) => (
-              <DatePicker
-                id="pf-dataNascimento"
-                value={field.value}
-                onChange={field.onChange}
-                placeholder="DD/MM/AAAA"
-                error={!!errors.pessoaFisica?.dataNascimento}
-              />
-            )}
-          />
-          {errors.pessoaFisica?.dataNascimento && (
-            <p className="mt-1.5 text-xs text-danger">{errors.pessoaFisica.dataNascimento.message}</p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="pf-sexo" className="block text-sm font-medium text-foreground mb-1.5">
-            Sexo
-          </label>
-          <Controller
-            name="pessoaFisica.sexo"
-            control={control}
-            render={({ field }) => (
-              <Combobox
-                id="pf-sexo"
-                value={field.value}
-                onValueChange={field.onChange}
-                placeholder="Selecionar…"
-                error={!!errors.pessoaFisica?.sexo}
-                options={[
-                  { value: 'M', label: 'Masculino' },
-                  { value: 'F', label: 'Feminino' },
-                  { value: 'O', label: 'Outro' },
-                ]}
-              />
-            )}
-          />
-          {errors.pessoaFisica?.sexo && (
-            <p className="mt-1.5 text-xs text-danger">{errors.pessoaFisica.sexo.message}</p>
-          )}
-        </div>
       </div>
     </div>
   );

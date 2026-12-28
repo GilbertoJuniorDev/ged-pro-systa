@@ -1,26 +1,26 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { formatCpf, stripCpfMask } from '@ged/utils';
+import { formatCpf, isValidCpf, stripCpfMask } from '@ged/utils';
 import type { PhysicalPersonDto } from '@/types';
 import { useCreatePhysicalPerson, useUpdatePhysicalPerson } from '@/hooks/use-physical-person';
-import { DatePicker } from '@/components/ui/date-picker';
-import { Combobox } from '@/components/ui/combobox';
 
-const schema = z.object({
-  nome: z.string().min(2, 'Mínimo 2 caracteres'),
-  sobrenome: z.string().min(2, 'Mínimo 2 caracteres'),
-  cpf: z
-    .string()
-    .refine((v) => stripCpfMask(v).length === 11, 'CPF deve ter 11 dígitos'),
-  dataNascimento: z.string().min(1, 'Obrigatório'),
-  sexo: z.enum(['M', 'F', 'O'], { required_error: 'Obrigatório' }),
-});
+// CPF opcional. O já guardado (`cpfAtual`) não é conferido de novo: cadastros antigos podem ter um
+// que não confere, e isso não pode impedir de editar o resto.
+const criarSchema = (cpfAtual: string) =>
+  z.object({
+    nome: z.string().min(2, 'Mínimo 2 caracteres'),
+    sobrenome: z.string().min(2, 'Mínimo 2 caracteres'),
+    cpf: z.string().refine((valor) => {
+      const digitos = stripCpfMask(valor);
+      return digitos === '' || digitos === cpfAtual || isValidCpf(digitos);
+    }, 'CPF inválido'),
+  });
 
-type FormData = z.infer<typeof schema>;
+type FormData = z.infer<ReturnType<typeof criarSchema>>;
 
 interface Props {
   userId: string;
@@ -31,6 +31,8 @@ export function PessoaFisicaForm({ userId, existingData }: Props) {
   const create = useCreatePhysicalPerson(userId);
   const update = useUpdatePhysicalPerson(userId);
   const isPending = create.isPending || update.isPending;
+  const cpfAtual = stripCpfMask(existingData?.cpf ?? '');
+  const resolver = useMemo(() => zodResolver(criarSchema(cpfAtual)), [cpfAtual]);
 
   const {
     register,
@@ -39,12 +41,11 @@ export function PessoaFisicaForm({ userId, existingData }: Props) {
     control,
     formState: { errors },
   } = useForm<FormData>({
-    resolver: zodResolver(schema),
+    resolver,
     defaultValues: {
       nome: '',
       sobrenome: '',
       cpf: '',
-      dataNascimento: '',
     },
   });
 
@@ -53,19 +54,18 @@ export function PessoaFisicaForm({ userId, existingData }: Props) {
       reset({
         nome: existingData.nome,
         sobrenome: existingData.sobrenome,
-        cpf: formatCpf(existingData.cpf),
-        dataNascimento: existingData.dataNascimento.slice(0, 10),
-        sexo: existingData.sexo,
+        cpf: formatCpf(existingData.cpf ?? ''),
       });
     }
   }, [existingData, reset]);
 
-  function onSubmit(data: FormData) {
-    const payload = { ...data, cpf: stripCpfMask(data.cpf) };
+  function onSubmit({ nome, sobrenome, cpf }: FormData) {
+    const digitos = stripCpfMask(cpf);
+    const novoCpf = digitos === '' ? null : digitos;
     if (existingData) {
-      update.mutate(payload);
+      update.mutate({ nome, sobrenome, ...(digitos !== cpfAtual && { cpf: novoCpf }) });
     } else {
-      create.mutate(payload);
+      create.mutate({ nome, sobrenome, cpf: novoCpf });
     }
   }
 
@@ -92,13 +92,14 @@ export function PessoaFisicaForm({ userId, existingData }: Props) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm text-muted-foreground mb-1">CPF <span className="text-danger">*</span></label>
+          <label htmlFor="pf-cpf" className="block text-sm text-muted-foreground mb-1">CPF (opcional)</label>
           <Controller
             name="cpf"
             control={control}
             render={({ field }) => (
               <input
                 {...field}
+                id="pf-cpf"
                 placeholder="000.000.000-00"
                 maxLength={14}
                 onChange={(e) => field.onChange(formatCpf(e.target.value))}
@@ -108,44 +109,6 @@ export function PessoaFisicaForm({ userId, existingData }: Props) {
           />
           {errors.cpf && <p className="text-danger text-xs mt-1">{errors.cpf.message}</p>}
         </div>
-        <div>
-          <label className="block text-sm text-muted-foreground mb-1">Data de Nascimento <span className="text-danger">*</span></label>
-          <Controller
-            name="dataNascimento"
-            control={control}
-            render={({ field }) => (
-              <DatePicker
-                value={field.value}
-                onChange={field.onChange}
-                placeholder="DD/MM/AAAA"
-                error={!!errors.dataNascimento}
-              />
-            )}
-          />
-          {errors.dataNascimento && <p className="text-danger text-xs mt-1">{errors.dataNascimento.message}</p>}
-        </div>
-      </div>
-
-      <div className="w-full sm:w-1/2">
-        <label className="block text-sm text-muted-foreground mb-1">Sexo <span className="text-danger">*</span></label>
-        <Controller
-          name="sexo"
-          control={control}
-          render={({ field }) => (
-            <Combobox
-              value={field.value}
-              onValueChange={field.onChange}
-              placeholder="Selecionar…"
-              error={!!errors.sexo}
-              options={[
-                { value: 'M', label: 'Masculino' },
-                { value: 'F', label: 'Feminino' },
-                { value: 'O', label: 'Outro' },
-              ]}
-            />
-          )}
-        />
-        {errors.sexo && <p className="text-danger text-xs mt-1">{errors.sexo.message}</p>}
       </div>
 
       <div className="flex justify-end pt-2">

@@ -1,12 +1,15 @@
 import { z } from 'zod';
 import { ROLE } from '@ged/types';
+import { isValidCpf } from '@ged/utils';
 
 const pessoaFisicaSchema = z.object({
   nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres'),
   sobrenome: z.string().min(2, 'Sobrenome deve ter ao menos 2 caracteres'),
-  cpf: z.string().regex(/^\d{11}$/, 'CPF deve ter exatamente 11 dígitos numéricos'),
-  dataNascimento: z.string().min(1, 'Data de nascimento é obrigatória'),
-  sexo: z.enum(['M', 'F', 'O'], { required_error: 'Selecione o sexo' }),
+  // Opcional: vazio = sem CPF.
+  cpf: z
+    .string()
+    .regex(/^(\d{11})?$/, 'CPF deve ter exatamente 11 dígitos numéricos')
+    .refine((cpf) => !/^\d{11}$/.test(cpf) || isValidCpf(cpf), 'CPF inválido'),
 });
 
 export const createUserSchema = z
