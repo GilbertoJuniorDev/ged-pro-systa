@@ -81,6 +81,7 @@ export function CreateUserForm() {
         name="departamentoIds"
         render={({ field }) => (
           <DepartamentosChecklist
+            role={watch('role')}
             value={field.value}
             onChange={field.onChange}
             className="xl:grid-cols-3"

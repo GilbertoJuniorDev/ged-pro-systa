@@ -15,7 +15,7 @@ const TELAS = [
   '/documents/exclusoes-pendentes', '/documents/lixeira', '/documents/classificacao', '/documents/temporalidade',
   '/configuracoes', '/admin/tipos-documentais', '/admin/enderecamento', '/admin/departamentos', '/admin/users',
   '/admin/users/new', '/admin/aparencia', '/admin/empresa', '/admin/empresa?aba=modo-uso', '/admin/audit-logs',
-  '/admin/modulos', '/admin/permissoes', '/admin/assinatura', '/admin/logs', '/sobre', '/portal',
+  '/admin/perfis', '/admin/modulos', '/admin/permissoes', '/admin/assinatura', '/admin/logs', '/sobre', '/portal',
 ] as const;
 const LIMITE = 150;
 const MARCA_DE_ERRO = '[erro da página]';

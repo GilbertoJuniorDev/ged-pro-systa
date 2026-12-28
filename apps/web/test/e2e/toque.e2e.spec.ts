@@ -15,7 +15,8 @@ const TELAS = [
   '/documents/exclusoes-pendentes', '/documents/lixeira', '/documents/classificacao', '/documents/temporalidade',
   '/configuracoes', '/configuracoes/assinatura', '/admin/tipos-documentais', '/admin/enderecamento',
   '/admin/departamentos', '/admin/users', '/admin/users/new', '/admin/aparencia', '/admin/aparencia?aba=portal',
-  '/admin/empresa', '/admin/empresa?aba=modo-uso', '/admin/audit-logs', '/admin/modulos', '/admin/permissoes',
+  '/admin/empresa', '/admin/empresa?aba=modo-uso', '/admin/audit-logs', '/admin/perfis', '/admin/modulos',
+  '/admin/permissoes',
   '/admin/assinatura', '/admin/logs', '/sobre', '/portal',
 ] as const;
 

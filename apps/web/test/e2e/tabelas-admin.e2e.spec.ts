@@ -17,6 +17,8 @@ let page: Page;
 const TABELAS = [
   { rota: '/admin/departamentos', nome: 'Departamentos', campos: ['Nome', 'Sigla', 'Usuários', 'Documentos', 'Descrição', 'Status'], acoes: true },
   { rota: '/admin/modulos', nome: 'Módulos', campos: ['Nome', 'Slug', 'Descrição', 'Status'], acoes: true },
+  { rota: '/admin/perfis', nome: 'Perfis da empresa', campos: ['Permissão', 'Administrador', 'Auditor'], acoes: false },
+  { rota: '/admin/perfis', nome: 'Perfis do departamento', campos: ['Permissão', 'Consulta', 'Gestor documental', 'Protocolista'], acoes: false },
   { rota: '/admin/permissoes', nome: 'Permissões', campos: ['Nome', 'Módulo', 'Descrição', 'Criada em'], acoes: true },
   { rota: '/admin/tipos-documentais', nome: 'Tipos documentais', campos: ['Nome', 'Descrição', 'Status'], acoes: true },
   { rota: '/documents/temporalidade', nome: 'Tabela de Temporalidade', campos: ['Classe', 'Fase Corrente', 'Fase Intermediária', 'Destinação', 'Base legal', 'Versão vigente'], acoes: true },

@@ -129,3 +129,5 @@ Aparência, que agora só desviam. Continuam 43.
 
 No #72, `/admin/sobre` saiu (só desvia para `/sobre`) e a aba `/admin/empresa?aba=modo-uso` entrou.
 Continuam 43.
+
+No #80, `/admin/perfis` entrou. São 44 telas.
