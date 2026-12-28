@@ -9,9 +9,10 @@ import {
   Enderecamento,
   ROLE,
   User,
+  UserDepartment,
 } from '@ged/database';
 import type { Role } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import { PERFIL_PRONTO, type JwtPayload } from '@ged/types';
 import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
 import { ArquivosService, type ArquivoListFilter } from '@/modules/arquivos/arquivos.service';
 import { DossiesRepository } from '@/modules/dossies/dossies.repository';
@@ -303,5 +304,37 @@ describe('Arquivos e Dossiês (Postgres)', () => {
         ['Avulso', null], ['Contrato 1', 'Contratos'], ['Contrato 2', 'Contratos'], ['Cruzado', null],
       ]);
     });
+  });
+
+  it('should offer as Responsável who has a perfil in the departamentos and who reaches all of them', async () => {
+    const pessoa = async (name: string, dados: Partial<User> = {}, departamentoId?: string): Promise<string> => {
+      const { id } = await manager.save(User, { name, email: `${name}@teste.local`, passwordHash: 'x', ...dados });
+      if (departamentoId) {
+        await manager.save(UserDepartment, { usuarioId: id, departamentoId, perfilId: PERFIL_PRONTO.CONSULTA });
+      }
+      return id;
+    };
+    const administra = { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR };
+    const bia = await pessoa('bia', {}, fin);
+    const ada = await pessoa('ada', administra);
+    await pessoa('auditora', { perfilEmpresaId: PERFIL_PRONTO.AUDITOR });
+    await pessoa('do rh', {}, rh);
+    await pessoa('inativa', { ...administra, isActive: false });
+    const repositorio = new ArquivosRepository(
+      manager.getRepository(Arquivo),
+      manager.getRepository(ArquivoDepartment),
+      manager.getRepository(Dossie),
+      manager.getRepository(Document),
+      manager.getRepository(User),
+    );
+
+    const oferecidos = await repositorio.findResponsaveisDisponiveis([fin]);
+
+    // O banco de teste pode ter outras pessoas.
+    expect(oferecidos.filter(({ nome }) => /^(ada|auditora|bia|do rh|inativa)$/.test(nome))).toEqual([
+      { id: ada, nome: 'ada' },
+      { id: bia, nome: 'bia' },
+    ]);
+    expect(await repositorio.findResponsavel(ada, [fin])).toEqual({ id: ada, nome: 'ada' });
   });
 });

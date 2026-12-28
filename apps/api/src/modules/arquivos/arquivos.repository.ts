@@ -174,6 +174,7 @@ export class ArquivosRepository implements IArquivoRepository {
       .getExists();
   }
 
+  // Quem tem perfil em um dos departamentos e quem acessa todos eles.
   private responsaveisQuery(departamentoIds: readonly string[] | null) {
     const qb = this.userRepo
       .createQueryBuilder('usuario')
@@ -181,9 +182,15 @@ export class ArquivosRepository implements IArquivoRepository {
       .where('usuario.isActive = true');
     if (departamentoIds !== null) {
       qb.andWhere(
-        `EXISTS (
-          SELECT 1 FROM user_departments ud
-          WHERE ud.usuario_id = usuario.id AND ud.departamento_id = ANY(:departamentoIds)
+        `(
+          EXISTS (
+            SELECT 1 FROM user_departments ud
+            WHERE ud.usuario_id = usuario.id AND ud.departamento_id = ANY(:departamentoIds)
+          )
+          OR EXISTS (
+            SELECT 1 FROM perfis p
+            WHERE p.id = usuario.perfil_empresa_id AND 'ACESSAR_TODOS_DEPARTAMENTOS' = ANY(p.permissoes)
+          )
         )`,
         { departamentoIds: [...departamentoIds] },
       );
