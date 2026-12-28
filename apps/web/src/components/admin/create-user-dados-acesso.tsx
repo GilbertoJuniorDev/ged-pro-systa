@@ -1,12 +1,7 @@
 'use client';
 
-import { useMemo } from 'react';
-import { Controller, type UseFormReturn } from 'react-hook-form';
-import { useSession } from 'next-auth/react';
-import { ROLE } from '@ged/types';
-import { Combobox } from '@/components/ui/combobox';
+import type { UseFormReturn } from 'react-hook-form';
 import { PasswordStrengthBar, PasswordStrengthCriteria } from '@/components/ui/password-strength';
-import { ROLE_LABELS } from '@/lib/role-labels';
 import type { CreateUserFormData } from './create-user-schema';
 
 interface Props {
@@ -14,18 +9,8 @@ interface Props {
 }
 
 export function CreateUserDadosAcesso({ form }: Props) {
-  const { data: session } = useSession();
-  const actingRole = session?.user?.role;
-  const assignableRoles = useMemo(
-    () =>
-      actingRole === ROLE.SUPER_ADMIN
-        ? [ROLE.ADMIN, ROLE.VIEWER]
-        : [ROLE.VIEWER],
-    [actingRole],
-  );
   const {
     register,
-    control,
     watch,
     formState: { errors },
   } = form;
@@ -84,29 +69,6 @@ export function CreateUserDadosAcesso({ form }: Props) {
         />
         {errors.confirmPassword && (
           <p className="mt-1.5 text-xs text-danger">{errors.confirmPassword.message}</p>
-        )}
-      </div>
-
-      <div>
-        <label htmlFor="role" className="block text-sm font-medium text-foreground mb-1.5">
-          Função
-        </label>
-        <Controller
-          name="role"
-          control={control}
-          render={({ field }) => (
-            <Combobox
-              id="role"
-              value={field.value}
-              onValueChange={field.onChange}
-              placeholder="Selecionar função…"
-              error={!!errors.role}
-              options={assignableRoles.map((role) => ({ value: role, label: ROLE_LABELS[role] ?? role }))}
-            />
-          )}
-        />
-        {errors.role && (
-          <p className="mt-1.5 text-xs text-danger">{errors.role.message}</p>
         )}
       </div>
     </div>

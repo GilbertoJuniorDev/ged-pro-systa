@@ -6,24 +6,21 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { ROLE } from '@ged/types';
 import type { UserDto } from '@/types';
 import { useUpdateUser, useToggleUserActive } from '@/hooks/use-users';
-import { UsuarioPermissoesContent } from '@/components/admin/usuario-permissoes/usuario-permissoes-modal';
 import { PessoaFisicaForm } from '@/components/admin/pessoa-fisica/pessoa-fisica-form';
 import { EnderecoList } from '@/components/admin/pessoa-fisica/endereco-list';
 import { TelefoneList } from '@/components/admin/pessoa-fisica/telefone-list';
 import { usePhysicalPerson } from '@/hooks/use-physical-person';
-import { ROLE_LABELS } from '@/lib/role-labels';
+import { PerfisTab } from './perfis-tab';
 
 const editSchema = z.object({
   name: z.string().min(2, 'Mínimo 2 caracteres'),
-  role: z.enum(['VIEWER']).optional(),
 });
 
 type EditFormData = z.infer<typeof editSchema>;
 
-type TabId = 'pessoa-fisica' | 'permissoes' | 'credenciais';
+type TabId = 'pessoa-fisica' | 'perfis' | 'credenciais';
 
 interface TabButtonProps {
   id: TabId;
@@ -54,7 +51,6 @@ function DadosTab({ user }: { user: UserDto }) {
   const updateUser = useUpdateUser();
   const toggleActive = useToggleUserActive();
   const isSelf = session?.user?.id === user.id;
-  const canEditRole = user.role === ROLE.VIEWER;
 
   const {
     register,
@@ -62,21 +58,12 @@ function DadosTab({ user }: { user: UserDto }) {
     formState: { errors },
   } = useForm<EditFormData>({
     resolver: zodResolver(editSchema),
-    defaultValues: {
-      name: user.name,
-      role: canEditRole ? 'VIEWER' : undefined,
-    },
+    defaultValues: { name: user.name },
   });
 
   function onSubmit(data: EditFormData) {
     updateUser.mutate(
-      {
-        id: user.id,
-        payload: {
-          name: data.name,
-          ...(canEditRole ? { role: data.role } : {}),
-        },
-      },
+      { id: user.id, payload: { name: data.name } },
       { onSuccess: () => router.refresh() }, // o nome no título e no menu vem do servidor
     );
   }
@@ -102,14 +89,6 @@ function DadosTab({ user }: { user: UserDto }) {
             className="w-full rounded-lg bg-foreground/5 border border-border px-3 py-2 text-sm text-muted-foreground cursor-not-allowed"
           />
         </div>
-        {canEditRole && (
-          <div>
-            <p className="block text-sm text-muted-foreground mb-1">Função</p>
-            <div className="w-full rounded-lg bg-foreground/5 border border-border px-3 py-2 text-sm text-muted-foreground">
-              {ROLE_LABELS.VIEWER}
-            </div>
-          </div>
-        )}
         <button
           type="submit"
           disabled={updateUser.isPending}
@@ -198,16 +177,14 @@ export function UserDetailClient({ user }: Props) {
       {/* Tabs */}
       <div className="flex gap-2 mb-6">
         <TabButton id="pessoa-fisica" label="Pessoa Física (Dados)" active={activeTab === 'pessoa-fisica'} onClick={setActiveTab} />
-        <TabButton id="permissoes" label="Permissões" active={activeTab === 'permissoes'} onClick={setActiveTab} />
+        <TabButton id="perfis" label="Perfis" active={activeTab === 'perfis'} onClick={setActiveTab} />
         <TabButton id="credenciais" label="Credenciais" active={activeTab === 'credenciais'} onClick={setActiveTab} />
       </div>
 
       {/* Conteúdo */}
       <div className="bg-surface rounded-2xl border border-border p-6">
         {activeTab === 'pessoa-fisica' && <PessoaFisicaTab userId={user.id} />}
-        {activeTab === 'permissoes' && (
-          <UsuarioPermissoesContent userId={user.id} />
-        )}
+        {activeTab === 'perfis' && <PerfisTab user={user} />}
         {activeTab === 'credenciais' && <DadosTab user={user} />}
       </div>
     </div>

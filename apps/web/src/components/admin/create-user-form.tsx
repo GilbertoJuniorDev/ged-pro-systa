@@ -3,13 +3,12 @@
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import { ROLE } from '@ged/types';
 import { useCreateUser } from '../../hooks/use-create-user';
 import { CreateUserDadosAcesso } from './create-user-dados-acesso';
 import { CreateUserDadosPessoais } from './create-user-dados-pessoais';
 import { createUserSchema, type CreateUserFormData } from './create-user-schema';
-import { DepartamentosChecklist } from './departamentos-checklist';
-import { PermissoesPorModulo } from './usuario-permissoes/permissoes-por-modulo';
+import { PerfisDoUsuario } from './perfis-do-usuario/perfis-do-usuario';
+import { NENHUM_PERFIL } from './perfis-do-usuario/perfis-escolhidos';
 
 function TituloOpcional({ children }: { readonly children: string }) {
   return (
@@ -29,32 +28,24 @@ export function CreateUserForm() {
   const form = useForm<CreateUserFormData>({
     resolver: zodResolver(createUserSchema),
     defaultValues: {
-      role: ROLE.VIEWER,
       pessoaFisica: { nome: '', sobrenome: '', cpf: '' },
-      permissaoIds: [],
-      departamentoIds: [],
+      perfis: NENHUM_PERFIL,
     },
   });
-  const { handleSubmit, reset, control, watch, setValue } = form;
-
-  const selectedIds = watch('permissaoIds') ?? [];
-
-  const togglePermissoes = (ids: readonly string[], checked: boolean) => {
-    const outras = selectedIds.filter((id) => !ids.includes(id));
-    setValue('permissaoIds', checked ? [...outras, ...ids] : outras, { shouldDirty: true });
-  };
+  const { handleSubmit, reset, control } = form;
 
   const onSubmit = async (data: CreateUserFormData) => {
-    await mutateAsync({
-      name: `${data.pessoaFisica.nome} ${data.pessoaFisica.sobrenome}`,
-      email: data.email,
-      password: data.password,
-      role: data.role,
-      pessoaFisica: { ...data.pessoaFisica, cpf: data.pessoaFisica.cpf === '' ? null : data.pessoaFisica.cpf },
-      permissaoIds: data.permissaoIds && data.permissaoIds.length > 0 ? data.permissaoIds : undefined,
-      departamentoIds:
-        data.departamentoIds && data.departamentoIds.length > 0 ? data.departamentoIds : undefined,
-    });
+    try {
+      await mutateAsync({
+        name: `${data.pessoaFisica.nome} ${data.pessoaFisica.sobrenome}`,
+        email: data.email,
+        password: data.password,
+        pessoaFisica: { ...data.pessoaFisica, cpf: data.pessoaFisica.cpf === '' ? null : data.pessoaFisica.cpf },
+        ...data.perfis,
+      });
+    } catch {
+      return; // useCreateUser já mostrou o erro; o que foi digitado fica
+    }
     reset();
     router.push('/admin/users');
   };
@@ -70,27 +61,15 @@ export function CreateUserForm() {
         <CreateUserDadosAcesso form={form} />
       </div>
 
-      <TituloOpcional>Permissões de Acesso</TituloOpcional>
-
-      <PermissoesPorModulo
-        selected={new Set(selectedIds)}
-        onToggle={(id, checked) => togglePermissoes([id], checked)}
-        onToggleAll={togglePermissoes}
-        className="sm:grid-cols-2 xl:grid-cols-3"
-      />
-
-      <TituloOpcional>Departamentos</TituloOpcional>
+      <TituloOpcional>Perfis</TituloOpcional>
 
       <Controller
         control={control}
-        name="departamentoIds"
+        name="perfis"
         render={({ field }) => (
-          <DepartamentosChecklist
-            role={watch('role')}
-            value={field.value}
-            onChange={field.onChange}
-            className="xl:grid-cols-3"
-          />
+          <div className="max-w-3xl">
+            <PerfisDoUsuario value={field.value} atual={NENHUM_PERFIL} onChange={field.onChange} />
+          </div>
         )}
       />
 

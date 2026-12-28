@@ -19,7 +19,7 @@ jest.mock('@/lib/api-client', () => ({
 const api = jest.mocked(apiClient);
 const DATAS = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
 
-const USUARIO = { id: 'x1', name: 'Alvo', email: 'alvo@ged.local', role: 'VIEWER', isActive: true, departamentoIds: [], ...DATAS };
+const USUARIO = { id: 'x1', name: 'Alvo', email: 'alvo@ged.local', role: 'VIEWER', isActive: true, perfilEmpresa: null, departamentos: [], ...DATAS };
 const AUDITORIA = {
   id: 'a1', usuarioId: 'u1', acao: 'UPDATE_PERMISSION', entidade: 'Permissao', entidadeId: 'p1', ipCliente: '10.0.0.1',
   userAgent: 'Firefox', dadosAnteriores: { nome: 'antigo' }, dadosNovos: { nome: 'novo' }, createdAt: DATAS.createdAt,
@@ -129,39 +129,39 @@ it('should show the error log in a read-only window that closes with Esc', async
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
-it('should open the user permissions in a read-only window that closes with Esc', async () => {
-  await abrir(<UserList />, [USUARIO]);
-  escolher('Alvo', 'Gerenciar permissões');
-
-  expect(screen.getByRole('dialog', { name: 'Permissões' })).toHaveAccessibleDescription('Alvo');
-  esc();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-});
-
 describe('departamentos na lista de usuários', () => {
   const DEPARTAMENTOS = ['Financeiro', 'Jurídico', 'Obras', 'Protocolo', 'Arquivo morto'].map((nome, i) => ({
     id: `d${i}`, nome, sigla: `D${i}`, descricao: null, icone: null, cor: null, usuariosCount: 0, documentosCount: 0,
     isActive: nome !== 'Arquivo morto', ...DATAS,
   }));
-  const celula = () => within(screen.getByRole('table')).getAllByRole('cell')[2];
+  const celula = (coluna = 2) => within(screen.getByRole('table')).getAllByRole('cell')[coluna];
+  const em = (...ids: string[]) => ({
+    departamentos: ids.map((departamentoId) => ({ departamentoId, perfil: { id: 'consulta', nome: 'Consulta' } })),
+  });
+  const PERFIS = [
+    { id: 'adm', nome: 'Direção', escopo: 'EMPRESA', descricao: null, permissoes: ['ACESSAR_TODOS_DEPARTAMENTOS'] },
+    { id: 'aud', nome: 'Auditor', escopo: 'EMPRESA', descricao: null, permissoes: ['CONSULTAR_AUDITORIA'] },
+  ];
 
   async function abrirCom(usuario: object, departamentos: () => Promise<unknown> = async () => DEPARTAMENTOS) {
     api.get.mockImplementation((caminho: string) =>
-      caminho === '/departments' ? departamentos() : Promise.resolve([{ ...USUARIO, ...usuario }]),
+      caminho === '/departments'
+        ? departamentos()
+        : Promise.resolve(caminho === '/perfis' ? PERFIS : [{ ...USUARIO, ...usuario }]),
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><UserList /></QueryClientProvider>);
     await waitFor(() => expect(client.isFetching()).toBe(0));
   }
 
-  it('should name the departments of the user and tell an inactive one', async () => {
-    await abrirCom({ departamentoIds: ['d1', 'd4'] });
-    expect(celula()).toHaveTextContent('Arquivo morto (inativo)');
-    expect(celula()).toHaveTextContent('Jurídico');
+  it('should name the departments of the user with the perfil in each, and tell an inactive one', async () => {
+    await abrirCom(em('d1', 'd4'));
+    expect(celula()).toHaveTextContent('Arquivo morto (inativo): Consulta');
+    expect(celula()).toHaveTextContent('Jurídico: Consulta');
   });
 
   it('should show three and open the rest on request', async () => {
-    await abrirCom({ departamentoIds: ['d0', 'd1', 'd2', 'd3', 'd4'] });
+    await abrirCom(em('d0', 'd1', 'd2', 'd3', 'd4'));
     expect(celula()).not.toHaveTextContent('Protocolo');
 
     fireEvent.click(screen.getByRole('button', { name: 'Mais 2 departamentos de Alvo' }));
@@ -170,18 +170,28 @@ describe('departamentos na lista de usuários', () => {
     expect(celula()).not.toHaveTextContent('Protocolo');
   });
 
-  it('should say that administrators reach every department', async () => {
-    await abrirCom({ role: 'ADMIN', departamentoIds: ['d1'] });
+  it.each([
+    ['the perfil of the company', { ...em('d1'), perfilEmpresa: { id: 'adm', nome: 'Direção' } }, 'Direção'],
+    ['the Super Admin', { role: 'SUPER_ADMIN' }, 'Super Admin'],
+  ])('should say that %s reaches every department', async (_quem, usuario, perfil) => {
+    await abrirCom(usuario);
+    expect(celula(1)).toHaveTextContent(perfil);
     expect(celula()).toHaveTextContent('Todos');
   });
 
+  it('should show the perfil of the company of who only reaches the own departments', async () => {
+    await abrirCom({ ...em('d1'), perfilEmpresa: { id: 'aud', nome: 'Auditor' } });
+    expect(celula(1)).toHaveTextContent('Auditor');
+    expect(celula()).toHaveTextContent('Jurídico: Consulta');
+  });
+
   it('should say when there is none', async () => {
-    await abrirCom({ departamentoIds: [] });
+    await abrirCom({});
     expect(celula()).toHaveTextContent('Nenhum');
   });
 
   it('should give the number when the names do not load', async () => {
-    await abrirCom({ departamentoIds: ['d1', 'd2'] }, async () => { throw new Error('fora do ar'); });
+    await abrirCom(em('d1', 'd2'), async () => { throw new Error('fora do ar'); });
     expect(celula()).toHaveTextContent('2 departamentos');
   });
 });

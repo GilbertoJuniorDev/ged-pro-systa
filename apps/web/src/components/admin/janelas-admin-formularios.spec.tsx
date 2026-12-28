@@ -73,7 +73,7 @@ const CASOS: readonly Caso[] = [
     nome: 'editar usuário',
     janela: (
       <EditUserDialog
-        user={{ id: 'u1', name: 'Maria', email: 'maria@ged.local', role: 'VIEWER', isActive: true, departamentoIds: [FIN.id], createdAt: DATAS.createdAt }}
+        user={{ id: 'u1', name: 'Maria', email: 'maria@ged.local', role: 'VIEWER', isActive: true, perfilEmpresa: null, departamentos: [{ departamentoId: FIN.id, perfil: { id: 'p1', nome: 'Consulta' } }], createdAt: DATAS.createdAt }}
         onClose={onClose}
       />
     ),
@@ -81,7 +81,7 @@ const CASOS: readonly Caso[] = [
     enviar: 'Salvar',
     metodo: 'patch',
     caminho: '/users/u1',
-    payload: { name: 'Valor novo', role: 'VIEWER', departamentoIds: [FIN.id] },
+    payload: { name: 'Valor novo' }, // os perfis, que não mudaram, não vão,
   },
   {
     nome: 'novo módulo',
@@ -209,7 +209,11 @@ beforeEach(() => {
     data: { user: { id: 'admin', role: 'SUPER_ADMIN', accessToken: 'token' } },
     update: jest.fn(),
   });
-  api.get.mockImplementation(async (caminho: string) => (caminho === '/departments' ? [FIN] : [MODULO]));
+  api.get.mockImplementation(async (caminho: string) => {
+    if (caminho === '/departments') return [FIN];
+    if (caminho === '/perfis/concessao') return { empresa: {}, departamentos: {}, demaisDepartamentos: {} };
+    return caminho === '/perfis' ? [] : [MODULO];
+  });
 });
 
 afterEach(() => jest.useRealTimers());

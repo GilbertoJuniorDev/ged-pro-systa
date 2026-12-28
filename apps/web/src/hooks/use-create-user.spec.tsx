@@ -38,7 +38,8 @@ const mockPayload = {
   name: 'Ana',
   email: 'ana@test.com',
   password: 'Password123',
-  role: 'VIEWER',
+  perfilEmpresaId: null,
+  departamentos: [],
   pessoaFisica: mockPessoaFisica,
 };
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { ROLE } from '@ged/types';
 import { isValidCpf } from '@ged/utils';
+import { perfisEscolhidosSchema } from './perfis-do-usuario/perfis-escolhidos';
 
 const pessoaFisicaSchema = z.object({
   nome: z.string().min(2, 'Nome deve ter ao menos 2 caracteres'),
@@ -17,10 +17,8 @@ export const createUserSchema = z
     email: z.string().email('E-mail inválido'),
     password: z.string().min(8, 'Senha deve ter ao menos 8 caracteres'),
     confirmPassword: z.string(),
-    role: z.enum([ROLE.ADMIN, ROLE.VIEWER]),
     pessoaFisica: pessoaFisicaSchema,
-    permissaoIds: z.array(z.string().uuid()),
-    departamentoIds: z.array(z.string().uuid()),
+    perfis: perfisEscolhidosSchema,
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'As senhas não coincidem',

@@ -296,17 +296,6 @@ export interface AuditLogDto {
   readonly createdAt: string;
 }
 
-export interface UsuarioPermissaoDto {
-  readonly id: string;
-  readonly usuarioId: string;
-  readonly permissaoId: string;
-  readonly permissaoNome: string;
-  readonly permissaoDescricao: string | null;
-  readonly createdAt: string;
-}
-
-export type UserPermissionDto = UsuarioPermissaoDto;
-
 export interface PaginatedResult<T> {
   readonly data: T[];
   readonly total: number;

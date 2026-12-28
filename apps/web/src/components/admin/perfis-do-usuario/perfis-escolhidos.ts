@@ -1,0 +1,71 @@
+import { z } from 'zod';
+import { PERMISSOES, permissoesVisiveis, ROLE, type CodigoPermissao, type ModoUso, type PerfilDto, type UserDto } from '@ged/types';
+
+export const perfisEscolhidosSchema = z.object({
+  perfilEmpresaId: z.string().nullable(),
+  departamentos: z.array(z.object({ departamentoId: z.string(), perfilId: z.string() })),
+});
+
+/** Os perfis de uma pessoa enquanto se edita, no formato em que a API os recebe. */
+export type PerfisEscolhidos = z.infer<typeof perfisEscolhidosSchema>;
+
+export const NENHUM_PERFIL: PerfisEscolhidos = { perfilEmpresaId: null, departamentos: [] };
+
+/** Sempre na mesma ordem: desfazer uma escolha volta exatamente ao que era. */
+const emOrdem = (departamentos: PerfisEscolhidos['departamentos']) =>
+  [...departamentos].sort((a, b) => a.departamentoId.localeCompare(b.departamentoId));
+
+export function perfisDe(user: UserDto): PerfisEscolhidos {
+  return {
+    perfilEmpresaId: user.perfilEmpresa?.id ?? null,
+    departamentos: emOrdem(
+      user.departamentos.map(({ departamentoId, perfil }) => ({ departamentoId, perfilId: perfil.id })),
+    ),
+  };
+}
+
+export function perfilEm({ departamentos }: PerfisEscolhidos, id: string): string | null {
+  return departamentos.find(({ departamentoId }) => departamentoId === id)?.perfilId ?? null;
+}
+
+/** `null` retira a pessoa do departamento. */
+export function comPerfilEm(perfis: PerfisEscolhidos, id: string, perfilId: string | null): PerfisEscolhidos {
+  const outros = perfis.departamentos.filter(({ departamentoId }) => departamentoId !== id);
+  return {
+    ...perfis,
+    departamentos: perfilId === null ? outros : emOrdem([...outros, { departamentoId: id, perfilId }]),
+  };
+}
+
+export function mesmosPerfis(a: PerfisEscolhidos, b: PerfisEscolhidos): boolean {
+  return (
+    a.perfilEmpresaId === b.perfilEmpresaId &&
+    a.departamentos.length === b.departamentos.length &&
+    a.departamentos.every(({ departamentoId, perfilId }) => perfilEm(b, departamentoId) === perfilId)
+  );
+}
+
+/** Por que quem está conectado não muda perfil nenhum desta pessoa. */
+export function motivoDoBloqueio(user: UserDto, conectadoId: string | undefined): string | undefined {
+  if (user.role === ROLE.SUPER_ADMIN) return 'O Super Admin é da Systa: tem acesso a tudo e não recebe perfis.';
+  if (user.id === conectadoId) return 'Ninguém altera os próprios perfis. Peça a outro Administrador.';
+  return undefined;
+}
+
+/** "Você não tem …", com os nomes do Modo de uso. */
+export function motivoDaFalta(faltam: readonly CodigoPermissao[], modoUso: ModoUso): string {
+  const nomes = faltam.map((codigo) => {
+    const permissao = PERMISSOES.find((p) => p.codigo === codigo);
+    const noRed = modoUso === 'RED' ? permissao?.noRed : undefined;
+    return `"${(noRed ?? permissao)?.rotulo ?? codigo}"`;
+  });
+  return `Você não tem ${nomes.join(', ')}.`;
+}
+
+/** Tudo o que o perfil permite no Modo de uso, em uma frase. */
+export function resumoDoPerfil(perfil: PerfilDto, modoUso: ModoUso): string {
+  const nomes = permissoesVisiveis(perfil.escopo, modoUso)
+    .filter(({ codigo }) => perfil.permissoes.includes(codigo))
+    .map(({ rotulo }) => rotulo);
+  return nomes.length === 0 ? 'Não permite nada neste Modo de uso.' : `Permite: ${nomes.join(', ')}.`;
+}
