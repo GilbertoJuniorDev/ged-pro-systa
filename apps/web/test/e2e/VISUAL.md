@@ -83,6 +83,8 @@ Em `apps/web/visual-results/` (ignorada no git):
   barra lateral (veja `barra-lateral.e2e.spec.ts`), menu de ações e espera, vazio e erro das
   tabelas (veja `tabelas-admin.e2e.spec.ts`), outros menus abertos, foco e hover;
 - a troca de departamento pela Tarja (veja `tarja.e2e.spec.ts`);
+- o aviso "Não foi possível carregar os seus departamentos", na seleção e nas telas de trabalho, que só
+  aparece com a API parada: confira à mão se mudar `falha-no-perfil.tsx`;
 - Aparência com Logos enviados, aviso de contraste e falha parcial (veja `aparencia.e2e.spec.ts`, que
   mede e grava os prints desses estados);
 - as telas de entrada com Paleta extrema, Logos enviados, erro nos campos, recuperação de senha e teclado
