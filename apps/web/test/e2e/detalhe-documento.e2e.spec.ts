@@ -3,10 +3,10 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { MODO_USO, type DocumentDto, type DossieDto, type NivelAcesso, type PaginatedResult } from '@ged/types';
+import { MODO_USO, type DocumentDto, type DossieDto, type MeResponseDto, type NivelAcesso, type PaginatedResult } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
-import { pedirPelaSessao } from './support/api';
+import { departamentoDaSessao, pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
@@ -130,10 +130,7 @@ test.beforeAll(async ({ browser }) => {
   modo = createModeSwitcher(conexao, ORIGINAL_MODE_FILE);
   await modo.restore();
   await passarAoModo(context, modo, MODO_USO.GED);
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
-    user: { selectedDepartmentId: string };
-  };
-  const doDepartamento = `departamentoId=${sessao.user.selectedDepartmentId}&limit=100`;
+  const doDepartamento = `departamentoId=${await departamentoDaSessao(context)}&limit=100`;
   const { data } = await pedir<PaginatedResult<DocumentDto>>(`/documents?${doDepartamento}`);
   const { data: dossies } = await pedir<PaginatedResult<DossieDto>>(`/dossies?${doDepartamento}`);
   const emArquivo = new Set(dossies.filter((d) => d.arquivoId !== null).map((d) => d.id));
@@ -261,11 +258,9 @@ test('usuário comum: vê o que é Público em outro departamento, sem poder alt
   const comum = await entrarComoUsuarioComum(browser);
   try {
     const tela = await comum.newPage();
-    const { user } = (await (await comum.request.get('/api/auth/session')).json()) as {
-      user: { departamentos: readonly { id: string }[] };
-    };
+    const { departamentos } = await pedirPelaSessao<MeResponseDto>(comum, `${apiUrl}/auth/me`, { method: 'GET' });
     const fora = ({ departamentoId }: { departamentoId: string | null }) =>
-      departamentoId !== null && !user.departamentos.some(({ id }) => id === departamentoId);
+      departamentoId !== null && !departamentos.some(({ id }) => id === departamentoId);
     const { data: documentos } = await pedir<PaginatedResult<DocumentDto>>('/documents?limit=100');
     const { data: dossies } = await pedir<PaginatedResult<DossieDto>>('/dossies?limit=100');
     const publico = obrigatorio(documentos.find((d) => fora(d) && d.nivelAcesso === 'PUBLICO'), 'um Documento Público de fora');

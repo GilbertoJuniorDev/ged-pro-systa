@@ -37,6 +37,16 @@ export async function pedirApi<T>(request: APIRequestContext, url: string, pedid
   return ((await resposta.json()) as { data: T }).data;
 }
 
+/** O Departamento ativo da sessão web aberta neste contexto. */
+export async function departamentoDaSessao(context: BrowserContext): Promise<string> {
+  const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
+    user?: { departamentoAtivo?: { id: string } | null };
+  } | null;
+  const id = sessao?.user?.departamentoAtivo?.id;
+  if (!id) throw new Error('A sessão web deste contexto não está em um departamento.');
+  return id;
+}
+
 /** O token da sessão web aberta neste contexto; ela mesma o renova quando vence. */
 export async function tokenDaSessao(context: BrowserContext): Promise<string> {
   const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
