@@ -6,8 +6,7 @@ import { apiClient } from '@/lib/api-client';
 import { AuditLogTable } from './audit-logs/audit-log-table';
 import { DepartamentoList } from './departamentos/departamento-list';
 import { ErrorLogTable } from './error-logs/error-log-table';
-import { ModuloList } from './modulos/modulo-list';
-import { PermissaoList } from './permissoes/permissao-list';
+import { PerfisPermissoes } from './perfis/perfis-permissoes';
 import { UserList } from './user-list';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -30,12 +29,14 @@ const ERRO = {
   createdAt: DATAS.createdAt,
 };
 
-const NADA_FALTA = { empresa: {}, departamentos: {}, demaisDepartamentos: {} };
+/** Quem está conectado pode dar, alterar e remover qualquer perfil. */
+const PODE_TUDO: Readonly<Record<string, unknown>> = {
+  '/perfis/concessao': { empresa: {}, departamentos: {}, demaisDepartamentos: {} },
+  '/perfis/edicao': { impedimentos: {}, permissoesQueFaltam: [] },
+};
 
 async function abrir(lista: ReactElement, dados: unknown): Promise<void> {
-  api.get.mockImplementation((caminho: string) =>
-    Promise.resolve(caminho === '/perfis/concessao' ? NADA_FALTA : dados),
-  );
+  api.get.mockImplementation((caminho: string) => Promise.resolve(PODE_TUDO[caminho] ?? dados));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}>{lista}</QueryClientProvider>);
   await waitFor(() => expect(client.isFetching()).toBe(0));
@@ -59,8 +60,7 @@ beforeEach(() => {
 
 describe.each([
   { nome: 'departamento', lista: <DepartamentoList />, item: { nome: 'Alvo', sigla: 'ALV', descricao: null, icone: null, cor: null, usuariosCount: 0, documentosCount: 0, isActive: true }, abrirPor: 'Remover', titulo: 'Remover departamento?', confirmar: 'Remover', caminho: '/departments/x1' },
-  { nome: 'módulo', lista: <ModuloList />, item: { nome: 'Alvo', slug: 'alvo', descricao: null, isActive: true }, abrirPor: 'Remover', titulo: 'Remover módulo?', confirmar: 'Remover', caminho: '/modules/x1' },
-  { nome: 'permissão', lista: <PermissaoList />, item: { nome: 'Alvo', descricao: null, modulo: null }, abrirPor: 'Remover', titulo: 'Remover permissão?', confirmar: 'Remover', caminho: '/permissions/x1' },
+  { nome: 'perfil', lista: <PerfisPermissoes />, item: { nome: 'Alvo', escopo: 'EMPRESA', descricao: null, permissoes: [], pessoas: 0 }, abrirPor: 'Remover', titulo: 'Remover perfil?', confirmar: 'Remover', caminho: '/perfis/x1' },
   { nome: 'usuário', lista: <UserList />, item: USUARIO, abrirPor: 'Excluir usuário', titulo: 'Excluir usuário', confirmar: 'Excluir', caminho: '/users/x1' },
 ])('remover $nome', ({ lista, item, abrirPor, titulo, confirmar, caminho }) => {
   it('should name the item, close with Esc and delete only after confirming', async () => {

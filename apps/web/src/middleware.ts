@@ -17,6 +17,8 @@ const PORTAL_ROUTE_PREFIX = '/portal';
 const MOVED_ROUTES: Readonly<Record<string, string>> = {
   '/admin/aparencia-portal': '/admin/aparencia?aba=portal',
   '/admin/aparencia-sistema': '/admin/aparencia',
+  '/admin/modulos': '/admin/perfis',
+  '/admin/permissoes': '/admin/perfis',
   '/admin/settings': '/configuracoes',
   '/admin/plano-classificacao': '/documents/classificacao',
   '/admin/sobre': '/sobre',

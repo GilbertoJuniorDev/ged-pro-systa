@@ -44,7 +44,7 @@ export function podeAbrirRota(pathname: string, quem: QuemAbre): boolean {
   const [, servem = []] = TELAS.find(([prefixo]) => sob(prefixo, pathname)) ?? [];
   if (servem.some((codigo) => temPermissaoDaEmpresa(quem, codigo))) return true;
   if (sob('/documents', pathname)) return abreAcervo(quem);
-  // Tela administrativa sem regra acima é da Systa: logs, assinatura, módulos, Auditoria.
+  // Tela administrativa sem regra acima é da Systa: logs, assinatura, Auditoria.
   return !sob('/admin', pathname) && !sob('/configuracoes/assinatura', pathname);
 }
 

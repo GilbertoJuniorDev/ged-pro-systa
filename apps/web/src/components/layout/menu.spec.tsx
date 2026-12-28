@@ -19,7 +19,7 @@ jest.mock('@/components/branding/logo', () => ({ Logo: () => null }));
 const PORTAL = 'Portal (abre em nova aba)';
 const RAIZ = ['Dashboard', 'Acervo', 'Arquivos', 'Protocolo'];
 const CADASTROS = ['Departamentos', 'Usuários', 'Perfis e permissões', 'Aparência', 'Empresa e modo de uso'];
-const SUPER = ['Módulos', 'Permissões', 'Assinatura', 'Logs de erro'];
+const SUPER = ['Assinatura', 'Logs de erro'];
 const GESTAO = ['Classificar documentos', 'Transferências', 'Exclusões pendentes'];
 const PERMISSOES = ['DOCUMENTS_CREATE', 'DOCUMENTS_CLASSIFY', 'DOCUMENTS_APPROVE_DELETE'];
 
