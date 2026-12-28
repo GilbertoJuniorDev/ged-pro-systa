@@ -6,11 +6,13 @@ import {
   type ConcessaoDto,
   type Escopo,
   type FaltaPorPerfil,
+  type ModoUso,
   type PerfilResumoDto,
   type PerfisDoUsuarioInput,
 } from '@ged/types';
 import { lerAcesso, type Acesso } from '../../acesso/acesso';
 import { papelAntigo } from '../../acesso/ponte-modelo-antigo';
+import { lerModoUso } from '../../modo-uso/ler-modo-uso';
 import { nomesDasPermissoes, permissoesQueFaltam, type Alcance } from './regras-de-concessao';
 
 /** Um perfil dado, trocado ou retirado. Sem `departamento`, é o da empresa. */
@@ -50,6 +52,7 @@ export class DarPerfisService {
     const perfis = await this.carregar(manager, Perfil, trocas.flatMap((t) => [t.anteriorId, t.novoId]));
     const departamentos = await this.carregar(manager, Department, trocas.map((t) => t.departamentoId));
 
+    const modoUso = await lerModoUso(manager);
     const mudancas = trocas.map(({ departamentoId, anteriorId, novoId }): MudancaDePerfil => {
       const departamento = departamentoId === null ? null : departamentos.get(departamentoId);
       if (departamento === undefined) throw new BadRequestException('Departamento não encontrado');
@@ -60,7 +63,7 @@ export class DarPerfisService {
       }
       const anterior = anteriorId === null ? null : (perfis.get(anteriorId) ?? null);
       for (const perfil of [anterior, novo]) {
-        if (perfil) this.exigirPoderConceder(autor, perfil, departamento);
+        if (perfil) this.exigirPoderConceder(autor, perfil, departamento, modoUso);
       }
       const resumo = (item: Perfil | Department | null) => item && { id: item.id, nome: item.nome };
       return { departamento: resumo(departamento), anterior: resumo(anterior), novo: resumo(novo) };
@@ -82,24 +85,27 @@ export class DarPerfisService {
           .map((perfil) => [perfil.id, permissoesQueFaltam(autor, perfil.permissoes, alcance)] as const)
           .filter(([, faltam]) => faltam.length > 0),
       );
-    const noDepartamento = (departamentoId: string) => falta(ESCOPO.DEPARTAMENTO, { departamentoId });
     return {
       empresa: falta(ESCOPO.EMPRESA, 'EMPRESA'),
       departamentos: Object.fromEntries(
-        [...autor.departamentos.keys()].map((id) => [id, noDepartamento(id)]),
+        [...autor.departamentos.keys()].map((id) => [id, falta(ESCOPO.DEPARTAMENTO, { departamentoId: id })]),
       ),
-      // Nenhum departamento tem este id: sobra o que vale em todos.
-      demaisDepartamentos: noDepartamento(''),
+      demaisDepartamentos: falta(ESCOPO.DEPARTAMENTO, 'TODOS_OS_DEPARTAMENTOS'),
     };
   }
 
-  private exigirPoderConceder(autor: Acesso, perfil: Perfil, departamento: Department | null): void {
+  private exigirPoderConceder(
+    autor: Acesso,
+    perfil: Perfil,
+    departamento: Department | null,
+    modoUso: ModoUso,
+  ): void {
     const alcance = departamento === null ? 'EMPRESA' : { departamentoId: departamento.id };
     const faltam = permissoesQueFaltam(autor, perfil.permissoes, alcance);
     if (faltam.length === 0) return;
     const onde = departamento === null ? '' : ` em ${departamento.nome}`;
     throw new ForbiddenException(
-      `Você não pode dar nem retirar o perfil "${perfil.nome}"${onde}: não tem ${nomesDasPermissoes(faltam)}.`,
+      `Você não pode dar nem retirar o perfil "${perfil.nome}"${onde}: não tem ${nomesDasPermissoes(faltam, modoUso)}.`,
     );
   }
 

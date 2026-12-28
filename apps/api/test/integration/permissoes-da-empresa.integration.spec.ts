@@ -86,6 +86,10 @@ const EXIGE: readonly (readonly [readonly PermissaoDaEmpresa[], readonly Rota[]]
     ['DELETE', '/users/:id'],
     ['GET', '/perfis'],
     ['GET', '/perfis/concessao'],
+    ['GET', '/perfis/edicao'],
+    ['POST', '/perfis', { nome: 'Estágio', escopo: 'DEPARTAMENTO', permissoes: ['VISUALIZAR'] }],
+    ['PATCH', '/perfis/:id', { nome: 'Estagiários' }],
+    ['DELETE', '/perfis/:id'],
   ]],
   [['GERENCIAR_DEPARTAMENTOS'], [
     ['GET', '/departments/:id'],
@@ -163,7 +167,9 @@ const ITEM = {
   departamentoIds: [], createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01'),
 };
 const LISTAS = ['findAll', 'findVigentes', 'findHistorico'];
-const VAZIOS = new Map<string, unknown>([['findByUserId', []], ['findByUserIds', new Map()]]);
+const VAZIOS = new Map<string, unknown>([
+  ['findByUserId', []], ['findByUserIds', new Map()], ['pessoas', new Map()], ['alterar', { antes: ITEM, depois: ITEM }],
+]);
 
 /** Um serviço que aceita tudo: aqui só importa quem chega até ele. */
 const queAceitaTudo = (servico: Type): object => {

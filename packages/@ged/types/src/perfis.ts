@@ -212,6 +212,17 @@ export function permissoesVisiveis(
   );
 }
 
+/**
+ * Uma permissão pelo nome que a pessoa conhece no Modo de uso. A que não aparece nele, mas continua
+ * guardada em um perfil, diz onde vale: sem isso, quem usa o RED não saberia do que se trata.
+ */
+export function nomeDaPermissao(codigo: CodigoPermissao, modoUso: ModoUso): string {
+  const permissao = PERMISSOES.find((p) => p.codigo === codigo);
+  if (!permissao) return codigo;
+  if (!permissao.modos.includes(modoUso)) return `${permissao.rotulo} (só no ${permissao.modos.join(' e no ')})`;
+  return (modoUso === 'RED' ? permissao.noRed : undefined)?.rotulo ?? permissao.rotulo;
+}
+
 /** O que se faz com a conta de outra pessoa. */
 export type AcaoNaConta = 'desativar' | 'ativar' | 'excluir';
 
@@ -246,6 +257,34 @@ export interface PerfilDto {
   readonly descricao: string | null;
   /** Todas as que o perfil tem, inclusive as que o Modo de uso atual não mostra. */
   readonly permissoes: readonly CodigoPermissao[];
+  /** Quantas pessoas o têm, inclusive as inativas. */
+  readonly pessoas: number;
+}
+
+/** Corpo de `POST /perfis`. */
+export interface CriarPerfilInput {
+  readonly nome: string;
+  /** Não muda depois. */
+  readonly escopo: Escopo;
+  readonly descricao?: string | null;
+  readonly permissoes: readonly CodigoPermissao[];
+}
+
+/**
+ * Corpo de `PATCH /perfis/:id`; só o que vier muda. Em `permissoes` vai a lista inteira, com as que o
+ * Modo de uso não mostra: a API não as muda no RED, mas a empresa pode ter acabado de ir para o GED.
+ */
+export type AlterarPerfilInput = Partial<Omit<CriarPerfilInput, 'escopo'>>;
+
+/** Por que alguém não altera nem remove um perfil. */
+export type ImpedimentoDeEdicao = 'SO_SUPER_ADMIN' | 'PERFIL_PROPRIO' | 'FALTAM_PERMISSOES';
+
+/** `GET /perfis/edicao`: o que a pessoa conectada pode mudar na matriz. */
+export interface EdicaoDePerfisDto {
+  /** Por id do perfil; ausente, pode alterar e remover. */
+  readonly impedimentos: Readonly<Record<string, ImpedimentoDeEdicao>>;
+  /** As que ela não põe nem tira de perfil nenhum: não as tem em todo lugar onde o perfil vale. */
+  readonly permissoesQueFaltam: readonly CodigoPermissao[];
 }
 
 /** Id do perfil → as permissões dele que faltam a quem está conectado. Ausente: pode conceder. */

@@ -1,3 +1,4 @@
+import type { Perfil } from '@ged/database';
 import type { CodigoPermissao, Escopo, PerfilDto } from '@ged/types';
 
 export class PerfilResponseDto implements PerfilDto {
@@ -6,12 +7,14 @@ export class PerfilResponseDto implements PerfilDto {
   readonly escopo: Escopo;
   readonly descricao: string | null;
   readonly permissoes: readonly CodigoPermissao[];
+  readonly pessoas: number;
 
-  constructor(partial: PerfilDto) {
-    this.id = partial.id;
-    this.nome = partial.nome;
-    this.escopo = partial.escopo;
-    this.descricao = partial.descricao;
-    this.permissoes = partial.permissoes;
+  constructor(perfil: Perfil, pessoas: number) {
+    this.id = perfil.id;
+    this.nome = perfil.nome;
+    this.escopo = perfil.escopo;
+    this.descricao = perfil.descricao;
+    this.permissoes = perfil.permissoes;
+    this.pessoas = pessoas;
   }
 }

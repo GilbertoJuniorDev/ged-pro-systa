@@ -189,6 +189,9 @@ export const AUDIT_ACTIONS = [
   'CONCEDER_PERFIL',
   'TROCAR_PERFIL',
   'RETIRAR_PERFIL',
+  'CRIAR_PERFIL',
+  'ATUALIZAR_PERFIL',
+  'REMOVER_PERFIL',
   'ASSIGN_PERMISSION',
   'REVOKE_PERMISSION',
   'CREATE_PERMISSION',
@@ -263,6 +266,7 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export const AUDIT_ENTITIES = [
   'User',
+  'Perfil',
   'UserPermission',
   'Permission',
   'Department',

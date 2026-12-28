@@ -208,6 +208,20 @@ describe('alterações', () => {
     expect(alteracoes(janela)).toEqual([['Permissão', '—', 'Gerenciar categorias (DOCUMENT_SERIES_MANAGE)']]);
   });
 
+  it('should tell what a perfil allowed before and after, in the words of the mode', async () => {
+    const janela = await abrir({
+      acao: 'ATUALIZAR_PERFIL', entidade: 'Perfil',
+      dadosAnteriores: { nome: 'Gestor', escopo: 'DEPARTAMENTO', permissoes: ['VISUALIZAR', 'CLASSIFICAR', 'APROVAR_EXCLUSAO'] },
+      dadosNovos: { nome: 'Gestão', escopo: 'DEPARTAMENTO', permissoes: ['VISUALIZAR', 'PERMISSAO_ANTIGA'] },
+    }, 'RED');
+    expect(alteracoes(janela)).toEqual([
+      ['Nome', 'Gestor', 'Gestão'],
+      ['Permissões', 'Visualizar, Definir categoria, Aprovar exclusão (só no GED)', 'Visualizar, PERMISSAO_ANTIGA'],
+    ]);
+    expect(janela).toHaveTextContent('Do departamento');
+    expect(janela).toHaveAccessibleDescription(/Alterou perfil/);
+  });
+
   it('should tell the perfis a removed person had', async () => {
     const janela = await abrir({
       acao: 'DELETAR_USUARIO', dadosNovos: null,
