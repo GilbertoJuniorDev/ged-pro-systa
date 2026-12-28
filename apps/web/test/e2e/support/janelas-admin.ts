@@ -44,7 +44,6 @@ export const JANELAS_ADMIN: readonly JanelaAdmin[] = [
   { nome: 'permissao-editar', rota: '/admin/permissoes', titulo: 'Editar Permissão', tipo: 'formulario', origem: menuDaLinha, acao: 'Editar' },
   { nome: 'permissao-remover', rota: '/admin/permissoes', titulo: 'Remover permissão?', tipo: 'confirmacao', origem: menuDaLinha, acao: 'Remover' },
   { nome: 'usuario-editar', rota: '/admin/users', titulo: 'Editar Usuário', tipo: 'formulario', origem: menuDaLinha, acao: 'Editar usuário' },
-  { nome: 'usuario-permissoes', rota: '/admin/users', titulo: 'Permissões', tipo: 'leitura', origem: menuDaLinha, acao: 'Gerenciar permissões' },
   { nome: 'usuario-excluir', rota: '/admin/users', titulo: 'Excluir usuário', tipo: 'confirmacao', origem: menuDaLinha, acao: 'Excluir usuário' },
   { nome: 'local-novo', rota: '/admin/enderecamento', titulo: 'Novo local', tipo: 'formulario', origem: botao('Novo local') },
   { nome: 'local-editar', rota: '/admin/enderecamento', titulo: 'Editar local', tipo: 'formulario', preparar: local, origem: botao('Editar') },

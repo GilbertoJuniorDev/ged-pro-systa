@@ -97,8 +97,8 @@ Em `apps/web/visual-results/` (ignorada no git):
   `dashboard-graficos.e2e.spec.ts`, que mede e grava os prints desses casos);
 - a confirmação da troca de RED para GED e o Sobre de quem não é Super Admin (veja
   `empresa-sobre.e2e.spec.ts`, que mede e grava os prints desses estados);
-- o cadastro de usuário em RED e GED, as permissões de um usuário, a lista com todos os departamentos e o
-  registro da Auditoria aberto (veja `usuarios-auditoria.e2e.spec.ts`, que mede e grava os prints desses estados);
+- o cadastro de usuário em RED e GED, os perfis de uma pessoa (dados, trocados, sem poder ser dados e os
+  próprios), a lista com todos os departamentos e o registro da Auditoria aberto (veja `usuarios-auditoria.e2e.spec.ts`, que mede e grava os prints desses estados);
 - o Protocolo preenchido, enviando, com falha, com campos a corrigir e o comprovante (veja
   `protocolo.e2e.spec.ts`, que mede e grava os prints desses estados);
 - o Detalhe do Documento nas Fases Intermediária e Permanente, com exclusão pendente, de outro departamento e

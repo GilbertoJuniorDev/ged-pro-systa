@@ -3,10 +3,11 @@ import path from 'node:path';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-import { MODO_USO, type ClasseDto, type TemporalidadeDto } from '@ged/types';
+import { MODO_USO, PERFIL_PRONTO, type ClasseDto, type TemporalidadeDto } from '@ged/types';
 
 import { pedirApi } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { darPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
 import { passarAoModo, refreshSession } from './support/visual-check';
 import { measureOverflow } from './support/visual-layout';
@@ -15,8 +16,8 @@ import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
 
 /**
  * Plano de Classificação (no RED, Categorias) e Tabela de Temporalidade com mouse, teclado e toque
- * reais, pelo administrador e por um usuário comum (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`, sem a
- * permissão de gerir o Plano, que o teste dá e tira). Cria e apaga as próprias Classes, de código
+ * reais, pelo administrador e por um usuário comum (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`, a quem o
+ * teste dá e tira o perfil Administrador, o único pronto que gere o Plano). Cria e apaga as próprias Classes, de código
  * `T71`. Publicar uma Temporalidade é irreversível: aqui o envio é interceptado. 2 logins.
  */
 
@@ -26,7 +27,6 @@ const USUARIO = {
   email: process.env['E2E_USER_EMAIL'] ?? '',
   password: process.env['E2E_USER_PASSWORD'] ?? '',
 };
-const PERMISSAO = 'DOCUMENT_SERIES_MANAGE';
 const PLANO = '/documents/classificacao';
 const TABELA = '/documents/temporalidade';
 const DESKTOP = { width: 1280, height: 800 };
@@ -38,7 +38,7 @@ let comum: BrowserContext | undefined;
 let modo: ModeSwitcher | undefined;
 let apiUrl = '';
 let token = '';
-let desfazerPermissao: (() => Promise<void>) | undefined;
+let desfazerPerfis: (() => Promise<unknown>) | undefined;
 
 const api = <T>(method: string, caminho: string, data?: unknown): Promise<T> =>
   pedirApi<T>(admin.request, apiUrl + caminho, { method, token, data });
@@ -114,7 +114,7 @@ test.afterAll(async () => {
   try {
     if (token) await apagarClassesDeTeste();
   } finally {
-    await desfazerPermissao?.();
+    await desfazerPerfis?.();
     await modo?.restore();
     await comum?.close();
     await admin?.close();
@@ -325,14 +325,9 @@ test('Tabela: cada Classe com prazos, Destinação, base legal e versão; as mã
   expect(await api<readonly TemporalidadeDto[]>('GET', `/classes/${classe?.id}/temporalidades`)).toEqual(versoes);
 });
 
-test('usuário comum: sem a permissão só lê; com ela, edita', async ({ browser }) => {
+test('usuário comum: sem a permissão só lê; com um perfil que a tem, edita', async ({ browser }) => {
   test.skip(USUARIO.email === '' || USUARIO.password === '', 'Requer E2E_USER_EMAIL/E2E_USER_PASSWORD no ambiente');
   test.setTimeout(150_000);
-  const usuarios = await api<readonly { id: string; email: string }[]>('GET', '/users');
-  const usuario = usuarios.find((u) => u.email === USUARIO.email);
-  const permissao = (await api<readonly { id: string; nome: string }[]>('GET', '/permissions')).find((p) => p.nome === PERMISSAO);
-  if (!usuario || !permissao) throw new Error('Usuário ou permissão não encontrados.');
-
   comum = await browser.newContext({ viewport: DESKTOP });
   comum.setDefaultNavigationTimeout(120_000);
   const tela = await comum.newPage();
@@ -346,12 +341,11 @@ test('usuário comum: sem a permissão só lê; com ela, edita', async ({ browse
   await expect(tela.getByRole('row').filter({ hasText: '010.1 —' })).toBeVisible();
   await expect(tela.getByRole('button', { name: /prazos/ })).toHaveCount(0);
 
-  await api('POST', `/users/${usuario.id}/permissions`, { permissaoId: permissao.id });
-  desfazerPermissao = () => api('DELETE', `/users/${usuario.id}/permissions/${permissao.id}`);
+  desfazerPerfis = await darPerfis(api, USUARIO.email, { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
   await refreshSession(comum, MODO_USO.GED);
   await tela.goto(PLANO);
   await item('T71.2', tela).click();
-  await painel('T71.2', tela).getByLabel('Descrição').fill('Escrita por um usuário comum');
+  await painel('T71.2', tela).getByLabel('Descrição').fill('Escrita com o perfil dado');
   await painel('T71.2', tela).getByRole('button', { name: 'Salvar' }).click();
   await expect(tela.locator('[data-sonner-toast]').filter({ hasText: 'Classe atualizada' })).toBeVisible();
   await tela.goto(TABELA);
