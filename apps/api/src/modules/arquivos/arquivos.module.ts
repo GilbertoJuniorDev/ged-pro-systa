@@ -9,7 +9,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
-import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
+import { AcessoModule } from '../acesso/acesso.module';
 import { NivelAcessoModule } from '../nivel-acesso/nivel-acesso.module';
 import { ClassesModule } from '../classes/classes.module';
 import { EnderecamentoModule } from '../enderecamento/enderecamento.module';
@@ -19,7 +19,7 @@ import { EnderecamentoModule } from '../enderecamento/enderecamento.module';
     TypeOrmModule.forFeature([Arquivo, ArquivoDepartment, Department, Dossie, Document, User]),
     AuditLogsModule,
     UserDepartmentsModule,
-    UserPermissionsModule,
+    AcessoModule,
     NivelAcessoModule,
     ClassesModule,
     EnderecamentoModule,

@@ -18,6 +18,7 @@ import {
   TIPO_DOCUMENTAL_REPOSITORY,
 } from '@/modules/tipos-documentais/tipos-documentais.service';
 import { InMemoryTipoDocumentalRepository } from '../fakes/tipos-documentais.fakes';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
@@ -58,6 +59,7 @@ describe('Tipos documentais (integration)', () => {
         { provide: TIPO_DOCUMENTAL_REPOSITORY, useValue: tipos },
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         {

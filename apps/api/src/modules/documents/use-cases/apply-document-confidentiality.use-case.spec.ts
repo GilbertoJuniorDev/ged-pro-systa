@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { NIVEL_ACESSO, ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidentiality.use-case';
-import type { UserPermissionsService } from '../../user-permissions/user-permissions.service';
+import type { IPermissionChecker } from '../../../common/guards/permissions.guard';
 
 const makeUser = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
@@ -13,7 +13,7 @@ const makeUser = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
 
 describe('ApplyDocumentConfidentialityUseCase', () => {
   let useCase: ApplyDocumentConfidentialityUseCase;
-  let userPermissionsService: jest.Mocked<Pick<UserPermissionsService, 'hasPermission'>>;
+  let permissionChecker: jest.Mocked<IPermissionChecker>;
   let manager: {
     find: jest.Mock;
     delete: jest.Mock;
@@ -22,9 +22,9 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
   };
 
   beforeEach(() => {
-    userPermissionsService = { hasPermission: jest.fn().mockResolvedValue(false) };
+    permissionChecker = { hasPermission: jest.fn().mockResolvedValue(false) };
     useCase = new ApplyDocumentConfidentialityUseCase(
-      userPermissionsService as unknown as UserPermissionsService,
+      permissionChecker,
     );
     manager = {
       find: jest.fn().mockResolvedValue([]),
@@ -69,7 +69,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
     );
 
     expect(result.nivelAcesso).toBe(NIVEL_ACESSO.RESTRITO);
-    expect(userPermissionsService.hasPermission).not.toHaveBeenCalled();
+    expect(permissionChecker.hasPermission).not.toHaveBeenCalled();
   });
 
   it('an ADMIN can set PUBLICO with no grants required', async () => {
@@ -121,7 +121,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
   });
 
   it('a VIEWER with the granted permission can manage confidentiality', async () => {
-    userPermissionsService.hasPermission.mockResolvedValue(true);
+    permissionChecker.hasPermission.mockResolvedValue(true);
 
     const result = await useCase.execute(
       {
@@ -134,7 +134,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
       manager as never,
     );
 
-    expect(userPermissionsService.hasPermission).toHaveBeenCalledWith(
+    expect(permissionChecker.hasPermission).toHaveBeenCalledWith(
       'viewer-1',
       'DOCUMENTS_MANAGE_CONFIDENTIALITY',
     );

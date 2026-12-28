@@ -14,6 +14,7 @@ import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { PerfisController } from '@/modules/perfis/perfis.controller';
 import { PerfisService, PERFIL_REPOSITORY } from '@/modules/perfis/perfis.service';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
@@ -52,6 +53,7 @@ describe('Perfis (integration)', () => {
         PerfisService,
         { provide: PERFIL_REPOSITORY, useValue: { findAll: () => Promise.resolve([CONSULTA]) } },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         {

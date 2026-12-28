@@ -26,6 +26,7 @@ import { CreateUserWithProfileUseCase } from '@/modules/users/use-cases/create-u
 import { UpdateUserWithDepartmentsUseCase } from '@/modules/users/use-cases/update-user-with-departments.use-case';
 import { UsersController } from '@/modules/users/users.controller';
 import { UsersService } from '@/modules/users/users.service';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const CPF_ANA = '52998224725';
@@ -103,6 +104,7 @@ describe('Dados pessoais (integration)', () => {
         { provide: UserDepartmentsService, useValue: { findByUserId: () => Promise.resolve([]) } },
         { provide: AuditLogsService, useValue: { log: () => Promise.resolve() } },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         {

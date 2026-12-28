@@ -30,6 +30,7 @@ import { TransformInterceptor } from '@/common/interceptors/transform.intercepto
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import type { User } from '@ged/database';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 // ─── Constantes de teste ──────────────────────────────────────────────────────
 
@@ -104,6 +105,7 @@ describe('Auth — jornadas E2E (mocked infra)', () => {
       providers: [
         AuthService,
         JwtStrategy,
+        contaDoToken,
         { provide: UsersService, useValue: mockUsersService },
         { provide: USER_REPOSITORY, useValue: {} },
         { provide: getRepositoryToken(RefreshToken), useValue: mockRefreshTokenRepo },

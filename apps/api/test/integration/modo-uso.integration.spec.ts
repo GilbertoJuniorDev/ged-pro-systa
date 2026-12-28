@@ -17,6 +17,7 @@ import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
 import { PublicModoUsoController } from '@/modules/public/public-modo-uso.controller';
 import { SomenteGed } from '@/modules/modo-uso/exige-modo-uso.decorator';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
@@ -73,6 +74,7 @@ describe('Modo de uso (integration)', () => {
         { provide: AuditLogsService, useValue: { log: jest.fn() } },
         { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         { provide: APP_GUARD, useFactory: (r: Reflector) => new JwtAuthGuard(r), inject: [Reflector] },
         { provide: APP_GUARD, useClass: ModoUsoGuard },

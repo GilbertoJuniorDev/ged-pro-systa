@@ -25,6 +25,7 @@ import { ClassificarDocumentosController } from '@/modules/classificar-documento
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
 import { DossiesService } from '@/modules/dossies/dossies.service';
 import { DocumentsService } from '@/modules/documents/documents.service';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const USUARIO = '11111111-1111-4111-8111-111111111111';
@@ -138,6 +139,7 @@ describe('Troca de Modo de uso (integration)', () => {
         },
         { provide: DocumentsService, useValue: {} },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         PermissionsGuard,

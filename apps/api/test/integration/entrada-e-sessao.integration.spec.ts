@@ -21,8 +21,9 @@ import { DepartmentsService } from '@/modules/departments/departments.service';
 import { MailService } from '@/modules/mail/mail.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
-import { UserPermissionsService } from '@/modules/user-permissions/user-permissions.service';
+import { PonteModeloAntigo } from '@/modules/acesso/ponte-modelo-antigo';
 import { UsersService } from '@/modules/users/users.service';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'x'.repeat(32);
 const JWT_REFRESH_SECRET = 'y'.repeat(32);
@@ -80,6 +81,7 @@ describe('Entrada e sessão (integration)', () => {
       providers: [
         AuthService,
         JwtStrategy,
+        contaDoToken,
         {
           provide: UsersService,
           useValue: {
@@ -106,7 +108,7 @@ describe('Entrada e sessão (integration)', () => {
         },
         { provide: getRepositoryToken(PasswordResetToken), useValue: {} },
         { provide: MailService, useValue: {} },
-        { provide: UserPermissionsService, useValue: {} },
+        { provide: PonteModeloAntigo, useValue: {} },
         { provide: AuditLogsService, useValue: { log: () => Promise.resolve() } },
         { provide: DepartmentsService, useValue: {} },
         { provide: UserDepartmentsService, useValue: {} },

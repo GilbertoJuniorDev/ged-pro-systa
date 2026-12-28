@@ -11,7 +11,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { ModulesModule } from './modules/modules/modules.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { PermissionsModule } from './modules/permissions/permissions.module';
-import { UserPermissionsModule } from './modules/user-permissions/user-permissions.module';
+import { AcessoModule } from './modules/acesso/acesso.module';
 import { PerfisModule } from './modules/perfis/perfis.module';
 import { PhysicalPersonModule } from './modules/physical-person/physical-person.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
@@ -56,7 +56,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     ModulesModule,
     DepartmentsModule,
     PermissionsModule,
-    UserPermissionsModule,
+    AcessoModule,
     PerfisModule,
     PhysicalPersonModule,
     AuditLogsModule,

@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
+import { AcessoModule } from '../acesso/acesso.module';
 import { NivelAcessoCascataService } from './nivel-acesso-cascata.service';
 
 @Module({
-  imports: [UserPermissionsModule],
+  imports: [AcessoModule],
   providers: [NivelAcessoCascataService],
   exports: [NivelAcessoCascataService],
 })

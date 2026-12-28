@@ -63,6 +63,7 @@ import {
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
 import { InMemoryTipoDocumentalRepository } from '../fakes/tipos-documentais.fakes';
 import { pdf } from '../fixtures/conteudos';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -494,6 +495,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
           },
         },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         PermissionsGuard,

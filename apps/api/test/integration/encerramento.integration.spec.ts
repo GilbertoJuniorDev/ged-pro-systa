@@ -61,6 +61,7 @@ import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-docu
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -512,6 +513,7 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
           },
         },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         PermissionsGuard,

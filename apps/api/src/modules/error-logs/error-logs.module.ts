@@ -3,7 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { createClient } from 'redis';
 import type { RedisClientType } from 'redis';
-import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
+import { AcessoModule } from '../acesso/acesso.module';
 import { MailModule } from '../mail/mail.module';
 import { SystemSettingsModule } from '../system-settings/system-settings.module';
 import { ErrorLogsController } from './error-logs.controller';
@@ -16,7 +16,7 @@ import { ErrorLog, ErrorLogSchema } from './schemas/error-log.schema';
     MongooseModule.forFeature([
       { name: ErrorLog.name, schema: ErrorLogSchema },
     ]),
-    UserPermissionsModule,
+    AcessoModule,
     MailModule,
     SystemSettingsModule,
     ConfigModule,

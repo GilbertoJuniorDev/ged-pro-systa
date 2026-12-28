@@ -24,6 +24,7 @@ import type { DocumentQueryFilter } from '@/modules/documents/interfaces/documen
 import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -74,6 +75,7 @@ describe('Documentos por Departamento ativo (integration)', () => {
         },
         { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(isGed) } },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         PermissionsGuard,

@@ -4,7 +4,7 @@ import { Arquivo, Enderecamento } from '@ged/database';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
-import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
+import { AcessoModule } from '../acesso/acesso.module';
 import { EnderecamentoController } from './enderecamento.controller';
 import { EnderecamentoRepository } from './enderecamento.repository';
 import { EnderecamentoService, ENDERECAMENTO_REPOSITORY } from './enderecamento.service';
@@ -13,7 +13,7 @@ import { EnderecamentoService, ENDERECAMENTO_REPOSITORY } from './enderecamento.
   imports: [
     TypeOrmModule.forFeature([Enderecamento, Arquivo]),
     AuditLogsModule,
-    UserPermissionsModule,
+    AcessoModule,
   ],
   controllers: [EnderecamentoController],
   providers: [

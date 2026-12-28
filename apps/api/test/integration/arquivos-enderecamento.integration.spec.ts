@@ -37,6 +37,7 @@ import {
   ENDERECAMENTO_REPOSITORY,
 } from '@/modules/enderecamento/enderecamento.service';
 import { InMemoryEnderecamentoRepository } from '../fakes/enderecamento.fakes';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT_A = '11111111-1111-4111-8111-111111111111';
@@ -280,6 +281,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
           },
         },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         PermissionsGuard,

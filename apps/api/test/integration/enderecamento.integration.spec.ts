@@ -18,6 +18,7 @@ import {
   ENDERECAMENTO_REPOSITORY,
 } from '@/modules/enderecamento/enderecamento.service';
 import { InMemoryEnderecamentoRepository } from '../fakes/enderecamento.fakes';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const INEXISTENTE = '99999999-9999-4999-8999-999999999999';
@@ -64,6 +65,7 @@ describe('EnderecamentoController (integration)', () => {
         { provide: AuditLogsService, useValue: { log: auditLog } },
         { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission } },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         PermissionsGuard,

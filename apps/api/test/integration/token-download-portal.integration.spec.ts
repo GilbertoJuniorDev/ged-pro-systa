@@ -34,6 +34,7 @@ import { PublicDocumentsController } from '@/modules/public/public-documents.con
 import { PublicDocumentsRepository } from '@/modules/public/public-documents.repository';
 import { PublicDocumentsService } from '@/modules/public/public-documents.service';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DOC_ID = '33333333-3333-4333-8333-333333333333';
@@ -158,6 +159,7 @@ describe('Token de download do portal (integration)', () => {
         { provide: UserDepartmentsService, useValue: { findByUserId: () => Promise.resolve([]) } },
         { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(true) } },
         JwtStrategy,
+        contaDoToken,
         Reflector,
         RolesGuard,
         PermissionsGuard,
