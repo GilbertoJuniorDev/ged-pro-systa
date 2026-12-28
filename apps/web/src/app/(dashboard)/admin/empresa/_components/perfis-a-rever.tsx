@@ -24,7 +24,7 @@ export function PerfisARever() {
           <Link href="/admin/perfis" className="font-medium text-primary underline underline-offset-2">
             Perfis e permissões
           </Link>{' '}
-          se estes perfis, que guardam permissões do GED, são de quem deve usá-las:
+          se estes perfis, que guardam permissões do GED, estão com as pessoas certas:
         </p>
         <ul aria-label="Perfis com permissões guardadas" className="list-disc space-y-1 pl-5">
           {guardadas.map(({ id, nome, pessoas, nomes }) => (

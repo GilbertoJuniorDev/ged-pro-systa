@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { ESCOPO, permissoesVisiveis, type CodigoPermissao, type Escopo } from '@ged/types';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useModoUso } from '@/hooks/use-modo-uso';
+import { cn } from '@/lib/utils';
 import { alternar } from './editar-perfis';
 
 interface Props {
@@ -27,27 +28,27 @@ export function PermissoesField({ escopo, value, onChange, queFaltam }: Props) {
         const disabled = codigo === 'VISUALIZAR' || falta;
         const campo = `${id}-${codigo}`;
         return (
-          <li key={codigo} className="group flex gap-3 p-3">
-            <Checkbox
-              id={campo}
-              className="mt-0.5"
-              checked={value.includes(codigo)}
-              disabled={disabled}
-              aria-describedby={`${campo}-descricao`}
-              onChange={() => onChange(alternar(value, codigo))}
-            />
-            <div className="min-w-0 text-sm">
-              <label
-                htmlFor={campo}
-                className={`block font-medium text-foreground ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}`}
-              >
-                {rotulo}
-              </label>
-              <p id={`${campo}-descricao`} className="text-xs text-muted-foreground">
-                {descricao}
-                {falta && <span className="block text-foreground">Você não tem esta permissão{onde}.</span>}
-              </p>
-            </div>
+          <li key={codigo}>
+            {/* A linha inteira marca e desmarca; o nome da caixa é só o da permissão. */}
+            <label className={cn('group flex gap-3 p-3', disabled ? 'cursor-not-allowed' : 'cursor-pointer')}>
+              <Checkbox
+                className="mt-0.5"
+                checked={value.includes(codigo)}
+                disabled={disabled}
+                aria-labelledby={`${campo}-nome`}
+                aria-describedby={`${campo}-descricao`}
+                onChange={() => onChange(alternar(value, codigo))}
+              />
+              <span className="min-w-0 text-sm">
+                <span id={`${campo}-nome`} className="block font-medium text-foreground">
+                  {rotulo}
+                </span>
+                <span id={`${campo}-descricao`} className="block text-xs text-muted-foreground">
+                  {descricao}
+                  {falta && <span className="block text-foreground">Você não tem esta permissão{onde}.</span>}
+                </span>
+              </span>
+            </label>
           </li>
         );
       })}
