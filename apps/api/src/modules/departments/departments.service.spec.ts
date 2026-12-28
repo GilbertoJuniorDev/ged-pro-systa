@@ -26,7 +26,6 @@ describe('DepartmentsService', () => {
   beforeEach(async () => {
     mockRepository = {
       findAllComContagens: jest.fn(),
-      findAllActive: jest.fn(),
       findById: jest.fn(),
       findByName: jest.fn(),
       findBySigla: jest.fn(),
@@ -54,18 +53,6 @@ describe('DepartmentsService', () => {
 
       expect(result).toEqual(departments);
       expect(mockRepository.findAllComContagens).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('findAllActive', () => {
-    it('should return only active departments', async () => {
-      const departments = [mockDepartment()];
-      mockRepository.findAllActive.mockResolvedValue(departments);
-
-      const result = await service.findAllActive();
-
-      expect(result).toEqual(departments);
-      expect(mockRepository.findAllActive).toHaveBeenCalledTimes(1);
     });
   });
 

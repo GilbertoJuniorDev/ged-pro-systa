@@ -25,7 +25,6 @@ class InMemoryDepartmentRepository implements IDepartmentRepository {
   contagens = { usuariosCount: 0, documentosCount: 0 };
 
   findAllComContagens = () => Promise.resolve(this.itens.map((d) => ({ ...d, ...this.contagens })));
-  findAllActive = () => Promise.resolve(this.itens.filter((d) => d.isActive));
   findById = (id: string) => Promise.resolve(this.itens.find((d) => d.id === id) ?? null);
   findByName = (nome: string) => Promise.resolve(this.itens.find((d) => d.nome === nome) ?? null);
   findBySigla = (sigla: string) => Promise.resolve(this.itens.find((d) => d.sigla === sigla) ?? null);

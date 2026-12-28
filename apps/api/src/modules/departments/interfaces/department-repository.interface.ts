@@ -26,7 +26,6 @@ export type DepartmentComContagens = Department & {
 
 export interface IDepartmentRepository {
   findAllComContagens(): Promise<DepartmentComContagens[]>;
-  findAllActive(): Promise<Department[]>;
   findById(id: string): Promise<Department | null>;
   findByName(nome: string): Promise<Department | null>;
   findBySigla(sigla: string): Promise<Department | null>;

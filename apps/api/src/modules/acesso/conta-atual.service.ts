@@ -1,9 +1,14 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
-import { User } from '@ged/database';
-import { PERMISSOES_DA_EMPRESA, type JwtPayload, type PermissaoDaEmpresa } from '@ged/types';
-import { lerAcesso, temNaEmpresa } from './acesso';
+import { DataSource, In } from 'typeorm';
+import { Department, User } from '@ged/database';
+import {
+  PERMISSOES_DA_EMPRESA,
+  PERMISSOES_DO_DEPARTAMENTO,
+  type JwtPayload,
+  type MeResponseDto,
+} from '@ged/types';
+import { lerAcesso, temEmTodosOsDepartamentos, temNaEmpresa, temNoDepartamento } from './acesso';
 import { papelAntigo } from './ponte-modelo-antigo';
 
 /**
@@ -22,9 +27,33 @@ export class ContaAtualService {
     return { sub, email, role: papelAntigo(usuario) };
   }
 
-  /** O que o perfil da empresa permite agora; o Super Admin pode tudo. */
-  async permissoesDaEmpresa(usuarioId: string): Promise<PermissaoDaEmpresa[]> {
-    const acesso = await lerAcesso(this.dataSource.manager, usuarioId);
-    return acesso ? PERMISSOES_DA_EMPRESA.filter((codigo) => temNaEmpresa(acesso, codigo)) : [];
+  /** O que a pessoa pode agora, na empresa e em cada departamento não inativo que alcança. */
+  async perfil(usuarioId: string): Promise<Pick<MeResponseDto, 'permissoesDaEmpresa' | 'departamentos'>> {
+    const { manager } = this.dataSource;
+    const acesso = await lerAcesso(manager, usuarioId);
+    if (!acesso) return { permissoesDaEmpresa: [], departamentos: [] };
+
+    const departamentos = await manager.find(Department, {
+      where: {
+        isActive: true,
+        ...(!temEmTodosOsDepartamentos(acesso, 'VISUALIZAR') && { id: In([...acesso.departamentos.keys()]) }),
+      },
+      order: { nome: 'ASC' },
+    });
+    return {
+      permissoesDaEmpresa: PERMISSOES_DA_EMPRESA.filter((codigo) => temNaEmpresa(acesso, codigo)),
+      departamentos: departamentos.map(({ id, nome, sigla, icone, cor }) => {
+        const perfil = acesso.departamentos.get(id);
+        return {
+          id,
+          nome,
+          sigla,
+          icone,
+          cor,
+          perfil: perfil ? { id: perfil.id, nome: perfil.nome } : null,
+          permissoes: PERMISSOES_DO_DEPARTAMENTO.filter((codigo) => temNoDepartamento(acesso, codigo, id)),
+        };
+      }),
+    };
   }
 }

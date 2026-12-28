@@ -47,7 +47,6 @@ describe('DepartmentsController', () => {
   beforeEach(async () => {
     const mockRepository = {
       findAllComContagens: jest.fn(),
-      findAllActive: jest.fn(),
       findById: jest.fn(),
       findByName: jest.fn(),
       create: jest.fn(),
