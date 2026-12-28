@@ -18,8 +18,6 @@ const mockPf = (overrides: Partial<PhysicalPerson> = {}): PhysicalPerson =>
     nome: 'João',
     sobrenome: 'Silva',
     cpf: '12345678901',
-    dataNascimento: new Date('1990-01-01'),
-    sexo: 'M' as const,
     addresses: [],
     phones: [],
     createdAt: new Date('2026-01-01'),
@@ -93,8 +91,6 @@ describe('PhysicalPersonService', () => {
       nome: 'João',
       sobrenome: 'Silva',
       cpf: '12345678901',
-      dataNascimento: new Date('1990-01-01'),
-      sexo: 'M' as const,
     };
 
     it('should create physical person when data is valid', async () => {

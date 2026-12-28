@@ -127,9 +127,8 @@ export interface PessoaFisicaDto {
   readonly userId: string;
   readonly nome: string;
   readonly sobrenome: string;
-  readonly cpf: string;
-  readonly dataNascimento: string;
-  readonly sexo: 'M' | 'F' | 'O';
+  /** Só dígitos; nulo quando não informado. */
+  readonly cpf: string | null;
 }
 
 export type PhysicalPersonDto = PessoaFisicaDto;
