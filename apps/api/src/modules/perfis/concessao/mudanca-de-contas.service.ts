@@ -8,7 +8,7 @@ import { lerAcesso, temNaEmpresa, type Acesso } from '../../acesso/acesso';
 const TRAVA = 'mudanca-de-contas';
 
 /**
- * Toda mudança em quem pode o quê (dar perfil, desativar, excluir) corre por aqui, uma de cada
+ * Toda mudança em quem pode o quê (dar ou alterar perfil, desativar, excluir) corre por aqui, uma de cada
  * vez. Dentro da trava, relê quem age, que pode ter acabado de perder o perfil, e desfaz a mudança
  * que deixaria a empresa sem Administrador ativo.
  */
@@ -31,7 +31,7 @@ export class MudancaDeContasService {
       const resultado = await acao(manager, autor);
       if (havia && !(await this.haAdministradorAtivo(manager))) {
         throw new ConflictException(
-          'É preciso restar ao menos um Administrador ativo. Dê esse perfil a outra pessoa antes.',
+          'É preciso restar ao menos um Administrador ativo, que gerencie usuários e perfis. Dê essa permissão a outra pessoa antes.',
         );
       }
       return resultado;

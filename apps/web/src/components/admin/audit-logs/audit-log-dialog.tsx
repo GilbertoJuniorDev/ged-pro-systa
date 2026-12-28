@@ -42,7 +42,7 @@ export function AuditLogDialog({ log, onClose }: Props) {
           <ListTable
             label="Alterações"
             columns={[
-              { header: 'Campo', cell: ({ campo }) => campoLabel(campo), className: 'wrap-anywhere' },
+              { header: 'Campo', cell: ({ campo }) => campoLabel(campo), className: 'wrap-break-word' },
               {
                 header: 'Valor antigo',
                 cell: ({ campo, antes }) => lado(campo, antes, log.dadosAnteriores),

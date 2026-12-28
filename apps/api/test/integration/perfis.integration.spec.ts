@@ -11,7 +11,9 @@ import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
+import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { DarPerfisService } from '@/modules/perfis/concessao/dar-perfis.service';
+import { EditarPerfisService } from '@/modules/perfis/edicao/editar-perfis.service';
 import { PerfisController } from '@/modules/perfis/perfis.controller';
 import { PerfisService, PERFIL_REPOSITORY } from '@/modules/perfis/perfis.service';
 import { bancoComPermissoes, contaDoToken } from '../fakes/acesso.fakes';
@@ -52,6 +54,8 @@ describe('Perfis (integration)', () => {
       providers: [
         PerfisService,
         DarPerfisService,
+        { provide: EditarPerfisService, useValue: {} },
+        { provide: AuditLogsService, useValue: {} },
         bancoComPermissoes({ ADMIN: ['GERENCIAR_USUARIOS_PERFIS'], SUPER_ADMIN: 'SUPER_ADMIN', VIEWER: [] }),
         { provide: PERFIL_REPOSITORY, useValue: { findAll: () => Promise.resolve([CONSULTA]) } },
         JwtStrategy,
@@ -86,6 +90,7 @@ describe('Perfis (integration)', () => {
         escopo: 'DEPARTAMENTO',
         descricao: 'Vê e baixa os documentos do departamento, sem alterar nada.',
         permissoes: ['VISUALIZAR', 'BAIXAR'],
+        pessoas: 0,
       },
     ]);
   });

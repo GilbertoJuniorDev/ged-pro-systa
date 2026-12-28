@@ -10,6 +10,9 @@ const ACOES: Readonly<Record<AuditAction, string>> = {
   CONCEDER_PERFIL: 'Deu perfil a usuário',
   TROCAR_PERFIL: 'Trocou perfil de usuário',
   RETIRAR_PERFIL: 'Retirou perfil de usuário',
+  CRIAR_PERFIL: 'Criou perfil',
+  ATUALIZAR_PERFIL: 'Alterou perfil',
+  REMOVER_PERFIL: 'Removeu perfil',
   ASSIGN_PERMISSION: 'Deu permissão a usuário',
   REVOKE_PERMISSION: 'Retirou permissão de usuário',
   CREATE_PERMISSION: 'Criou permissão',
@@ -95,6 +98,7 @@ const ACOES_ANTIGAS: Readonly<Record<string, string>> = {
 
 const ITENS: Readonly<Record<AuditEntity, string>> = {
   User: 'Usuário',
+  Perfil: 'Perfil',
   UserPermission: 'Permissão de usuário',
   Permission: 'Permissão',
   Department: 'Departamento',

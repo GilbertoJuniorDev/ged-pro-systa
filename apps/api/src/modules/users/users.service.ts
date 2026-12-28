@@ -4,6 +4,7 @@ import { ROLE, RefreshToken, User } from '@ged/database';
 import type { AcaoNaConta, Role } from '@ged/types';
 import { lerAcesso, type Acesso } from '../acesso/acesso';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { lerModoUso } from '../modo-uso/ler-modo-uso';
 import { MudancaDeContasService } from '../perfis/concessao/mudanca-de-contas.service';
 import { nomesDasPermissoes, permissoesQueFaltamParaAgirNaConta } from '../perfis/concessao/regras-de-concessao';
 import type { IUserRepository, CreateUserData } from './interfaces/user-repository.interface';
@@ -93,7 +94,7 @@ export class UsersService {
     const faltam = acessoDoAlvo ? permissoesQueFaltamParaAgirNaConta(acao, autor, acessoDoAlvo) : [];
     if (faltam.length === 0) return;
     throw new ForbiddenException(
-      `Você não pode agir na conta de ${alvo.name}, que tem permissões que você não tem: ${nomesDasPermissoes(faltam)}.`,
+      `Você não pode agir na conta de ${alvo.name}, que tem permissões que você não tem: ${nomesDasPermissoes(faltam, await lerModoUso(manager))}.`,
     );
   }
 

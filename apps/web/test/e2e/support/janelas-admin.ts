@@ -27,6 +27,10 @@ const menuDaLinha = (page: Page) =>
     .getByRole('button', { name: /^Ações de / })
     .first();
 
+/** Só se remove um perfil que ninguém tem. */
+const menuDoPerfilSemUso = (page: Page) =>
+  page.locator('main tbody').getByRole('row').filter({ hasText: 'Ninguém' }).getByRole('button').first();
+
 /** O primeiro item da árvore. */
 const escolherNaArvore = (lista: string, item: RegExp) => async (page: Page) => {
   await page.getByRole('list', { name: lista }).getByRole('button', { name: item }).first().click();
@@ -37,12 +41,9 @@ export const JANELAS_ADMIN: readonly JanelaAdmin[] = [
   { nome: 'departamento-novo', rota: '/admin/departamentos', titulo: 'Novo Departamento', tipo: 'formulario', origem: botao('Novo Departamento') },
   { nome: 'departamento-editar', rota: '/admin/departamentos', titulo: 'Editar Departamento', tipo: 'formulario', origem: menuDaLinha, acao: 'Editar' },
   { nome: 'departamento-remover', rota: '/admin/departamentos', titulo: 'Remover departamento?', tipo: 'confirmacao', origem: menuDaLinha, acao: 'Remover' },
-  { nome: 'modulo-novo', rota: '/admin/modulos', titulo: 'Novo Módulo', tipo: 'formulario', origem: botao('Novo Módulo') },
-  { nome: 'modulo-editar', rota: '/admin/modulos', titulo: 'Editar Módulo', tipo: 'formulario', origem: menuDaLinha, acao: 'Editar' },
-  { nome: 'modulo-remover', rota: '/admin/modulos', titulo: 'Remover módulo?', tipo: 'confirmacao', origem: menuDaLinha, acao: 'Remover' },
-  { nome: 'permissao-nova', rota: '/admin/permissoes', titulo: 'Nova Permissão', tipo: 'formulario', origem: botao('Nova Permissão') },
-  { nome: 'permissao-editar', rota: '/admin/permissoes', titulo: 'Editar Permissão', tipo: 'formulario', origem: menuDaLinha, acao: 'Editar' },
-  { nome: 'permissao-remover', rota: '/admin/permissoes', titulo: 'Remover permissão?', tipo: 'confirmacao', origem: menuDaLinha, acao: 'Remover' },
+  { nome: 'perfil-novo', rota: '/admin/perfis', titulo: 'Novo perfil do departamento', tipo: 'formulario', origem: botao('Novo perfil do departamento') },
+  { nome: 'perfil-editar', rota: '/admin/perfis', titulo: 'Editar perfil da empresa', tipo: 'formulario', origem: menuDaLinha, acao: 'Editar' },
+  { nome: 'perfil-remover', rota: '/admin/perfis', titulo: 'Remover perfil?', tipo: 'confirmacao', origem: menuDoPerfilSemUso, acao: 'Remover' },
   { nome: 'usuario-editar', rota: '/admin/users', titulo: 'Editar Usuário', tipo: 'formulario', origem: menuDaLinha, acao: 'Editar usuário' },
   { nome: 'usuario-excluir', rota: '/admin/users', titulo: 'Excluir usuário', tipo: 'confirmacao', origem: menuDaLinha, acao: 'Excluir usuário' },
   { nome: 'local-novo', rota: '/admin/enderecamento', titulo: 'Novo local', tipo: 'formulario', origem: botao('Novo local') },

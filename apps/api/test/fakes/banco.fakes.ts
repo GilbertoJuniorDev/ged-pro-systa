@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { FindOperator, type DataSource, type EntityManager, type Repository } from 'typeorm';
 import { Department, Perfil, User, UserDepartment } from '@ged/database';
+import { PESSOAS_POR_PERFIL } from '@/modules/perfis/pessoas-por-perfil';
 
 type Entidade = abstract new () => object;
 type Linha = Record<string, unknown>;
@@ -77,8 +78,8 @@ export class BancoFalso {
       this.tabelas.set(entidade, this.tabela(entidade).filter((linha) => !saem.has(linha)));
       return Promise.resolve();
     },
-    // Só a trava da transação passa por aqui.
-    query: () => Promise.resolve([]),
+    // Só passam por aqui a trava da transação e esta contagem, provada no Postgres.
+    query: (sql: string) => Promise.resolve(sql === PESSOAS_POR_PERFIL ? this.pessoasPorPerfil() : []),
   } as unknown as EntityManager;
 
   readonly dataSource = {
@@ -112,6 +113,17 @@ export class BancoFalso {
       delete: (criterio: string | Onde) =>
         this.manager.delete(entidade as never, porId(criterio) as never),
     } as unknown as Repository<T>;
+  }
+
+  private pessoasPorPerfil(): { perfilId: string; pessoas: number }[] {
+    const recebidos = [
+      ...this.linhas(User).map(({ id, perfilEmpresaId }) => [perfilEmpresaId, id] as const),
+      ...this.linhas(UserDepartment).map(({ usuarioId, perfilId }) => [perfilId, usuarioId] as const),
+    ];
+    return this.linhas(Perfil).map(({ id }) => ({
+      perfilId: id,
+      pessoas: new Set(recebidos.flatMap(([perfilId, usuarioId]) => (perfilId === id ? [usuarioId] : []))).size,
+    }));
   }
 
   private tabela(entidade: Entidade): Linha[] {

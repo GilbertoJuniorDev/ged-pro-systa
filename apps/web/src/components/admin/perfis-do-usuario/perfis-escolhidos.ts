@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PERMISSOES, permissoesQueImpedem, permissoesVisiveis, ROLE, type AcaoNaConta, type CodigoPermissao, type ConcessaoDto, type ModoUso, type PerfilDto, type UserDto } from '@ged/types';
+import { nomeDaPermissao, permissoesQueImpedem, permissoesVisiveis, ROLE, type AcaoNaConta, type CodigoPermissao, type ConcessaoDto, type ModoUso, type PerfilDto, type UserDto } from '@ged/types';
 
 export const perfisEscolhidosSchema = z.object({
   perfilEmpresaId: z.string().nullable(),
@@ -76,13 +76,11 @@ export function motivoParaNaoAgirNaConta(
 
 /** "Você não tem …", com os nomes do Modo de uso. */
 export function motivoDaFalta(faltam: readonly CodigoPermissao[], modoUso: ModoUso): string {
-  const nomes = faltam.map((codigo) => {
-    const permissao = PERMISSOES.find((p) => p.codigo === codigo);
-    const noRed = modoUso === 'RED' ? permissao?.noRed : undefined;
-    return `"${(noRed ?? permissao)?.rotulo ?? codigo}"`;
-  });
-  return `Você não tem ${nomes.join(', ')}.`;
+  return `Você não tem ${nomesDasPermissoes(faltam, modoUso)}.`;
 }
+
+export const nomesDasPermissoes = (codigos: readonly CodigoPermissao[], modoUso: ModoUso): string =>
+  codigos.map((codigo) => `"${nomeDaPermissao(codigo, modoUso)}"`).join(', ');
 
 /** Tudo o que o perfil permite no Modo de uso, em uma frase. */
 export function resumoDoPerfil(perfil: PerfilDto, modoUso: ModoUso): string {

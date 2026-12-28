@@ -3,7 +3,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 
 /**
- * Alvos de toque no celular: em cada tela, e em duas janelas de formulário, todo controle tem ao
+ * Alvos de toque no celular: em cada tela, e em três janelas de formulário, todo controle tem ao
  * menos 44 px de altura e de largura, inclusive no calendário aberto e na busca preenchida. Nada é
  * gravado. Precisa do modo GED e de E2E_DEPARTMENT com Documentos. Faz 1 login. A gaveta e a Tarja
  * abertas são medidas nos testes delas.
@@ -15,8 +15,7 @@ const TELAS = [
   '/documents/exclusoes-pendentes', '/documents/lixeira', '/documents/classificacao', '/documents/temporalidade',
   '/configuracoes', '/configuracoes/assinatura', '/admin/tipos-documentais', '/admin/enderecamento',
   '/admin/departamentos', '/admin/users', '/admin/users/new', '/admin/aparencia', '/admin/aparencia?aba=portal',
-  '/admin/empresa', '/admin/empresa?aba=modo-uso', '/admin/audit-logs', '/admin/perfis', '/admin/modulos',
-  '/admin/permissoes',
+  '/admin/empresa', '/admin/empresa?aba=modo-uso', '/admin/audit-logs', '/admin/perfis',
   '/admin/assinatura', '/admin/logs', '/sobre', '/portal',
 ] as const;
 
@@ -73,7 +72,11 @@ test('todo controle tem ao menos 44 px, e nenhuma tela rola para o lado', async 
   expect(achados).toEqual({});
 });
 
-for (const [tela, botao] of [['/documents?view=dossies', 'Novo Dossiê'], ['/documents?view=arquivos', 'Novo Arquivo']] as const) {
+for (const [tela, botao] of [
+  ['/documents?view=dossies', 'Novo Dossiê'],
+  ['/documents?view=arquivos', 'Novo Arquivo'],
+  ['/admin/perfis', 'Novo perfil do departamento'],
+] as const) {
   test(`na janela ${botao}, também`, async () => {
     test.setTimeout(120_000);
     await page.goto(tela);

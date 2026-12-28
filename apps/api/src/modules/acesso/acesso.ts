@@ -44,7 +44,7 @@ export async function lerAcesso(manager: EntityManager, usuarioId: string): Prom
 
 // "Acessar todos os departamentos" equivale a ter todas as permissões do departamento em todos
 // eles, menos "Acessar sigilosos". O Super Admin também.
-function temEmTodosOsDepartamentos(acesso: Acesso, codigo: CodigoPermissao): boolean {
+export function temEmTodosOsDepartamentos(acesso: Acesso, codigo: CodigoPermissao): boolean {
   return (
     codigo !== 'ACESSAR_SIGILOSOS' &&
     (acesso.superAdmin || (acesso.empresa?.permissoes.includes('ACESSAR_TODOS_DEPARTAMENTOS') ?? false))

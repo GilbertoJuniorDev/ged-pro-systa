@@ -7,10 +7,7 @@ import { CreateDepartamentoDialog } from './departamentos/create-departamento-di
 import { EditDepartamentoDialog } from './departamentos/edit-departamento-dialog';
 import { EditUserDialog } from './edit-user-dialog';
 import { LocalFormDialog } from './enderecamento/local-form-dialog';
-import { CreateModuloDialog } from './modulos/create-modulo-dialog';
-import { EditModuloDialog } from './modulos/edit-modulo-dialog';
-import { CreatePermissaoDialog } from './permissoes/create-permissao-dialog';
-import { EditPermissaoDialog } from './permissoes/edit-permissao-dialog';
+import { PerfilFormDialog } from './perfis/perfil-form-dialog';
 import { ClasseFormDialog } from './plano-classificacao/classe-form-dialog';
 import { PublicarTemporalidadeDialog } from './plano-classificacao/publicar-temporalidade-dialog';
 import { TipoDocumentalFormDialog } from './tipos-documentais/tipo-documental-form-dialog';
@@ -26,7 +23,7 @@ const onClose = jest.fn();
 
 const DATAS = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
 const FIN = { id: 'b7f1a1de-0000-4000-8000-000000000001', nome: 'Financeiro', sigla: 'FIN', descricao: null, icone: null, cor: null, usuariosCount: 2, documentosCount: 5, isActive: true, ...DATAS };
-const MODULO = { id: 'b7f1a1de-0000-4000-8000-000000000002', nome: 'Documentos', slug: 'documentos', descricao: null, icone: null, ordem: 5, isActive: true, ...DATAS };
+const PERFIL = { id: 'pf1', nome: 'Cadastro', escopo: 'EMPRESA' as const, descricao: null, permissoes: ['GERENCIAR_DEPARTAMENTOS' as const], pessoas: 2 };
 const CLASSE = { id: 'c1', codigo: '010', nome: 'Pessoal', descricao: null, isActive: true, classeMaeId: null, departamentoIds: [FIN.id], folha: true, ...DATAS };
 const LOCAL = { id: 'l1', nivel: 'SALA' as const, nome: 'Sala 1', paiId: null, ...DATAS };
 
@@ -84,46 +81,22 @@ const CASOS: readonly Caso[] = [
     payload: { name: 'Valor novo' }, // os perfis, que não mudaram, não vão,
   },
   {
-    nome: 'novo módulo',
-    janela: <CreateModuloDialog onClose={onClose} />,
+    nome: 'novo perfil',
+    janela: <PerfilFormDialog escopo="DEPARTAMENTO" permissoesQueFaltam={[]} onClose={onClose} />,
     campo: /^Nome/,
-    enviar: 'Criar Módulo',
-    completar: () => preencher(/^Slug/, 'valor-novo'),
+    enviar: 'Criar perfil',
     metodo: 'post',
-    caminho: '/modules',
-    payload: { nome: 'Valor novo', slug: 'valor-novo', descricao: '', icone: null, ordem: 0 },
+    caminho: '/perfis',
+    payload: { nome: 'Valor novo', descricao: null, escopo: 'DEPARTAMENTO', permissoes: ['VISUALIZAR'] },
   },
   {
-    nome: 'editar módulo',
-    janela: <EditModuloDialog modulo={MODULO} onClose={onClose} />,
+    nome: 'editar perfil',
+    janela: <PerfilFormDialog escopo="EMPRESA" perfil={PERFIL} permissoesQueFaltam={[]} onClose={onClose} />,
     campo: /^Nome/,
     enviar: 'Salvar',
     metodo: 'patch',
-    caminho: `/modules/${MODULO.id}`,
-    payload: { nome: 'Valor novo', slug: 'documentos', descricao: '', icone: '', ordem: 5, isActive: true },
-  },
-  {
-    nome: 'nova permissão',
-    janela: <CreatePermissaoDialog onClose={onClose} />,
-    campo: /^Nome/,
-    enviar: 'Criar',
-    metodo: 'post',
-    caminho: '/permissions',
-    payload: { nome: 'Valor novo', descricao: '', moduloId: null },
-  },
-  {
-    nome: 'editar permissão sem módulo',
-    janela: (
-      <EditPermissaoDialog
-        permissao={{ id: 'p1', nome: 'documentos.criar', descricao: null, moduloId: null, modulo: null, createdAt: DATAS.createdAt }}
-        onClose={onClose}
-      />
-    ),
-    campo: /^Nome/,
-    enviar: 'Salvar',
-    metodo: 'patch',
-    caminho: '/permissions/p1',
-    payload: { nome: 'Valor novo', descricao: '', moduloId: null },
+    caminho: `/perfis/${PERFIL.id}`,
+    payload: { nome: 'Valor novo' }, // só o que mudou
   },
   {
     nome: 'novo local',
@@ -212,7 +185,7 @@ beforeEach(() => {
   api.get.mockImplementation(async (caminho: string) => {
     if (caminho === '/departments') return [FIN];
     if (caminho === '/perfis/concessao') return { empresa: {}, departamentos: {}, demaisDepartamentos: {} };
-    return caminho === '/perfis' ? [] : [MODULO];
+    return [];
   });
 });
 
@@ -283,20 +256,4 @@ it('should show the current status of the departamento and send the change', asy
       expect.anything(),
     ),
   );
-});
-
-// A janela base desliga a validação do navegador: a mensagem tem de vir do formulário.
-it.each(['novo módulo', 'editar módulo'])('should explain an invalid order in Portuguese: %s', async (nome) => {
-  const caso = CASOS.find((item) => item.nome === nome);
-  if (!caso) throw new Error('caso ausente');
-  await abrir(caso);
-  preencher(caso.campo, 'Valor novo');
-  caso.completar?.();
-
-  preencher(/^Ordem/, '-1');
-  clicar(caso.enviar);
-  expect(await screen.findByText('Não pode ser negativo')).toBeInTheDocument();
-  preencher(/^Ordem/, '1.5');
-  expect(await screen.findByText('Deve ser um número inteiro')).toBeInTheDocument();
-  expect(api[caso.metodo]).not.toHaveBeenCalled();
 });

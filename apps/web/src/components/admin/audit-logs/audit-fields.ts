@@ -1,4 +1,4 @@
-import type { ModoUso } from '@ged/types';
+import { ESCOPO, nomeDaPermissao, PERMISSOES, type ModoUso } from '@ged/types';
 import { NIVEL_ACESSO_LABEL } from '@/components/documents/nivel-acesso-badge';
 import { COLOR_LABELS, ICON_OPTIONS } from '@/components/departments/department-options';
 import {
@@ -34,6 +34,12 @@ const data: Escrever = (valor) => {
   return /^\d{4}-\d{2}-\d{2}T/.test(valor) && !Number.isNaN(instante.getTime())
     ? instante.toLocaleString('pt-BR')
     : valor;
+};
+
+/** De um perfil. Um código que não existe mais aparece como foi gravado. */
+const permissao: Escrever = (valor, modoUso) => {
+  const conhecida = PERMISSOES.find(({ codigo }) => codigo === valor);
+  return conhecida ? nomeDaPermissao(conhecida.codigo, modoUso) : valor;
 };
 
 const dinheiro: Escrever = (valor) =>
@@ -75,6 +81,11 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
   usuarioId: { label: 'Usuário (ID)' },
   perfil: { label: 'Perfil' },
   perfilId: { label: 'Perfil (ID)' },
+  escopo: {
+    label: 'Tipo de perfil',
+    escrever: opcoes({ [ESCOPO.EMPRESA]: 'Da empresa', [ESCOPO.DEPARTAMENTO]: 'Do departamento' }),
+  },
+  permissoes: { label: 'Permissões', escrever: permissao },
   perfilEmpresa: { label: 'Perfil da empresa' },
   perfisPorDepartamento: { label: 'Perfis nos departamentos' },
   departamento: { label: 'Departamento' },

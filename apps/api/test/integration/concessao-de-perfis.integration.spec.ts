@@ -7,7 +7,7 @@ import { Test } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import * as request from 'supertest';
-import { Department, Perfil, RefreshToken, User, UserDepartment } from '@ged/database';
+import { Company, Department, Perfil, RefreshToken, User, UserDepartment } from '@ged/database';
 import { PERFIL_PRONTO, type CodigoPermissao, type Escopo } from '@ged/types';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
@@ -16,6 +16,7 @@ import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { DarPerfisService } from '@/modules/perfis/concessao/dar-perfis.service';
+import { EditarPerfisService } from '@/modules/perfis/edicao/editar-perfis.service';
 import { MudancaDeContasService } from '@/modules/perfis/concessao/mudanca-de-contas.service';
 import { PerfisController } from '@/modules/perfis/perfis.controller';
 import { PerfisRepository } from '@/modules/perfis/perfis.repository';
@@ -93,7 +94,7 @@ describe('Dar perfis às pessoas (integration)', () => {
           provide: AuditLogsService,
           useValue: { log: auditoria, hasLogsByUser: temRegistros },
         },
-        UsersService, UserDepartmentsService, PerfisService, DarPerfisService, MudancaDeContasService,
+        UsersService, UserDepartmentsService, PerfisService, DarPerfisService, EditarPerfisService, MudancaDeContasService,
         CreateUserWithProfileUseCase, UpdateUserUseCase, ContaAtualService, JwtStrategy,
         { provide: APP_GUARD, useClass: JwtAuthGuard },
       ],
@@ -458,6 +459,19 @@ describe('Dar perfis às pessoas (integration)', () => {
       await editar(ada, ana, { departamentos: [em(fin, gestor), em(rh, gestor)] }).expect(403);
 
       expect(perfisDe(ana).departamentos).toEqual({ [fin.id]: gestor.id, [rh.id]: consulta.id });
+    });
+
+    it('should name what is missing in the words of the RED, and say where a hidden permission is valid', async () => {
+      banco.inserir(Company, { modoUso: 'RED' });
+      semTodosOsDepartamentos();
+      vincular(ada, fin, consulta);
+      const aprovacao = perfil('Aprovação', 'DEPARTAMENTO', ['VISUALIZAR', 'CLASSIFICAR', 'APROVAR_EXCLUSAO']);
+
+      const { body } = await editar(ada, ana, { departamentos: [em(fin, aprovacao)] }).expect(403);
+
+      expect(body.error.message).toBe(
+        'Você não pode dar nem retirar o perfil "Aprovação" em Financeiro: não tem "Definir categoria", "Aprovar exclusão (só no GED)".',
+      );
     });
 
     it('should require the permissions of the perfil being taken away as well', async () => {
