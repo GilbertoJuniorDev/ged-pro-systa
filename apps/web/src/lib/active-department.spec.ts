@@ -37,6 +37,7 @@ describe('resolveSelection', () => {
 describe('needsDepartmentSelection', () => {
   const many = { departamentos: [FIN, RH], selectedDepartmentId: null };
   const none = { departamentos: [], selectedDepartmentId: null };
+  const permissoesDaEmpresa = ['GERENCIAR_DEPARTAMENTOS'];
 
   it.each([
     ['USER with a valid choice', { role: 'VIEWER', ...many, selectedDepartmentId: FIN.id }, '/documents', false],
@@ -44,10 +45,13 @@ describe('needsDepartmentSelection', () => {
     ['ADMIN without a choice, in Configurações', { role: 'ADMIN', ...many }, '/admin/users', true],
     ['the selection itself', { role: 'VIEWER', ...none }, '/selecionar-departamento', false],
     ['VIEWER without departments', { role: 'VIEWER', ...none }, '/sobre', true],
-    ['ADMIN without departments, in a work screen', { role: 'ADMIN', ...none }, '/documents', true],
-    ['ADMIN without departments, in Configurações', { role: 'ADMIN', ...none }, '/admin/departamentos', false],
+    ['ADMIN without departments, in a work screen', { role: 'ADMIN', permissoesDaEmpresa, ...none }, '/documents', true],
+    ['ADMIN without departments, in Configurações', { role: 'ADMIN', permissoesDaEmpresa, ...none }, '/admin/departamentos', false],
+    ['who only manages departamentos, in Configurações', { role: 'VIEWER', permissoesDaEmpresa, ...none }, '/admin/departamentos', false],
+    ['who only manages departamentos, in a work screen', { role: 'VIEWER', permissoesDaEmpresa, ...none }, '/', true],
+    ['who has a perfil da empresa that opens no screen', { role: 'VIEWER', permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'], ...none }, '/configuracoes', true],
     ['SUPER_ADMIN without departments, in Sobre', { role: 'SUPER_ADMIN', ...none }, '/sobre', false],
-    ['a path that only looks like Configurações', { role: 'ADMIN', ...none }, '/administrar', true],
+    ['a path that only looks like Configurações', { role: 'ADMIN', permissoesDaEmpresa, ...none }, '/administrar', true],
   ])('%s', (_case, session, pathname, expected) => {
     expect(needsDepartmentSelection(session, pathname)).toBe(expected);
   });

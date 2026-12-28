@@ -10,7 +10,7 @@ const NOW = 1_800_000_000_000;
 const get = jest.mocked(apiClient.get);
 
 function me(departamentos: readonly { id: string; nome: string }[]) {
-  get.mockResolvedValue({ permissoes: ['P'], modulos: ['documentos'], departamentos, modoUso: 'RED' });
+  get.mockResolvedValue({ permissoes: ['P'], permissoesDaEmpresa: ['EDITAR_CONFIGURACOES'], modulos: ['documentos'], departamentos, modoUso: 'RED' });
 }
 
 beforeEach(() => {
@@ -33,8 +33,11 @@ describe('refreshProfile', () => {
   });
 
   it('should follow a perfil given or taken away since the login', async () => {
-    get.mockResolvedValue({ role: 'ADMIN', permissoes: [], modulos: [], departamentos: [], modoUso: 'GED' });
-    expect(await refreshProfile({ role: 'VIEWER' })).toMatchObject({ role: 'ADMIN' });
+    get.mockResolvedValue({
+      role: 'ADMIN', permissoes: [], permissoesDaEmpresa: ['TROCAR_MODO_USO'], modulos: [], departamentos: [], modoUso: 'GED',
+    });
+    const token = await refreshProfile({ role: 'VIEWER', permissoesDaEmpresa: ['EDITAR_CONFIGURACOES'] });
+    expect(sessionUserOf(token)).toMatchObject({ role: 'ADMIN', permissoesDaEmpresa: ['TROCAR_MODO_USO'] });
   });
 
   it('should keep the choice and the profile when the API does not answer', async () => {
@@ -94,6 +97,10 @@ describe('sessionUserOf', () => {
   it('should identify the signed-in person, so that the screens recognise them', () => {
     expect(sessionUserOf({ sub: 'u1', role: 'ADMIN' })).toMatchObject({ id: 'u1', sub: 'u1', role: 'ADMIN' });
   });
+});
+
+it('should open nothing by the perfil da empresa to a session that does not know it yet', () => {
+  expect(sessionUserOf({ sub: 'u1', role: 'ADMIN' }).permissoesDaEmpresa).toEqual([]);
 });
 
 describe('isProfileStale', () => {

@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { auth } from '../../../lib/auth';
+import { abreConfiguracoes } from '../../../lib/route-access';
 
 interface AdminLayoutProps {
   readonly children: React.ReactNode;
@@ -8,7 +9,8 @@ interface AdminLayoutProps {
 export default async function AdminLayout({ children }: AdminLayoutProps) {
   const session = await auth();
 
-  if (!session?.user || (session.user.role !== 'ADMIN' && session.user.role !== 'SUPER_ADMIN')) {
+  // Qual tela cada pessoa abre, o middleware já decidiu.
+  if (!session?.user || !abreConfiguracoes(session.user)) {
     redirect('/');
   }
 

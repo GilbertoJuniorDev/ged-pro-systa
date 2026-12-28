@@ -20,8 +20,8 @@ import { useArvoreClasses } from './use-arvore-classes';
 
 const NENHUMA: readonly ClasseDto[] = [];
 
-/** Permissão que a API exige para criar, editar e remover; o nome legado é mantido (ADR 0003). */
-export const PERMISSAO_GERIR_PLANO = 'DOCUMENT_SERIES_MANAGE';
+/** Permissão da empresa que a API exige para criar, editar e remover. */
+export const PERMISSAO_GERIR_PLANO = 'GERENCIAR_CLASSIFICACAO';
 
 /** Plano de Classificação no GED; no RED, a mesma tela se chama Categorias. */
 export function PlanoClassificacaoPageClient() {
@@ -29,7 +29,7 @@ export function PlanoClassificacaoPageClient() {
   const router = useRouter();
   const { data, isLoading, isError } = useClasses();
   const classes = data ?? NENHUMA;
-  const podeEditar = usePermissions().hasPermission(PERMISSAO_GERIR_PLANO);
+  const podeEditar = usePermissions().temNaEmpresa(PERMISSAO_GERIR_PLANO);
   const aoLado = useMediaQuery(FROM_TABLET);
   const arvore = useArvoreClasses(classes);
   const remove = useDeleteClasse();

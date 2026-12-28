@@ -20,7 +20,7 @@ const muitos = (quantos: number) =>
   NOMES.slice(0, quantos).map((nome, i) => ({ id: `d${i}`, nome, sigla: `S${i}`, icone: null, cor: null }));
 
 function abrir(departamentos: readonly SelectableDepartment[]) {
-  render(<DepartmentSelectorClient departamentos={departamentos} canOpenSettings={false} name="Maria" />);
+  render(<DepartmentSelectorClient departamentos={departamentos} semDepartamento="PEDIR_ACESSO" name="Maria" />);
 }
 const cartoes = () => screen.queryAllByRole('listitem').map((item) => within(item).getByRole('button'));
 
@@ -32,7 +32,7 @@ beforeEach(() => {
 describe('DepartmentSelectorClient', () => {
   it('should enter the chosen department and offer no view without one', async () => {
     update.mockResolvedValue({ user: { selectedDepartmentId: RH.id } });
-    render(<DepartmentSelectorClient departamentos={[FIN, RH]} canOpenSettings={false} name="Maria" />);
+    render(<DepartmentSelectorClient departamentos={[FIN, RH]} semDepartamento="PEDIR_ACESSO" name="Maria" />);
 
     expect(screen.queryByText(/visualização admin/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Recursos Humanos' }));
@@ -43,7 +43,7 @@ describe('DepartmentSelectorClient', () => {
 
   it('should stay when the session refuses the department', async () => {
     update.mockResolvedValue({ user: { selectedDepartmentId: null } });
-    render(<DepartmentSelectorClient departamentos={[FIN, RH]} canOpenSettings={false} name="Maria" />);
+    render(<DepartmentSelectorClient departamentos={[FIN, RH]} semDepartamento="PEDIR_ACESSO" name="Maria" />);
     fireEvent.click(screen.getByRole('button', { name: 'Financeiro' }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
@@ -51,7 +51,7 @@ describe('DepartmentSelectorClient', () => {
   });
 
   it('should tell a user without departments what to do, with a way out', () => {
-    render(<DepartmentSelectorClient departamentos={[]} canOpenSettings={false} name="Maria" />);
+    render(<DepartmentSelectorClient departamentos={[]} semDepartamento="PEDIR_ACESSO" name="Maria" />);
 
     expect(screen.getByText(/Peça acesso a um administrador/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Abrir Configurações' })).not.toBeInTheDocument();
@@ -60,12 +60,19 @@ describe('DepartmentSelectorClient', () => {
   });
 
   it('should take an administrator without departments to the registration', () => {
-    render(<DepartmentSelectorClient departamentos={[]} canOpenSettings name="Admin" />);
+    render(<DepartmentSelectorClient departamentos={[]} semDepartamento="NENHUM_NO_SISTEMA" name="Admin" />);
 
     expect(screen.getByRole('link', { name: 'Abrir Configurações' })).toHaveAttribute(
       'href',
       '/admin/departamentos',
     );
+  });
+
+  it('should take who only has a perfil da empresa to the Configurações, and say how to work', () => {
+    render(<DepartmentSelectorClient departamentos={[]} semDepartamento="SO_CONFIGURACOES" name="Dora" />);
+
+    expect(screen.getByText(/Você não tem perfil em nenhum departamento ativo/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Abrir Configurações' })).toHaveAttribute('href', '/configuracoes');
   });
 
   it('should identify each department by name, with its icon, colour and sigla', () => {

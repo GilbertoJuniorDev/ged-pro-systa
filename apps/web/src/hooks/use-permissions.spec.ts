@@ -117,6 +117,18 @@ describe('usePermissions', () => {
     expect(result.current.hasModuleAccess('qualquer-modulo')).toBe(true);
   });
 
+  it('should follow the perfil da empresa, and not the papel, in temNaEmpresa', () => {
+    const tem = (user: Record<string, unknown>) => {
+      mockedUseSession.mockReturnValue({ data: { user }, status: 'authenticated' });
+      return renderHook(() => usePermissions()).result.current.temNaEmpresa('GERENCIAR_DEPARTAMENTOS');
+    };
+
+    expect(tem({ role: 'VIEWER', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'] })).toBe(true);
+    expect(tem({ role: 'ADMIN', permissoesDaEmpresa: ['EDITAR_CONFIGURACOES'] })).toBe(false);
+    expect(tem({ role: 'ADMIN' })).toBe(false);
+    expect(tem({ role: 'SUPER_ADMIN' })).toBe(true);
+  });
+
   it('should expose permissoes and modulos arrays from session', () => {
     const permissoes = ['DOCUMENTO_VISUALIZAR', 'CATEGORIA_CRIAR'];
     const modulos = ['documentos', 'categorias'];

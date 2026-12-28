@@ -1,5 +1,5 @@
-import { ROLE } from '@ged/types';
 import type { DepartmentDto } from '@ged/types';
+import { abreConfiguracoes, type QuemAbre } from './route-access';
 
 /**
  * Departamento da sessão: só os ativos a que o usuário tem acesso (`GET /auth/me`). Não acrescente
@@ -9,8 +9,7 @@ import type { DepartmentDto } from '@ged/types';
 export type SessionDepartment = Pick<DepartmentDto, 'id' | 'nome'>;
 
 /** O que a sessão guarda sobre o Departamento ativo. */
-export interface DepartmentSelection {
-  readonly role?: string;
+export interface DepartmentSelection extends QuemAbre {
   readonly departamentos?: readonly SessionDepartment[];
   readonly selectedDepartmentId?: string | null;
 }
@@ -49,9 +48,12 @@ export function isSettingsPath(pathname: string): boolean {
   );
 }
 
-/** Administrador de uma instância ainda sem departamentos: precisa chegar às Configurações. */
-export function canWorkWithoutDepartment({ role, departamentos }: DepartmentSelection): boolean {
-  return (role === ROLE.ADMIN || role === ROLE.SUPER_ADMIN) && (departamentos ?? []).length === 0;
+/**
+ * Quem não tem departamento e cuida das Configurações precisa chegar a elas: numa instância ainda
+ * sem departamentos, ou com um perfil da empresa e nenhum de departamento.
+ */
+export function canWorkWithoutDepartment(session: DepartmentSelection): boolean {
+  return (session.departamentos ?? []).length === 0 && abreConfiguracoes(session);
 }
 
 /** A tela exige um Departamento ativo que a sessão não tem? */

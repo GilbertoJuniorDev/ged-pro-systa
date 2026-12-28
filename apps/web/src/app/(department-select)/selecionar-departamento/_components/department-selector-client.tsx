@@ -14,22 +14,43 @@ import { DepartmentCards, MAX_WITHOUT_SEARCH, type SelectableDepartment } from '
 const FOOTER_ACTION =
   'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
+/** O que dizer, e o que oferecer, a quem não tem departamento onde entrar. */
+const SEM_DEPARTAMENTO = {
+  NENHUM_NO_SISTEMA: {
+    texto:
+      'O sistema ainda não tem departamentos ativos. Cadastre ou reative um em Configurações para começar a trabalhar.',
+    configuracoes: '/admin/departamentos',
+  },
+  SO_CONFIGURACOES: {
+    texto:
+      'Você não tem perfil em nenhum departamento ativo. Para trabalhar com documentos, peça acesso a um administrador. As Configurações que cabem a você continuam abertas.',
+    configuracoes: '/configuracoes',
+  },
+  PEDIR_ACESSO: {
+    texto: 'Você não está vinculado a nenhum departamento ativo. Peça acesso a um administrador.',
+    configuracoes: null,
+  },
+} as const;
+
+export type SemDepartamento = keyof typeof SEM_DEPARTAMENTO;
+
 interface DepartmentSelectorClientProps {
   readonly departamentos: readonly SelectableDepartment[];
-  /** Administrador sem departamentos: pode ir cadastrá-los. */
-  readonly canOpenSettings: boolean;
+  /** Vale quando a lista está vazia. */
+  readonly semDepartamento: SemDepartamento;
   readonly name: string;
 }
 
 export function DepartmentSelectorClient({
   departamentos,
-  canOpenSettings,
+  semDepartamento,
   name,
 }: DepartmentSelectorClientProps) {
   const router = useRouter();
   const { update } = useSession();
   const [pendingId, setPendingId] = useState<string | null>(null);
 
+  const { texto, configuracoes } = SEM_DEPARTAMENTO[semDepartamento];
   const firstName = name?.trim().split(' ')[0] || 'usuário';
 
   async function handleSelectDepartment(departamento: SessionDepartment) {
@@ -90,9 +111,7 @@ export function DepartmentSelectorClient({
                   Nenhum departamento disponível
                 </h2>
                 <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                  {canOpenSettings
-                    ? 'O sistema ainda não tem departamentos ativos. Cadastre ou reative um em Configurações para começar a trabalhar.'
-                    : 'Você não está vinculado a nenhum departamento ativo. Peça acesso a um administrador.'}
+                  {texto}
                 </p>
               </div>
             </div>
@@ -107,8 +126,8 @@ export function DepartmentSelectorClient({
       </main>
 
       <div className="relative z-10 flex flex-wrap justify-end gap-2 px-6 pb-6 sm:px-10">
-        {canOpenSettings && (
-          <Link href="/admin/departamentos" className={FOOTER_ACTION}>
+        {configuracoes && (
+          <Link href={configuracoes} className={FOOTER_ACTION}>
             <Settings className="size-4" aria-hidden="true" />
             Abrir Configurações
           </Link>

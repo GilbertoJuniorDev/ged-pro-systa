@@ -1,13 +1,8 @@
 'use client';
 
 import { useSession } from 'next-auth/react';
-import { ROLE } from '@ged/types';
-
-interface PermissionsSessionUser {
-  permissoes?: string[];
-  modulos?: string[];
-  role?: string;
-}
+import { ROLE, type PermissaoDaEmpresa } from '@ged/types';
+import { temPermissaoDaEmpresa } from '@/lib/route-access';
 
 export function isFullAccessRole(role?: string): boolean {
   return role === ROLE.ADMIN || role === ROLE.SUPER_ADMIN;
@@ -15,7 +10,7 @@ export function isFullAccessRole(role?: string): boolean {
 
 export function usePermissions() {
   const { data: session } = useSession();
-  const user = session?.user as PermissionsSessionUser | undefined;
+  const user = session?.user;
   const permissoes = user?.permissoes ?? [];
   const modulos = user?.modulos ?? [];
 
@@ -29,5 +24,10 @@ export function usePermissions() {
     return modulos.includes(slug);
   }
 
-  return { permissoes, modulos, hasPermission, hasModuleAccess };
+  /** Pelo perfil da empresa, e não pelo papel: é a mesma permissão que a API confere. */
+  function temNaEmpresa(codigo: PermissaoDaEmpresa): boolean {
+    return temPermissaoDaEmpresa(user ?? {}, codigo);
+  }
+
+  return { permissoes, modulos, hasPermission, hasModuleAccess, temNaEmpresa };
 }
