@@ -26,7 +26,7 @@ interface PerfilProviderProps {
 export function PerfilProvider({ inicial, children }: PerfilProviderProps) {
   const { data: session, update } = useSession();
   const user = session?.user;
-  const { data, dataUpdatedAt, isError, refetch } = useQuery({
+  const { data, dataUpdatedAt, error, isError, refetch } = useQuery({
     // Sob 'departments': quem grava um departamento já relê esta consulta também.
     queryKey: ['departments', 'mine', user?.id],
     queryFn: ({ signal }) => fetchPerfil(user?.accessToken, signal),
@@ -43,10 +43,14 @@ export function PerfilProvider({ inicial, children }: PerfilProviderProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [behind, dataUpdatedAt]);
 
+  function tentarDeNovo(): void {
+    // Acesso vencido: quem o renova é a sessão, e só porque a pessoa pediu. A leitura repetida já o usa.
+    if (error && 'statusCode' in error && error.statusCode === 401) void update({});
+    void refetch();
+  }
+
   return (
-    <PerfilContext.Provider
-      value={{ perfil: data ?? null, falhou: isError && data === undefined, tentarDeNovo: () => void refetch() }}
-    >
+    <PerfilContext.Provider value={{ perfil: data ?? null, falhou: isError && data === undefined, tentarDeNovo }}>
       {children}
     </PerfilContext.Provider>
   );

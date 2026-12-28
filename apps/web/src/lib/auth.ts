@@ -72,13 +72,12 @@ const config: NextAuthConfig = {
         return applyProfile(token, authUser.perfil, authUser.lastDepartmentId);
       }
 
-      if (trigger === 'update') {
-        return updateSession(token, session);
-      }
+      // Vale também para a tela que pede uma mudança: com o acesso vencido, a API não a confirmaria.
+      const reread = () => (trigger === 'update' ? updateSession(token, session) : refreshProfile(token));
 
       const expiresAt = token.expiresAt as number | undefined;
       if (expiresAt && Date.now() < expiresAt) {
-        return isProfileStale(token) ? refreshProfile(token) : token;
+        return trigger === 'update' || isProfileStale(token) ? reread() : token;
       }
 
       // O refresh já falhou antes: não adianta martelar a API a cada request.
@@ -100,7 +99,7 @@ const config: NextAuthConfig = {
         return token;
       }
 
-      return refreshProfile(token);
+      return reread();
     },
     async session({ session, token }) {
       // Sinaliza para o middleware e para o SessionExpiryProvider que o refresh token

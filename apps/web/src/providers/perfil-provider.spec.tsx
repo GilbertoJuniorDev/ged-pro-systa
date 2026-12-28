@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useSession } from 'next-auth/react';
 import type { MeResponseDto } from '@ged/types';
 import { useActiveDepartment } from '@/hooks/use-active-department';
@@ -19,10 +19,10 @@ const update = jest.fn();
 let user: Record<string, unknown>;
 
 function Tela() {
-  const { falhou } = usePerfil();
+  const { falhou, tentarDeNovo } = usePerfil();
   const { temNoDepartamento } = usePermissions();
   const { departments } = useActiveDepartment();
-  if (falhou) return <p>Falhou</p>;
+  if (falhou) return <button type="button" onClick={tentarDeNovo}>Falhou</button>;
   return (
     <>
       <p>{temNoDepartamento('PROTOCOLAR') ? 'Pode protocolar' : 'Só consulta'}</p>
@@ -81,6 +81,23 @@ it('should tell the screens when the perfil could not be read at all', async () 
   await abrir(null);
 
   expect(screen.getByText('Falhou')).toBeInTheDocument();
+});
+
+it.each([
+  ['renew the session when its access expired', { statusCode: 401 }, 1],
+  ['leave the session alone when the API is down', {}, 0],
+])('should, on a new try, %s', async (_caso, falha, vezes) => {
+  get.mockRejectedValue(Object.assign(new Error('falha'), falha));
+  await abrir(null);
+  await passar(60_000);
+  expect(update).not.toHaveBeenCalled(); // sozinha, a tela parada não prolonga a sessão
+  const antes = get.mock.calls.length;
+
+  fireEvent.click(screen.getByRole('button', { name: 'Falhou' }));
+  await passar(0);
+
+  expect(update).toHaveBeenCalledTimes(vezes);
+  expect(get.mock.calls.length).toBeGreaterThan(antes);
 });
 
 it('should show a change of perfil within a minute, on a screen left open', async () => {
