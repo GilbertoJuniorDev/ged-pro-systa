@@ -1,5 +1,6 @@
 import type { DataSource, EntityManager, MigrationInterface, QueryRunner } from 'typeorm';
 import { Department, Document, NIVEL_ACESSO, ORIGEM_DOCUMENTO, User, UserDepartment } from '@ged/database';
+import { PERFIL_PRONTO } from '@ged/types';
 import { DepartmentsRepository } from '@/modules/departments/departments.repository';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { createTestDataSource } from './test-database';
@@ -51,7 +52,11 @@ describe('Departamentos (Postgres)', () => {
   async function vincular(email: string, ...departamentos: readonly Department[]): Promise<void> {
     const { id } = await manager.save(User, { name: email, email, passwordHash: 'x' });
     for (const { id: departamentoId } of departamentos) {
-      await manager.save(UserDepartment, { usuarioId: id, departamentoId });
+      await manager.save(UserDepartment, {
+        usuarioId: id,
+        departamentoId,
+        perfilId: PERFIL_PRONTO.CONSULTA,
+      });
     }
   }
 

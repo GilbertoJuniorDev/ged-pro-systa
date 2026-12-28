@@ -70,6 +70,7 @@ const ROUTES = [
   '/admin/enderecamento',
   '/admin/logs',
   '/admin/modulos',
+  '/admin/perfis',
   '/admin/permissoes',
   '/admin/tipos-documentais',
   '/admin/users',

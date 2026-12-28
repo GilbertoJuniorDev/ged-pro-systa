@@ -38,6 +38,12 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - **Permission-based**: `@Permissions('nome')` + `PermissionsGuard` (**ADMIN faz bypass**).
 - `@CurrentUser()` extrai o `JwtPayload` (`{ sub, email, role }`). bcrypt 12 rounds.
 
+## Perfis (ADR 0006, em implantação)
+
+- As permissões são a lista `PERMISSOES` (`@ged/types`, `perfis.ts`), a mesma da web. Permissão nova entra só ali; o banco guarda o código em `perfis.permissoes`.
+- `users.perfil_empresa_id` é opcional; todo `user_departments` tem `perfil_id`. Os perfis prontos vêm da migration, com os ids fixos de `PERFIL_PRONTO`: nunca os procure pelo nome, que a empresa pode mudar.
+- As checagens de acesso ainda são as de papel e permissão acima. Enquanto a tela cadastra por papel, `perfisPeloPapel` (`modules/users/constants/`) dá os perfis: Admin e Super Admin não têm vínculos de departamento.
+
 ## Contrato HTTP
 
 - Input: DTO com `class-validator` (`ValidationPipe` global é `whitelist + forbidNonWhitelisted + transform` — campos desconhecidos são rejeitados). Campos `readonly`.

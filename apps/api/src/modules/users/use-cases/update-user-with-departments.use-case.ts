@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { ROLE, User } from '@ged/database';
 import type { Role } from '@ged/types';
 import { getAssignableRoles } from '../constants/assignable-roles';
+import { perfisPeloPapel } from '../constants/perfis-pelo-papel';
 import { UserDepartmentsService } from '../../user-departments/user-departments.service';
 
 export interface UpdateUserWithDepartmentsData {
@@ -45,10 +46,20 @@ export class UpdateUserWithDepartmentsUseCase {
         existingUser.name = input.data.name;
       }
 
+      const { perfilEmpresaId, perfilDoDepartamentoId } = perfisPeloPapel(existingUser.role);
+      existingUser.perfilEmpresaId = perfilEmpresaId;
+
       const savedUser = await manager.save(User, existingUser);
 
-      if (input.departamentoIds !== undefined) {
-        await this.userDepartmentsService.syncForUser(input.id, input.departamentoIds, manager);
+      if (perfilDoDepartamentoId === null) {
+        await this.userDepartmentsService.removeAllForUser(input.id, manager);
+      } else if (input.departamentoIds !== undefined) {
+        await this.userDepartmentsService.syncForUser(
+          input.id,
+          input.departamentoIds,
+          perfilDoDepartamentoId,
+          manager,
+        );
       }
 
       return savedUser;

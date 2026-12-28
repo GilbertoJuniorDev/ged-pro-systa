@@ -6,6 +6,7 @@ import { Department, Permission, PhysicalPerson, ROLE, User, UserDepartment, Use
 import type { Role } from '@ged/types';
 import type { CreatePhysicalPersonDto } from '../../physical-person/dto/create-physical-person.dto';
 import { getAssignableRoles } from '../constants/assignable-roles';
+import { perfisPeloPapel } from '../constants/perfis-pelo-papel';
 
 const BCRYPT_ROUNDS = 12;
 
@@ -33,6 +34,7 @@ export class CreateUserWithProfileUseCase {
       throw new ForbiddenException('Você não tem permissão para atribuir esta função');
     }
 
+    const { perfilEmpresaId, perfilDoDepartamentoId } = perfisPeloPapel(role);
     const passwordHash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
 
     return this.dataSource.transaction(async (manager) => {
@@ -55,6 +57,7 @@ export class CreateUserWithProfileUseCase {
         email: data.email,
         passwordHash,
         role,
+        perfilEmpresaId,
       });
       const savedUser = await manager.save(User, user);
 
@@ -81,7 +84,7 @@ export class CreateUserWithProfileUseCase {
         await manager.save(UserPermission, usuarioPermissoes);
       }
 
-      if (data.departamentoIds && data.departamentoIds.length > 0) {
+      if (perfilDoDepartamentoId !== null && data.departamentoIds && data.departamentoIds.length > 0) {
         const foundDepartamentos = await manager.findBy(Department, {
           id: In(data.departamentoIds),
         });
@@ -89,7 +92,11 @@ export class CreateUserWithProfileUseCase {
           throw new BadRequestException('Um ou mais departamentos não encontrados');
         }
         const usuarioDepartamentos = data.departamentoIds.map((departamentoId) =>
-          manager.create(UserDepartment, { usuarioId: savedUser.id, departamentoId }),
+          manager.create(UserDepartment, {
+            usuarioId: savedUser.id,
+            departamentoId,
+            perfilId: perfilDoDepartamentoId,
+          }),
         );
         await manager.save(UserDepartment, usuarioDepartamentos);
       }

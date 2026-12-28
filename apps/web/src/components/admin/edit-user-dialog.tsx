@@ -48,6 +48,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     register,
     handleSubmit,
     control,
+    watch,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<EditUserFormData>({
     resolver: zodResolver(editUserSchema),
@@ -140,7 +141,12 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
           control={control}
           name="departamentoIds"
           render={({ field }) => (
-            <DepartamentosChecklist value={field.value} onChange={field.onChange} className="max-h-48 overflow-y-auto" />
+            <DepartamentosChecklist
+              role={watch('role') ?? user.role}
+              value={field.value}
+              onChange={field.onChange}
+              className="max-h-48 overflow-y-auto"
+            />
           )}
         />
       </div>

@@ -164,9 +164,10 @@ describe('UsersController', () => {
       );
     });
 
-    it('should echo the requested departamentoIds in the response', async () => {
+    it('should answer with the departamentos the user was left with', async () => {
       createUserWithProfileUseCase.execute.mockResolvedValue(makeUser());
       const deptId = 'dddddddd-0000-4000-a000-000000000001';
+      userDepartmentsService.findByUserId.mockResolvedValue([{ departamentoId: deptId } as UserDepartment]);
       const dto = makeCreateUserDto({ departamentoIds: [deptId] });
 
       const result = await controller.create(makeHttpRequest(), dto, makeJwtPayload());

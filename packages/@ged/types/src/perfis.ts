@@ -1,0 +1,228 @@
+import type { ModoUso } from './index';
+
+/** Onde uma permissão ou um perfil vale: na instalação inteira ou em um departamento. */
+export const ESCOPO = {
+  EMPRESA: 'EMPRESA',
+  DEPARTAMENTO: 'DEPARTAMENTO',
+} as const;
+
+export type Escopo = (typeof ESCOPO)[keyof typeof ESCOPO];
+
+interface TextoDePermissao {
+  readonly rotulo: string;
+  readonly descricao: string;
+}
+
+interface DefinicaoDePermissao extends TextoDePermissao {
+  readonly codigo: string;
+  readonly escopo: Escopo;
+  /** Modos de uso em que aparece. Fora deles, continua guardada no perfil, mas não se mostra. */
+  readonly modos: readonly ModoUso[];
+  /** Como se chama no RED, quando lá o nome é outro. */
+  readonly noRed?: TextoDePermissao;
+}
+
+/** Na ordem da matriz. */
+const LISTA = [
+  {
+    codigo: 'VISUALIZAR',
+    escopo: 'DEPARTAMENTO',
+    modos: ['RED', 'GED'],
+    rotulo: 'Visualizar',
+    descricao: 'Ver os Arquivos, Dossiês e Documentos do departamento. Todo perfil do departamento tem.',
+  },
+  {
+    codigo: 'BAIXAR',
+    escopo: 'DEPARTAMENTO',
+    modos: ['RED', 'GED'],
+    rotulo: 'Baixar',
+    descricao: 'Baixar o Conteúdo dos Documentos.',
+  },
+  {
+    codigo: 'PROTOCOLAR',
+    escopo: 'DEPARTAMENTO',
+    modos: ['RED', 'GED'],
+    rotulo: 'Protocolar',
+    descricao: 'Dar entrada de novos Documentos no Acervo.',
+  },
+  {
+    codigo: 'EDITAR_DOCUMENTOS',
+    escopo: 'DEPARTAMENTO',
+    modos: ['RED', 'GED'],
+    rotulo: 'Editar documentos',
+    descricao: 'Alterar os dados dos Documentos.',
+  },
+  {
+    codigo: 'GERENCIAR_DOSSIES',
+    escopo: 'DEPARTAMENTO',
+    modos: ['RED', 'GED'],
+    rotulo: 'Gerenciar Dossiês',
+    descricao: 'Criar, editar, encerrar, reabrir e remover Dossiês.',
+  },
+  {
+    codigo: 'GERENCIAR_ARQUIVOS',
+    escopo: 'DEPARTAMENTO',
+    modos: ['RED', 'GED'],
+    rotulo: 'Gerenciar Arquivos',
+    descricao: 'Criar, editar, encerrar, reabrir e remover Arquivos.',
+  },
+  {
+    codigo: 'EXCLUIR',
+    escopo: 'DEPARTAMENTO',
+    modos: ['RED', 'GED'],
+    rotulo: 'Excluir',
+    descricao: 'Pedir a exclusão de Documentos protocolados por erro, que outra pessoa aprova.',
+    noRed: { rotulo: 'Excluir', descricao: 'Enviar Documentos à Lixeira, com o motivo.' },
+  },
+  {
+    codigo: 'GERENCIAR_LIXEIRA',
+    escopo: 'DEPARTAMENTO',
+    modos: ['RED', 'GED'],
+    rotulo: 'Gerenciar Lixeira',
+    descricao: 'Ver a Lixeira e restaurar Documentos.',
+  },
+  {
+    codigo: 'CLASSIFICAR',
+    escopo: 'DEPARTAMENTO',
+    modos: ['RED', 'GED'],
+    rotulo: 'Classificar',
+    descricao: 'Atribuir e trocar a Classe de Dossiês e Documentos.',
+    noRed: {
+      rotulo: 'Definir categoria',
+      descricao: 'Definir e trocar a categoria de Dossiês e Documentos.',
+    },
+  },
+  {
+    codigo: 'GERENCIAR_NIVEL_ACESSO',
+    escopo: 'DEPARTAMENTO',
+    modos: ['RED', 'GED'],
+    rotulo: 'Gerenciar Nível de acesso',
+    descricao: 'Mudar o Nível de acesso e escolher quem abre cada item.',
+  },
+  {
+    codigo: 'TRANSFERIR_RECOLHER',
+    escopo: 'DEPARTAMENTO',
+    modos: ['GED'],
+    rotulo: 'Transferir e recolher',
+    descricao: 'Passar Documentos à Fase Intermediária e à Permanente.',
+  },
+  {
+    codigo: 'APROVAR_EXCLUSAO',
+    escopo: 'DEPARTAMENTO',
+    modos: ['GED'],
+    rotulo: 'Aprovar exclusão',
+    descricao: 'Aprovar ou recusar os pedidos de exclusão de outras pessoas, nunca os próprios.',
+  },
+  {
+    codigo: 'ACESSAR_SIGILOSOS',
+    escopo: 'DEPARTAMENTO',
+    modos: ['RED', 'GED'],
+    rotulo: 'Acessar sigilosos',
+    descricao: 'Abrir os Documentos Sigilosos do departamento sem liberação individual.',
+  },
+  {
+    codigo: 'GERENCIAR_USUARIOS_PERFIS',
+    escopo: 'EMPRESA',
+    modos: ['RED', 'GED'],
+    rotulo: 'Gerenciar usuários e perfis',
+    descricao: 'Cadastrar pessoas, dar perfis a elas e ajustar o que cada perfil permite.',
+  },
+  {
+    codigo: 'GERENCIAR_DEPARTAMENTOS',
+    escopo: 'EMPRESA',
+    modos: ['RED', 'GED'],
+    rotulo: 'Gerenciar departamentos',
+    descricao: 'Cadastrar, editar, inativar e remover departamentos.',
+  },
+  {
+    codigo: 'EDITAR_CONFIGURACOES',
+    escopo: 'EMPRESA',
+    modos: ['RED', 'GED'],
+    rotulo: 'Editar empresa, configurações e Aparência',
+    descricao: 'Alterar os dados da empresa, as configurações do sistema, as cores e os Logos.',
+  },
+  {
+    codigo: 'TROCAR_MODO_USO',
+    escopo: 'EMPRESA',
+    modos: ['RED', 'GED'],
+    rotulo: 'Trocar Modo de uso',
+    descricao: 'Passar o sistema de RED para GED. A volta para RED é só com a Systa.',
+  },
+  {
+    codigo: 'GERENCIAR_CLASSIFICACAO',
+    escopo: 'EMPRESA',
+    modos: ['RED', 'GED'],
+    rotulo: 'Gerenciar Plano de Classificação e Temporalidade',
+    descricao: 'Criar, editar e remover Classes e publicar Temporalidades.',
+    noRed: { rotulo: 'Gerenciar categorias', descricao: 'Criar, editar e remover categorias.' },
+  },
+  {
+    codigo: 'GERENCIAR_ENDERECAMENTO_TIPOS',
+    escopo: 'EMPRESA',
+    modos: ['RED', 'GED'],
+    rotulo: 'Gerenciar Endereçamento e Tipos documentais',
+    descricao: 'Manter os locais da guarda física e a lista de Tipos documentais.',
+  },
+  {
+    codigo: 'ACESSAR_TODOS_DEPARTAMENTOS',
+    escopo: 'EMPRESA',
+    modos: ['RED', 'GED'],
+    rotulo: 'Acessar todos os departamentos',
+    descricao: 'Ter todas as permissões do departamento em todos eles, menos "Acessar sigilosos".',
+  },
+  {
+    codigo: 'CONSULTAR_AUDITORIA',
+    escopo: 'EMPRESA',
+    modos: ['RED', 'GED'],
+    rotulo: 'Consultar Auditoria',
+    descricao: 'Ver o registro das ações realizadas no sistema.',
+  },
+] as const satisfies readonly DefinicaoDePermissao[];
+
+/** Gravado no banco, em `perfis.permissoes`: não renomeie um existente sem migration. */
+export type CodigoPermissao = (typeof LISTA)[number]['codigo'];
+
+export interface Permissao extends DefinicaoDePermissao {
+  readonly codigo: CodigoPermissao;
+}
+
+/**
+ * Tudo o que um perfil pode permitir (ADR 0006). É a única lista: a API confere o acesso por
+ * estes códigos e a web mostra estes nomes. Permissão nova entra só aqui.
+ */
+export const PERMISSOES: readonly Permissao[] = LISTA;
+
+/** As permissões de um escopo que aparecem no Modo de uso, na ordem da matriz e com o nome dele. */
+export function permissoesVisiveis(
+  escopo: Escopo,
+  modoUso: ModoUso,
+): readonly (Pick<Permissao, 'codigo'> & TextoDePermissao)[] {
+  return PERMISSOES.filter((p) => p.escopo === escopo && p.modos.includes(modoUso)).map(
+    ({ codigo, rotulo, descricao, noRed }) => ({
+      codigo,
+      ...(modoUso === 'RED' && noRed ? noRed : { rotulo, descricao }),
+    }),
+  );
+}
+
+/**
+ * Ids dos perfis que toda instalação recebe pela migration. São fixos porque a empresa pode mudar
+ * o nome e as permissões deles: nunca procure um perfil pronto pelo nome.
+ */
+export const PERFIL_PRONTO = {
+  ADMINISTRADOR: '15391a86-b358-4449-8d05-ccb232a39b31',
+  AUDITOR: '3bb95945-7210-4adb-b628-c48c0617b1bc',
+  GESTOR_DOCUMENTAL: '1007c0cf-ec1b-40eb-8074-1c21ff238d50',
+  PROTOCOLISTA: '0af3b3e8-391f-40e0-bac8-f48feba37a3f',
+  CONSULTA: 'f27f0b63-793b-4f66-885e-25aa99cd8830',
+} as const;
+
+/** Item de `GET /perfis`. */
+export interface PerfilDto {
+  readonly id: string;
+  readonly nome: string;
+  readonly escopo: Escopo;
+  readonly descricao: string | null;
+  /** Todas as que o perfil tem, inclusive as que o Modo de uso atual não mostra. */
+  readonly permissoes: readonly CodigoPermissao[];
+}

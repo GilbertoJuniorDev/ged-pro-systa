@@ -45,6 +45,7 @@ const ROTAS: Readonly<Record<Quem, readonly string[]>> = {
     '/admin/departamentos',
     '/admin/empresa',
     '/admin/enderecamento',
+    '/admin/perfis', // nova no #80
     '/admin/plano-classificacao',
     '/admin/settings',
     '/admin/sobre',

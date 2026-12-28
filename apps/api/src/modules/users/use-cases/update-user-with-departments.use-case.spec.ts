@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 import { ROLE, User } from '@ged/database';
+import { PERFIL_PRONTO } from '@ged/types';
 import { UpdateUserWithDepartmentsUseCase } from './update-user-with-departments.use-case';
 import { UserDepartmentsService } from '../../user-departments/user-departments.service';
 
@@ -37,12 +38,17 @@ describe('UpdateUserWithDepartmentsUseCase', () => {
   let useCase: UpdateUserWithDepartmentsUseCase;
   let mockManager: jest.Mocked<Partial<EntityManager>>;
   let mockDataSource: jest.Mocked<Partial<DataSource>>;
-  let mockUserDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'syncForUser'>>;
+  let mockUserDepartmentsService: jest.Mocked<
+    Pick<UserDepartmentsService, 'syncForUser' | 'removeAllForUser'>
+  >;
 
   beforeEach(async () => {
     mockManager = makeMockManager(makeUser());
     mockDataSource = makeMockDataSource(mockManager);
-    mockUserDepartmentsService = { syncForUser: jest.fn().mockResolvedValue(undefined) };
+    mockUserDepartmentsService = {
+      syncForUser: jest.fn().mockResolvedValue(undefined),
+      removeAllForUser: jest.fn().mockResolvedValue(undefined),
+    };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -138,6 +144,7 @@ describe('UpdateUserWithDepartmentsUseCase', () => {
     expect(mockUserDepartmentsService.syncForUser).toHaveBeenCalledWith(
       'uuid-1',
       ['dept-1', 'dept-2'],
+      PERFIL_PRONTO.CONSULTA,
       mockManager,
     );
   });

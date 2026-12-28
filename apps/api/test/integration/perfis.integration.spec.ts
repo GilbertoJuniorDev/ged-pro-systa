@@ -1,0 +1,94 @@
+import { Test, type TestingModule } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
+import { ConfigModule } from '@nestjs/config';
+import { JwtModule, JwtService } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { APP_GUARD, Reflector } from '@nestjs/core';
+import type { Perfil } from '@ged/database';
+import { PERFIL_PRONTO, type Role } from '@ged/types';
+import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
+import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
+import { RolesGuard } from '@/common/guards/roles.guard';
+import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
+import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
+import { PerfisController } from '@/modules/perfis/perfis.controller';
+import { PerfisService, PERFIL_REPOSITORY } from '@/modules/perfis/perfis.service';
+
+const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
+
+const CONSULTA: Perfil = {
+  id: PERFIL_PRONTO.CONSULTA,
+  nome: 'Consulta',
+  escopo: 'DEPARTAMENTO',
+  descricao: 'Vê e baixa os documentos do departamento, sem alterar nada.',
+  permissoes: ['VISUALIZAR', 'BAIXAR'],
+  createdAt: new Date('2026-01-01'),
+  updatedAt: new Date('2026-01-01'),
+};
+
+describe('Perfis (integration)', () => {
+  let app: INestApplication;
+  let jwtService: JwtService;
+
+  const listar = (role?: Role) => {
+    const pedido = request(app.getHttpServer()).get('/perfis');
+    if (!role) return pedido;
+    return pedido.set(
+      'Authorization',
+      `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role })}`,
+    );
+  };
+
+  beforeAll(async () => {
+    const moduleRef: TestingModule = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({ JWT_SECRET })] }),
+        PassportModule,
+        JwtModule.register({ secret: JWT_SECRET }),
+      ],
+      controllers: [PerfisController],
+      providers: [
+        PerfisService,
+        { provide: PERFIL_REPOSITORY, useValue: { findAll: () => Promise.resolve([CONSULTA]) } },
+        JwtStrategy,
+        Reflector,
+        RolesGuard,
+        {
+          provide: APP_GUARD,
+          useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
+          inject: [Reflector],
+        },
+      ],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    app.useGlobalFilters(new HttpExceptionFilter());
+    app.useGlobalInterceptors(new TransformInterceptor());
+    await app.init();
+    jwtService = moduleRef.get(JwtService);
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it.each(['ADMIN', 'SUPER_ADMIN'] as const)('should list the perfis and what each one allows to %s', async (role) => {
+    const { body } = await listar(role).expect(200);
+
+    expect(body.data).toEqual([
+      {
+        id: PERFIL_PRONTO.CONSULTA,
+        nome: 'Consulta',
+        escopo: 'DEPARTAMENTO',
+        descricao: 'Vê e baixa os documentos do departamento, sem alterar nada.',
+        permissoes: ['VISUALIZAR', 'BAIXAR'],
+      },
+    ]);
+  });
+
+  it('should refuse a common user, and anyone not logged in', async () => {
+    await listar('VIEWER').expect(403);
+    await listar().expect(401);
+  });
+});
