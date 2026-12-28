@@ -8,12 +8,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExigePermissao } from '../acesso/exige-permissao';
 import { CompanyService } from './company.service';
 import { UpsertCompanyDto } from './dto/upsert-company.dto';
 import { CompanyResponseDto } from './dto/company-response.dto';
@@ -21,6 +19,7 @@ import { CompanyResponseDto } from './dto/company-response.dto';
 @ApiTags('company')
 @ApiBearerAuth()
 @Controller('company')
+@ExigePermissao('EDITAR_CONFIGURACOES')
 @UseGuards(JwtAuthGuard)
 export class CompanyController {
   constructor(private readonly companyService: CompanyService) {}
@@ -34,8 +33,6 @@ export class CompanyController {
 
   @Put()
   @HttpCode(HttpStatus.OK)
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.ADMIN)
   @ApiOperation({ summary: 'Create or update the singleton Company' })
   async upsert(
     @Body() dto: UpsertCompanyDto,

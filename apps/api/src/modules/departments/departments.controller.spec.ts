@@ -4,6 +4,7 @@ import { ROLE } from '@ged/database';
 import type { Department } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
+import { PermissaoDaEmpresaGuard } from '../acesso/exige-permissao';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DepartmentsController } from './departments.controller';
 import { DepartmentsService, DEPARTMENT_REPOSITORY } from './departments.service';
@@ -65,7 +66,10 @@ describe('DepartmentsController', () => {
         { provide: DEPARTMENT_REPOSITORY, useValue: mockRepository },
         { provide: AuditLogsService, useValue: auditLogsService },
       ],
-    }).compile();
+    })
+      .overrideGuard(PermissaoDaEmpresaGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get(DepartmentsController);
     departmentsService = module.get(DepartmentsService) as jest.Mocked<DepartmentsService>;

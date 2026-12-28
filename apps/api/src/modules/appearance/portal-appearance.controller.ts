@@ -17,9 +17,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { PortalAppearance } from '@ged/database';
 import type { JwtPayload, LogoBackground } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExigePermissao } from '../acesso/exige-permissao';
 import { LogoInterceptor, logoBackgroundPipe } from './logo-upload';
 import { PortalAppearanceService } from './portal-appearance.service';
 import { UpdatePortalAppearanceDto } from './dto/update-portal-appearance.dto';
@@ -28,12 +27,12 @@ import { PortalAppearanceResponseDto } from './dto/portal-appearance-response.dt
 @ApiTags('appearance')
 @ApiBearerAuth()
 @Controller('admin/appearance/portal')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@ExigePermissao('EDITAR_CONFIGURACOES')
+@UseGuards(JwtAuthGuard)
 export class PortalAppearanceController {
   constructor(private readonly portalAppearanceService: PortalAppearanceService) {}
 
   @Get()
-  @Permissions('SETTINGS_VIEW')
   @ApiOperation({ summary: 'Obter a aparência do portal público (cores + Logos + textos)' })
   async findOne(): Promise<PortalAppearanceResponseDto> {
     const setting = await this.portalAppearanceService.getSingleton();
@@ -42,7 +41,6 @@ export class PortalAppearanceController {
 
   @Put()
   @HttpCode(HttpStatus.OK)
-  @Permissions('SETTINGS_EDIT')
   @ApiOperation({ summary: 'Atualizar cores e textos do portal público' })
   async update(
     @Body() dto: UpdatePortalAppearanceDto,
@@ -54,7 +52,6 @@ export class PortalAppearanceController {
 
   @Post('logo')
   @HttpCode(HttpStatus.OK)
-  @Permissions('SETTINGS_EDIT')
   @UseInterceptors(LogoInterceptor)
   @ApiOperation({ summary: 'Enviar o Logo do portal público (PNG ou WebP) para um dos fundos; sem `background`, o claro' })
   async uploadLogo(
@@ -69,7 +66,6 @@ export class PortalAppearanceController {
 
   @Delete('logo')
   @HttpCode(HttpStatus.OK)
-  @Permissions('SETTINGS_EDIT')
   @ApiOperation({ summary: 'Remover o Logo de um dos fundos; sem `background`, os dois (volta à marca padrão)' })
   async deleteLogo(
     @CurrentUser() user: JwtPayload,

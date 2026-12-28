@@ -4,7 +4,6 @@ import { Department } from '@ged/database';
 import { DepartmentsRepository } from './departments.repository';
 import { DepartmentsService, DEPARTMENT_REPOSITORY } from './departments.service';
 import { DepartmentsController } from './departments.controller';
-import { RolesGuard } from '../../common/guards/roles.guard';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 
 @NestModule({
@@ -13,7 +12,6 @@ import { AuditLogsModule } from '../audit-logs/audit-logs.module';
   providers: [
     { provide: DEPARTMENT_REPOSITORY, useClass: DepartmentsRepository },
     DepartmentsService,
-    RolesGuard,
   ],
   exports: [DepartmentsService],
 })

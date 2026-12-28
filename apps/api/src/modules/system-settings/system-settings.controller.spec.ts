@@ -2,7 +2,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { SystemSettingsController } from './system-settings.controller';
 import { SystemSettingsService } from './system-settings.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { PermissaoDaEmpresaGuard } from '../acesso/exige-permissao';
 
 describe('SystemSettingsController', () => {
   let controller: SystemSettingsController;
@@ -23,7 +23,7 @@ describe('SystemSettingsController', () => {
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: () => true })
-      .overrideGuard(PermissionsGuard)
+      .overrideGuard(PermissaoDaEmpresaGuard)
       .useValue({ canActivate: () => true })
       .compile();
 

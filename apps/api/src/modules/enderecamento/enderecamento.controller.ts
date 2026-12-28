@@ -16,19 +16,14 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExigePermissao } from '../acesso/exige-permissao';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { EnderecamentoService } from './enderecamento.service';
 import type { EnderecamentoRecord } from './interfaces/enderecamento-repository.interface';
 import { CreateEnderecamentoDto } from './dto/create-enderecamento.dto';
 import { UpdateEnderecamentoDto } from './dto/update-enderecamento.dto';
 import { EnderecamentoResponseDto } from './dto/enderecamento-response.dto';
-
-// Quem gere Arquivos gere também os locais onde eles ficam guardados.
-const PERMISSAO_GERIR_ENDERECAMENTO = 'ARQUIVOS_MANAGE';
 
 function snapshot(no: EnderecamentoRecord): Record<string, unknown> {
   return { id: no.id, nivel: no.nivel, nome: no.nome, paiId: no.paiId };
@@ -37,7 +32,7 @@ function snapshot(no: EnderecamentoRecord): Record<string, unknown> {
 @ApiTags('enderecamentos')
 @ApiBearerAuth()
 @Controller('enderecamentos')
-@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard)
 export class EnderecamentoController {
   constructor(
     private readonly enderecamentoService: EnderecamentoService,
@@ -55,7 +50,7 @@ export class EnderecamentoController {
   }
 
   @Post()
-  @Permissions(PERMISSAO_GERIR_ENDERECAMENTO)
+  @ExigePermissao('GERENCIAR_ENDERECAMENTO_TIPOS')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Cadastrar local no Endereçamento' })
   @ApiResponse({ status: 201, description: 'Local cadastrado' })
@@ -81,7 +76,7 @@ export class EnderecamentoController {
   }
 
   @Patch(':id')
-  @Permissions(PERMISSAO_GERIR_ENDERECAMENTO)
+  @ExigePermissao('GERENCIAR_ENDERECAMENTO_TIPOS')
   @ApiOperation({ summary: 'Renomear ou mover local do Endereçamento' })
   @ApiResponse({ status: 200, description: 'Local atualizado' })
   @ApiResponse({ status: 400, description: 'Local pai inexistente ou de nível incompatível' })
@@ -109,7 +104,7 @@ export class EnderecamentoController {
   }
 
   @Delete(':id')
-  @Permissions(PERMISSAO_GERIR_ENDERECAMENTO)
+  @ExigePermissao('GERENCIAR_ENDERECAMENTO_TIPOS')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Remover local do Endereçamento' })
   @ApiResponse({ status: 204, description: 'Local removido' })

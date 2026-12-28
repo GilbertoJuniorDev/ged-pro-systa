@@ -25,10 +25,12 @@ import { ClassificarDocumentosController } from '@/modules/classificar-documento
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
 import { DossiesService } from '@/modules/dossies/dossies.service';
 import { DocumentsService } from '@/modules/documents/documents.service';
-import { contaDoToken } from '../fakes/acesso.fakes';
+import { bancoComPermissoes, contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const USUARIO = '11111111-1111-4111-8111-111111111111';
+const SUPER_ADMIN = 'super-admin';
+const LEITORA = 'leitora';
 const COMPANY_ID = '22222222-2222-4222-8222-222222222222';
 
 /** Company singleton em memória — só o que a troca de modo usa. */
@@ -62,28 +64,29 @@ function company(modoUso: ModoUso): Company {
   } as unknown as Company;
 }
 
+type Pessoa = typeof SUPER_ADMIN | typeof USUARIO | typeof LEITORA;
+
 describe('Troca de Modo de uso (integration)', () => {
   let app: INestApplication;
   let jwtService: JwtService;
   let companies: InMemoryCompanyRepository;
-  let permissoes: string[];
   let auditLog: jest.Mock;
   let listarDossiesDaFila: jest.Mock;
 
-  function token(role: 'SUPER_ADMIN' | 'ADMIN' | 'VIEWER'): string {
-    return `Bearer ${jwtService.sign({ sub: USUARIO, email: 'u@ged.local', role })}`;
+  function token(quem: Pessoa): string {
+    const role = quem === SUPER_ADMIN ? 'SUPER_ADMIN' : 'VIEWER';
+    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local', role })}`;
   }
 
-  function trocar(modoUso: string, role: 'SUPER_ADMIN' | 'ADMIN' | 'VIEWER'): request.Test {
+  function trocar(modoUso: string, quem: Pessoa): request.Test {
     return request(app.getHttpServer())
       .patch('/modo-uso')
-      .set('Authorization', token(role))
+      .set('Authorization', token(quem))
       .send({ modoUso });
   }
 
   beforeEach(async () => {
     companies = new InMemoryCompanyRepository();
-    permissoes = [];
     auditLog = jest.fn().mockResolvedValue(undefined);
     // Fila: o serviço da fila já lista só o que está sem Classe (coberto em
     // classificar-documentos.integration.spec.ts); aqui importa a fila abrir após a troca.
@@ -129,9 +132,10 @@ describe('Troca de Modo de uso (integration)', () => {
         {
           provide: USER_PERMISSIONS_SERVICE,
           useValue: {
-            hasPermission: jest.fn(async (_u: string, nome: string) => permissoes.includes(nome)),
+            hasPermission: jest.fn().mockResolvedValue(true),
           },
         },
+        bancoComPermissoes({ [SUPER_ADMIN]: 'SUPER_ADMIN', [USUARIO]: ['TROCAR_MODO_USO'], [LEITORA]: [] }),
         { provide: ClassificarDocumentosService, useValue: { listarDossies: listarDossiesDaFila } },
         {
           provide: DossiesService,
@@ -171,7 +175,7 @@ describe('Troca de Modo de uso (integration)', () => {
       companies.company = company(MODO_USO.RED);
       const antes = Date.now();
 
-      const { body } = await trocar('GED', 'ADMIN').expect(200);
+      const { body } = await trocar('GED', USUARIO).expect(200);
 
       expect(body.success).toBe(true);
       expect(body.data.modoUso).toBe('GED');
@@ -184,33 +188,24 @@ describe('Troca de Modo de uso (integration)', () => {
       companies.company = company(MODO_USO.RED);
       await request(app.getHttpServer())
         .get('/classificar-documentos/dossies')
-        .set('Authorization', token('ADMIN'))
+        .set('Authorization', token(USUARIO))
         .expect(403);
 
-      await trocar('GED', 'ADMIN').expect(200);
+      await trocar('GED', USUARIO).expect(200);
 
       const { body } = await request(app.getHttpServer())
         .get('/classificar-documentos/dossies')
-        .set('Authorization', token('ADMIN'))
+        .set('Authorization', token(USUARIO))
         .expect(200);
       expect(body.data.data).toEqual([
         expect.objectContaining({ nome: 'Processo sem Classe', classeId: null, impedimento: null, diasSemClasse: 3 }),
       ]);
     });
 
-    it('should allow a user holding the "trocar modo de uso" permission', async () => {
-      companies.company = company(MODO_USO.RED);
-      permissoes = ['MODO_USO_CHANGE'];
-
-      await trocar('GED', 'VIEWER').expect(200);
-
-      expect(companies.company?.modoUso).toBe('GED');
-    });
-
     it('should refuse a user without the "trocar modo de uso" permission', async () => {
       companies.company = company(MODO_USO.RED);
 
-      await trocar('GED', 'VIEWER').expect(403);
+      await trocar('GED', LEITORA).expect(403);
 
       expect(companies.company?.modoUso).toBe('RED');
       expect(auditLog).not.toHaveBeenCalled();
@@ -219,7 +214,7 @@ describe('Troca de Modo de uso (integration)', () => {
     it('should record the switch in the audit log with the previous and new modo', async () => {
       companies.company = company(MODO_USO.RED);
 
-      await trocar('GED', 'ADMIN').expect(200);
+      await trocar('GED', USUARIO).expect(200);
 
       expect(auditLog).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -235,29 +230,20 @@ describe('Troca de Modo de uso (integration)', () => {
   });
 
   describe('GED → RED', () => {
-    it('should refuse an ADMIN with 403 and keep the instance in GED', async () => {
+    it('should refuse who holds the "trocar modo de uso" permission with 403 and keep the instance in GED', async () => {
       companies.company = company(MODO_USO.GED);
 
-      const { body } = await trocar('RED', 'ADMIN').expect(403);
+      const { body } = await trocar('RED', USUARIO).expect(403);
 
       expect(body.error.message).toBe('Somente o Super Admin pode trocar o modo GED para RED');
       expect(companies.company?.modoUso).toBe('GED');
       expect(auditLog).not.toHaveBeenCalled();
     });
 
-    it('should refuse a user holding the "trocar modo de uso" permission', async () => {
-      companies.company = company(MODO_USO.GED);
-      permissoes = ['MODO_USO_CHANGE'];
-
-      await trocar('RED', 'VIEWER').expect(403);
-
-      expect(companies.company?.modoUso).toBe('GED');
-    });
-
     it('should let the Super Admin switch to RED touching only the modo (Classe e Fase preservadas)', async () => {
       companies.company = company(MODO_USO.GED);
 
-      const { body } = await trocar('RED', 'SUPER_ADMIN').expect(200);
+      const { body } = await trocar('RED', SUPER_ADMIN).expect(200);
 
       expect(body.data.modoUso).toBe('RED');
       // A troca grava apenas o modo da Company: nada de Documento/Dossiê é tocado.
@@ -276,14 +262,14 @@ describe('Troca de Modo de uso (integration)', () => {
     it('should return 409 when the instance is already in the requested modo', async () => {
       companies.company = company(MODO_USO.GED);
 
-      const { body } = await trocar('GED', 'SUPER_ADMIN').expect(409);
+      const { body } = await trocar('GED', SUPER_ADMIN).expect(409);
 
       expect(body.error.message).toBe('A instância já está no modo GED');
       expect(auditLog).not.toHaveBeenCalled();
     });
 
     it('should return 409 when the Empresa is not registered yet', async () => {
-      const { body } = await trocar('RED', 'SUPER_ADMIN').expect(409);
+      const { body } = await trocar('RED', SUPER_ADMIN).expect(409);
 
       expect(body.error.message).toBe('Cadastre os dados da Empresa antes de trocar o Modo de uso');
     });
@@ -291,7 +277,7 @@ describe('Troca de Modo de uso (integration)', () => {
     it('should return 400 for an unknown modo', async () => {
       companies.company = company(MODO_USO.RED);
 
-      await trocar('OUTRO', 'ADMIN').expect(400);
+      await trocar('OUTRO', USUARIO).expect(400);
     });
 
     it('should return 401 without a bearer token', async () => {

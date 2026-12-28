@@ -182,6 +182,13 @@ const LISTA = [
 /** Gravado no banco, em `perfis.permissoes`: não renomeie um existente sem migration. */
 export type CodigoPermissao = (typeof LISTA)[number]['codigo'];
 
+/** Só as que valem na instalação inteira, dadas pelo perfil da empresa. */
+export type PermissaoDaEmpresa = Extract<(typeof LISTA)[number], { readonly escopo: 'EMPRESA' }>['codigo'];
+
+export const PERMISSOES_DA_EMPRESA: readonly PermissaoDaEmpresa[] = LISTA.flatMap((permissao) =>
+  permissao.escopo === 'EMPRESA' ? [permissao.codigo] : [],
+);
+
 export interface Permissao extends DefinicaoDePermissao {
   readonly codigo: CodigoPermissao;
 }

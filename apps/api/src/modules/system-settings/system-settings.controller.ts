@@ -9,8 +9,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Permissions } from '../../common/decorators/permissions.decorator';
+import { ExigePermissao } from '../acesso/exige-permissao';
 import { UpdateSystemSettingDto } from './dto/update-system-setting.dto';
 import { SystemSettingsService } from './system-settings.service';
 
@@ -20,14 +19,14 @@ interface SystemSettingResponse {
 }
 
 @Controller('system-settings')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@ExigePermissao('EDITAR_CONFIGURACOES')
+@UseGuards(JwtAuthGuard)
 export class SystemSettingsController {
   constructor(
     private readonly systemSettingsService: SystemSettingsService,
   ) {}
 
   @Get(':key')
-  @Permissions('SETTINGS_VIEW')
   async findOne(@Param('key') key: string): Promise<SystemSettingResponse> {
     const value = await this.systemSettingsService.get(key);
     return { key, value };
@@ -35,7 +34,6 @@ export class SystemSettingsController {
 
   @Put(':key')
   @HttpCode(HttpStatus.OK)
-  @Permissions('SETTINGS_EDIT')
   async update(
     @Param('key') key: string,
     @Body() body: UpdateSystemSettingDto,

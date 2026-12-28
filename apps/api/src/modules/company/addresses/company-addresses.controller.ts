@@ -12,12 +12,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { ExigePermissao } from '../../acesso/exige-permissao';
 import { CompanyAddressesService } from './company-addresses.service';
 import { UpsertCompanyAddressDto } from './dto/upsert-company-address.dto';
 import { CompanyAddressResponseDto } from './dto/company-address-response.dto';
@@ -25,6 +23,7 @@ import { CompanyAddressResponseDto } from './dto/company-address-response.dto';
 @ApiTags('company-addresses')
 @ApiBearerAuth()
 @Controller('company/addresses')
+@ExigePermissao('EDITAR_CONFIGURACOES')
 @UseGuards(JwtAuthGuard)
 export class CompanyAddressesController {
   constructor(private readonly service: CompanyAddressesService) {}
@@ -37,8 +36,6 @@ export class CompanyAddressesController {
   }
 
   @Post()
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Add a new address to the Company' })
   async create(
@@ -50,8 +47,6 @@ export class CompanyAddressesController {
   }
 
   @Put(':id')
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.ADMIN)
   @ApiOperation({ summary: 'Update an existing Company address' })
   async update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -63,8 +58,6 @@ export class CompanyAddressesController {
   }
 
   @Delete(':id')
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Remove a Company address' })
   async delete(

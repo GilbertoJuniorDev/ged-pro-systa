@@ -3,7 +3,7 @@ import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import * as request from 'supertest';
 import type { Department } from '@ged/database';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
+import { PermissaoDaEmpresaGuard } from '@/modules/acesso/exige-permissao';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -14,6 +14,7 @@ import type {
   IDepartmentRepository,
   UpdateDepartmentData,
 } from '@/modules/departments/interfaces/department-repository.interface';
+import { bancoComPermissoes } from '../fakes/acesso.fakes';
 
 const definidos = <T extends object>(data: T): Partial<T> =>
   Object.fromEntries(Object.entries(data).filter(([, valor]) => valor !== undefined)) as Partial<T>;
@@ -69,6 +70,7 @@ describe('Ícone e cor do departamento (integration)', () => {
         DepartmentsService,
         { provide: DEPARTMENT_REPOSITORY, useValue: repo },
         { provide: AuditLogsService, useValue: auditoria },
+        bancoComPermissoes({}),
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -78,7 +80,7 @@ describe('Ícone e cor do departamento (integration)', () => {
           return true;
         },
       })
-      .overrideGuard(RolesGuard)
+      .overrideGuard(PermissaoDaEmpresaGuard)
       .useValue(liberado)
       .compile();
 

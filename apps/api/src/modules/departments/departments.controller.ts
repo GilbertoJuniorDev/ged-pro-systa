@@ -13,11 +13,10 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
-import { ROLE, type Department } from '@ged/database';
+import type { Department } from '@ged/database';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExigePermissao } from '../acesso/exige-permissao';
 import type { JwtPayload } from '@ged/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DepartmentsService } from './departments.service';
@@ -33,15 +32,21 @@ function dadosAuditados(department: Department): Record<string, unknown> {
 @ApiTags('departments')
 @ApiBearerAuth()
 @Controller('departments')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(ROLE.ADMIN)
+@UseGuards(JwtAuthGuard)
 export class DepartmentsController {
   constructor(
     private readonly departmentsService: DepartmentsService,
     private readonly auditLogsService: AuditLogsService,
   ) {}
 
+  // Também alimenta a escolha de departamentos nos cadastros de pessoas e de Classes.
   @Get()
+  @ExigePermissao(
+    'GERENCIAR_DEPARTAMENTOS',
+    'GERENCIAR_USUARIOS_PERFIS',
+    'GERENCIAR_CLASSIFICACAO',
+    'ACESSAR_TODOS_DEPARTAMENTOS',
+  )
   @ApiOperation({ summary: 'List all departments' })
   @ApiResponse({ status: 200, description: 'Departments listed successfully' })
   async findAll(): Promise<DepartmentListItemResponseDto[]> {
@@ -50,6 +55,7 @@ export class DepartmentsController {
   }
 
   @Get(':id')
+  @ExigePermissao('GERENCIAR_DEPARTAMENTOS')
   @ApiOperation({ summary: 'Get department by ID' })
   @ApiResponse({ status: 200, description: 'Department found' })
   @ApiResponse({ status: 404, description: 'Department not found' })
@@ -59,6 +65,7 @@ export class DepartmentsController {
   }
 
   @Post()
+  @ExigePermissao('GERENCIAR_DEPARTAMENTOS')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new department' })
   @ApiResponse({ status: 201, description: 'Department created successfully' })
@@ -83,6 +90,7 @@ export class DepartmentsController {
   }
 
   @Patch(':id')
+  @ExigePermissao('GERENCIAR_DEPARTAMENTOS')
   @ApiOperation({ summary: 'Update a department' })
   @ApiResponse({ status: 200, description: 'Department updated successfully' })
   @ApiResponse({ status: 404, description: 'Department not found' })
@@ -109,6 +117,7 @@ export class DepartmentsController {
   }
 
   @Delete(':id')
+  @ExigePermissao('GERENCIAR_DEPARTAMENTOS')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a department' })
   @ApiResponse({ status: 204, description: 'Department deleted successfully' })

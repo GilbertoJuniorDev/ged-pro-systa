@@ -1,16 +1,12 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExigePermissao } from '../acesso/exige-permissao';
 import { ModoUsoService } from './modo-uso.service';
 import { ModoUsoResponseDto } from './dto/modo-uso-response.dto';
 import { TrocarModoUsoDto } from './dto/trocar-modo-uso.dto';
-
-/** Permissão "trocar modo de uso" (RED → GED). GED → RED exige ainda o Super Admin. */
-export const PERMISSAO_TROCAR_MODO_USO = 'MODO_USO_CHANGE';
 
 @ApiTags('modo-uso')
 @ApiBearerAuth()
@@ -27,8 +23,8 @@ export class ModoUsoController {
 
   @Patch()
   @HttpCode(HttpStatus.OK)
-  @UseGuards(PermissionsGuard)
-  @Permissions(PERMISSAO_TROCAR_MODO_USO)
+  // De GED para RED, o serviço exige ainda o Super Admin.
+  @ExigePermissao('TROCAR_MODO_USO')
   @ApiOperation({ summary: 'Trocar o Modo de uso (RED → GED; GED → RED só Super Admin)' })
   @ApiResponse({ status: 200, description: 'Modo de uso trocado' })
   @ApiResponse({ status: 403, description: 'Sem permissão, ou GED → RED por quem não é Super Admin' })
