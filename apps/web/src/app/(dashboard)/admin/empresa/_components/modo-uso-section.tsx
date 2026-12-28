@@ -9,9 +9,6 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { cn } from '@/lib/utils';
 import { MODOS, MUDANCAS_PARA_GED } from './modos';
 
-/** Permissão "trocar modo de uso" (espelha `PERMISSAO_TROCAR_MODO_USO` da API). */
-const PERMISSAO_TROCAR_MODO_USO = 'MODO_USO_CHANGE';
-
 const AVISO_DA_TROCA =
   'A troca vale para toda a empresa assim que for confirmada. Dossiês e Documentos avulsos sem ' +
   'Classe entram na fila Classificar documentos. Depois, a volta para o RED não pode ser feita por ' +
@@ -70,7 +67,7 @@ export function ModoUsoSection() {
 }
 
 function TrocaParaGed() {
-  const { hasPermission } = usePermissions();
+  const { temNaEmpresa } = usePermissions();
   const trocar = useTrocarModoUso();
   const [confirmando, setConfirmando] = useState(false);
 
@@ -94,7 +91,7 @@ function TrocaParaGed() {
         Depois da troca, a volta para o RED não pode ser feita por esta tela.
       </p>
 
-      {hasPermission(PERMISSAO_TROCAR_MODO_USO) && (
+      {temNaEmpresa('TROCAR_MODO_USO') && (
         <div className="mt-6 flex justify-end">
           <button
             type="button"

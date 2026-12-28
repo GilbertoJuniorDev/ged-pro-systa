@@ -182,6 +182,13 @@ const LISTA = [
 /** Gravado no banco, em `perfis.permissoes`: não renomeie um existente sem migration. */
 export type CodigoPermissao = (typeof LISTA)[number]['codigo'];
 
+/** Só as que valem na instalação inteira, dadas pelo perfil da empresa. */
+export type PermissaoDaEmpresa = Extract<(typeof LISTA)[number], { readonly escopo: 'EMPRESA' }>['codigo'];
+
+export const PERMISSOES_DA_EMPRESA: readonly PermissaoDaEmpresa[] = LISTA.flatMap((permissao) =>
+  permissao.escopo === 'EMPRESA' ? [permissao.codigo] : [],
+);
+
 export interface Permissao extends DefinicaoDePermissao {
   readonly codigo: CodigoPermissao;
 }
@@ -203,6 +210,20 @@ export function permissoesVisiveis(
       ...(modoUso === 'RED' && noRed ? noRed : { rotulo, descricao }),
     }),
   );
+}
+
+/** O que se faz com a conta de outra pessoa. */
+export type AcaoNaConta = 'desativar' | 'ativar' | 'excluir';
+
+/**
+ * Das permissões da pessoa que faltam a quem age, as que impedem a ação. Desativar protege e não dá
+ * acesso a ninguém: "Acessar sigilosos" não conta, e um Administrador sempre pode bloquear alguém.
+ */
+export function permissoesQueImpedem(
+  acao: AcaoNaConta,
+  faltam: readonly CodigoPermissao[],
+): readonly CodigoPermissao[] {
+  return acao === 'desativar' ? faltam.filter((codigo) => codigo !== 'ACESSAR_SIGILOSOS') : faltam;
 }
 
 /**

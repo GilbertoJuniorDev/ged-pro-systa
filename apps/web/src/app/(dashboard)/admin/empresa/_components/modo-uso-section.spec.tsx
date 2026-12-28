@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { ModoUsoSection } from './modo-uso-section';
 
 const mockUseModoUso = jest.fn();
-const mockHasPermission = jest.fn();
+const mockTemNaEmpresa = jest.fn();
 const mockMutate = jest.fn();
 
 jest.mock('@/hooks/use-modo-uso', () => ({
@@ -11,7 +11,7 @@ jest.mock('@/hooks/use-modo-uso', () => ({
 }));
 
 jest.mock('@/hooks/use-permissions', () => ({
-  usePermissions: () => ({ hasPermission: mockHasPermission }),
+  usePermissions: () => ({ temNaEmpresa: mockTemNaEmpresa }),
 }));
 
 function emModo(modoUso: 'RED' | 'GED'): void {
@@ -26,7 +26,7 @@ const oQueMuda = () => screen.queryByRole('region', { name: 'O que muda ao troca
 describe('ModoUsoSection', () => {
   beforeEach(() => {
     mockUseModoUso.mockReset();
-    mockHasPermission.mockReset().mockReturnValue(true);
+    mockTemNaEmpresa.mockReset().mockReturnValue(true);
     mockMutate.mockReset();
   });
 
@@ -80,11 +80,11 @@ describe('ModoUsoSection', () => {
 
   it('no RED sem a permissão de trocar modo não oferece a troca', () => {
     emModo('RED');
-    mockHasPermission.mockReturnValue(false);
+    mockTemNaEmpresa.mockReturnValue(false);
 
     render(<ModoUsoSection />);
 
-    expect(mockHasPermission).toHaveBeenCalledWith('MODO_USO_CHANGE');
+    expect(mockTemNaEmpresa).toHaveBeenCalledWith('TROCAR_MODO_USO');
     expect(screen.queryByRole('button', { name: 'Trocar para GED' })).not.toBeInTheDocument();
   });
 

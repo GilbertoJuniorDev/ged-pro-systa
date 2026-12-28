@@ -6,7 +6,7 @@ import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as request from 'supertest';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { PermissionsGuard } from '@/common/guards/permissions.guard';
+import { PermissaoDaEmpresaGuard } from '@/modules/acesso/exige-permissao';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -18,6 +18,7 @@ import { SystemAppearanceService } from '@/modules/appearance/system-appearance.
 import { PORTAL_APPEARANCE_REPOSITORY } from '@/modules/appearance/interfaces/portal-appearance-repository.interface';
 import { SYSTEM_APPEARANCE_REPOSITORY } from '@/modules/appearance/interfaces/system-appearance-repository.interface';
 import { PublicAppearanceController } from '@/modules/public/public-appearance.controller';
+import { bancoComPermissoes } from '../fakes/acesso.fakes';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8L')]);
@@ -82,6 +83,7 @@ describe.each(['system', 'portal'] as const)('Logos da Aparência: %s (integrati
         { provide: PORTAL_APPEARANCE_REPOSITORY, useValue: repo },
         { provide: ConfigService, useValue: { get: () => uploadsDir } },
         { provide: AuditLogsService, useValue: auditoria },
+        bancoComPermissoes({}),
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -91,7 +93,7 @@ describe.each(['system', 'portal'] as const)('Logos da Aparência: %s (integrati
           return true;
         },
       })
-      .overrideGuard(PermissionsGuard)
+      .overrideGuard(PermissaoDaEmpresaGuard)
       .useValue({ canActivate: () => true })
       .compile();
 

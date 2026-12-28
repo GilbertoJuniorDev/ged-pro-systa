@@ -7,7 +7,7 @@ import { Test } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import * as request from 'supertest';
 import { Department, Perfil, User, UserDepartment } from '@ged/database';
-import { PERFIL_PRONTO, type CodigoPermissao, type Role } from '@ged/types';
+import { PERFIL_PRONTO, PERMISSOES_DA_EMPRESA, type CodigoPermissao, type Role } from '@ged/types';
 import { Permissions } from '@/common/decorators/permissions.decorator';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
@@ -40,10 +40,7 @@ class RotasAntigasController {
   @Get('DOCUMENTS_MANAGE_CONFIDENTIALITY') @Permissions('DOCUMENTS_MANAGE_CONFIDENTIALITY') f(): string { return 'ok'; }
   @Get('DOSSIES_MANAGE') @Permissions('DOSSIES_MANAGE') g(): string { return 'ok'; }
   @Get('ARQUIVOS_MANAGE') @Permissions('ARQUIVOS_MANAGE') h(): string { return 'ok'; }
-  @Get('DOCUMENT_SERIES_MANAGE') @Permissions('DOCUMENT_SERIES_MANAGE') i(): string { return 'ok'; }
-  @Get('SETTINGS_VIEW') @Permissions('SETTINGS_VIEW') j(): string { return 'ok'; }
   @Get('SETTINGS_EDIT') @Permissions('SETTINGS_EDIT') k(): string { return 'ok'; }
-  @Get('MODO_USO_CHANGE') @Permissions('MODO_USO_CHANGE') l(): string { return 'ok'; }
   @Get('CADASTRADA_PELA_TELA') @Permissions('CADASTRADA_PELA_TELA') m(): string { return 'ok'; }
 }
 
@@ -127,22 +124,18 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
     return perfil;
   };
 
-  it.each<[string, CodigoPermissao, 'empresa' | 'departamento']>([
-    ['DOCUMENTS_CREATE', 'PROTOCOLAR', 'departamento'],
-    ['DOCUMENTS_EDIT', 'EDITAR_DOCUMENTOS', 'departamento'],
-    ['DOCUMENTS_DELETE', 'EXCLUIR', 'departamento'],
-    ['DOCUMENTS_APPROVE_DELETE', 'APROVAR_EXCLUSAO', 'departamento'],
-    ['DOCUMENTS_CLASSIFY', 'CLASSIFICAR', 'departamento'],
-    ['DOCUMENTS_MANAGE_CONFIDENTIALITY', 'GERENCIAR_NIVEL_ACESSO', 'departamento'],
-    ['DOSSIES_MANAGE', 'GERENCIAR_DOSSIES', 'departamento'],
-    ['ARQUIVOS_MANAGE', 'GERENCIAR_ARQUIVOS', 'departamento'],
-    ['DOCUMENT_SERIES_MANAGE', 'GERENCIAR_CLASSIFICACAO', 'empresa'],
-    ['SETTINGS_VIEW', 'EDITAR_CONFIGURACOES', 'empresa'],
-    ['SETTINGS_EDIT', 'EDITAR_CONFIGURACOES', 'empresa'],
-    ['MODO_USO_CHANGE', 'TROCAR_MODO_USO', 'empresa'],
-  ])('should open what asked for %s only to a perfil with %s', async (antiga, equivalente, escopo) => {
+  it.each<[string, CodigoPermissao]>([
+    ['DOCUMENTS_CREATE', 'PROTOCOLAR'],
+    ['DOCUMENTS_EDIT', 'EDITAR_DOCUMENTOS'],
+    ['DOCUMENTS_DELETE', 'EXCLUIR'],
+    ['DOCUMENTS_APPROVE_DELETE', 'APROVAR_EXCLUSAO'],
+    ['DOCUMENTS_CLASSIFY', 'CLASSIFICAR'],
+    ['DOCUMENTS_MANAGE_CONFIDENTIALITY', 'GERENCIAR_NIVEL_ACESSO'],
+    ['DOSSIES_MANAGE', 'GERENCIAR_DOSSIES'],
+    ['ARQUIVOS_MANAGE', 'GERENCIAR_ARQUIVOS'],
+  ])('should open what asked for %s only to a perfil with %s', async (antiga, equivalente) => {
     await abrir(`/antigas/${antiga}`).expect(403);
-    const perfil = escopo === 'empresa' ? naEmpresa(undefined, []) : noDepartamento(rh, ['VISUALIZAR']);
+    const perfil = noDepartamento(rh, ['VISUALIZAR']);
     await abrir(`/antigas/${antiga}`).expect(403);
 
     perfil.permissoes = [equivalente];
@@ -154,14 +147,15 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
     naEmpresa(undefined, ['ACESSAR_TODOS_DEPARTAMENTOS']);
 
     await abrir('/antigas/DOCUMENTS_CREATE').expect(200);
-    await abrir('/antigas/DOCUMENT_SERIES_MANAGE').expect(403);
     await abrir('/antigas/admin').expect(403);
   });
 
-  it('should never match a permission registered on the old screen', async () => {
+  // As da empresa já são conferidas pela permissão nova; aqui também não valem mais nada.
+  it.each(['CADASTRADA_PELA_TELA', 'SETTINGS_EDIT'])('should never match %s, that no perfil gives', async (antiga) => {
     noDepartamento(fin, ['VISUALIZAR']);
+    naEmpresa(undefined, [...PERMISSOES_DA_EMPRESA]);
 
-    await abrir('/antigas/CADASTRADA_PELA_TELA').expect(403);
+    await abrir(`/antigas/${antiga}`).expect(403);
   });
 
   it('should make the old papel follow the perfil Administrador, at once and whatever the token says', async () => {
@@ -219,7 +213,22 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
     it('should answer the papel of now, not the one in the token', async () => {
       naEmpresa(PERFIL_PRONTO.ADMINISTRADOR, ['EDITAR_CONFIGURACOES', 'ACESSAR_TODOS_DEPARTAMENTOS']);
 
-      expect(await eu()).toMatchObject({ role: 'ADMIN', modulos: ['documentos', 'settings'] });
+      expect(await eu()).toMatchObject({ role: 'ADMIN', modulos: ['documentos'] });
+    });
+
+    it('should tell which permissions the perfil da empresa gives', async () => {
+      expect(await eu()).toMatchObject({ permissoesDaEmpresa: [] });
+
+      naEmpresa(undefined, ['GERENCIAR_DEPARTAMENTOS']);
+      noDepartamento(fin, ['VISUALIZAR']);
+
+      expect(await eu()).toMatchObject({ permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'] });
+    });
+
+    it('should tell the Super Admin every permission of the empresa', async () => {
+      ana.role = 'SUPER_ADMIN';
+
+      expect(await eu()).toMatchObject({ permissoesDaEmpresa: [...PERMISSOES_DA_EMPRESA] });
     });
   });
 });

@@ -55,6 +55,7 @@ const config: NextAuthConfig = {
             refreshToken: response.refreshToken,
             expiresIn: response.expiresIn,
             permissoes: meData.permissoes,
+            permissoesDaEmpresa: meData.permissoesDaEmpresa,
             modulos: meData.modulos,
             departamentos: meData.departamentos,
             modoUso: meData.modoUso,
@@ -76,6 +77,7 @@ const config: NextAuthConfig = {
         token.refreshToken = authUser.refreshToken;
         token.role = authUser.role;
         token.permissoes = authUser.permissoes;
+        token.permissoesDaEmpresa = authUser.permissoesDaEmpresa;
         token.modulos = authUser.modulos;
         token.departamentos = authUser.departamentos;
         token.modoUso = authUser.modoUso;

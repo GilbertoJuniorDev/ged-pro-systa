@@ -17,10 +17,8 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExigePermissao } from '../acesso/exige-permissao';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
 import { ClassesService, type ClasseView } from './classes.service';
@@ -33,8 +31,6 @@ import { PublishTemporalidadeDto } from './dto/publish-temporalidade.dto';
 import { TemporalidadeResponseDto } from './dto/temporalidade-response.dto';
 
 // No RED a Classe é categoria opcional; a Temporalidade só existe no GED.
-// Permissão gravada no banco pelo nome; o nome legado é mantido (ADR 0003).
-const PERMISSAO_GERIR_PLANO = 'DOCUMENT_SERIES_MANAGE';
 
 function snapshot(classe: ClasseView): Record<string, unknown> {
   return {
@@ -51,7 +47,7 @@ function snapshot(classe: ClasseView): Record<string, unknown> {
 @ApiTags('classes')
 @ApiBearerAuth()
 @Controller('classes')
-@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard)
 export class ClassesController {
   constructor(
     private readonly classesService: ClassesService,
@@ -96,7 +92,7 @@ export class ClassesController {
   }
 
   @Post()
-  @Permissions(PERMISSAO_GERIR_PLANO)
+  @ExigePermissao('GERENCIAR_CLASSIFICACAO')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Criar Classe no Plano de Classificação' })
   @ApiResponse({ status: 201, description: 'Classe criada' })
@@ -122,7 +118,7 @@ export class ClassesController {
   }
 
   @Patch(':id')
-  @Permissions(PERMISSAO_GERIR_PLANO)
+  @ExigePermissao('GERENCIAR_CLASSIFICACAO')
   @ApiOperation({ summary: 'Atualizar Classe' })
   @ApiResponse({ status: 200, description: 'Classe atualizada' })
   @ApiResponse({ status: 400, description: 'Classe mãe inválida ou referência circular' })
@@ -150,7 +146,7 @@ export class ClassesController {
   }
 
   @Delete(':id')
-  @Permissions(PERMISSAO_GERIR_PLANO)
+  @ExigePermissao('GERENCIAR_CLASSIFICACAO')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Remover Classe' })
   @ApiResponse({ status: 204, description: 'Classe removida' })
@@ -190,7 +186,7 @@ export class ClassesController {
 
   @Post(':id/temporalidades')
   @SomenteGed()
-  @Permissions(PERMISSAO_GERIR_PLANO)
+  @ExigePermissao('GERENCIAR_CLASSIFICACAO')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Publicar nova versão da Temporalidade de uma Classe folha' })
   @ApiResponse({ status: 201, description: 'Versão publicada' })

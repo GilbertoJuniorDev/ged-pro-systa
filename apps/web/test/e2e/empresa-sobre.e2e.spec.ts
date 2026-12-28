@@ -122,8 +122,8 @@ test('administrador e usuário comum não recebem dados de serviço nem de ambie
     await loginAs(tela, USUARIO.email, USUARIO.password);
 
     await tela.goto('/admin/sobre');
-    // Quem não abria a tela antiga continua sem abrir; o administrador chega ao Sobre.
-    await expect.poll(() => new URL(tela.url()).pathname, role).toBe(role === 'ADMIN' ? '/sobre' : '/');
+    // O endereço antigo leva todos ao Sobre, que é de todos.
+    await expect.poll(() => new URL(tela.url()).pathname, role).toBe('/sobre');
     await tela.goto('/sobre');
     await expect(tela.getByText('0.0.1')).toBeVisible();
     await expect(servicos(tela)).toHaveCount(0);

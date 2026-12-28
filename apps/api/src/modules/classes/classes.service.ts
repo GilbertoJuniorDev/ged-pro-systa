@@ -6,13 +6,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { Department } from '@ged/database';
 import { RECUSA_DE_CLASSE } from '@ged/types';
 import type { JwtPayload, RecusaDeClasse, RecusaDeClasseDetails } from '@ged/types';
-import { PRIVILEGED_ROLES } from '../documents/access-scope';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { lerAcesso, temNaEmpresa } from '../acesso/acesso';
 import type {
   ClasseQueryFilter,
   ClasseRecord,
@@ -59,16 +58,18 @@ export class ClassesService {
     private readonly temporalidadeRepository: ITemporalidadeRepository,
     @InjectRepository(Department)
     private readonly departmentRepo: Repository<Department>,
-    private readonly userDepartmentsService: UserDepartmentsService,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
-  // null = papel privilegiado (sem restrição); senão, os departamentos do usuário.
+  // null = sem restrição, para quem mantém o plano ou acessa todos os departamentos; senão, os
+  // departamentos em que a pessoa tem perfil.
   private async resolveAllowedDepartamentos(user: JwtPayload): Promise<readonly string[] | null> {
-    if (PRIVILEGED_ROLES.includes(user.role)) {
-      return null;
-    }
-    const vinculos = await this.userDepartmentsService.findByUserId(user.sub);
-    return vinculos.map((v) => v.departamentoId);
+    const acesso = await lerAcesso(this.dataSource.manager, user.sub);
+    if (!acesso) return [];
+    const veTodas =
+      temNaEmpresa(acesso, 'GERENCIAR_CLASSIFICACAO') || temNaEmpresa(acesso, 'ACESSAR_TODOS_DEPARTAMENTOS');
+    return veTodas ? null : [...acesso.departamentos.keys()];
   }
 
   async findAll(
@@ -94,7 +95,7 @@ export class ClassesService {
     return (filtered ?? all).map((c) => ({ ...c, folha: !maes.has(c.id) }));
   }
 
-  // `user` opcional: o caminho de escrita (já restrito por @Permissions) carrega a Classe
+  // `user` opcional: o caminho de escrita (já restrito por @ExigePermissao) carrega a Classe
   // sem checagem de escopo; na leitura, Classe restrita fora do escopo responde 404.
   async findOne(id: string, user?: JwtPayload): Promise<ClasseView> {
     const classe = await this.classeRepository.findById(id);

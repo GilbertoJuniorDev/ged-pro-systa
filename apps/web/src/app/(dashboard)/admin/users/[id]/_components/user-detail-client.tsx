@@ -11,6 +11,9 @@ import { useUpdateUser, useToggleUserActive } from '@/hooks/use-users';
 import { PessoaFisicaForm } from '@/components/admin/pessoa-fisica/pessoa-fisica-form';
 import { EnderecoList } from '@/components/admin/pessoa-fisica/endereco-list';
 import { TelefoneList } from '@/components/admin/pessoa-fisica/telefone-list';
+import { motivoParaNaoAgirNaConta } from '@/components/admin/perfis-do-usuario/perfis-escolhidos';
+import { useModoUso } from '@/hooks/use-modo-uso';
+import { useConcessao } from '@/hooks/use-perfis';
 import { usePhysicalPerson } from '@/hooks/use-physical-person';
 import { PerfisTab } from './perfis-tab';
 
@@ -50,7 +53,12 @@ function DadosTab({ user }: { user: UserDto }) {
   const router = useRouter();
   const updateUser = useUpdateUser();
   const toggleActive = useToggleUserActive();
-  const isSelf = session?.user?.id === user.id;
+  const { data: concessao } = useConcessao();
+  const { modoUso } = useModoUso();
+  const impedimento =
+    session?.user?.id === user.id
+      ? 'Você não pode desativar o próprio usuário.'
+      : motivoParaNaoAgirNaConta(user.isActive ? 'desativar' : 'ativar', user, concessao, modoUso);
 
   const {
     register,
@@ -113,7 +121,7 @@ function DadosTab({ user }: { user: UserDto }) {
           </span>
           <button
             onClick={() => toggleActive.mutate({ id: user.id, isActive: !user.isActive })}
-            disabled={isSelf || toggleActive.isPending}
+            disabled={impedimento !== undefined || toggleActive.isPending}
             className={`text-sm px-4 py-1.5 rounded-pill border transition-colors disabled:opacity-40 ${
               user.isActive
                 ? 'border-warning/30 text-warning hover:bg-warning/20'
@@ -123,9 +131,7 @@ function DadosTab({ user }: { user: UserDto }) {
             {user.isActive ? 'Desativar' : 'Ativar'}
           </button>
         </div>
-        {isSelf && (
-          <p className="mt-2 text-xs text-muted-foreground">Você não pode desativar o próprio usuário.</p>
-        )}
+        {impedimento && <p className="mt-2 text-xs text-muted-foreground">{impedimento}</p>}
       </div>
     </div>
   );

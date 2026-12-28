@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Perfil } from '@ged/database';
-import { RolesGuard } from '../../common/guards/roles.guard';
 import { DarPerfisService } from './concessao/dar-perfis.service';
 import { MudancaDeContasService } from './concessao/mudanca-de-contas.service';
 import { PerfisController } from './perfis.controller';
@@ -16,7 +15,6 @@ import { PerfisService, PERFIL_REPOSITORY } from './perfis.service';
     PerfisService,
     DarPerfisService,
     MudancaDeContasService,
-    RolesGuard,
   ],
   exports: [DarPerfisService, MudancaDeContasService],
 })

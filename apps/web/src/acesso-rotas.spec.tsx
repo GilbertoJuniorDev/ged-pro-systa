@@ -2,6 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { NextRequest, type NextResponse } from 'next/server';
 import { useSession } from 'next-auth/react';
+import { PERMISSOES_DA_EMPRESA, type PermissaoDaEmpresa } from '@ged/types';
 import { useNavSections } from '@/components/layout/use-nav-sections';
 import middleware from './middleware';
 
@@ -10,58 +11,62 @@ jest.mock('@/lib/auth', () => ({ auth: (handler: unknown) => handler }));
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 
 /**
- * Quem abre cada endereço. A tabela foi escrita antes da reorganização do menu (#55) e só muda
- * quando uma regra de acesso muda: lugar e nome de um item não dão nem tiram acesso.
+ * Quem abre cada endereço, pela permissão que o perfil dá. Só muda quando uma regra de acesso muda:
+ * lugar e nome de um item não dão nem tiram acesso.
  */
-type Quem = 'todos' | 'modulo' | 'admin' | 'super';
+type Regra = 'TODOS' | 'ACERVO' | 'SUPER_ADMIN' | PermissaoDaEmpresa;
 
-const ROTAS: Readonly<Record<Quem, readonly string[]>> = {
-  todos: [
-    '/',
-    '/portal',
-    '/sobre',
-    '/configuracoes', // nova no #55: substitui /admin/settings e mostra a cada um só o que já abria
-    '/configuracoes/assinatura',
-    '/selecionar-departamento',
+const ROTAS: ReadonlyArray<readonly [readonly Regra[], readonly string[]]> = [
+  [
+    ['TODOS'],
+    [
+      '/',
+      '/portal',
+      '/sobre',
+      '/configuracoes', // mostra a cada um só o que pode abrir
+      '/selecionar-departamento',
+      '/admin/settings', // só levam a telas de todos
+      '/admin/sobre',
+    ],
   ],
-  modulo: [
-    '/documents',
-    '/documents/doc-1',
-    '/documents/arquivos',
-    '/documents/arquivos/arq-1',
-    '/documents/classificacao',
-    '/documents/classificar-documentos',
-    '/documents/dossies',
-    '/documents/exclusoes-pendentes',
-    '/documents/lixeira',
-    '/documents/temporalidade',
-    '/documents/transferencias',
-    '/documents/upload',
+  [
+    ['ACERVO'],
+    [
+      '/documents',
+      '/documents/doc-1',
+      '/documents/arquivos',
+      '/documents/arquivos/arq-1',
+      '/documents/classificar-documentos',
+      '/documents/dossies',
+      '/documents/exclusoes-pendentes',
+      '/documents/lixeira',
+      '/documents/transferencias',
+      '/documents/upload',
+    ],
   ],
-  admin: [
-    '/admin/aparencia', // nova no #74: as duas telas antigas numa só, para quem as abria
-    '/admin/aparencia-portal',
-    '/admin/aparencia-sistema',
-    '/admin/departamentos',
-    '/admin/empresa',
-    '/admin/enderecamento',
-    '/admin/perfis', // nova no #80
-    '/admin/plano-classificacao',
-    '/admin/settings',
-    '/admin/sobre',
-    '/admin/tipos-documentais',
-    '/admin/users',
-    '/admin/users/new',
-    '/admin/users/usr-1',
+  [
+    ['ACERVO', 'GERENCIAR_CLASSIFICACAO'],
+    ['/documents/classificacao', '/documents/temporalidade', '/admin/plano-classificacao'],
   ],
-  super: [
-    '/admin/assinatura',
-    '/admin/audit-logs',
-    '/admin/logs',
-    '/admin/modulos',
-    '/admin/permissoes',
+  [['GERENCIAR_USUARIOS_PERFIS'], ['/admin/perfis', '/admin/users', '/admin/users/new', '/admin/users/usr-1']],
+  [['GERENCIAR_DEPARTAMENTOS'], ['/admin/departamentos']],
+  [['GERENCIAR_ENDERECAMENTO_TIPOS'], ['/admin/enderecamento', '/admin/tipos-documentais']],
+  [['EDITAR_CONFIGURACOES'], ['/admin/aparencia', '/admin/aparencia-portal', '/admin/aparencia-sistema']],
+  [['EDITAR_CONFIGURACOES', 'TROCAR_MODO_USO'], ['/admin/empresa']],
+  [
+    ['SUPER_ADMIN'],
+    [
+      '/admin',
+      '/admin/assinatura',
+      '/admin/audit-logs',
+      '/admin/logs',
+      '/admin/modulos',
+      '/admin/permissoes',
+      '/admin/tela-ainda-sem-regra',
+      '/configuracoes/assinatura',
+    ],
   ],
-};
+];
 
 /** Endereços antigos: quem os abria chega ao novo; os outros continuam barrados. */
 const MUDARAM: Readonly<Record<string, string>> = {
@@ -89,17 +94,33 @@ const PERMISSAO_DA_PAGINA: Readonly<Record<string, string>> = {
 
 const PERMISSOES = ['DOCUMENTS_CREATE', 'DOCUMENTS_DELETE', 'DOCUMENTS_APPROVE_DELETE', 'DOCUMENTS_CLASSIFY'];
 
-const PERFIS: readonly (readonly [string, Record<string, unknown>, readonly Quem[]])[] = [
-  ['SUPER_ADMIN', { role: 'SUPER_ADMIN' }, ['todos', 'modulo', 'admin', 'super']],
-  ['ADMIN', { role: 'ADMIN' }, ['todos', 'modulo', 'admin']],
+const ACERVO = { modulos: ['documentos'] };
+
+/** Cada pessoa como `GET /auth/me` a descreve, e as regras que ela cumpre. */
+const PERFIS: readonly (readonly [string, Record<string, unknown>, readonly Regra[]])[] = [
   [
-    'VIEWER com módulo e permissões',
-    { role: 'VIEWER', modulos: ['documentos'], permissoes: PERMISSOES },
-    ['todos', 'modulo'],
+    'Super Admin',
+    { role: 'SUPER_ADMIN' },
+    ['TODOS', 'ACERVO', 'SUPER_ADMIN', ...PERMISSOES_DA_EMPRESA],
   ],
-  ['VIEWER com módulo, sem permissões', { role: 'VIEWER', modulos: ['documentos'] }, ['todos', 'modulo']],
-  ['VIEWER com permissões, sem módulo', { role: 'VIEWER', permissoes: PERMISSOES }, ['todos']],
-  ['VIEWER sem módulo nem permissões', { role: 'VIEWER' }, ['todos']],
+  [
+    'Administrador',
+    { role: 'ADMIN', permissoesDaEmpresa: PERMISSOES_DA_EMPRESA },
+    ['TODOS', 'ACERVO', ...PERMISSOES_DA_EMPRESA],
+  ],
+  [
+    'Administrador a quem tiraram usuários e departamentos',
+    { role: 'ADMIN', permissoesDaEmpresa: ['EDITAR_CONFIGURACOES'] },
+    ['TODOS', 'ACERVO', 'EDITAR_CONFIGURACOES'],
+  ],
+  // Um perfil da empresa com uma permissão só: abre a sua parte e nenhuma outra.
+  ...PERMISSOES_DA_EMPRESA.map(
+    (codigo) => [`só ${codigo}`, { role: 'VIEWER', permissoesDaEmpresa: [codigo] }, ['TODOS', codigo]] as const,
+  ),
+  ['Gestor documental', { role: 'VIEWER', ...ACERVO, permissoes: PERMISSOES }, ['TODOS', 'ACERVO']],
+  ['Consulta', { role: 'VIEWER', ...ACERVO }, ['TODOS', 'ACERVO']],
+  ['permissões antigas, sem módulo', { role: 'VIEWER', permissoes: PERMISSOES }, ['TODOS']],
+  ['sem perfil nenhum', { role: 'VIEWER' }, ['TODOS']],
 ];
 
 /** Endereço completo para onde este usuário é mandado; `null` quando abre ali mesmo. */
@@ -140,9 +161,9 @@ function itensDoMenu(user: Record<string, unknown>): string[] {
 
 describe.each(['RED', 'GED'])('quem abre cada endereço, no %s', (modoUso) => {
   it.each(PERFIS)('%s', (_nome, perfil, abre) => {
-    for (const quem of Object.keys(ROTAS) as Quem[]) {
-      for (const rota of ROTAS[quem]) {
-        const esperado = abre.includes(quem) ? (MUDARAM[rota] ?? null) : '/';
+    for (const [regras, rotas] of ROTAS) {
+      for (const rota of rotas) {
+        const esperado = regras.some((regra) => abre.includes(regra)) ? (MUDARAM[rota] ?? null) : '/';
         expect([rota, destino(rota, { ...perfil, modoUso })]).toEqual([rota, esperado]);
       }
     }
@@ -164,7 +185,9 @@ describe.each(['RED', 'GED'])('quem abre cada endereço, no %s', (modoUso) => {
 });
 
 it('administrador de uma instância sem departamentos abre todas as Configurações', () => {
-  const user = { role: 'ADMIN', modoUso: 'GED', departamentos: [], selectedDepartmentId: null };
+  const user = {
+    role: 'ADMIN', permissoesDaEmpresa: PERMISSOES_DA_EMPRESA, modoUso: 'GED', departamentos: [], selectedDepartmentId: null,
+  };
   const semDepartamento = [...itensDoMenu(user), ...Object.keys(MUDARAM)].filter(
     (href) => !['/', '/portal'].includes(href),
   );
@@ -182,6 +205,18 @@ it('administrador de uma instância sem departamentos abre todas as Configuraç�
   ]);
 });
 
+it('quem só gerencia departamentos, sem perfil em nenhum, chega à sua parte', () => {
+  const user = {
+    role: 'VIEWER', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], modoUso: 'GED', departamentos: [],
+    selectedDepartmentId: null,
+  };
+
+  expect(itensDoMenu(user)).toEqual(['/', '/portal', '/configuracoes', '/admin/departamentos', '/sobre']);
+  expect(destino('/admin/departamentos', user)).toBeNull();
+  expect(destino('/admin/users', user)).toBe('/');
+  expect(destino('/', user)).toBe('/selecionar-departamento');
+});
+
 it('um endereço antigo leva direto ao novo e sem voltar', () => {
   const superAdmin = { role: 'SUPER_ADMIN' };
   for (const [antigo, novo] of Object.entries(MUDARAM)) {
@@ -193,7 +228,7 @@ it('um endereço antigo leva direto ao novo e sem voltar', () => {
 it('um endereço antigo mantém os parâmetros ao levar ao novo', () => {
   for (const [antigo, novo] of Object.entries(MUDARAM)) {
     const esperado = new URL(novo, 'http://ged.local');
-    const url = desvio(`${antigo}?q=a%20b&pagina=2`, { role: 'ADMIN' });
+    const url = desvio(`${antigo}?q=a%20b&pagina=2`, { role: 'SUPER_ADMIN' });
     expect(url?.pathname).toBe(esperado.pathname);
     expect(Object.fromEntries(url?.searchParams ?? [])).toEqual({
       ...Object.fromEntries(esperado.searchParams),
@@ -204,7 +239,7 @@ it('um endereço antigo mantém os parâmetros ao levar ao novo', () => {
 });
 
 it('sem sessão, só o Portal abre; o resto leva ao login', () => {
-  for (const rota of Object.values(ROTAS).flat()) {
+  for (const rota of ROTAS.flatMap(([, rotas]) => rotas)) {
     expect([rota, destino(rota, null)]).toEqual([rota, rota === '/portal' ? null : '/login']);
   }
 });

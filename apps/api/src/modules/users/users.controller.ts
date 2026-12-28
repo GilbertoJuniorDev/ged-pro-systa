@@ -14,12 +14,11 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
-import { ROLE, type User } from '@ged/database';
+import type { User, UserDepartment } from '@ged/database';
 import type { AuditAction, JwtPayload } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExigePermissao } from '../acesso/exige-permissao';
 import { UsersService } from './users.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import type { CreateAuditLogData } from '../audit-logs/dto/create-audit-log.dto';
@@ -32,9 +31,17 @@ import { CreateUserWithProfileUseCase } from './use-cases/create-user-with-profi
 import { UpdateUserUseCase } from './use-cases/update-user.use-case';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 
-// Os perfis têm registro próprio (`registrarPerfis`).
+// Os perfis dados, trocados e retirados têm registro próprio (`registrarPerfis`).
 function dadosAuditados({ id, name, email, isActive }: User): Record<string, unknown> {
   return { id, name, email, isActive };
+}
+
+/** O que se perde com a conta: a exclusão não deixa outro lugar onde ver os perfis dela. */
+function perfisAuditados(user: User, vinculos: readonly UserDepartment[]): Record<string, unknown> {
+  return {
+    perfilEmpresa: user.perfilEmpresa?.nome ?? null,
+    perfisPorDepartamento: vinculos.map(({ departamento, perfil }) => `${departamento.nome}: ${perfil.nome}`),
+  };
 }
 
 function acaoDaMudanca({ anterior, novo }: MudancaDePerfil): AuditAction {
@@ -43,7 +50,8 @@ function acaoDaMudanca({ anterior, novo }: MudancaDePerfil): AuditAction {
 }
 
 @Controller('users')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@ExigePermissao('GERENCIAR_USUARIOS_PERFIS')
+@UseGuards(JwtAuthGuard)
 export class UsersController {
   constructor(
     private readonly usersService: UsersService,
@@ -54,7 +62,6 @@ export class UsersController {
   ) {}
 
   @Get()
-  @Roles(ROLE.ADMIN)
   async findAll(@CurrentUser() currentUser: JwtPayload): Promise<UserResponseDto[]> {
     const users = await this.usersService.findAll(currentUser.role);
     const departmentsByUser = await this.userDepartmentsService.findByUserIds(
@@ -64,7 +71,6 @@ export class UsersController {
   }
 
   @Post()
-  @Roles(ROLE.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Req() req: HttpRequest,
@@ -83,13 +89,16 @@ export class UsersController {
   }
 
   @Get(':id')
-  @Roles(ROLE.ADMIN)
-  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<UserResponseDto> {
-    return this.responder(await this.buscar(id));
+  async findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() currentUser: JwtPayload,
+  ): Promise<UserResponseDto> {
+    const user = await this.usersService.findVisivel(id, currentUser.role);
+    if (!user) throw new NotFoundException('Usuário não encontrado');
+    return this.responder(user);
   }
 
   @Patch(':id')
-  @Roles(ROLE.ADMIN)
   async update(
     @Req() req: HttpRequest,
     @Param('id', ParseUUIDPipe) id: string,
@@ -109,7 +118,6 @@ export class UsersController {
   }
 
   @Patch(':id/status')
-  @Roles(ROLE.ADMIN)
   async setActive(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ToggleUserStatusDto,
@@ -119,7 +127,6 @@ export class UsersController {
   }
 
   @Delete(':id')
-  @Roles(ROLE.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @Req() req: HttpRequest,
@@ -127,10 +134,11 @@ export class UsersController {
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<void> {
     const userBefore = await this.usersService.findById(id);
+    const perfisAntes = await this.userDepartmentsService.findByUserId(id);
     await this.usersService.remove(id, currentUser.sub);
     this.registrar(req, currentUser, id, {
       acao: 'DELETAR_USUARIO',
-      dadosAnteriores: userBefore && dadosAuditados(userBefore),
+      dadosAnteriores: userBefore && { ...dadosAuditados(userBefore), ...perfisAuditados(userBefore, perfisAntes) },
       dadosNovos: null,
     });
   }

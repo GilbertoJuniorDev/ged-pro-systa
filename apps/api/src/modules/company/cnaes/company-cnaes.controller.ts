@@ -12,12 +12,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../common/guards/roles.guard';
-import { Roles } from '../../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { ExigePermissao } from '../../acesso/exige-permissao';
 import { CompanyCnaesService } from './company-cnaes.service';
 import { UpsertCompanyCnaeDto } from './dto/upsert-company-cnae.dto';
 import { CompanyCnaeResponseDto } from './dto/company-cnae-response.dto';
@@ -25,6 +23,7 @@ import { CompanyCnaeResponseDto } from './dto/company-cnae-response.dto';
 @ApiTags('company-cnaes')
 @ApiBearerAuth()
 @Controller('company/cnaes')
+@ExigePermissao('EDITAR_CONFIGURACOES')
 @UseGuards(JwtAuthGuard)
 export class CompanyCnaesController {
   constructor(private readonly service: CompanyCnaesService) {}
@@ -37,8 +36,6 @@ export class CompanyCnaesController {
   }
 
   @Post()
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.ADMIN)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Add a new CNAE to the Company' })
   async create(
@@ -50,8 +47,6 @@ export class CompanyCnaesController {
   }
 
   @Put(':id')
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.ADMIN)
   @ApiOperation({ summary: 'Update an existing Company CNAE' })
   async update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -63,8 +58,6 @@ export class CompanyCnaesController {
   }
 
   @Delete(':id')
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.ADMIN)
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Remove a Company CNAE' })
   async delete(

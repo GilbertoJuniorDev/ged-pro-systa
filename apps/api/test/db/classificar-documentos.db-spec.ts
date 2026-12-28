@@ -116,7 +116,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
       new ClassesRepository(repo(Classe)),
       new TemporalidadesRepository(repo(Temporalidade)),
       repo(Department),
-      userDepartments,
+      { manager } as never,
     );
     documents = new DocumentsService(
       new DocumentsRepository(repo(Document)),

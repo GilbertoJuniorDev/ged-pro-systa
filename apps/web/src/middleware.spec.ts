@@ -64,7 +64,7 @@ describe('middleware: Departamento ativo', () => {
   });
 
   it('should leave Configurações open to an admin of an instance without departments', () => {
-    const user = { role: 'ADMIN', departamentos: [] };
+    const user = { role: 'ADMIN', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], departamentos: [] };
     expect(destino('/admin/departamentos', user)).toBeNull();
     expect(destino('/', user)).toBe('/selecionar-departamento');
   });

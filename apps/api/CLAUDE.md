@@ -34,8 +34,9 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 ## Autenticação (dois níveis)
 
 - `JwtAuthGuard` registrado como `APP_GUARD` (`app.module.ts`) → **toda rota protegida por padrão**. Abrir com `@Public()`.
-- **Role-based**: `@Roles(ROLE.ADMIN)` + `@UseGuards(JwtAuthGuard, RolesGuard)`.
-- **Permission-based**: `@Permissions('nome')` + `PermissionsGuard` (**ADMIN faz bypass**).
+- **Pelo perfil da empresa**: `@ExigePermissao('GERENCIAR_DEPARTAMENTOS')` (`modules/acesso/exige-permissao.ts`), no controller ou na rota, que vence. Com várias, basta uma. Já traz a guarda, que lê o perfil no banco a cada pedido; o módulo não importa nada.
+- **Só o Super Admin**: `@Roles(ROLE.SUPER_ADMIN)` + `RolesGuard` (logs técnicos, assinatura).
+- **Checagem antiga, por departamento**: `@Permissions('nome')` + `PermissionsGuard` (**ADMIN faz bypass**), até os tickets #86 a #91.
 - `@CurrentUser()` extrai o `JwtPayload` (`{ sub, email, role }`). bcrypt 12 rounds.
 - O token só diz quem é: `ContaAtualService` (`modules/acesso/`) relê a conta no banco a cada pedido. Quem foi desativado ou excluído recebe 401, e perfil dado ou retirado vale no pedido seguinte.
 
@@ -44,10 +45,12 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - As permissões são a lista `PERMISSOES` (`@ged/types`, `perfis.ts`), a mesma da web. Permissão nova entra só ali; o banco guarda o código em `perfis.permissoes`.
 - `users.perfil_empresa_id` é opcional; todo `user_departments` tem `perfil_id`. Os perfis prontos vêm da migration, com os ids fixos de `PERFIL_PRONTO`: nunca os procure pelo nome, que a empresa pode mudar.
 - **O que alguém pode**: `lerAcesso(manager, usuarioId)` e `temNaEmpresa`, `temNoDepartamento`, `temEmAlgumDepartamento` (`modules/acesso/acesso.ts`). Checagem nova usa só isto. "Acessar todos os departamentos" e o Super Admin já estão resolvidos ali.
-- **Checagens antigas** (`@Roles`, `@Permissions`, `hasPermission`, `role`) passam todas por `modules/acesso/ponte-modelo-antigo.ts`, que as responde pelos perfis. A ponte some no #96: migre a checagem para `acesso.ts` e não acrescente nada a ela.
+- **Checagens antigas** (`@Permissions`, `hasPermission`, `role`) passam por `modules/acesso/ponte-modelo-antigo.ts`, que as responde pelos perfis e só conhece as do departamento. A ponte some no #96: migre a checagem para `acesso.ts` e não acrescente nada a ela.
 - **Dar, trocar e retirar perfil**: só por `DarPerfisService.aplicar` (`modules/perfis/concessao/`), dentro de `MudancaDeContasService.executar`. A regra de quem pode conceder é `permissoesQueFaltam`, a mesma que `GET /perfis/concessao` usa para a tela dizer o motivo.
 - **Sempre resta um Administrador ativo**: todo ato que muda perfil, desativa ou exclui conta passa por `MudancaDeContasService.executar`, que põe os pedidos em fila e desfaz o que deixaria a empresa sem nenhum. Dentro dele use só o `manager` recebido: outra conexão pode travar o pool. Prova com pedidos simultâneos: `test/db/dar-perfis.db-spec.ts`.
-- **Testes HTTP** de acesso usam a decisão real com dados em memória: `BancoFalso` (`test/fakes/banco.fakes.ts`). Num teste em que o acesso não importa, `contaDoToken` (`test/fakes/acesso.fakes.ts`) vale o que o token diz.
+- **Agir na conta de alguém** (desativar, reativar, excluir; no futuro, trocar e-mail ou senha) exige as permissões de todos os perfis da pessoa, como retirá-los: `permissoesQueFaltamParaAgirNaConta`. Para desativar, "Acessar sigilosos" não conta (`permissoesQueImpedem`, `@ged/types`, a mesma regra da tela). A conta de um Super Admin só outro lê ou muda; para os demais, ela não existe.
+- **Dados pessoais** (`users/:userId/physical-person`): a própria pessoa ou quem gerencia usuários e perfis. O CPF, só este último. Compare ids com o que veio do banco, nunca com o do pedido.
+- **Testes HTTP** de acesso usam a decisão real com dados em memória: `BancoFalso` (`test/fakes/banco.fakes.ts`). Num teste em que o acesso não importa, `contaDoToken` (`test/fakes/acesso.fakes.ts`) vale o que o token diz. `bancoComPermissoes({ [sub]: [...] })` dá só as permissões da empresa.
 
 ## Contrato HTTP
 
@@ -89,7 +92,7 @@ void this.auditLogsService.log({ usuarioId, acao, entidade, entidadeId, dadosAnt
 1. `modules/<feature>/` com `*.module.ts`, `*.controller.ts`, `*.service.ts`, `*.repository.ts`, `interfaces/<feature>-repository.interface.ts`, `dto/`.
 2. Entidade + migration → seguir [`packages/@ged/database/CLAUDE.md`](../../packages/@ged/database/CLAUDE.md).
 3. Bind do repo por token (`{ provide: X_REPOSITORY, useClass }`); injetar a interface no Service.
-4. Guardar o controller (`@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles`/`@Permissions`); `@Public()` só em rota aberta.
+4. Guardar o controller (`@UseGuards(JwtAuthGuard)` + `@ExigePermissao`, ou `acesso.ts` para o que vale por departamento); `@Public()` só em rota aberta. Rota da empresa entra na tabela de `test/integration/permissoes-da-empresa.integration.spec.ts`.
 5. Validar input com DTO; retornar via `*ResponseDto`.
 6. `*.spec.ts` ao lado (mockar repos pelo token de DI); integração/e2e em `test/` se tocar HTTP/DB.
 7. `auditLogsService.log(...)` nas mutações. Ação ou entidade nova entra em `AUDIT_ACTIONS`/`AUDIT_ENTITIES` (`@ged/types`), com a tradução na web. Registrar o módulo em `app.module.ts`.

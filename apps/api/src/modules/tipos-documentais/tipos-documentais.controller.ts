@@ -13,13 +13,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { ROLE, type TipoDocumental } from '@ged/database';
+import type { TipoDocumental } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExigePermissao } from '../acesso/exige-permissao';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { TiposDocumentaisService } from './tipos-documentais.service';
 import { CreateTipoDocumentalDto } from './dto/create-tipo-documental.dto';
@@ -31,11 +30,11 @@ function snapshot(tipo: TipoDocumental): Record<string, unknown> {
 }
 
 // Leitura liberada a todo usuário autenticado (escolher o tipo ao Protocolar); manutenção
-// só pelo administrador.
+// só por quem gerencia Endereçamento e Tipos documentais.
 @ApiTags('tipos-documentais')
 @ApiBearerAuth()
 @Controller('tipos-documentais')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard)
 export class TiposDocumentaisController {
   constructor(
     private readonly tiposDocumentaisService: TiposDocumentaisService,
@@ -51,7 +50,7 @@ export class TiposDocumentaisController {
   }
 
   @Post()
-  @Roles(ROLE.ADMIN)
+  @ExigePermissao('GERENCIAR_ENDERECAMENTO_TIPOS')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Cadastrar Tipo documental' })
   @ApiResponse({ status: 201, description: 'Tipo documental cadastrado' })
@@ -76,7 +75,7 @@ export class TiposDocumentaisController {
   }
 
   @Patch(':id')
-  @Roles(ROLE.ADMIN)
+  @ExigePermissao('GERENCIAR_ENDERECAMENTO_TIPOS')
   @ApiOperation({ summary: 'Atualizar ou desativar Tipo documental' })
   @ApiResponse({ status: 200, description: 'Tipo documental atualizado' })
   @ApiResponse({ status: 404, description: 'Tipo documental não encontrado' })
@@ -103,7 +102,7 @@ export class TiposDocumentaisController {
   }
 
   @Delete(':id')
-  @Roles(ROLE.ADMIN)
+  @ExigePermissao('GERENCIAR_ENDERECAMENTO_TIPOS')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Excluir Tipo documental sem uso' })
   @ApiResponse({ status: 204, description: 'Tipo documental excluído' })

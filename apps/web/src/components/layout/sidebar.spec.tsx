@@ -203,7 +203,9 @@ describe('Sidebar', () => {
     ['/admin/aparencia', 'Aparência'],
     ['/sobre', 'Sobre'],
   ])('should mark a single item on %s: %s', (pathname, label) => {
-    mockUser = { ...mockUser, role: 'ADMIN' };
+    mockUser = {
+      ...mockUser, role: 'ADMIN', permissoesDaEmpresa: ['GERENCIAR_USUARIOS_PERFIS', 'EDITAR_CONFIGURACOES'],
+    };
     mockUsePathname.mockReturnValue(pathname);
     render(<Sidebar user={{ ...defaultUser, role: 'ADMIN' }} isOpen onClose={jest.fn()} />);
 

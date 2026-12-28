@@ -1,9 +1,11 @@
-import { BadRequestException, Injectable, Inject, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Inject, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { ROLE, RefreshToken, User } from '@ged/database';
-import type { Role } from '@ged/types';
+import type { AcaoNaConta, Role } from '@ged/types';
+import { lerAcesso, type Acesso } from '../acesso/acesso';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { MudancaDeContasService } from '../perfis/concessao/mudanca-de-contas.service';
+import { nomesDasPermissoes, permissoesQueFaltamParaAgirNaConta } from '../perfis/concessao/regras-de-concessao';
 import type { IUserRepository, CreateUserData } from './interfaces/user-repository.interface';
 
 export const USER_REPOSITORY = 'USER_REPOSITORY';
@@ -27,10 +29,13 @@ export class UsersService {
 
   async findAll(currentUserRole: Role): Promise<User[]> {
     const users = await this.userRepository.findAll();
-    if (currentUserRole !== ROLE.SUPER_ADMIN) {
-      return users.filter((user) => user.role !== ROLE.SUPER_ADMIN);
-    }
-    return users;
+    return users.filter((user) => this.podeVer(currentUserRole, user));
+  }
+
+  /** Nulo também para quem a lista não mostra. */
+  async findVisivel(id: string, currentUserRole: Role): Promise<User | null> {
+    const user = await this.userRepository.findById(id);
+    return user && this.podeVer(currentUserRole, user) ? user : null;
   }
 
   create(data: CreateUserData): Promise<User> {
@@ -45,10 +50,11 @@ export class UsersService {
     // Antes da trava: dentro dela, só o `manager` lê, para não pedir outra conexão ao pool.
     const hasActions = await this.auditLogsService.hasLogsByUser(id);
     await this.mudancaDeContas.executar(currentUserId, async (manager, autor) => {
-      const alvo = await this.exigirAlvo(manager, id);
+      const alvo = await this.exigirAlvo(manager, autor, id);
       if (alvo.id === autor.usuarioId) {
         throw new BadRequestException('Não é possível excluir o próprio usuário');
       }
+      await this.exigirPoderAgirNaConta(manager, 'excluir', autor, alvo);
       if (hasActions) {
         throw new BadRequestException(
           'Usuário possui ações registradas no sistema. Use a desativação em vez da exclusão.',
@@ -60,10 +66,11 @@ export class UsersService {
 
   async setActive(id: string, isActive: boolean, currentUserId: string): Promise<User> {
     const user = await this.mudancaDeContas.executar(currentUserId, async (manager, autor) => {
-      const alvo = await this.exigirAlvo(manager, id);
+      const alvo = await this.exigirAlvo(manager, autor, id);
       if (alvo.id === autor.usuarioId) {
         throw new BadRequestException('Não é possível alterar o status do próprio usuário');
       }
+      await this.exigirPoderAgirNaConta(manager, isActive ? 'ativar' : 'desativar', autor, alvo);
       await manager.update(User, { id }, { isActive });
       // Ao desativar, revoga todas as sessões ativas do usuário
       if (!isActive) await manager.delete(RefreshToken, { userId: id });
@@ -72,10 +79,28 @@ export class UsersService {
     return { ...user, isActive };
   }
 
+  private podeVer(papelDeQuemVe: Role, { role }: User): boolean {
+    return papelDeQuemVe === ROLE.SUPER_ADMIN || role !== ROLE.SUPER_ADMIN;
+  }
+
+  private async exigirPoderAgirNaConta(
+    manager: EntityManager,
+    acao: AcaoNaConta,
+    autor: Acesso,
+    alvo: User,
+  ): Promise<void> {
+    const acessoDoAlvo = await lerAcesso(manager, alvo.id);
+    const faltam = acessoDoAlvo ? permissoesQueFaltamParaAgirNaConta(acao, autor, acessoDoAlvo) : [];
+    if (faltam.length === 0) return;
+    throw new ForbiddenException(
+      `Você não pode agir na conta de ${alvo.name}, que tem permissões que você não tem: ${nomesDasPermissoes(faltam)}.`,
+    );
+  }
+
   /** Compare quem age com o `id` devolvido, e não com o do pedido, que pode vir em maiúsculas. */
-  private async exigirAlvo(manager: EntityManager, id: string): Promise<User> {
+  private async exigirAlvo(manager: EntityManager, autor: Acesso, id: string): Promise<User> {
     const user = await manager.findOne(User, { where: { id }, relations: { perfilEmpresa: true } });
-    if (!user) throw new NotFoundException('Usuário não encontrado');
+    if (!user || (user.role === ROLE.SUPER_ADMIN && !autor.superAdmin)) throw new NotFoundException('Usuário não encontrado');
     if (user.role === ROLE.SUPER_ADMIN) {
       throw new BadRequestException('Não é possível remover/desativar o Super Admin');
     }

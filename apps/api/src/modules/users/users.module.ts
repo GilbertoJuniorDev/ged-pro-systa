@@ -4,7 +4,6 @@ import { User } from '@ged/database';
 import { UsersRepository } from './users.repository';
 import { UsersService, USER_REPOSITORY } from './users.service';
 import { UsersController } from './users.controller';
-import { RolesGuard } from '../../common/guards/roles.guard';
 import { CreateUserWithProfileUseCase } from './use-cases/create-user-with-profile.use-case';
 import { UpdateUserUseCase } from './use-cases/update-user.use-case';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
@@ -25,7 +24,6 @@ import { UserDepartmentsModule } from '../user-departments/user-departments.modu
       useClass: UsersRepository,
     },
     UsersService,
-    RolesGuard,
     CreateUserWithProfileUseCase,
     UpdateUserUseCase,
   ],

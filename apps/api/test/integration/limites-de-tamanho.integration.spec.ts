@@ -11,6 +11,7 @@ import { DataSource } from 'typeorm';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '@/common/guards/permissions.guard';
+import { PermissaoDaEmpresaGuard } from '@/modules/acesso/exige-permissao';
 import { configurarHttp } from '@/config/configurar-http';
 import { validate } from '@/config/env.validation';
 import { AppearanceModule } from '@/modules/appearance/appearance.module';
@@ -90,6 +91,8 @@ describe('Limites de tamanho (integration)', () => {
         },
       })
       .overrideGuard(PermissionsGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(PermissaoDaEmpresaGuard)
       .useValue({ canActivate: () => true })
       .overrideProvider(UploadDocumentUseCase)
       .useValue({

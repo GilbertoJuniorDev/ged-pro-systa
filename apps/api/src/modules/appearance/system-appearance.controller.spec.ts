@@ -5,7 +5,7 @@ import type { AppearanceSetting } from '@ged/database';
 import { SystemAppearanceController } from './system-appearance.controller';
 import { SystemAppearanceService } from './system-appearance.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { PermissaoDaEmpresaGuard } from '../acesso/exige-permissao';
 
 const mockSetting = (overrides: Partial<AppearanceSetting> = {}): AppearanceSetting =>
   ({
@@ -42,7 +42,7 @@ describe('SystemAppearanceController', () => {
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: () => true })
-      .overrideGuard(PermissionsGuard)
+      .overrideGuard(PermissaoDaEmpresaGuard)
       .useValue({ canActivate: () => true })
       .compile();
 

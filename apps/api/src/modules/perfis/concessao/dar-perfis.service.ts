@@ -3,8 +3,6 @@ import { In, type EntityManager } from 'typeorm';
 import { Department, Perfil, ROLE, User, UserDepartment } from '@ged/database';
 import {
   ESCOPO,
-  PERMISSOES,
-  type CodigoPermissao,
   type ConcessaoDto,
   type Escopo,
   type FaltaPorPerfil,
@@ -13,7 +11,7 @@ import {
 } from '@ged/types';
 import { lerAcesso, type Acesso } from '../../acesso/acesso';
 import { papelAntigo } from '../../acesso/ponte-modelo-antigo';
-import { permissoesQueFaltam, type Alcance } from './regras-de-concessao';
+import { nomesDasPermissoes, permissoesQueFaltam, type Alcance } from './regras-de-concessao';
 
 /** Um perfil dado, trocado ou retirado. Sem `departamento`, é o da empresa. */
 export interface MudancaDePerfil {
@@ -27,9 +25,6 @@ interface Troca {
   readonly anteriorId: string | null;
   readonly novoId: string | null;
 }
-
-const rotulo = (codigo: CodigoPermissao): string =>
-  `"${PERMISSOES.find((p) => p.codigo === codigo)?.rotulo ?? codigo}"`;
 
 @Injectable()
 export class DarPerfisService {
@@ -104,7 +99,7 @@ export class DarPerfisService {
     if (faltam.length === 0) return;
     const onde = departamento === null ? '' : ` em ${departamento.nome}`;
     throw new ForbiddenException(
-      `Você não pode dar nem retirar o perfil "${perfil.nome}"${onde}: não tem ${faltam.map(rotulo).join(', ')}.`,
+      `Você não pode dar nem retirar o perfil "${perfil.nome}"${onde}: não tem ${nomesDasPermissoes(faltam)}.`,
     );
   }
 

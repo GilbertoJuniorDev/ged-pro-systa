@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { PERMISSOES_DA_EMPRESA } from '@ged/types';
 import { SettingsPageClient } from '@/app/(dashboard)/configuracoes/_components/settings-page-client';
 import { Sidebar } from './sidebar';
 
@@ -11,7 +12,7 @@ jest.mock('./user-menu', () => ({ UserMenu: () => null }));
 jest.mock('@/components/branding/logo', () => ({ Logo: () => null }));
 
 /**
- * O que cada pessoa vê no menu, por papel e Modo de uso, nas três apresentações e na página de
+ * O que cada pessoa vê no menu, por perfil e Modo de uso, nas três apresentações e na página de
  * entrada de Configurações. As listas vêm da spec #50; quem abre cada endereço está provado em
  * `src/acesso-rotas.spec.tsx`.
  */
@@ -53,7 +54,7 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'administrador no GED',
-    user: { role: 'ADMIN', modoUso: 'GED' },
+    user: { role: 'ADMIN', modoUso: 'GED', permissoesDaEmpresa: PERMISSOES_DA_EMPRESA },
     raiz: [...RAIZ, 'Gestão documental', PORTAL, 'Configurações'],
     gestao: GESTAO,
     configuracoes: [
@@ -81,6 +82,27 @@ const CASOS: readonly Caso[] = [
     raiz: [...RAIZ, PORTAL, 'Configurações'],
     gestao: [],
     configuracoes: ['Categorias', 'Sobre'],
+  },
+  {
+    nome: 'quem só gerencia departamentos',
+    user: { role: 'VIEWER', modoUso: 'GED', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'] },
+    raiz: ['Dashboard', PORTAL, 'Configurações'],
+    gestao: [],
+    configuracoes: ['Departamentos', 'Sobre'],
+  },
+  {
+    nome: 'quem só troca o Modo de uso',
+    user: { role: 'VIEWER', modoUso: 'GED', permissoesDaEmpresa: ['TROCAR_MODO_USO'] },
+    raiz: ['Dashboard', PORTAL, 'Configurações'],
+    gestao: [],
+    configuracoes: ['Empresa e modo de uso', 'Sobre'],
+  },
+  {
+    nome: 'quem só mantém o plano, sem abrir o Acervo',
+    user: { role: 'VIEWER', modoUso: 'GED', permissoesDaEmpresa: ['GERENCIAR_CLASSIFICACAO'] },
+    raiz: ['Dashboard', PORTAL, 'Configurações'],
+    gestao: [],
+    configuracoes: ['Plano de Classificação', 'Tabela de Temporalidade', 'Sobre'],
   },
   {
     nome: 'usuário sem módulo',

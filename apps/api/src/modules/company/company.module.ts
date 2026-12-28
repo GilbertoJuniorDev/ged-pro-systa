@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Address, Cnae, Company, Email, Phone } from '@ged/database';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
-import { RolesGuard } from '../../common/guards/roles.guard';
 
 import { CompanyRepository } from './company.repository';
 import { CompanyService, COMPANY_REPOSITORY } from './company.service';
@@ -59,7 +58,6 @@ import { CompanyCnaesController } from './cnaes/company-cnaes.controller';
     CompanyPhonesService,
     CompanyEmailsService,
     CompanyCnaesService,
-    RolesGuard,
   ],
   exports: [CompanyService],
 })

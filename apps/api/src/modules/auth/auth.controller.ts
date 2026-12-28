@@ -26,6 +26,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import type { JwtPayload, MeResponseDto } from '@ged/types';
+import { ContaAtualService } from '../acesso/conta-atual.service';
 import { PonteModeloAntigo } from '../acesso/ponte-modelo-antigo';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DepartmentsService } from '../departments/departments.service';
@@ -40,6 +41,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly ponteModeloAntigo: PonteModeloAntigo,
+    private readonly contaAtual: ContaAtualService,
     private readonly auditLogsService: AuditLogsService,
     private readonly departmentsService: DepartmentsService,
     private readonly userDepartmentsService: UserDepartmentsService,
@@ -108,6 +110,7 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Dados do usuário autenticado' })
   async me(@CurrentUser() user: JwtPayload): Promise<MeResponseDto> {
     const { permissoes, modulos } = await this.ponteModeloAntigo.permissoesAntigas(user.sub);
+    const permissoesDaEmpresa = await this.contaAtual.permissoesDaEmpresa(user.sub);
 
     // Departamentos que podem ser o Departamento ativo: só os ativos. Papéis privilegiados já
     // têm acesso irrestrito na API, então recebem todos; os demais, os seus vínculos.
@@ -126,7 +129,7 @@ export class AuthController {
 
     const { modoUso } = await this.modoUsoService.obterModoAtual();
 
-    return { ...user, permissoes, modulos, departamentos, modoUso };
+    return { ...user, permissoes, permissoesDaEmpresa, modulos, departamentos, modoUso };
   }
 
   @Public()

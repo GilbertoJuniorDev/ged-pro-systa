@@ -1,4 +1,4 @@
-import type { AuthTokensResponse, JwtPayload, ModoUso } from '@ged/types';
+import type { AuthTokensResponse, JwtPayload, ModoUso, PermissaoDaEmpresa } from '@ged/types';
 import type { SessionDepartment } from '@/lib/active-department';
 import type { SessionError } from '@/lib/session-expiry';
 
@@ -205,6 +205,7 @@ export interface AuthUser {
   refreshToken: AuthTokensResponse['refreshToken'];
   expiresIn: AuthTokensResponse['expiresIn'];
   permissoes: string[];
+  permissoesDaEmpresa: PermissaoDaEmpresa[];
   modulos: string[];
   departamentos: readonly SessionDepartment[];
   modoUso: ModoUso;
@@ -227,6 +228,8 @@ declare module 'next-auth' {
       refreshToken?: string;
       expiresIn?: number;
       permissoes?: string[];
+      /** O que o perfil da empresa permite; todas, no Super Admin. */
+      permissoesDaEmpresa?: PermissaoDaEmpresa[];
       modulos?: string[];
       departamentos?: readonly SessionDepartment[];
       modoUso?: ModoUso;

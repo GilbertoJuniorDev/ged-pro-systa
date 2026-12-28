@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PERMISSOES, permissoesVisiveis, ROLE, type CodigoPermissao, type ModoUso, type PerfilDto, type UserDto } from '@ged/types';
+import { PERMISSOES, permissoesQueImpedem, permissoesVisiveis, ROLE, type AcaoNaConta, type CodigoPermissao, type ConcessaoDto, type ModoUso, type PerfilDto, type UserDto } from '@ged/types';
 
 export const perfisEscolhidosSchema = z.object({
   perfilEmpresaId: z.string().nullable(),
@@ -50,6 +50,28 @@ export function motivoDoBloqueio(user: UserDto, conectadoId: string | undefined)
   if (user.role === ROLE.SUPER_ADMIN) return 'O Super Admin é da Systa: tem acesso a tudo e não recebe perfis.';
   if (user.id === conectadoId) return 'Ninguém altera os próprios perfis. Peça a outro Administrador.';
   return undefined;
+}
+
+/**
+ * Por que quem está conectado não desativa, reativa nem exclui esta pessoa: a API exige as mesmas
+ * permissões que para retirar cada perfil dela, salvo as que `permissoesQueImpedem` dispensa.
+ */
+export function motivoParaNaoAgirNaConta(
+  acao: AcaoNaConta,
+  user: UserDto,
+  concessao: ConcessaoDto | undefined,
+  modoUso: ModoUso,
+): string | undefined {
+  if (!concessao) return undefined;
+  const { empresa, departamentos, demaisDepartamentos } = concessao;
+  const faltam = permissoesQueImpedem(acao, [
+    ...((user.perfilEmpresa && empresa[user.perfilEmpresa.id]) ?? []),
+    ...user.departamentos.flatMap(
+      ({ departamentoId, perfil }) => (departamentos[departamentoId] ?? demaisDepartamentos)[perfil.id] ?? [],
+    ),
+  ]);
+  if (faltam.length === 0) return undefined;
+  return `Só age nesta conta quem tem as permissões dela. ${motivoDaFalta([...new Set(faltam)], modoUso)}`;
 }
 
 /** "Você não tem …", com os nomes do Modo de uso. */

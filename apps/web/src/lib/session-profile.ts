@@ -1,5 +1,5 @@
 import type { JWT } from 'next-auth/jwt';
-import type { MeResponseDto, ModoUso } from '@ged/types';
+import type { MeResponseDto, ModoUso, PermissaoDaEmpresa } from '@ged/types';
 import { findActiveDepartment, resolveSelection } from './active-department';
 import type { DepartmentSelection, SessionDepartment } from './active-department';
 import { apiClient } from './api-client';
@@ -59,6 +59,7 @@ export function sessionUserOf(token: JWT) {
     accessToken: token.accessToken as string,
     role: token.role as string,
     permissoes: (token.permissoes ?? []) as string[],
+    permissoesDaEmpresa: (token.permissoesDaEmpresa ?? []) as PermissaoDaEmpresa[],
     modulos: (token.modulos ?? []) as string[],
     departamentos: (token.departamentos ?? []) as readonly SessionDepartment[],
     modoUso: token.modoUso as ModoUso | undefined,
@@ -69,14 +70,14 @@ export function sessionUserOf(token: JWT) {
 export async function refreshProfile(token: JWT): Promise<JWT> {
   const checked = { ...token, profileCheckedAt: Date.now() };
   try {
-    const { role, permissoes, modulos, departamentos, modoUso } = await apiClient.get<MeResponseDto>(
-      '/auth/me',
-      {
+    const { role, permissoes, permissoesDaEmpresa, modulos, departamentos, modoUso } =
+      await apiClient.get<MeResponseDto>('/auth/me', {
         token: token.accessToken as string,
         signal: AbortSignal.timeout(PROFILE_TIMEOUT_MS),
-      },
-    );
-    return selectDepartment({ ...checked, role, permissoes, modulos, departamentos, modoUso });
+      });
+    return selectDepartment({
+      ...checked, role, permissoes, permissoesDaEmpresa, modulos, departamentos, modoUso,
+    });
   } catch {
     // Sem resposta da API, ou fora do prazo, fica o perfil que já havia.
     return selectDepartment(checked);

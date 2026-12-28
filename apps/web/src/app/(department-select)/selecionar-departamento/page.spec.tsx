@@ -35,6 +35,17 @@ describe('SelecionarDepartamentoPage', () => {
     expect(get).toHaveBeenCalledWith('/auth/me', expect.objectContaining({ token: 't' }));
   });
 
+  it.each([
+    ['who only manages departamentos', { role: 'VIEWER', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'] }, '/configuracoes'],
+    ['an Administrador of an instance without departamentos', { role: 'ADMIN', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'] }, '/admin/departamentos'],
+    ['the Super Admin of an instance without departamentos', { role: 'SUPER_ADMIN' }, '/admin/departamentos'],
+  ])('should offer the way to the Configurações to %s', async (_caso, user, href) => {
+    (auth as jest.Mock).mockResolvedValue({ user: { name: 'Dora', accessToken: 't', departamentos: [], ...user } });
+    render(await SelecionarDepartamentoPage());
+
+    expect(screen.getByRole('link', { name: 'Abrir Configurações' })).toHaveAttribute('href', href);
+  });
+
   it('should still let the person in, with neutral icons, when the API does not answer', async () => {
     get.mockRejectedValue(new Error('fora do ar'));
     render(await SelecionarDepartamentoPage());

@@ -3,6 +3,7 @@
 import { revalidateTag } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { APPEARANCE_CACHE_TAG, type LogoScope } from '@/lib/appearance';
+import { temPermissaoDaEmpresa } from '@/lib/route-access';
 
 /**
  * Invalida o Data Cache da aparência depois que o admin salva.
@@ -13,13 +14,11 @@ import { APPEARANCE_CACHE_TAG, type LogoScope } from '@/lib/appearance';
  * (lê cookies), logo a rota já é dinâmica e não há Full Route Cache a invalidar -- o que
  * segura a cor antiga é o Data Cache do `fetch` em lib/appearance.ts.
  *
- * A checagem de role é defesa em profundidade: um cache bust anônimo seria um DoS barato.
+ * A checagem de permissão é defesa em profundidade: um cache bust anônimo seria um DoS barato.
  */
 export async function revalidateAppearanceCache(scope: LogoScope): Promise<void> {
   const session = await auth();
-  const role = session?.user?.role;
-
-  if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') return;
+  if (!temPermissaoDaEmpresa(session?.user ?? {}, 'EDITAR_CONFIGURACOES')) return;
 
   revalidateTag(APPEARANCE_CACHE_TAG[scope]);
 }

@@ -208,6 +208,17 @@ describe('alterações', () => {
     expect(alteracoes(janela)).toEqual([['Permissão', '—', 'Gerenciar categorias (DOCUMENT_SERIES_MANAGE)']]);
   });
 
+  it('should tell the perfis a removed person had', async () => {
+    const janela = await abrir({
+      acao: 'DELETAR_USUARIO', dadosNovos: null,
+      dadosAnteriores: { perfilEmpresa: 'Auditor', perfisPorDepartamento: ['Financeiro: Consulta', 'RH: Gestor documental'] },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['Perfil da empresa', 'Auditor', '—'],
+      ['Perfis nos departamentos', 'Financeiro: Consulta, RH: Gestor documental', '—'],
+    ]);
+  });
+
   it('should count the changed fields in the list', async () => {
     await listar({ dadosAnteriores: { id: '1', nome: 'a' }, dadosNovos: { id: '1', nome: 'b' } });
     expect(screen.getByText('1 campo')).toBeInTheDocument();

@@ -1,6 +1,7 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
+import { PermissaoDaEmpresaGuard } from '../acesso/exige-permissao';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
 import { DashboardSummaryGedResponseDto } from './dto/dashboard-summary-response.dto';
@@ -53,7 +54,10 @@ describe('DashboardController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [DashboardController],
       providers: [{ provide: DashboardService, useValue: dashboardService }],
-    }).compile();
+    })
+      .overrideGuard(PermissaoDaEmpresaGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get(DashboardController);
   });

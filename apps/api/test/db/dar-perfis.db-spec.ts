@@ -45,6 +45,7 @@ describe('Dar perfis (Postgres)', () => {
       new PhysicalPersonRepository(dataSource.getRepository(PhysicalPerson)),
       {} as IAddressRepository,
       {} as IPhoneRepository,
+      dataSource,
     );
   });
   afterAll(async () => {
@@ -148,6 +149,18 @@ describe('Dar perfis (Postgres)', () => {
       expect(await perfisDe(ada)).toEqual(antes);
       expect(await administradoresAtivos()).toBe(2);
     });
+
+    it('should treat the dados pessoais the same way, however the id is written', async () => {
+      const ana = await pessoa('ana');
+      const id = ana.toUpperCase();
+
+      const { userId } = await dadosPessoais.create(ana, id, { userId: id, nome: 'Ana', sobrenome: 'Souza', cpf: null });
+      await expect(dadosPessoais.update(ana, id, { cpf: '52998224725' })).rejects.toThrow(ForbiddenException);
+      await expect(dadosPessoais.findByUserId(ana, systa.toUpperCase())).rejects.toThrow(ForbiddenException);
+
+      expect(userId).toBe(ana);
+      expect((await dadosPessoais.findByUserId(ana, id)).cpf).toBeNull();
+    });
   });
 
   describe('pedidos simultâneos: sempre resta um Administrador ativo', () => {
@@ -225,10 +238,9 @@ describe('Dar perfis (Postgres)', () => {
 
     it('should give a CPF to only one of the people edited at the same time', async () => {
       const ids = await Promise.all([1, 2, 3, 4].map((i) => pessoa(`p${i}`)));
-      const papel = ROLE.ADMIN;
       const criadas = recusas(
         await Promise.allSettled(
-          ids.map((id) => dadosPessoais.create(systa, papel, id, { userId: id, nome: 'P', sobrenome: 'S', cpf: CPF })),
+          ids.map((id) => dadosPessoais.create(systa, id, { userId: id, nome: 'P', sobrenome: 'S', cpf: CPF })),
         ),
       );
       expect(criadas.map((f) => [f.constructor, f.message])).toEqual(Array(3).fill([ConflictException, 'CPF já cadastrado']));
@@ -236,10 +248,10 @@ describe('Dar perfis (Postgres)', () => {
       await dataSource.manager.delete(PhysicalPerson, { cpf: CPF });
       for (const id of ids) {
         const existe = await dataSource.manager.existsBy(PhysicalPerson, { userId: id });
-        if (!existe) await dadosPessoais.create(systa, papel, id, { userId: id, nome: 'P', sobrenome: 'S', cpf: null });
+        if (!existe) await dadosPessoais.create(systa, id, { userId: id, nome: 'P', sobrenome: 'S', cpf: null });
       }
       const editadas = recusas(
-        await Promise.allSettled(ids.map((id) => dadosPessoais.update(systa, papel, id, { cpf: CPF }))),
+        await Promise.allSettled(ids.map((id) => dadosPessoais.update(systa, id, { cpf: CPF }))),
       );
       expect(editadas.map((f) => [f.constructor, f.message])).toEqual(Array(3).fill([ConflictException, 'CPF já cadastrado']));
     });
