@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 import { User } from './user.entity';
 import { Department } from './department.entity';
+import { Perfil } from './perfil.entity';
 
 @Entity('user_departments')
 @Unique(['usuarioId', 'departamentoId'])
@@ -29,6 +30,14 @@ export class UserDepartment {
   @ManyToOne(() => Department, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'departamento_id' })
   departamento!: Department;
+
+  // Perfil do departamento: exatamente um por vínculo.
+  @Column({ name: 'perfil_id', type: 'uuid' })
+  perfilId!: string;
+
+  @ManyToOne(() => Perfil, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'perfil_id' })
+  perfil!: Perfil;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

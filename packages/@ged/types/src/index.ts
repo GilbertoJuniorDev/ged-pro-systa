@@ -1,3 +1,5 @@
+export * from './perfis';
+
 export const ROLE = {
   ADMIN: 'ADMIN',
   SUPER_ADMIN: 'SUPER_ADMIN',

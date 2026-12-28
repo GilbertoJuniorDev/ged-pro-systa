@@ -4,10 +4,13 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  JoinColumn,
+  ManyToOne,
   OneToMany,
   OneToOne,
 } from 'typeorm';
 import { ROLE, type Role } from '@ged/types';
+import { Perfil } from './perfil.entity';
 
 export { ROLE, type Role } from '@ged/types';
 
@@ -32,6 +35,14 @@ export class User {
     default: ROLE.VIEWER,
   })
   role!: Role;
+
+  // Perfil da empresa: no máximo um. Super Admin (Systa) não tem perfil.
+  @Column({ name: 'perfil_empresa_id', type: 'uuid', nullable: true })
+  perfilEmpresaId!: string | null;
+
+  @ManyToOne(() => Perfil, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'perfil_empresa_id' })
+  perfilEmpresa!: Perfil | null;
 
   @Column({ name: 'is_active', default: true })
   isActive!: boolean;
