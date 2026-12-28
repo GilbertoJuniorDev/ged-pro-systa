@@ -33,7 +33,7 @@ const PRONTOS = [
     id: '1007c0cf-ec1b-40eb-8074-1c21ff238d50',
     nome: 'Gestor documental',
     escopo: 'DEPARTAMENTO',
-    descricao: 'Conduz o ciclo de vida dos documentos do departamento, do Protocolo à exclusão.',
+    descricao: 'Cuida de todo o Acervo do departamento, do Protocolo ao Nível de acesso e à Lixeira.',
     permissoes: [
       'VISUALIZAR',
       'BAIXAR',
