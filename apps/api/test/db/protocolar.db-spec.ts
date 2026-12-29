@@ -9,7 +9,6 @@ import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cas
 import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
 import type { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import type { TiposDocumentaisService } from '@/modules/tipos-documentais/tipos-documentais.service';
-import type { IPermissionChecker } from '@/common/guards/permissions.guard';
 import { pdf } from '../fixtures/conteudos';
 import { createTestDataSource } from './test-database';
 
@@ -46,7 +45,7 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
       manager.getRepository(Department),
       manager.getRepository(Dossie),
       dataSource,
-      new ApplyDocumentConfidentialityUseCase({} as IPermissionChecker),
+      new ApplyDocumentConfidentialityUseCase(),
       {} as ClassesService,
       new ProtocoloRepository(),
       { permite: async () => true } as unknown as ModoUsoService,

@@ -55,6 +55,21 @@ export function acoesNoDocumento(acesso: Acesso, documento: DocumentoNoAcesso): 
   return ACOES.filter((acao) => podeNoDocumento(acesso, acao, documento));
 }
 
+/**
+ * A permissão que vale para um Documento que ainda vai entrar no departamento, ao Protocolar ou ao
+ * mudar de departamento. Nulo: sem departamento, vale a do Departamento ativo.
+ */
+export function podeNoDestino(
+  acesso: Acesso,
+  codigo: 'PROTOCOLAR' | 'GERENCIAR_NIVEL_ACESSO',
+  departamentoId: string | null,
+): boolean {
+  if (!acesso.ativo) return false;
+  return departamentoId === null
+    ? temNoDepartamentoAtivo(acesso, codigo)
+    : temNoDepartamento(acesso, codigo, departamentoId);
+}
+
 // O departamento adicional só consulta: o que altera o Documento conta apenas no dono.
 const VALEM_NO_ADICIONAL: ReadonlySet<CodigoPermissao> = new Set(['VISUALIZAR', 'BAIXAR', 'ACESSAR_SIGILOSOS']);
 

@@ -21,13 +21,14 @@ const DO_DEPARTAMENTO = PERMISSOES_DO_DEPARTAMENTO.filter((codigo) => codigo !==
  * dados aqui, com tudo o que um perfil de departamento permite menos "Acessar sigilosos".
  */
 export function acessoDoToken(
-  { sub, role }: JwtPayload,
+  { sub, role, departamentoAtivoId }: JwtPayload,
   departamentoIds: readonly string[] = [],
   permissoes: readonly PermissaoDoDepartamento[] = DO_DEPARTAMENTO,
 ): Acesso {
   return {
     usuarioId: sub,
     ativo: true,
+    departamentoAtivoId,
     superAdmin: role === 'SUPER_ADMIN',
     empresa:
       role === 'ADMIN'

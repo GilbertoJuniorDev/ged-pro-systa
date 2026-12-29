@@ -17,6 +17,7 @@ import {
   MODO_USO,
   Perfil,
   Temporalidade,
+  TipoDocumental,
   User,
   UserDepartment,
 } from '@ged/database';
@@ -30,7 +31,11 @@ import { CLASSE_REPOSITORY, ClassesService } from '@/modules/classes/classes.ser
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
 import { DocumentsController } from '@/modules/documents/documents.controller';
 import { DocumentsService } from '@/modules/documents/documents.service';
-import { DOCUMENT_RELATIONS, DOCUMENT_REPOSITORY } from '@/modules/documents/interfaces/document-repository.interface';
+import {
+  DOCUMENT_RELATIONS,
+  DOCUMENT_REPOSITORY,
+  type UpdateDocumentData,
+} from '@/modules/documents/interfaces/document-repository.interface';
 import { PROTOCOLO_REPOSITORY } from '@/modules/documents/protocolo/protocolo.repository';
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
@@ -50,6 +55,9 @@ import {
   type NomeDaPessoa,
 } from '../fixtures/acesso-aos-documentos';
 import { BancoFalso } from './banco.fakes';
+
+/** O Tipo documental dos envios de teste. */
+export const TIPO_DOCUMENTAL_ID = '44444444-4444-4444-8444-444444444444';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
@@ -94,7 +102,7 @@ export class AppDeDocumentos {
           useValue: {
             findById: (id: string) => banco.manager.findOne(Document, { where: { id }, relations: DOCUMENT_RELATIONS }),
             findNomes: () => Promise.resolve({ departamentoNome: null, protocoladoPor: null }),
-            update: async (id: string, dados: Partial<Document>) => {
+            update: async (id: string, dados: UpdateDocumentData) => {
               await banco.manager.update(Document, id, dados);
               return banco.manager.findOneOrFail(Document, { where: { id }, relations: DOCUMENT_RELATIONS });
             },
@@ -154,6 +162,7 @@ export class AppDeDocumentos {
     this.auditoria.mockClear();
     this.guardar.mockClear();
     for (const [nome, id] of Object.entries(DEPARTAMENTOS)) banco.inserir(Department, { id, nome, isActive: true });
+    banco.inserir(TipoDocumental, { id: TIPO_DOCUMENTAL_ID, nome: 'Contrato' });
     for (const nome of NOMES_DAS_PESSOAS) {
       const { superAdmin, desativada, empresa } = pessoa(nome);
       banco.inserir(User, {

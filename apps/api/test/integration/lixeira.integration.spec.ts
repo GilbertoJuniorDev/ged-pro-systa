@@ -398,14 +398,14 @@ describe('Lixeira (integration)', () => {
       expect(rows.get(DOC_ID)?.nome).toBe('Contrato');
     });
 
-    it('should answer 404 to a user of another departamento, even for a Público document', async () => {
+    it('should answer 403 to a user of another departamento, who only sees a Público document', async () => {
       documento({ nivelAcesso: NIVEL_ACESSO.PUBLICO });
 
       await http()
         .patch(`/documents/${DOC_ID}`)
         .set('Authorization', tokenViewerSemAcesso())
         .send({ nome: 'Invadido' })
-        .expect(404);
+        .expect(403);
 
       expect(rows.get(DOC_ID)?.nome).toBe('Contrato');
     });

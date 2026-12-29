@@ -133,7 +133,7 @@ describe('DocumentsService', () => {
     Pick<Repository<DocumentAccessDepartment>, 'find'>
   >;
   let documentAccessUserRepo: jest.Mocked<Pick<Repository<DocumentAccessUser>, 'find'>>;
-  let manager: { update: jest.Mock; findOneOrFail: jest.Mock; findOne: jest.Mock };
+  let manager: { update: jest.Mock; findOneOrFail: jest.Mock; findOne: jest.Mock; existsBy: jest.Mock; delete: jest.Mock };
   let permissionChecker: { hasPermission: jest.Mock };
   let modoUso: { permite: jest.Mock };
   let dataSource: jest.Mocked<Pick<DataSource, 'transaction'>>;
@@ -172,6 +172,8 @@ describe('DocumentsService', () => {
     manager = {
       update: jest.fn(),
       findOneOrFail: jest.fn(),
+      existsBy: jest.fn().mockResolvedValue(true),
+      delete: jest.fn(),
       findOne: jest.fn((_entity: unknown, options: unknown) => dossieRepo.findOne(options as never)),
     };
     permissionChecker = { hasPermission: jest.fn().mockResolvedValue(false) };
@@ -530,14 +532,14 @@ describe('DocumentsService', () => {
       expect(result).toEqual(created);
     });
 
-    it('does not throw Forbidden when departamentoId is omitted (upload só repositório) for a non-privileged user', async () => {
+    it('lets who may protocolar in the active departamento upload without one (upload só repositório)', async () => {
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-2')]);
       const created = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
       uploadDocumentUseCase.execute.mockResolvedValue({ document: created, jaRegistrado: false });
       const dto = {
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         tipoDocumentalId: 'tipo-1',
-        actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
+        actingUser: makeJwtPayload({ role: ROLE.VIEWER, departamentoAtivoId: 'dept-2' }),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
 
@@ -762,16 +764,6 @@ describe('DocumentsService', () => {
       expect(manager.update).not.toHaveBeenCalled();
     });
 
-    it('does not let the departamento of a document be changed', async () => {
-      documentRepository.findById.mockResolvedValue(makeDocument({ departamentoId: 'dept-1' }));
-
-      await expect(
-        service.update('doc-1', { departamentoId: 'dept-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
-      ).rejects.toThrow(
-        new BadRequestException('O departamento do documento não pode ser alterado'),
-      );
-    });
-
     it('forbids a non-privileged user from adopting a departamento outside their scope', async () => {
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
       documentRepository.findById.mockResolvedValue(
@@ -782,9 +774,9 @@ describe('DocumentsService', () => {
         service.update(
           'doc-1',
           { departamentoId: 'dept-9', classeId: 'classe-9' },
-          makeJwtPayload({ role: ROLE.VIEWER }),
+          makeJwtPayload({ role: ROLE.VIEWER, departamentoAtivoId: 'dept-1' }),
         ),
-      ).rejects.toThrow(ForbiddenException);
+      ).rejects.toThrow('Você não tem permissão para protocolar no departamento de destino');
       expect(manager.update).not.toHaveBeenCalled();
     });
 
@@ -1318,13 +1310,13 @@ describe('DocumentsService', () => {
     it('should not allow altering what is only seen: a Público or an adicional of another departamento', async () => {
       userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
 
-      expect(await alcance({ departamentoId: 'dept-2', nivelAcesso: NIVEL_ACESSO.PUBLICO })).toEqual({
+      expect(await alcance({ departamentoId: 'dept-2', nivelAcesso: NIVEL_ACESSO.PUBLICO })).toMatchObject({
         ve: true,
         podeAlterar: false,
         acoes: ['BAIXAR'],
       });
       documentAccessDepartmentRepo.find.mockResolvedValue([adicional('dept-1')]);
-      expect(await alcance({ departamentoId: 'dept-2' })).toEqual({
+      expect(await alcance({ departamentoId: 'dept-2' })).toMatchObject({
         ve: true,
         podeAlterar: false,
         acoes: ['BAIXAR'],
@@ -1332,7 +1324,7 @@ describe('DocumentsService', () => {
     });
 
     it.each([ROLE.ADMIN, ROLE.SUPER_ADMIN])('should keep a Sigiloso closed to %s, for reading and altering', async (role) => {
-      expect(await alcance({ nivelAcesso: NIVEL_ACESSO.SIGILOSO }, makeJwtPayload({ role }))).toEqual({
+      expect(await alcance({ nivelAcesso: NIVEL_ACESSO.SIGILOSO }, makeJwtPayload({ role }))).toMatchObject({
         ve: false,
         podeAlterar: false,
         acoes: [],

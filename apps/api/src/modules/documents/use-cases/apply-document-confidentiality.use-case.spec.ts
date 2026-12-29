@@ -1,8 +1,7 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { NIVEL_ACESSO, ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidentiality.use-case';
-import type { IPermissionChecker } from '../../../common/guards/permissions.guard';
 
 const makeUser = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
@@ -13,7 +12,6 @@ const makeUser = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
 
 describe('ApplyDocumentConfidentialityUseCase', () => {
   let useCase: ApplyDocumentConfidentialityUseCase;
-  let permissionChecker: jest.Mocked<IPermissionChecker>;
   let manager: {
     find: jest.Mock;
     delete: jest.Mock;
@@ -22,10 +20,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
   };
 
   beforeEach(() => {
-    permissionChecker = { hasPermission: jest.fn().mockResolvedValue(false) };
-    useCase = new ApplyDocumentConfidentialityUseCase(
-      permissionChecker,
-    );
+    useCase = new ApplyDocumentConfidentialityUseCase();
     manager = {
       find: jest.fn().mockResolvedValue([]),
       delete: jest.fn(),
@@ -34,29 +29,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
     };
   });
 
-  it('a VIEWER without the permission requesting anything beyond RESTRITO throws ForbiddenException and touches no grant tables', async () => {
-    await expect(
-      useCase.execute(
-        {
-          documentId: 'doc-1',
-          requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
-          requestedAccessDepartamentoIds: ['dept-9'],
-          requestedAccessUserIds: ['user-9'],
-          actingUser: makeUser({ role: ROLE.VIEWER }),
-        },
-        manager as never,
-      ),
-    ).rejects.toThrow(
-      new ForbiddenException(
-        'Você não tem permissão para gerenciar o nível de acesso deste documento',
-      ),
-    );
-    expect(manager.find).not.toHaveBeenCalled();
-    expect(manager.delete).not.toHaveBeenCalled();
-    expect(manager.save).not.toHaveBeenCalled();
-  });
-
-  it('a caller with no permission requesting nothing beyond the default (nivelAcesso undefined, no grants) succeeds at RESTRITO without a permission check', async () => {
+  it('keeps the default RESTRITO when neither a level nor grants are requested', async () => {
     const result = await useCase.execute(
       {
         documentId: 'doc-1',
@@ -69,7 +42,6 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
     );
 
     expect(result.nivelAcesso).toBe(NIVEL_ACESSO.RESTRITO);
-    expect(permissionChecker.hasPermission).not.toHaveBeenCalled();
   });
 
   it('an ADMIN can set PUBLICO with no grants required', async () => {
@@ -118,27 +90,6 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
 
     const savedRows = manager.save.mock.calls[0][1] as Array<{ usuarioId: string }>;
     expect(savedRows.map((r) => r.usuarioId).sort()).toEqual(['acting-user', 'other-user']);
-  });
-
-  it('a VIEWER with the granted permission can manage confidentiality', async () => {
-    permissionChecker.hasPermission.mockResolvedValue(true);
-
-    const result = await useCase.execute(
-      {
-        documentId: 'doc-1',
-        requestedNivelAcesso: NIVEL_ACESSO.RESTRITO,
-        requestedAccessDepartamentoIds: ['dept-2'],
-        requestedAccessUserIds: undefined,
-        actingUser: makeUser({ sub: 'viewer-1', role: ROLE.VIEWER }),
-      },
-      manager as never,
-    );
-
-    expect(permissionChecker.hasPermission).toHaveBeenCalledWith(
-      'viewer-1',
-      'DOCUMENTS_MANAGE_CONFIDENTIALITY',
-    );
-    expect(result.nivelAcesso).toBe(NIVEL_ACESSO.RESTRITO);
   });
 
   it('switching to PUBLICO clears any existing department/user grants', async () => {

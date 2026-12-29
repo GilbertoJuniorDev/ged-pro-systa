@@ -606,12 +606,12 @@ describe('Fases do Documento (integration)', () => {
 
     // Ver não basta para alterar: Público de outro departamento é visível, não alterável.
     it.each([
-      ['transferir', DOCUMENT_FASE.CORRENTE],
-      ['recolher', DOCUMENT_FASE.INTERMEDIARIA],
-      ['adotar-temporalidade-vigente', DOCUMENT_FASE.CORRENTE],
+      ['transferir', DOCUMENT_FASE.CORRENTE, 404],
+      ['recolher', DOCUMENT_FASE.INTERMEDIARIA, 404],
+      ['adotar-temporalidade-vigente', DOCUMENT_FASE.CORRENTE, 403],
     ])(
-      'should answer 404 and change nothing on PATCH /documents/:id/%s for a Público document of another departamento',
-      async (acao, fase) => {
+      'should refuse and change nothing on PATCH /documents/:id/%s for a Público document of another departamento',
+      async (acao, fase, recusa) => {
         const { classeId, temporalidadeId } = await classeComTemporalidade('010.1', 'GUARDA_PERMANENTE');
         documento({ classeId, temporalidadeId, fase, nivelAcesso: NIVEL_ACESSO.PUBLICO });
         await publicar(classeId, 'GUARDA_PERMANENTE');
@@ -621,7 +621,7 @@ describe('Fases do Documento (integration)', () => {
         await http()
           .patch(`/documents/${DOC_ID}/${acao}`)
           .set('Authorization', tokenViewerSemAcesso())
-          .expect(404);
+          .expect(recusa);
 
         expect(banco.documents.get(DOC_ID)).toEqual(antes);
         expect(auditLog).not.toHaveBeenCalled();
