@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { Check } from 'lucide-react';
 import { TIPO_DE_ACESSO, TIPO_DE_ACESSO_ROTULO, type TipoDeAcesso } from '@ged/types';
 
 interface Props {
@@ -23,7 +24,8 @@ export function TipoDeAcessoEscolha({ departamento, value, onChange }: Props) {
             onChange={() => onChange(tipo)}
             className="peer absolute inset-0 size-full cursor-pointer opacity-0"
           />
-          <span className="flex min-h-9 items-center rounded-control px-3 text-sm text-muted-foreground transition-colors peer-checked:bg-primary-soft peer-checked:font-medium peer-checked:text-primary peer-hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring max-md:min-h-11">
+          <span className="flex min-h-9 items-center gap-1.5 rounded-control px-3 text-sm text-muted-foreground transition-colors peer-checked:bg-primary-soft peer-checked:font-medium peer-checked:text-primary peer-hover:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring max-md:min-h-11">
+            {value === tipo && <Check className="size-3.5" aria-hidden="true" />}
             {TIPO_DE_ACESSO_ROTULO[tipo]}
           </span>
         </label>
