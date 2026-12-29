@@ -89,7 +89,8 @@ type DocumentoComAcoesResponse = DocumentResponseDto & {
 
 // No detalhe, também os nomes do departamento e de quem protocolou. O departamento pode ser um a que o
 // usuário não pertence (Público ou liberado) ou estar inativo.
-type DocumentoDetalhadoResponse = DocumentoComAcoesResponse & NomesDoDocumento;
+type DocumentoDetalhadoResponse = DocumentoComAcoesResponse &
+  NomesDoDocumento & { readonly protocoladoPorId: string | null };
 
 // `jaRegistrado`: o mesmo envio já tinha criado este Documento (ver CreateDocumentDto.envioId).
 type DocumentoProtocoladoResponse = DocumentoComAcoesResponse & { readonly jaRegistrado: boolean };
@@ -204,7 +205,7 @@ export class DocumentsController {
       this.respostaCompleta(document, user),
       this.documentsService.nomesDoDocumento(id),
     ]);
-    return { ...resposta, ...nomes };
+    return { ...resposta, ...nomes, protocoladoPorId: document.criadoPor };
   }
 
   @Get(':id/download')

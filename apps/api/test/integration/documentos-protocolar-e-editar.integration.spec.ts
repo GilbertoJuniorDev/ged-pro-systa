@@ -162,6 +162,44 @@ describe('Protocolar e editar Documentos (integration)', () => {
     });
   });
 
+  describe('GET /documents/opcoes-de-acesso', () => {
+    const opcoes = (quem: NomeDaPessoa, departamentoId?: string, ativo?: string) =>
+      pedir('get', `opcoes-de-acesso${departamentoId ? `?departamentoId=${departamentoId}` : ''}`, quem, { ativo });
+
+    it('should offer the active departamentos and people, and who opens the Sigilosos there by perfil', async () => {
+      const [outro] = banco.linhas(Department).filter(({ id }) => id === OUTRO);
+      outro.isActive = false;
+
+      const { body } = await opcoes('só gerencia o nível no dono', DONO).expect(200);
+
+      expect(body.departamentos.map(({ id }: { id: string }) => id).sort()).toEqual([DONO, ADICIONAL].sort());
+      const nomes = (body.pessoas as { nome: string }[]).map(({ nome }) => nome);
+      expect(nomes).toContain('sem perfil');
+      expect(nomes).not.toContain('desativada');
+      expect(Object.keys(body.pessoas[0]).sort()).toEqual(['email', 'id', 'nome']);
+      expect((body.abremSigilosos as { nome: string }[]).map(({ nome }) => nome).sort()).toEqual([
+        'gestor com sigilosos no dono',
+        'sigilosos no dono',
+        'sigilosos no dono, sem baixar',
+        'todos os departamentos, com sigilosos no dono',
+      ]);
+    });
+
+    it('should be only for who manages the level in that departamento', async () => {
+      await opcoes('só edita no dono', DONO).expect(403);
+      await opcoes('gestor em outro', DONO).expect(403);
+      await opcoes('gestor em outro', 'nenhum').expect(400);
+      await opcoes('todos os departamentos', DONO).expect(200);
+    });
+
+    it('should use the active departamento for a Documento that has none, whose Sigilosos no perfil opens', async () => {
+      await opcoes('consulta no dono e gestor em outro', undefined, DONO).expect(403);
+      const { body } = await opcoes('consulta no dono e gestor em outro').expect(200);
+
+      expect(body.abremSigilosos).toEqual([]);
+    });
+  });
+
   describe('mudar de departamento', () => {
     const mudar = (quem: NomeDaPessoa, id = caso('Restrito'), dados: Record<string, unknown> = {}) =>
       alterar(id, quem, { departamentoId: OUTRO, ...dados });

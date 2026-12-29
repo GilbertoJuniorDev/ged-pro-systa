@@ -10,6 +10,8 @@ import {
 } from '@ged/database';
 import { DocumentsRepository } from './documents.repository';
 import { DocumentsService, DOCUMENT_REPOSITORY } from './documents.service';
+import { OpcoesDeAcessoController } from './opcoes-de-acesso.controller';
+import { OpcoesDeAcessoService } from './opcoes-de-acesso.service';
 import { DocumentsController } from './documents.controller';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './use-cases/apply-document-confidentiality.use-case';
@@ -48,10 +50,12 @@ import { LixeiraPurgaService } from './lixeira/lixeira-purga.service';
     ClassesModule,
     TiposDocumentaisModule,
   ],
-  controllers: [DocumentsController],
+  // Antes de DocumentsController, para não cair em `:id`.
+  controllers: [OpcoesDeAcessoController, DocumentsController],
   providers: [
     { provide: DOCUMENT_REPOSITORY, useClass: DocumentsRepository },
     DocumentsService,
+    OpcoesDeAcessoService,
     UploadDocumentUseCase,
     { provide: PROTOCOLO_REPOSITORY, useClass: ProtocoloRepository },
     { provide: HASH_CONTEUDO_REPOSITORY, useClass: HashConteudoRepository },

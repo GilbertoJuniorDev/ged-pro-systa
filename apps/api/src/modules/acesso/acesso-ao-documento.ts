@@ -7,6 +7,7 @@ import {
   temNoDepartamento,
   temNoDepartamentoAtivo,
   type Acesso,
+  type PerfilRecebido,
 } from './acesso';
 
 /*
@@ -47,6 +48,10 @@ function abre(acesso: Acesso, documento: DocumentoNoAcesso): boolean {
       return documento.pessoasLiberadas.includes(acesso.usuarioId) || temPara(acesso, 'ACESSAR_SIGILOSOS', documento);
   }
 }
+
+/** Este perfil abre os Sigilosos do departamento em que foi dado, sem a pessoa ser liberada. */
+export const abreSigilososPeloPerfil = ({ permissoes }: Pick<PerfilRecebido, 'permissoes'>): boolean =>
+  permissoes.includes('ACESSAR_SIGILOSOS');
 
 const ACOES: readonly AcaoNoDocumento[] = ['BAIXAR', 'EDITAR_DOCUMENTOS', 'GERENCIAR_NIVEL_ACESSO'];
 

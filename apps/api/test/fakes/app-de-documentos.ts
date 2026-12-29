@@ -31,6 +31,8 @@ import { CLASSE_REPOSITORY, ClassesService } from '@/modules/classes/classes.ser
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
 import { DocumentsController } from '@/modules/documents/documents.controller';
 import { DocumentsService } from '@/modules/documents/documents.service';
+import { OpcoesDeAcessoController } from '@/modules/documents/opcoes-de-acesso.controller';
+import { OpcoesDeAcessoService } from '@/modules/documents/opcoes-de-acesso.service';
 import {
   DOCUMENT_RELATIONS,
   DOCUMENT_REPOSITORY,
@@ -89,9 +91,11 @@ export class AppDeDocumentos {
         },
         AcessoModule,
       ],
-      controllers: [DocumentsController],
+      // Antes de DocumentsController, para não cair em `:id`.
+      controllers: [OpcoesDeAcessoController, DocumentsController],
       providers: [
         DocumentsService,
+        OpcoesDeAcessoService,
         UploadDocumentUseCase,
         ApplyDocumentConfidentialityUseCase,
         ClassesService,
@@ -168,6 +172,7 @@ export class AppDeDocumentos {
       banco.inserir(User, {
         id: idDaPessoa(nome),
         name: nome,
+        email: `${idDaPessoa(nome)}@ged.local`,
         role: superAdmin ? 'SUPER_ADMIN' : 'VIEWER',
         isActive: !desativada,
         perfilEmpresaId: empresa ? this.perfil('EMPRESA', empresa) : null,

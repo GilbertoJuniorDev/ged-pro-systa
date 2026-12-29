@@ -832,6 +832,16 @@ export const SUPORTE_ARQUIVO = {
 export type SuporteArquivo = (typeof SUPORTE_ARQUIVO)[keyof typeof SUPORTE_ARQUIVO];
 
 // Usuário que responde pelo Arquivo (também a lista de opções do campo).
+/** `GET /documents/opcoes-de-acesso`: o que escolher ao mudar o Nível de acesso de um Documento. */
+export interface OpcoesDeAcessoDto {
+  /** Os ativos, para liberar um Restrito. */
+  readonly departamentos: readonly { readonly id: string; readonly nome: string }[];
+  /** As contas ativas, para liberar um Sigiloso; o e-mail distingue os homônimos. */
+  readonly pessoas: readonly { readonly id: string; readonly nome: string; readonly email: string }[];
+  /** Quem abre os Sigilosos do departamento pelo perfil, sem precisar ser liberado. */
+  readonly abremSigilosos: readonly { readonly id: string; readonly nome: string }[];
+}
+
 export interface ResponsavelArquivoDto {
   readonly id: string;
   readonly nome: string;
@@ -994,6 +1004,8 @@ export interface DocumentDto {
   readonly departamentoNome?: string | null;
   // Na listagem e no detalhe: nome de quem protocolou. Nulo se o usuário foi removido ou não há registro.
   readonly protocoladoPor?: string | null;
+  // Só no detalhe: o id de quem protocolou, para não ficar de fora por engano ao torná-lo Sigiloso.
+  readonly protocoladoPorId?: string | null;
   readonly nivelAcesso: NivelAcesso;
   readonly departamentoId: string | null;
   // Classe própria (documento avulso) ou, para documento em Dossiê, a Classe do Dossiê.
