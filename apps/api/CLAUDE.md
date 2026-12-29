@@ -53,8 +53,8 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
   - Documento sem departamento: o autor usa o perfil no Departamento ativo, que a web informa no cabeçalho `CABECALHO_DEPARTAMENTO_ATIVO` e `ContaAtualService` confere. Não use o cabeçalho para mais nada.
   - Consulta a Documentos: `ConsultaDeDocumentos` exige `acesso`, que vem de `ContaAtualService.acesso(user)`. Contagem fora do `DocumentsRepository` (Dossiê, departamento, Dashboard) usa `documentosVisiveisSql`.
   - Documento já carregado: `DocumentsService.alcanceDe(documentos, user)` diz se a pessoa o vê, se pode alterá-lo e as `acoes`, lendo perfis e liberações uma vez para a página toda.
-  - Não pode ver: 404, igual a inexistente. Vê, mas não pode baixar: 403.
-  - **Alterar** ainda segue `documents/access-scope.ts` (departamento do vínculo ou autoria) e exige também ver. Muda no #87 e no #88: não acrescente regra ali.
+  - Não pode ver: 404, igual a inexistente. Vê, mas não pode o ato: 403.
+  - Classificar, transferir, recolher, excluir e a Lixeira ainda seguem `documents/access-scope.ts` (departamento do vínculo ou autoria) e exigem também ver. Muda no #88: não acrescente regra ali.
 - **Checagens antigas** (`@Permissions`, `hasPermission`, `role`) passam por `modules/acesso/ponte-modelo-antigo.ts`, que as responde pelos perfis e só conhece as do departamento. A ponte some no #96: migre a checagem para `acesso.ts` e não acrescente nada a ela.
 - **`GET /auth/me`** (`ContaAtualService.perfil`) diz as permissões da empresa e, em cada departamento em que a pessoa pode trabalhar, o perfil dela e o que ele permite. Quem acessa todos os departamentos recebe os ativos, com `perfil` nulo nos que não tem. É para a tela decidir o que mostrar; a API confere cada pedido por conta própria.
 - **Dar, trocar e retirar perfil**: só por `DarPerfisService.aplicar` (`modules/perfis/concessao/`), dentro de `MudancaDeContasService.executar`. A regra de quem pode conceder é `permissoesQueFaltam`, a mesma que `GET /perfis/concessao` usa para a tela dizer o motivo.
