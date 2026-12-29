@@ -520,6 +520,9 @@ export class DocumentsService {
   ): Promise<Document> {
     const { document: current, alcance } = await this.carregarVisivel(id, actingUser);
     exigir(acoesExigidas(data, current), alcance);
+    if (mudaDeDossie(data, current) && current.dossieId !== null && !alcance.veODossie) {
+      throw new ForbiddenException('Só quem vê o dossiê em que este documento está pode tirá-lo de lá');
+    }
     const novoDepartamentoId = await this.resolverMudancaDeDepartamento(
       current,
       data.departamentoId,
@@ -931,6 +934,9 @@ function acoesExigidas(data: UpdateDocumentInputData, atual: Document): readonly
   ];
   return exigidas.length > 0 ? exigidas : ['CLASSIFICAR'];
 }
+
+const mudaDeDossie = (data: UpdateDocumentInputData, atual: Document): boolean =>
+  data.dossieId !== undefined && data.dossieId !== atual.dossieId;
 
 // Ao Protocolar, o padrão (Restrito, sem liberações) não é escolha de ninguém e não exige nada.
 function abreOuFechaMais(data: UploadDocumentData): boolean {

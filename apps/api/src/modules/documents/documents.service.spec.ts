@@ -65,6 +65,7 @@ const makeTemporalidade = (overrides: Partial<Temporalidade> = {}): Temporalidad
 const makeDossieComClasse = (): Dossie =>
   ({
     id: 'dossie-1',
+    departamentoId: 'dept-1',
     classeId: 'classe-2',
     classe: { id: 'classe-2', codigo: '020', nome: 'Processos' },
   }) as Dossie;
@@ -968,7 +969,7 @@ describe('DocumentsService', () => {
     });
 
     it('allows clearing the dossiê (setting it to null) without FK validation; the document leaves without Classe', async () => {
-      const current = makeDocument({ dossieId: 'dossie-1', classeId: null });
+      const current = makeDocument({ dossieId: 'dossie-1', classeId: null, dossie: makeDossieComClasse() });
       const updated = makeDocument({ dossieId: null });
       documentRepository.findById.mockResolvedValue(current);
       manager.findOneOrFail.mockResolvedValue(updated);

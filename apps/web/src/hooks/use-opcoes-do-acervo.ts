@@ -58,8 +58,13 @@ interface OpcoesDeDossie {
   readonly enabled?: boolean;
 }
 
+interface OpcoesDeDossieComBusca extends OpcoesComBusca {
+  /** A pessoa não vê o Dossiê escolhido. */
+  readonly semAcesso: boolean;
+}
+
 /** Dossiês para escolher, sempre com o escolhido entre eles. */
-export function useOpcoesDeDossie({ query, value, enabled = true }: OpcoesDeDossie): OpcoesComBusca {
+export function useOpcoesDeDossie({ query, value, enabled = true }: OpcoesDeDossie): OpcoesDeDossieComBusca {
   const [search, onSearch] = useBusca();
   const { data } = useDossies({ ...query, search, limit: 100 }, { enabled });
   const options = (data?.data ?? []).map((d: DossieDto) => ({ value: d.id, label: d.nome }));
@@ -69,5 +74,5 @@ export function useOpcoesDeDossie({ query, value, enabled = true }: OpcoesDeDoss
   if (foraDaLista) {
     options.unshift({ value, label: escolhido?.nome ?? (isError ? 'Dossiê a que você não tem acesso' : 'Carregando…') });
   }
-  return { options, onSearch };
+  return { options, onSearch, semAcesso: foraDaLista && isError };
 }

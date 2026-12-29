@@ -202,6 +202,27 @@ describe('Protocolar e editar Documentos (integration)', () => {
       expect(app.auditoria).not.toHaveBeenCalled();
     });
 
+    it('should let only who sees the Dossiê take the Documento out of it', async () => {
+      const dossieId = novoDossie({ nome: 'Rescisão da diretoria' });
+      const daqui = novoDossie({ departamentoId: ADICIONAL });
+      const id = caso(EM_EDICAO);
+      Object.assign(app.gravado(id), { dossieId });
+      const antes = { ...app.gravado(id) };
+
+      for (const dados of [{ dossieId: null }, { dossieId: null, nome: 'Novo' }, { dossieId: daqui }]) {
+        const { body } = await alterar(id, 'gestor no adicional', dados).expect(403);
+        expect(JSON.stringify(body)).not.toContain('Rescisão');
+      }
+      expect(app.gravado(id)).toEqual(antes);
+      expect(app.auditoria).not.toHaveBeenCalled();
+
+      // O Dossiê enviado como está não tira o Documento de lá.
+      await alterar(id, 'gestor no adicional', { dossieId, nome: 'Novo' }).expect(200);
+      expect(app.gravado(id)).toMatchObject({ dossieId, nome: 'Novo' });
+      await alterar(id, 'vê no dono e é gestora no adicional', { dossieId: null }).expect(200);
+      expect(app.gravado(id).dossieId).toBeNull();
+    });
+
     it('should show in the detail each one, by name, with its type', async () => {
       const { body } = await pedir('get', caso(EM_EDICAO), 'só vê no dono').expect(200);
 

@@ -179,12 +179,14 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
               options={[{ value: '', label: 'Nenhum (avulso)' }, ...dossies.options]}
               onSearch={dossies.onSearch}
               placeholder="Nenhum (avulso)"
-              disabled={!podeEditar}
+              disabled={!podeEditar || dossies.semAcesso}
             />
           )}
         />
         {!podeEditar ? (
           <p className="mt-1 text-xs text-muted-foreground">Só muda para quem pode editar este documento.</p>
+        ) : dossies.semAcesso ? (
+          <p className="mt-1 text-xs text-muted-foreground">Só quem vê este dossiê pode tirar o documento dele.</p>
         ) : (
           !podeClassificar &&
           document.classe !== null && (
