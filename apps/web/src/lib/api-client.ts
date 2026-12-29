@@ -1,4 +1,5 @@
 import type { ApiError as ApiErrorType } from '@/types';
+import { activeDepartmentHeader } from './active-department-header';
 
 export class ApiError extends Error {
   readonly statusCode: number;
@@ -85,6 +86,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const headers: Record<string, string> = {
     // FormData sets its own multipart boundary — the browser must generate that header itself
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+    ...activeDepartmentHeader(),
     ...(extraHeaders as Record<string, string>),
   };
 
@@ -186,6 +188,7 @@ function upload<T>(path: string, form: FormData, { token, onProgress }: UploadOp
     };
     xhr.open('POST', `${BASE_URL}${path}`);
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    for (const [nome, valor] of Object.entries(activeDepartmentHeader())) xhr.setRequestHeader(nome, valor);
     watch();
     xhr.send(form);
   });

@@ -5,6 +5,7 @@ import type { MeResponseDto } from '@ged/types';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { usePerfil } from '@/hooks/use-perfil';
 import { usePermissions } from '@/hooks/use-permissions';
+import { activeDepartmentHeader } from '@/lib/active-department-header';
 import { apiClient } from '@/lib/api-client';
 import { perfilCom } from '../../test/perfil';
 import { PerfilProvider } from './perfil-provider';
@@ -60,6 +61,20 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+});
+
+it('should send the active departamento with what the screens ask, and follow the switch', async () => {
+  const enviados: (string | undefined)[] = [];
+  get.mockImplementation(() => {
+    enviados.push(activeDepartmentHeader()['X-Departamento-Ativo']);
+    return Promise.resolve(CONSULTA_NO_FIN);
+  });
+  const { rerender } = await abrir(null);
+  user = { ...user, departamentoAtivo: RH };
+  rerender();
+  await passar(45_000);
+
+  expect(enviados).toEqual(['dept-fin', 'dept-rh']);
 });
 
 it('should open with the perfil the server already read, without asking again', async () => {

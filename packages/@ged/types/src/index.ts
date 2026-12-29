@@ -1090,7 +1090,7 @@ export interface UpdateDocumentInput {
   readonly descricao?: string | null;
   readonly validade?: string | null;
   readonly nivelAcesso?: NivelAcesso;
-  // Só para documento ainda sem departamento (não classificado).
+  // Muda o documento de departamento, ou lhe dá o primeiro: exige protocolar no novo.
   readonly departamentoId?: string;
   readonly classeId?: string;
   readonly dossieId?: string | null;

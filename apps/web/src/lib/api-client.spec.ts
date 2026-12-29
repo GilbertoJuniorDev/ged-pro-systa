@@ -1,4 +1,6 @@
+import { setActiveDepartmentId } from './active-department-header';
 import { apiClient, ApiError, setUnauthorizedHandler } from './api-client';
+import { downloadFile } from './download';
 
 const mockFetch = jest.fn();
 
@@ -43,6 +45,21 @@ describe('apiClient', () => {
       expect.stringContaining('/documents/1'),
       expect.objectContaining({ method: 'GET' }),
     );
+  });
+
+  it('should tell the API the active departamento, only while there is one', async () => {
+    mockFetch.mockResolvedValue(okResponse({}));
+    const enviado = () => mockFetch.mock.lastCall[1].headers['X-Departamento-Ativo'];
+
+    setActiveDepartmentId('dept-1');
+    await apiClient.get('/documents/1');
+    expect(enviado()).toBe('dept-1');
+    await downloadFile('/documents/1/download', 't', 'a.pdf').catch(() => undefined);
+    expect(enviado()).toBe('dept-1');
+
+    setActiveDepartmentId(undefined);
+    await apiClient.get('/documents/1');
+    expect(enviado()).toBeUndefined();
   });
 
   it('should throw ApiError with statusCode and message on non-ok response', async () => {
