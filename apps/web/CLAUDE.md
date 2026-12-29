@@ -125,7 +125,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 
 - **Indicadores**: `StatFilters`. Cada um é um link, e o número é o total da lista que ele abre, com a busca e os demais filtros mantidos. Os totais vêm da API, com os filtros da lista e sem a página: nunca os conte em `data`. Com filtro ligado, passe `note` dizendo o que contam.
 - **Filtros**: `FilterBar` com `FilterSelect` (`onSearch` quando as opções passam de uma página). O estado é o endereço, por `useExplorerParams`: `setParams` para mudar, `hrefFor` para links. Valor inválido no endereço vale como nenhum. Filtro novo entra em `ExplorerParams`, em `FILTROS` e em `setTab`.
-- **Menu da linha**: `rowActions` (`components/documents/row-actions.ts`) fixa ordem, nomes e ícones. Documento só oferece escrita com a permissão **e** `podeAlterar`, que a API informa por item.
+- **Menu da linha**: `rowActions` (`components/documents/row-actions.ts`) fixa ordem, nomes e ícones. Documento só oferece escrita com a permissão **e** `podeAlterar`, que a API informa por item. Baixar segue só `acoes` do item, e não a permissão no Departamento ativo: um Público se baixa sem perfil.
 - **Trilha**: `ExplorerBreadcrumb`, no topo da página.
 - **Arquivos**: `ArquivosList` é a mesma lista no Acervo e em `/documents/arquivos`; mude-a num lugar só. Não há tela de detalhe: abrir um Arquivo é `/documents?arquivo=<id>` (`ArquivoPanel`), com os dados e os atos dele, e o endereço antigo desvia no `middleware.ts`. Os atos vêm de `useArquivoAcoes`, e Remover depende de `temDossies`, não de `dossiesCount`, que só conta os do Departamento ativo.
 - **Dossiês**: `DossiesTable` serve à aba, a Avulsos e ao Arquivo aberto. Dentro de um item, os filtros do endereço são da lista de onde se veio: só a busca do próprio nível vale.
@@ -135,7 +135,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 
 **Detalhe do Documento** (`/documents/[id]`):
 
-- `GET /documents/:id` traz `podeAlterar`, `departamentoNome` (mesmo inativo ou de fora) e `protocoladoPor`. Ato de escrita só aparece com a permissão **e** `podeAlterar`. Excluir fica sempre no menu (`alwaysMenu`).
+- `GET /documents/:id` traz `podeAlterar`, `acoes` (Baixar), `departamentoNome` (mesmo inativo ou de fora) e `protocoladoPor`. Ato de escrita só aparece com a permissão **e** `podeAlterar`. Excluir fica sempre no menu (`alwaysMenu`).
 - **Dossiê e Arquivo**: `useLocalizacaoDoDocumento` lê cada um na rota dele. Quem decide o acesso é a API: num 404, a trilha e os campos não dizem o nome. Não acrescente esses nomes à resposta do Documento.
 - **Ciclo de vida** (`components/documents/ciclo-de-vida.tsx`, só GED): mostra só datas que a API envia e, sem data, o motivo. Não calcule prazo nem estimativa na web.
 - Campo vazio diz "Não informado"; não o esconda.
