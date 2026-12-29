@@ -470,11 +470,11 @@ describe('Lixeira (integration)', () => {
       ]);
     });
 
-    it('should be closed to who has the permission nowhere, or not in the departamento asked for', async () => {
+    it('should be closed to who has the permission nowhere, even filtering by departamento', async () => {
       await http().get('/documents/lixeira').set('Authorization', tokenViewerSemAcesso()).expect(403);
       await http()
-        .get(`/documents/lixeira?departamentoId=${OUTRO_DEPT}`)
-        .set('Authorization', tokenViewerDoDept())
+        .get(`/documents/lixeira?departamentoId=${DEPT}`)
+        .set('Authorization', tokenViewerSemAcesso())
         .expect(403);
     });
   });

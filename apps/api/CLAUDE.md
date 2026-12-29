@@ -54,7 +54,7 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
   - Consulta a Documentos: `ConsultaDeDocumentos` exige `acesso`, que vem de `ContaAtualService.acesso(user)`. Contagem fora do `DocumentsRepository` (Dossiê, departamento, Dashboard) usa `documentosVisiveisSql`.
   - Documento já carregado: `DocumentsService.alcanceDe(documentos, user)` diz se a pessoa o vê, se vê o Dossiê dele e as `acoes`, lendo perfis e liberações uma vez para a página toda.
   - Não pode ver: 404, igual a inexistente. Vê, mas não pode o ato: 403.
-  - Filas (Classificar, Lixeira, Exclusões pendentes): `abreFila` diz quem as abre; elas listam tudo o que a pessoa vê, e cada item diz nas `acoes`, ou no `impedimento`, se ela pode agir nele. O motivo nunca conta de um Documento que a pessoa talvez não veja.
+  - Filas (Classificar, Lixeira, Exclusões pendentes): `abreFila` diz quem as abre, com a permissão em algum departamento; elas listam tudo o que a pessoa vê, o filtro por departamento só reduz a lista, e cada item diz nas `acoes`, ou no `impedimento`, se ela pode agir nele. O motivo nunca conta de um Documento que a pessoa talvez não veja.
   - Ninguém decide o próprio pedido de exclusão, nem o Super Admin: `APROVAR_EXCLUSAO` já sai das `acoes`.
   - Classificar em lote: cada item vale por si. O que não pode fica de fora em `itensNaoClassificados`; só a escolha errada (400) recusa o lote inteiro.
 - **Checagens antigas** (`@Permissions`, `hasPermission`, `role`) passam por `modules/acesso/ponte-modelo-antigo.ts`, que as responde pelos perfis e só conhece as do departamento. A ponte some no #96: migre a checagem para `acesso.ts` e não acrescente nada a ela.

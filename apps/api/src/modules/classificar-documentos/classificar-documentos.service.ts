@@ -83,7 +83,7 @@ export class ClassificarDocumentosService {
 
   // A fila mostra tudo o que a pessoa vê, e cada item diz se `classificar` o aceitaria.
   async listarDossies(filtro: FiltroFila, user: JwtPayload): Promise<PaginaDaFila<Dossie>> {
-    await this.acessoAFila(filtro, user);
+    await this.acessoAFila(user);
     const pagina = await this.dossiesService.findAll({ ...filtro, semClasse: true }, user);
     const impedimentos = await this.dossiesService.impedimentosDeClassificacao(pagina.data, user);
     return {
@@ -100,7 +100,7 @@ export class ClassificarDocumentosService {
     filtro: FiltroFilaDocumentos,
     user: JwtPayload,
   ): Promise<PaginaDaFila<Document>> {
-    const acesso = await this.acessoAFila(filtro, user);
+    const acesso = await this.acessoAFila(user);
     const pagina = await this.documentsService.findAll(
       { ...filtro, semDossie: true, semClasse: true },
       user,
@@ -121,9 +121,9 @@ export class ClassificarDocumentosService {
     };
   }
 
-  private async acessoAFila({ departamentoId }: FiltroFila, user: JwtPayload): Promise<Acesso> {
+  private async acessoAFila(user: JwtPayload): Promise<Acesso> {
     const acesso = await this.contaAtual.acesso(user);
-    if (!abreFila(acesso, 'CLASSIFICAR', departamentoId)) {
+    if (!abreFila(acesso, 'CLASSIFICAR')) {
       throw new ForbiddenException('Você não tem permissão para classificar documentos');
     }
     return acesso;

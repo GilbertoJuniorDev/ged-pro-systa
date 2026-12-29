@@ -980,12 +980,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
       },
     );
 
-    it('should be closed to who classifies nowhere, or not in the departamento asked for', async () => {
-      await http()
-        .get(`/classificar-documentos/documentos?departamentoId=${OUTRO_DEPT}`)
-        .set('Authorization', token('VIEWER'))
-        .expect(403);
-
+    it('should be closed to who classifies nowhere', async () => {
       departamentosDoUsuario = [];
       await fila('dossies', 'VIEWER').expect(403);
       await fila('documentos', 'VIEWER').expect(403);
@@ -1003,6 +998,25 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         ['do departamento', null],
         ['público de outro', 'SEM_PERMISSAO'],
       ]);
+    });
+
+    it('should show of another departamento what the whole queue shows of it, with the reason', async () => {
+      documento({ nome: 'do departamento' });
+      documento({ nome: 'público de outro', departamentoId: OUTRO_DEPT, nivelAcesso: NIVEL_ACESSO.PUBLICO });
+      documento({ nome: 'restrito de outro', departamentoId: OUTRO_DEPT });
+      dossie({ departamentoId: OUTRO_DEPT });
+      const deOutro = async (tipo: 'dossies' | 'documentos') => {
+        const { body } = await http()
+          .get(`/classificar-documentos/${tipo}?departamentoId=${OUTRO_DEPT}`)
+          .set('Authorization', token('VIEWER'))
+          .expect(200);
+        return body.data as { data: { nome: string; impedimento: string | null }[]; total: number };
+      };
+
+      const { data, total } = await deOutro('documentos');
+      expect(data.map(({ nome, impedimento }) => [nome, impedimento])).toEqual([['público de outro', 'SEM_PERMISSAO']]);
+      expect(total).toBe(1);
+      expect((await deOutro('dossies')).total).toBe(0);
     });
 
     it('should refuse incluirSemDepartamento for Dossiês, or one that is not a boolean', async () => {

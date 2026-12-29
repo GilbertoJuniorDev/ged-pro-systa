@@ -150,7 +150,7 @@ export class DocumentsController {
   @Get('lixeira')
   @ApiOperation({ summary: 'Listar documentos na Lixeira (restauráveis até a purga)' })
   @ApiResponse({ status: 200, description: 'Documentos na Lixeira que a pessoa vê; `acoes` diz se pode restaurar' })
-  @ApiResponse({ status: 403, description: 'Without "Gerenciar Lixeira" in the departamento' })
+  @ApiResponse({ status: 403, description: 'Without "Gerenciar Lixeira" in any departamento' })
   async findAllNaLixeira(
     @Query() query: QueryLixeiraDto,
     @CurrentUser() user: JwtPayload,
@@ -169,7 +169,7 @@ export class DocumentsController {
   @SomenteGed()
   @ApiOperation({ summary: 'Listar pedidos de exclusão pendentes; `acoes` diz quais a pessoa pode decidir' })
   @ApiResponse({ status: 200, description: 'Documentos com Exclusão pendente' })
-  @ApiResponse({ status: 403, description: 'Modo RED, or without "Aprovar exclusão" in the departamento' })
+  @ApiResponse({ status: 403, description: 'Modo RED, or without "Aprovar exclusão" in any departamento' })
   async findAllComExclusaoPendente(
     @Query() query: QueryLixeiraDto,
     @CurrentUser() user: JwtPayload,

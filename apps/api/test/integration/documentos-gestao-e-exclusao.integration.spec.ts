@@ -250,14 +250,14 @@ describe('Gestão documental, exclusão e Lixeira (integration)', () => {
   });
 
   it.each([
-    ['lixeira', 'GERENCIAR_LIXEIRA', 'só cuida da Lixeira no dono'],
-    ['exclusoes-pendentes', 'APROVAR_EXCLUSAO', 'só aprova exclusão no dono'],
-    ['/classificar-documentos/documentos', 'CLASSIFICAR', 'só classifica no dono'],
-    ['/classificar-documentos/dossies', 'CLASSIFICAR', 'só classifica no dono'],
-  ] as const)('should close %s to who does not have %s there', async (fila, _permissao, quemTem) => {
+    ['lixeira', 'GERENCIAR_LIXEIRA'],
+    ['exclusoes-pendentes', 'APROVAR_EXCLUSAO'],
+    ['/classificar-documentos/documentos', 'CLASSIFICAR'],
+    ['/classificar-documentos/dossies', 'CLASSIFICAR'],
+  ] as const)('should close %s to who has %s nowhere', async (fila) => {
     for (const quem of ['sem perfil', 'consulta no dono', 'só edita no dono', 'só exclui no dono'] as const) {
       await pedir('get', fila, quem).expect(403);
+      await pedir('get', `${fila}?departamentoId=${DONO}`, quem).expect(403);
     }
-    await pedir('get', `${fila}?departamentoId=${OUTRO}`, quemTem).expect(403);
   });
 });

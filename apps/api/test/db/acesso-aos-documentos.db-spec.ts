@@ -17,7 +17,7 @@ import { ACOES_NO_DOCUMENTO, type AcaoNoDocumento, type CodigoPermissao, type Es
 import { lerAcesso } from '@/modules/acesso/acesso';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
-import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
+import { ClassificarDocumentosService, type FiltroFila } from '@/modules/classificar-documentos/classificar-documentos.service';
 import { DashboardRepository } from '@/modules/dashboard/dashboard.repository';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { DocumentsService } from '@/modules/documents/documents.service';
@@ -220,9 +220,9 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
 
     it.each([
       ['a Lixeira', 'GERENCIAR_LIXEIRA', "excluido_em = now(), motivo_exclusao = 'x'",
-        () => documents.findAllNaLixeira({ limit: 100 }, token(nome))],
+        (departamentoId?: string) => documents.findAllNaLixeira({ limit: 100, departamentoId }, token(nome))],
       ['Exclusões pendentes', 'APROVAR_EXCLUSAO', "exclusao_solicitada_em = now(), motivo_exclusao_solicitada = 'x'",
-        () => documents.findAllComExclusaoPendente({ limit: 100 }, token(nome))],
+        (departamentoId?: string) => documents.findAllComExclusaoPendente({ limit: 100, departamentoId }, token(nome))],
     ] as const)('should list in %s what this person sees, and say on which they can act', async (_fila, acao, estado, listar) => {
       await comTodos(estado, async () => {
         if (!temEmAlgum(nome, acao)) {
@@ -236,6 +236,13 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
         expect(total).toBe(data.length);
         const podem = data.filter((d) => alcanceDe(d).acoes.includes(acao)).map((d) => d.nome);
         expect(podem.sort()).toEqual(documentosQue(nome, acao));
+        // Filtrar por qualquer departamento, até um em que não pode nada, só reduz a mesma lista.
+        for (const departamentoId of Object.values(DEPARTAMENTOS)) {
+          const filtrada = await listar(departamentoId);
+          const dele = data.filter((d) => d.departamentoId === departamentoId);
+          expect(filtrada.data.map((d) => d.nome).sort()).toEqual(dele.map((d) => d.nome).sort());
+          expect(filtrada.total).toBe(dele.length);
+        }
       });
     });
 
@@ -265,6 +272,17 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
           accessScope: null,
         });
         expect(pendentes).toBe(avulsos.total + pastas.total);
+
+        for (const departamentoId of Object.values(DEPARTAMENTOS)) {
+          for (const [listar, { data }] of [
+            [(f: FiltroFila) => fila.listarDocumentos(f, token(nome)), avulsos],
+            [(f: FiltroFila) => fila.listarDossies(f, token(nome)), pastas],
+          ] as const) {
+            const situacao = (itens: typeof data) => itens.map(({ item, impedimento }) => [item.nome, impedimento]).sort();
+            const filtrada = await listar({ limit: 100, departamentoId });
+            expect(situacao(filtrada.data)).toEqual(situacao(data.filter(({ item }) => item.departamentoId === departamentoId)));
+          }
+        }
       });
     });
   });

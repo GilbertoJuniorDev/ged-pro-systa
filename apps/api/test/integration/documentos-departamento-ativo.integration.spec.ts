@@ -195,11 +195,19 @@ describe('Documentos por Departamento ativo (integration)', () => {
   describe.each(['/documents/lixeira', '/documents/exclusoes-pendentes'])(
     'GET %s?departamentoId',
     (path) => {
-      it('should refuse who has the permission nowhere, or not in that department', async () => {
+      it('should refuse who has the permission nowhere, whatever the department', async () => {
         await get(path, 'VIEWER', 'sem-vinculo').expect(403);
-        await get(`${path}?departamentoId=${OUTRO_DEPT}`, 'VIEWER', 'vinculado').expect(403);
+        await get(`${path}?departamentoId=${DEPT}`, 'VIEWER', 'sem-vinculo').expect(403);
 
         expect(findAll).not.toHaveBeenCalled();
+      });
+
+      it('should only narrow the list when the permission is in another department', async () => {
+        await get(`${path}?departamentoId=${OUTRO_DEPT}`, 'VIEWER', 'vinculado').expect(200);
+
+        expect(findAll).toHaveBeenCalledWith(
+          expect.objectContaining({ departamentoId: OUTRO_DEPT, acesso: acessoDe('VIEWER', 'vinculado') }),
+        );
       });
 
       it('should refuse a department that is not a UUID', async () => {

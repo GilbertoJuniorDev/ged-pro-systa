@@ -79,18 +79,15 @@ export function podeNoDestino(
 }
 
 /**
- * Quem abre uma fila da Gestão documental ou a Lixeira: a permissão dela no departamento pedido ou, sem
- * dizer qual, em algum. A fila lista tudo o que a pessoa vê; o que ela pode em cada item está em `acoes`.
+ * Quem abre uma fila da Gestão documental ou a Lixeira: a permissão dela em algum departamento. A fila
+ * lista tudo o que a pessoa vê, e filtrar por um departamento só reduz a lista; o que ela pode em cada item
+ * está em `acoes`.
  */
 export function abreFila(
   acesso: Acesso,
   codigo: 'CLASSIFICAR' | 'GERENCIAR_LIXEIRA' | 'APROVAR_EXCLUSAO',
-  departamentoId?: string,
 ): boolean {
-  if (!acesso.ativo) return false;
-  return departamentoId === undefined
-    ? temEmAlgumDepartamento(acesso, codigo)
-    : temNoDepartamento(acesso, codigo, departamentoId);
+  return acesso.ativo && temEmAlgumDepartamento(acesso, codigo);
 }
 
 // O departamento adicional só consulta: o que altera o Documento conta apenas no dono.

@@ -329,7 +329,7 @@ export class DocumentsService {
     return this.documentRepository.findAll({
       ...filter,
       lixeira: true,
-      acesso: await this.acessoAFila('GERENCIAR_LIXEIRA', filter, user),
+      acesso: await this.acessoAFila('GERENCIAR_LIXEIRA', user),
     });
   }
 
@@ -338,17 +338,13 @@ export class DocumentsService {
     return this.documentRepository.findAll({
       ...filter,
       exclusaoPendente: true,
-      acesso: await this.acessoAFila('APROVAR_EXCLUSAO', filter, user),
+      acesso: await this.acessoAFila('APROVAR_EXCLUSAO', user),
     });
   }
 
-  private async acessoAFila(
-    codigo: keyof typeof RECUSA_DA_FILA,
-    { departamentoId }: FiltroDeExclusao,
-    user: JwtPayload,
-  ): Promise<Acesso> {
+  private async acessoAFila(codigo: keyof typeof RECUSA_DA_FILA, user: JwtPayload): Promise<Acesso> {
     const acesso = await this.contaAtual.acesso(user);
-    if (!abreFila(acesso, codigo, departamentoId)) {
+    if (!abreFila(acesso, codigo)) {
       throw new ForbiddenException(RECUSA_DA_FILA[codigo]);
     }
     return acesso;
