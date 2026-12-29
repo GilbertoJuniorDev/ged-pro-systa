@@ -24,11 +24,9 @@ import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
@@ -167,6 +165,10 @@ class InMemoryDossieRepository implements IDossieRepository {
     throw new Error('not used');
   }
 
+  async temDocumentoOculto(): Promise<boolean> {
+    return false;
+  }
+
   async temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
     return [...this.banco.documents.values()].some(
       (d) => d.dossieId === id && d.fase !== DOCUMENT_FASE.CORRENTE,
@@ -274,6 +276,10 @@ class InMemoryArquivoRepository implements IArquivoRepository {
       dataEncerramento: encerramento.dataEncerramento,
       encerradoPorId: encerramento.encerradoPorId,
     });
+  }
+
+  async temDocumentoOculto(): Promise<boolean> {
+    return false;
   }
 
   async temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
@@ -497,11 +503,6 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
         { provide: UploadDocumentUseCase, useValue: { execute: jest.fn() } },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: { execute: jest.fn() } },
         { provide: AuditLogsService, useValue: { log: auditLog } },
-        {
-          provide: USER_PERMISSIONS_SERVICE,
-          useValue: { hasPermission: jest.fn().mockResolvedValue(true) },
-        },
-        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn().mockResolvedValue([]) } },
         { provide: NivelAcessoCascataService, useValue: {} },
         {
           provide: ModoUsoService,
@@ -513,7 +514,6 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
         contaDoToken,
         Reflector,
         RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),

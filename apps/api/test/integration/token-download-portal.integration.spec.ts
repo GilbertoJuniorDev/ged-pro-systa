@@ -18,11 +18,9 @@ import {
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ClassesService } from '@/modules/classes/classes.service';
 import { DocumentsController } from '@/modules/documents/documents.controller';
@@ -155,14 +153,11 @@ describe('Token de download do portal (integration)', () => {
         { provide: UploadDocumentUseCase, useValue: {} },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: {} },
         { provide: AuditLogsService, useValue: {} },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: {} },
-        { provide: UserDepartmentsService, useValue: { findByUserId: () => Promise.resolve([]) } },
         { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(true) } },
         JwtStrategy,
         contaDoToken,
         Reflector,
         RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),

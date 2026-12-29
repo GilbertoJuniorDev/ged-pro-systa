@@ -50,7 +50,7 @@ describe('DashboardRepository.countPendentesClassificacao', () => {
   });
 
   it('should count the fila Classificar documentos: Dossiês and Documentos avulsos without Classe', async () => {
-    await expect(repository.countPendentesClassificacao({ acesso: deTodos, accessScope: null })).resolves.toBe(5);
+    await expect(repository.countPendentesClassificacao({ acesso: deTodos })).resolves.toBe(5);
 
     expect(documentos.condicoes).toEqual(
       expect.arrayContaining([
@@ -61,16 +61,13 @@ describe('DashboardRepository.countPendentesClassificacao', () => {
     );
     // Documento dentro de Dossiê conta pelo Dossiê, não por si.
     expect(documentos.condicoes).not.toContain('document.temporalidade_id IS NULL');
-    expect(dossies.condicoes).toEqual(['dossie.classe_id IS NULL']);
+    expect(dossies.condicoes).toEqual(['dossie.classe_id IS NULL', 'TRUE']);
   });
 
   it('should scope the Dossiês to the user departamentos, like the fila', async () => {
-    await repository.countPendentesClassificacao({
-      acesso,
-      accessScope: null,
-    });
+    await repository.countPendentesClassificacao({ acesso });
 
-    expect(dossies.condicoes).toContain('dossie.departamento_id = ANY(:allowedDepartamentoIds)');
-    expect(dossies.parametros).toContainEqual({ allowedDepartamentoIds: ['dept-1'] });
+    expect(dossies.condicoes).toContain('dossie.departamento_id = ANY(:acessoVisualizar)');
+    expect(dossies.parametros).toContainEqual({ acessoVisualizar: ['dept-1'] });
   });
 });

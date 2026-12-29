@@ -50,13 +50,16 @@ export class ClassificarDocumentosController {
       query,
       user,
     );
-    const counts = await this.dossiesService.countDocumentsByDossie(
-      data.map(({ item }) => item.id),
-      user,
-    );
+    const [counts, acoesDe] = await Promise.all([
+      this.dossiesService.countDocumentsByDossie(
+        data.map(({ item }) => item.id),
+        user,
+      ),
+      this.dossiesService.acoesPara(user),
+    ]);
     return {
       data: data.map(({ item, impedimento, diasSemClasse }) => ({
-        ...new DossieResponseDto({ ...item, documentsCount: counts.get(item.id) ?? 0 }),
+        ...new DossieResponseDto({ ...item, documentsCount: counts.get(item.id) ?? 0, acoes: acoesDe(item) }),
         impedimento,
         diasSemClasse,
       })),

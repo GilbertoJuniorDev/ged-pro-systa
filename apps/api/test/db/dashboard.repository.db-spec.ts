@@ -26,13 +26,10 @@ import { createTestDataSource } from './test-database';
 // Quem acessa todos os departamentos e quem tem perfil só nestes.
 const TODOS: DashboardFiltro = {
   acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'admin@teste.local', role: 'ADMIN' }),
-  accessScope: null,
 };
 function soDe(...departamentoIds: readonly string[]): DashboardFiltro {
-  const sub = crypto.randomUUID();
   return {
-    acesso: acessoDoToken({ sub, email: 'x@teste.local', role: 'VIEWER' }, departamentoIds),
-    accessScope: { userId: sub, userDepartamentoIds: departamentoIds },
+    acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'x@teste.local', role: 'VIEWER' }, departamentoIds),
   };
 }
 

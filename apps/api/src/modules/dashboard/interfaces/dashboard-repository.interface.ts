@@ -1,6 +1,5 @@
 import type { DashboardClasseCount, DashboardTipoDocumentalCount } from '@ged/types';
 import type { Acesso } from '../../acesso/acesso';
-import type { AccessScope } from '../../documents/access-scope';
 
 export const DASHBOARD_REPOSITORY = 'DASHBOARD_REPOSITORY';
 
@@ -43,10 +42,8 @@ export interface DashboardDepartamentoCountRow {
 }
 
 export interface DashboardFiltro {
-  // De quem é o Dashboard: conta só os Documentos que a pessoa vê.
+  // De quem é o Dashboard: conta só o que a pessoa vê.
   readonly acesso: Acesso;
-  // Dos Arquivos, como na sua lista (até o #89). null = todos os departamentos.
-  readonly accessScope: AccessScope | null;
   // Sem ele, conta tudo o que o usuário vê.
   readonly departamentoId?: string;
 }

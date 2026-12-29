@@ -25,7 +25,8 @@ import type { AcaoNoDocumento, DocumentosIndicadoresDto, JwtPayload } from '@ged
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { exigirStorage } from '../storage/storage-indisponivel';
-import { temNoDepartamento, type Acesso } from '../acesso/acesso';
+import type { Acesso } from '../acesso/acesso';
+import { podeNoDossie } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { abreFila, acoesNoDocumento, podeNoDestino, podeNoDocumento } from '../acesso/acesso-ao-documento';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import { ClassesService } from '../classes/classes.service';
@@ -213,7 +214,7 @@ export class DocumentsService {
       };
       return {
         ve: podeNoDocumento(acesso, 'VISUALIZAR', noAcesso),
-        veODossie: !!dossie && temNoDepartamento(acesso, 'VISUALIZAR', dossie.departamentoId),
+        veODossie: !!dossie && podeNoDossie(acesso, 'VISUALIZAR', dossie),
         acoes: acoesNoDocumento(acesso, noAcesso),
         liberacoes: doDocumento,
       };

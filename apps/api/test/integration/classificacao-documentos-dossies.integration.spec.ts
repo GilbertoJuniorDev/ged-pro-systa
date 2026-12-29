@@ -18,11 +18,9 @@ import {
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
@@ -168,6 +166,10 @@ class InMemoryDossieRepository implements IDossieRepository {
   async countDocumentsByDossie(ids: readonly string[]): Promise<Map<string, number>> {
     const docs = [...this.banco.documents.values()];
     return new Map(ids.map((id) => [id, docs.filter((d) => d.dossieId === id).length]));
+  }
+
+  async temDocumentoOculto(): Promise<boolean> {
+    return false;
   }
 
   async temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
@@ -347,15 +349,12 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
         { provide: UploadDocumentUseCase, useValue: { execute: jest.fn() } },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: { execute: jest.fn() } },
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
-        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         JwtStrategy,
         contaDoToken,
         Reflector,
         RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),

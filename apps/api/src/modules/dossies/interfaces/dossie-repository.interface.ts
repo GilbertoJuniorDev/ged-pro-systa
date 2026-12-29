@@ -39,8 +39,11 @@ export interface DossieQueryFilter {
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
-  // Quando definido, restringe a listagem aos dossiês desses departamentos.
-  readonly allowedDepartamentoIds?: readonly string[];
+}
+
+/** O filtro com quem o pede: só entram os Dossiês que a pessoa vê. */
+export interface ConsultaDeDossies extends DossieQueryFilter {
+  readonly acesso: Acesso;
 }
 
 export interface PaginatedDossies {
@@ -51,10 +54,10 @@ export interface PaginatedDossies {
 }
 
 export interface IDossieRepository {
-  // Cada Dossiê vem com o seu Arquivo, se ele estiver nos departamentos permitidos.
-  findAll(filter: DossieQueryFilter): Promise<PaginatedDossies>;
+  // Cada Dossiê vem com o seu Arquivo, se a pessoa o vê.
+  findAll(filter: ConsultaDeDossies): Promise<PaginatedDossies>;
   // Total do mesmo filtro da listagem; página e limite são ignorados.
-  count(filter: DossieQueryFilter): Promise<number>;
+  count(filter: ConsultaDeDossies): Promise<number>;
   findById(id: string): Promise<Dossie | null>;
   create(data: CreateDossieData): Promise<Dossie>;
   update(id: string, data: UpdateDossieData): Promise<Dossie>;
@@ -68,6 +71,8 @@ export interface IDossieRepository {
   reclassificar(id: string, classeId: string, temporalidadeId: string | null): Promise<void>;
   // Algum documento do Dossiê já saiu da Fase Corrente (Intermediária ou Permanente)?
   temDocumentoForaDaFaseCorrente(id: string): Promise<boolean>;
+  // Algum documento do Dossiê, mesmo na Lixeira, que a pessoa não vê?
+  temDocumentoOculto(id: string, acesso: Acesso): Promise<boolean>;
   // Encerra o Dossiê e, numa única transação, fixa nele e nos seus documentos da Fase
   // Corrente a versão de Temporalidade informada (a vigente da Classe; null = sem versão
   // a fixar, e os documentos ficam como estão).

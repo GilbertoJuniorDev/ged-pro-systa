@@ -15,9 +15,6 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { DossiesIndicadoresDto, JwtPayload } from '@ged/types';
 import { DOSSIE_STATUS, MODO_USO } from '@ged/database';
@@ -42,7 +39,7 @@ interface PaginatedDossieResponse {
 @ApiTags('dossies')
 @ApiBearerAuth()
 @Controller('dossies')
-@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard)
 export class DossiesController {
   constructor(
     private readonly dossiesService: DossiesService,
@@ -56,10 +53,14 @@ export class DossiesController {
   }
 
   private async toResponse(dossie: Dossie, user: JwtPayload): Promise<DossieResponseDto> {
-    const counts = await this.dossiesService.countDocumentsByDossie([dossie.id], user);
+    const [counts, acoesDe, exibirCicloDeVida] = await Promise.all([
+      this.dossiesService.countDocumentsByDossie([dossie.id], user),
+      this.dossiesService.acoesPara(user),
+      this.exibeCicloDeVida(),
+    ]);
     return new DossieResponseDto(
-      { ...dossie, documentsCount: counts.get(dossie.id) ?? 0 },
-      await this.exibeCicloDeVida(),
+      { ...dossie, documentsCount: counts.get(dossie.id) ?? 0, acoes: acoesDe(dossie) },
+      exibirCicloDeVida,
     );
   }
 
@@ -71,15 +72,18 @@ export class DossiesController {
     @CurrentUser() user: JwtPayload,
   ): Promise<PaginatedDossieResponse> {
     const result = await this.dossiesService.findAll(query, user);
-    const counts = await this.dossiesService.countDocumentsByDossie(
-      result.data.map((d) => d.id),
-      user,
-    );
-    const exibirCicloDeVida = await this.exibeCicloDeVida();
+    const [counts, acoesDe, exibirCicloDeVida] = await Promise.all([
+      this.dossiesService.countDocumentsByDossie(
+        result.data.map((d) => d.id),
+        user,
+      ),
+      this.dossiesService.acoesPara(user),
+      this.exibeCicloDeVida(),
+    ]);
     const data = result.data.map(
       (dossie) =>
         new DossieResponseDto(
-          { ...dossie, documentsCount: counts.get(dossie.id) ?? 0 },
+          { ...dossie, documentsCount: counts.get(dossie.id) ?? 0, acoes: acoesDe(dossie) },
           exibirCicloDeVida,
         ),
     );
@@ -110,9 +114,9 @@ export class DossiesController {
   }
 
   @Post()
-  @Permissions('DOSSIES_MANAGE')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new dossiê' })
+  @ApiResponse({ status: 403, description: 'Sem a permissão no departamento informado' })
   @ApiResponse({ status: 201, description: 'Dossiê created successfully' })
   @ApiResponse({ status: 400, description: 'Departamento não encontrado' })
   async create(
@@ -139,15 +143,12 @@ export class DossiesController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return new DossieResponseDto(
-      { ...dossie, documentsCount: 0 },
-      await this.exibeCicloDeVida(),
-    );
+    return this.toResponse(dossie, currentUser);
   }
 
   @Patch(':id')
-  @Permissions('DOSSIES_MANAGE')
   @ApiOperation({ summary: 'Update a dossiê' })
+  @ApiResponse({ status: 403, description: 'Sem a permissão no departamento do Dossiê' })
   @ApiResponse({ status: 200, description: 'Dossiê updated successfully' })
   @ApiResponse({ status: 404, description: 'Dossiê not found' })
   async update(
@@ -198,8 +199,8 @@ export class DossiesController {
   }
 
   @Patch(':id/encerrar')
-  @Permissions('DOSSIES_MANAGE')
   @ApiOperation({ summary: 'Encerrar um dossiê' })
+  @ApiResponse({ status: 403, description: 'Sem a permissão no departamento do Dossiê' })
   @ApiResponse({ status: 200, description: 'Dossiê encerrado com sucesso' })
   @ApiResponse({ status: 404, description: 'Dossiê não encontrado' })
   @ApiResponse({ status: 409, description: 'Dossiê já encerrado ou em Arquivo encerrado' })
@@ -228,13 +229,13 @@ export class DossiesController {
   }
 
   @Patch(':id/reabrir')
-  @Permissions('DOSSIES_MANAGE')
   @ApiOperation({ summary: 'Reabrir um dossiê encerrado (exige motivo)' })
+  @ApiResponse({ status: 403, description: 'Sem a permissão no departamento do Dossiê' })
   @ApiResponse({ status: 200, description: 'Dossiê reaberto com sucesso' })
   @ApiResponse({ status: 404, description: 'Dossiê não encontrado' })
   @ApiResponse({
     status: 409,
-    description: 'Dossiê já aberto, em Arquivo encerrado ou com documento fora da Fase Corrente',
+    description: 'Dossiê já aberto, em Arquivo encerrado ou com itens que não deixam reabri-lo',
   })
   async reabrir(
     @Req() req: HttpRequest,
@@ -243,7 +244,7 @@ export class DossiesController {
     @Body() dto: ReabrirDto,
   ): Promise<DossieResponseDto> {
     const before = await this.dossiesService.findOne(id, currentUser);
-    const anterior = new DossieResponseDto({ ...before, documentsCount: 0 });
+    const anterior = new DossieResponseDto({ ...before, documentsCount: 0, acoes: [] });
     const dossie = await this.dossiesService.reabrir(id, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
@@ -259,10 +260,11 @@ export class DossiesController {
   }
 
   @Delete(':id')
-  @Permissions('DOSSIES_MANAGE')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a dossiê' })
+  @ApiResponse({ status: 403, description: 'Sem a permissão no departamento do Dossiê' })
   @ApiResponse({ status: 204, description: 'Dossiê deleted successfully' })
+  @ApiResponse({ status: 409, description: 'Dossiê guarda itens que a pessoa não pode excluir' })
   @ApiResponse({ status: 404, description: 'Dossiê not found' })
   async remove(
     @Req() req: HttpRequest,
@@ -275,7 +277,7 @@ export class DossiesController {
       usuarioId: currentUser.sub,
       acao: 'DELETAR_DOSSIE',
       entidade: 'Dossie',
-      entidadeId: id,
+      entidadeId: before.id,
       dadosAnteriores: {
         id: before.id,
         nome: before.nome,

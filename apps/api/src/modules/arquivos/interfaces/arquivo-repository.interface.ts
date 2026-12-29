@@ -1,3 +1,4 @@
+import type { Acesso } from '../../acesso/acesso';
 import type { Arquivo, ArquivoStatus, NivelAcesso, SuporteArquivo } from '@ged/database';
 
 export interface ArquivoQueryFilter {
@@ -8,11 +9,13 @@ export interface ArquivoQueryFilter {
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
-  // Quando definido, restringe a listagem aos arquivos visíveis a um usuário não-privilegiado
-  // (dono OU vinculado via arquivo_departments). Ausente = papel privilegiado, sem restrição.
-  readonly allowedDepartamentoIds?: readonly string[];
   // Arquivos guardados num destes locais do Endereçamento (um local e seus sublocais).
   readonly enderecamentoIds?: readonly string[];
+}
+
+/** O filtro com quem o pede: só entram os Arquivos que a pessoa vê. */
+export interface ConsultaDeArquivos extends ArquivoQueryFilter {
+  readonly acesso: Acesso;
 }
 
 // Dossiês de um Arquivo, para um usuário. `temDossies` inclui os que `visiveis` não conta, sem
@@ -65,10 +68,16 @@ export interface ResponsavelArquivo {
   readonly nome: string;
 }
 
+// Departamento com que se pode compartilhar um Arquivo.
+export interface DepartamentoParaCompartilhar {
+  readonly id: string;
+  readonly nome: string;
+}
+
 export interface IArquivoRepository {
-  findAll(filter: ArquivoQueryFilter): Promise<PaginatedArquivos>;
+  findAll(filter: ConsultaDeArquivos): Promise<PaginatedArquivos>;
   // Total do mesmo filtro da listagem; página e limite são ignorados.
-  count(filter: ArquivoQueryFilter): Promise<number>;
+  count(filter: ConsultaDeArquivos): Promise<number>;
   findById(id: string): Promise<Arquivo | null>;
   // Dentre estes Arquivos, os que estão encerrados.
   findIdsEncerrados(ids: readonly string[]): Promise<string[]>;
@@ -79,11 +88,12 @@ export interface IArquivoRepository {
   // Chaves ausentes do Map significam "sem departamentos vinculados".
   findDepartamentoIdsByArquivos(arquivoIds: readonly string[]): Promise<Map<string, string[]>>;
   syncDepartamentos(arquivoId: string, departamentoIds: readonly string[]): Promise<void>;
-  // Conta os Dossiês visíveis por Arquivo (null = sem restrição). Chaves ausentes do Map
-  // significam nenhum Dossiê.
+  // Conta por Arquivo os Dossiês que a pessoa vê, só os do departamento se ele vier. Chaves
+  // ausentes do Map significam nenhum Dossiê.
   countDossiesByArquivo(
     arquivoIds: readonly string[],
-    allowedDepartamentoIds: readonly string[] | null,
+    acesso: Acesso,
+    departamentoId?: string,
   ): Promise<Map<string, DossiesNoArquivo>>;
   // Dossiês ainda abertos do Arquivo: o encerramento do Arquivo passa a valer para eles.
   findDossiesAbertos(arquivoId: string): Promise<DossieDoArquivo[]>;
@@ -91,8 +101,10 @@ export interface IArquivoRepository {
   encerrar(id: string, encerramento: EncerramentoArquivo): Promise<Arquivo>;
   // Algum documento de um Dossiê do Arquivo já saiu da Fase Corrente?
   temDocumentoForaDaFaseCorrente(arquivoId: string): Promise<boolean>;
+  // Algum documento de um Dossiê do Arquivo, mesmo na Lixeira, que a pessoa não vê?
+  temDocumentoOculto(arquivoId: string, acesso: Acesso): Promise<boolean>;
   // Usuário ativo com este id, ou null. `departamentoIds` restringe a usuários vinculados a
-  // algum destes departamentos; null = sem restrição (papel privilegiado).
+  // algum destes departamentos; null = sem restrição (quem acessa todos).
   findResponsavel(
     id: string,
     departamentoIds: readonly string[] | null,

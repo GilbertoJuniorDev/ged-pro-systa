@@ -1,3 +1,4 @@
+import type { AcaoNoArquivo } from '@ged/types';
 import type { Arquivo, ArquivoStatus, NivelAcesso, SuporteArquivo } from '@ged/database';
 import type { DossiesNoArquivo, ResponsavelArquivo } from '../interfaces/arquivo-repository.interface';
 
@@ -6,6 +7,7 @@ export interface ArquivoResponseInput {
   readonly departamentoIds: string[];
   // Ausente = nenhum Dossiê.
   readonly dossies: DossiesNoArquivo | undefined;
+  readonly acoes: readonly AcaoNoArquivo[];
 }
 
 // Coluna date: o Postgres devolve 'YYYY-MM-DD'; em memória pode chegar Date.
@@ -33,10 +35,12 @@ export class ArquivoResponseDto {
   readonly departamentoIds: string[];
   readonly dossiesCount: number;
   readonly temDossies: boolean;
+  // O que quem pediu pode fazer nele.
+  readonly acoes: readonly AcaoNoArquivo[];
   readonly createdAt: Date;
   readonly updatedAt: Date;
 
-  constructor({ arquivo, departamentoIds, dossies }: ArquivoResponseInput) {
+  constructor({ arquivo, departamentoIds, dossies, acoes }: ArquivoResponseInput) {
     this.id = arquivo.id;
     this.codigo = arquivo.codigo;
     this.ano = arquivo.ano;
@@ -58,6 +62,7 @@ export class ArquivoResponseDto {
     this.departamentoIds = departamentoIds;
     this.dossiesCount = dossies?.visiveis ?? 0;
     this.temDossies = dossies?.temDossies ?? false;
+    this.acoes = acoes;
     this.createdAt = arquivo.createdAt;
     this.updatedAt = arquivo.updatedAt;
   }

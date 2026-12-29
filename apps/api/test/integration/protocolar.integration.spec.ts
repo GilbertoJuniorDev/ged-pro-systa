@@ -21,11 +21,9 @@ import {
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
@@ -148,7 +146,6 @@ describe('Protocolar (integration)', () => {
   let banco: Banco;
   let oficioId: string;
   let auditoria: { log: jest.Mock };
-  let departamentosDoUsuario: jest.Mock;
   let guardados: Buffer[];
   let apagarDoStorage: jest.Mock;
   let antesDeGuardar: () => Promise<void>;
@@ -181,7 +178,6 @@ describe('Protocolar (integration)', () => {
     banco = new Banco();
     oficioId = (await banco.tiposDocumentais.create({ nome: 'Ofício' })).id;
     auditoria = { log: jest.fn().mockResolvedValue(undefined) };
-    departamentosDoUsuario = jest.fn().mockResolvedValue([]);
     guardados = [];
     antesDeGuardar = () => Promise.resolve();
     apagarDoStorage = jest.fn().mockResolvedValue(undefined);
@@ -246,14 +242,11 @@ describe('Protocolar (integration)', () => {
         { provide: STORAGE_SERVICE, useValue: storage },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
         { provide: AuditLogsService, useValue: auditoria },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn().mockResolvedValue(true) } },
-        { provide: UserDepartmentsService, useValue: { findByUserId: departamentosDoUsuario } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         JwtStrategy,
         contaDoTokenEm(() => [OUTRO_DEPT]),
         Reflector,
         RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
