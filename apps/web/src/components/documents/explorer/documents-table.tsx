@@ -11,7 +11,7 @@ import { useModoUso } from '@/hooks/use-modo-uso';
 import { ListTable } from '@/components/ui/list-table';
 import { formatBytes } from '@/lib/utils';
 import { rotuloClasseDoDocumento } from '@/lib/classes';
-import { podeDarClasse, soMudaAClasse } from '../atos-de-classificacao';
+import { podeDarClasse, rotuloAlterarClassificacao, soMudaAClasse } from '../atos-de-classificacao';
 import { ClassificarDialog } from '../classificar-dialog';
 import { ClassificarNaLinha } from '../classificar-na-linha';
 import { EditDocumentClassificationDialog } from '../edit-document-classification-dialog';
@@ -133,7 +133,7 @@ export function DocumentsTable({
             editar: doc.acoes?.includes('EDITAR_DOCUMENTOS') && (() => setJanela({ tipo: 'editar', doc })),
             outras: [
               soMudaAClasse(doc) && {
-                label: isGed ? 'Alterar classificação' : 'Definir categoria',
+                label: rotuloAlterarClassificacao(doc, isGed),
                 icon: FolderTree,
                 onSelect: () => setJanela({ tipo: 'editar', doc }),
               },

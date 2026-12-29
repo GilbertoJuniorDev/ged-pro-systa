@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useDownloadDocument } from '@/hooks/use-documents';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { ActionMenu } from '@/components/ui/action-menu';
-import { soMudaAClasse } from '@/components/documents/atos-de-classificacao';
+import { rotuloAlterarClassificacao, soMudaAClasse } from '@/components/documents/atos-de-classificacao';
 import { ExclusaoPendenteBadge } from '@/components/documents/exclusao-pendente-badge';
 
 export type JanelaDoCabecalho = 'nivel-de-acesso' | 'classificacao' | 'excluir' | 'cancelar-pedido';
@@ -70,7 +70,7 @@ export function DocumentCabecalho({ document, onOpen }: Props) {
         )}
         {(acoes.includes('EDITAR_DOCUMENTOS') || soMudaAClasse(document)) && (
           <button type="button" onClick={() => onOpen('classificacao')} className={SECUNDARIO}>
-            {!isGed && soMudaAClasse(document) ? 'Definir categoria' : 'Alterar classificação'}
+            {rotuloAlterarClassificacao(document, isGed)}
           </button>
         )}
         {podeCancelar && (

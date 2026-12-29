@@ -281,6 +281,16 @@ describe('EditDocumentClassificationDialog', () => {
     expect(mutate.mock.calls[0][0]).toEqual({ id: 'doc-1', payload: { classeId: 'contratos' } });
   });
 
+  it('no RED, a quem só classifica, a janela se chama "Definir categoria"', () => {
+    useSession.mockReturnValue({
+      data: { user: { role: 'ADMIN', accessToken: 't', modoUso: 'RED', departamentoAtivo: RH } },
+      status: 'authenticated',
+    });
+    renderizar(<EditDocumentClassificationDialog document={documento({ acoes: ['CLASSIFICAR'] })} onClose={jest.fn()} />);
+
+    expect(screen.getByRole('dialog', { name: 'Definir categoria' })).toBeInTheDocument();
+  });
+
   it.each(['INTERMEDIARIA', 'PERMANENTE'] as const)(
     'no GED, na Fase %s, avisa antes o que a API recusa, sem travar o que ainda vale',
     (fase) => {

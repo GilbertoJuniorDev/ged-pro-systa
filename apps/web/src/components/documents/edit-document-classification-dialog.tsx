@@ -13,6 +13,7 @@ import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
 import { InfoNote } from '@/components/ui/info-note';
 import { ClasseField } from './classe-field';
+import { rotuloAlterarClassificacao } from './atos-de-classificacao';
 import { DepartamentoField } from './departamento-field';
 import { DepartamentoDoDocumentoField, useDestinosDoDocumento } from './departamento-do-documento-field';
 
@@ -90,7 +91,7 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
 
   return (
     <Dialog
-      title="Alterar classificação"
+      title={rotuloAlterarClassificacao(document, isGed)}
       description={
         semDepartamento
           ? `"${document.nome}" está sem departamento. Ao salvar, ele vai para o departamento escolhido.`

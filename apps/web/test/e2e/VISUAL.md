@@ -109,6 +109,8 @@ Em `apps/web/visual-results/` (ignorada no git):
   não encontrado (veja `detalhe-documento.e2e.spec.ts`, que mede e grava os prints desses estados);
 - mudar um Documento de departamento e torná-lo Sigiloso, com quem vai poder abri-lo (veja
   `acesso-ao-documento.e2e.spec.ts`, que mede e grava os prints dessas janelas);
+- as filas de quem tem uma permissão só, com os itens que a pessoa vê e não pode tratar, e a janela "Definir
+  categoria" (veja `gestao-por-permissao.e2e.spec.ts`, que mede e grava os prints desses estados);
 - ícones e cores dos departamentos: uma instância recém-semeada só tem os neutros. Cadastro, seleção
   com busca, Tarja aberta e inativação são medidos em `departamentos.e2e.spec.ts`, que cria e apaga
   os próprios departamentos.

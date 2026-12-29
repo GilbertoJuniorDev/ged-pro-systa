@@ -17,3 +17,7 @@ export function soMudaAClasse({ acoes = [], departamentoId, dossieId }: Alvo): b
     acoes.includes('CLASSIFICAR') && !acoes.includes('EDITAR_DOCUMENTOS') && departamentoId !== null && dossieId === null
   );
 }
+
+/** O nome da janela de edição, e do que a abre. No RED, a quem só classifica, ela só define a Categoria. */
+export const rotuloAlterarClassificacao = (alvo: Alvo, isGed: boolean): string =>
+  !isGed && soMudaAClasse(alvo) ? 'Definir categoria' : 'Alterar classificação';
