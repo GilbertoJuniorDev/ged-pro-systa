@@ -151,7 +151,8 @@ test.afterAll(async () => {
       await comoAdmin('DELETE', `/documents/${id}`, { motivo: 'Fim do e2e' });
     }
   } finally {
-    await modo?.restore();
+    // De novo: o token da conexão do começo pode já ter vencido.
+    if (modo) await createModeSwitcher(await connectApi(admin.request), ORIGINAL_MODE_FILE).restore();
     await comum?.close();
     await admin?.close();
   }
