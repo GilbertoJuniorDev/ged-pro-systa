@@ -93,7 +93,8 @@ const SO_NO_GED = [
 const PERMISSAO_DA_PAGINA: Readonly<Record<string, PermissaoDoDepartamento>> = {
   '/documents/classificar-documentos': 'CLASSIFICAR',
   '/documents/exclusoes-pendentes': 'APROVAR_EXCLUSAO',
-  '/documents/lixeira': 'EXCLUIR',
+  '/documents/lixeira': 'GERENCIAR_LIXEIRA',
+  '/documents/transferencias': 'TRANSFERIR_RECOLHER',
   '/documents/upload': 'PROTOCOLAR',
 };
 

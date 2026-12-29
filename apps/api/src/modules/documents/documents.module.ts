@@ -15,12 +15,9 @@ import { OpcoesDeAcessoService } from './opcoes-de-acesso.service';
 import { DocumentsController } from './documents.controller';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './use-cases/apply-document-confidentiality.use-case';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { limiteDaConfiguracao } from '../../common/upload/upload-com-limite';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { StorageModule } from '../storage/storage.module';
-import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 import { AcessoModule } from '../acesso/acesso.module';
 import { ClassesModule } from '../classes/classes.module';
 import { TiposDocumentaisModule } from '../tipos-documentais/tipos-documentais.module';
@@ -45,7 +42,6 @@ import { LixeiraPurgaService } from './lixeira/lixeira-purga.service';
     MulterModule.registerAsync(limiteDaConfiguracao('STORAGE_MAX_FILE_SIZE')),
     AuditLogsModule,
     StorageModule,
-    UserDepartmentsModule,
     AcessoModule,
     ClassesModule,
     TiposDocumentaisModule,
@@ -62,8 +58,6 @@ import { LixeiraPurgaService } from './lixeira/lixeira-purga.service';
     HashConteudoBackfillService,
     LixeiraPurgaService,
     ApplyDocumentConfidentialityUseCase,
-    RolesGuard,
-    PermissionsGuard,
   ],
   exports: [DocumentsService],
 })

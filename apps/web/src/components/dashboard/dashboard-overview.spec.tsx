@@ -183,10 +183,11 @@ describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
     permissoes = ['VISUALIZAR'];
     renderizarCom(resumoGed);
 
-    // A fila exige CLASSIFICAR; o número continua.
+    // As filas exigem CLASSIFICAR e TRANSFERIR_RECOLHER; os números continuam.
     expect(cartao('Pendentes de classificação')).toHaveTextContent('5');
     expect(atalho('Pendentes de classificação')).toBeNull();
-    expect(atalho('Aptos para transferência')).not.toBeNull();
+    expect(cartao('Aptos para transferência')).toHaveTextContent('3');
+    expect(atalho('Aptos para transferência')).toBeNull();
   });
 
   it('não oferece atalho nenhum a quem não abre o Acervo', () => {

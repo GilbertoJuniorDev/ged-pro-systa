@@ -1,10 +1,10 @@
 import type { NivelAcesso } from '@ged/database';
-import type { CodigoPermissao, PermissaoDaEmpresa, PermissaoDoDepartamento } from '@ged/types';
+import type { AcaoNoDocumento, CodigoPermissao, PermissaoDaEmpresa, PermissaoDoDepartamento } from '@ged/types';
 
 /*
- * Quem vê, baixa, edita e gerencia o Nível de acesso de cada Documento, escrito à mão a partir da spec
- * #79. É o gabarito da decisão de acesso e do seu espelho em SQL: os mesmos casos passam pelos dois, e
- * caso novo entra só aqui.
+ * Quem vê e o que cada um pode fazer em cada Documento, escrito à mão a partir da spec #79. É o gabarito
+ * da decisão de acesso e do seu espelho em SQL: os mesmos casos passam pelos dois, e caso novo entra só
+ * aqui.
  */
 
 const uuid = (grupo: number, numero: number): string =>
@@ -26,7 +26,17 @@ const VE = ['VISUALIZAR'] as const;
 const CONSULTA = ['VISUALIZAR', 'BAIXAR'] as const;
 const VE_SIGILOSOS = ['VISUALIZAR', 'ACESSAR_SIGILOSOS'] as const;
 const CONSULTA_SIGILOSOS = ['VISUALIZAR', 'BAIXAR', 'ACESSAR_SIGILOSOS'] as const;
-const GESTAO = ['VISUALIZAR', 'BAIXAR', 'EDITAR_DOCUMENTOS', 'GERENCIAR_NIVEL_ACESSO'] as const;
+const GESTAO = [
+  'VISUALIZAR',
+  'BAIXAR',
+  'EDITAR_DOCUMENTOS',
+  'EXCLUIR',
+  'GERENCIAR_LIXEIRA',
+  'CLASSIFICAR',
+  'GERENCIAR_NIVEL_ACESSO',
+  'TRANSFERIR_RECOLHER',
+  'APROVAR_EXCLUSAO',
+] as const;
 const TODOS = ['ACESSAR_TODOS_DEPARTAMENTOS'] as const;
 
 export const PESSOAS = {
@@ -38,6 +48,11 @@ export const PESSOAS = {
   'consulta em outro': { departamentos: { outro: CONSULTA } },
   'só edita no dono': { departamentos: { dono: ['VISUALIZAR', 'EDITAR_DOCUMENTOS'] } },
   'só gerencia o nível no dono': { departamentos: { dono: ['VISUALIZAR', 'GERENCIAR_NIVEL_ACESSO'] } },
+  'só exclui no dono': { departamentos: { dono: ['VISUALIZAR', 'EXCLUIR'] } },
+  'só cuida da Lixeira no dono': { departamentos: { dono: ['VISUALIZAR', 'GERENCIAR_LIXEIRA'] } },
+  'só classifica no dono': { departamentos: { dono: ['VISUALIZAR', 'CLASSIFICAR'] } },
+  'só transfere no dono': { departamentos: { dono: ['VISUALIZAR', 'TRANSFERIR_RECOLHER'] } },
+  'só aprova exclusão no dono': { departamentos: { dono: ['VISUALIZAR', 'APROVAR_EXCLUSAO'] } },
   'gestor no dono': { departamentos: { dono: GESTAO }, ativo: 'dono' },
   'gestor no adicional': { departamentos: { adicional: GESTAO }, ativo: 'adicional' },
   'gestor em outro': { departamentos: { outro: GESTAO }, ativo: 'outro' },
@@ -136,6 +151,11 @@ const COM_PERFIL_NO_DONO = [
   'só vê no dono',
   'só edita no dono',
   'só gerencia o nível no dono',
+  'só exclui no dono',
+  'só cuida da Lixeira no dono',
+  'só classifica no dono',
+  'só transfere no dono',
+  'só aprova exclusão no dono',
   'vê no dono e consulta no adicional',
   'sigilosos no dono, sem baixar',
 ] as const;
@@ -352,6 +372,27 @@ export const CASOS: readonly Caso[] = [
 
 function unico<T>(item: T, i: number, todos: readonly T[]): boolean {
   return todos.indexOf(item) === i;
+}
+
+/** Quem tem só esta permissão, além de ver, no departamento dono. */
+const SO_ISTO_NO_DONO: Readonly<Record<Exclude<AcaoNoDocumento, 'BAIXAR' | 'GERENCIAR_NIVEL_ACESSO'>, NomeDaPessoa>> = {
+  EDITAR_DOCUMENTOS: 'só edita no dono',
+  EXCLUIR: 'só exclui no dono',
+  GERENCIAR_LIXEIRA: 'só cuida da Lixeira no dono',
+  CLASSIFICAR: 'só classifica no dono',
+  TRANSFERIR_RECOLHER: 'só transfere no dono',
+  APROVAR_EXCLUSAO: 'só aprova exclusão no dono',
+};
+
+/**
+ * Quem pode isto no Documento. As ações que o alteram seguem o mesmo caminho de editar, cada uma pela sua
+ * permissão: quem tem todas pode todas, e quem tem uma só pode essa.
+ */
+export function quemPode(caso: Caso, acao: 'VISUALIZAR' | AcaoNoDocumento): readonly NomeDaPessoa[] {
+  if (acao === 'VISUALIZAR') return caso.veem;
+  if (acao === 'BAIXAR') return caso.baixam;
+  if (acao === 'GERENCIAR_NIVEL_ACESSO') return caso.gerenciamNivel;
+  return caso.editam.map((nome) => (nome === SO_ISTO_NO_DONO.EDITAR_DOCUMENTOS ? SO_ISTO_NO_DONO[acao] : nome));
 }
 
 export const idDoDocumento = (caso: Caso): string => uuid(3, CASOS.indexOf(caso) + 1);

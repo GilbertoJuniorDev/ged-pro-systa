@@ -25,13 +25,10 @@ import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { acessoDoToken } from '../fakes/acesso.fakes';
 import { createTestDataSource } from './test-database';
 
-type Quem = Pick<ConsultaDeDocumentos, 'acesso' | 'escopoDeEscrita'>;
+type Quem = Pick<ConsultaDeDocumentos, 'acesso'>;
 
 const token = (sub: string, role: Role = ROLE.VIEWER): JwtPayload => ({ sub, email: 'x@teste.local', role });
-const ADMINISTRADOR: Quem = {
-  acesso: acessoDoToken(token(crypto.randomUUID(), ROLE.ADMIN)),
-  escopoDeEscrita: null,
-};
+const ADMINISTRADOR: Quem = { acesso: acessoDoToken(token(crypto.randomUUID(), ROLE.ADMIN)) };
 
 // Contra Postgres real: as relações carregadas pela listagem só aparecem executando a
 // consulta (um fake em memória as devolve sempre). Cada teste é revertido.
@@ -182,12 +179,7 @@ describe('DocumentsRepository (Postgres)', () => {
       return id;
     }
 
-    // Só ver, como nas listas; `alterando`, também o escopo de escrita, como na Lixeira.
     const vendo = (userId: string, deptos: readonly string[]): Quem => ({ acesso: acessoDoToken(token(userId), deptos) });
-    const alterando = (userId: string, deptos: readonly string[]): Quem => ({
-      ...vendo(userId, deptos),
-      escopoDeEscrita: { userId, userDepartamentoIds: deptos },
-    });
 
     /** Um Documento de cada tipo, todos com o mesmo estado (ex.: todos na Lixeira). */
     async function umDeCada(estado: Parameters<typeof documento>[1] = {}): Promise<void> {
@@ -258,18 +250,15 @@ describe('DocumentsRepository (Postgres)', () => {
       expect(esperado.filter((nome) => !semFiltro.includes(nome))).toEqual([]);
     });
 
-    it('should offer a Sigiloso to be altered only to who is liberado, not to who has "Acessar sigilosos"', async () => {
+    it('should list a Sigiloso in the Lixeira only to who is liberado or has "Acessar sigilosos"', async () => {
       const naLixeira = { excluidoEm: new Date(), motivoExclusao: 'Duplicado' };
       const id = await documento('sigiloso do FIN', { departamentoId: fin, nivelAcesso: NIVEL_ACESSO.SIGILOSO, ...naLixeira });
       await queryRunner.manager.insert(DocumentAccessUser, { documentId: id, usuarioId: leitor });
-      const deSigilosos = (userId: string): Quem => ({
-        acesso: acessoDoToken(token(userId), [fin], PERMISSOES_DO_DEPARTAMENTO),
-        escopoDeEscrita: { userId, userDepartamentoIds: [fin] },
-      });
+      const deSigilosos: Quem = { acesso: acessoDoToken(token(outro), [fin], PERMISSOES_DO_DEPARTAMENTO) };
 
-      expect(await nomes({ lixeira: true, ...alterando(leitor, [fin]) })).toEqual(['sigiloso do FIN']);
-      expect(await nomes({ lixeira: true, ...deSigilosos(outro), escopoDeEscrita: undefined })).toEqual(['sigiloso do FIN']);
-      expect(await nomes({ lixeira: true, ...deSigilosos(outro) })).toEqual([]);
+      expect(await nomes({ lixeira: true, ...vendo(leitor, [fin]) })).toEqual(['sigiloso do FIN']);
+      expect(await nomes({ lixeira: true, ...deSigilosos })).toEqual(['sigiloso do FIN']);
+      expect(await nomes({ lixeira: true, ...vendo(outro, [fin]) })).toEqual([]);
       expect(await nomes({ lixeira: true, ...ADMINISTRADOR })).toEqual([]);
     });
 
@@ -283,22 +272,15 @@ describe('DocumentsRepository (Postgres)', () => {
       ]);
     });
 
-    // Lixeira e Exclusões pendentes mostram só o que o usuário pode alterar (sem
-    // departamento, o autor); Classificar, tudo o que ele pode ver.
+    // As três listam tudo o que a pessoa vê.
     const PEDIDO = { exclusaoSolicitadaEm: new Date(), motivoExclusaoSolicitada: 'Duplicado' };
     describe.each<
-      [string, DocumentQueryFilter, typeof vendo, Parameters<typeof documento>[1] | null, readonly string[]]
+      [string, DocumentQueryFilter, Parameters<typeof documento>[1] | null]
     >([
-      [
-        'Lixeira',
-        { lixeira: true },
-        alterando,
-        { excluidoEm: new Date(), motivoExclusao: 'Duplicado' },
-        [],
-      ],
-      ['Exclusões pendentes', { exclusaoPendente: true }, alterando, PEDIDO, []],
-      ['Classificar documentos', { semDossie: true, semClasse: true }, vendo, null, ['sem depto público']],
-    ])('%s com incluirSemDepartamento', (_lista, lista, quem, estado, visiveisATodos) => {
+      ['Lixeira', { lixeira: true }, { excluidoEm: new Date(), motivoExclusao: 'Duplicado' }],
+      ['Exclusões pendentes', { exclusaoPendente: true }, PEDIDO],
+      ['Classificar documentos', { semDossie: true, semClasse: true }, null],
+    ])('%s com incluirSemDepartamento', (_lista, lista, estado) => {
       beforeEach(async () => {
         // Classificar usa os que o beforeEach de fora já criou, sem Classe.
         if (estado !== null) await umDeCada(estado);
@@ -315,12 +297,11 @@ describe('DocumentsRepository (Postgres)', () => {
       });
 
       it.each([
-        ['a linked user', () => quem(leitor, [fin]), ['do FIN']],
-        ['an unlinked user', () => quem(leitor, []), []],
-        ['the author', () => quem(autor, []), ['sem depto do autor']],
-      ] as const)('should list for %s only what the same list had without departamento', async (_quem, consulta, proprios) => {
+        ['a linked user', () => vendo(leitor, [fin]), ['do FIN', 'sem depto público']],
+        ['an unlinked user', () => vendo(leitor, []), ['sem depto público']],
+        ['the author', () => vendo(autor, []), ['sem depto do autor', 'sem depto público']],
+      ] as const)('should list for %s only what the same list had without departamento', async (_quem, consulta, esperado) => {
         const filtro = { ...lista, ...consulta() };
-        const esperado = [...proprios, ...visiveisATodos];
 
         expect(
           await nomes({ ...filtro, departamentoId: fin, incluirSemDepartamento: true }),
@@ -425,9 +406,8 @@ describe('DocumentsRepository (Postgres)', () => {
         naoUsado, naoUsado, naoUsado, naoUsado,
         manager.getRepository(DocumentAccessDepartment),
         manager.getRepository(DocumentAccessUser),
-        naoUsado, naoUsado, naoUsado,
+        naoUsado, naoUsado,
         { permite: (modos: readonly string[]) => Promise.resolve(modos.includes(MODO_USO.GED)) } as never,
-        naoUsado,
         {
           acesso: (quem: JwtPayload) =>
             Promise.resolve(

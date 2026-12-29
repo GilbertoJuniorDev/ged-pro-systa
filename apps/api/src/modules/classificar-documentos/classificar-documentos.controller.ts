@@ -3,9 +3,6 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import type { AuditAction, JwtPayload, SituacaoNaFila } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
@@ -31,9 +28,8 @@ interface Pagina<T> {
 @ApiTags('classificar-documentos')
 @ApiBearerAuth()
 @Controller('classificar-documentos')
-@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard)
 @SomenteGed()
-@Permissions('DOCUMENTS_CLASSIFY')
 export class ClassificarDocumentosController {
   constructor(
     private readonly classificarDocumentosService: ClassificarDocumentosService,
@@ -97,15 +93,17 @@ export class ClassificarDocumentosController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Classify Dossiês and Documentos avulsos in lote' })
-  @ApiResponse({ status: 201, description: 'Itens classificados' })
+  @ApiResponse({ status: 201, description: 'Itens classificados, e os que ficaram de fora com o motivo' })
   @ApiResponse({ status: 400, description: 'Classe inválida/indisponível ou lote vazio' })
-  @ApiResponse({ status: 409, description: 'Item fora da fila' })
+  @ApiResponse({ status: 403, description: 'Modo RED, or no item may be classified by the user' })
+  @ApiResponse({ status: 404, description: 'No item is visible to the user' })
+  @ApiResponse({ status: 409, description: 'No item can be classified' })
   async classificar(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Body() dto: ClassificarDocumentosDto,
   ): Promise<ClassificacaoEmLoteResponseDto> {
-    const { dossies, documentos } = await this.classificarDocumentosService.classificar(
+    const { dossies, documentos, itensNaoClassificados } = await this.classificarDocumentosService.classificar(
       dto,
       currentUser,
     );
@@ -133,6 +131,7 @@ export class ClassificarDocumentosController {
     return new ClassificacaoEmLoteResponseDto({
       dossiesClassificados: dossies.length,
       documentosClassificados: documentos.length,
+      itensNaoClassificados,
     });
   }
 }

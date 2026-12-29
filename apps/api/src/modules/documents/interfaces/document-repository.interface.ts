@@ -1,7 +1,6 @@
 import type { NivelAcesso, Document, DocumentFase } from '@ged/database';
 import type { FiltroValidade } from '@ged/types';
 import type { Acesso } from '../../acesso/acesso';
-import type { AccessScope } from '../access-scope';
 
 // Declared here (a leaf module) rather than in documents.service.ts to avoid a circular
 // require: upload-document.use-case.ts needs this token but documents.service.ts also
@@ -100,8 +99,6 @@ export interface DocumentQueryFilter {
 // Os filtros mais quem consulta: toda lista e todo total trazem só os Documentos que a pessoa vê.
 export interface ConsultaDeDocumentos extends DocumentQueryFilter {
   readonly acesso: Acesso;
-  // Quando definido, além de visíveis, só os que ela pode alterar (podeAlterarDocumento).
-  readonly escopoDeEscrita?: AccessScope | null;
 }
 
 export interface PedidoDeExclusaoLido {

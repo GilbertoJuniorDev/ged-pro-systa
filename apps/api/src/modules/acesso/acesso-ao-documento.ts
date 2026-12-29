@@ -1,8 +1,9 @@
 import type { ObjectLiteral } from 'typeorm';
 import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
-import type { AcaoNoDocumento, CodigoPermissao } from '@ged/types';
+import { ACOES_NO_DOCUMENTO, type AcaoNoDocumento, type CodigoPermissao } from '@ged/types';
 import {
   departamentosEmQueTem,
+  temEmAlgumDepartamento,
   temEmTodosOsDepartamentos,
   temNoDepartamento,
   temNoDepartamentoAtivo,
@@ -24,6 +25,8 @@ export interface DocumentoNoAcesso {
   readonly criadoPor: string | null;
   readonly departamentosAdicionais: readonly string[];
   readonly pessoasLiberadas: readonly string[];
+  /** Quem fez o pedido de exclusão pendente. Nulo: não há pedido, ou quem pediu foi removido. */
+  readonly exclusaoPedidaPor: string | null;
 }
 
 export function podeNoDocumento(
@@ -35,6 +38,8 @@ export function podeNoDocumento(
   if (acao === 'VISUALIZAR') return true;
   // Público é aberto a todos para ver e baixar; o resto exige a permissão, como nos demais níveis.
   if (acao === 'BAIXAR' && documento.nivelAcesso === NIVEL_ACESSO.PUBLICO) return true;
+  // Ninguém decide o próprio pedido, seja qual for o perfil, nem o Super Admin.
+  if (acao === 'APROVAR_EXCLUSAO' && documento.exclusaoPedidaPor === acesso.usuarioId) return false;
   return temPara(acesso, acao, documento);
 }
 
@@ -53,11 +58,9 @@ function abre(acesso: Acesso, documento: DocumentoNoAcesso): boolean {
 export const abreSigilososPeloPerfil = ({ permissoes }: Pick<PerfilRecebido, 'permissoes'>): boolean =>
   permissoes.includes('ACESSAR_SIGILOSOS');
 
-const ACOES: readonly AcaoNoDocumento[] = ['BAIXAR', 'EDITAR_DOCUMENTOS', 'GERENCIAR_NIVEL_ACESSO'];
-
 /** O que a pessoa pode fazer no Documento, além de vê-lo. */
 export function acoesNoDocumento(acesso: Acesso, documento: DocumentoNoAcesso): readonly AcaoNoDocumento[] {
-  return ACOES.filter((acao) => podeNoDocumento(acesso, acao, documento));
+  return ACOES_NO_DOCUMENTO.filter((acao) => podeNoDocumento(acesso, acao, documento));
 }
 
 /**
@@ -73,6 +76,18 @@ export function podeNoDestino(
   return departamentoId === null
     ? temNoDepartamentoAtivo(acesso, codigo)
     : temNoDepartamento(acesso, codigo, departamentoId);
+}
+
+/**
+ * Quem abre uma fila da Gestão documental ou a Lixeira: a permissão dela em algum departamento. A fila
+ * lista tudo o que a pessoa vê, e filtrar por um departamento só reduz a lista; o que ela pode em cada item
+ * está em `acoes`.
+ */
+export function abreFila(
+  acesso: Acesso,
+  codigo: 'CLASSIFICAR' | 'GERENCIAR_LIXEIRA' | 'APROVAR_EXCLUSAO',
+): boolean {
+  return acesso.ativo && temEmAlgumDepartamento(acesso, codigo);
 }
 
 // O departamento adicional só consulta: o que altera o Documento conta apenas no dono.

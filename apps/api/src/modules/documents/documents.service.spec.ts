@@ -20,10 +20,9 @@ import {
   ROLE,
   UNIDADE_PRAZO,
 } from '@ged/database';
-import type { Temporalidade, UserDepartment } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import type { Temporalidade } from '@ged/database';
+import type { JwtPayload, PermissaoDoDepartamento } from '@ged/types';
 import { STORAGE_SERVICE, type IStorageService } from '../storage/interfaces/storage.interface';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { DocumentsService } from './documents.service';
 import { DOCUMENT_REPOSITORY } from './interfaces/document-repository.interface';
@@ -31,7 +30,6 @@ import type { IDocumentRepository } from './interfaces/document-repository.inter
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from './use-cases/apply-document-confidentiality.use-case';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
-import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
 import { acessoDoToken, contaDoTokenEm } from '../../../test/fakes/acesso.fakes';
 
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
@@ -40,9 +38,6 @@ const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   role: ROLE.ADMIN,
   ...overrides,
 });
-
-const makeUserDepartment = (departamentoId: string): UserDepartment =>
-  ({ departamentoId }) as UserDepartment;
 
 // Um adicional e uma liberação individual, como vêm do banco.
 const adicional = (departamentoId: string): DocumentAccessDepartment =>
@@ -127,14 +122,15 @@ describe('DocumentsService', () => {
     Pick<ClassesService, 'resolverClassificacao' | 'temporalidadeVigente'>
   >;
   let dossieRepo: jest.Mocked<Repository<Dossie>>;
-  let userDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
+  // Onde o VIEWER tem perfil, e o que ele permite; sem dizer, tudo menos "Acessar sigilosos".
+  let departamentos: readonly string[];
+  let permissoes: readonly PermissaoDoDepartamento[] | undefined;
   let applyConfidentiality: jest.Mocked<Pick<ApplyDocumentConfidentialityUseCase, 'execute'>>;
   let documentAccessDepartmentRepo: jest.Mocked<
     Pick<Repository<DocumentAccessDepartment>, 'find'>
   >;
   let documentAccessUserRepo: jest.Mocked<Pick<Repository<DocumentAccessUser>, 'find'>>;
   let manager: { update: jest.Mock; findOneOrFail: jest.Mock; findOne: jest.Mock; delete: jest.Mock };
-  let permissionChecker: { hasPermission: jest.Mock };
   let modoUso: { permite: jest.Mock };
   let dataSource: Pick<DataSource, 'transaction' | 'manager'>;
 
@@ -152,7 +148,8 @@ describe('DocumentsService', () => {
       atualizarSePedidoPendente: jest.fn(),
     };
 
-    userDepartmentsService = { findByUserId: jest.fn() };
+    departamentos = [];
+    permissoes = undefined;
 
     storageService = {
       save: jest.fn(),
@@ -175,7 +172,6 @@ describe('DocumentsService', () => {
       delete: jest.fn(),
       findOne: jest.fn((_entity: unknown, options: unknown) => dossieRepo.findOne(options as never)),
     };
-    permissionChecker = { hasPermission: jest.fn().mockResolvedValue(false) };
     modoUso = { permite: jest.fn().mockResolvedValue(true) };
     dataSource = {
       manager: { existsBy: jest.fn().mockResolvedValue(true) },
@@ -198,15 +194,10 @@ describe('DocumentsService', () => {
           useValue: documentAccessDepartmentRepo,
         },
         { provide: getRepositoryToken(DocumentAccessUser), useValue: documentAccessUserRepo },
-        { provide: UserDepartmentsService, useValue: userDepartmentsService },
-        contaDoTokenEm(async (sub) => {
-          const vinculos: UserDepartment[] | undefined = await userDepartmentsService.findByUserId(sub);
-          return (vinculos ?? []).map(({ departamentoId }) => departamentoId);
-        }),
+        contaDoTokenEm(() => departamentos, () => permissoes),
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
         { provide: ModoUsoService, useValue: modoUso },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: permissionChecker },
       ],
     }).compile();
 
@@ -237,12 +228,11 @@ describe('DocumentsService', () => {
       const result = await service.findOne('doc-1', makeJwtPayload({ role: ROLE.ADMIN }));
 
       expect(result.departamentoId).toBe('dept-9');
-      expect(userDepartmentsService.findByUserId).not.toHaveBeenCalled();
     });
 
     it('returns the document for a VIEWER of the same departamento', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument({ departamentoId: 'dept-1' }));
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
 
       const result = await service.findOne(
         'doc-1',
@@ -250,12 +240,11 @@ describe('DocumentsService', () => {
       );
 
       expect(result.departamentoId).toBe('dept-1');
-      expect(userDepartmentsService.findByUserId).toHaveBeenCalledWith('viewer-1');
     });
 
     it('throws NotFoundException when a VIEWER accesses a RESTRITO document outside their departamentos and without a grant', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument({ departamentoId: 'dept-2' }));
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       documentAccessDepartmentRepo.find.mockResolvedValue([adicional('dept-9')]);
 
       await expect(
@@ -265,7 +254,7 @@ describe('DocumentsService', () => {
 
     it('returns a RESTRITO document to a VIEWER outside their own departamento when granted via document_access_departments', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument({ departamentoId: 'dept-2' }));
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       documentAccessDepartmentRepo.find.mockResolvedValue([adicional('dept-1')]);
 
       const result = await service.findOne(
@@ -280,7 +269,7 @@ describe('DocumentsService', () => {
       documentRepository.findById.mockResolvedValue(
         makeDocument({ departamentoId: 'dept-2', nivelAcesso: NIVEL_ACESSO.PUBLICO }),
       );
-      userDepartmentsService.findByUserId.mockResolvedValue([]);
+      departamentos = [];
 
       const result = await service.findOne(
         'doc-1',
@@ -297,7 +286,7 @@ describe('DocumentsService', () => {
           nivelAcesso: NIVEL_ACESSO.SIGILOSO,
         }),
       );
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       documentAccessUserRepo.find.mockResolvedValue([liberacao('viewer-1')]);
 
       const result = await service.findOne(
@@ -315,7 +304,7 @@ describe('DocumentsService', () => {
           nivelAcesso: NIVEL_ACESSO.SIGILOSO,
         }),
       );
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       documentAccessUserRepo.find.mockResolvedValue([liberacao('viewer-9')]);
 
       await expect(
@@ -327,7 +316,7 @@ describe('DocumentsService', () => {
       documentRepository.findById.mockResolvedValue(
         makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null, criadoPor: 'viewer-1' }),
       );
-      userDepartmentsService.findByUserId.mockResolvedValue([]);
+      departamentos = [];
 
       const result = await service.findOne(
         'doc-1',
@@ -341,7 +330,7 @@ describe('DocumentsService', () => {
       documentRepository.findById.mockResolvedValue(
         makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null, criadoPor: 'other-user' }),
       );
-      userDepartmentsService.findByUserId.mockResolvedValue([]);
+      departamentos = [];
       documentAccessDepartmentRepo.find.mockResolvedValue([adicional('dept-9')]);
 
       await expect(
@@ -380,7 +369,6 @@ describe('DocumentsService', () => {
 
       await service.findAll({}, makeJwtPayload({ role: ROLE.ADMIN }));
 
-      expect(userDepartmentsService.findByUserId).not.toHaveBeenCalled();
       expect(documentRepository.findAll).toHaveBeenCalledWith({
         acesso: acessoDoToken(makeJwtPayload({ role: ROLE.ADMIN })),
       });
@@ -388,10 +376,7 @@ describe('DocumentsService', () => {
 
     it('asks the repository only for what a VIEWER sees through their departamentos', async () => {
       documentRepository.findAll.mockResolvedValue(emptyPage);
-      userDepartmentsService.findByUserId.mockResolvedValue([
-        makeUserDepartment('dept-1'),
-        makeUserDepartment('dept-3'),
-      ]);
+      departamentos = ['dept-1', 'dept-3'];
 
       await service.findAll({}, makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }));
 
@@ -404,7 +389,7 @@ describe('DocumentsService', () => {
 
     it('still queries the repository (no more empty-page short-circuit) for a VIEWER with zero departamentos', async () => {
       documentRepository.findAll.mockResolvedValue({ data: [], total: 0, page: 2, limit: 10 });
-      userDepartmentsService.findByUserId.mockResolvedValue([]);
+      departamentos = [];
 
       const result = await service.findAll(
         { page: 2, limit: 10 },
@@ -495,7 +480,7 @@ describe('DocumentsService', () => {
     });
 
     it('throws ForbiddenException when a non-privileged user uploads to a department outside their scope', async () => {
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-2')]);
+      departamentos = ['dept-2'];
       const dto = {
         nome: 'Contrato',
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
@@ -512,7 +497,7 @@ describe('DocumentsService', () => {
     });
 
     it('allows a non-privileged user to upload to a department within their scope', async () => {
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       const created = makeDocument();
       uploadDocumentUseCase.execute.mockResolvedValue({ document: created, jaRegistrado: false });
       const dto = {
@@ -533,7 +518,7 @@ describe('DocumentsService', () => {
     });
 
     it('lets who may protocolar in the active departamento upload without one (upload só repositório)', async () => {
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-2')]);
+      departamentos = ['dept-2'];
       const created = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
       uploadDocumentUseCase.execute.mockResolvedValue({ document: created, jaRegistrado: false });
       const dto = {
@@ -573,9 +558,10 @@ describe('DocumentsService', () => {
       expect(manager.update).toHaveBeenCalledWith(Document, 'doc-1', { nome: 'Outro nome' });
     });
 
-    it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY sets the Classe', async () => {
+    it('should refuse with 403 when a user without "Classificar" sets the Classe', async () => {
+      permissoes = ['VISUALIZAR', 'EDITAR_DOCUMENTOS'];
       documentRepository.findById.mockResolvedValue(makeDocument());
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       classesService.resolverClassificacao.mockResolvedValue({
         classeId: 'classe-2',
         temporalidadeId: 'temporalidade-2',
@@ -583,15 +569,14 @@ describe('DocumentsService', () => {
 
       await expect(
         service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.VIEWER })),
-      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar documentos'));
-      expect(permissionChecker.hasPermission).toHaveBeenCalledWith('user-1', 'DOCUMENTS_CLASSIFY');
+      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar este documento'));
       expect(manager.update).not.toHaveBeenCalled();
     });
 
-    it('should reclassify when the user holds DOCUMENTS_CLASSIFY', async () => {
+    it('should reclassify when the user has "Classificar"', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument());
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
-      permissionChecker.hasPermission.mockResolvedValue(true);
+      departamentos = ['dept-1'];
+      permissoes = ['VISUALIZAR', 'CLASSIFICAR'];
       classesService.resolverClassificacao.mockResolvedValue({
         classeId: 'classe-2',
         temporalidadeId: 'temporalidade-2',
@@ -607,9 +592,10 @@ describe('DocumentsService', () => {
       );
     });
 
-    it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY moves the document into a Dossiê of another Classe', async () => {
+    it('should refuse with 403 when a user without "Classificar" moves the document into a Dossiê of another Classe', async () => {
+      permissoes = ['VISUALIZAR', 'EDITAR_DOCUMENTOS'];
       documentRepository.findById.mockResolvedValue(makeDocument());
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       dossieRepo.findOne.mockResolvedValue({
         id: 'dossie-1',
         departamentoId: 'dept-1',
@@ -621,25 +607,27 @@ describe('DocumentsService', () => {
 
       await expect(
         service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.VIEWER })),
-      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar documentos'));
+      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar este documento'));
       expect(manager.update).not.toHaveBeenCalled();
     });
 
-    it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY takes the document out of its Dossiê', async () => {
+    it('should refuse with 403 when a user without "Classificar" takes the document out of its Dossiê', async () => {
+      permissoes = ['VISUALIZAR', 'EDITAR_DOCUMENTOS'];
       documentRepository.findById.mockResolvedValue(
         makeDocument({ dossieId: 'dossie-1', classeId: null, dossie: makeDossieComClasse() }),
       );
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
 
       await expect(
         service.update('doc-1', { dossieId: null }, makeJwtPayload({ role: ROLE.VIEWER })),
-      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar documentos'));
+      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar este documento'));
       expect(manager.update).not.toHaveBeenCalled();
     });
 
-    it('should let a user without DOCUMENTS_CLASSIFY move the document into a Dossiê of the same Classe and version', async () => {
+    it('should let a user without "Classificar" move the document into a Dossiê of the same Classe and version', async () => {
+      permissoes = ['VISUALIZAR', 'EDITAR_DOCUMENTOS'];
       documentRepository.findById.mockResolvedValue(makeDocument());
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       dossieRepo.findOne.mockResolvedValue({
         id: 'dossie-1',
         departamentoId: 'dept-1',
@@ -652,13 +640,13 @@ describe('DocumentsService', () => {
 
       await service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.VIEWER }));
 
-      expect(permissionChecker.hasPermission).not.toHaveBeenCalled();
       expect(manager.update).toHaveBeenCalled();
     });
 
-    it('should not ask for DOCUMENTS_CLASSIFY when the Classe sent is the current one', async () => {
+    it('should not ask for "Classificar" when the Classe sent is the current one', async () => {
+      permissoes = ['VISUALIZAR', 'EDITAR_DOCUMENTOS'];
       documentRepository.findById.mockResolvedValue(makeDocument());
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       manager.findOneOrFail.mockResolvedValue(makeDocument());
 
       await service.update(
@@ -667,7 +655,6 @@ describe('DocumentsService', () => {
         makeJwtPayload({ role: ROLE.VIEWER }),
       );
 
-      expect(permissionChecker.hasPermission).not.toHaveBeenCalled();
     });
 
     it('should refuse with 409 when moving the document into an encerrado Dossiê', async () => {
@@ -765,7 +752,7 @@ describe('DocumentsService', () => {
     });
 
     it('forbids a non-privileged user from adopting a departamento outside their scope', async () => {
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       documentRepository.findById.mockResolvedValue(
         makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null, criadoPor: 'user-1' }),
       );
@@ -1186,7 +1173,7 @@ describe('DocumentsService', () => {
       const stream = {} as NodeJS.ReadableStream;
       documentRepository.findById.mockResolvedValue(document);
       storageService.getStream.mockResolvedValue(stream);
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
 
       const result = await service.getDownload(
         'doc-1',
@@ -1198,7 +1185,7 @@ describe('DocumentsService', () => {
 
     it('throws NotFoundException and never streams when a VIEWER is outside the departamento and has no grant', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument({ departamentoId: 'dept-2' }));
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       documentAccessDepartmentRepo.find.mockResolvedValue([adicional('dept-9')]);
 
       await expect(
@@ -1212,7 +1199,7 @@ describe('DocumentsService', () => {
       const stream = {} as NodeJS.ReadableStream;
       documentRepository.findById.mockResolvedValue(document);
       storageService.getStream.mockResolvedValue(stream);
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       documentAccessDepartmentRepo.find.mockResolvedValue([adicional('dept-1')]);
 
       const result = await service.getDownload(
@@ -1231,7 +1218,7 @@ describe('DocumentsService', () => {
       const stream = {} as NodeJS.ReadableStream;
       documentRepository.findById.mockResolvedValue(document);
       storageService.getStream.mockResolvedValue(stream);
-      userDepartmentsService.findByUserId.mockResolvedValue([]);
+      departamentos = [];
 
       const result = await service.getDownload(
         'doc-1',
@@ -1249,7 +1236,7 @@ describe('DocumentsService', () => {
       const stream = {} as NodeJS.ReadableStream;
       documentRepository.findById.mockResolvedValue(document);
       storageService.getStream.mockResolvedValue(stream);
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       documentAccessUserRepo.find.mockResolvedValue([liberacao('viewer-1')]);
 
       const result = await service.getDownload(
@@ -1264,7 +1251,7 @@ describe('DocumentsService', () => {
       documentRepository.findById.mockResolvedValue(
         makeDocument({ departamentoId: 'dept-2', nivelAcesso: NIVEL_ACESSO.SIGILOSO }),
       );
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       documentAccessUserRepo.find.mockResolvedValue([liberacao('viewer-1')]);
 
       await expect(
@@ -1280,7 +1267,7 @@ describe('DocumentsService', () => {
           nivelAcesso: NIVEL_ACESSO.SIGILOSO,
         }),
       );
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
       documentAccessUserRepo.find.mockResolvedValue([liberacao('viewer-9')]);
 
       await expect(
@@ -1292,6 +1279,7 @@ describe('DocumentsService', () => {
 
   describe('alcanceDe', () => {
     const autor = makeJwtPayload({ sub: 'autor', role: ROLE.VIEWER });
+    const noAtivo = { ...autor, departamentoAtivoId: 'dept-1' };
 
     const alcance = async (overrides: DocumentOverrides, user = autor) => {
       const document = makeDocument(overrides);
@@ -1299,26 +1287,25 @@ describe('DocumentsService', () => {
     };
 
     it('should allow altering in the own departamento and, without one, only the author', async () => {
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
 
-      expect((await alcance({ departamentoId: 'dept-1' })).podeAlterar).toBe(true);
-      expect((await alcance({ departamentoId: 'dept-2' })).podeAlterar).toBe(false);
-      expect((await alcance({ departamentoId: null, criadoPor: 'autor' })).podeAlterar).toBe(true);
-      expect((await alcance({ departamentoId: null, criadoPor: 'outro' })).podeAlterar).toBe(false);
+      const exclui = async (dados: DocumentOverrides) => (await alcance(dados, noAtivo)).acoes.includes('EXCLUIR');
+      expect(await exclui({ departamentoId: 'dept-1' })).toBe(true);
+      expect(await exclui({ departamentoId: 'dept-2' })).toBe(false);
+      expect(await exclui({ departamentoId: null, criadoPor: 'autor' })).toBe(true);
+      expect(await exclui({ departamentoId: null, criadoPor: 'outro' })).toBe(false);
     });
 
     it('should not allow altering what is only seen: a Público or an adicional of another departamento', async () => {
-      userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+      departamentos = ['dept-1'];
 
       expect(await alcance({ departamentoId: 'dept-2', nivelAcesso: NIVEL_ACESSO.PUBLICO })).toMatchObject({
         ve: true,
-        podeAlterar: false,
         acoes: ['BAIXAR'],
       });
       documentAccessDepartmentRepo.find.mockResolvedValue([adicional('dept-1')]);
       expect(await alcance({ departamentoId: 'dept-2' })).toMatchObject({
         ve: true,
-        podeAlterar: false,
         acoes: ['BAIXAR'],
       });
     });
@@ -1326,7 +1313,6 @@ describe('DocumentsService', () => {
     it.each([ROLE.ADMIN, ROLE.SUPER_ADMIN])('should keep a Sigiloso closed to %s, for reading and altering', async (role) => {
       expect(await alcance({ nivelAcesso: NIVEL_ACESSO.SIGILOSO }, makeJwtPayload({ role }))).toMatchObject({
         ve: false,
-        podeAlterar: false,
         acoes: [],
       });
     });

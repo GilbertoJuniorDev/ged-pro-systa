@@ -6,11 +6,9 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
 import { Department, ROLE } from '@ged/database';
-import type { Dossie, UserDepartment } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import type { Dossie } from '@ged/database';
+import type { JwtPayload, PermissaoDoDepartamento } from '@ged/types';
 import { ClassesService } from '../classes/classes.service';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
@@ -29,9 +27,6 @@ const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   role: ROLE.ADMIN,
   ...overrides,
 });
-
-const makeUserDepartment = (departamentoId: string): UserDepartment =>
-  ({ departamentoId }) as UserDepartment;
 
 const makeDossie = (overrides: Partial<Dossie> = {}): Dossie =>
   ({
@@ -69,9 +64,10 @@ describe('DossiesService', () => {
   let mockRepository: jest.Mocked<IDossieRepository>;
   let mockDepartmentRepository: { findOne: jest.Mock };
   let mockArquivoRepository: { findById: jest.Mock };
-  let mockUserDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
+  // Onde o VIEWER tem perfil, e o que ele permite; sem dizer, tudo menos "Acessar sigilosos".
+  let departamentos: readonly string[];
+  let permissoes: readonly PermissaoDoDepartamento[] | undefined;
   let mockClassesService: jest.Mocked<Pick<ClassesService, 'resolverClassificacao'>>;
-  let permissionChecker: { hasPermission: jest.Mock };
 
   beforeEach(async () => {
     mockRepository = {
@@ -97,8 +93,8 @@ describe('DossiesService', () => {
       findById: jest.fn(),
     };
 
-    mockUserDepartmentsService = { findByUserId: jest.fn() };
-    permissionChecker = { hasPermission: jest.fn().mockResolvedValue(false) };
+    departamentos = ['dept-1'];
+    permissoes = undefined;
 
     const testModule: TestingModule = await Test.createTestingModule({
       providers: [
@@ -107,11 +103,9 @@ describe('DossiesService', () => {
         { provide: DOSSIE_REPOSITORY, useValue: mockRepository },
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         { provide: ARQUIVO_REPOSITORY, useValue: mockArquivoRepository },
-        { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },
-        contaDoTokenEm(() => ['dept-1']),
+        contaDoTokenEm(() => departamentos, () => permissoes),
         { provide: ClassesService, useValue: mockClassesService },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: permissionChecker },
       ],
     }).compile();
 
@@ -127,7 +121,6 @@ describe('DossiesService', () => {
 
       expect(result).toEqual(page);
       expect(mockRepository.findAll).toHaveBeenCalledWith({});
-      expect(mockUserDepartmentsService.findByUserId).not.toHaveBeenCalled();
     });
 
     it('should filter by departamentoId when provided by a privileged user', async () => {
@@ -162,10 +155,7 @@ describe('DossiesService', () => {
     it('should scope a VIEWER to their departamentos via allowedDepartamentoIds', async () => {
       const page = { data: [makeDossie()], total: 1, page: 1, limit: 20 };
       mockRepository.findAll.mockResolvedValue(page);
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([
-        makeUserDepartment('dept-1'),
-        makeUserDepartment('dept-2'),
-      ]);
+      departamentos = ['dept-1', 'dept-2'];
 
       const result = await service.findAll(
         {},
@@ -179,7 +169,7 @@ describe('DossiesService', () => {
     });
 
     it('should return an empty page without querying when a VIEWER has no departamentos', async () => {
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([]);
+      departamentos = [];
 
       const result = await service.findAll(
         {},
@@ -191,7 +181,6 @@ describe('DossiesService', () => {
     });
 
     it('should return an empty page when a VIEWER filters by a departamento outside their scope', async () => {
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
 
       const result = await service.findAll(
         { departamentoId: 'dept-9' },
@@ -250,7 +239,6 @@ describe('DossiesService', () => {
 
     it('should return the dossiê for a VIEWER of the same departamento', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-1' }));
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
 
       const result = await service.findOne(
         'dossie-1',
@@ -262,7 +250,6 @@ describe('DossiesService', () => {
 
     it('should throw NotFoundException when a VIEWER accesses a dossiê outside their departamentos', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-2' }));
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
 
       await expect(
         service.findOne('dossie-1', makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER })),
@@ -404,7 +391,6 @@ describe('DossiesService', () => {
 
     it('should throw NotFoundException when a VIEWER updates a dossiê outside their departamentos', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-2' }));
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
 
       await expect(
         service.update('dossie-1', { nome: 'Outro' }, makeJwtPayload({ role: ROLE.VIEWER })),
@@ -481,21 +467,20 @@ describe('DossiesService', () => {
       expect(mockRepository.reclassificar).toHaveBeenCalledWith('dossie-1', 'classe-2', 't-2-v3');
     });
 
-    it('should refuse with 403 when a user without DOCUMENTS_CLASSIFY changes the Classe', async () => {
+    it('should refuse with 403 when a user without "Classificar" in its departamento changes the Classe', async () => {
+      departamentos = ['dept-1', 'dept-2'];
+      permissoes = ['VISUALIZAR', 'GERENCIAR_DOSSIES'];
       mockRepository.findById.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
 
       await expect(
         service.update('dossie-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.VIEWER })),
-      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar documentos'));
-      expect(permissionChecker.hasPermission).toHaveBeenCalledWith('user-1', 'DOCUMENTS_CLASSIFY');
+      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar este dossiê'));
       expect(mockRepository.reclassificar).not.toHaveBeenCalled();
     });
 
-    it('should reclassify for a user holding DOCUMENTS_CLASSIFY', async () => {
+    it('should reclassify for a user with "Classificar" there', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
-      permissionChecker.hasPermission.mockResolvedValue(true);
+      permissoes = ['VISUALIZAR', 'CLASSIFICAR'];
       mockClassesService.resolverClassificacao.mockResolvedValue({
         classeId: 'classe-2',
         temporalidadeId: 't-2',
@@ -538,7 +523,6 @@ describe('DossiesService', () => {
 
     it('should throw NotFoundException when a VIEWER removes a dossiê outside their departamentos', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-2' }));
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
 
       await expect(
         service.remove('dossie-1', makeJwtPayload({ role: ROLE.VIEWER })),

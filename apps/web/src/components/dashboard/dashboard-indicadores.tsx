@@ -113,6 +113,7 @@ function indicadoresDoModo(resumo: DashboardSummaryDto): Indicador[] {
       tone: pendencia(resumo.documentosAptosTransferencia),
       hint: 'Prazo da Fase Corrente cumprido',
       action: { href: '/documents/transferencias?aptos=1', label: 'Transferir' },
+      permissao: 'TRANSFERIR_RECOLHER',
     },
     {
       title: 'Aguardando destinação',

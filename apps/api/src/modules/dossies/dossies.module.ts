@@ -7,7 +7,6 @@ import { DossiesController } from './dossies.controller';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
-import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 import { AcessoModule } from '../acesso/acesso.module';
 import { ArquivosModule } from '../arquivos/arquivos.module';
 import { ClassesModule } from '../classes/classes.module';
@@ -17,7 +16,6 @@ import { NivelAcessoModule } from '../nivel-acesso/nivel-acesso.module';
   imports: [
     TypeOrmModule.forFeature([Dossie, Department, Document]),
     AuditLogsModule,
-    UserDepartmentsModule,
     AcessoModule,
     ArquivosModule,
     ClassesModule,

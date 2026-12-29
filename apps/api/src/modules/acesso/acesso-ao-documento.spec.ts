@@ -1,4 +1,4 @@
-import type { AcaoNoDocumento } from '@ged/types';
+import { ACOES_NO_DOCUMENTO } from '@ged/types';
 import {
   CASOS,
   DEPARTAMENTOS,
@@ -7,6 +7,7 @@ import {
   idDoAtivo,
   permissoesPorDepartamento,
   pessoa,
+  quemPode,
   type NomeDaPessoa,
 } from '../../../test/fixtures/acesso-aos-documentos';
 import type { Acesso } from './acesso';
@@ -35,13 +36,32 @@ describe('podeNoDocumento', () => {
       criadoPor: caso.autor ? idDaPessoa(caso.autor) : null,
       departamentosAdicionais: caso.adicional ? [DEPARTAMENTOS.adicional] : [],
       pessoasLiberadas: (caso.liberadas ?? []).map(idDaPessoa),
+      exclusaoPedidaPor: null,
     };
-    const quem = (acao: 'VISUALIZAR' | AcaoNoDocumento) =>
-      NOMES_DAS_PESSOAS.filter((nome) => podeNoDocumento(acessoDe(nome), acao, documento));
 
-    expect(quem('VISUALIZAR').sort()).toEqual([...caso.veem].sort());
-    expect(quem('BAIXAR').sort()).toEqual([...caso.baixam].sort());
-    expect(quem('EDITAR_DOCUMENTOS').sort()).toEqual([...caso.editam].sort());
-    expect(quem('GERENCIAR_NIVEL_ACESSO').sort()).toEqual([...caso.gerenciamNivel].sort());
+    for (const acao of ['VISUALIZAR', ...ACOES_NO_DOCUMENTO] as const) {
+      const podem = NOMES_DAS_PESSOAS.filter((nome) => podeNoDocumento(acessoDe(nome), acao, documento));
+      expect({ acao, podem: podem.sort() }).toEqual({ acao, podem: [...quemPode(caso, acao)].sort() });
+    }
   });
+
+  it.each(['gestor no dono', 'todos os departamentos', 'Super Admin'] as const)(
+    'should never let %s decide the own pedido de exclusão',
+    (nome) => {
+      const documento = {
+        nivelAcesso: 'RESTRITO',
+        departamentoId: DEPARTAMENTOS.dono,
+        criadoPor: null,
+        departamentosAdicionais: [],
+        pessoasLiberadas: [],
+      } as const;
+      const decide = (exclusaoPedidaPor: string | null) =>
+        podeNoDocumento(acessoDe(nome), 'APROVAR_EXCLUSAO', { ...documento, exclusaoPedidaPor });
+
+      expect(decide(idDaPessoa(nome))).toBe(false);
+      expect(decide(idDaPessoa('só exclui no dono'))).toBe(true);
+      // Quem pediu foi removido do sistema.
+      expect(decide(null)).toBe(true);
+    },
+  );
 });

@@ -1,4 +1,11 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { Arquivo, Dossie, NivelAcesso } from '@ged/database';
@@ -12,17 +19,13 @@ import {
 } from '@ged/database';
 import { IMPEDIMENTO_CLASSIFICACAO } from '@ged/types';
 import type { DossiesIndicadoresDto, ImpedimentoClassificacao, JwtPayload } from '@ged/types';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { departamentosQueVe, temNoDepartamento } from '../acesso/acesso';
 import { ContaAtualService } from '../acesso/conta-atual.service';
-import { PRIVILEGED_ROLES } from '../documents/access-scope';
 import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
 import type { IArquivoRepository } from '../arquivos/interfaces/arquivo-repository.interface';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { hojeComoData } from '../../common/datas/data-civil';
-import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
-import type { IPermissionChecker } from '../../common/guards/permissions.guard';
-import { assertPodeClassificar } from '../documents/authorization/can-classify';
 import {
   DOSSIE_NO_ARQUIVO,
   assertNaoMenosRestritoQueOPai,
@@ -61,12 +64,9 @@ export class DossiesService {
     private readonly departmentRepository: Repository<Department>,
     @Inject(ARQUIVO_REPOSITORY)
     private readonly arquivoRepository: IArquivoRepository,
-    private readonly userDepartmentsService: UserDepartmentsService,
     private readonly classesService: ClassesService,
     private readonly nivelAcessoCascata: NivelAcessoCascataService,
     private readonly modoUsoService: ModoUsoService,
-    @Inject(USER_PERMISSIONS_SERVICE)
-    private readonly permissionChecker: IPermissionChecker,
     private readonly contaAtual: ContaAtualService,
   ) {}
 
@@ -89,16 +89,11 @@ export class DossiesService {
     return arquivo;
   }
 
-  // null = papel privilegiado (sem restrição); caso contrário a lista de departamentoIds
-  // vinculados ao usuário (pode ser vazia).
+  // null = todos os departamentos; caso contrário, a lista dos que a pessoa vê (pode ser vazia).
   private async resolveAllowedDepartamentos(
     user: JwtPayload,
   ): Promise<readonly string[] | null> {
-    if (PRIVILEGED_ROLES.includes(user.role)) {
-      return null;
-    }
-    const departments = await this.userDepartmentsService.findByUserId(user.sub);
-    return departments.map((department) => department.departamentoId);
+    return departamentosQueVe(await this.contaAtual.acesso(user));
   }
 
   private async assertCanAccess(dossie: Dossie, user: JwtPayload): Promise<void> {
@@ -205,7 +200,7 @@ export class DossiesService {
     const { nivelAcesso, classeId, ...dados } = data;
     const reclassificar = classeId !== undefined && classeId !== current.classeId;
     if (reclassificar) {
-      await assertPodeClassificar(user, this.permissionChecker);
+      await this.assertPodeClassificar(current, user);
     }
     assertInteressadoComNome(
       data.interessadoNome !== undefined ? data.interessadoNome : current.interessadoNome,
@@ -310,14 +305,23 @@ export class DossiesService {
   private async assertSemDocumentoForaDaCorrente(id: string): Promise<void> {
     if (await this.dossieRepository.temDocumentoForaDaFaseCorrente(id)) {
       throw new ConflictException(
-        'Dossiê com documento fora da Fase Corrente não pode mudar de Classe',
+        // Não diz quais nem por quê: podem ser Documentos que a pessoa não vê.
+        'Este Dossiê guarda itens que não deixam mudar a Classe',
       );
     }
   }
 
+  // "Classificar" no departamento do Dossiê, que a pessoa já vê.
+  private async assertPodeClassificar(dossie: Dossie, user: JwtPayload): Promise<void> {
+    if (!temNoDepartamento(await this.contaAtual.acesso(user), 'CLASSIFICAR', dossie.departamentoId)) {
+      throw new ForbiddenException('Você não tem permissão para classificar este dossiê');
+    }
+  }
+
   // Validação de um Dossiê da fila antes da classificação em lote: as mesmas regras de
-  // trocar a Classe no update (aberto, Arquivo aberto, documentos na Corrente).
-  async assertPodeReceberClasse(dossie: Dossie): Promise<void> {
+  // trocar a Classe no update (permissão, aberto, Arquivo aberto, documentos na Corrente).
+  async assertPodeReceberClasse(dossie: Dossie, user: JwtPayload): Promise<void> {
+    await this.assertPodeClassificar(dossie, user);
     await this.assertPodeMudarClassificacao(dossie);
     await this.assertSemDocumentoForaDaCorrente(dossie.id);
   }
@@ -326,12 +330,17 @@ export class DossiesService {
   // entrada no mapa = pode receber Classe.
   async impedimentosDeClassificacao(
     dossies: readonly Dossie[],
+    user: JwtPayload,
   ): Promise<ReadonlyMap<string, ImpedimentoClassificacao>> {
+    const acesso = await this.contaAtual.acesso(user);
     const arquivoIds = dossies.flatMap(({ arquivoId }) => (arquivoId === null ? [] : [arquivoId]));
     const arquivosEncerrados = new Set(await this.arquivoRepository.findIdsEncerrados(arquivoIds));
 
     const impedimentos = await Promise.all(
       dossies.map(async (dossie): Promise<ImpedimentoClassificacao | null> => {
+        if (!temNoDepartamento(acesso, 'CLASSIFICAR', dossie.departamentoId)) {
+          return IMPEDIMENTO_CLASSIFICACAO.SEM_PERMISSAO;
+        }
         if (dossie.status === DOSSIE_STATUS.ENCERRADO) {
           return IMPEDIMENTO_CLASSIFICACAO.DOSSIE_ENCERRADO;
         }
@@ -339,7 +348,7 @@ export class DossiesService {
           return IMPEDIMENTO_CLASSIFICACAO.ARQUIVO_ENCERRADO;
         }
         return (await this.dossieRepository.temDocumentoForaDaFaseCorrente(dossie.id))
-          ? IMPEDIMENTO_CLASSIFICACAO.FORA_DA_CORRENTE
+          ? IMPEDIMENTO_CLASSIFICACAO.ITENS_DO_DOSSIE
           : null;
       }),
     );

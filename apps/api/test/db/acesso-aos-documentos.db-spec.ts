@@ -1,6 +1,8 @@
 import type { DataSource, EntityManager, QueryRunner } from 'typeorm';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
+  Arquivo,
+  ArquivoDepartment,
   Department,
   Document,
   DocumentAccessDepartment,
@@ -11,12 +13,16 @@ import {
   User,
   UserDepartment,
 } from '@ged/database';
-import type { Escopo, CodigoPermissao, JwtPayload } from '@ged/types';
+import { ACOES_NO_DOCUMENTO, type AcaoNoDocumento, type CodigoPermissao, type Escopo, type JwtPayload } from '@ged/types';
 import { lerAcesso } from '@/modules/acesso/acesso';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
+import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
+import { ClassificarDocumentosService, type FiltroFila, type ItemNaFila } from '@/modules/classificar-documentos/classificar-documentos.service';
+import { DashboardRepository } from '@/modules/dashboard/dashboard.repository';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { DocumentsService } from '@/modules/documents/documents.service';
 import { DossiesRepository } from '@/modules/dossies/dossies.repository';
+import { DossiesService } from '@/modules/dossies/dossies.service';
 import {
   CASOS,
   DEPARTAMENTOS,
@@ -26,6 +32,7 @@ import {
   idDoDocumento,
   permissoesPorDepartamento,
   pessoa,
+  quemPode,
   type NomeDaPessoa,
 } from '../fixtures/acesso-aos-documentos';
 import { createTestDataSource } from './test-database';
@@ -39,6 +46,8 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
   let repository: DocumentsRepository;
   let documents: DocumentsService;
   let dossies: DossiesRepository;
+  let fila: ClassificarDocumentosService;
+  let dashboard: DashboardRepository;
   let conta: ContaAtualService;
   let dossieId: string;
 
@@ -122,14 +131,20 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
       naoUsado,
       repo(DocumentAccessDepartment),
       repo(DocumentAccessUser),
-      { findByUserId: () => Promise.resolve([]) } as never,
       naoUsado,
       naoUsado,
-      naoUsado,
-      naoUsado,
+      { permite: () => Promise.resolve(true) } as never,
       conta,
     );
     dossies = new DossiesRepository(repo(Dossie), repo(Document));
+    const arquivos = new ArquivosRepository(
+      repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User),
+    );
+    fila = new ClassificarDocumentosService(
+      new DossiesService(dossies, naoUsado, arquivos, naoUsado, naoUsado, naoUsado, conta),
+      documents, naoUsado, naoUsado, conta,
+    );
+    dashboard = new DashboardRepository(repo(Document), repo(Arquivo), repo(Department), repo(User), repo(Dossie));
   });
 
   afterAll(async () => {
@@ -138,21 +153,32 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
     await dataSource?.destroy();
   });
 
-  const ACOES = [
-    ['BAIXAR', 'baixam'],
-    ['EDITAR_DOCUMENTOS', 'editam'],
-    ['GERENCIAR_NIVEL_ACESSO', 'gerenciamNivel'],
-  ] as const;
-
-  const documentosQue = (quem: NomeDaPessoa, campo: 'veem' | 'baixam' | 'editam' | 'gerenciamNivel'): string[] =>
-    CASOS.filter((caso) => (caso[campo] as readonly string[]).includes(quem))
+  /** Os Documentos do gabarito em que a pessoa pode isto. */
+  const documentosQue = (quem: NomeDaPessoa, acao: 'VISUALIZAR' | AcaoNoDocumento): string[] =>
+    CASOS.filter((caso) => quemPode(caso, acao).includes(quem))
       .map(({ documento }) => documento)
       .sort();
+
+  const temEmAlgum = (quem: NomeDaPessoa, codigo: CodigoPermissao): boolean =>
+    pessoa(quem).superAdmin === true ||
+    (pessoa(quem).empresa ?? []).includes('ACESSAR_TODOS_DEPARTAMENTOS') ||
+    permissoesPorDepartamento(quem).some(([, permissoes]) => permissoes.includes(codigo));
+
+  /** Com todos os Documentos neste estado, desfeito ao fim. */
+  async function comTodos(campos: string, trabalho: () => Promise<void>): Promise<void> {
+    await manager.query('SAVEPOINT estado');
+    try {
+      await manager.query(`UPDATE documents SET ${campos} WHERE dossie_id = $1`, [dossieId]);
+      await trabalho();
+    } finally {
+      await manager.query('ROLLBACK TO SAVEPOINT estado');
+    }
+  }
 
   describe.each(ATIVAS)('%s', (nome) => {
     it('should list and count exactly the documents this person sees', async () => {
       const { data, total } = await documents.findAll({ dossieId, limit: 100 }, token(nome));
-      const visiveis = documentosQue(nome, 'veem');
+      const visiveis = documentosQue(nome, 'VISUALIZAR');
 
       expect(data.map((d) => d.nome).sort()).toEqual(visiveis);
       expect(total).toBe(visiveis.length);
@@ -170,7 +196,7 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
         abertos.push((resposta as Document).nome);
       }
 
-      expect(abertos.sort()).toEqual(documentosQue(nome, 'veem'));
+      expect(abertos.sort()).toEqual(documentosQue(nome, 'VISUALIZAR'));
     });
 
     it('should download only with the permission, and say in the list what can be done', async () => {
@@ -184,12 +210,82 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
       const { data } = await documents.findAll({ dossieId, limit: 100 }, token(nome));
       const alcanceDe = await documents.alcanceDe(data, token(nome));
 
-      expect(baixados.sort()).toEqual(documentosQue(nome, 'baixam'));
-      expect([...baixados, ...recusados].sort()).toEqual(documentosQue(nome, 'veem'));
-      for (const [acao, campo] of ACOES) {
+      expect(baixados.sort()).toEqual(documentosQue(nome, 'BAIXAR'));
+      expect([...baixados, ...recusados].sort()).toEqual(documentosQue(nome, 'VISUALIZAR'));
+      for (const acao of ACOES_NO_DOCUMENTO) {
         const podem = data.filter((d) => alcanceDe(d).acoes.includes(acao)).map((d) => d.nome);
-        expect({ acao, podem: podem.sort() }).toEqual({ acao, podem: documentosQue(nome, campo) });
+        expect({ acao, podem: podem.sort() }).toEqual({ acao, podem: documentosQue(nome, acao) });
       }
+    });
+
+    it.each([
+      ['a Lixeira', 'GERENCIAR_LIXEIRA', "excluido_em = now(), motivo_exclusao = 'x'",
+        (departamentoId?: string) => documents.findAllNaLixeira({ limit: 100, departamentoId }, token(nome))],
+      ['Exclusões pendentes', 'APROVAR_EXCLUSAO', "exclusao_solicitada_em = now(), motivo_exclusao_solicitada = 'x'",
+        (departamentoId?: string) => documents.findAllComExclusaoPendente({ limit: 100, departamentoId }, token(nome))],
+    ] as const)('should list in %s what this person sees, and say on which they can act', async (_fila, acao, estado, listar) => {
+      await comTodos(estado, async () => {
+        if (!temEmAlgum(nome, acao)) {
+          await expect(listar()).rejects.toThrow(ForbiddenException);
+          return;
+        }
+        const { data, total } = await listar();
+        const alcanceDe = await documents.alcanceDe(data, token(nome));
+
+        expect(data.map((d) => d.nome).sort()).toEqual(documentosQue(nome, 'VISUALIZAR'));
+        expect(total).toBe(data.length);
+        const podem = data.filter((d) => alcanceDe(d).acoes.includes(acao)).map((d) => d.nome);
+        expect(podem.sort()).toEqual(documentosQue(nome, acao));
+        // Filtrar por qualquer departamento, até um em que não pode nada, só reduz a mesma lista.
+        for (const departamentoId of Object.values(DEPARTAMENTOS)) {
+          const filtrada = await listar(departamentoId);
+          const dele = data.filter((d) => d.departamentoId === departamentoId);
+          expect(filtrada.data.map((d) => d.nome).sort()).toEqual(dele.map((d) => d.nome).sort());
+          expect(filtrada.total).toBe(dele.length);
+        }
+      });
+    });
+
+    it('should list in Classificar what this person sees, and as many as the Dashboard says', async () => {
+      await comTodos('dossie_id = NULL', async () => {
+        if (!temEmAlgum(nome, 'CLASSIFICAR')) {
+          await expect(fila.listarDocumentos({}, token(nome))).rejects.toThrow(ForbiddenException);
+          await expect(fila.listarDossies({}, token(nome))).rejects.toThrow(ForbiddenException);
+          return;
+        }
+        const avulsos = await fila.listarDocumentos({ limit: 100 }, token(nome));
+        const pastas = await fila.listarDossies({ limit: 100 }, token(nome));
+
+        expect(avulsos.data.map(({ item }) => item.nome).sort()).toEqual(documentosQue(nome, 'VISUALIZAR'));
+        expect(avulsos.total).toBe(avulsos.data.length);
+        // Sem departamento de destino escolhido, todo item que a pessoa classifica e edita está livre.
+        const livres = avulsos.data.filter(({ impedimento }) => impedimento === null).map(({ item }) => item.nome);
+        expect(livres.sort()).toEqual(
+          documentosQue(nome, 'CLASSIFICAR').filter(
+            (documento) =>
+              CASOS.find((caso) => caso.documento === documento)?.departamento !== null ||
+              documentosQue(nome, 'EDITAR_DOCUMENTOS').includes(documento),
+          ),
+        );
+        const pendentes = await dashboard.countPendentesClassificacao({
+          acesso: await conta.acesso(token(nome)),
+          accessScope: null,
+        });
+        expect(pendentes).toBe(avulsos.total + pastas.total);
+
+        for (const departamentoId of Object.values(DEPARTAMENTOS)) {
+          for (const [listar, { data }] of [
+            [(f: FiltroFila) => fila.listarDocumentos(f, token(nome)), avulsos],
+            [(f: FiltroFila) => fila.listarDossies(f, token(nome)), pastas],
+          ] as const) {
+            const situacao = (itens: readonly ItemNaFila<Document | Dossie>[]) =>
+              itens.map(({ item, impedimento }) => [item.nome, impedimento]).sort();
+            const filtrada = await listar({ limit: 100, departamentoId });
+            const doDepartamento = (data as readonly ItemNaFila<Document | Dossie>[]).filter(({ item }) => item.departamentoId === departamentoId);
+            expect(situacao(filtrada.data)).toEqual(situacao(doDepartamento));
+          }
+        }
+      });
     });
   });
 

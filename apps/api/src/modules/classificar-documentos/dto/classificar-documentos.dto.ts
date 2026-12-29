@@ -1,5 +1,5 @@
 import { ArrayMaxSize, IsArray, IsOptional, IsUUID } from 'class-validator';
-import { MAX_ITENS_POR_LOTE } from '@ged/types';
+import { MAX_ITENS_POR_LOTE, type ItemNaoClassificado } from '@ged/types';
 
 export class ClassificarDocumentosDto {
   // Classe folha aplicada a todos os itens do lote.
@@ -27,9 +27,12 @@ export class ClassificarDocumentosDto {
 export class ClassificacaoEmLoteResponseDto {
   readonly dossiesClassificados!: number;
   readonly documentosClassificados!: number;
+  // Os que ficaram de fora, com o motivo.
+  readonly itensNaoClassificados!: readonly ItemNaoClassificado[];
 
   constructor(partial: ClassificacaoEmLoteResponseDto) {
     this.dossiesClassificados = partial.dossiesClassificados;
     this.documentosClassificados = partial.documentosClassificados;
+    this.itensNaoClassificados = partial.itensNaoClassificados;
   }
 }

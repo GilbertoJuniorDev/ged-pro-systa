@@ -25,16 +25,12 @@ import type { AcaoNoDocumento, DocumentosIndicadoresDto, JwtPayload } from '@ged
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { exigirStorage } from '../storage/storage-indisponivel';
-import { acoesNoDocumento, podeNoDestino, podeNoDocumento } from '../acesso/acesso-ao-documento';
+import { temNoDepartamento, type Acesso } from '../acesso/acesso';
+import { abreFila, acoesNoDocumento, podeNoDestino, podeNoDocumento } from '../acesso/acesso-ao-documento';
 import { ContaAtualService } from '../acesso/conta-atual.service';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { hojeComoData } from '../../common/datas/data-civil';
-import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
-import type { IPermissionChecker } from '../../common/guards/permissions.guard';
-import { assertPodeClassificar } from './authorization/can-classify';
-import { podeAlterarDocumento, resolveAccessScope } from './access-scope';
 import { validadeComoData } from './validade';
 import {
   DOCUMENTO_NO_DOSSIE,
@@ -110,9 +106,8 @@ const SEM_LIBERACOES: LiberacoesDeAcesso = { acessoDepartamentoIds: [], acessoUs
 // O que a pessoa pode em um Documento.
 export interface AlcanceDoDocumento {
   readonly ve: boolean;
-  // Para os atos que ainda seguem o escopo antigo (`access-scope.ts`): classificar, transferir,
-  // recolher, excluir e a Lixeira. Editar e o Nível de acesso estão em `acoes`.
-  readonly podeAlterar: boolean;
+  // Vê também o Dossiê em que ele está. Um Público ou liberado abre a quem não vê o Dossiê.
+  readonly veODossie: boolean;
   readonly acoes: readonly AcaoNoDocumento[];
   readonly liberacoes: LiberacoesDeAcesso;
 }
@@ -120,8 +115,18 @@ export interface AlcanceDoDocumento {
 const RECUSA: Readonly<Record<AcaoNoDocumento, string>> = {
   BAIXAR: 'Você não tem permissão para baixar este documento',
   EDITAR_DOCUMENTOS: 'Você não tem permissão para editar este documento',
+  EXCLUIR: 'Você não tem permissão para excluir este documento',
+  GERENCIAR_LIXEIRA: 'Você não tem permissão para restaurar este documento',
+  CLASSIFICAR: 'Você não tem permissão para classificar este documento',
   GERENCIAR_NIVEL_ACESSO: 'Você não tem permissão para gerenciar o nível de acesso deste documento',
+  TRANSFERIR_RECOLHER: 'Você não tem permissão para transferir ou recolher este documento',
+  APROVAR_EXCLUSAO: 'Você não tem permissão para aprovar ou recusar a exclusão deste documento',
 };
+
+const RECUSA_DA_FILA = {
+  GERENCIAR_LIXEIRA: 'Você não tem permissão para ver a Lixeira',
+  APROVAR_EXCLUSAO: 'Você não tem permissão para ver os pedidos de exclusão',
+} as const;
 
 export interface AdocaoDeTemporalidade {
   readonly document: Document;
@@ -172,13 +177,10 @@ export class DocumentsService {
     private readonly documentAccessDepartmentRepo: Repository<DocumentAccessDepartment>,
     @InjectRepository(DocumentAccessUser)
     private readonly documentAccessUserRepo: Repository<DocumentAccessUser>,
-    private readonly userDepartmentsService: UserDepartmentsService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly applyConfidentiality: ApplyDocumentConfidentialityUseCase,
     private readonly modoUsoService: ModoUsoService,
-    @Inject(USER_PERMISSIONS_SERVICE)
-    private readonly permissionChecker: IPermissionChecker,
     private readonly contaAtual: ContaAtualService,
   ) {}
 
@@ -194,25 +196,24 @@ export class DocumentsService {
     documents: readonly Document[],
     user: JwtPayload,
   ): Promise<(document: Document) => AlcanceDoDocumento> {
-    const [acesso, escopoDeEscrita, liberacoes] = await Promise.all([
+    const [acesso, liberacoes] = await Promise.all([
       this.contaAtual.acesso(user),
-      resolveAccessScope(user, this.userDepartmentsService),
       this.liberacoesDe(documents.map(({ id }) => id)),
     ]);
     return (document) => {
       const doDocumento = liberacoes(document.id);
-      const { nivelAcesso, departamentoId, criadoPor } = document;
+      const { nivelAcesso, departamentoId, criadoPor, dossie } = document;
       const noAcesso = {
         nivelAcesso,
         departamentoId,
         criadoPor,
         departamentosAdicionais: doDocumento.acessoDepartamentoIds,
         pessoasLiberadas: doDocumento.acessoUsuarioIds,
+        exclusaoPedidaPor: document.exclusaoSolicitadaPor,
       };
-      const ve = podeNoDocumento(acesso, 'VISUALIZAR', noAcesso);
       return {
-        ve,
-        podeAlterar: ve && podeAlterarDocumento(noAcesso, escopoDeEscrita),
+        ve: podeNoDocumento(acesso, 'VISUALIZAR', noAcesso),
+        veODossie: !!dossie && temNoDepartamento(acesso, 'VISUALIZAR', dossie.departamentoId),
         acoes: acoesNoDocumento(acesso, noAcesso),
         liberacoes: doDocumento,
       };
@@ -319,66 +320,46 @@ export class DocumentsService {
     user: JwtPayload,
   ): Promise<Document> {
     const { document, alcance } = await this.carregarVisivel(id, user);
-    const falta = acoes.find((acao) => !alcance.acoes.includes(acao));
-    if (falta !== undefined) {
-      throw new ForbiddenException(RECUSA[falta]);
-    }
+    exigir(acoes, alcance);
     return document;
   }
 
-  // Escopo antigo, até o #88 (ver AlcanceDoDocumento.podeAlterar): fora dele, 404.
-  async findOneParaAlterar(id: string, user: JwtPayload): Promise<Document> {
-    const { document, alcance } = await this.carregarVisivel(id, user);
-    if (!alcance.podeAlterar) {
-      throw new NotFoundException('Documento não encontrado');
-    }
-    return document;
-  }
-
-  // Só o que o usuário pode restaurar: além de ver, alterar.
-  async findAllNaLixeira(
-    filter: FiltroDeExclusao,
-    user: JwtPayload,
-  ): Promise<PaginatedDocuments> {
+  // A Lixeira que a pessoa vê, inclusive o que ela não pode restaurar (`acoes` diz).
+  async findAllNaLixeira(filter: FiltroDeExclusao, user: JwtPayload): Promise<PaginatedDocuments> {
     return this.documentRepository.findAll({
       ...filter,
       lixeira: true,
-      ...(await this.soOsAlteraveisPor(user)),
+      acesso: await this.acessoAFila('GERENCIAR_LIXEIRA', user),
     });
   }
 
-  // Pedidos de exclusão que o usuário pode decidir: além de ver, alterar, como na Lixeira.
-  async findAllComExclusaoPendente(
-    filter: FiltroDeExclusao,
-    user: JwtPayload,
-  ): Promise<PaginatedDocuments> {
+  // Os pedidos de exclusão que a pessoa vê, inclusive os que ela não pode decidir, como os dela.
+  async findAllComExclusaoPendente(filter: FiltroDeExclusao, user: JwtPayload): Promise<PaginatedDocuments> {
     return this.documentRepository.findAll({
       ...filter,
       exclusaoPendente: true,
-      ...(await this.soOsAlteraveisPor(user)),
+      acesso: await this.acessoAFila('APROVAR_EXCLUSAO', user),
     });
   }
 
-  private async soOsAlteraveisPor(
-    user: JwtPayload,
-  ): Promise<Pick<ConsultaDeDocumentos, 'acesso' | 'escopoDeEscrita'>> {
-    const [acesso, escopoDeEscrita] = await Promise.all([
-      this.contaAtual.acesso(user),
-      resolveAccessScope(user, this.userDepartmentsService),
-    ]);
-    return { acesso, escopoDeEscrita };
+  private async acessoAFila(codigo: keyof typeof RECUSA_DA_FILA, user: JwtPayload): Promise<Acesso> {
+    const acesso = await this.contaAtual.acesso(user);
+    if (!abreFila(acesso, codigo)) {
+      throw new ForbiddenException(RECUSA_DA_FILA[codigo]);
+    }
+    return acesso;
   }
 
   // Exclusão direta (RED): o Documento vai para a Lixeira. No GED a rota é recusada pela
   // política de modo — lá a exclusão passa pelo pedido aprovado (#44), que termina no mesmo
   // `enviarParaLixeira`.
   async excluir(id: string, motivo: string, user: JwtPayload): Promise<Document> {
-    const document = await this.findOneParaAlterar(id, user);
+    const document = await this.findOnePara(['EXCLUIR'], id, user);
     return this.enviarParaLixeira(document, motivo, user.sub);
   }
 
   // Operação única de envio à Lixeira (exclusão direta e exclusão aprovada). Não verifica
-  // escopo — quem chama já carregou o documento com `findOneParaAlterar`. Não toca o
+  // acesso — quem chama já carregou o documento com `findOnePara`. Não toca o
   // Conteúdo: ele só sai do Storage na purga definitiva. Um pedido de exclusão pendente
   // perde o objeto e é encerrado junto.
   enviarParaLixeira(document: Document, motivo: string, excluidoPor: string): Promise<Document> {
@@ -393,7 +374,7 @@ export class DocumentsService {
   // Exclusão pendente (GED): o pedido fica no Documento até outro usuário aprová-lo ou
   // recusá-lo, ou até a restauração cancelá-lo.
   async solicitarExclusao(id: string, motivo: string, user: JwtPayload): Promise<Document> {
-    const document = await this.findOneParaAlterar(id, user);
+    const document = await this.findOnePara(['EXCLUIR'], id, user);
     if (exclusaoPendenteDe(document) !== null) {
       throw new ConflictException('Já existe um pedido de exclusão pendente para este documento');
     }
@@ -446,13 +427,15 @@ export class DocumentsService {
     id: string,
     user: JwtPayload,
   ): Promise<{ anterior: Document; pedido: ExclusaoPendenteResponse }> {
-    const anterior = await this.findOneParaAlterar(id, user);
+    const { document: anterior, alcance } = await this.carregarVisivel(id, user);
     const pedido = exclusaoPendenteDe(anterior);
+    // A decisão de acesso já recusa o próprio pedido; aqui, só o motivo que se diz.
+    if (pedido?.solicitadaPor === user.sub) {
+      throw new ForbiddenException('O pedido de exclusão deve ser decidido por outro usuário');
+    }
+    exigir(['APROVAR_EXCLUSAO'], alcance);
     if (pedido === null) {
       throw new ConflictException('O documento não tem pedido de exclusão pendente');
-    }
-    if (pedido.solicitadaPor === user.sub) {
-      throw new ForbiddenException('O pedido de exclusão deve ser decidido por outro usuário');
     }
     return { anterior, pedido };
   }
@@ -465,8 +448,9 @@ export class DocumentsService {
     if (!anterior || (anterior.excluidoEm === null && pedido === null)) {
       throw new NotFoundException('Documento não encontrado na Lixeira');
     }
-    // Mesmo portão de findOneParaAlterar (o Documento pode estar na Lixeira).
-    if (!(await this.alcanceDe([anterior], user))(anterior).podeAlterar) {
+    // Como `carregarVisivel`, que não abre o que está na Lixeira.
+    const alcance = (await this.alcanceDe([anterior], user))(anterior);
+    if (!alcance.ve) {
       throw new NotFoundException('Documento não encontrado na Lixeira');
     }
     if (pedido !== null) {
@@ -477,9 +461,11 @@ export class DocumentsService {
           'Só quem pediu a exclusão pode cancelá-la; os demais devem recusar o pedido',
         );
       }
+      exigir(['EXCLUIR'], alcance);
       const document = await this.decidirPedido(id, pedido, SEM_PEDIDO_DE_EXCLUSAO);
       return { tipo: 'PEDIDO_CANCELADO', document, anterior };
     }
+    exigir(['GERENCIAR_LIXEIRA'], alcance);
     // A purga, ou outra restauração, pode ter terminado depois da leitura acima.
     const document = await this.documentRepository.restaurarDaLixeira(id);
     if (document === null) {
@@ -522,7 +508,8 @@ export class DocumentsService {
     data: UpdateDocumentInputData,
     actingUser: JwtPayload,
   ): Promise<Document> {
-    const current = await this.findOnePara(acoesExigidas(data), id, actingUser);
+    const { document: current, alcance } = await this.carregarVisivel(id, actingUser);
+    exigir(acoesExigidas(data), alcance);
     const novoDepartamentoId = await this.resolverMudancaDeDepartamento(
       current,
       data.departamentoId,
@@ -537,7 +524,7 @@ export class DocumentsService {
     ) {
       // Classificar é atribuir a Classe — a própria ou a de um Dossiê, ao entrar nele ou
       // sair dele — e com ela a versão de Temporalidade fixada.
-      await assertPodeClassificar(actingUser, this.permissionChecker);
+      exigir(['CLASSIFICAR'], alcance);
     }
     if (
       classificacao !== null &&
@@ -719,10 +706,10 @@ export class DocumentsService {
   }
 
   // Fase só muda por ato humano (transferir, recolher), auditado pelo controller. Nenhum
-  // job altera Fase. Os atos de Fase e Temporalidade carregam o documento no escopo de
-  // acesso do usuário: fora dele, 404 antes de qualquer escrita.
+  // job altera Fase. Os atos de Fase e Temporalidade carregam o documento pela decisão de
+  // acesso: sem ver, 404, e sem a permissão, 403, antes de qualquer escrita.
   async transferir(id: string, user: JwtPayload): Promise<MudancaDeFase> {
-    const document = await this.findOneParaAlterar(id, user);
+    const document = await this.findOnePara(['TRANSFERIR_RECOLHER'], id, user);
     if (document.temporalidadeId === null) {
       throw new ConflictException(
         `Documento sem ${await this.oQueFaltaParaOPrazo(document)} não pode ser transferido de fase`,
@@ -737,7 +724,7 @@ export class DocumentsService {
   // Recolhimento: Intermediária → Permanente, só para Destinação Guarda permanente (da
   // versão de Temporalidade fixada no Documento).
   async recolher(id: string, user: JwtPayload): Promise<MudancaDeFase> {
-    const document = await this.findOneParaAlterar(id, user);
+    const document = await this.findOnePara(['TRANSFERIR_RECOLHER'], id, user);
     if (!document.temporalidade) {
       throw new ConflictException(
         `Documento sem ${await this.oQueFaltaParaOPrazo(document)} não pode ser recolhido`,
@@ -900,6 +887,14 @@ export class DocumentsService {
   }
 }
 
+// Para quem já vê o Documento: sem uma destas permissões nele, 403.
+function exigir(acoes: readonly AcaoNoDocumento[], alcance: AlcanceDoDocumento): void {
+  const falta = acoes.find((acao) => !alcance.acoes.includes(acao));
+  if (falta !== undefined) {
+    throw new ForbiddenException(RECUSA[falta]);
+  }
+}
+
 // Classe e versão de Temporalidade a gravar no Documento, e a Classe que passa a valer
 // para ele (a própria, se avulso; a do Dossiê, se contido).
 interface Classificacao {
@@ -919,13 +914,15 @@ const DO_NIVEL_DE_ACESSO: ReadonlySet<string> = new Set([
   'exigeCadastro',
 ] satisfies readonly (keyof UpdateDocumentInputData)[]);
 
+// Mudar só a Classe é classificar, e não editar.
 function acoesExigidas(data: UpdateDocumentInputData): readonly AcaoNoDocumento[] {
   const campos = Object.entries(data).flatMap(([campo, valor]) => (valor === undefined ? [] : [campo]));
-  const doNivel = campos.filter((campo) => DO_NIVEL_DE_ACESSO.has(campo));
-  return [
-    ...(doNivel.length < campos.length || campos.length === 0 ? (['EDITAR_DOCUMENTOS'] as const) : []),
-    ...(doNivel.length > 0 ? (['GERENCIAR_NIVEL_ACESSO'] as const) : []),
+  const edita = campos.some((campo) => campo !== 'classeId' && !DO_NIVEL_DE_ACESSO.has(campo));
+  const exigidas = [
+    ...(edita || campos.length === 0 ? (['EDITAR_DOCUMENTOS'] as const) : []),
+    ...(campos.some((campo) => DO_NIVEL_DE_ACESSO.has(campo)) ? (['GERENCIAR_NIVEL_ACESSO'] as const) : []),
   ];
+  return exigidas.length > 0 ? exigidas : ['CLASSIFICAR'];
 }
 
 // Ao Protocolar, o padrão (Restrito, sem liberações) não é escolha de ninguém e não exige nada.

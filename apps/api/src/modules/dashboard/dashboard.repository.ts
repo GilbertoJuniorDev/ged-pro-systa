@@ -15,7 +15,7 @@ import {
 import type { NivelAcesso, DestinacaoFinal, DocumentFase } from '@ged/database';
 import { FILTRO_VALIDADE } from '@ged/types';
 import { FUSO_DA_INSTANCIA } from '@ged/utils';
-import type { Acesso } from '../acesso/acesso';
+import { departamentosQueVe, type Acesso } from '../acesso/acesso';
 import { aplicarFiltroDeArquivos } from '../arquivos/filtro-arquivos';
 import {
   aguardandoDestinacaoSqlFragment,
@@ -229,11 +229,11 @@ export class DashboardRepository implements IDashboardRepository {
   // As duas listas da fila Classificar documentos: Documentos avulsos sem Classe, inclusive os sem
   // departamento, e Dossiês sem Classe. Documento em Dossiê sem Classe conta pelo Dossiê.
   async countPendentesClassificacao(filtro: DashboardFiltro): Promise<number> {
-    const { accessScope, departamentoId } = filtro;
+    const { acesso, departamentoId } = filtro;
     const dossies = this.dossieRepo.createQueryBuilder('dossie');
     aplicarFiltroDeDossies(dossies, {
       departamentoId,
-      allowedDepartamentoIds: accessScope?.userDepartamentoIds,
+      allowedDepartamentoIds: departamentosQueVe(acesso) ?? undefined,
       semClasse: true,
     });
     const [avulsos, semClasse] = await Promise.all([

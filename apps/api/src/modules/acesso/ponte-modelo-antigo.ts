@@ -11,17 +11,13 @@ import { lerAcesso, temEmAlgumDepartamento } from './acesso';
  * permissões antigos para perfis, e sai inteira no ticket #96.
  *
  * Uma checagem antiga (`@Permissions`, `@Roles`, `user.role`, `hasPermission`) passa por aqui até
- * a sua parte do sistema ser migrada (#86 a #91); vale em qualquer departamento, porque a antiga
- * não sabe de qual fala. As da empresa já saíram daqui: use `@ExigePermissao`. Checagem nova não usa a ponte: use `lerAcesso`,
- * `temNaEmpresa` e `temNoDepartamento` (`acesso.ts`).
+ * a sua parte do sistema ser migrada; faltam as dos Arquivos e Dossiês (#89). Vale em qualquer
+ * departamento, porque a antiga não sabe de qual fala. As da empresa e as dos Documentos já saíram
+ * daqui: use `@ExigePermissao` e `acesso-ao-documento.ts`. Checagem nova não usa a ponte.
  */
 
 /** Permissão antiga → a que a substitui. Sem equivalente (LOGS_VIEW, as criadas pela tela): ninguém. */
 const PERMISSAO_EQUIVALENTE = new Map<string, CodigoPermissao>([
-  ['DOCUMENTS_EDIT', 'EDITAR_DOCUMENTOS'],
-  ['DOCUMENTS_DELETE', 'EXCLUIR'],
-  ['DOCUMENTS_APPROVE_DELETE', 'APROVAR_EXCLUSAO'],
-  ['DOCUMENTS_CLASSIFY', 'CLASSIFICAR'],
   ['DOCUMENTS_MANAGE_CONFIDENTIALITY', 'GERENCIAR_NIVEL_ACESSO'],
   ['DOSSIES_MANAGE', 'GERENCIAR_DOSSIES'],
   ['ARQUIVOS_MANAGE', 'GERENCIAR_ARQUIVOS'],

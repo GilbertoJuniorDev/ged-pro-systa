@@ -196,11 +196,19 @@ export const PERMISSOES_DO_DEPARTAMENTO: readonly PermissaoDoDepartamento[] = LI
   permissao.escopo === 'DEPARTAMENTO' ? [permissao.codigo] : [],
 );
 
-/** O que as respostas de Documento informam que a pessoa pode fazer nele. */
-export type AcaoNoDocumento = Extract<
-  PermissaoDoDepartamento,
-  'BAIXAR' | 'EDITAR_DOCUMENTOS' | 'GERENCIAR_NIVEL_ACESSO'
->;
+/** O que se pode fazer num Documento, além de vê-lo: cada resposta dele diz quais a pessoa pode (`acoes`). */
+export const ACOES_NO_DOCUMENTO = [
+  'BAIXAR',
+  'EDITAR_DOCUMENTOS',
+  'EXCLUIR',
+  'GERENCIAR_LIXEIRA',
+  'CLASSIFICAR',
+  'GERENCIAR_NIVEL_ACESSO',
+  'TRANSFERIR_RECOLHER',
+  'APROVAR_EXCLUSAO',
+] as const satisfies readonly PermissaoDoDepartamento[];
+
+export type AcaoNoDocumento = (typeof ACOES_NO_DOCUMENTO)[number];
 
 export interface Permissao extends DefinicaoDePermissao {
   readonly codigo: CodigoPermissao;

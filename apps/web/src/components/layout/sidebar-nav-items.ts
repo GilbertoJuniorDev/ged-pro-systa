@@ -78,6 +78,7 @@ export const WORK_ITEMS: readonly NavItem[] = [
       {
         label: 'Transferências',
         href: '/documents/transferencias',
+        requiredPermission: 'TRANSFERIR_RECOLHER',
         iconPaths: [
           'M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4',
         ],

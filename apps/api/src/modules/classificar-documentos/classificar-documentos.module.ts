@@ -1,6 +1,4 @@
 import { Module as NestModule } from '@nestjs/common';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { ClassesModule } from '../classes/classes.module';
 import { DocumentsModule } from '../documents/documents.module';
@@ -19,6 +17,6 @@ import { ClassificarEmLoteUseCase } from './use-cases/classificar-em-lote.use-ca
     AcessoModule,
   ],
   controllers: [ClassificarDocumentosController],
-  providers: [ClassificarDocumentosService, ClassificarEmLoteUseCase, RolesGuard, PermissionsGuard],
+  providers: [ClassificarDocumentosService, ClassificarEmLoteUseCase],
 })
 export class ClassificarDocumentosModule {}

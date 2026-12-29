@@ -47,6 +47,7 @@ const DOSSIE: DossieDto = {
   departamentoId: FIN.id, arquivoId: null, nivelAcesso: 'RESTRITO', interessadoNome: null, interessadoDocumento: null,
   classeId: CLASSE.id, temporalidadeId: null, documentsCount: 0, ...DATAS,
 };
+const EDITA_E_CLASSIFICA = ['EDITAR_DOCUMENTOS', 'CLASSIFICAR'] as const;
 const DOCUMENTO: DocumentDto = {
   id: 'doc-1', nome: 'Contrato', descricao: null, validade: null, vencido: false, nivelAcesso: 'PUBLICO', departamentoId: FIN.id,
   classeId: null, classe: null, temporalidadeId: null, temporalidadeVersao: null, dossieId: null,
@@ -163,7 +164,7 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'classificação do Documento',
-    janela: <EditDocumentClassificationDialog document={DOCUMENTO} onClose={onClose} />,
+    janela: <EditDocumentClassificationDialog document={{ ...DOCUMENTO, acoes: EDITA_E_CLASSIFICA }} onClose={onClose} />,
     titulo: 'Alterar classificação',
     mudar: () => escolher('Classe', '010 — Pessoal'),
     digitado: () => expect(screen.getByRole('button', { name: 'Classe' })).toHaveTextContent('010 — Pessoal'),
@@ -312,7 +313,7 @@ it('should keep the typed values when the Arquivo is refreshed behind the window
 });
 
 it('should keep the Classe, and suggest the active departamento, for a Documento without one', async () => {
-  const semDepartamento = { ...DOCUMENTO, departamentoId: null };
+  const semDepartamento = { ...DOCUMENTO, departamentoId: null, acoes: EDITA_E_CLASSIFICA };
   const atualizar = await abrir(<EditDocumentClassificationDialog document={semDepartamento} onClose={onClose} />);
   expect(screen.getByRole('button', { name: 'Departamento' })).toHaveTextContent('Financeiro');
   escolher('Classe', '010 — Pessoal');
@@ -370,7 +371,7 @@ it('should name the document to transfer, and close only when the transfer works
   const padrao = api.get.getMockImplementation();
   api.get.mockImplementation(async (rota: string, opcoes) =>
     rota.startsWith('/documents?')
-      ? pagina({ ...DOCUMENTO, classe: CLASSE, temporalidadeId: 't1', aptoTransferencia: true, podeAlterar: true })
+      ? pagina({ ...DOCUMENTO, classe: CLASSE, temporalidadeId: 't1', aptoTransferencia: true, acoes: ['TRANSFERIR_RECOLHER'] })
       : padrao?.(rota, opcoes),
   );
   api.patch.mockRejectedValueOnce(new Error('Falha simulada')).mockResolvedValueOnce({});

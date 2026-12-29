@@ -23,7 +23,7 @@ const DOSSIE = {
   arquivoId: 'a1', classeId: null, documentsCount: 0,
 };
 const DOCUMENTO = {
-  id: 'doc-1', nome: 'Contrato', validade: null, vencido: false, podeAlterar: true, nivelAcesso: 'PUBLICO',
+  id: 'doc-1', nome: 'Contrato', validade: null, vencido: false, acoes: ['CLASSIFICAR', 'EDITAR_DOCUMENTOS'], nivelAcesso: 'PUBLICO',
   departamentoId: FIN.id, classeId: null, classe: null, dossieId: null, dossie: null, fase: 'CORRENTE',
   numeroProtocolo: '2026/000001', arquivoNome: 'c.pdf', arquivoTamanho: 10, exclusaoPendente: null,
 };
@@ -78,7 +78,7 @@ beforeEach(() => {
     const { pathname } = new URL(path, 'http://ged.local');
     return Promise.resolve(respostas[pathname] ?? { data: [], total: 0, page: 1, limit: 20 });
   });
-  post.mockResolvedValue({ dossiesClassificados: 0, documentosClassificados: 1 });
+  post.mockResolvedValue({ dossiesClassificados: 0, documentosClassificados: 1, itensNaoClassificados: [] });
 });
 
 describe('Indicadores dos documentos', () => {

@@ -153,7 +153,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     documents = new DocumentsService(
       new DocumentsRepository(repo(Document)),
       naoUsado, naoUsado, naoUsado, naoUsado, repo(DocumentAccessDepartment), repo(DocumentAccessUser),
-      userDepartments, naoUsado, naoUsado, modo, naoUsado, conta,
+      naoUsado, naoUsado, modo, conta,
     );
     const arquivosRepository = new ArquivosRepository(
       repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User),
@@ -164,9 +164,9 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     );
     const dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),
-      naoUsado, arquivosRepository, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado, conta,
+      naoUsado, arquivosRepository, naoUsado, naoUsado, naoUsado, conta,
     );
-    fila = new ClassificarDocumentosService(dossies, documents, naoUsado, naoUsado);
+    fila = new ClassificarDocumentosService(dossies, documents, naoUsado, naoUsado, conta);
     papeis = [
       ['SUPER_ADMIN', usuario(ROLE.SUPER_ADMIN, SUPER_ADMIN)],
       ['ADMIN', usuario(ROLE.ADMIN, ADMIN)],

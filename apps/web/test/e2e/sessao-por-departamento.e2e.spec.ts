@@ -160,7 +160,7 @@ test('com um perfil em cada departamento, as ações mudam na troca e quando o p
   await comoAdmin('PATCH', `/users/${sara}`, com(PERFIL_PRONTO.PROTOCOLISTA));
   await expect(protocolar()).toBeVisible({ timeout: 60_000 });
   await expect(protocoloNoMenu()).toBeVisible();
-  await expect(lixeira()).toBeVisible();
+  await expect(lixeira()).toHaveCount(0); // quem protocola exclui, mas não gerencia a Lixeira
 
   await comoAdmin('PATCH', `/users/${sara}`, com(null));
   await expect(page).toHaveURL(/\/selecionar-departamento$/, { timeout: 60_000 });

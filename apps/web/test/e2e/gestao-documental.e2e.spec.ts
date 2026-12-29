@@ -133,7 +133,7 @@ test.afterAll(async () => {
   }
 });
 
-test('lote recusado diz o que o impediu e não perde a seleção nem a Classe; sem o item, é classificado', async () => {
+test('o lote classifica o que pode; o que ficou de fora continua na seleção, com o motivo', async () => {
   test.setTimeout(120_000);
   const [primeiro, segundo] = avulsos as readonly [Item, Item, Item];
   await page.goto(FILA);
@@ -150,22 +150,18 @@ test('lote recusado diz o que o impediu e não perde a seleção nem a Classe; s
   classificados.add(segundo.id);
 
   await lote(page).getByRole('button', { name: 'Classificar 2 selecionados' }).click();
+  classificados.add(primeiro.id);
   const recusa = lote(page).getByRole('alert');
-  await expect(recusa).toContainText('Nenhum item foi classificado.');
+  await expect(recusa).toContainText('Parte do lote foi classificada.');
   await expect(recusa.getByRole('listitem')).toHaveCount(1);
   await expect(recusa.getByRole('listitem')).toContainText(segundo.nome);
-  await expect(lote(page).getByRole('button', { name: 'Classe', exact: true })).toHaveText(classe);
-  await expect(lote(page).getByRole('button', { name: 'Classificar 2 selecionados' })).toBeEnabled();
-  await expect(page.getByRole('checkbox', { name: `Selecionar ${primeiro.nome}` })).toBeChecked();
-  await expect(linha(page, segundo.nome)).toHaveCount(0);
+  await expect(aviso(page, '1 documento classificado')).toBeVisible();
+  await expect(lote(page).getByRole('button', { name: 'Classificar 1 selecionado' })).toBeVisible();
+  for (const { nome } of [primeiro, segundo]) await expect(linha(page, nome)).toHaveCount(0);
+  await expect.poll(() => total(documentos(page))).toBe(antes - 2);
 
   await recusa.getByRole('button', { name: 'Tirar da seleção' }).click();
   await expect(recusa).toHaveCount(0);
-  await lote(page).getByRole('button', { name: 'Classificar 1 selecionado' }).click();
-  classificados.add(primeiro.id);
-  await expect(aviso(page, '1 documento classificado')).toBeVisible();
-  await expect(linha(page, primeiro.nome)).toHaveCount(0);
-  await expect.poll(() => total(documentos(page))).toBe(antes - 2);
   await expect(lote(page).getByRole('button', { name: 'Classificar selecionados' })).toBeDisabled();
 });
 
@@ -189,11 +185,11 @@ test('usuário comum: o que não pode classificar não é selecionável e diz po
 
   const tela = await entrarComoUsuarioComum(browser);
   await tela.goto(FILA);
-  const alheio = documentos(tela).getByRole('row').filter({ hasText: 'só quem o protocolou' }).first();
+  const alheio = documentos(tela).getByRole('row').filter({ hasText: 'só o classifica quem o protocolou' }).first();
   await expect(alheio).toContainText('Sem departamento');
   const caixa = alheio.getByRole('checkbox');
   await expect(caixa).toBeDisabled();
-  await expect(caixa).toHaveAccessibleDescription(/só quem o protocolou, com permissão para editar/);
+  await expect(caixa).toHaveAccessibleDescription(/só o classifica quem o protocolou/);
   await expect(alheio.getByRole('button')).toHaveCount(0);
 
   await tela.getByRole('checkbox', { name: 'Selecionar todos os Documentos avulsos' }).click();

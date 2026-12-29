@@ -89,3 +89,8 @@ export function temEmAlgumDepartamento(acesso: Acesso, codigo: CodigoPermissao):
 export function departamentosEmQueTem(acesso: Acesso, codigo: CodigoPermissao): string[] {
   return [...acesso.departamentos].flatMap(([id, perfil]) => (perfil.permissoes.includes(codigo) ? [id] : []));
 }
+
+/** Os departamentos cujos Dossiês a pessoa vê. Nulo: todos. */
+export function departamentosQueVe(acesso: Acesso): readonly string[] | null {
+  return temEmTodosOsDepartamentos(acesso, 'VISUALIZAR') ? null : departamentosEmQueTem(acesso, 'VISUALIZAR');
+}

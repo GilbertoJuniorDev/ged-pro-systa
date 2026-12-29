@@ -125,7 +125,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 
 - **Indicadores**: `StatFilters`. Cada um é um link, e o número é o total da lista que ele abre, com a busca e os demais filtros mantidos. Os totais vêm da API, com os filtros da lista e sem a página: nunca os conte em `data`. Com filtro ligado, passe `note` dizendo o que contam.
 - **Filtros**: `FilterBar` com `FilterSelect` (`onSearch` quando as opções passam de uma página). O estado é o endereço, por `useExplorerParams`: `setParams` para mudar, `hrefFor` para links. Valor inválido no endereço vale como nenhum. Filtro novo entra em `ExplorerParams`, em `FILTROS` e em `setTab`.
-- **Menu da linha**: `rowActions` (`components/documents/row-actions.ts`) fixa ordem, nomes e ícones. Baixar e Editar de um Documento seguem só `acoes` do item, que a API informa, e não a permissão no Departamento ativo: um Público se baixa sem perfil. Classificar, transferir e excluir ainda pedem a permissão **e** `podeAlterar` (#88).
+- **Menu da linha**: `rowActions` (`components/documents/row-actions.ts`) fixa ordem, nomes e ícones. O que se faz com um Documento segue só `acoes` do item, que a API informa, e não a permissão no Departamento ativo: um Público se baixa sem perfil. A permissão no Departamento ativo abre a tela da fila; o item que a pessoa vê e não pode tratar fica na lista, sem ação nem seleção, e diz por quê.
 - **Trilha**: `ExplorerBreadcrumb`, no topo da página.
 - **Arquivos**: `ArquivosList` é a mesma lista no Acervo e em `/documents/arquivos`; mude-a num lugar só. Não há tela de detalhe: abrir um Arquivo é `/documents?arquivo=<id>` (`ArquivoPanel`), com os dados e os atos dele, e o endereço antigo desvia no `middleware.ts`. Os atos vêm de `useArquivoAcoes`, e Remover depende de `temDossies`, não de `dossiesCount`, que só conta os do Departamento ativo.
 - **Dossiês**: `DossiesTable` serve à aba, a Avulsos e ao Arquivo aberto. Dentro de um item, os filtros do endereço são da lista de onde se veio: só a busca do próprio nível vale.
@@ -135,7 +135,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 
 **Detalhe do Documento** (`/documents/[id]`):
 
-- `GET /documents/:id` traz `podeAlterar`, `acoes` (baixar, editar, gerenciar o Nível de acesso), `departamentoNome` (mesmo inativo ou de fora), `protocoladoPor` e `protocoladoPorId`. O que está em `acoes` aparece só por ela; classificar, transferir e excluir, com a permissão **e** `podeAlterar` (#88). Excluir fica sempre no menu (`alwaysMenu`).
+- `GET /documents/:id` traz `acoes` (o que a pessoa pode fazer com ele), `departamentoNome` (mesmo inativo ou de fora), `protocoladoPor` e `protocoladoPorId`. Cada ação aparece só por `acoes`; dar Classe, com as regras de `components/documents/atos-de-classificacao.ts`. Excluir fica sempre no menu (`alwaysMenu`).
 - **Dossiê e Arquivo**: `useLocalizacaoDoDocumento` lê cada um na rota dele. Quem decide o acesso é a API: num 404, a trilha e os campos não dizem o nome. Não acrescente esses nomes à resposta do Documento.
 - **Ciclo de vida** (`components/documents/ciclo-de-vida.tsx`, só GED): mostra só datas que a API envia e, sem data, o motivo. Não calcule prazo nem estimativa na web.
 - Campo vazio diz "Não informado"; não o esconda.
@@ -143,8 +143,8 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 
 **Gestão documental** (só GED; a barreira do RED é a do layout, `SomenteGed`):
 
-- **Classificar**: cada item da fila traz `impedimento` e `diasSemClasse`, da API. Com impedimento, o item aparece, não é selecionável nem tem ação, e o motivo sai de `impedimentos.ts`; não o deduza na tela. O lote é tudo ou nada: recusado, `error.details` (`ApiError.details`) lista os itens que o impediram, e a seleção e a Classe ficam como estavam.
-- **Transferências**: a lista tem tudo o que está em Fase Corrente. O que ainda não pode ser transferido aparece com o motivo (`SituacaoTransferencia`), nunca é filtrado na web, para o total bater com a lista e com o Dashboard.
+- **Classificar**: cada item da fila traz `impedimento` e `diasSemClasse`, da API. Com impedimento, o item aparece, não é selecionável nem tem ação, e o motivo sai de `impedimentos.ts`; não o deduza na tela. O lote grava o que pode: o que ficou de fora vem em `itensNaoClassificados`, com o motivo, e continua na seleção. Se nada pôde ser gravado, a mesma lista vem em `error.details` (`ApiError.details`).
+- **Transferências**: a lista tem tudo o que está em Fase Corrente. O que ainda não pode ser transferido aparece com o motivo (`SituacaoTransferencia` ou, por falta de permissão, a nota da linha), nunca é filtrado na web, para o total bater com a lista e com o Dashboard.
 - Clique real, com administrador e com usuário comum: `test/e2e/gestao-documental.e2e.spec.ts` (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`).
 
 **Plano de Classificação e Tabela de Temporalidade** (`components/admin/plano-classificacao/` e `documents/temporalidade/`):

@@ -15,7 +15,7 @@ interface Props {
   readonly onRecusar: (documento: DocumentDto) => void;
 }
 
-/** Pedidos de exclusão. Ninguém decide o próprio pedido: nele não há ações. */
+/** Pedidos de exclusão que a pessoa vê. O que ela não pode decidir, como o dela, não tem ações e diz por quê. */
 export function ExclusoesPendentesTable({
   itens,
   error,
@@ -24,7 +24,7 @@ export function ExclusoesPendentesTable({
   onAprovar,
   onRecusar,
 }: Props) {
-  const proprioPedido = (doc: DocumentDto) => doc.exclusaoPendente?.solicitadaPor === usuarioId;
+  const podeDecidir = (doc: DocumentDto): boolean => doc.acoes?.includes('APROVAR_EXCLUSAO') === true;
 
   return (
     <ListTable
@@ -44,8 +44,12 @@ export function ExclusoesPendentesTable({
           header: 'Motivo',
           cell: (doc) => doc.exclusaoPendente?.motivo,
           note: (doc) =>
-            proprioPedido(doc) && (
-              <span className="text-xs text-muted-foreground">Seu pedido: outro usuário decide</span>
+            !podeDecidir(doc) && (
+              <span className="text-xs text-muted-foreground">
+                {doc.exclusaoPendente?.solicitadaPor === usuarioId
+                  ? 'Seu pedido: outro usuário decide'
+                  : 'Você não pode decidir este pedido.'}
+              </span>
             ),
           className: 'break-words md:max-w-xs',
         },
@@ -68,12 +72,12 @@ export function ExclusoesPendentesTable({
       }}
       rowHref={(doc) => `/documents/${doc.id}`}
       actions={(doc) =>
-        proprioPedido(doc)
-          ? []
-          : [
+        podeDecidir(doc)
+          ? [
               { label: 'Recusar', onSelect: () => onRecusar(doc) },
               { label: 'Aprovar', tone: 'danger', onSelect: () => onAprovar(doc) },
             ]
+          : []
       }
     />
   );
