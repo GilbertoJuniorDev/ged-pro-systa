@@ -117,6 +117,7 @@ describe('Protocolar e editar Documentos (integration)', () => {
       ['taking the departamentos out', 'Restrito com departamento adicional', { accessDepartamentoIds: [] }],
       ['showing it on the portal', 'Público', { destaque: true }],
       ['changing who downloads it on the portal', 'Público', { exigeCadastro: true }],
+      ['taking it off the portal', 'Público', { isActive: false }],
     ])('should ask for "Gerenciar Nível de acesso" for %s', async (_caso, titulo, dados) => {
       const antes = { gravado: { ...app.gravado(caso(titulo)) }, liberacoes: app.liberacoes(caso(titulo)) };
 

@@ -913,6 +913,8 @@ const DO_NIVEL_DE_ACESSO: ReadonlySet<string> = new Set([
   'nivelAcesso',
   'accessDepartamentoIds',
   'accessUserIds',
+  // O portal só mostra os ativos.
+  'isActive',
   'destaque',
   'exigeCadastro',
 ] satisfies readonly (keyof UpdateDocumentInputData)[]);
