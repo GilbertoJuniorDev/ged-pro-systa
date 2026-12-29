@@ -8,6 +8,7 @@ import {
   type ArquivoDto,
   type DepartmentListItemDto,
   type DocumentDto,
+  type DossieDto,
   type PaginatedResult,
   type TipoDocumentalDto,
 } from '@ged/types';
@@ -175,6 +176,7 @@ test.afterAll(async () => {
       for (const { id } of await deTeste<DocumentDto>('/documents')) {
         await comoAdmin('DELETE', `/documents/${id}`, { motivo: 'Fim do e2e' });
       }
+      for (const { id } of await deTeste<DossieDto>('/dossies')) await comoAdmin('DELETE', `/dossies/${id}`);
       for (const { id } of await deTeste<ArquivoDto>('/arquivos')) await comoAdmin('DELETE', `/arquivos/${id}`);
     }
   } finally {
@@ -298,6 +300,16 @@ test('Documento: com Leitura se vê e baixa; com Edição se edita, menos o que 
   await expect(classificacao).toContainText('Só muda para quem pode editar os documentos do departamento dele.');
   await expect(classificacao.getByRole('button', { name: 'Departamento', exact: true })).toHaveCount(0);
   await expect(classificacao.getByRole('button', { name: 'Dossiê' })).toBeEnabled();
+
+  // Num Dossiê do departamento dono, que ela não vê, o Documento fica onde está.
+  const dossie = await comoAdmin<DossieDto>('POST', '/dossies', { nome: `${NOME} dossiê`, departamentoId: outro.id });
+  await comoAdmin('PATCH', `/documents/${documento.id}`, { dossieId: dossie.id });
+  await abrirDocumento(page);
+  await page.getByRole('button', { name: 'Alterar classificação' }).click();
+  await expect(classificacao.getByRole('button', { name: 'Dossiê' })).toHaveText('Dossiê a que você não tem acesso');
+  await expect(classificacao.getByRole('button', { name: 'Dossiê' })).toBeDisabled();
+  await expect(classificacao).toContainText('Só quem vê este dossiê pode tirar o documento dele.');
+  await expect(page.locator('body')).not.toContainText(dossie.nome);
 });
 
 test('a Auditoria diz o tipo de antes e o de depois', async () => {
@@ -308,8 +320,8 @@ test('a Auditoria diz o tipo de antes e o de depois', async () => {
     await dono.getByRole('button', { name: 'Filtrar' }).click();
     const registros = dono.getByRole('table', { name: 'Registros de auditoria' }).locator('tbody').getByRole('row');
     await expect(registros.first()).toContainText(ato);
-    // No Arquivo, o último é a edição pelo departamento adicional.
-    await registros.nth(codigo === 'ATUALIZAR_ARQUIVO' ? 1 : 0).getByRole('button').click();
+    // O último é a edição pelo departamento adicional, no Arquivo, e a entrada no Dossiê, no Documento.
+    await registros.nth(1).getByRole('button').click();
     const mudanca = janela(dono, 'Detalhes do registro').getByRole('table', { name: 'Alterações' }).getByRole('row')
       .filter({ hasText: 'Departamentos adicionais' });
     await expect(mudanca.getByRole('cell')).toHaveText([
