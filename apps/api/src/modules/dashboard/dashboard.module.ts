@@ -6,6 +6,7 @@ import { DashboardService } from './dashboard.service';
 import { DashboardController } from './dashboard.controller';
 import { DASHBOARD_REPOSITORY } from './interfaces/dashboard-repository.interface';
 import { SubscriptionModule } from '../subscription/subscription.module';
+import { AcessoModule } from '../acesso/acesso.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 
 @NestModule({
@@ -13,6 +14,7 @@ import { UserDepartmentsModule } from '../user-departments/user-departments.modu
     TypeOrmModule.forFeature([Document, Arquivo, Department, User, Dossie]),
     SubscriptionModule,
     UserDepartmentsModule,
+    AcessoModule,
   ],
   controllers: [DashboardController],
   providers: [

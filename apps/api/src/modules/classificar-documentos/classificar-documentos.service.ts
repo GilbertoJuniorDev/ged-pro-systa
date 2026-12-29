@@ -101,12 +101,12 @@ export class ClassificarDocumentosService {
       { ...filtro, semDossie: true, semClasse: true },
       user,
     );
-    const podeAlterar = await this.documentsService.alteravelPor(user);
+    const alcanceDe = await this.documentsService.alcanceDe(pagina.data, user);
     return {
       ...pagina,
       data: pagina.data.map((item) => ({
         item,
-        impedimento: impedimentoDoDocumento(item, podeAlterar),
+        impedimento: impedimentoDoDocumento(item, alcanceDe(item).podeAlterar),
         diasSemClasse: diasSemClasse({
           createdAt: item.createdAt,
           semClasseDesde: item.semClasseDesde && toIsoDate(item.semClasseDesde),
@@ -258,9 +258,9 @@ function recusaDoLote(falhas: readonly Falha[]): HttpException {
 
 function impedimentoDoDocumento(
   documento: Document,
-  podeAlterar: (documento: Document) => boolean,
+  podeAlterar: boolean,
 ): ImpedimentoClassificacao | null {
-  if (!podeAlterar(documento)) return IMPEDIMENTO_CLASSIFICACAO.SEM_ALCANCE;
+  if (!podeAlterar) return IMPEDIMENTO_CLASSIFICACAO.SEM_ALCANCE;
   if (documento.fase !== DOCUMENT_FASE.CORRENTE) return IMPEDIMENTO_CLASSIFICACAO.FORA_DA_CORRENTE;
   return null;
 }

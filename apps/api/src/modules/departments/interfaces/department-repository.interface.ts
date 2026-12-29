@@ -1,5 +1,6 @@
 import type { Department } from '@ged/database';
 import type { DepartmentColor, DepartmentIcon } from '@ged/types';
+import type { Acesso } from '../../acesso/acesso';
 
 export interface CreateDepartmentData {
   readonly nome: string;
@@ -20,12 +21,12 @@ export interface UpdateDepartmentData {
 
 export type DepartmentComContagens = Department & {
   readonly usuariosCount: number;
-  // Fora da Lixeira, como na lista de Documentos.
+  // Os que a pessoa vê, fora da Lixeira, como na lista de Documentos.
   readonly documentosCount: number;
 };
 
 export interface IDepartmentRepository {
-  findAllComContagens(): Promise<DepartmentComContagens[]>;
+  findAllComContagens(acesso: Acesso): Promise<DepartmentComContagens[]>;
   findById(id: string): Promise<Department | null>;
   findByName(nome: string): Promise<Department | null>;
   findBySigla(sigla: string): Promise<Department | null>;

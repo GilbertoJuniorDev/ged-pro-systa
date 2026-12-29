@@ -17,6 +17,7 @@ import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { IDossieRepository } from './interfaces/dossie-repository.interface';
+import { acessoDoToken, contaDoTokenEm } from '../../../test/fakes/acesso.fakes';
 
 // Modo RED: Classe opcional. A obrigatoriedade no GED é coberta em
 // test/integration/classificar-documentos.integration.spec.ts.
@@ -107,6 +108,7 @@ describe('DossiesService', () => {
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         { provide: ARQUIVO_REPOSITORY, useValue: mockArquivoRepository },
         { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },
+        contaDoTokenEm(() => ['dept-1']),
         { provide: ClassesService, useValue: mockClassesService },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         { provide: USER_PERMISSIONS_SERVICE, useValue: permissionChecker },
@@ -202,7 +204,7 @@ describe('DossiesService', () => {
   });
 
   describe('countDocumentsByDossie', () => {
-    it('should pass a null access scope for a privileged user', async () => {
+    it('should count what a privileged user sees', async () => {
       mockRepository.countDocumentsByDossie.mockResolvedValue(new Map([['dossie-1', 5]]));
 
       const result = await service.countDocumentsByDossie(
@@ -211,22 +213,22 @@ describe('DossiesService', () => {
       );
 
       expect(result.get('dossie-1')).toBe(5);
-      expect(mockRepository.countDocumentsByDossie).toHaveBeenCalledWith(['dossie-1'], null);
+      expect(mockRepository.countDocumentsByDossie).toHaveBeenCalledWith(
+        ['dossie-1'],
+        acessoDoToken(makeJwtPayload({ role: ROLE.ADMIN })),
+      );
     });
 
-    it('should pass a real access scope for a non-privileged user', async () => {
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+    it('should count what a non-privileged user sees through their departamentos', async () => {
       mockRepository.countDocumentsByDossie.mockResolvedValue(new Map());
 
-      await service.countDocumentsByDossie(
-        ['dossie-1'],
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
-      );
+      const viewer = makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER });
+      await service.countDocumentsByDossie(['dossie-1'], viewer);
 
-      expect(mockRepository.countDocumentsByDossie).toHaveBeenCalledWith(['dossie-1'], {
-        userId: 'viewer-1',
-        userDepartamentoIds: ['dept-1'],
-      });
+      expect(mockRepository.countDocumentsByDossie).toHaveBeenCalledWith(
+        ['dossie-1'],
+        acessoDoToken(viewer, ['dept-1']),
+      );
     });
   });
 

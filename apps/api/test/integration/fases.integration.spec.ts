@@ -341,10 +341,7 @@ describe('Fases do Documento (integration)', () => {
         },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
-          useValue: {
-            find: jest.fn().mockResolvedValue([]),
-            exists: jest.fn().mockResolvedValue(false),
-          },
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         {
           provide: getRepositoryToken(DocumentAccessUser),

@@ -1,4 +1,5 @@
 import type { DashboardClasseCount, DashboardTipoDocumentalCount } from '@ged/types';
+import type { Acesso } from '../../acesso/acesso';
 import type { AccessScope } from '../../documents/access-scope';
 
 export const DASHBOARD_REPOSITORY = 'DASHBOARD_REPOSITORY';
@@ -42,7 +43,9 @@ export interface DashboardDepartamentoCountRow {
 }
 
 export interface DashboardFiltro {
-  // null = papel privilegiado (SUPER_ADMIN/ADMIN), sem restrição. Ver `resolveAccessScope`.
+  // De quem é o Dashboard: conta só os Documentos que a pessoa vê.
+  readonly acesso: Acesso;
+  // Dos Arquivos e Dossiês, como nas suas listas (até o #89). null = todos os departamentos.
   readonly accessScope: AccessScope | null;
   // Sem ele, conta tudo o que o usuário vê.
   readonly departamentoId?: string;
@@ -74,8 +77,7 @@ export interface IDashboardRepository {
     filtro: DashboardFiltro,
     desdeMes: string,
   ): Promise<DashboardDocumentosPorMesRow[]>;
-  // Sempre sem escopo — a rota que consome este método já é ADMIN/SUPER_ADMIN-only.
-  countPorDepartamento(): Promise<DashboardDepartamentoCountRow[]>;
+  countPorDepartamento(acesso: Acesso): Promise<DashboardDepartamentoCountRow[]>;
   countUsuariosAtivos(): Promise<number>;
   countDepartamentos(): Promise<number>;
 }

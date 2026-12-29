@@ -10,6 +10,7 @@ import { DepartmentsController } from './departments.controller';
 import { DepartmentsService, DEPARTMENT_REPOSITORY } from './departments.service';
 import type { CreateDepartmentDto } from './dto/create-department.dto';
 import type { UpdateDepartmentDto } from './dto/update-department.dto';
+import { contaDoToken } from '../../../test/fakes/acesso.fakes';
 
 const makeDepartment = (overrides: Partial<Department> = {}): Department =>
   ({
@@ -64,6 +65,7 @@ describe('DepartmentsController', () => {
         DepartmentsService,
         { provide: DEPARTMENT_REPOSITORY, useValue: mockRepository },
         { provide: AuditLogsService, useValue: auditLogsService },
+        contaDoToken,
       ],
     })
       .overrideGuard(PermissaoDaEmpresaGuard)
@@ -83,13 +85,13 @@ describe('DepartmentsController', () => {
       ];
       jest.spyOn(departmentsService, 'findAll').mockResolvedValue(departments);
 
-      const result = await controller.findAll();
+      const result = await controller.findAll(makeJwtPayload());
 
       expect(result).toHaveLength(2);
       expect(result[0]).toEqual(
         expect.objectContaining({ id: 'dept-1', nome: 'Financeiro' }),
       );
-      expect(departmentsService.findAll).toHaveBeenCalledTimes(1);
+      expect(departmentsService.findAll).toHaveBeenCalledWith(makeJwtPayload());
     });
   });
 

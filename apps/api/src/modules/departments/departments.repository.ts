@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Department, Document, UserDepartment } from '@ged/database';
+import type { Acesso } from '../acesso/acesso';
 import { aplicarFiltroDeDocumentos } from '../documents/filtro-documentos';
 import type {
   IDepartmentRepository,
@@ -27,7 +28,7 @@ export class DepartmentsRepository implements IDepartmentRepository {
     private readonly repo: Repository<Department>,
   ) {}
 
-  async findAllComContagens(): Promise<DepartmentComContagens[]> {
+  async findAllComContagens(acesso: Acesso): Promise<DepartmentComContagens[]> {
     const { manager } = this.repo;
     const documentosQb = manager
       .createQueryBuilder(Document, 'document')
@@ -35,7 +36,7 @@ export class DepartmentsRepository implements IDepartmentRepository {
       .select('document.departamento_id', 'departamentoId')
       .addSelect('COUNT(*)::int', 'total')
       .groupBy('document.departamento_id');
-    aplicarFiltroDeDocumentos(documentosQb, {});
+    aplicarFiltroDeDocumentos(documentosQb, { acesso });
 
     const departments = await this.repo.find({ order: { nome: 'ASC' } });
     const usuarios = porDepartamento(

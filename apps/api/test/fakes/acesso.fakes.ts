@@ -1,20 +1,69 @@
 import { getDataSourceToken } from '@nestjs/typeorm';
-import { Perfil, User } from '@ged/database';
-import type { JwtPayload, PermissaoDaEmpresa } from '@ged/types';
+import { Perfil, User, type Document } from '@ged/database';
+import {
+  PERMISSOES_DO_DEPARTAMENTO,
+  type JwtPayload,
+  type PermissaoDaEmpresa,
+  type PermissaoDoDepartamento,
+} from '@ged/types';
+import type { Acesso } from '@/modules/acesso/acesso';
+import { podeNoDocumento } from '@/modules/acesso/acesso-ao-documento';
+import { podeAlterarDocumento } from '@/modules/documents/access-scope';
+import type { ConsultaDeDocumentos } from '@/modules/documents/interfaces/document-repository.interface';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { BancoFalso } from './banco.fakes';
 
+/** Tudo o que um perfil de departamento pode ter, menos "Acessar sigilosos". */
+const DO_DEPARTAMENTO = PERMISSOES_DO_DEPARTAMENTO.filter((codigo) => codigo !== 'ACESSAR_SIGILOSOS');
+
 /**
- * Para testes que não tratam de quem é a pessoa: vale o papel escrito no token de teste, sem banco.
- * Em produção o papel vem sempre do banco (`acesso-por-perfil.integration.spec.ts`).
+ * O papel do token traduzido para perfis: ADMIN acessa todos os departamentos; os demais, só os
+ * dados aqui, com tudo o que um perfil de departamento permite menos "Acessar sigilosos".
  */
-export const contaDoToken = {
+export function acessoDoToken(
+  { sub, role }: JwtPayload,
+  departamentoIds: readonly string[] = [],
+  permissoes: readonly PermissaoDoDepartamento[] = DO_DEPARTAMENTO,
+): Acesso {
+  return {
+    usuarioId: sub,
+    ativo: true,
+    superAdmin: role === 'SUPER_ADMIN',
+    empresa:
+      role === 'ADMIN'
+        ? { id: 'administrador', nome: 'Administrador', permissoes: ['ACESSAR_TODOS_DEPARTAMENTOS'] }
+        : null,
+    departamentos: new Map(
+      departamentoIds.map((id) => [id, { id: 'gestor', nome: 'Gestor documental', permissoes }]),
+    ),
+  };
+}
+
+/**
+ * Para testes que não tratam de quem é a pessoa: vale o papel escrito no token de teste, sem banco,
+ * com um perfil de gestor em cada departamento dado aqui. Em produção tudo vem sempre do banco
+ * (`acesso-por-perfil.integration.spec.ts` e `documentos-ver-e-baixar.integration.spec.ts`).
+ */
+export const contaDoTokenEm = (departamentosDe: (sub: string) => readonly string[] | Promise<readonly string[]>) => ({
   provide: ContaAtualService,
   useValue: {
     resolver: (token: JwtPayload): Promise<JwtPayload> => Promise.resolve(token),
+    acesso: async (token: JwtPayload): Promise<Acesso> =>
+      acessoDoToken(token, token.role === 'VIEWER' ? await departamentosDe(token.sub) : []),
     perfil: () => Promise.resolve({ permissoesDaEmpresa: [], departamentos: [] }),
   },
-};
+});
+
+export const contaDoToken = contaDoTokenEm(() => []);
+
+/** Para repositórios falsos: o que a consulta devolve a quem pede, de um Documento sem liberações. */
+export function alcancadoPela(
+  { acesso, escopoDeEscrita }: ConsultaDeDocumentos,
+  { nivelAcesso, departamentoId, criadoPor }: Pick<Document, 'nivelAcesso' | 'departamentoId' | 'criadoPor'>,
+): boolean {
+  const documento = { nivelAcesso, departamentoId, criadoPor, departamentosAdicionais: [], pessoasLiberadas: [] };
+  return podeNoDocumento(acesso, 'VISUALIZAR', documento) && podeAlterarDocumento(documento, escopoDeEscrita ?? null);
+}
 
 /** O banco em que cada pessoa dos tokens de teste, pelo `sub`, tem estas permissões da empresa. */
 export function bancoComPermissoes(

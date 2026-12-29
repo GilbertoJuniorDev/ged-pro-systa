@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Document, DOCUMENT_FASE, DOSSIE_STATUS, Dossie } from '@ged/database';
-import { accessScopeSqlFragment } from '../documents/access-scope';
+import type { Acesso } from '../acesso/acesso';
+import { documentosVisiveisSql } from '../acesso/acesso-ao-documento';
 import { aplicarFiltroDeDossies } from './filtro-dossies';
 import type {
   IDossieRepository,
@@ -137,25 +138,21 @@ export class DossiesRepository implements IDossieRepository {
 
   async countDocumentsByDossie(
     dossieIds: readonly string[],
-    accessScope: { readonly userId: string; readonly userDepartamentoIds: readonly string[] } | null,
+    acesso: Acesso,
   ): Promise<Map<string, number>> {
     if (dossieIds.length === 0) {
       return new Map();
     }
-    const qb = this.documentRepo
+    const { sql, parametros } = documentosVisiveisSql(acesso);
+    const rows = await this.documentRepo
       .createQueryBuilder('document')
       .select('document.dossie_id', 'dossieId')
       .addSelect('COUNT(*)', 'count')
       .where('document.dossie_id = ANY(:dossieIds)', { dossieIds: [...dossieIds] })
       .andWhere('document.excluido_em IS NULL')
-      .groupBy('document.dossie_id');
-
-    if (accessScope) {
-      const { userId, userDepartamentoIds } = accessScope;
-      qb.andWhere(accessScopeSqlFragment('document'), { userDepartamentoIds, userId });
-    }
-
-    const rows = await qb.getRawMany<{ dossieId: string; count: string }>();
+      .andWhere(sql, parametros)
+      .groupBy('document.dossie_id')
+      .getRawMany<{ dossieId: string; count: string }>();
     return new Map(rows.map((row) => [row.dossieId, Number(row.count)]));
   }
 }

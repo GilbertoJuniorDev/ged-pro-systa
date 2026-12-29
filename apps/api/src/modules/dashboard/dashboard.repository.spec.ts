@@ -1,5 +1,6 @@
 import type { Repository } from 'typeorm';
 import type { Arquivo, Department, Document, Dossie, User } from '@ged/database';
+import { acessoDoToken } from '../../../test/fakes/acesso.fakes';
 import { DashboardRepository } from './dashboard.repository';
 
 interface FakeQueryBuilder {
@@ -26,6 +27,8 @@ function fakeQueryBuilder(total: number): FakeQueryBuilder {
   return qb;
 }
 
+const acesso = acessoDoToken({ sub: 'user-1', email: 'u@ged.local', role: 'VIEWER' }, ['dept-1']);
+
 describe('DashboardRepository.countPendentesClassificacao', () => {
   let documentos: FakeQueryBuilder;
   let dossies: FakeQueryBuilder;
@@ -46,7 +49,7 @@ describe('DashboardRepository.countPendentesClassificacao', () => {
   });
 
   it('should count the fila Classificar documentos: Dossiês and Documentos avulsos without Classe', async () => {
-    await expect(repository.countPendentesClassificacao({ accessScope: null })).resolves.toBe(5);
+    await expect(repository.countPendentesClassificacao({ acesso, accessScope: null })).resolves.toBe(5);
 
     expect(documentos.condicoes).toEqual(
       expect.arrayContaining([
@@ -62,6 +65,7 @@ describe('DashboardRepository.countPendentesClassificacao', () => {
 
   it('should scope the Dossiês to the user departamentos, like the fila', async () => {
     await repository.countPendentesClassificacao({
+      acesso,
       accessScope: { userId: 'user-1', userDepartamentoIds: ['dept-1'] },
     });
 

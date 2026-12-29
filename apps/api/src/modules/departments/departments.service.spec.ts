@@ -3,6 +3,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { DepartmentsService, DEPARTMENT_REPOSITORY } from './departments.service';
 import type { IDepartmentRepository } from './interfaces/department-repository.interface';
 import type { Department } from '@ged/database';
+import { acessoDoToken, contaDoToken } from '../../../test/fakes/acesso.fakes';
 
 const mockDepartment = (overrides: Partial<Department> = {}): Department =>
   ({
@@ -18,6 +19,8 @@ const mockDepartment = (overrides: Partial<Department> = {}): Department =>
     usuarioDepartamentos: [],
     ...overrides,
   }) as Department;
+
+const ADMIN = { sub: 'admin-1', email: 'admin@ged.local', role: 'ADMIN' } as const;
 
 describe('DepartmentsService', () => {
   let service: DepartmentsService;
@@ -38,6 +41,7 @@ describe('DepartmentsService', () => {
       providers: [
         DepartmentsService,
         { provide: DEPARTMENT_REPOSITORY, useValue: mockRepository },
+        contaDoToken,
       ],
     }).compile();
 
@@ -45,14 +49,14 @@ describe('DepartmentsService', () => {
   });
 
   describe('findAll', () => {
-    it('should return all departments', async () => {
+    it('should return all departments, with the Documentos counted for who asks', async () => {
       const departments = [{ ...mockDepartment(), usuariosCount: 2, documentosCount: 5 }];
       mockRepository.findAllComContagens.mockResolvedValue(departments);
 
-      const result = await service.findAll();
+      const result = await service.findAll(ADMIN);
 
       expect(result).toEqual(departments);
-      expect(mockRepository.findAllComContagens).toHaveBeenCalledTimes(1);
+      expect(mockRepository.findAllComContagens).toHaveBeenCalledWith(acessoDoToken(ADMIN));
     });
   });
 

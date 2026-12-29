@@ -1,15 +1,16 @@
 import type { SelectQueryBuilder } from 'typeorm';
 import type { Document } from '@ged/database';
-import { accessScopeSqlFragment, escopoDeEscritaSqlFragment } from './access-scope';
+import { documentosVisiveisSql } from '../acesso/acesso-ao-documento';
+import { escopoDeEscritaSqlFragment } from './access-scope';
 import { aptoTransferenciaSqlFragment, cicloDeVidaSqlParams } from './ciclo-de-vida-sql';
 import { validadeSqlFragment, validadeSqlParams } from './validade';
-import type { DocumentQueryFilter } from './interfaces/document-repository.interface';
+import type { ConsultaDeDocumentos } from './interfaces/document-repository.interface';
 
 // Único predicado da lista, do total, dos indicadores e do Dashboard: filtro novo entra aqui e
 // vale em todos. Requer os alias `document` e `dossie`.
 export function aplicarFiltroDeDocumentos(
   qb: SelectQueryBuilder<Document>,
-  filter: DocumentQueryFilter,
+  filter: ConsultaDeDocumentos,
 ): void {
   qb.andWhere(
     filter.lixeira ? 'document.excluido_em IS NOT NULL' : 'document.excluido_em IS NULL',
@@ -62,11 +63,10 @@ export function aplicarFiltroDeDocumentos(
       search: `%${filter.search}%`,
     });
   }
-  if (filter.accessScope) {
-    const { userId, userDepartamentoIds } = filter.accessScope;
-    qb.andWhere(accessScopeSqlFragment('document'), { userDepartamentoIds, userId });
-    if (filter.somenteAlteraveis) {
-      qb.andWhere(escopoDeEscritaSqlFragment('document'), { userDepartamentoIds, userId });
-    }
+  const { sql, parametros } = documentosVisiveisSql(filter.acesso);
+  qb.andWhere(sql, parametros);
+  if (filter.escopoDeEscrita) {
+    const { userId, userDepartamentoIds } = filter.escopoDeEscrita;
+    qb.andWhere(escopoDeEscritaSqlFragment(), { userDepartamentoIds, userId });
   }
 }

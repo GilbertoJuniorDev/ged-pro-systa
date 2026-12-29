@@ -129,7 +129,7 @@ export class NivelAcessoCascataService {
     return alteracoes;
   }
 
-  // Sigiloso só é visível por liberação individual (access-scope.ts). Liberações por
+  // Sigiloso abre por liberação individual (acesso-ao-documento.ts). Liberações por
   // departamento deixam de valer; para o documento não ficar órfão, quem o protocolou
   // recebe a liberação — mesma regra do upload, que sempre inclui o autor.
   private async ajustarLiberacoesParaSigiloso(

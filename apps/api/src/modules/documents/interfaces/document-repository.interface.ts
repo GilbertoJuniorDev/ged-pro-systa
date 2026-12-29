@@ -1,5 +1,7 @@
 import type { NivelAcesso, Document, DocumentFase } from '@ged/database';
 import type { FiltroValidade } from '@ged/types';
+import type { Acesso } from '../../acesso/acesso';
+import type { AccessScope } from '../access-scope';
 
 // Declared here (a leaf module) rather than in documents.service.ts to avoid a circular
 // require: upload-document.use-case.ts needs this token but documents.service.ts also
@@ -67,7 +69,7 @@ export interface UpdateDocumentData {
 
 export interface DocumentQueryFilter {
   readonly departamentoId?: string;
-  // Com departamentoId, soma os documentos sem departamento; accessScope continua valendo.
+  // Com departamentoId, soma os documentos sem departamento que a pessoa pode ver.
   readonly incluirSemDepartamento?: boolean;
   readonly dossieId?: string;
   // Quando true, restringe a listagem a documentos sem dossiê (dossieId IS NULL).
@@ -91,17 +93,15 @@ export interface DocumentQueryFilter {
   readonly lixeira?: boolean;
   // Quando true, só documentos com pedido de exclusão pendente (GED).
   readonly exclusaoPendente?: boolean;
-  // Com accessScope: além de visíveis, só os que o usuário pode alterar (podeAlterarDocumento).
-  readonly somenteAlteraveis?: boolean;
   readonly page?: number;
   readonly limit?: number;
-  // Quando definido, a listagem é restrita ao que o usuário não-privilegiado pode ver
-  // (ver DocumentsService.assertCanAccess para a mesma regra aplicada a um único documento).
-  // `null` (papel privilegiado) = sem restrição alguma.
-  readonly accessScope?: {
-    readonly userId: string;
-    readonly userDepartamentoIds: readonly string[];
-  } | null;
+}
+
+// Os filtros mais quem consulta: toda lista e todo total trazem só os Documentos que a pessoa vê.
+export interface ConsultaDeDocumentos extends DocumentQueryFilter {
+  readonly acesso: Acesso;
+  // Quando definido, além de visíveis, só os que ela pode alterar (podeAlterarDocumento).
+  readonly escopoDeEscrita?: AccessScope | null;
 }
 
 export interface PedidoDeExclusaoLido {
@@ -124,9 +124,9 @@ export interface NomesDoDocumento {
 }
 
 export interface IDocumentRepository {
-  findAll(filter: DocumentQueryFilter): Promise<PaginatedDocuments>;
+  findAll(consulta: ConsultaDeDocumentos): Promise<PaginatedDocuments>;
   // Quantos documentos `findAll` traz, em todas as páginas, com o mesmo filtro.
-  count(filter: DocumentQueryFilter): Promise<number>;
+  count(consulta: ConsultaDeDocumentos): Promise<number>;
   findById(id: string): Promise<Document | null>;
   findNomes(id: string): Promise<NomesDoDocumento>;
   create(data: CreateDocumentData): Promise<Document>;

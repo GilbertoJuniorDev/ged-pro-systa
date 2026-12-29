@@ -6,6 +6,8 @@ import {
   Classe,
   Department,
   Document,
+  DocumentAccessDepartment,
+  DocumentAccessUser,
   DOSSIE_STATUS,
   Dossie,
   MODO_USO,
@@ -25,7 +27,10 @@ import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { DocumentsService } from '@/modules/documents/documents.service';
 import { DossiesRepository } from '@/modules/dossies/dossies.repository';
 import { DossiesService } from '@/modules/dossies/dossies.service';
+import { acessoDoToken } from '../fakes/acesso.fakes';
 import { createTestDataSource } from './test-database';
+
+const ADMIN = '00000000-0000-4000-8000-00000000ad01';
 
 // A fila Classificar documentos pelos serviços e contra Postgres real. Cada teste é revertido.
 describe('Fila Classificar documentos (Postgres)', () => {
@@ -106,6 +111,10 @@ describe('Fila Classificar documentos (Postgres)', () => {
     const userDepartments = {
       findByUserId: () => Promise.resolve([{ departamentoId: fin }]),
     } as never;
+    const conta = {
+      acesso: (token: JwtPayload) =>
+        Promise.resolve(acessoDoToken(token, token.role === ROLE.VIEWER ? [fin] : [])),
+    } as never;
     const modo = {
       permite: (modos: readonly ModoUso[]) => Promise.resolve(modos.includes(MODO_USO.GED)),
     } as never;
@@ -120,15 +129,15 @@ describe('Fila Classificar documentos (Postgres)', () => {
     );
     documents = new DocumentsService(
       new DocumentsRepository(repo(Document)),
-      naoUsado, naoUsado, classes, repo(Dossie), naoUsado, naoUsado,
-      userDepartments, manager as never, naoUsado, modo, permissoes,
+      naoUsado, naoUsado, classes, repo(Dossie), repo(DocumentAccessDepartment), repo(DocumentAccessUser),
+      userDepartments, manager as never, naoUsado, modo, permissoes, conta,
     );
     const arquivos = new ArquivosRepository(
       repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User),
     );
     dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),
-      repo(Department), arquivos, userDepartments, classes, naoUsado, modo, permissoes,
+      repo(Department), arquivos, userDepartments, classes, naoUsado, modo, permissoes, conta,
     );
     fila = new ClassificarDocumentosService(
       dossies, documents, classes, userDepartments, new ClassificarEmLoteUseCase(manager as never),
@@ -206,7 +215,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
       'sem departamento, público': null,
       'sem departamento, restrito': null,
     };
-    expect(await situacao(quem('admin', ROLE.ADMIN))).toEqual(tudo);
+    expect(await situacao(quem(ADMIN, ROLE.ADMIN))).toEqual(tudo);
     expect(await situacao(quem(autor))).toEqual(tudo);
     // Lê o público sem departamento, mas só o autor ou um administrador o altera.
     expect(await situacao(quem(leitor))).toEqual({
@@ -237,7 +246,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
     // Já estava sem Classe dentro do Dossiê: continua contando do começo.
     const semClasse = await dossie('sem Classe');
     await documento('de Dossiê sem Classe', { ...antigo, dossie_id: semClasse });
-    const administrador = quem('admin', ROLE.ADMIN);
+    const administrador = quem(ADMIN, ROLE.ADMIN);
 
     await dossies.remove(removido, administrador);
     await dossies.remove(semClasse, administrador);

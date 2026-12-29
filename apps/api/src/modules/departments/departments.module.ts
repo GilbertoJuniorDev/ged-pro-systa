@@ -4,10 +4,11 @@ import { Department } from '@ged/database';
 import { DepartmentsRepository } from './departments.repository';
 import { DepartmentsService, DEPARTMENT_REPOSITORY } from './departments.service';
 import { DepartmentsController } from './departments.controller';
+import { AcessoModule } from '../acesso/acesso.module';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 
 @NestModule({
-  imports: [TypeOrmModule.forFeature([Department]), AuditLogsModule],
+  imports: [TypeOrmModule.forFeature([Department]), AuditLogsModule, AcessoModule],
   controllers: [DepartmentsController],
   providers: [
     { provide: DEPARTMENT_REPOSITORY, useClass: DepartmentsRepository },

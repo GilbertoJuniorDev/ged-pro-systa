@@ -5,6 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Department } from '@ged/database';
+import type { JwtPayload } from '@ged/types';
+import { ContaAtualService } from '../acesso/conta-atual.service';
 import type {
   IDepartmentRepository,
   CreateDepartmentData,
@@ -19,10 +21,12 @@ export class DepartmentsService {
   constructor(
     @Inject(DEPARTMENT_REPOSITORY)
     private readonly departmentRepository: IDepartmentRepository,
+    private readonly contaAtual: ContaAtualService,
   ) {}
 
-  findAll(): Promise<DepartmentComContagens[]> {
-    return this.departmentRepository.findAllComContagens();
+  // A contagem de documentos é a dos que a pessoa vê, como nas listas.
+  async findAll(user: JwtPayload): Promise<DepartmentComContagens[]> {
+    return this.departmentRepository.findAllComContagens(await this.contaAtual.acesso(user));
   }
 
   async findOne(id: string): Promise<Department> {

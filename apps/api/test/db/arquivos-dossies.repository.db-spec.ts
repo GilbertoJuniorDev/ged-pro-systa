@@ -117,7 +117,7 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     );
     dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),
-      naoUsado, naoUsado, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado,
+      naoUsado, naoUsado, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado, naoUsado,
     );
   });
 

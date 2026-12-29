@@ -6,6 +6,8 @@ import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
+import { temNoDepartamento } from '../acesso/acesso';
+import { ContaAtualService } from '../acesso/conta-atual.service';
 import { resolveAccessScope } from '../documents/access-scope';
 import { DASHBOARD_REPOSITORY } from './interfaces/dashboard-repository.interface';
 import type {
@@ -33,6 +35,7 @@ export class DashboardService {
     private readonly userDepartmentsService: UserDepartmentsService,
     private readonly modoUsoService: ModoUsoService,
     private readonly subscriptionService: SubscriptionService,
+    private readonly contaAtual: ContaAtualService,
   ) {}
 
   // Com departamentoId, só o que é dele; sem, tudo o que o usuário vê.
@@ -40,18 +43,15 @@ export class DashboardService {
     user: JwtPayload,
     departamentoId?: string,
   ): Promise<DashboardSummaryResponseDto> {
-    const [accessScope, { modoUso }] = await Promise.all([
+    const [acesso, accessScope, { modoUso }] = await Promise.all([
+      this.contaAtual.acesso(user),
       resolveAccessScope(user, this.userDepartmentsService),
       this.modoUsoService.obterModoAtual(),
     ]);
-    if (
-      departamentoId !== undefined &&
-      accessScope !== null &&
-      !accessScope.userDepartamentoIds.includes(departamentoId)
-    ) {
+    if (departamentoId !== undefined && !temNoDepartamento(acesso, 'VISUALIZAR', departamentoId)) {
       throw new ForbiddenException('Você não tem acesso a este departamento');
     }
-    const filtro: DashboardFiltro = { accessScope, departamentoId };
+    const filtro: DashboardFiltro = { acesso, accessScope, departamentoId };
     const meses = this.lastMonthKeys(MESES_HISTORICO);
 
     const [
@@ -119,10 +119,11 @@ export class DashboardService {
     });
   }
 
-  async getAdminSummary(): Promise<DashboardAdminSummaryResponseDto> {
+  async getAdminSummary(user: JwtPayload): Promise<DashboardAdminSummaryResponseDto> {
+    const acesso = await this.contaAtual.acesso(user);
     const [documentosPorDepartamento, totalUsuariosAtivos, totalDepartamentos] =
       await Promise.all([
-        this.dashboardRepository.countPorDepartamento(),
+        this.dashboardRepository.countPorDepartamento(acesso),
         this.dashboardRepository.countUsuariosAtivos(),
         this.dashboardRepository.countDepartamentos(),
       ]);

@@ -17,6 +17,7 @@ import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { CreateDossieDto } from './dto/create-dossie.dto';
 import type { UpdateDossieDto } from './dto/update-dossie.dto';
+import { contaDoToken } from '../../../test/fakes/acesso.fakes';
 
 // Modo RED: Classe opcional. A obrigatoriedade no GED é coberta em
 // test/integration/classificar-documentos.integration.spec.ts.
@@ -97,6 +98,7 @@ describe('DossiesController', () => {
         { provide: ARQUIVO_REPOSITORY, useValue: mockArquivoRepository },
         { provide: AuditLogsService, useValue: auditLogsService },
         { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
+        contaDoToken,
         { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },

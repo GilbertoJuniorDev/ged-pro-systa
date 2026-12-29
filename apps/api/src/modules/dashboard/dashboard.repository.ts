@@ -15,13 +15,14 @@ import {
 import type { NivelAcesso, DestinacaoFinal, DocumentFase } from '@ged/database';
 import { FILTRO_VALIDADE } from '@ged/types';
 import { FUSO_DA_INSTANCIA } from '@ged/utils';
+import type { Acesso } from '../acesso/acesso';
 import { aplicarFiltroDeArquivos } from '../arquivos/filtro-arquivos';
 import {
   aguardandoDestinacaoSqlFragment,
   cicloDeVidaSqlParams,
 } from '../documents/ciclo-de-vida-sql';
 import { aplicarFiltroDeDocumentos } from '../documents/filtro-documentos';
-import type { DocumentQueryFilter } from '../documents/interfaces/document-repository.interface';
+import type { ConsultaDeDocumentos } from '../documents/interfaces/document-repository.interface';
 import { aplicarFiltroDeDossies } from '../dossies/filtro-dossies';
 import type {
   DashboardClasseCounts,
@@ -89,8 +90,8 @@ export class DashboardRepository implements IDashboardRepository {
     private readonly dossieRepo: Repository<Dossie>,
   ) {}
 
-  // Os Documentos da lista correspondente: fora da Lixeira, no departamento e no escopo do usuário.
-  private documentos(filtro: DocumentQueryFilter): SelectQueryBuilder<Document> {
+  // Os Documentos da lista correspondente: fora da Lixeira, no departamento e que a pessoa vê.
+  private documentos(filtro: ConsultaDeDocumentos): SelectQueryBuilder<Document> {
     const qb = this.documentRepo
       .createQueryBuilder('document')
       .leftJoin('document.dossie', 'dossie');
@@ -294,8 +295,8 @@ export class DashboardRepository implements IDashboardRepository {
     return rows.map((row) => ({ mes: row.mes, total: Number(row.total) }));
   }
 
-  async countPorDepartamento(): Promise<DashboardDepartamentoCountRow[]> {
-    const rows = await this.documentos({})
+  async countPorDepartamento(acesso: Acesso): Promise<DashboardDepartamentoCountRow[]> {
+    const rows = await this.documentos({ acesso })
       .innerJoin('document.departamento', 'department')
       .select('department.id', 'departamentoId')
       .addSelect('department.nome', 'departamentoNome')

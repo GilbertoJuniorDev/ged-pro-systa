@@ -28,11 +28,11 @@ export class DashboardController {
   }
 
   @Get('admin-summary')
-  // Conta os documentos de todos os departamentos.
+  // Conta, em todos os departamentos, os documentos que a pessoa vê.
   @ExigePermissao('ACESSAR_TODOS_DEPARTAMENTOS')
   @ApiOperation({ summary: 'Get admin-only dashboard summary (departments, users)' })
   @ApiResponse({ status: 200, description: 'Admin dashboard summary retrieved successfully' })
-  async adminSummary(): Promise<DashboardAdminSummaryResponseDto> {
-    return this.dashboardService.getAdminSummary();
+  async adminSummary(@CurrentUser() user: JwtPayload): Promise<DashboardAdminSummaryResponseDto> {
+    return this.dashboardService.getAdminSummary(user);
   }
 }
