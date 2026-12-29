@@ -25,10 +25,6 @@ export class DepartmentsService {
     return this.departmentRepository.findAllComContagens();
   }
 
-  findAllActive(): Promise<Department[]> {
-    return this.departmentRepository.findAllActive();
-  }
-
   async findOne(id: string): Promise<Department> {
     const department = await this.departmentRepository.findById(id);
     if (!department) throw new NotFoundException('Departamento não encontrado');

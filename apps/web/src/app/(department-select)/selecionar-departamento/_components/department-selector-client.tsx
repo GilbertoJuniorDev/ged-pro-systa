@@ -7,6 +7,7 @@ import { signOut, useSession } from 'next-auth/react';
 import { toast } from 'sonner';
 import { FolderX, LogOut, Settings } from 'lucide-react';
 import { Logo } from '@/components/branding/logo';
+import { FalhaNoPerfil } from '@/components/layout/falha-no-perfil';
 import type { SessionDepartment } from '@/lib/active-department';
 import { cn } from '@/lib/utils';
 import { DepartmentCards, MAX_WITHOUT_SEARCH, type SelectableDepartment } from './department-cards';
@@ -35,7 +36,8 @@ const SEM_DEPARTAMENTO = {
 export type SemDepartamento = keyof typeof SEM_DEPARTAMENTO;
 
 interface DepartmentSelectorClientProps {
-  readonly departamentos: readonly SelectableDepartment[];
+  /** Nulo quando a API não respondeu. */
+  readonly departamentos: readonly SelectableDepartment[] | null;
   /** Vale quando a lista está vazia. */
   readonly semDepartamento: SemDepartamento;
   readonly name: string;
@@ -58,7 +60,7 @@ export function DepartmentSelectorClient({
     setPendingId(departamento.id);
     try {
       const session = await update({ selectedDepartmentId: departamento.id });
-      if (session?.user?.selectedDepartmentId !== departamento.id) {
+      if (session?.user?.departamentoAtivo?.id !== departamento.id) {
         throw new Error('Departamento recusado pela sessão');
       }
       router.push('/');
@@ -79,7 +81,7 @@ export function DepartmentSelectorClient({
         className={cn(
           'relative z-10 flex flex-1 flex-col items-center px-6 py-10 sm:px-10 sm:py-16',
           // Com busca, a lista encolhe ao digitar: centralizada, o campo sairia do lugar.
-          departamentos.length <= MAX_WITHOUT_SEARCH && 'justify-center',
+          (departamentos?.length ?? 0) <= MAX_WITHOUT_SEARCH && 'justify-center',
         )}
       >
         <div className="w-full max-w-4xl animate-fade-in">
@@ -93,15 +95,19 @@ export function DepartmentSelectorClient({
             <h1 className="mb-2 text-3xl font-bold text-foreground sm:text-4xl">
               Olá, {firstName}
             </h1>
-            <p className="text-lg text-muted-foreground">
-              {departamentos.length > 0
-                ? 'Em qual departamento você vai trabalhar agora?'
-                : 'Não há departamento disponível para você'}
-            </p>
+            {departamentos && (
+              <p className="text-lg text-muted-foreground">
+                {departamentos.length > 0
+                  ? 'Em qual departamento você vai trabalhar agora?'
+                  : 'Não há departamento disponível para você'}
+              </p>
+            )}
           </div>
 
-          {/* Grid de departamentos ou estado vazio */}
-          {departamentos.length === 0 ? (
+          {/* Cartões, ou por que não há nenhum */}
+          {departamentos === null ? (
+            <FalhaNoPerfil onRetry={() => router.refresh()} />
+          ) : departamentos.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-border bg-surface/50 px-6 py-16 text-center">
               <span className="flex h-14 w-14 items-center justify-center rounded-full bg-background text-muted-foreground">
                 <FolderX className="h-7 w-7" />
@@ -126,7 +132,7 @@ export function DepartmentSelectorClient({
       </main>
 
       <div className="relative z-10 flex flex-wrap justify-end gap-2 px-6 pb-6 sm:px-10">
-        {configuracoes && (
+        {departamentos?.length === 0 && configuracoes && (
           <Link href={configuracoes} className={FOOTER_ACTION}>
             <Settings className="size-4" aria-hidden="true" />
             Abrir Configurações

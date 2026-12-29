@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
+import type { PermissaoDoDepartamento } from '@ged/types';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { retryUnlessRefused } from '@/lib/query-retry';
 import { DocumentDetailPageClient } from './document-detail-page-client';
+import { comPerfil, perfilCom } from '../../../../../../test/perfil';
 
 // A tela e os hooks de verdade: só a sessão, a navegação e a rede são simuladas.
 const push = jest.fn();
@@ -35,7 +37,7 @@ const LOCAIS = [
   { id: 'l1', nivel: 'PREDIO', nome: 'Sede', paiId: null },
   { id: 'l2', nivel: 'CAIXA', nome: 'Caixa 7', paiId: 'l1' },
 ];
-const TODAS = ['DOCUMENTS_EDIT', 'DOCUMENTS_DELETE', 'DOCUMENTS_MANAGE_CONFIDENTIALITY'];
+const TODAS: readonly PermissaoDoDepartamento[] = ['EDITAR_DOCUMENTOS', 'EXCLUIR', 'GERENCIAR_NIVEL_ACESSO'];
 const erro = (status: number) => new ApiError('Falhou', status, 'X');
 
 const api = jest.mocked(apiClient);
@@ -44,7 +46,7 @@ interface Opcoes {
   readonly documento?: Partial<typeof DOCUMENTO> | Record<string, unknown> | ApiError;
   readonly dossie?: Partial<typeof DOSSIE> | ApiError;
   readonly arquivo?: ApiError;
-  readonly permissoes?: readonly string[];
+  readonly permissoes?: readonly PermissaoDoDepartamento[];
   readonly modoUso?: 'RED' | 'GED';
 }
 
@@ -52,7 +54,7 @@ function abrir({ documento = {}, dossie = {}, arquivo, permissoes = [], modoUso 
   (useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        id: 'u1', role: 'VIEWER', accessToken: 't', modoUso, permissoes, departamentos: [FIN, RH], selectedDepartmentId: FIN.id,
+        id: 'u1', role: 'VIEWER', accessToken: 't', modoUso, departamentoAtivo: FIN,
       },
     },
     status: 'authenticated',
@@ -62,7 +64,6 @@ function abrir({ documento = {}, dossie = {}, arquivo, permissoes = [], modoUso 
     '/dossies/d1': dossie instanceof ApiError ? dossie : { ...DOSSIE, ...dossie },
     '/arquivos/a1': arquivo ?? ARQUIVO,
     '/enderecamentos': LOCAIS,
-    '/auth/me': { departamentos: [] },
   };
   api.get.mockImplementation(async (path: string) => {
     const resposta = respostas[path] ?? respostas[path.split('?')[0] ?? ''] ?? (path.includes('?') ? { data: [], total: 0, page: 1, limit: 20 } : []);
@@ -73,6 +74,7 @@ function abrir({ documento = {}, dossie = {}, arquivo, permissoes = [], modoUso 
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: retryUnlessRefused } } })}>
       <DocumentDetailPageClient id="doc-1" />
     </QueryClientProvider>,
+    comPerfil(perfilCom([{ ...FIN, permissoes }, RH])),
   );
 }
 
@@ -244,7 +246,7 @@ describe('ações', () => {
   });
 
   it('should offer only Baixar on a document that the person can see but not change', async () => {
-    abrir({ permissoes: [...TODAS, 'DOCUMENTS_CLASSIFY'], documento: { podeAlterar: false } });
+    abrir({ permissoes: [...TODAS, 'CLASSIFICAR'], documento: { podeAlterar: false } });
     await campo('Classe');
 
     expect(botoes()).toEqual(['Baixar']);
@@ -256,7 +258,7 @@ describe('ações', () => {
     ['outro', ['Baixar']],
   ])('should let only who asked cancel a pending exclusion (%s), and tell its reason', async (solicitadaPor, esperado) => {
     abrir({
-      permissoes: ['DOCUMENTS_DELETE'],
+      permissoes: ['EXCLUIR'],
       documento: { exclusaoPendente: { solicitadaEm: '2026-03-04T15:00:00Z', solicitadaPor, motivo: 'Duplicado' } },
     });
     await campo('Classe');
@@ -268,7 +270,7 @@ describe('ações', () => {
 
   it('should transfer from the Ciclo de vida, keeping the confirmation open if it fails', async () => {
     api.patch.mockRejectedValueOnce(erro(409)).mockResolvedValueOnce({});
-    abrir({ permissoes: ['DOCUMENTS_EDIT'] });
+    abrir({ permissoes: ['EDITAR_DOCUMENTOS'] });
     fireEvent.click(await screen.findByRole('button', { name: 'Transferir' }));
     const janela = screen.getByRole('dialog', { name: 'Transferir documento?' });
     const confirmar = within(janela).getByRole('button', { name: 'Transferir' });

@@ -2,8 +2,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { NextRequest, type NextResponse } from 'next/server';
 import { useSession } from 'next-auth/react';
-import { PERMISSOES_DA_EMPRESA, type PermissaoDaEmpresa } from '@ged/types';
+import { PERMISSOES_DA_EMPRESA, type PermissaoDaEmpresa, type PermissaoDoDepartamento } from '@ged/types';
 import { useNavSections } from '@/components/layout/use-nav-sections';
+import { ComPerfil, perfilCom, TUDO_NO_DEPARTAMENTO } from '../test/perfil';
 import middleware from './middleware';
 
 // O `auth` só entrega a sessão ao handler: aqui o teste chama o handler com a sessão que quiser.
@@ -11,7 +12,8 @@ jest.mock('@/lib/auth', () => ({ auth: (handler: unknown) => handler }));
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 
 /**
- * Quem abre cada endereço, pela permissão que o perfil dá. Só muda quando uma regra de acesso muda:
+ * Quem abre cada endereço, pela permissão que o perfil dá. O Acervo abre a quem tem um Departamento
+ * ativo, porque todo perfil deixa visualizar. Só muda quando uma regra de acesso muda:
  * lugar e nome de um item não dão nem tiram acesso.
  */
 type Regra = 'TODOS' | 'ACERVO' | 'SUPER_ADMIN' | PermissaoDaEmpresa;
@@ -88,54 +90,54 @@ const SO_NO_GED = [
   '/documents/temporalidade',
   '/documents/transferencias',
 ];
-const PERMISSAO_DA_PAGINA: Readonly<Record<string, string>> = {
-  '/documents/classificar-documentos': 'DOCUMENTS_CLASSIFY',
-  '/documents/exclusoes-pendentes': 'DOCUMENTS_APPROVE_DELETE',
-  '/documents/lixeira': 'DOCUMENTS_DELETE',
-  '/documents/upload': 'DOCUMENTS_CREATE',
+const PERMISSAO_DA_PAGINA: Readonly<Record<string, PermissaoDoDepartamento>> = {
+  '/documents/classificar-documentos': 'CLASSIFICAR',
+  '/documents/exclusoes-pendentes': 'APROVAR_EXCLUSAO',
+  '/documents/lixeira': 'EXCLUIR',
+  '/documents/upload': 'PROTOCOLAR',
 };
 
-const PERMISSOES = ['DOCUMENTS_CREATE', 'DOCUMENTS_DELETE', 'DOCUMENTS_APPROVE_DELETE', 'DOCUMENTS_CLASSIFY'];
+const FIN = { id: 'dep-1', nome: 'Financeiro' };
+const EM_NENHUM = { departamentoAtivo: null, temDepartamentos: false };
 
-const ACERVO = { modulos: ['documentos'] };
-
-/** Cada pessoa como `GET /auth/me` a descreve, e as regras que ela cumpre. */
-const PERFIS: readonly (readonly [string, Record<string, unknown>, readonly Regra[]])[] = [
+/** Quem trabalha no Financeiro, como a sessão guarda; o que pode nele; e as regras que cumpre. */
+const PERFIS: readonly (readonly [
+  string,
+  Record<string, unknown>,
+  readonly PermissaoDoDepartamento[],
+  readonly Regra[],
+])[] = [
   [
     'Super Admin',
     { role: 'SUPER_ADMIN' },
+    TUDO_NO_DEPARTAMENTO,
     ['TODOS', 'ACERVO', 'SUPER_ADMIN', ...PERMISSOES_DA_EMPRESA],
   ],
   [
     'Administrador',
     { role: 'ADMIN', permissoesDaEmpresa: PERMISSOES_DA_EMPRESA },
+    TUDO_NO_DEPARTAMENTO,
     ['TODOS', 'ACERVO', ...PERMISSOES_DA_EMPRESA],
   ],
   [
     'Administrador a quem tiraram usuários e departamentos',
     { role: 'ADMIN', permissoesDaEmpresa: ['EDITAR_CONFIGURACOES'] },
+    TUDO_NO_DEPARTAMENTO,
     ['TODOS', 'ACERVO', 'EDITAR_CONFIGURACOES'],
   ],
   // Um perfil da empresa com uma permissão só: abre a sua parte e nenhuma outra.
   ...PERMISSOES_DA_EMPRESA.map(
-    (codigo) => [`só ${codigo}`, { role: 'VIEWER', permissoesDaEmpresa: [codigo] }, ['TODOS', codigo]] as const,
+    (codigo) =>
+      [`Consulta com ${codigo}`, { role: 'VIEWER', permissoesDaEmpresa: [codigo] }, ['VISUALIZAR'], ['TODOS', 'ACERVO', codigo]] as const,
   ),
-  ['Gestor documental', { role: 'VIEWER', ...ACERVO, permissoes: PERMISSOES }, ['TODOS', 'ACERVO']],
-  ['Consulta', { role: 'VIEWER', ...ACERVO }, ['TODOS', 'ACERVO']],
-  ['permissões antigas, sem módulo', { role: 'VIEWER', permissoes: PERMISSOES }, ['TODOS']],
-  ['sem perfil nenhum', { role: 'VIEWER' }, ['TODOS']],
+  ['Gestor documental', { role: 'VIEWER' }, TUDO_NO_DEPARTAMENTO, ['TODOS', 'ACERVO']],
+  ['Consulta', { role: 'VIEWER' }, ['VISUALIZAR'], ['TODOS', 'ACERVO']],
 ];
 
 /** Endereço completo para onde este usuário é mandado; `null` quando abre ali mesmo. */
 function desvio(path: string, user: Record<string, unknown> | null): URL | null {
   const session = user && {
-    user: {
-      modulos: [],
-      permissoes: [],
-      departamentos: [{ id: 'dep-1', nome: 'Financeiro' }],
-      selectedDepartmentId: 'dep-1',
-      ...user,
-    },
+    user: { departamentoAtivo: FIN, temDepartamentos: true, ...user },
   };
   const req = Object.assign(new NextRequest(`http://ged.local${path}`), { auth: session });
   const handler = middleware as unknown as (req: NextRequest) => NextResponse;
@@ -149,8 +151,11 @@ function destino(path: string, user: Record<string, unknown> | null): string | n
 }
 
 /** Endereços que o menu oferece a este usuário. */
-function itensDoMenu(user: Record<string, unknown>): string[] {
-  jest.mocked(useSession as jest.Mock).mockReturnValue({ data: { user }, status: 'authenticated' });
+function itensDoMenu(user: Record<string, unknown>, permissoes: readonly PermissaoDoDepartamento[] = []): string[] {
+  jest.mocked(useSession as jest.Mock).mockReturnValue({
+    data: { user: { departamentoAtivo: FIN, ...user } },
+    status: 'authenticated',
+  });
   let hrefs: string[] = [];
   function Menu() {
     hrefs = useNavSections()
@@ -158,12 +163,16 @@ function itensDoMenu(user: Record<string, unknown>): string[] {
       .flatMap(({ href }) => href ?? []);
     return null;
   }
-  renderToStaticMarkup(<Menu />);
+  renderToStaticMarkup(
+    <ComPerfil perfil={perfilCom([{ ...FIN, permissoes }])}>
+      <Menu />
+    </ComPerfil>,
+  );
   return hrefs;
 }
 
 describe.each(['RED', 'GED'])('quem abre cada endereço, no %s', (modoUso) => {
-  it.each(PERFIS)('%s', (_nome, perfil, abre) => {
+  it.each(PERFIS)('%s', (_nome, perfil, _permissoes, abre) => {
     for (const [regras, rotas] of ROTAS) {
       for (const rota of rotas) {
         const esperado = regras.some((regra) => abre.includes(regra)) ? (MUDARAM[rota] ?? null) : '/';
@@ -172,52 +181,60 @@ describe.each(['RED', 'GED'])('quem abre cada endereço, no %s', (modoUso) => {
     }
   });
 
-  it.each(PERFIS)('todo item do menu abre: %s', (_nome, perfil) => {
+  it.each(PERFIS)('todo item do menu abre: %s', (_nome, perfil, permissoes) => {
     const user = { ...perfil, modoUso };
-    const permissoes = (perfil['permissoes'] ?? []) as readonly string[];
-    const itens = itensDoMenu(user);
+    const itens = itensDoMenu(user, permissoes);
 
     expect(itens).toContain('/configuracoes');
     for (const href of itens) {
       expect([href, destino(href, user)]).toEqual([href, null]);
       if (SO_NO_GED.includes(href)) expect([href, modoUso]).toEqual([href, 'GED']);
       const permissao = PERMISSAO_DA_PAGINA[href];
-      if (permissao && perfil['role'] === 'VIEWER') expect(permissoes).toContain(permissao);
+      if (permissao) expect(permissoes).toContain(permissao);
     }
   });
 });
 
 it('administrador de uma instância sem departamentos abre todas as Configurações', () => {
-  const user = {
-    role: 'ADMIN', permissoesDaEmpresa: PERMISSOES_DA_EMPRESA, modoUso: 'GED', departamentos: [], selectedDepartmentId: null,
-  };
-  const semDepartamento = [...itensDoMenu(user), ...Object.keys(MUDARAM)].filter(
-    (href) => !['/', '/portal'].includes(href),
+  const user = { role: 'ADMIN', permissoesDaEmpresa: PERMISSOES_DA_EMPRESA, modoUso: 'GED', ...EM_NENHUM };
+  const barrados = ROTAS.flatMap(([, rotas]) => rotas).filter(
+    (rota) => destino(rota, user) === '/selecionar-departamento',
   );
-  const barrados = semDepartamento.filter((href) => destino(href, user) === '/selecionar-departamento');
 
-  // Só as telas de trabalho pedem um Departamento ativo.
+  // Só o Dashboard e as telas de trabalho pedem um Departamento ativo.
   expect(barrados).toEqual([
+    '/',
     '/documents',
+    '/documents/doc-1',
     '/documents/arquivos',
-    '/documents/upload',
-    '/documents/classificar-documentos',
-    '/documents/transferencias',
-    '/documents/exclusoes-pendentes',
     '/documents/arquivos/arq-1',
+    '/documents/classificar-documentos',
+    '/documents/dossies',
+    '/documents/exclusoes-pendentes',
+    '/documents/lixeira',
+    '/documents/transferencias',
+    '/documents/upload',
   ]);
 });
 
 it('quem só gerencia departamentos, sem perfil em nenhum, chega à sua parte', () => {
-  const user = {
-    role: 'VIEWER', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], modoUso: 'GED', departamentos: [],
-    selectedDepartmentId: null,
-  };
+  const user = { role: 'VIEWER', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], modoUso: 'GED', ...EM_NENHUM };
 
   expect(itensDoMenu(user)).toEqual(['/', '/portal', '/configuracoes', '/admin/departamentos', '/sobre']);
   expect(destino('/admin/departamentos', user)).toBeNull();
   expect(destino('/admin/users', user)).toBe('/');
   expect(destino('/', user)).toBe('/selecionar-departamento');
+  expect(destino('/documents', user)).toBe('/selecionar-departamento');
+  expect(destino('/documents/classificacao', user)).toBe('/');
+});
+
+it('quem não tem perfil nenhum só chega à seleção, que diz o que fazer, e ao Portal', () => {
+  const user = { role: 'VIEWER', permissoesDaEmpresa: [], modoUso: 'GED', ...EM_NENHUM };
+
+  for (const rota of ROTAS.flatMap(([, rotas]) => rotas)) {
+    const esperado = ['/portal', '/selecionar-departamento'].includes(rota) ? null : '/selecionar-departamento';
+    expect([rota, destino(rota, user)]).toEqual([rota, esperado]);
+  }
 });
 
 it('um endereço antigo leva direto ao novo e sem voltar', () => {

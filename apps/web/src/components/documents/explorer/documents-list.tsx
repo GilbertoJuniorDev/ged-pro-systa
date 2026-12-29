@@ -35,7 +35,7 @@ export function DocumentsList({ avulsos = false }: { readonly avulsos?: boolean 
   // No RED não há Fase: o filtro some e um `fase` residual na URL é ignorado.
   const { isGed } = useModoUso();
   const { departmentId } = useActiveDepartment();
-  const podeProtocolar = usePermissions().hasPermission('DOCUMENTS_CREATE');
+  const podeProtocolar = usePermissions().temNoDepartamento('PROTOCOLAR');
   const fase = isGed ? params.fase : '';
   const dossieId = avulsos ? '' : params.filtroDossie;
 

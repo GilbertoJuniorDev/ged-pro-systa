@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
 import { Sidebar } from './sidebar';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 const mockStartNavigation = jest.fn();
 
@@ -55,6 +56,9 @@ function rail() {
   return within(icons ?? document.body);
 }
 
+const FIN = { id: 'dept-fin', nome: 'Financeiro' };
+const renderizar = (barra: React.ReactElement) => render(barra, comPerfil(perfilCom([FIN])));
+
 const defaultUser = {
   name: 'Test User',
   email: 'test@example.com',
@@ -72,13 +76,13 @@ describe('Sidebar', () => {
   });
 
   beforeEach(() => {
-    mockUser = { ...defaultUser, modulos: ['documentos'], modoUso: 'GED' };
+    mockUser = { ...defaultUser, departamentoAtivo: FIN, modoUso: 'GED' };
   });
 
   it('should mark the current route link', () => {
     mockUsePathname.mockReturnValue('/');
 
-    render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+    renderizar(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
     expect(screen.getByText('Dashboard').closest('a')).toHaveAttribute('aria-current', 'page');
   });
@@ -87,7 +91,7 @@ describe('Sidebar', () => {
     beforeEach(() => mockUsePathname.mockReturnValue('/'));
 
     it('should exist only when isOpen', () => {
-      const { rerender } = render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+      const { rerender } = renderizar(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
       rerender(<Sidebar user={defaultUser} isOpen onClose={jest.fn()} />);
@@ -107,7 +111,7 @@ describe('Sidebar', () => {
       ],
     ])('should call onClose when %s', (_case, act) => {
       const onClose = jest.fn();
-      render(<Sidebar user={defaultUser} isOpen onClose={onClose} />);
+      renderizar(<Sidebar user={defaultUser} isOpen onClose={onClose} />);
       onClose.mockClear();
 
       act();
@@ -117,7 +121,7 @@ describe('Sidebar', () => {
 
     it('should call onClose when the route changes by itself, as in the browser back button', () => {
       const onClose = jest.fn();
-      const { rerender } = render(<Sidebar user={defaultUser} isOpen onClose={onClose} />);
+      const { rerender } = renderizar(<Sidebar user={defaultUser} isOpen onClose={onClose} />);
       onClose.mockClear();
 
       mockUsePathname.mockReturnValue('/sobre');
@@ -130,7 +134,7 @@ describe('Sidebar', () => {
   describe('barra de ícones', () => {
     it('should name every item and mark the current page', () => {
       mockUsePathname.mockReturnValue('/documents');
-      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+      renderizar(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
       expect(rail().getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/');
       expect(rail().getByRole('link', { name: 'Acervo' })).toHaveAttribute('aria-current', 'page');
@@ -141,7 +145,7 @@ describe('Sidebar', () => {
 
     it('should list the items of a group, with its own page first', () => {
       mockUsePathname.mockReturnValue('/sobre');
-      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+      renderizar(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
       fireEvent.click(rail().getByRole('button', { name: 'Configurações' }));
 
@@ -154,7 +158,7 @@ describe('Sidebar', () => {
 
     it('should close the group when an item is chosen', () => {
       mockUsePathname.mockReturnValue('/');
-      render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+      renderizar(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
       fireEvent.click(rail().getByRole('button', { name: 'Gestão documental' }));
 
       fireEvent.click(rail().getByRole('link', { name: 'Transferências' }));
@@ -166,7 +170,7 @@ describe('Sidebar', () => {
   it('should open Portal in a new tab, close the drawer and show no loading', () => {
     mockUsePathname.mockReturnValue('/');
     const onClose = jest.fn();
-    render(<Sidebar user={defaultUser} isOpen onClose={onClose} />);
+    renderizar(<Sidebar user={defaultUser} isOpen onClose={onClose} />);
     onClose.mockClear();
 
     mockStartNavigation.mockClear();
@@ -184,7 +188,7 @@ describe('Sidebar', () => {
 
   it('should leave Minha assinatura to the user menu', () => {
     mockUsePathname.mockReturnValue('/');
-    render(<Sidebar user={{ ...defaultUser, role: 'SUPER_ADMIN' }} isOpen={false} onClose={jest.fn()} />);
+    renderizar(<Sidebar user={{ ...defaultUser, role: 'SUPER_ADMIN' }} isOpen={false} onClose={jest.fn()} />);
 
     expect(screen.queryByText(/minha assinatura/i)).not.toBeInTheDocument();
   });
@@ -207,7 +211,7 @@ describe('Sidebar', () => {
       ...mockUser, role: 'ADMIN', permissoesDaEmpresa: ['GERENCIAR_USUARIOS_PERFIS', 'EDITAR_CONFIGURACOES'],
     };
     mockUsePathname.mockReturnValue(pathname);
-    render(<Sidebar user={{ ...defaultUser, role: 'ADMIN' }} isOpen onClose={jest.fn()} />);
+    renderizar(<Sidebar user={{ ...defaultUser, role: 'ADMIN' }} isOpen onClose={jest.fn()} />);
 
     const gaveta = within(screen.getByRole('dialog', { name: 'Menu' }));
     const marcados = gaveta.getAllByRole('link', { current: 'page' });
@@ -217,7 +221,7 @@ describe('Sidebar', () => {
   it('should expand and collapse a group header without navigating', () => {
     mockUsePathname.mockReturnValue('/');
 
-    render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+    renderizar(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
     const header = screen.getByLabelText('Expandir Gestão documental');
     expect(screen.getByText('Gestão documental').closest('a')).toBeNull();
@@ -231,7 +235,7 @@ describe('Sidebar', () => {
   it('should render the user menu in each fixed sidebar', () => {
     mockUsePathname.mockReturnValue('/');
 
-    render(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
+    renderizar(<Sidebar user={defaultUser} isOpen={false} onClose={jest.fn()} />);
 
     expect(screen.getAllByTestId('user-menu-mock')).toHaveLength(2);
   });

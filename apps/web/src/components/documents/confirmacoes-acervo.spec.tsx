@@ -9,6 +9,7 @@ import { ExclusoesPendentesPageClient } from '@/app/(dashboard)/documents/exclus
 import { LixeiraPageClient } from '@/app/(dashboard)/documents/lixeira/_components/lixeira-page-client';
 import { TiposDocumentaisAdmin } from '@/components/admin/tipos-documentais/tipos-documentais-admin';
 import { DocumentsExplorer } from './explorer/documents-explorer';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 let busca = '';
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -110,6 +111,8 @@ const CASOS: readonly Caso[] = [
   },
 ];
 
+const DEPARTAMENTO = { id: 'dep', nome: 'Financeiro' };
+
 beforeEach(() => {
   jest.resetAllMocks();
   Element.prototype.scrollIntoView = jest.fn();
@@ -117,7 +120,7 @@ beforeEach(() => {
     data: {
       user: {
         id: 'eu', role: 'SUPER_ADMIN', accessToken: 'token',
-        departamentos: [{ id: 'dep', nome: 'Financeiro' }], selectedDepartmentId: 'dep',
+        departamentoAtivo: DEPARTAMENTO,
       },
     },
     status: 'authenticated',
@@ -129,7 +132,7 @@ it.each(CASOS)('should stay open when the request fails, and close when it works
   busca = caso.busca ?? '';
   api[caso.metodo].mockRejectedValueOnce(new Error('Falha simulada')).mockResolvedValueOnce(undefined);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}>{caso.tela}</QueryClientProvider>);
+  render(<QueryClientProvider client={client}>{caso.tela}</QueryClientProvider>, comPerfil(perfilCom([DEPARTAMENTO])));
 
   if (caso.menu) fireEvent.click((await screen.findAllByRole('button', { name: caso.menu }))[0] as HTMLElement);
   const papel = caso.menu ? 'menuitem' : 'button';

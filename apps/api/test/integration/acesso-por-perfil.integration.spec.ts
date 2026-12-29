@@ -19,9 +19,7 @@ import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { AuthController } from '@/modules/auth/auth.controller';
 import { AuthService } from '@/modules/auth/auth.service';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
-import { DepartmentsService } from '@/modules/departments/departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { BancoFalso } from '../fakes/banco.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
@@ -75,14 +73,6 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
         { provide: AuthService, useValue: {} },
         { provide: AuditLogsService, useValue: {} },
         { provide: ModoUsoService, useValue: { obterModoAtual: () => Promise.resolve({ modoUso: 'GED' }) } },
-        { provide: DepartmentsService, useValue: { findAllActive: () => Promise.resolve([fin, rh]) } },
-        {
-          provide: UserDepartmentsService,
-          useValue: {
-            findByUserId: (usuarioId: string) =>
-              banco.manager.find(UserDepartment, { where: { usuarioId }, relations: { departamento: true } }),
-          },
-        },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -96,8 +86,10 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
 
   beforeEach(() => {
     banco.limpar();
-    fin = banco.inserir(Department, { nome: 'Financeiro', sigla: 'FIN', isActive: true });
-    rh = banco.inserir(Department, { nome: 'RH', sigla: 'RH', isActive: true });
+    fin = banco.inserir(Department, {
+      nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde', isActive: true,
+    });
+    rh = banco.inserir(Department, { nome: 'RH', sigla: 'RH', icone: null, cor: null, isActive: true });
     ana = banco.inserir(User, {
       name: 'Ana', email: 'ana@ged.local', role: 'VIEWER', isActive: true, perfilEmpresaId: null,
     });
@@ -190,30 +182,76 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
   describe('GET /auth/me', () => {
     const eu = async () => (await abrir('/auth/me').expect(200)).body.data;
 
-    it('should tell the old screens what the perfis allow', async () => {
-      noDepartamento(fin, ['VISUALIZAR', 'BAIXAR', 'PROTOCOLAR']);
-      noDepartamento(rh, ['VISUALIZAR', 'GERENCIAR_DOSSIES']);
+    const TUDO_MENOS_SIGILOSOS = [
+      'VISUALIZAR', 'BAIXAR', 'PROTOCOLAR', 'EDITAR_DOCUMENTOS', 'GERENCIAR_DOSSIES', 'GERENCIAR_ARQUIVOS',
+      'EXCLUIR', 'GERENCIAR_LIXEIRA', 'CLASSIFICAR', 'GERENCIAR_NIVEL_ACESSO', 'TRANSFERIR_RECOLHER',
+      'APROVAR_EXCLUSAO',
+    ];
 
-      expect(await eu()).toMatchObject({
-        role: 'VIEWER',
-        permissoes: ['DOCUMENTS_CREATE', 'DOSSIES_MANAGE'],
-        modulos: ['documentos'],
-        departamentos: [{ id: fin.id }, { id: rh.id }],
-      });
+    it('should tell, for each departamento, the perfil and what it allows there', async () => {
+      const gestor = noDepartamento(fin, ['VISUALIZAR', 'BAIXAR', 'PROTOCOLAR']);
+      const consulta = noDepartamento(rh, ['VISUALIZAR']);
+
+      const { departamentos } = await eu();
+
+      expect(departamentos).toEqual([
+        {
+          id: fin.id, nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde',
+          perfil: { id: gestor.id, nome: gestor.nome }, permissoes: ['VISUALIZAR', 'BAIXAR', 'PROTOCOLAR'],
+        },
+        {
+          id: rh.id, nome: 'RH', sigla: 'RH', icone: null, cor: null,
+          perfil: { id: consulta.id, nome: consulta.nome }, permissoes: ['VISUALIZAR'],
+        },
+      ]);
     });
 
-    it('should open the documentos to who only consults them, and nothing to who has no perfil', async () => {
-      expect(await eu()).toMatchObject({ permissoes: [], modulos: [] });
+    it('should leave out the departamentos without a perfil and the inactive ones', async () => {
+      expect((await eu()).departamentos).toEqual([]);
 
-      noDepartamento(fin, ['VISUALIZAR', 'BAIXAR']);
+      noDepartamento(fin, ['VISUALIZAR']);
+      noDepartamento(rh, ['VISUALIZAR']);
+      rh.isActive = false;
 
-      expect(await eu()).toMatchObject({ permissoes: [], modulos: ['documentos'] });
+      expect((await eu()).departamentos).toMatchObject([{ id: fin.id }]);
     });
 
-    it('should answer the papel of now, not the one in the token', async () => {
-      naEmpresa(PERFIL_PRONTO.ADMINISTRADOR, ['EDITAR_CONFIGURACOES', 'ACESSAR_TODOS_DEPARTAMENTOS']);
+    it.each<[string, () => void]>([
+      ['a perfil da empresa with "Acessar todos os departamentos"', () => naEmpresa(undefined, ['ACESSAR_TODOS_DEPARTAMENTOS'])],
+      ['the Super Admin', () => { ana.role = 'SUPER_ADMIN'; }],
+    ])('should give %s every active departamento, without "Acessar sigilosos"', async (_quem, preparar) => {
+      preparar();
+      banco.inserir(Department, { nome: 'Antigo', sigla: 'ANT', isActive: false });
 
-      expect(await eu()).toMatchObject({ role: 'ADMIN', modulos: ['documentos'] });
+      expect((await eu()).departamentos).toMatchObject([
+        { id: fin.id, perfil: null, permissoes: TUDO_MENOS_SIGILOSOS },
+        { id: rh.id, perfil: null, permissoes: TUDO_MENOS_SIGILOSOS },
+      ]);
+    });
+
+    it('should add up what comes from the empresa and from the perfil in the departamento', async () => {
+      naEmpresa(undefined, ['ACESSAR_TODOS_DEPARTAMENTOS']);
+      const perfil = noDepartamento(rh, ['VISUALIZAR', 'ACESSAR_SIGILOSOS']);
+
+      expect((await eu()).departamentos).toMatchObject([
+        { id: fin.id, perfil: null, permissoes: TUDO_MENOS_SIGILOSOS },
+        { id: rh.id, perfil: { id: perfil.id }, permissoes: [...TUDO_MENOS_SIGILOSOS, 'ACESSAR_SIGILOSOS'] },
+      ]);
+    });
+
+    it('should follow the permission, and not the perfil Administrador, to give every departamento', async () => {
+      naEmpresa(PERFIL_PRONTO.ADMINISTRADOR, ['EDITAR_CONFIGURACOES']);
+
+      expect(await eu()).toMatchObject({ role: 'ADMIN', departamentos: [] });
+    });
+
+    it('should show a change of perfil in the next request', async () => {
+      const perfil = noDepartamento(fin, ['VISUALIZAR', 'PROTOCOLAR']);
+      expect((await eu()).departamentos).toMatchObject([{ permissoes: ['VISUALIZAR', 'PROTOCOLAR'] }]);
+
+      perfil.permissoes = ['VISUALIZAR'];
+
+      expect((await eu()).departamentos).toMatchObject([{ permissoes: ['VISUALIZAR'] }]);
     });
 
     it('should tell which permissions the perfil da empresa gives', async () => {

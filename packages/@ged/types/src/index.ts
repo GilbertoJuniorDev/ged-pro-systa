@@ -1,4 +1,4 @@
-import type { PermissaoDaEmpresa } from './perfis';
+import type { PermissaoDaEmpresa, PermissaoDoDepartamento } from './perfis';
 
 export * from './perfis';
 
@@ -309,15 +309,21 @@ export interface PaginatedResult<T> {
   readonly limit: number;
 }
 
+/** Um departamento em que a pessoa pode trabalhar, com o que ela pode fazer nele agora. */
+export interface DepartamentoDoUsuarioDto
+  extends Pick<DepartmentDto, 'id' | 'nome' | 'sigla' | 'icone' | 'cor'> {
+  /** O perfil dela nele; nulo em quem só chega por "Acessar todos os departamentos". */
+  readonly perfil: PerfilResumoDto | null;
+  /** Tudo o que pode nele: o que vem do perfil e o que vem de acessar todos. */
+  readonly permissoes: readonly PermissaoDoDepartamento[];
+}
+
+/** `GET /auth/me`: o perfil do usuário, lido do banco a cada pedido. */
 export interface MeResponseDto extends JwtPayload {
-  /** Códigos do modelo antigo, só para o que ainda não migrou para os perfis. */
-  readonly permissoes: string[];
   /** O que o perfil da empresa permite agora; todas, no Super Admin. */
   readonly permissoesDaEmpresa: PermissaoDaEmpresa[];
-  readonly modulos: string[];
-  readonly departamentos: ReadonlyArray<
-    Pick<DepartmentDto, 'id' | 'nome' | 'sigla' | 'icone' | 'cor'>
-  >;
+  /** Só os não inativos, por nome. */
+  readonly departamentos: readonly DepartamentoDoUsuarioDto[];
   readonly modoUso: ModoUso;
 }
 

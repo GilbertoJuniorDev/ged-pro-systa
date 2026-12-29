@@ -119,14 +119,14 @@ function Etapas({ document }: { readonly document: DocumentDto }) {
  */
 export function CicloDeVida({ document, dossie, onAct }: Props) {
   const { isGed } = useModoUso();
-  const { hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   if (!isGed || !document.fase) return null;
 
   const motivo = motivoSemData(document);
   const situacao = document.fase === 'CORRENTE' && document.podeAlterar === true ? situacaoTransferencia(document) : null;
-  const item = situacao === 'SEM_CLASSE' && hasPermission('DOCUMENTS_CLASSIFY') ? itemAClassificar(document, dossie) : null;
+  const item = situacao === 'SEM_CLASSE' && temNoDepartamento('CLASSIFICAR') ? itemAClassificar(document, dossie) : null;
   // As mesmas condições da lista de Transferências.
-  const podeTransferir = (situacao === 'APTO' || situacao === 'AGUARDANDO') && hasPermission('DOCUMENTS_EDIT');
+  const podeTransferir = (situacao === 'APTO' || situacao === 'AGUARDANDO') && temNoDepartamento('EDITAR_DOCUMENTOS');
   const botao =
     'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-primary/40 px-4 text-sm font-medium text-primary transition-colors hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 

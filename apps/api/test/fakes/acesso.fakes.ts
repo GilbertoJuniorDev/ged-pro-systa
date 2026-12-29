@@ -12,7 +12,7 @@ export const contaDoToken = {
   provide: ContaAtualService,
   useValue: {
     resolver: (token: JwtPayload): Promise<JwtPayload> => Promise.resolve(token),
-    permissoesDaEmpresa: (): Promise<PermissaoDaEmpresa[]> => Promise.resolve([]),
+    perfil: () => Promise.resolve({ permissoesDaEmpresa: [], departamentos: [] }),
   },
 };
 

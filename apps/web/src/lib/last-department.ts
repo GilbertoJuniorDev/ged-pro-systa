@@ -1,7 +1,7 @@
 /**
  * Último departamento usado neste dispositivo, por usuário. Fica no navegador e vai junto no
  * login, porque só depois dele se sabe quem entrou. Guarda só ids: nada que identifique a pessoa.
- * Quem decide se o departamento ainda vale é a sessão (`selectDepartment`).
+ * Quem decide se o departamento ainda vale é a sessão (`applyProfile`).
  */
 const STORAGE_KEY = 'ged:ultimo-departamento';
 const MAX_USERS = 50;

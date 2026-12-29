@@ -22,9 +22,9 @@ const PAGE_LIMIT = 20;
 
 // Pedidos de exclusão (GED) aguardando decisão. Ninguém decide o próprio pedido.
 export function ExclusoesPendentesPageClient() {
-  const { hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   const { isGed } = useModoUso();
-  const podeAprovar = isGed && hasPermission('DOCUMENTS_APPROVE_DELETE');
+  const podeAprovar = isGed && temNoDepartamento('APROVAR_EXCLUSAO');
   const { departmentId } = useActiveDepartment();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);

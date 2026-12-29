@@ -19,8 +19,8 @@ function formatarData(iso: string): string {
 }
 
 export function LixeiraPageClient() {
-  const { hasPermission } = usePermissions();
-  const podeExcluir = hasPermission('DOCUMENTS_DELETE');
+  const { temNoDepartamento } = usePermissions();
+  const podeExcluir = temNoDepartamento('EXCLUIR');
   const { departmentId } = useActiveDepartment();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);

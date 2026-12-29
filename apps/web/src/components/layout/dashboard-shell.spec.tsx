@@ -4,10 +4,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
+import type { MeResponseDto } from '@ged/types';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { apiClient } from '@/lib/api-client';
 import { rememberedDepartmentOf, rememberedDepartments } from '@/lib/last-department';
+import { PerfilProvider } from '@/providers/perfil-provider';
+import { perfilCom } from '../../../test/perfil';
 import { DashboardShell } from './dashboard-shell';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -18,10 +21,13 @@ jest.mock('./sidebar', () => ({ Sidebar: () => null }));
 
 const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
+const PERFIL = perfilCom([{ ...FIN, icone: 'calculadora', cor: 'verde' }, RH], { modoUso: 'RED' });
 
 const replace = jest.fn();
 const update = jest.fn();
 let sessionUser: Record<string, unknown>;
+/** O que o servidor leu ao abrir a página; nulo se a API não respondeu. */
+let inicial: MeResponseDto | null;
 let queryClient: QueryClient;
 const mounted = jest.fn();
 
@@ -43,9 +49,11 @@ function Tela() {
 
 const tela = () => (
   <QueryClientProvider client={queryClient}>
-    <DashboardShell user={{ name: 'Maria' }}>
-      <Tela />
-    </DashboardShell>
+    <PerfilProvider inicial={inicial}>
+      <DashboardShell user={{ name: 'Maria' }}>
+        <Tela />
+      </DashboardShell>
+    </PerfilProvider>
   </QueryClientProvider>
 );
 
@@ -55,8 +63,9 @@ function abrir(path = '/documents/lixeira') {
   window.history.replaceState(null, '', search ? `${pathname}?${search}` : pathname);
   const view = render(tela());
   // Como o SessionProvider: a nova sessão chega a quem usa `useSession`.
-  update.mockImplementation(({ selectedDepartmentId }: { selectedDepartmentId: string }) => {
-    sessionUser = { ...sessionUser, selectedDepartmentId };
+  update.mockImplementation(({ selectedDepartmentId }: { selectedDepartmentId?: string }) => {
+    const escolhido = [FIN, RH].find(({ id }) => id === selectedDepartmentId);
+    sessionUser = { ...sessionUser, ...(escolhido && { departamentoAtivo: escolhido }) };
     view.rerender(tela());
     return Promise.resolve({ user: sessionUser });
   });
@@ -71,19 +80,17 @@ function escolher(nome: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  jest.mocked(apiClient.get).mockResolvedValue({
-    departamentos: [
-      { ...FIN, sigla: 'FIN', icone: 'calculadora', cor: 'verde' },
-      { ...RH, sigla: 'RH', icone: null, cor: null },
-    ],
-  });
+  inicial = PERFIL;
+  jest.mocked(apiClient.get).mockResolvedValue(PERFIL);
   sessionUser = {
+    id: 'maria',
     sub: 'maria',
     accessToken: 't',
     role: 'VIEWER',
     modoUso: 'RED',
-    departamentos: [FIN, RH],
-    selectedDepartmentId: FIN.id,
+    permissoesDaEmpresa: [],
+    departamentoAtivo: FIN,
+    temDepartamentos: true,
   };
   (useRouter as jest.Mock).mockReturnValue({ replace });
   (useSession as jest.Mock).mockImplementation(() => ({
@@ -94,7 +101,8 @@ beforeEach(() => {
 });
 
 describe('Tarja', () => {
-  it.each(['RED', 'GED'])('should tell the department and Modo %s', (modoUso) => {
+  it.each(['RED', 'GED'] as const)('should tell the department and Modo %s', (modoUso) => {
+    inicial = { ...PERFIL, modoUso };
     sessionUser = { ...sessionUser, modoUso };
     abrir();
 
@@ -109,11 +117,9 @@ describe('Tarja', () => {
   };
   const naTarja = () => icone(screen.getByRole('region', { name: 'Departamento ativo' }));
 
-  it('should show the icon and colour of the department, and of each one in the list', async () => {
+  it('should show the icon and colour of the department, and of each one in the list', () => {
     abrir();
-    expect(naTarja()).toEqual(['neutro', 'neutra']); // enquanto carrega
-    await waitFor(() => expect(naTarja()).toEqual(['calculadora', 'verde']));
-    expect(apiClient.get).toHaveBeenCalledTimes(1); // a mesma consulta para a faixa e a lista
+    expect(naTarja()).toEqual(['calculadora', 'verde']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Trocar departamento' }));
     expect(icone(screen.getByRole('button', { name: 'Financeiro' }))).toEqual(['calculadora', 'verde']);
@@ -128,21 +134,11 @@ describe('Tarja', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Trocar departamento' })).toBeEnabled());
     escolher('Financeiro');
     await waitFor(() => expect(naTarja()).toEqual(['calculadora', 'verde']));
-    expect(apiClient.get).toHaveBeenCalledTimes(1);
-  });
-
-  it('should stay usable, with the neutral icon, when the icons cannot be read', async () => {
-    jest.mocked(apiClient.get).mockRejectedValue(new Error('fora do ar'));
-    abrir();
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    expect(apiClient.get).toHaveBeenCalled();
-    expect(naTarja()).toEqual(['neutro', 'neutra']);
-    escolher('Recursos Humanos');
-    expect(await screen.findByText('Lista de Recursos Humanos')).toBeInTheDocument();
+    expect(apiClient.get).not.toHaveBeenCalled();
   });
 
   it('should not offer the switch to who has a single department', () => {
-    sessionUser = { ...sessionUser, departamentos: [FIN] };
+    inicial = perfilCom([FIN], { modoUso: 'RED' });
     abrir();
 
     expect(screen.getByText('Lista de Financeiro')).toBeInTheDocument();
@@ -161,7 +157,6 @@ describe('Tarja', () => {
 describe('troca de departamento', () => {
   it('should remember the department in use on this device, for this user', async () => {
     window.localStorage.clear();
-    sessionUser = { ...sessionUser, sub: 'maria' };
     abrir();
     expect(rememberedDepartmentOf(rememberedDepartments(), 'maria')).toBe(FIN.id);
 
@@ -237,7 +232,7 @@ describe('troca de departamento', () => {
     const view = abrir();
     fireEvent.change(screen.getByLabelText('Campo'), { target: { value: 'Contrato' } });
 
-    sessionUser = { ...sessionUser, selectedDepartmentId: RH.id };
+    sessionUser = { ...sessionUser, departamentoAtivo: RH };
     act(() => view.rerender(tela()));
 
     expect(screen.getByLabelText('Campo')).toHaveValue('Contrato');
@@ -247,9 +242,41 @@ describe('troca de departamento', () => {
 
 it('should leave the screen when the active department loses access', () => {
   const view = abrir();
-  sessionUser = { ...sessionUser, departamentos: [RH, { id: 'dept-jur', nome: 'Jurídico' }] };
+  sessionUser = { ...sessionUser, departamentoAtivo: null };
   act(() => view.rerender(tela()));
 
   expect(screen.queryByText(/^Lista de/)).not.toBeInTheDocument();
   expect(replace).toHaveBeenCalledWith('/selecionar-departamento');
+});
+
+describe('sem o perfil', () => {
+  beforeEach(() => {
+    inicial = null;
+  });
+
+  it('should hold the work screen until it is known what the person can do', async () => {
+    abrir();
+    expect(screen.queryByText(/^Lista de/)).not.toBeInTheDocument();
+
+    expect(await screen.findByText('Lista de Financeiro')).toBeInTheDocument();
+    expect(apiClient.get).toHaveBeenCalledTimes(1);
+    expect(mounted).toHaveBeenCalledTimes(1);
+  });
+
+  it('should say that it failed, and open the screen when the new try works', async () => {
+    // Uma recusa: fora do ar, a leitura ainda tentaria sozinha por alguns segundos.
+    jest.mocked(apiClient.get).mockRejectedValueOnce(Object.assign(new Error('recusada'), { statusCode: 403 }));
+    abrir();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os seus departamentos.');
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(await screen.findByText('Lista de Financeiro')).toBeInTheDocument();
+  });
+
+  it('should not hold the Configurações, which do not depend on a departamento', () => {
+    jest.mocked(apiClient.get).mockReturnValue(new Promise(() => undefined));
+    abrir('/admin/users');
+
+    expect(screen.getByLabelText('Campo')).toBeInTheDocument();
+  });
 });

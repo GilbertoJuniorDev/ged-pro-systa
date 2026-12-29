@@ -4,8 +4,9 @@ import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
-import { fetchDepartmentDetails, type DepartmentDetails } from '../lib/department-details';
-import { useAuth } from './use-auth';
+import type { DepartamentoDoUsuarioDto, PermissaoDaEmpresa } from '@ged/types';
+import { usePerfil } from './use-perfil';
+import { usePermissions } from './use-permissions';
 import type { DepartmentDto, DepartmentListItemDto, UpsertDepartmentInput } from '../types';
 
 export type CreateDepartmentPayload = UpsertDepartmentInput;
@@ -39,20 +40,27 @@ export function useDepartments(enabled: boolean = true) {
   });
 }
 
-/**
- * Sigla, ícone e cor dos departamentos do usuário, por id: uma consulta só para todas as telas.
- * Enquanto carrega, ou se falhar, não há detalhes, e `DepartmentIcon` mostra o ícone neutro.
- */
-export function useDepartmentDetails(): (id: string | undefined) => DepartmentDetails | undefined {
-  const { user } = useAuth();
-  const { data } = useQuery({
-    // Sob 'departments': quem grava um departamento já relê esta consulta também.
-    queryKey: ['departments', 'mine', user?.sub],
-    queryFn: ({ signal }) => fetchDepartmentDetails(user?.accessToken, signal),
-    enabled: !!user?.accessToken,
-  });
+/** As que abrem `GET /departments` na API: basta uma. */
+const LISTAM_DEPARTAMENTOS = [
+  'GERENCIAR_DEPARTAMENTOS',
+  'GERENCIAR_USUARIOS_PERFIS',
+  'GERENCIAR_CLASSIFICACAO',
+  'ACESSAR_TODOS_DEPARTAMENTOS',
+] as const satisfies readonly PermissaoDaEmpresa[];
 
-  return (id) => data?.find((department) => department.id === id);
+/** Todos os departamentos, com os inativos, para quem pode listá-los; para os demais, nada. */
+export function useAllDepartments() {
+  const { temNaEmpresa } = usePermissions();
+  return useDepartments(LISTAM_DEPARTAMENTOS.some(temNaEmpresa));
+}
+
+/**
+ * Um departamento do usuário, por id, com sigla, ícone, cor, perfil e permissões. Enquanto o perfil
+ * carrega, ou se falhar, não há detalhes, e `DepartmentIcon` mostra o ícone neutro.
+ */
+export function useDepartmentDetails(): (id: string | undefined) => DepartamentoDoUsuarioDto | undefined {
+  const { perfil } = usePerfil();
+  return (id) => perfil?.departamentos.find((department) => department.id === id);
 }
 
 export function useCreateDepartment() {

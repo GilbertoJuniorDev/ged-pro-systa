@@ -2,7 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Locator, type Pag
 
 import { MODO_USO, PERFIL_PRONTO } from '@ged/types';
 
-import { pedirApi } from './support/api';
+import { departamentoDaSessao, pedirApi, tokenDaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { darPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
@@ -112,11 +112,8 @@ test.beforeAll(async ({ browser }) => {
   if (!['localhost', '127.0.0.1'].includes(new URL(apiUrl).hostname)) {
     throw new Error(`Este teste grava dados e só roda contra uma API local; esta é ${apiUrl}.`);
   }
-  const sessao = (await (await admin.request.get('/api/auth/session')).json()) as {
-    user: { accessToken: string; selectedDepartmentId: string };
-  };
-  token = sessao.user.accessToken;
-  departamentoId = sessao.user.selectedDepartmentId;
+  token = await tokenDaSessao(admin);
+  departamentoId = await departamentoDaSessao(admin);
   modo = createModeSwitcher(conexao, ORIGINAL_MODE_FILE);
   await modo.restore();
   await passarAoModo(admin, modo, MODO_USO.GED);

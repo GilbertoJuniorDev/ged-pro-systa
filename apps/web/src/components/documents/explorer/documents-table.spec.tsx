@@ -19,7 +19,7 @@ jest.mock('@/hooks/use-explorer-params', () => ({
 }));
 
 jest.mock('@/hooks/use-permissions', () => ({
-  usePermissions: () => ({ hasPermission: (nome: string) => mockPermissoes.includes(nome) }),
+  usePermissions: () => ({ temNoDepartamento: (codigo: string) => mockPermissoes.includes(codigo) }),
 }));
 
 jest.mock('../excluir-documento-dialog', () => ({ ExcluirDocumentoDialog: () => null }));
@@ -27,7 +27,7 @@ jest.mock('../edit-document-classification-dialog', () => ({ EditDocumentClassif
 jest.mock('../classificar-dialog', () => ({ ClassificarDialog: () => null }));
 
 const CLASSE = { id: 'c1', codigo: '010', nome: 'Pessoal' };
-const TODAS = ['DOCUMENTS_EDIT', 'DOCUMENTS_DELETE', 'DOCUMENTS_CLASSIFY'] as const;
+const TODAS = ['EDITAR_DOCUMENTOS', 'EXCLUIR', 'CLASSIFICAR'] as const;
 
 function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
   return {

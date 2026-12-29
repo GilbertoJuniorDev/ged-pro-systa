@@ -3,11 +3,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import type { DepartmentListItemDto } from '@ged/types';
+import { PerfilProvider } from '@/providers/perfil-provider';
 import { apiClient } from '@/lib/api-client';
 import { useDepartmentDetails } from '@/hooks/use-departments';
 import { CreateDepartamentoDialog } from './create-departamento-dialog';
 import { DepartamentoList } from './departamento-list';
 import { EditDepartamentoDialog } from './edit-departamento-dialog';
+import { comPerfil, perfilCom } from '../../../../test/perfil';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('@/lib/api-client', () => ({
@@ -23,9 +25,11 @@ const FIN: DepartmentListItemDto = {
   createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', usuariosCount: 3, documentosCount: 1250,
 };
 
-function abrir(elemento: ReactElement): void {
+const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
+
+function abrir(elemento: ReactElement, departamentos: Parameters<typeof perfilCom>[0] = [FIN, RH]): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}>{elemento}</QueryClientProvider>);
+  render(<QueryClientProvider client={client}>{elemento}</QueryClientProvider>, comPerfil(perfilCom(departamentos)));
 }
 const grupo = (nome: string) => screen.getByRole('group', { name: nome });
 const marcar = (nome: string, opcao: string) =>
@@ -38,7 +42,7 @@ const enviado = (metodo: 'post' | 'patch') => api[metodo].mock.calls[0]?.[1];
 beforeEach(() => {
   jest.resetAllMocks();
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { sub: 'admin', role: 'ADMIN', accessToken: 't', departamentos: [FIN], selectedDepartmentId: 'outro' } },
+    data: { user: { id: 'admin', role: 'ADMIN', accessToken: 't', departamentoAtivo: RH } },
     update,
   });
   api.post.mockResolvedValue({});
@@ -107,16 +111,16 @@ describe('ícone e cor no cadastro', () => {
 
   it('should show the new icon to who already had the old one on screen', async () => {
     const Tarja = () => <output aria-label="Tarja">{useDepartmentDetails()(FIN.id)?.icone}</output>;
-    api.get.mockResolvedValueOnce({ departamentos: [FIN] });
+    api.get.mockResolvedValueOnce(perfilCom([FIN]));
     abrir(
-      <>
+      <PerfilProvider inicial={null}>
         <Tarja />
         <EditDepartamentoDialog departamento={FIN} onClose={onClose} />
-      </>,
+      </PerfilProvider>,
     );
     await waitFor(() => expect(screen.getByRole('status', { name: 'Tarja' })).toHaveTextContent('moedas'));
 
-    api.get.mockResolvedValue({ departamentos: [{ ...FIN, icone: 'caminhao' }] });
+    api.get.mockResolvedValue(perfilCom([{ ...FIN, icone: 'caminhao' }]));
     marcar('Ícone', 'Caminhão');
     clicar('Salvar');
     await waitFor(() => expect(screen.getByRole('status', { name: 'Tarja' })).toHaveTextContent('caminhao'));
@@ -126,8 +130,8 @@ describe('ícone e cor no cadastro', () => {
 describe('inativar', () => {
   const pergunta = () => screen.queryByRole('dialog', { name: 'Inativar departamento?' });
 
-  function inativar(departamento = FIN) {
-    abrir(<EditDepartamentoDialog departamento={departamento} onClose={onClose} />);
+  function inativar(departamentos = [FIN, RH]) {
+    abrir(<EditDepartamentoDialog departamento={FIN} onClose={onClose} />, departamentos);
     fireEvent.click(screen.getByLabelText('Departamento ativo'));
     clicar('Salvar');
   }
@@ -166,21 +170,21 @@ describe('inativar', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  const trabalhandoNele = (departamentos: readonly { id: string; nome: string }[]) =>
+  const trabalhandoNele = () =>
     jest.mocked(useSession as jest.Mock).mockReturnValue({
-      data: { user: { role: 'ADMIN', accessToken: 't', departamentos, selectedDepartmentId: FIN.id } },
+      data: { user: { role: 'ADMIN', accessToken: 't', departamentoAtivo: FIN } },
       update,
     });
 
   it('should warn who is working in it that they will work in another one', async () => {
-    trabalhandoNele([FIN, { id: 'dept-rh', nome: 'Recursos Humanos' }]);
+    trabalhandoNele();
     inativar();
     await waitFor(() => expect(pergunta()).toHaveAccessibleDescription(/você passa a trabalhar em outro/));
   });
 
   it('should not promise another one when it is the only one', async () => {
-    trabalhandoNele([FIN]);
-    inativar();
+    trabalhandoNele();
+    inativar([FIN]);
     await waitFor(() => expect(pergunta()).toHaveAccessibleDescription(/não há outro disponível/));
     expect(pergunta()).not.toHaveAccessibleDescription(/passa a trabalhar em outro/);
   });

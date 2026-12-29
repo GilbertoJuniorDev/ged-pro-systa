@@ -189,6 +189,13 @@ export const PERMISSOES_DA_EMPRESA: readonly PermissaoDaEmpresa[] = LISTA.flatMa
   permissao.escopo === 'EMPRESA' ? [permissao.codigo] : [],
 );
 
+/** Só as que valem em um departamento, dadas pelo perfil nele. */
+export type PermissaoDoDepartamento = Exclude<CodigoPermissao, PermissaoDaEmpresa>;
+
+export const PERMISSOES_DO_DEPARTAMENTO: readonly PermissaoDoDepartamento[] = LISTA.flatMap((permissao) =>
+  permissao.escopo === 'DEPARTAMENTO' ? [permissao.codigo] : [],
+);
+
 export interface Permissao extends DefinicaoDePermissao {
   readonly codigo: CodigoPermissao;
 }

@@ -19,7 +19,7 @@ jest.mock('../../hooks/use-arquivos', () => ({
   useArquivo: () => ({}),
 }));
 jest.mock('../../hooks/use-departments', () => ({
-  useDepartments: jest.fn().mockReturnValue({ data: [{ id: '11111111-1111-4111-8111-111111111111', nome: 'Financeiro' }] }),
+  useAllDepartments: jest.fn().mockReturnValue({ data: [{ id: '11111111-1111-4111-8111-111111111111', nome: 'Financeiro' }] }),
 }));
 
 const DEPT_FIN = '11111111-1111-4111-8111-111111111111';
@@ -63,8 +63,7 @@ beforeEach(() => {
       user: {
         role: 'VIEWER',
         accessToken: 't',
-        selectedDepartmentId: DEPT_FIN,
-        departamentos: [{ id: DEPT_FIN, nome: 'Financeiro' }],
+        departamentoAtivo: { id: DEPT_FIN, nome: 'Financeiro' },
         // RED: Classe opcional; a obrigatoriedade no GED tem teste próprio.
         modoUso: 'RED',
       },

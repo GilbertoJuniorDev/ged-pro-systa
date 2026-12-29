@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { ApiError, apiClient } from '@/lib/api-client';
 import type { ClasseDto } from '@/types';
 import { PlanoClassificacaoPageClient } from './plano-classificacao-page-client';
+import { comPerfil, perfilCom } from '../../../../test/perfil';
 
 const push = jest.fn();
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -65,6 +66,7 @@ async function abrir(): Promise<void> {
     <QueryClientProvider client={client}>
       <PlanoClassificacaoPageClient />
     </QueryClientProvider>,
+    comPerfil(perfilCom([RH])),
   );
   await screen.findByRole('tree');
 }
@@ -311,7 +313,7 @@ describe('painel de edição', () => {
 
 describe('quem pode editar', () => {
   it('should only show the data to someone without the permission', async () => {
-    entrar({ role: 'VIEWER', permissoesDaEmpresa: [], departamentos: [RH] });
+    entrar({ role: 'VIEWER', permissoesDaEmpresa: [] });
     await abrir();
 
     expect(screen.queryByRole('button', { name: 'Nova Classe' })).not.toBeInTheDocument();
@@ -323,7 +325,7 @@ describe('quem pode editar', () => {
   });
 
   it('should let who has only the permission edit, choosing among every departamento, and name a mãe they cannot see', async () => {
-    entrar({ role: 'VIEWER', departamentos: [RH] });
+    entrar({ role: 'VIEWER' });
     plano = [classe({ id: 'solta', codigo: '030.1', nome: 'Solta', classeMaeId: 'oculta', departamentoIds: [RH.id, 'dep-x'] })];
     await abrir();
     fireEvent.click(item(/^030\.1 —/));

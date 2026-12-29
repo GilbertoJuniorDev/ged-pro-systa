@@ -16,7 +16,7 @@ import { CreateDossieDialog } from '@/components/documents/create-dossie-dialog'
 
 export function DocumentsPageClient() {
   const { params, mode } = useExplorerParams();
-  const { hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   const [showCreateArquivo, setShowCreateArquivo] = useState(false);
   const [showCreateDossie, setShowCreateDossie] = useState(false);
   // Mesmas queries do DocumentsExplorer — o React Query compartilha o cache.
@@ -45,7 +45,7 @@ export function DocumentsPageClient() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:shrink-0">
-          {hasPermission('DOCUMENTS_DELETE') && (
+          {temNoDepartamento('EXCLUIR') && (
             <Link
               href="/documents/lixeira"
               className="flex items-center gap-2 rounded-pill border border-border px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium text-foreground transition-colors hover:border-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -55,7 +55,7 @@ export function DocumentsPageClient() {
             </Link>
           )}
           {params.view === 'arquivos' ? (
-            hasPermission('ARQUIVOS_MANAGE') && (
+            temNoDepartamento('GERENCIAR_ARQUIVOS') && (
               <button
                 onClick={() => setShowCreateArquivo(true)}
                 className="flex cursor-pointer items-center gap-2 rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
@@ -65,7 +65,7 @@ export function DocumentsPageClient() {
               </button>
             )
           ) : params.view === 'dossies' ? (
-            hasPermission('DOSSIES_MANAGE') && (
+            temNoDepartamento('GERENCIAR_DOSSIES') && (
               <button
                 onClick={() => setShowCreateDossie(true)}
                 className="flex cursor-pointer items-center gap-2 rounded-pill bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
@@ -75,7 +75,7 @@ export function DocumentsPageClient() {
               </button>
             )
           ) : (
-            hasPermission('DOCUMENTS_CREATE') && (
+            temNoDepartamento('PROTOCOLAR') && (
               <Link
                 href="/documents/upload"
                 className="flex items-center gap-2 rounded-pill bg-primary px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"

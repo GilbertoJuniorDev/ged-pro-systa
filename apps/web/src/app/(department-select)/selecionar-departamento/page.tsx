@@ -1,22 +1,22 @@
 import type { Metadata } from 'next';
-import type { Session } from 'next-auth';
 import { redirect } from 'next/navigation';
-import { ROLE } from '@ged/types';
-import { canWorkWithoutDepartment, findActiveDepartment } from '@/lib/active-department';
+import type { MeResponseDto } from '@ged/types';
 import { auth } from '@/lib/auth';
-import { fetchDepartmentDetails } from '@/lib/department-details';
-import { PROFILE_TIMEOUT_MS } from '@/lib/session-profile';
+import { fetchPerfil, PERFIL_TIMEOUT_MS } from '@/lib/perfil';
+import { abreConfiguracoes, temPermissaoDaEmpresa } from '@/lib/route-access';
 import { DepartmentSelectorClient, type SemDepartamento } from './_components/department-selector-client';
 
 export const metadata: Metadata = {
   title: 'Selecionar Departamento',
 };
 
-/** Os Administradores recebem todos os departamentos ativos: sem nenhum, é porque não há. */
-function semDepartamentoDe(user: Session['user']): SemDepartamento {
-  if (!canWorkWithoutDepartment(user)) return 'PEDIR_ACESSO';
-  const recebeTodos = user.role === ROLE.ADMIN || user.role === ROLE.SUPER_ADMIN;
-  return recebeTodos ? 'NENHUM_NO_SISTEMA' : 'SO_CONFIGURACOES';
+/** Quem acessa todos e não tem nenhum: é porque não há. */
+function semDepartamentoDe(perfil: MeResponseDto): SemDepartamento {
+  if (!abreConfiguracoes(perfil)) return 'PEDIR_ACESSO';
+  const cadastra =
+    temPermissaoDaEmpresa(perfil, 'ACESSAR_TODOS_DEPARTAMENTOS') &&
+    temPermissaoDaEmpresa(perfil, 'GERENCIAR_DEPARTAMENTOS');
+  return cadastra ? 'NENHUM_NO_SISTEMA' : 'SO_CONFIGURACOES';
 }
 
 export default async function SelecionarDepartamentoPage() {
@@ -26,27 +26,19 @@ export default async function SelecionarDepartamentoPage() {
     redirect('/login');
   }
 
+  const perfil = await fetchPerfil(session.user.accessToken, AbortSignal.timeout(PERFIL_TIMEOUT_MS)).catch(() => null);
+
   // Com um departamento só não há o que escolher: a sessão já entrou nele.
-  const departamentos = session.user.departamentos ?? [];
-  if (departamentos.length === 1 && findActiveDepartment(session.user)) {
+  if (perfil?.departamentos.length === 1 && session.user.departamentoAtivo) {
     redirect('/');
   }
 
-  // Quem pode entrar onde é a sessão que diz; daqui vêm só sigla, ícone e cor. Sem eles, a pessoa
-  // ainda escolhe pelo nome.
-  const detalhes =
-    departamentos.length === 0
-      ? []
-      : await fetchDepartmentDetails(
-          session.user.accessToken,
-          AbortSignal.timeout(PROFILE_TIMEOUT_MS),
-        ).catch(() => []);
-  const porId = new Map(detalhes.map((detalhe) => [detalhe.id, detalhe]));
-
   return (
     <DepartmentSelectorClient
-      departamentos={departamentos.map((departamento) => ({ ...porId.get(departamento.id), ...departamento }))}
-      semDepartamento={semDepartamentoDe(session.user)}
+      departamentos={
+        perfil?.departamentos.map(({ id, nome, sigla, icone, cor }) => ({ id, nome, sigla, icone, cor })) ?? null
+      }
+      semDepartamento={perfil ? semDepartamentoDe(perfil) : 'PEDIR_ACESSO'}
       name={session.user.name ?? ''}
     />
   );

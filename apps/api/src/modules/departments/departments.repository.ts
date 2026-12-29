@@ -55,10 +55,6 @@ export class DepartmentsRepository implements IDepartmentRepository {
     }));
   }
 
-  findAllActive(): Promise<Department[]> {
-    return this.repo.find({ where: { isActive: true }, order: { nome: 'ASC' } });
-  }
-
   findById(id: string): Promise<Department | null> {
     return this.repo.findOne({ where: { id } });
   }

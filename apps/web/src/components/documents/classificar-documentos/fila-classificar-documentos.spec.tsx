@@ -2,8 +2,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
+import type { PermissaoDoDepartamento } from '@ged/types';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { FilaClassificarDocumentos } from './fila-classificar-documentos';
+import { comPerfil, perfilCom } from '../../../../test/perfil';
 
 // Só a sessão e a rede são simuladas.
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -33,16 +35,14 @@ let dossies: Item[];
 let documentos: Item[];
 let total: number | undefined;
 
-function abrir(permissoes = ['DOCUMENTS_CLASSIFY']) {
+function abrir(permissoes: readonly PermissaoDoDepartamento[] = ['CLASSIFICAR']) {
   jest.mocked(useSession).mockReturnValue({
     data: {
       user: {
         role: 'VIEWER',
-        permissoes,
         accessToken: 't',
         modoUso: 'GED',
-        selectedDepartmentId: DEPT,
-        departamentos: [{ id: DEPT, nome: 'Financeiro' }],
+        departamentoAtivo: { id: DEPT, nome: 'Financeiro' },
       },
     },
     status: 'authenticated',
@@ -51,6 +51,7 @@ function abrir(permissoes = ['DOCUMENTS_CLASSIFY']) {
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <FilaClassificarDocumentos />
     </QueryClientProvider>,
+    comPerfil(perfilCom([{ id: DEPT, nome: 'Financeiro', permissoes }])),
   );
 }
 

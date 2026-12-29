@@ -12,7 +12,7 @@ import {
 } from '@ged/types';
 import { dataHoraNoFusoDaInstancia, THEME_MODES } from '@ged/utils';
 
-import { pedirPelaSessao } from './support/api';
+import { departamentoDaSessao, pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
@@ -139,10 +139,7 @@ test.afterAll(async () => {
 
 test('GED: num Dossiê achado pelo Arquivo, com a Classe herdada, até o comprovante e o Detalhe', async () => {
   test.setTimeout(240_000);
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
-    user: { selectedDepartmentId: string };
-  };
-  const departamento = sessao.user.selectedDepartmentId;
+  const departamento = await departamentoDaSessao(context);
   const dossies = await pedir<PaginatedResult<DossieDto>>(
     'GET',
     `/dossies?limit=100&status=ABERTO&departamentoId=${departamento}`,

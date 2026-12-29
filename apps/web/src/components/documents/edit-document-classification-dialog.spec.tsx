@@ -1,9 +1,11 @@
+import type { ReactElement } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ClasseDto, DocumentDto } from '@/types';
 import { EditDocumentClassificationDialog } from './edit-document-classification-dialog';
 import { useUpdateDocument } from '../../hooks/use-documents';
 import { useClasses } from '../../hooks/use-classes';
 import { useDossie, useDossies } from '../../hooks/use-dossies';
+import { comPerfil, perfilCom, TUDO_NO_DEPARTAMENTO } from '../../../test/perfil';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('../../hooks/use-documents', () => ({ useUpdateDocument: jest.fn() }));
@@ -13,7 +15,7 @@ jest.mock('../../hooks/use-dossies', () => ({
   useDossie: jest.fn(),
 }));
 jest.mock('../../hooks/use-departments', () => ({
-  useDepartments: jest.fn().mockReturnValue({
+  useAllDepartments: jest.fn().mockReturnValue({
     data: [
       { id: 'dept-fin', nome: 'Financeiro' },
       { id: 'dept-rh', nome: 'RH' },
@@ -22,6 +24,10 @@ jest.mock('../../hooks/use-departments', () => ({
 }));
 
 const { useSession } = jest.requireMock('next-auth/react') as { useSession: jest.Mock };
+
+const RH = { id: 'dept-rh', nome: 'RH' };
+const renderizar = (janela: ReactElement, permissoes = TUDO_NO_DEPARTAMENTO) =>
+  render(janela, comPerfil(perfilCom([{ ...RH, permissoes }])));
 
 function classe(id: string, codigo: string, nome: string, departamentoIds: string[] = []): ClasseDto {
   return {
@@ -103,14 +109,14 @@ beforeEach(() => {
     ],
   });
   useSession.mockReturnValue({
-    data: { user: { role: 'ADMIN', accessToken: 't', selectedDepartmentId: 'dept-rh', departamentos: [{ id: 'dept-rh', nome: 'RH' }] } },
+    data: { user: { role: 'ADMIN', accessToken: 't', departamentoAtivo: RH } },
     status: 'authenticated',
   });
 });
 
 describe('EditDocumentClassificationDialog', () => {
   it('classifica o documento avulso numa Classe folha do seu departamento', async () => {
-    render(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
+    renderizar(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Classe' }));
     expect(screen.queryByRole('option', { name: '01.2 — Admissões' })).not.toBeInTheDocument();
@@ -122,7 +128,7 @@ describe('EditDocumentClassificationDialog', () => {
   });
 
   it('documento sem departamento: vai para o Departamento ativo junto com a Classe', async () => {
-    render(
+    renderizar(
       <EditDocumentClassificationDialog document={documento({ departamentoId: null })} onClose={jest.fn()} />,
     );
 
@@ -139,7 +145,7 @@ describe('EditDocumentClassificationDialog', () => {
   });
 
   it('ao mover para um Dossiê, o documento passa a usar a Classe do Dossiê (sem classeId)', async () => {
-    render(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
+    renderizar(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Dossiê' }));
     fireEvent.click(screen.getByRole('option', { name: 'Processo 123' }));
@@ -151,7 +157,7 @@ describe('EditDocumentClassificationDialog', () => {
   });
 
   it('should find on the server a Dossiê beyond the first ones, in the departamento of the document', async () => {
-    render(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
+    renderizar(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Dossiê' }));
     expect(screen.queryByRole('option', { name: 'Processo 150' })).not.toBeInTheDocument();
@@ -165,24 +171,20 @@ describe('EditDocumentClassificationDialog', () => {
   });
 
   it('should show the current Dossiê when it is not among the first ones', () => {
-    render(<EditDocumentClassificationDialog document={documento({ dossieId: 'dossie-150' })} onClose={jest.fn()} />);
+    renderizar(<EditDocumentClassificationDialog document={documento({ dossieId: 'dossie-150' })} onClose={jest.fn()} />);
 
     expect(screen.getByRole('button', { name: 'Dossiê' })).toHaveTextContent('Processo 150');
   });
 
   it('should show the departamento of the document as text that editing does not change', () => {
-    render(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
+    renderizar(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
 
     expect(screen.getByText('Financeiro')).toBeInTheDocument();
     expect(screen.getByText('Não muda ao editar.')).toBeInTheDocument();
   });
 
   it('sem a permissão de classificar, a Classe fica travada e explica o motivo', () => {
-    useSession.mockReturnValue({
-      data: { user: { role: 'EDITOR', permissoes: ['DOCUMENTS_EDIT'], accessToken: 't', departamentos: [] } },
-      status: 'authenticated',
-    });
-    render(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
+    renderizar(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />, ['VISUALIZAR', 'EDITAR_DOCUMENTOS']);
 
     expect(screen.getByRole('button', { name: /^(Classe|Categoria)$/ })).toBeDisabled();
     expect(screen.getByText(/Só quem pode classificar documentos muda a/)).toBeInTheDocument();
@@ -191,7 +193,7 @@ describe('EditDocumentClassificationDialog', () => {
   it.each(['INTERMEDIARIA', 'PERMANENTE'] as const)(
     'no GED, na Fase %s, avisa antes o que a API recusa, sem travar o que ainda vale',
     (fase) => {
-      render(<EditDocumentClassificationDialog document={documento({ fase })} onClose={jest.fn()} />);
+      renderizar(<EditDocumentClassificationDialog document={documento({ fase })} onClose={jest.fn()} />);
 
       expect(screen.getByText(/fora da Fase Corrente.*mantenha a Temporalidade/)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Classe' })).toBeEnabled();
@@ -204,10 +206,10 @@ describe('EditDocumentClassificationDialog', () => {
     ['no RED, que não tem Fase', 'INTERMEDIARIA', 'RED'],
   ] as const)('%s, não avisa nada', (_caso, fase, modoUso) => {
     useSession.mockReturnValue({
-      data: { user: { role: 'ADMIN', accessToken: 't', modoUso, departamentos: [] } },
+      data: { user: { role: 'ADMIN', accessToken: 't', modoUso, departamentoAtivo: RH } },
       status: 'authenticated',
     });
-    render(<EditDocumentClassificationDialog document={documento({ fase })} onClose={jest.fn()} />);
+    renderizar(<EditDocumentClassificationDialog document={documento({ fase })} onClose={jest.fn()} />);
 
     expect(screen.queryByText(/Fase Corrente/)).not.toBeInTheDocument();
   });

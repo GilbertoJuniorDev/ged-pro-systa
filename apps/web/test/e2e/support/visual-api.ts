@@ -80,12 +80,12 @@ async function fromSession(web: APIRequestContext): Promise<Credentials> {
       sub?: string;
       role?: string;
       accessToken?: string;
-      selectedDepartmentId?: string | null;
+      departamentoAtivo?: { id: string } | null;
     };
   } | null;
-  const { sub, role, accessToken, selectedDepartmentId } = session?.user ?? {};
+  const { sub, role, accessToken, departamentoAtivo } = session?.user ?? {};
   if (session?.error || !sub || !role || !accessToken) throw new Error('A sessão web não vale mais.');
-  return { token: accessToken, userId: sub, role, departmentId: selectedDepartmentId ?? undefined };
+  return { token: accessToken, userId: sub, role, departmentId: departamentoAtivo?.id };
 }
 
 /** Reserva para quando a sessão se perdeu (ex.: worker morto antes de gravar o cookie novo). */

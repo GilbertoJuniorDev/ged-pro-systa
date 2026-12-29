@@ -24,8 +24,8 @@ const LIMIT = 20;
 
 /** Fila Classificar documentos: Dossiês e Documentos avulsos sem Classe (só GED). */
 export function FilaClassificarDocumentos() {
-  const { hasPermission } = usePermissions();
-  if (!hasPermission('DOCUMENTS_CLASSIFY')) {
+  const { temNoDepartamento } = usePermissions();
+  if (!temNoDepartamento('CLASSIFICAR')) {
     return <EmptyState title="Você não tem permissão para classificar documentos." />;
   }
   return <Fila />;

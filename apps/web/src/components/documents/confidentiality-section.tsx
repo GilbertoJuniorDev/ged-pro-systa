@@ -127,7 +127,7 @@ export function ConfidentialitySection({ value, onChange, canManage, errors }: C
         )}
       </div>
 
-      {/* Um usuário sem a permissão DOCUMENTS_MANAGE_CONFIDENTIALITY nunca vê os
+      {/* Um usuário sem a permissão GERENCIAR_NIVEL_ACESSO nunca vê os
           controles de departamento/usuário abaixo — não só desabilitados, ausentes. */}
       {canManage && (
         <div className="animate-dropdown-in space-y-4 rounded-lg border border-border bg-foreground/5 p-4">

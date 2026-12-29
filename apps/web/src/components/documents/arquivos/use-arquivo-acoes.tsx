@@ -29,7 +29,7 @@ export function useArquivoAcoes({ onRemovido }: { readonly onRemovido?: () => vo
   readonly acoes: (arquivo: ArquivoDto, abrir?: string) => (MenuAction | false)[];
   readonly janela: ReactNode;
 } {
-  const podeGerir = usePermissions().hasPermission('ARQUIVOS_MANAGE');
+  const podeGerir = usePermissions().temNoDepartamento('GERENCIAR_ARQUIVOS');
   const [aberta, setAberta] = useState<{ readonly tipo: Janela; readonly arquivo: ArquivoDto } | null>(null);
 
   function acoes(arquivo: ArquivoDto, abrir?: string): (MenuAction | false)[] {

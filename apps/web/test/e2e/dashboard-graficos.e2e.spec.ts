@@ -3,10 +3,10 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { MODO_USO, type ClasseDto, type DashboardSummaryDto, type DocumentDto, type TemporalidadeDto, type TipoDocumentalDto } from '@ged/types';
+import { MODO_USO, type ClasseDto, type DashboardSummaryDto, type DocumentDto, type MeResponseDto, type TemporalidadeDto, type TipoDocumentalDto } from '@ged/types';
 import { deriveSemanticTokens, THEME_MODES, type Palette, type ThemeMode } from '@ged/utils';
 
-import { pedirPelaSessao, type CorpoDoPedido } from './support/api';
+import { departamentoDaSessao, pedirPelaSessao, type CorpoDoPedido } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { passarAoModo, refreshSession } from './support/visual-check';
@@ -125,14 +125,12 @@ test.beforeAll(async ({ browser }) => {
   await loginAsAdmin(page);
   const cliente = await connectApi(context.request);
   apiUrl = cliente.url;
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
-    user: { selectedDepartmentId: string; departamentos: readonly { id: string }[] };
-  };
+  const ativo = await departamentoDaSessao(context);
   modo = createModeSwitcher(cliente, ORIGINAL_MODE_FILE);
   await modo.restore();
   await passarAoModo(context, modo, MODO_USO.GED);
-  const { selectedDepartmentId, departamentos } = sessao.user;
-  const lugar = await ondeTestar([selectedDepartmentId, ...departamentos.map(({ id }) => id)]);
+  const { departamentos } = await api<MeResponseDto>('GET', '/auth/me');
+  const lugar = await ondeTestar([ativo, ...departamentos.map(({ id }) => id)]);
   if (!lugar) throw new Error('Nenhum departamento tem Classe de Guarda permanente.');
   await refreshSession(context, MODO_USO.GED, { selectedDepartmentId: lugar.id });
   departamentoId = lugar.id;

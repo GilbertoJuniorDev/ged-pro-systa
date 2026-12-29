@@ -17,11 +17,8 @@ import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { AuthController } from '@/modules/auth/auth.controller';
 import { AuthService } from '@/modules/auth/auth.service';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
-import { DepartmentsService } from '@/modules/departments/departments.service';
 import { MailService } from '@/modules/mail/mail.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
-import { PonteModeloAntigo } from '@/modules/acesso/ponte-modelo-antigo';
 import { UsersService } from '@/modules/users/users.service';
 import { contaDoToken } from '../fakes/acesso.fakes';
 
@@ -108,10 +105,7 @@ describe('Entrada e sessão (integration)', () => {
         },
         { provide: getRepositoryToken(PasswordResetToken), useValue: {} },
         { provide: MailService, useValue: {} },
-        { provide: PonteModeloAntigo, useValue: {} },
         { provide: AuditLogsService, useValue: { log: () => Promise.resolve() } },
-        { provide: DepartmentsService, useValue: {} },
-        { provide: UserDepartmentsService, useValue: {} },
         { provide: ModoUsoService, useValue: {} },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: JwtAuthGuard },

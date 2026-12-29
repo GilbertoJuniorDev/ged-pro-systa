@@ -27,12 +27,8 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import type { JwtPayload, MeResponseDto } from '@ged/types';
 import { ContaAtualService } from '../acesso/conta-atual.service';
-import { PonteModeloAntigo } from '../acesso/ponte-modelo-antigo';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import { DepartmentsService } from '../departments/departments.service';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
-import { PRIVILEGED_ROLES } from '../documents/access-scope';
 
 @ApiTags('auth')
 @UseGuards(JwtAuthGuard)
@@ -40,11 +36,8 @@ import { PRIVILEGED_ROLES } from '../documents/access-scope';
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
-    private readonly ponteModeloAntigo: PonteModeloAntigo,
     private readonly contaAtual: ContaAtualService,
     private readonly auditLogsService: AuditLogsService,
-    private readonly departmentsService: DepartmentsService,
-    private readonly userDepartmentsService: UserDepartmentsService,
     private readonly modoUsoService: ModoUsoService,
   ) {}
 
@@ -109,27 +102,9 @@ export class AuthController {
   @ApiOperation({ summary: 'Retornar dados do usuário autenticado' })
   @ApiResponse({ status: 200, description: 'Dados do usuário autenticado' })
   async me(@CurrentUser() user: JwtPayload): Promise<MeResponseDto> {
-    const { permissoes, modulos } = await this.ponteModeloAntigo.permissoesAntigas(user.sub);
-    const permissoesDaEmpresa = await this.contaAtual.permissoesDaEmpresa(user.sub);
-
-    // Departamentos que podem ser o Departamento ativo: só os ativos. Papéis privilegiados já
-    // têm acesso irrestrito na API, então recebem todos; os demais, os seus vínculos.
-    const disponiveis = PRIVILEGED_ROLES.includes(user.role)
-      ? await this.departmentsService.findAllActive()
-      : (await this.userDepartmentsService.findByUserId(user.sub))
-          .map((ud) => ud.departamento)
-          .filter((departamento) => departamento.isActive);
-    const departamentos = disponiveis.map(({ id, nome, sigla, icone, cor }) => ({
-      id,
-      nome,
-      sigla,
-      icone,
-      cor,
-    }));
-
+    const perfil = await this.contaAtual.perfil(user.sub);
     const { modoUso } = await this.modoUsoService.obterModoAtual();
-
-    return { ...user, permissoes, permissoesDaEmpresa, modulos, departamentos, modoUso };
+    return { ...user, ...perfil, modoUso };
   }
 
   @Public()

@@ -1,4 +1,4 @@
-import { MODO_USO } from '@ged/types';
+import { MODO_USO, type PermissaoDoDepartamento } from '@ged/types';
 import type { NavItem } from './sidebar-nav-items';
 
 export type NavLinkItem = NavItem & { readonly href: string };
@@ -20,7 +20,7 @@ export interface NavPresentationProps {
 /** O que se sabe de quem está usando, para decidir os itens que a pessoa pode abrir. */
 export interface NavAccess {
   readonly podeAbrir: (href: string) => boolean;
-  readonly hasPermission: (name: string) => boolean;
+  readonly temNoDepartamento: (codigo: PermissaoDoDepartamento) => boolean;
   readonly permite: (modos: NavItem['requiredModo']) => boolean;
 }
 
@@ -29,7 +29,7 @@ export function filterNavItems(items: readonly NavItem[], access: NavAccess): Na
   return items.flatMap((item) => {
     const isVisible =
       (item.href == null || access.podeAbrir(item.href)) &&
-      (item.requiredPermission == null || access.hasPermission(item.requiredPermission)) &&
+      (item.requiredPermission == null || access.temNoDepartamento(item.requiredPermission)) &&
       access.permite(item.requiredModo);
     if (!isVisible) return [];
     if (item.noRed && access.permite(MODO_USO.RED)) return [{ ...item, ...item.noRed }];

@@ -4,11 +4,11 @@ import { DataSource } from 'typeorm';
 import { ROLE, type User } from '@ged/database';
 import { PERFIL_PRONTO, type CodigoPermissao, type Role } from '@ged/types';
 import type { IPermissionChecker } from '../../common/guards/permissions.guard';
-import { lerAcesso, temEmAlgumDepartamento, type Acesso } from './acesso';
+import { lerAcesso, temEmAlgumDepartamento } from './acesso';
 
 /*
- * PONTE COM O MODELO ANTIGO (spec #79). Temporária: é o único lugar que traduz papéis, permissões
- * e módulos antigos para perfis, e sai inteira no ticket #96.
+ * PONTE COM O MODELO ANTIGO (spec #79). Temporária: é o único lugar que traduz papéis e
+ * permissões antigos para perfis, e sai inteira no ticket #96.
  *
  * Uma checagem antiga (`@Permissions`, `@Roles`, `user.role`, `hasPermission`) passa por aqui até
  * a sua parte do sistema ser migrada (#86 a #91); vale em qualquer departamento, porque a antiga
@@ -28,18 +28,10 @@ const PERMISSAO_EQUIVALENTE = new Map<string, CodigoPermissao>([
   ['ARQUIVOS_MANAGE', 'GERENCIAR_ARQUIVOS'],
 ]);
 
-/** Módulo antigo, que só a web confere → a permissão que o abre. */
-const MODULO_EQUIVALENTE = new Map<string, CodigoPermissao>([['documentos', 'VISUALIZAR']]);
-
 /** O papel antigo acompanha o perfil Administrador. */
 export function papelAntigo({ role, perfilEmpresaId }: Pick<User, 'role' | 'perfilEmpresaId'>): Role {
   if (role === ROLE.SUPER_ADMIN) return ROLE.SUPER_ADMIN;
   return perfilEmpresaId === PERFIL_PRONTO.ADMINISTRADOR ? ROLE.ADMIN : ROLE.VIEWER;
-}
-
-export interface PermissoesAntigas {
-  readonly permissoes: string[];
-  readonly modulos: string[];
 }
 
 @Injectable()
@@ -49,22 +41,7 @@ export class PonteModeloAntigo implements IPermissionChecker {
   async hasPermission(usuarioId: string, permissaoAntiga: string): Promise<boolean> {
     const codigo = PERMISSAO_EQUIVALENTE.get(permissaoAntiga);
     if (codigo === undefined) return false;
-    const acesso = await this.acessoDeQuemEstaAtivo(usuarioId);
-    return acesso !== null && temEmAlgumDepartamento(acesso, codigo);
-  }
-
-  /** O que as telas ainda não migradas esperam de `GET /auth/me`. */
-  async permissoesAntigas(usuarioId: string): Promise<PermissoesAntigas> {
-    const acesso = await this.acessoDeQuemEstaAtivo(usuarioId);
-    const queValem = (equivalentes: ReadonlyMap<string, CodigoPermissao>): string[] =>
-      acesso === null
-        ? []
-        : [...equivalentes].filter(([, codigo]) => temEmAlgumDepartamento(acesso, codigo)).map(([nome]) => nome);
-    return { permissoes: queValem(PERMISSAO_EQUIVALENTE), modulos: queValem(MODULO_EQUIVALENTE) };
-  }
-
-  private async acessoDeQuemEstaAtivo(usuarioId: string): Promise<Acesso | null> {
     const acesso = await lerAcesso(this.dataSource.manager, usuarioId);
-    return acesso?.ativo ? acesso : null;
+    return acesso?.ativo === true && temEmAlgumDepartamento(acesso, codigo);
   }
 }

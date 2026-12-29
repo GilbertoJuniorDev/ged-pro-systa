@@ -5,15 +5,16 @@ import type { SelectableDepartment } from './department-cards';
 import { DepartmentSelectorClient } from './department-selector-client';
 
 const push = jest.fn();
+const refresh = jest.fn();
 const update = jest.fn();
 
 jest.mock('next-auth/react', () => ({ signOut: jest.fn(), useSession: jest.fn() }));
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: jest.fn() }) }));
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 jest.mock('sonner', () => ({ toast: { error: jest.fn() } }));
 jest.mock('@/components/branding/logo', () => ({ Logo: () => null }));
 
 const FIN = { id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde' } as const;
-const RH = { id: 'dept-rh', nome: 'Recursos Humanos' }; // a API não respondeu
+const RH = { id: 'dept-rh', nome: 'Recursos Humanos', sigla: 'RH', icone: null, cor: null };
 
 const NOMES = ['Compras', 'Contabilidade', 'Diretoria', 'Jurídico', 'Logística', 'Marketing', 'Ouvidoria', 'Produção', 'Tecnologia'];
 const muitos = (quantos: number) =>
@@ -31,7 +32,7 @@ beforeEach(() => {
 
 describe('DepartmentSelectorClient', () => {
   it('should enter the chosen department and offer no view without one', async () => {
-    update.mockResolvedValue({ user: { selectedDepartmentId: RH.id } });
+    update.mockResolvedValue({ user: { departamentoAtivo: { id: RH.id, nome: RH.nome } } });
     render(<DepartmentSelectorClient departamentos={[FIN, RH]} semDepartamento="PEDIR_ACESSO" name="Maria" />);
 
     expect(screen.queryByText(/visualização admin/i)).not.toBeInTheDocument();
@@ -42,7 +43,7 @@ describe('DepartmentSelectorClient', () => {
   });
 
   it('should stay when the session refuses the department', async () => {
-    update.mockResolvedValue({ user: { selectedDepartmentId: null } });
+    update.mockResolvedValue({ user: { departamentoAtivo: null } });
     render(<DepartmentSelectorClient departamentos={[FIN, RH]} semDepartamento="PEDIR_ACESSO" name="Maria" />);
     fireEvent.click(screen.getByRole('button', { name: 'Financeiro' }));
 
@@ -73,6 +74,16 @@ describe('DepartmentSelectorClient', () => {
 
     expect(screen.getByText(/Você não tem perfil em nenhum departamento ativo/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Abrir Configurações' })).toHaveAttribute('href', '/configuracoes');
+  });
+
+  it('should offer another try, and not say that there is no departamento, when the API does not answer', () => {
+    render(<DepartmentSelectorClient departamentos={null} semDepartamento="PEDIR_ACESSO" name="Maria" />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar os seus departamentos.');
+    expect(screen.queryByText(/[Nn]enhum departamento|Não há departamento/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
   });
 
   it('should identify each department by name, with its icon, colour and sigla', () => {

@@ -14,10 +14,7 @@ import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { UsersService, USER_REPOSITORY } from '@/modules/users/users.service';
 import { MailService } from '@/modules/mail/mail.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
-import { PonteModeloAntigo } from '@/modules/acesso/ponte-modelo-antigo';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { DepartmentsService } from '@/modules/departments/departments.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
@@ -59,10 +56,7 @@ describe('AuthController (integration)', () => {
     delete: jest.Mock;
   };
   let mockMailService: jest.Mocked<Pick<MailService, 'sendPasswordReset'>>;
-  let mockPonte: jest.Mocked<Pick<PonteModeloAntigo, 'permissoesAntigas'>>;
   let mockAuditLogsService: jest.Mocked<Pick<AuditLogsService, 'log'>>;
-  let mockDepartmentsService: jest.Mocked<Pick<DepartmentsService, 'findAllActive'>>;
-  let mockUserDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
   let mockModoUsoService: jest.Mocked<Pick<ModoUsoService, 'obterModoAtual'>>;
   let jwtService: JwtService;
 
@@ -92,20 +86,8 @@ describe('AuthController (integration)', () => {
       sendPasswordReset: jest.fn().mockResolvedValue(undefined),
     };
 
-    mockPonte = {
-      permissoesAntigas: jest.fn().mockResolvedValue({ permissoes: [], modulos: [] }),
-    };
-
     mockAuditLogsService = {
       log: jest.fn().mockResolvedValue(undefined),
-    };
-
-    mockDepartmentsService = {
-      findAllActive: jest.fn().mockResolvedValue([]),
-    };
-
-    mockUserDepartmentsService = {
-      findByUserId: jest.fn().mockResolvedValue([]),
     };
 
     mockModoUsoService = {
@@ -139,10 +121,7 @@ describe('AuthController (integration)', () => {
         { provide: getRepositoryToken(RefreshToken), useValue: mockRefreshTokenRepo },
         { provide: getRepositoryToken(PasswordResetToken), useValue: mockPasswordResetTokenRepo },
         { provide: MailService, useValue: mockMailService },
-        { provide: PonteModeloAntigo, useValue: mockPonte },
         { provide: AuditLogsService, useValue: mockAuditLogsService },
-        { provide: DepartmentsService, useValue: mockDepartmentsService },
-        { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },
         { provide: ModoUsoService, useValue: mockModoUsoService },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         Reflector,
@@ -309,52 +288,6 @@ describe('AuthController (integration)', () => {
         .expect(200);
 
       expect(body.data.modoUso).toBe('RED');
-    });
-  });
-
-  describe('GET /auth/me: departamentos', () => {
-    const FIN = { id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde', isActive: true };
-    const RH = { id: 'dept-rh', nome: 'Recursos Humanos', sigla: 'RH', icone: null, cor: null, isActive: true };
-    const ANTIGO = { id: 'dept-antigo', nome: 'Antigo', isActive: false };
-
-    async function departamentosDe(role: string): Promise<unknown> {
-      const token = jwtService.sign(
-        { sub: 'user-uuid-1', email: 'u@ged.local', role },
-        { secret: JWT_SECRET },
-      );
-      const { body } = await request(app.getHttpServer())
-        .get('/auth/me')
-        .set('Authorization', `Bearer ${token}`)
-        .expect(200);
-      return body.data.departamentos;
-    }
-
-    beforeEach(() => {
-      mockDepartmentsService.findAllActive.mockResolvedValue([FIN, RH] as never);
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([
-        { departamento: RH },
-        { departamento: ANTIGO },
-      ] as never);
-    });
-
-    it.each(['SUPER_ADMIN', 'ADMIN'])(
-      'should return every active department to %s, linked or not',
-      async (role) => {
-        expect(await departamentosDe(role)).toEqual([
-          { id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde' },
-          { id: 'dept-rh', nome: 'Recursos Humanos', sigla: 'RH', icone: null, cor: null },
-        ]);
-      },
-    );
-
-    it('should return only the active linked departments to the other users', async () => {
-      expect(await departamentosDe('VIEWER')).toEqual([{ id: 'dept-rh', nome: 'Recursos Humanos', sigla: 'RH', icone: null, cor: null }]);
-    });
-
-    it('should return an empty list to a user without active departments', async () => {
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([{ departamento: ANTIGO }] as never);
-
-      expect(await departamentosDe('VIEWER')).toEqual([]);
     });
   });
 
