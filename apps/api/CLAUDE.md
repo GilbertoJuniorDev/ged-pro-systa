@@ -36,7 +36,7 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - `JwtAuthGuard` registrado como `APP_GUARD` (`app.module.ts`) → **toda rota protegida por padrão**. Abrir com `@Public()`.
 - **Pelo perfil da empresa**: `@ExigePermissao('GERENCIAR_DEPARTAMENTOS')` (`modules/acesso/exige-permissao.ts`), no controller ou na rota, que vence. Com várias, basta uma. Já traz a guarda, que lê o perfil no banco a cada pedido; o módulo não importa nada.
 - **Só o Super Admin**: `@Roles(ROLE.SUPER_ADMIN)` + `RolesGuard` (logs técnicos, assinatura).
-- **Checagem antiga, por departamento**: `@Permissions('nome')` + `PermissionsGuard` (**ADMIN faz bypass**), até os tickets #86 a #91.
+- **Checagem antiga, por departamento**: `@Permissions('nome')` + `PermissionsGuard` (**ADMIN faz bypass**), até os tickets #87 a #91.
 - `@CurrentUser()` extrai o `JwtPayload` (`{ sub, email, role }`). bcrypt 12 rounds.
 - O token só diz quem é: `ContaAtualService` (`modules/acesso/`) relê a conta no banco a cada pedido. Quem foi desativado ou excluído recebe 401, e perfil dado ou retirado vale no pedido seguinte.
 
@@ -45,6 +45,11 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - As permissões são a lista `PERMISSOES` (`@ged/types`, `perfis.ts`), a mesma da web. Permissão nova entra só ali; o banco guarda o código em `perfis.permissoes`.
 - `users.perfil_empresa_id` é opcional; todo `user_departments` tem `perfil_id`. Os perfis prontos vêm da migration, com os ids fixos de `PERFIL_PRONTO`: nunca os procure pelo nome, que a empresa pode mudar.
 - **O que alguém pode**: `lerAcesso(manager, usuarioId)` e `temNaEmpresa`, `temNoDepartamento`, `temEmAlgumDepartamento` (`modules/acesso/acesso.ts`). Checagem nova usa só isto. "Acessar todos os departamentos" e o Super Admin já estão resolvidos ali.
+- **Quem vê e quem baixa um Documento** decide-se só em `modules/acesso/acesso-ao-documento.ts`: `podeNoDocumento` para um, `documentosVisiveisSql` para listas e totais. São espelhos: mudou um, mude o outro e acrescente o caso em `test/fixtures/acesso-aos-documentos.ts`, que passa pelos dois (`acesso-ao-documento.spec.ts` e `test/db/acesso-aos-documentos.db-spec.ts`). Nenhum papel passa por cima.
+  - Consulta a Documentos: `ConsultaDeDocumentos` exige `acesso`, que vem de `ContaAtualService.acesso(user)`. Contagem fora do `DocumentsRepository` (Dossiê, departamento, Dashboard) usa `documentosVisiveisSql`.
+  - Documento já carregado: `DocumentsService.alcanceDe(documentos, user)` diz se a pessoa o vê, se pode alterá-lo e as `acoes`, lendo perfis e liberações uma vez para a página toda.
+  - Não pode ver: 404, igual a inexistente. Vê, mas não pode baixar: 403.
+  - **Alterar** ainda segue `documents/access-scope.ts` (departamento do vínculo ou autoria) e exige também ver. Muda no #87 e no #88: não acrescente regra ali.
 - **Checagens antigas** (`@Permissions`, `hasPermission`, `role`) passam por `modules/acesso/ponte-modelo-antigo.ts`, que as responde pelos perfis e só conhece as do departamento. A ponte some no #96: migre a checagem para `acesso.ts` e não acrescente nada a ela.
 - **`GET /auth/me`** (`ContaAtualService.perfil`) diz as permissões da empresa e, em cada departamento em que a pessoa pode trabalhar, o perfil dela e o que ele permite. Quem acessa todos os departamentos recebe os ativos, com `perfil` nulo nos que não tem. É para a tela decidir o que mostrar; a API confere cada pedido por conta própria.
 - **Dar, trocar e retirar perfil**: só por `DarPerfisService.aplicar` (`modules/perfis/concessao/`), dentro de `MudancaDeContasService.executar`. A regra de quem pode conceder é `permissoesQueFaltam`, a mesma que `GET /perfis/concessao` usa para a tela dizer o motivo.
@@ -53,7 +58,7 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - **Sempre resta um Administrador ativo**: todo ato que muda perfil, desativa ou exclui conta passa por `MudancaDeContasService.executar`, que põe os pedidos em fila e desfaz o que deixaria a empresa sem nenhum. Dentro dele use só o `manager` recebido: outra conexão pode travar o pool. Prova com pedidos simultâneos: `test/db/dar-perfis.db-spec.ts`.
 - **Agir na conta de alguém** (desativar, reativar, excluir; no futuro, trocar e-mail ou senha) exige as permissões de todos os perfis da pessoa, como retirá-los: `permissoesQueFaltamParaAgirNaConta`. Para desativar, "Acessar sigilosos" não conta (`permissoesQueImpedem`, `@ged/types`, a mesma regra da tela). A conta de um Super Admin só outro lê ou muda; para os demais, ela não existe.
 - **Dados pessoais** (`users/:userId/physical-person`): a própria pessoa ou quem gerencia usuários e perfis. O CPF, só este último. Compare ids com o que veio do banco, nunca com o do pedido.
-- **Testes HTTP** de acesso usam a decisão real com dados em memória: `BancoFalso` (`test/fakes/banco.fakes.ts`). Num teste em que o acesso não importa, `contaDoToken` (`test/fakes/acesso.fakes.ts`) vale o que o token diz. `bancoComPermissoes({ [sub]: [...] })` dá só as permissões da empresa.
+- **Testes HTTP** de acesso usam a decisão real com dados em memória: `BancoFalso` (`test/fakes/banco.fakes.ts`). Num teste em que o acesso não importa, `contaDoToken` (`test/fakes/acesso.fakes.ts`) vale o que o token diz; `contaDoTokenEm` dá também os departamentos. `bancoComPermissoes({ [sub]: [...] })` dá só as permissões da empresa.
 
 ## Contrato HTTP
 
