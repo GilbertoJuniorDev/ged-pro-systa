@@ -8,12 +8,9 @@ import {
   DocumentAccessDepartment,
   DocumentAccessUser,
   Dossie,
-  Perfil,
-  ROLE,
   User,
-  UserDepartment,
 } from '@ged/database';
-import { ACOES_NO_DOCUMENTO, type AcaoNoDocumento, type CodigoPermissao, type Escopo, type JwtPayload } from '@ged/types';
+import { ACOES_NO_DOCUMENTO, type AcaoNoDocumento, type CodigoPermissao } from '@ged/types';
 import { lerAcesso } from '@/modules/acesso/acesso';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
@@ -28,13 +25,13 @@ import {
   DEPARTAMENTOS,
   NOMES_DAS_PESSOAS,
   idDaPessoa,
-  idDoAtivo,
   idDoDocumento,
   permissoesPorDepartamento,
   pessoa,
   quemPode,
   type NomeDaPessoa,
 } from '../fixtures/acesso-aos-documentos';
+import { gravarPessoasDoGabarito, tokenDaPessoa as token } from './pessoas-do-gabarito';
 import { createTestDataSource } from './test-database';
 
 // O gabarito de `test/fixtures/acesso-aos-documentos.ts` gravado no Postgres, com os perfis e as
@@ -52,44 +49,13 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
   let dossieId: string;
 
   const ATIVAS = NOMES_DAS_PESSOAS.filter((nome) => pessoa(nome).desativada !== true);
-  const token = (nome: NomeDaPessoa): JwtPayload => ({
-    sub: idDaPessoa(nome),
-    email: 'x@teste.local',
-    role: ROLE.VIEWER,
-    departamentoAtivoId: idDoAtivo(nome),
-  });
-
-  const criarPerfil = async (escopo: Escopo, permissoes: readonly CodigoPermissao[]): Promise<string> =>
-    (await manager.save(Perfil, { nome: `Teste ${crypto.randomUUID()}`, escopo, permissoes: [...permissoes] })).id;
-
   beforeAll(async () => {
     dataSource = await createTestDataSource();
     queryRunner = dataSource.createQueryRunner();
     await queryRunner.startTransaction();
     ({ manager } = queryRunner);
 
-    for (const [nome, id] of Object.entries(DEPARTAMENTOS)) {
-      await manager.insert(Department, { id, nome: `Acesso ${nome}`, sigla: `AC${nome.slice(0, 3).toUpperCase()}` });
-    }
-    for (const nome of NOMES_DAS_PESSOAS) {
-      const { superAdmin, desativada, empresa } = pessoa(nome);
-      await manager.insert(User, {
-        id: idDaPessoa(nome),
-        name: nome,
-        email: `${idDaPessoa(nome)}@teste.local`,
-        passwordHash: 'x',
-        isActive: !desativada,
-        role: superAdmin ? ROLE.SUPER_ADMIN : ROLE.VIEWER,
-        perfilEmpresaId: empresa ? await criarPerfil('EMPRESA', empresa) : null,
-      });
-      for (const [departamentoId, permissoes] of permissoesPorDepartamento(nome)) {
-        await manager.insert(UserDepartment, {
-          usuarioId: idDaPessoa(nome),
-          departamentoId,
-          perfilId: await criarPerfil('DEPARTAMENTO', permissoes),
-        });
-      }
-    }
+    await gravarPessoasDoGabarito(manager);
     dossieId = (
       await manager.save(Dossie, { nome: 'Dossiê', departamentoId: DEPARTAMENTOS.dono, dataAbertura: new Date() })
     ).id;
@@ -267,10 +233,7 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
               documentosQue(nome, 'EDITAR_DOCUMENTOS').includes(documento),
           ),
         );
-        const pendentes = await dashboard.countPendentesClassificacao({
-          acesso: await conta.acesso(token(nome)),
-          accessScope: null,
-        });
+        const pendentes = await dashboard.countPendentesClassificacao({ acesso: await conta.acesso(token(nome)) });
         expect(pendentes).toBe(avulsos.total + pastas.total);
 
         for (const departamentoId of Object.values(DEPARTAMENTOS)) {

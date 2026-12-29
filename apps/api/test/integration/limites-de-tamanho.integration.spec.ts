@@ -11,7 +11,6 @@ import { DataSource } from 'typeorm';
 import { DocumentAccessDepartment, DocumentAccessUser } from '@ged/database';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { PermissionsGuard } from '@/common/guards/permissions.guard';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { PermissaoDaEmpresaGuard } from '@/modules/acesso/exige-permissao';
 import { configurarHttp } from '@/config/configurar-http';
@@ -93,8 +92,6 @@ describe('Limites de tamanho (integration)', () => {
           return true;
         },
       })
-      .overrideGuard(PermissionsGuard)
-      .useValue({ canActivate: () => true })
       .overrideGuard(PermissaoDaEmpresaGuard)
       .useValue({ canActivate: () => true })
       .overrideProvider(ContaAtualService)

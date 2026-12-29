@@ -7,21 +7,21 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { ARQUIVO_STATUS, type Arquivo, Department, NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@ged/database';
+import type { PermissaoDoDepartamento } from '@ged/types';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '@/modules/classes/classes.service';
+import { podeNoArquivo } from '@/modules/acesso/acesso-ao-arquivo-e-dossie';
 import { ArquivosController } from '@/modules/arquivos/arquivos.controller';
 import { ArquivosService, ARQUIVO_REPOSITORY } from '@/modules/arquivos/arquivos.service';
 import type {
-  ArquivoQueryFilter,
+  ConsultaDeArquivos,
   DossiesNoArquivo,
   IArquivoRepository,
   PaginatedArquivos,
@@ -37,7 +37,7 @@ import {
   ENDERECAMENTO_REPOSITORY,
 } from '@/modules/enderecamento/enderecamento.service';
 import { InMemoryEnderecamentoRepository } from '../fakes/enderecamento.fakes';
-import { contaDoToken } from '../fakes/acesso.fakes';
+import { contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT_A = '11111111-1111-4111-8111-111111111111';
@@ -78,10 +78,10 @@ function disponivel(usuario: Usuario, departamentoIds: readonly string[] | null)
 class InMemoryArquivoRepository implements IArquivoRepository {
   readonly rows = new Map<string, ArquivoRow>();
 
-  async findAll(filter: ArquivoQueryFilter): Promise<PaginatedArquivos> {
+  async findAll(filter: ConsultaDeArquivos): Promise<PaginatedArquivos> {
     const data = [...this.rows.values()].filter((a) => {
       if (filter.departamentoId && a.departamentoId !== filter.departamentoId) return false;
-      if (filter.allowedDepartamentoIds && !filter.allowedDepartamentoIds.includes(a.departamentoId)) {
+      if (!podeNoArquivo(filter.acesso, 'VISUALIZAR', { departamentoId: a.departamentoId, departamentosAdicionais: [] })) {
         return false;
       }
       if (filter.status && a.status !== filter.status) return false;
@@ -94,7 +94,7 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     return { data, total: data.length, page: filter.page ?? 1, limit: filter.limit ?? 20 };
   }
 
-  async count(filter: ArquivoQueryFilter): Promise<number> {
+  async count(filter: ConsultaDeArquivos): Promise<number> {
     return (await this.findAll(filter)).total;
   }
 
@@ -145,6 +145,10 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     return false;
   }
 
+  async temDocumentoOculto(): Promise<boolean> {
+    return false;
+  }
+
   async findResponsavel(
     id: string,
     departamentoIds: readonly string[] | null,
@@ -173,14 +177,15 @@ describe('Arquivo no Endereçamento (integration)', () => {
   let jwtService: JwtService;
   let arquivos: InMemoryArquivoRepository;
   let enderecamentos: InMemoryEnderecamentoRepository;
-  let hasPermission: jest.Mock;
+  // O que o perfil do VIEWER no departamento A permite; sem dizer, tudo.
+  let permissoes: readonly PermissaoDoDepartamento[] | undefined;
   let seq: number;
 
   function tokenAdmin(): string {
     return `Bearer ${jwtService.sign({ sub: ADMIN_ID, email: 'a@ged.local', role: 'ADMIN' })}`;
   }
 
-  // VIEWER do departamento A com ARQUIVOS_MANAGE.
+  // VIEWER que gerencia os Arquivos do departamento A.
   function tokenViewer(): string {
     return `Bearer ${jwtService.sign({ sub: VIEWER_ID, email: 'v@ged.local', role: 'VIEWER' })}`;
   }
@@ -247,9 +252,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
     seq = 0;
     arquivos = new InMemoryArquivoRepository();
     enderecamentos = new InMemoryEnderecamentoRepository();
-    hasPermission = jest.fn((_userId: string, nome: string) =>
-      Promise.resolve(nome === 'ARQUIVOS_MANAGE'),
-    );
+    permissoes = undefined;
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [
@@ -267,24 +270,14 @@ describe('Arquivo no Endereçamento (integration)', () => {
         { provide: getRepositoryToken(Department), useValue: { find: jest.fn().mockResolvedValue([]) } },
         {
           provide: NivelAcessoCascataService,
-          useValue: { assertPodeGerenciar: jest.fn(), aplicarAoArquivo: jest.fn() },
+          useValue: { aplicarAoArquivo: jest.fn() },
         },
         { provide: ClassesService, useValue: {} },
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission } },
-        {
-          provide: UserDepartmentsService,
-          useValue: {
-            findByUserId: jest.fn((userId: string) =>
-              Promise.resolve(userId === VIEWER_ID ? [{ departamentoId: DEPT_A }] : []),
-            ),
-          },
-        },
         JwtStrategy,
-        contaDoToken,
+        contaDoTokenEm(() => [DEPT_A], () => permissoes),
         Reflector,
         RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -416,7 +409,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
       expect(body.data.map((r: { id: string }) => r.id).sort()).toEqual([MARIA_ID, VIEWER_ID].sort());
       expect(body.data).toContainEqual({ id: MARIA_ID, nome: 'Maria Souza' });
 
-      hasPermission.mockResolvedValue(false);
+      permissoes = ['VISUALIZAR'];
       await http().get('/arquivos/responsaveis').set('Authorization', tokenViewer()).expect(403);
     });
 

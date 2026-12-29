@@ -516,8 +516,10 @@ describe('DocumentsRepository (Postgres)', () => {
       await manager.save(Dossie, { nome: 'Sem Classe', departamentoId: fin, dataAbertura: new Date(2026, 0, 2) });
       const dossies = new DossiesRepository(manager.getRepository(Dossie), manager.getRepository(Document));
 
-      expect((await dossies.findAll({ departamentoId: fin })).total).toBe(2);
-      const { data } = await dossies.findAll({ departamentoId: fin, comClasse: true });
+      const acesso = acessoDoToken(usuario(ROLE.ADMIN, autor));
+
+      expect((await dossies.findAll({ acesso, departamentoId: fin })).total).toBe(2);
+      const { data } = await dossies.findAll({ acesso, departamentoId: fin, comClasse: true });
       expect(data.map((d) => d.nome)).toEqual(['Dossiê de teste']);
     });
 

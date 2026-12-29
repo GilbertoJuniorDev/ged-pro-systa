@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { In, type DataSource } from 'typeorm';
 import { Department, Document, Dossie, ORIGEM_DOCUMENTO, ROLE, TipoDocumental, User } from '@ged/database';
+import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import type { ClassesService } from '@/modules/classes/classes.service';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { ProtocoloRepository } from '@/modules/documents/protocolo/protocolo.repository';
@@ -50,6 +51,7 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
       new ProtocoloRepository(),
       { permite: async () => true } as unknown as ModoUsoService,
       { assertSelecionavel: async () => undefined } as unknown as TiposDocumentaisService,
+      new ContaAtualService(dataSource),
     );
   });
 

@@ -15,9 +15,6 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { ArquivosIndicadoresDto, JwtPayload } from '@ged/types';
 import type { Arquivo } from '@ged/database';
@@ -29,7 +26,7 @@ import { UpdateArquivoDto } from './dto/update-arquivo.dto';
 import { ArquivoResponseDto } from './dto/arquivo-response.dto';
 import { QueryArquivoDto, QueryDetalheArquivoDto, QueryIndicadoresArquivoDto } from './dto/query-arquivo.dto';
 import { ReabrirDto } from '../../common/dto/reabrir.dto';
-import type { ResponsavelArquivo } from './interfaces/arquivo-repository.interface';
+import type { DepartamentoParaCompartilhar, ResponsavelArquivo } from './interfaces/arquivo-repository.interface';
 
 interface PaginatedArquivoResponse {
   readonly data: ArquivoResponseDto[];
@@ -41,7 +38,7 @@ interface PaginatedArquivoResponse {
 @ApiTags('arquivos')
 @ApiBearerAuth()
 @Controller('arquivos')
-@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard)
 export class ArquivosController {
   constructor(
     private readonly arquivosService: ArquivosService,
@@ -53,11 +50,17 @@ export class ArquivosController {
     user: JwtPayload,
     departamentoId?: string,
   ): Promise<ArquivoResponseDto> {
-    const [departamentoIds, dossies] = await Promise.all([
+    const [departamentoIds, dossies, acoesDe] = await Promise.all([
       this.arquivosService.findDepartamentoIds(arquivo.id),
       this.arquivosService.countDossiesByArquivo([arquivo.id], user, departamentoId),
+      this.arquivosService.acoesPara(user),
     ]);
-    return new ArquivoResponseDto({ arquivo, departamentoIds, dossies: dossies.get(arquivo.id) });
+    return new ArquivoResponseDto({
+      arquivo,
+      departamentoIds,
+      dossies: dossies.get(arquivo.id),
+      acoes: acoesDe(arquivo, departamentoIds),
+    });
   }
 
   @Get()
@@ -69,18 +72,20 @@ export class ArquivosController {
   ): Promise<PaginatedArquivoResponse> {
     const result = await this.arquivosService.findAll(query, user);
     const ids = result.data.map((arquivo) => arquivo.id);
-    const [departamentoIdsByArquivo, dossiesByArquivo] = await Promise.all([
+    const [departamentoIdsByArquivo, dossiesByArquivo, acoesDe] = await Promise.all([
       this.arquivosService.findDepartamentoIdsByArquivos(ids),
       this.arquivosService.countDossiesByArquivo(ids, user, query.departamentoId),
+      this.arquivosService.acoesPara(user),
     ]);
-    const data = result.data.map(
-      (arquivo) =>
-        new ArquivoResponseDto({
-          arquivo,
-          departamentoIds: departamentoIdsByArquivo.get(arquivo.id) ?? [],
-          dossies: dossiesByArquivo.get(arquivo.id),
-        }),
-    );
+    const data = result.data.map((arquivo) => {
+      const departamentoIds = departamentoIdsByArquivo.get(arquivo.id) ?? [];
+      return new ArquivoResponseDto({
+        arquivo,
+        departamentoIds,
+        dossies: dossiesByArquivo.get(arquivo.id),
+        acoes: acoesDe(arquivo, departamentoIds),
+      });
+    });
     return { data, total: result.total, page: result.page, limit: result.limit };
   }
 
@@ -96,14 +101,22 @@ export class ArquivosController {
   }
 
   @Get('responsaveis')
-  @Permissions('ARQUIVOS_MANAGE')
   @ApiOperation({ summary: 'Usuários ativos que podem ser responsáveis por um Arquivo' })
   @ApiResponse({
     status: 200,
-    description: 'Opções de responsável, por nome (fora de ADMIN: só colegas de departamento)',
+    description: 'Opções de responsável, por nome (de quem não acessa todos os departamentos: só colegas)',
   })
+  @ApiResponse({ status: 403, description: 'Não gerencia os Arquivos de nenhum departamento' })
   findResponsaveis(@CurrentUser() user: JwtPayload): Promise<ResponsavelArquivo[]> {
     return this.arquivosService.findResponsaveisDisponiveis(user);
+  }
+
+  @Get('departamentos')
+  @ApiOperation({ summary: 'Departamentos ativos com que se pode compartilhar um Arquivo' })
+  @ApiResponse({ status: 200, description: 'Os departamentos, por nome' })
+  @ApiResponse({ status: 403, description: 'Não gerencia os Arquivos de nenhum departamento' })
+  findDepartamentos(@CurrentUser() user: JwtPayload): Promise<DepartamentoParaCompartilhar[]> {
+    return this.arquivosService.findDepartamentosParaCompartilhar(user);
   }
 
   @Get(':id')
@@ -120,9 +133,9 @@ export class ArquivosController {
   }
 
   @Post()
-  @Permissions('ARQUIVOS_MANAGE')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new arquivo' })
+  @ApiResponse({ status: 403, description: 'Sem a permissão no departamento informado' })
   @ApiResponse({ status: 201, description: 'Arquivo created successfully' })
   @ApiResponse({ status: 400, description: 'Departamento não encontrado' })
   async create(
@@ -155,8 +168,8 @@ export class ArquivosController {
   }
 
   @Patch(':id')
-  @Permissions('ARQUIVOS_MANAGE')
   @ApiOperation({ summary: 'Update an arquivo' })
+  @ApiResponse({ status: 403, description: 'Sem a permissão no departamento do Arquivo' })
   @ApiResponse({ status: 200, description: 'Arquivo updated successfully' })
   @ApiResponse({ status: 404, description: 'Arquivo not found' })
   @ApiResponse({ status: 409, description: 'Arquivo encerrado' })
@@ -210,8 +223,8 @@ export class ArquivosController {
   }
 
   @Patch(':id/encerrar')
-  @Permissions('ARQUIVOS_MANAGE')
   @ApiOperation({ summary: 'Encerrar um arquivo' })
+  @ApiResponse({ status: 403, description: 'Sem a permissão no departamento do Arquivo' })
   @ApiResponse({ status: 200, description: 'Arquivo encerrado com sucesso' })
   @ApiResponse({ status: 409, description: 'Arquivo já está encerrado' })
   async encerrar(
@@ -235,12 +248,12 @@ export class ArquivosController {
   }
 
   @Patch(':id/reabrir')
-  @Permissions('ARQUIVOS_MANAGE')
   @ApiOperation({ summary: 'Reabrir um arquivo encerrado' })
+  @ApiResponse({ status: 403, description: 'Sem a permissão no departamento do Arquivo' })
   @ApiResponse({ status: 200, description: 'Arquivo reaberto com sucesso' })
   @ApiResponse({
     status: 409,
-    description: 'Arquivo já está aberto ou tem documento fora da Fase Corrente',
+    description: 'Arquivo já está aberto ou guarda itens que não deixam reabri-lo',
   })
   async reabrir(
     @Req() req: HttpRequest,
@@ -264,12 +277,12 @@ export class ArquivosController {
   }
 
   @Delete(':id')
-  @Permissions('ARQUIVOS_MANAGE')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete an arquivo' })
+  @ApiResponse({ status: 403, description: 'Sem a permissão no departamento do Arquivo' })
   @ApiResponse({ status: 204, description: 'Arquivo deleted successfully' })
   @ApiResponse({ status: 404, description: 'Arquivo not found' })
-  @ApiResponse({ status: 409, description: 'Arquivo com Dossiês' })
+  @ApiResponse({ status: 409, description: 'Arquivo com Dossiês, ou com itens que a pessoa não pode excluir' })
   async remove(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
@@ -281,7 +294,7 @@ export class ArquivosController {
       usuarioId: currentUser.sub,
       acao: 'REMOVER_ARQUIVO',
       entidade: 'Arquivo',
-      entidadeId: id,
+      entidadeId: before.id,
       dadosAnteriores: { id: before.id, codigo: before.codigo, nome: before.nome },
       dadosNovos: null,
       ipCliente: req.ip ?? null,

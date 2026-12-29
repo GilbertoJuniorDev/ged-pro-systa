@@ -1,3 +1,4 @@
+import { ACOES_NO_DOSSIE } from '@ged/types';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ClasseDto, DossieDto } from '@/types';
 import { CreateDossieDialog } from './create-dossie-dialog';
@@ -157,6 +158,7 @@ describe('EditDossieDialog', () => {
     classeId: CONTRATOS,
     temporalidadeId: null,
     documentsCount: 0,
+    acoes: ACOES_NO_DOSSIE,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
   };

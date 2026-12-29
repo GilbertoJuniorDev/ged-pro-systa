@@ -15,7 +15,7 @@ import {
 import type { NivelAcesso, DestinacaoFinal, DocumentFase } from '@ged/database';
 import { FILTRO_VALIDADE } from '@ged/types';
 import { FUSO_DA_INSTANCIA } from '@ged/utils';
-import { departamentosQueVe, type Acesso } from '../acesso/acesso';
+import type { Acesso } from '../acesso/acesso';
 import { aplicarFiltroDeArquivos } from '../arquivos/filtro-arquivos';
 import {
   aguardandoDestinacaoSqlFragment,
@@ -217,12 +217,9 @@ export class DashboardRepository implements IDashboardRepository {
     };
   }
 
-  countArquivos({ accessScope, departamentoId }: DashboardFiltro): Promise<number> {
+  countArquivos(filtro: DashboardFiltro): Promise<number> {
     const qb = this.arquivoRepo.createQueryBuilder('arquivo');
-    aplicarFiltroDeArquivos(qb, {
-      departamentoId,
-      allowedDepartamentoIds: accessScope?.userDepartamentoIds,
-    });
+    aplicarFiltroDeArquivos(qb, filtro);
     return qb.getCount();
   }
 
@@ -233,7 +230,7 @@ export class DashboardRepository implements IDashboardRepository {
     const dossies = this.dossieRepo.createQueryBuilder('dossie');
     aplicarFiltroDeDossies(dossies, {
       departamentoId,
-      allowedDepartamentoIds: departamentosQueVe(acesso) ?? undefined,
+      acesso,
       semClasse: true,
     });
     const [avulsos, semClasse] = await Promise.all([

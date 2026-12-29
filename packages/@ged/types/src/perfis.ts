@@ -210,6 +210,28 @@ export const ACOES_NO_DOCUMENTO = [
 
 export type AcaoNoDocumento = (typeof ACOES_NO_DOCUMENTO)[number];
 
+/** O mesmo, num Dossiê. `GERENCIAR_DOSSIES`: editar os dados, encerrar, reabrir e remover. */
+export const ACOES_NO_DOSSIE = [
+  'GERENCIAR_DOSSIES',
+  'CLASSIFICAR',
+  'GERENCIAR_NIVEL_ACESSO',
+] as const satisfies readonly PermissaoDoDepartamento[];
+
+export type AcaoNoDossie = (typeof ACOES_NO_DOSSIE)[number];
+
+/**
+ * O mesmo, num Arquivo. `GERENCIAR_ARQUIVOS`: editar os dados, encerrar e reabrir, também por um
+ * departamento adicional. As demais são só do departamento dono.
+ */
+export const ACOES_NO_ARQUIVO = [
+  'GERENCIAR_ARQUIVOS',
+  'REMOVER',
+  'MUDAR_DEPARTAMENTOS',
+  'GERENCIAR_NIVEL_ACESSO',
+] as const;
+
+export type AcaoNoArquivo = (typeof ACOES_NO_ARQUIVO)[number];
+
 export interface Permissao extends DefinicaoDePermissao {
   readonly codigo: CodigoPermissao;
 }

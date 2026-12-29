@@ -31,7 +31,9 @@ import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidenti
 import { ClassesService } from '../../classes/classes.service';
 import { ModoUsoService } from '../../modo-uso/modo-uso.service';
 import { TiposDocumentaisService } from '../../tipos-documentais/tipos-documentais.service';
-import { assertDossieRecebeDocumentos, temporalidadeDoDossie } from '../temporalidade-do-dossie';
+import { ContaAtualService } from '../../acesso/conta-atual.service';
+import { dossieDeDestino } from '../dossie-de-destino';
+import { temporalidadeDoDossie } from '../temporalidade-do-dossie';
 import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-protocolo';
 import { dataCivil, hojeComoData } from '../../../common/datas/data-civil';
 import { validadeComoData } from '../validade';
@@ -108,6 +110,7 @@ export class UploadDocumentUseCase {
     private readonly protocoloRepository: IProtocoloRepository,
     private readonly modoUsoService: ModoUsoService,
     private readonly tiposDocumentaisService: TiposDocumentaisService,
+    private readonly contaAtual: ContaAtualService,
   ) {}
 
   async execute(
@@ -167,16 +170,8 @@ export class UploadDocumentUseCase {
     }
 
     if (data.dossieId) {
-      const dossie = await this.dossieRepo.findOne({ where: { id: data.dossieId } });
-      if (!dossie) {
-        throw new BadRequestException('Dossiê não encontrado');
-      }
-      if (dossie.departamentoId !== departamentoId) {
-        throw new BadRequestException(
-          'O dossiê deve pertencer ao mesmo departamento do documento',
-        );
-      }
-      assertDossieRecebeDocumentos(dossie);
+      const acesso = await this.contaAtual.acesso(data.actingUser);
+      const dossie = await dossieDeDestino(this.dossieRepo, data.dossieId, departamentoId, acesso);
       assertNaoMenosRestritoQueOPai(
         data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO,
         dossie.nivelAcesso,

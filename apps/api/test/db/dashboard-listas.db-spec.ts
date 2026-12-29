@@ -132,10 +132,6 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
           acessoDoToken(token, vinculos[token.sub], token.sub === deSigilosos ? PERMISSOES_DO_DEPARTAMENTO : undefined),
         ),
     } as never;
-    const userDepartments = {
-      findByUserId: (id: string) =>
-        Promise.resolve((vinculos[id] ?? []).map((departamentoId) => ({ departamentoId }))),
-    } as never;
     const modo = {
       obterModoAtual: () => Promise.resolve({ modoUso, modoAlteradoEm: null }),
       permite: (modos: readonly ModoUso[]) => Promise.resolve(modos.includes(modoUso)),
@@ -145,7 +141,6 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     const repo = <T extends object>(entidade: new () => T) => manager.getRepository(entidade);
     dashboard = new DashboardService(
       new DashboardRepository(repo(Document), repo(Arquivo), repo(Department), repo(User), repo(Dossie)),
-      userDepartments,
       modo,
       { findSingletonOrNull: () => Promise.resolve(null) } as never,
       conta,
@@ -160,7 +155,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     );
     arquivos = new ArquivosService(
       arquivosRepository,
-      naoUsado, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado,
+      naoUsado, naoUsado, naoUsado, naoUsado, naoUsado, conta,
     );
     const dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),

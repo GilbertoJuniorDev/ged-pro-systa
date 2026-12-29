@@ -277,6 +277,23 @@ describe('Protocolar e editar Documentos (integration)', () => {
       await alterar(caso('Restrito'), 'todos os departamentos', { dossieId: la }).expect(400);
     });
 
+    it.each([
+      ['staying', {}],
+      ['moving to another departamento', { departamentoId: ADICIONAL }],
+    ])('should say the same of a Dossiê the person does not see and of one that does not exist, %s', async (_caso, dados) => {
+      app.darPerfil('gestor no dono', ADICIONAL, ['VISUALIZAR', 'PROTOCOLAR']);
+      const id = caso('Restrito');
+      const antes = { ...app.gravado(id) };
+      const vincular = (dossieId: string) => alterar(id, 'gestor no dono', { ...dados, dossieId }).expect(400);
+
+      const { body: inexistente } = await vincular(INEXISTENTE);
+      for (const deLa of [{}, { status: 'ENCERRADO' }, { nivelAcesso: 'SIGILOSO' }] satisfies Partial<Dossie>[]) {
+        const { body: escondido } = await vincular(novoDossie({ departamentoId: OUTRO, ...deLa }));
+        expect(escondido.error).toEqual(inexistente.error);
+      }
+      expect(app.gravado(id)).toEqual(antes);
+    });
+
     it('should keep the Classe and its fixed Temporalidade, when the Classe serves the new departamento', async () => {
       const doc = (classeId: string) =>
         app.documento({ id: randomUUID(), classeId, temporalidadeId: null }).id;
@@ -369,6 +386,18 @@ describe('Protocolar e editar Documentos (integration)', () => {
       await protocolar('todos os departamentos', { dossieId }).expect(400);
       await protocolar('todos os departamentos', { departamentoId: OUTRO, dossieId }).expect(201);
       expect(app.guardar).toHaveBeenCalledTimes(1);
+    });
+
+    it('should say the same of a Dossiê the person does not see and of one that does not exist', async () => {
+      app.darPerfil('gestor no dono', DONO, PROTOCOLO);
+      const em = (dossieId: string) => protocolar('gestor no dono', { departamentoId: DONO, dossieId }).expect(400);
+
+      const { body: inexistente } = await em(INEXISTENTE);
+      for (const deLa of [{}, { status: 'ENCERRADO' }, { nivelAcesso: 'SIGILOSO' }] satisfies Partial<Dossie>[]) {
+        const { body: escondido } = await em(novoDossie({ departamentoId: OUTRO, ...deLa }));
+        expect(escondido.error).toEqual(inexistente.error);
+      }
+      expect(app.guardar).not.toHaveBeenCalled();
     });
 
     it('should answer a repeated envio with the Documento, and not to who lost the permission', async () => {

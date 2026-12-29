@@ -3,11 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Document, DOCUMENT_FASE, DOSSIE_STATUS, Dossie } from '@ged/database';
 import type { Acesso } from '../acesso/acesso';
+import { arquivosVisiveisSql } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { documentosVisiveisSql } from '../acesso/acesso-ao-documento';
 import { aplicarFiltroDeDossies } from './filtro-dossies';
 import type {
   IDossieRepository,
-  DossieQueryFilter,
+  ConsultaDeDossies,
   PaginatedDossies,
   CreateDossieData,
   EncerramentoDossie,
@@ -23,39 +24,27 @@ export class DossiesRepository implements IDossieRepository {
     private readonly documentRepo: Repository<Document>,
   ) {}
 
-  async findAll(filter: DossieQueryFilter): Promise<PaginatedDossies> {
+  async findAll(filter: ConsultaDeDossies): Promise<PaginatedDossies> {
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;
+    const arquivoVisivel = arquivosVisiveisSql(filter.acesso);
 
     const qb = this.repo
       .createQueryBuilder('dossie')
+      // O nome do Arquivo só sai para quem o vê.
+      .leftJoinAndSelect('dossie.arquivo', 'arquivo', arquivoVisivel.sql, arquivoVisivel.parametros)
       .orderBy('dossie.nome', 'ASC')
       .addOrderBy('dossie.id', 'ASC')
       .skip(skip)
       .take(limit);
-    if (filter.allowedDepartamentoIds) {
-      // O nome do Arquivo só sai para quem pode abri-lo (mesma regra de ArquivosRepository).
-      qb.leftJoinAndSelect(
-        'dossie.arquivo',
-        'arquivo',
-        `(arquivo.departamento_id = ANY(:departamentosDoArquivo)
-          OR EXISTS (
-            SELECT 1 FROM arquivo_departments ad
-            WHERE ad.arquivo_id = arquivo.id AND ad.departamento_id = ANY(:departamentosDoArquivo)
-          ))`,
-        { departamentosDoArquivo: [...filter.allowedDepartamentoIds] },
-      );
-    } else {
-      qb.leftJoinAndSelect('dossie.arquivo', 'arquivo');
-    }
     aplicarFiltroDeDossies(qb, filter);
 
     const [data, total] = await qb.getManyAndCount();
     return { data, total, page, limit };
   }
 
-  count(filter: DossieQueryFilter): Promise<number> {
+  count(filter: ConsultaDeDossies): Promise<number> {
     const qb = this.repo.createQueryBuilder('dossie');
     aplicarFiltroDeDossies(qb, filter);
     return qb.getCount();
@@ -104,6 +93,16 @@ export class DossiesRepository implements IDossieRepository {
       .createQueryBuilder('document')
       .where('document.dossie_id = :id', { id })
       .andWhere('document.fase <> :corrente', { corrente: DOCUMENT_FASE.CORRENTE })
+      .getExists();
+  }
+
+  temDocumentoOculto(id: string, acesso: Acesso): Promise<boolean> {
+    const { sql, parametros } = documentosVisiveisSql(acesso);
+    return this.documentRepo
+      .createQueryBuilder('document')
+      .where('document.dossie_id = :id', { id })
+      // Sem departamento, a condição pode dar nulo, que também é não ver.
+      .andWhere(`(${sql}) IS NOT TRUE`, parametros)
       .getExists();
   }
 

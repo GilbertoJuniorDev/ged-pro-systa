@@ -8,7 +8,6 @@ import { useClasses } from '@/hooks/use-classes';
 import { useDeleteDossie } from '@/hooks/use-dossies';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { useModoUso } from '@/hooks/use-modo-uso';
-import { usePermissions } from '@/hooks/use-permissions';
 import { tituloDoArquivo } from '@/lib/arquivos';
 import { rotuloClassePorId } from '@/lib/classes';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -34,6 +33,12 @@ interface Props {
   readonly emptySuggestions?: readonly string[];
 }
 
+/** Quem não gerencia os Dossiês abre a edição só com a Classe, num aberto, ou o Nível de acesso. */
+const podeEditar = ({ acoes, status }: DossieDto): boolean =>
+  acoes.includes('GERENCIAR_DOSSIES') ||
+  acoes.includes('GERENCIAR_NIVEL_ACESSO') ||
+  (acoes.includes('CLASSIFICAR') && status === DOSSIE_STATUS.ABERTO);
+
 const avulsoSemClasse = (d: DossieDto): boolean => d.arquivoId === null && d.classeId === null;
 
 /** Tabela de Dossiês do Acervo: na aba Dossiês, em Avulsos e dentro de um Arquivo. */
@@ -47,13 +52,10 @@ export function DossiesTable({
   emptySuggestions,
 }: Props) {
   const { hrefFor } = useExplorerParams();
-  const { temNoDepartamento } = usePermissions();
   const { isGed } = useModoUso();
   const { data: classes } = useClasses();
   const [janela, setJanela] = useState<{ readonly tipo: Janela; readonly dossie: DossieDto } | null>(null);
 
-  const podeGerir = temNoDepartamento('GERENCIAR_DOSSIES');
-  const podeClassificar = temNoDepartamento('CLASSIFICAR');
   const abrir = (d: DossieDto) => hrefFor({ dossie: d.id, page: undefined });
 
   return (
@@ -77,7 +79,7 @@ export function DossiesTable({
               isGed &&
               avulsoSemClasse(d) &&
               d.status === DOSSIE_STATUS.ABERTO &&
-              podeClassificar && (
+              d.acoes.includes('CLASSIFICAR') && (
                 <ClassificarNaLinha
                   nome={d.nome}
                   onClassificar={() => setJanela({ tipo: 'classificar', dossie: d })}
@@ -114,10 +116,11 @@ export function DossiesTable({
         }}
         rowHref={abrir}
         isHighlighted={(d) => isGed && avulsoSemClasse(d)}
-        actions={(d) =>
-          rowActions({
+        actions={(d) => {
+          const podeGerir = d.acoes.includes('GERENCIAR_DOSSIES');
+          return rowActions({
             abrir: abrir(d),
-            editar: podeGerir && (() => setJanela({ tipo: 'editar', dossie: d })),
+            editar: podeEditar(d) && (() => setJanela({ tipo: 'editar', dossie: d })),
             outras: [
               podeGerir && {
                 label: d.status === DOSSIE_STATUS.ENCERRADO ? 'Reabrir' : 'Encerrar',
@@ -129,8 +132,8 @@ export function DossiesTable({
               label: 'Remover',
               onSelect: () => setJanela({ tipo: 'remover', dossie: d }),
             },
-          })
-        }
+          });
+        }}
       />
       {janela && <DossieJanela {...janela} onClose={() => setJanela(null)} />}
     </>

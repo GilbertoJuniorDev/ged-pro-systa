@@ -1,3 +1,4 @@
+import type { AcaoNoDossie } from '@ged/types';
 import type { Arquivo, DossieStatus, NivelAcesso } from '@ged/database';
 
 // Colunas `date` chegam como 'YYYY-MM-DD'; recém-atribuídas em memória, como Date.
@@ -34,6 +35,8 @@ export class DossieResponseDto {
   // CPF/CNPJ só com dígitos.
   readonly interessadoDocumento!: string | null;
   readonly documentsCount!: number;
+  // O que quem pediu pode fazer nele.
+  readonly acoes!: readonly AcaoNoDossie[];
   readonly createdAt!: Date;
   readonly updatedAt!: Date;
 
@@ -60,6 +63,7 @@ export class DossieResponseDto {
     this.interessadoNome = partial.interessadoNome;
     this.interessadoDocumento = partial.interessadoDocumento;
     this.documentsCount = partial.documentsCount;
+    this.acoes = partial.acoes;
     this.createdAt = partial.createdAt;
     this.updatedAt = partial.updatedAt;
   }

@@ -9,7 +9,6 @@ import { MODO_USO, type Company, type ModoUso } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -129,24 +128,20 @@ describe('Troca de Modo de uso (integration)', () => {
         CompanyService,
         { provide: COMPANY_REPOSITORY, useValue: companies },
         { provide: AuditLogsService, useValue: { log: auditLog } },
-        {
-          provide: USER_PERMISSIONS_SERVICE,
-          useValue: {
-            hasPermission: jest.fn().mockResolvedValue(true),
-          },
-        },
         bancoComPermissoes({ [SUPER_ADMIN]: 'SUPER_ADMIN', [USUARIO]: ['TROCAR_MODO_USO'], [LEITORA]: [] }),
         { provide: ClassificarDocumentosService, useValue: { listarDossies: listarDossiesDaFila } },
         {
           provide: DossiesService,
-          useValue: { countDocumentsByDossie: jest.fn().mockResolvedValue(new Map()) },
+          useValue: {
+            countDocumentsByDossie: jest.fn().mockResolvedValue(new Map()),
+            acoesPara: jest.fn().mockResolvedValue(() => []),
+          },
         },
         { provide: DocumentsService, useValue: {} },
         JwtStrategy,
         contaDoToken,
         Reflector,
         RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),

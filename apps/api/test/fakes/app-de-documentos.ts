@@ -8,6 +8,8 @@ import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { Readable } from 'stream';
 import * as request from 'supertest';
 import {
+  Arquivo,
+  ArquivoDepartment,
   Classe,
   Department,
   Document,
@@ -41,16 +43,21 @@ import {
 import { PROTOCOLO_REPOSITORY } from '@/modules/documents/protocolo/protocolo.repository';
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
-import { ARQUIVO_REPOSITORY } from '@/modules/arquivos/arquivos.service';
+import { ArquivosController } from '@/modules/arquivos/arquivos.controller';
+import { ARQUIVO_REPOSITORY, ArquivosService } from '@/modules/arquivos/arquivos.service';
+import { CreateArquivoUseCase } from '@/modules/arquivos/use-cases/create-arquivo.use-case';
 import { ClassificarDocumentosController } from '@/modules/classificar-documentos/classificar-documentos.controller';
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
 import { ClassificarEmLoteUseCase } from '@/modules/classificar-documentos/use-cases/classificar-em-lote.use-case';
+import { DossiesController } from '@/modules/dossies/dossies.controller';
 import { DOSSIE_REPOSITORY, DossiesService } from '@/modules/dossies/dossies.service';
+import { EnderecamentoService } from '@/modules/enderecamento/enderecamento.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { TiposDocumentaisService } from '@/modules/tipos-documentais/tipos-documentais.service';
+import { CASOS_DE_ARQUIVO, CASOS_DE_DOSSIE } from '../fixtures/acesso-aos-arquivos-e-dossies';
 import {
   CASOS,
   DEPARTAMENTOS,
@@ -62,6 +69,7 @@ import {
   pessoa,
   type NomeDaPessoa,
 } from '../fixtures/acesso-aos-documentos';
+import { ArquivosEmMemoria, DossiesEmMemoria, arquivoAberto, criarArquivoEm, dossieAberto } from './acervo.fakes';
 import { BancoFalso } from './banco.fakes';
 
 /** O Tipo documental dos envios de teste. */
@@ -70,7 +78,7 @@ export const TIPO_DOCUMENTAL_ID = '44444444-4444-4444-8444-444444444444';
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
 /**
- * As rotas de Documentos, e o lote de Classificar, com toda a decisão de produção e os dados do gabarito
+ * As rotas de Documentos, Dossiês e Arquivos, e o lote de Classificar, com toda a decisão de produção e os dados do gabarito
  * (`fixtures/acesso-aos-documentos.ts`) em memória. Listas e totais são SQL: provam-se em `test/db`.
  */
 export class AppDeDocumentos {
@@ -102,7 +110,13 @@ export class AppDeDocumentos {
         AcessoModule,
       ],
       // Antes de DocumentsController, para não cair em `:id`.
-      controllers: [OpcoesDeAcessoController, DocumentsController, ClassificarDocumentosController],
+      controllers: [
+        OpcoesDeAcessoController,
+        DocumentsController,
+        ClassificarDocumentosController,
+        DossiesController,
+        ArquivosController,
+      ],
       providers: [
         DocumentsService,
         OpcoesDeAcessoService,
@@ -112,6 +126,8 @@ export class AppDeDocumentos {
         ClassificarDocumentosService,
         ClassificarEmLoteUseCase,
         DossiesService,
+        ArquivosService,
+        NivelAcessoCascataService,
         JwtStrategy,
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: ModoUsoGuard },
@@ -129,14 +145,11 @@ export class AppDeDocumentos {
         },
         {
           provide: DOSSIE_REPOSITORY,
-          useValue: {
-            findById: (id: string) => banco.manager.findOne(Dossie, { where: { id } }),
-            temDocumentoForaDaFaseCorrente: (id: string) =>
-              Promise.resolve(banco.linhas(Document).some((d) => d.dossieId === id && d.fase !== 'CORRENTE')),
-          },
+          useValue: new DossiesEmMemoria(banco),
         },
-        { provide: ARQUIVO_REPOSITORY, useValue: {} },
-        { provide: NivelAcessoCascataService, useValue: {} },
+        { provide: ARQUIVO_REPOSITORY, useValue: new ArquivosEmMemoria(banco) },
+        { provide: CreateArquivoUseCase, useValue: { execute: criarArquivoEm(banco) } },
+        { provide: EnderecamentoService, useValue: { assertExiste: () => Promise.resolve() } },
         {
           provide: STORAGE_SERVICE,
           useValue: {
@@ -214,6 +227,21 @@ export class AppDeDocumentos {
       for (const liberada of caso.liberadas ?? []) {
         banco.inserir(DocumentAccessUser, { documentId, usuarioId: idDaPessoa(liberada) });
       }
+    }
+  }
+
+  /** O mesmo, com os Dossiês e Arquivos do gabarito: vazios, abertos e no departamento dono. */
+  reporAcervo(): void {
+    this.repor();
+    const { banco } = this;
+    for (const { id, nome, nivel } of CASOS_DE_DOSSIE) {
+      banco.inserir(Dossie, { ...dossieAberto, id, nome, nivelAcesso: nivel, departamentoId: DEPARTAMENTOS.dono });
+    }
+    for (const [i, { id, nome, nivel, adicional }] of CASOS_DE_ARQUIVO.entries()) {
+      banco.inserir(Arquivo, {
+        ...arquivoAberto(i + 1), id, nome, nivelAcesso: nivel, departamentoId: DEPARTAMENTOS.dono,
+      });
+      if (adicional) banco.inserir(ArquivoDepartment, { arquivoId: id, departamentoId: DEPARTAMENTOS.adicional });
     }
   }
 

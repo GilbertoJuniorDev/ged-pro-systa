@@ -41,7 +41,7 @@ describe('ClassificarDocumentosService', () => {
     dossiesService = {
       findAll: jest.fn().mockResolvedValue(vazia),
       impedimentosDeClassificacao: jest.fn().mockResolvedValue(new Map()),
-      findOne: jest.fn(async (id: string, _user?: JwtPayload) => makeDossie({ id })),
+      findOne: jest.fn(async (id: string, _user: JwtPayload) => makeDossie({ id })),
       assertPodeReceberClasse: jest.fn().mockResolvedValue(undefined),
     };
     documentsService = {

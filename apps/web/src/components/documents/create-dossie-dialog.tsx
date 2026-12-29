@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useCreateDossie } from '@/hooks/use-dossies';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useModoUso } from '@/hooks/use-modo-uso';
+import { usePermissions } from '@/hooks/use-permissions';
 import { Dialog } from '@/components/ui/dialog';
 import { DepartamentoField } from './departamento-field';
 import { DossieFields } from './dossie-fields';
@@ -21,6 +22,7 @@ export function CreateDossieDialog({ onClose, arquivoId = '' }: Props) {
   const create = useCreateDossie();
   const { departmentId } = useActiveDepartment();
   const { isGed } = useModoUso();
+  const podeMudarNivel = usePermissions().temNoDepartamento('GERENCIAR_NIVEL_ACESSO');
   const form = useForm<DossieFormData>({
     resolver: zodResolver(isGed ? novoDossieGedSchema : dossieSchema),
     defaultValues: {
@@ -61,7 +63,12 @@ export function CreateDossieDialog({ onClose, arquivoId = '' }: Props) {
       isDirty={form.formState.isDirty}
     >
       <DepartamentoField />
-      <DossieFields form={form} departamentoId={departmentId} />
+      <DossieFields
+        form={form}
+        departamentoId={departmentId}
+        // Criar com Classe não pede "Classificar".
+        pode={{ dados: true, classe: true, nivelAcesso: podeMudarNivel }}
+      />
     </Dialog>
   );
 }

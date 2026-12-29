@@ -9,6 +9,7 @@ import type {
   ArquivoQuery,
   ArquivosIndicadoresDto,
   CreateArquivoInput,
+  DepartamentoParaCompartilharDto,
   PaginatedResult,
   ReabrirInput,
   ResponsavelArquivoDto,
@@ -77,7 +78,7 @@ export function useArquivosNoLocal(enderecamentoId: string | null) {
   });
 }
 
-// Usuários ativos que podem responder por um Arquivo (exige ARQUIVOS_MANAGE).
+// Usuários ativos que podem responder por um Arquivo (só para quem gerencia os de algum departamento).
 export function useResponsaveisArquivo() {
   const { data: session } = useSession();
 
@@ -85,6 +86,20 @@ export function useResponsaveisArquivo() {
     queryKey: ['arquivos', 'responsaveis'],
     queryFn: () =>
       apiClient.get<ResponsavelArquivoDto[]>('/arquivos/responsaveis', {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
+  });
+}
+
+// Departamentos ativos com que se pode compartilhar um Arquivo (para quem vê os responsáveis).
+export function useDepartamentosParaCompartilhar() {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['arquivos', 'departamentos'],
+    queryFn: () =>
+      apiClient.get<DepartamentoParaCompartilharDto[]>('/arquivos/departamentos', {
         token: session?.user?.accessToken,
       }),
     enabled: !!session?.user?.accessToken,

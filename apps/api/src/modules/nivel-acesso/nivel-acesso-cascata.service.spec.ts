@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { FindOperator } from 'typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 import {
@@ -8,13 +8,8 @@ import {
   DocumentAccessUser,
   Dossie,
   NIVEL_ACESSO,
-  ROLE,
 } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
 import { NivelAcessoCascataService } from './nivel-acesso-cascata.service';
-
-const admin: JwtPayload = { sub: 'user-1', email: 'u@ged.local', role: ROLE.ADMIN };
-const viewer: JwtPayload = { ...admin, role: ROLE.VIEWER };
 
 interface Linhas {
   arquivos: Record<string, unknown>[];
@@ -52,7 +47,6 @@ function fakeManager(linhas: Linhas): Record<string, jest.Mock> {
 describe('NivelAcessoCascataService', () => {
   let linhas: Linhas;
   let manager: Record<string, jest.Mock>;
-  let hasPermission: jest.Mock;
   let service: NivelAcessoCascataService;
 
   beforeEach(() => {
@@ -69,34 +63,17 @@ describe('NivelAcessoCascataService', () => {
       liberacoesUsuario: [],
     };
     manager = fakeManager(linhas);
-    hasPermission = jest.fn().mockResolvedValue(false);
     const dataSource = {
       transaction: jest.fn(async (cb: (m: EntityManager) => Promise<unknown>) =>
         cb(manager as unknown as EntityManager),
       ),
     } as unknown as DataSource;
-    service = new NivelAcessoCascataService(dataSource, { hasPermission });
-  });
-
-  describe('assertPodeGerenciar', () => {
-    it('should let ADMIN manage the nível de acesso', async () => {
-      await expect(service.assertPodeGerenciar(admin)).resolves.toBeUndefined();
-    });
-
-    it('should forbid a user without DOCUMENTS_MANAGE_CONFIDENTIALITY', async () => {
-      await expect(service.assertPodeGerenciar(viewer)).rejects.toThrow(ForbiddenException);
-    });
-
-    it('should let a user holding DOCUMENTS_MANAGE_CONFIDENTIALITY', async () => {
-      hasPermission.mockResolvedValue(true);
-      await expect(service.assertPodeGerenciar(viewer)).resolves.toBeUndefined();
-      expect(hasPermission).toHaveBeenCalledWith('user-1', 'DOCUMENTS_MANAGE_CONFIDENTIALITY');
-    });
+    service = new NivelAcessoCascataService(dataSource);
   });
 
   describe('aplicarAoArquivo', () => {
     it('should raise only the contained items below the new level', async () => {
-      const alteracoes = await service.aplicarAoArquivo('arquivo-1', NIVEL_ACESSO.RESTRITO, admin);
+      const alteracoes = await service.aplicarAoArquivo('arquivo-1', NIVEL_ACESSO.RESTRITO);
 
       expect(alteracoes).toEqual([
         {
@@ -116,15 +93,8 @@ describe('NivelAcessoCascataService', () => {
 
     it('should throw NotFoundException when the Arquivo does not exist', async () => {
       await expect(
-        service.aplicarAoArquivo('inexistente', NIVEL_ACESSO.RESTRITO, admin),
+        service.aplicarAoArquivo('inexistente', NIVEL_ACESSO.RESTRITO),
       ).rejects.toThrow(new NotFoundException('Arquivo não encontrado'));
-      expect(manager['update']).not.toHaveBeenCalled();
-    });
-
-    it('should apply nothing without permission', async () => {
-      await expect(
-        service.aplicarAoArquivo('arquivo-1', NIVEL_ACESSO.RESTRITO, viewer),
-      ).rejects.toThrow(ForbiddenException);
       expect(manager['update']).not.toHaveBeenCalled();
     });
   });
@@ -132,13 +102,13 @@ describe('NivelAcessoCascataService', () => {
   describe('aplicarAoDossie', () => {
     it('should throw NotFoundException when the Dossiê does not exist', async () => {
       await expect(
-        service.aplicarAoDossie('inexistente', NIVEL_ACESSO.SIGILOSO, admin),
+        service.aplicarAoDossie('inexistente', NIVEL_ACESSO.SIGILOSO),
       ).rejects.toThrow(new NotFoundException('Dossiê não encontrado'));
       expect(manager['update']).not.toHaveBeenCalled();
     });
 
     it('should drop department grants and grant the author when raising to Sigiloso', async () => {
-      const alteracoes = await service.aplicarAoDossie('dossie-1', NIVEL_ACESSO.SIGILOSO, admin);
+      const alteracoes = await service.aplicarAoDossie('dossie-1', NIVEL_ACESSO.SIGILOSO);
 
       expect(alteracoes.map((a) => a.entidadeId)).toEqual(['doc-1']);
       expect(manager['delete']).toHaveBeenCalledWith(DocumentAccessDepartment, expect.anything());
@@ -148,7 +118,7 @@ describe('NivelAcessoCascataService', () => {
     });
 
     it('should not touch the documents when lowering the Dossiê', async () => {
-      const alteracoes = await service.aplicarAoDossie('dossie-1', NIVEL_ACESSO.PUBLICO, admin);
+      const alteracoes = await service.aplicarAoDossie('dossie-1', NIVEL_ACESSO.PUBLICO);
 
       expect(alteracoes).toEqual([]);
       expect(manager['update']).toHaveBeenCalledTimes(1);

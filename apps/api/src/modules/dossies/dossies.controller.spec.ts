@@ -1,4 +1,3 @@
-import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
@@ -7,9 +6,7 @@ import type { Dossie } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { DossiesController } from './dossies.controller';
@@ -97,16 +94,12 @@ describe('DossiesController', () => {
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         { provide: ARQUIVO_REPOSITORY, useValue: mockArquivoRepository },
         { provide: AuditLogsService, useValue: auditLogsService },
-        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
         contaDoToken,
         { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
       ],
     })
-      .overrideGuard(PermissionsGuard)
-      .useValue({ canActivate: () => true })
       .compile();
 
     controller = module.get(DossiesController);

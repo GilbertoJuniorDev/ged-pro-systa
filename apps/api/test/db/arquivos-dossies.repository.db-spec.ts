@@ -46,7 +46,14 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     await dataSource?.destroy();
   });
 
-  const usuario = (role: Role, sub: string): JwtPayload => ({ sub, email: 'x@teste.local', role });
+  const ID = {
+    super: '00000000-0000-4000-8000-000000000001',
+    admin: '00000000-0000-4000-8000-000000000002',
+    'do-fin': '00000000-0000-4000-8000-000000000003',
+    'do-rh': '00000000-0000-4000-8000-000000000004',
+    sem: '00000000-0000-4000-8000-000000000005',
+  } as const;
+  const usuario = (role: Role, quem: keyof typeof ID): JwtPayload => ({ sub: ID[quem], email: 'x@teste.local', role });
   const PAPEIS = [
     ['SUPER_ADMIN', () => usuario(ROLE.SUPER_ADMIN, 'super')],
     ['ADMIN', () => usuario(ROLE.ADMIN, 'admin')],
@@ -101,11 +108,7 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     await dossie('Admissão 1', rh, { arquivoId: doRhLiberado });
     await dossie('Admissão 2', rh, { arquivoId: doRhLiberado, status: 'ENCERRADO' });
 
-    const departamentos: Record<string, string[]> = { 'do-fin': [fin], 'do-rh': [rh] };
-    const userDepartments = {
-      findByUserId: (id: string) =>
-        Promise.resolve((departamentos[id] ?? []).map((departamentoId) => ({ departamentoId }))),
-    } as never;
+    const departamentos: Record<string, string[]> = { [ID['do-fin']]: [fin], [ID['do-rh']]: [rh] };
     const conta = {
       acesso: (quem: JwtPayload) => Promise.resolve(acessoDoToken(quem, departamentos[quem.sub])),
     } as never;
@@ -116,8 +119,9 @@ describe('Arquivos e Dossiês (Postgres)', () => {
       new ArquivosRepository(
         repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User),
       ),
-      naoUsado, userDepartments, naoUsado, naoUsado, naoUsado,
+      naoUsado, naoUsado, naoUsado, naoUsado,
       new EnderecamentoService(new EnderecamentoRepository(repo(Enderecamento), repo(Arquivo))),
+      conta,
     );
     dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),
@@ -135,8 +139,9 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     const ESPERADO: Record<string, readonly [string, string, string]> = {
       SUPER_ADMIN: ['5/3/2/3', '4/2/2/2', '2/2/0/1'],
       ADMIN: ['5/3/2/3', '4/2/2/2', '2/2/0/1'],
-      'VIEWER do departamento': ['4/2/2/2', '4/2/2/2', '0/0/0/0'],
-      'VIEWER de outro departamento': ['2/2/0/1', '0/0/0/0', '2/2/0/1'],
+      // O do RH liberado ao Financeiro é dos dois: filtrar por um deles só reduz o que cada pessoa já vê.
+      'VIEWER do departamento': ['4/2/2/2', '4/2/2/2', '1/1/0/0'],
+      'VIEWER de outro departamento': ['2/2/0/1', '1/1/0/0', '2/2/0/1'],
       'VIEWER sem departamento': ['0/0/0/0', '0/0/0/0', '0/0/0/0'],
     };
 
@@ -222,7 +227,7 @@ describe('Arquivos e Dossiês (Postgres)', () => {
       expect((await arquivos.countDossiesByArquivo([doRhLiberado], admin, rh)).get(doRhLiberado)?.visiveis).toBe(2);
     });
 
-    it('should refuse to remove an Arquivo with Dossiês the user cannot see, and remove an empty one', async () => {
+    it('should refuse to remove an Arquivo with Dossiês or shared by another departamento, and remove an empty one', async () => {
       const tentar = async (id: string, quem: JwtPayload): Promise<void> => {
         await manager.query('SAVEPOINT remocao'); // o erro da FK aborta a transação do teste
         try {
@@ -234,6 +239,9 @@ describe('Arquivos e Dossiês (Postgres)', () => {
       };
 
       await expect(tentar(doRhLiberado, usuario(ROLE.VIEWER, 'do-fin'))).rejects.toThrow(
+        'Só quem gerencia os arquivos do departamento dono pode remover este arquivo',
+      );
+      await expect(tentar(doRhLiberado, usuario(ROLE.VIEWER, 'do-rh'))).rejects.toThrow(
         'Este Arquivo tem Dossiês. Mova ou remova os Dossiês antes.',
       );
       await expect(tentar(doFin, usuario(ROLE.ADMIN, 'admin'))).rejects.toThrow('Este Arquivo tem Dossiês');
@@ -286,8 +294,8 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     });
 
     it('should tell that Classe is used only by Dossiês the user can open, whatever the filters', async () => {
-      const usa = async (filtro: DossieQueryFilter, sub: string, role: Role = ROLE.VIEWER) =>
-        (await dossies.indicadores(filtro, usuario(role, sub))).usaClasse;
+      const usa = async (filtro: DossieQueryFilter, quem: keyof typeof ID, role: Role = ROLE.VIEWER) =>
+        (await dossies.indicadores(filtro, usuario(role, quem))).usaClasse;
 
       expect(await usa({ departamentoId: fin, search: 'Avulso' }, 'do-fin')).toBe(true);
       expect(await usa({ departamentoId: rh }, 'do-rh')).toBe(false);

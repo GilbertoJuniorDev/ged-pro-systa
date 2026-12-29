@@ -4,28 +4,10 @@ import {
   DEPARTAMENTOS,
   NOMES_DAS_PESSOAS,
   idDaPessoa,
-  idDoAtivo,
-  permissoesPorDepartamento,
-  pessoa,
   quemPode,
-  type NomeDaPessoa,
 } from '../../../test/fixtures/acesso-aos-documentos';
-import type { Acesso } from './acesso';
+import { acessoDaPessoa } from '../../../test/fixtures/acesso-da-pessoa';
 import { podeNoDocumento } from './acesso-ao-documento';
-
-function acessoDe(nome: NomeDaPessoa): Acesso {
-  const { superAdmin = false, desativada = false, empresa } = pessoa(nome);
-  return {
-    usuarioId: idDaPessoa(nome),
-    ativo: !desativada,
-    superAdmin,
-    empresa: empresa ? { id: 'e', nome: 'Da empresa', permissoes: empresa } : null,
-    departamentos: new Map(
-      permissoesPorDepartamento(nome).map(([id, permissoes]) => [id, { id: 'd', nome: 'Do departamento', permissoes }]),
-    ),
-    departamentoAtivoId: idDoAtivo(nome),
-  };
-}
 
 // O mesmo gabarito passa pelo espelho em SQL em `test/db/acesso-aos-documentos.db-spec.ts`.
 describe('podeNoDocumento', () => {
@@ -40,7 +22,7 @@ describe('podeNoDocumento', () => {
     };
 
     for (const acao of ['VISUALIZAR', ...ACOES_NO_DOCUMENTO] as const) {
-      const podem = NOMES_DAS_PESSOAS.filter((nome) => podeNoDocumento(acessoDe(nome), acao, documento));
+      const podem = NOMES_DAS_PESSOAS.filter((nome) => podeNoDocumento(acessoDaPessoa(nome), acao, documento));
       expect({ acao, podem: podem.sort() }).toEqual({ acao, podem: [...quemPode(caso, acao)].sort() });
     }
   });
@@ -56,7 +38,7 @@ describe('podeNoDocumento', () => {
         pessoasLiberadas: [],
       } as const;
       const decide = (exclusaoPedidaPor: string | null) =>
-        podeNoDocumento(acessoDe(nome), 'APROVAR_EXCLUSAO', { ...documento, exclusaoPedidaPor });
+        podeNoDocumento(acessoDaPessoa(nome), 'APROVAR_EXCLUSAO', { ...documento, exclusaoPedidaPor });
 
       expect(decide(idDaPessoa(nome))).toBe(false);
       expect(decide(idDaPessoa('só exclui no dono'))).toBe(true);

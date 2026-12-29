@@ -1,20 +1,17 @@
 import type { SelectQueryBuilder } from 'typeorm';
 import type { Dossie } from '@ged/database';
-import type { DossieQueryFilter } from './interfaces/dossie-repository.interface';
+import { dossiesVisiveisSql } from '../acesso/acesso-ao-arquivo-e-dossie';
+import type { ConsultaDeDossies } from './interfaces/dossie-repository.interface';
 
 // Único predicado da lista, do total, dos indicadores e do Dashboard: filtro novo entra aqui e
 // vale em todos. Requer o alias `dossie`.
 export function aplicarFiltroDeDossies(
   qb: SelectQueryBuilder<Dossie>,
-  filter: DossieQueryFilter,
+  filter: ConsultaDeDossies,
 ): void {
   if (filter.departamentoId) {
     qb.andWhere('dossie.departamento_id = :departamentoId', {
       departamentoId: filter.departamentoId,
-    });
-  } else if (filter.allowedDepartamentoIds) {
-    qb.andWhere('dossie.departamento_id = ANY(:allowedDepartamentoIds)', {
-      allowedDepartamentoIds: [...filter.allowedDepartamentoIds],
     });
   }
   if (filter.arquivoId !== undefined) {
@@ -40,4 +37,6 @@ export function aplicarFiltroDeDossies(
       search: `%${filter.search}%`,
     });
   }
+  const { sql, parametros } = dossiesVisiveisSql(filter.acesso);
+  qb.andWhere(sql, parametros);
 }

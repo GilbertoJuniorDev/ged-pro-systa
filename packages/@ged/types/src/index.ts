@@ -1,4 +1,4 @@
-import type { AcaoNoDocumento, PermissaoDaEmpresa, PermissaoDoDepartamento } from './perfis';
+import type { AcaoNoArquivo, AcaoNoDocumento, AcaoNoDossie, PermissaoDaEmpresa, PermissaoDoDepartamento } from './perfis';
 
 export * from './perfis';
 
@@ -688,7 +688,10 @@ export interface DossieDto {
   readonly classeId: string | null;
   // Versão da Temporalidade fixada no encerramento; nula enquanto aberto. Ausente no RED.
   readonly temporalidadeId?: string | null;
+  // Só os Documentos que a pessoa vê.
   readonly documentsCount: number;
+  // O que a pessoa conectada pode fazer nele.
+  readonly acoes: readonly AcaoNoDossie[];
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -836,7 +839,6 @@ export const SUPORTE_ARQUIVO = {
 
 export type SuporteArquivo = (typeof SUPORTE_ARQUIVO)[keyof typeof SUPORTE_ARQUIVO];
 
-// Usuário que responde pelo Arquivo (também a lista de opções do campo).
 /** `GET /documents/opcoes-de-acesso`: o que escolher ao mudar o Nível de acesso de um Documento. */
 export interface OpcoesDeAcessoDto {
   /** Os ativos, para liberar um Restrito. */
@@ -847,7 +849,14 @@ export interface OpcoesDeAcessoDto {
   readonly abremSigilosos: readonly { readonly id: string; readonly nome: string }[];
 }
 
+// Usuário que responde pelo Arquivo (também a lista de opções do campo).
 export interface ResponsavelArquivoDto {
+  readonly id: string;
+  readonly nome: string;
+}
+
+// `GET /arquivos/departamentos`: os ativos, com que se pode compartilhar um Arquivo.
+export interface DepartamentoParaCompartilharDto {
   readonly id: string;
   readonly nome: string;
 }
@@ -875,6 +884,8 @@ export interface ArquivoDto {
   readonly dossiesCount: number;
   // Há algum Dossiê, de qualquer departamento, inclusive os que o usuário não pode abrir: a API recusa remover o Arquivo.
   readonly temDossies: boolean;
+  // O que a pessoa conectada pode fazer nele.
+  readonly acoes: readonly AcaoNoArquivo[];
   readonly createdAt: string;
   readonly updatedAt: string;
 }

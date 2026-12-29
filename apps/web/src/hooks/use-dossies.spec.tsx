@@ -1,3 +1,4 @@
+import { ACOES_NO_DOSSIE } from '@ged/types';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -52,6 +53,7 @@ function makeDossie(overrides: Partial<DossieDto> = {}): DossieDto {
     classeId: null,
     temporalidadeId: null,
     documentsCount: 0,
+    acoes: ACOES_NO_DOSSIE,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -244,7 +246,7 @@ describe('useEncerrarDossie / useReabrirDossie', () => {
 
   it('should toast the API message when reopening is refused', async () => {
     mockedApiClient.patch.mockRejectedValue(
-      new Error('Só é possível reabrir o Dossiê com todos os documentos na Fase Corrente'),
+      new Error('Este Dossiê guarda itens que não deixam reabri-lo'),
     );
     const { result } = renderHook(() => useReabrirDossie(), { wrapper: createWrapper() });
 
@@ -252,7 +254,7 @@ describe('useEncerrarDossie / useReabrirDossie', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(toast.error).toHaveBeenCalledWith(
-      'Só é possível reabrir o Dossiê com todos os documentos na Fase Corrente',
+      'Este Dossiê guarda itens que não deixam reabri-lo',
     );
   });
 });

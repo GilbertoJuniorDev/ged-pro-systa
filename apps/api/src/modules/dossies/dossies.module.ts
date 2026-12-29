@@ -4,8 +4,6 @@ import { Dossie, Department, Document } from '@ged/database';
 import { DossiesRepository } from './dossies.repository';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import { DossiesController } from './dossies.controller';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { AcessoModule } from '../acesso/acesso.module';
 import { ArquivosModule } from '../arquivos/arquivos.module';
@@ -25,8 +23,6 @@ import { NivelAcessoModule } from '../nivel-acesso/nivel-acesso.module';
   providers: [
     { provide: DOSSIE_REPOSITORY, useClass: DossiesRepository },
     DossiesService,
-    RolesGuard,
-    PermissionsGuard,
   ],
   exports: [DossiesService],
 })

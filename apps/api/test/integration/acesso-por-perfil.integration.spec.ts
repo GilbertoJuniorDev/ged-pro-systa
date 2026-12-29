@@ -8,10 +8,8 @@ import { getDataSourceToken } from '@nestjs/typeorm';
 import * as request from 'supertest';
 import { Department, Perfil, User, UserDepartment } from '@ged/database';
 import { PERFIL_PRONTO, PERMISSOES_DA_EMPRESA, type CodigoPermissao, type Role } from '@ged/types';
-import { Permissions } from '@/common/decorators/permissions.decorator';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { PermissionsGuard } from '@/common/guards/permissions.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AcessoModule } from '@/modules/acesso/acesso.module';
@@ -24,18 +22,12 @@ import { BancoFalso } from '../fakes/banco.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
-// Uma rota por permissão antiga, com as mesmas guardas dos controllers ainda não migrados.
+// Uma rota por papel antigo, com as mesmas guardas dos controllers ainda não migrados.
 @Controller('antigas')
-@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 class RotasAntigasController {
   @Get('admin') @Roles('ADMIN') admin(): string { return 'ok'; }
   @Get('systa') @Roles('SUPER_ADMIN') systa(): string { return 'ok'; }
-  @Get('DOCUMENTS_CLASSIFY') @Permissions('DOCUMENTS_CLASSIFY') e(): string { return 'ok'; }
-  @Get('DOCUMENTS_MANAGE_CONFIDENTIALITY') @Permissions('DOCUMENTS_MANAGE_CONFIDENTIALITY') f(): string { return 'ok'; }
-  @Get('DOSSIES_MANAGE') @Permissions('DOSSIES_MANAGE') g(): string { return 'ok'; }
-  @Get('ARQUIVOS_MANAGE') @Permissions('ARQUIVOS_MANAGE') h(): string { return 'ok'; }
-  @Get('SETTINGS_EDIT') @Permissions('SETTINGS_EDIT') k(): string { return 'ok'; }
-  @Get('CADASTRADA_PELA_TELA') @Permissions('CADASTRADA_PELA_TELA') m(): string { return 'ok'; }
 }
 
 describe('Checagens antigas consultam os perfis (integration)', () => {
@@ -64,7 +56,6 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
       providers: [
         JwtStrategy,
         RolesGuard,
-        PermissionsGuard,
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: AuthService, useValue: {} },
         { provide: AuditLogsService, useValue: {} },
@@ -112,35 +103,6 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
     return perfil;
   };
 
-  it.each<[string, CodigoPermissao]>([
-    ['DOCUMENTS_MANAGE_CONFIDENTIALITY', 'GERENCIAR_NIVEL_ACESSO'],
-    ['DOSSIES_MANAGE', 'GERENCIAR_DOSSIES'],
-    ['ARQUIVOS_MANAGE', 'GERENCIAR_ARQUIVOS'],
-  ])('should open what asked for %s only to a perfil with %s', async (antiga, equivalente) => {
-    await abrir(`/antigas/${antiga}`).expect(403);
-    const perfil = noDepartamento(rh, ['VISUALIZAR']);
-    await abrir(`/antigas/${antiga}`).expect(403);
-
-    perfil.permissoes = [equivalente];
-
-    await abrir(`/antigas/${antiga}`).expect(200);
-  });
-
-  it('should give what every departamento allows to a perfil that reaches all of them', async () => {
-    naEmpresa(undefined, ['ACESSAR_TODOS_DEPARTAMENTOS']);
-
-    await abrir('/antigas/DOSSIES_MANAGE').expect(200);
-    await abrir('/antigas/admin').expect(403);
-  });
-
-  // As já migradas são conferidas pela permissão nova; aqui não valem mais nada.
-  it.each(['CADASTRADA_PELA_TELA', 'SETTINGS_EDIT', 'DOCUMENTS_CLASSIFY'])('should never match %s, that no perfil gives', async (antiga) => {
-    noDepartamento(fin, ['VISUALIZAR', 'CLASSIFICAR']);
-    naEmpresa(undefined, [...PERMISSOES_DA_EMPRESA]);
-
-    await abrir(`/antigas/${antiga}`).expect(403);
-  });
-
   it('should make the old papel follow the perfil Administrador, at once and whatever the token says', async () => {
     const administrador = naEmpresa(PERFIL_PRONTO.ADMINISTRADOR, ['GERENCIAR_USUARIOS_PERFIS']);
     await abrir('/antigas/admin', 'VIEWER').expect(200);
@@ -158,7 +120,6 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
     ana.role = 'SUPER_ADMIN';
 
     await abrir('/antigas/systa').expect(200);
-    await abrir('/antigas/DOSSIES_MANAGE').expect(200);
   });
 
   it('should stop answering a person who was deactivated or removed, even with a valid token', async () => {

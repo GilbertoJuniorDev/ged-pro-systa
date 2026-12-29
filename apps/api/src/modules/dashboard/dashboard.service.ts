@@ -3,12 +3,10 @@ import type { ArmazenamentoEmpresa, DashboardDocumentosPorMes } from '@ged/types
 import type { JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { temNoDepartamento } from '../acesso/acesso';
 import { ContaAtualService } from '../acesso/conta-atual.service';
-import { resolveAccessScope } from '../documents/access-scope';
 import { DASHBOARD_REPOSITORY } from './interfaces/dashboard-repository.interface';
 import type {
   DashboardDocumentosPorMesRow,
@@ -32,7 +30,6 @@ export class DashboardService {
   constructor(
     @Inject(DASHBOARD_REPOSITORY)
     private readonly dashboardRepository: IDashboardRepository,
-    private readonly userDepartmentsService: UserDepartmentsService,
     private readonly modoUsoService: ModoUsoService,
     private readonly subscriptionService: SubscriptionService,
     private readonly contaAtual: ContaAtualService,
@@ -43,15 +40,14 @@ export class DashboardService {
     user: JwtPayload,
     departamentoId?: string,
   ): Promise<DashboardSummaryResponseDto> {
-    const [acesso, accessScope, { modoUso }] = await Promise.all([
+    const [acesso, { modoUso }] = await Promise.all([
       this.contaAtual.acesso(user),
-      resolveAccessScope(user, this.userDepartmentsService),
       this.modoUsoService.obterModoAtual(),
     ]);
     if (departamentoId !== undefined && !temNoDepartamento(acesso, 'VISUALIZAR', departamentoId)) {
       throw new ForbiddenException('Você não tem acesso a este departamento');
     }
-    const filtro: DashboardFiltro = { acesso, accessScope, departamentoId };
+    const filtro: DashboardFiltro = { acesso, departamentoId };
     const meses = this.lastMonthKeys(MESES_HISTORICO);
 
     const [

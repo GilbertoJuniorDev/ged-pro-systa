@@ -25,7 +25,8 @@ import type { AcaoNoDocumento, DocumentosIndicadoresDto, JwtPayload } from '@ged
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { exigirStorage } from '../storage/storage-indisponivel';
-import { temNoDepartamento, type Acesso } from '../acesso/acesso';
+import type { Acesso } from '../acesso/acesso';
+import { podeNoDossie } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { abreFila, acoesNoDocumento, podeNoDestino, podeNoDocumento } from '../acesso/acesso-ao-documento';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import { ClassesService } from '../classes/classes.service';
@@ -49,7 +50,8 @@ import type {
   TipoDocumentalResumo,
 } from './dto/document-response.dto';
 import { calcularCicloDeVida, situacaoDoDocumento } from './ciclo-de-vida';
-import { assertDossieRecebeDocumentos, temporalidadeDoDossie } from './temporalidade-do-dossie';
+import { dossieDeDestino } from './dossie-de-destino';
+import { temporalidadeDoDossie } from './temporalidade-do-dossie';
 import {
   DOCUMENT_RELATIONS,
   DOCUMENT_REPOSITORY,
@@ -213,7 +215,7 @@ export class DocumentsService {
       };
       return {
         ve: podeNoDocumento(acesso, 'VISUALIZAR', noAcesso),
-        veODossie: !!dossie && temNoDepartamento(acesso, 'VISUALIZAR', dossie.departamentoId),
+        veODossie: !!dossie && podeNoDossie(acesso, 'VISUALIZAR', dossie),
         acoes: acoesNoDocumento(acesso, noAcesso),
         liberacoes: doDocumento,
       };
@@ -516,7 +518,12 @@ export class DocumentsService {
       actingUser,
     );
     const targetDepartamentoId = novoDepartamentoId ?? current.departamentoId;
-    const classificacao = await this.resolverClassificacao(current, data, targetDepartamentoId);
+    const classificacao = await this.resolverClassificacao(
+      current,
+      data,
+      targetDepartamentoId,
+      actingUser,
+    );
     if (
       classificacao !== null &&
       (classificacao.classeEfetivaId !== classeEfetivaDe(current) ||
@@ -641,6 +648,7 @@ export class DocumentsService {
     current: Document,
     data: UpdateDocumentInputData,
     departamentoId: string | null,
+    user: JwtPayload,
   ): Promise<Classificacao | null> {
     const dossieId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
     const entrandoEmDossie = !!data.dossieId && data.dossieId !== current.dossieId;
@@ -668,16 +676,8 @@ export class DocumentsService {
           'Informe o departamento do documento antes de vinculá-lo a um dossiê',
         );
       }
-      const dossie = await this.dossieRepo.findOne({ where: { id: data.dossieId } });
-      if (!dossie) {
-        throw new BadRequestException('Dossiê não encontrado');
-      }
-      if (dossie.departamentoId !== departamentoId) {
-        throw new BadRequestException(
-          'O dossiê deve pertencer ao mesmo departamento do documento',
-        );
-      }
-      assertDossieRecebeDocumentos(dossie);
+      const acesso = await this.contaAtual.acesso(user);
+      const dossie = await dossieDeDestino(this.dossieRepo, data.dossieId, departamentoId, acesso);
       return {
         classeId: null,
         temporalidadeId: await temporalidadeDoDossie(dossie, this.classesService),

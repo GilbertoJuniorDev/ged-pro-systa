@@ -7,7 +7,7 @@ import type { AcaoNoDocumento, CodigoPermissao, PermissaoDaEmpresa, PermissaoDoD
  * aqui.
  */
 
-const uuid = (grupo: number, numero: number): string =>
+export const uuid = (grupo: number, numero: number): string =>
   `${String(grupo).padStart(8, '0')}-0000-4000-8000-${String(numero).padStart(12, '0')}`;
 
 export const DEPARTAMENTOS = { dono: uuid(1, 1), adicional: uuid(1, 2), outro: uuid(1, 3) } as const;
@@ -30,6 +30,8 @@ const GESTAO = [
   'VISUALIZAR',
   'BAIXAR',
   'EDITAR_DOCUMENTOS',
+  'GERENCIAR_DOSSIES',
+  'GERENCIAR_ARQUIVOS',
   'EXCLUIR',
   'GERENCIAR_LIXEIRA',
   'CLASSIFICAR',
@@ -53,6 +55,8 @@ export const PESSOAS = {
   'só classifica no dono': { departamentos: { dono: ['VISUALIZAR', 'CLASSIFICAR'] } },
   'só transfere no dono': { departamentos: { dono: ['VISUALIZAR', 'TRANSFERIR_RECOLHER'] } },
   'só aprova exclusão no dono': { departamentos: { dono: ['VISUALIZAR', 'APROVAR_EXCLUSAO'] } },
+  'só gerencia Dossiês no dono': { departamentos: { dono: ['VISUALIZAR', 'GERENCIAR_DOSSIES'] } },
+  'só gerencia Arquivos no dono': { departamentos: { dono: ['VISUALIZAR', 'GERENCIAR_ARQUIVOS'] } },
   'gestor no dono': { departamentos: { dono: GESTAO }, ativo: 'dono' },
   'gestor no adicional': { departamentos: { adicional: GESTAO }, ativo: 'adicional' },
   'gestor em outro': { departamentos: { outro: GESTAO }, ativo: 'outro' },
@@ -118,7 +122,7 @@ export interface Caso {
 }
 
 const ATIVAS = NOMES_DAS_PESSOAS.filter((nome) => pessoa(nome).desativada !== true);
-const QUEM_ACESSA_TODOS = [
+export const QUEM_ACESSA_TODOS = [
   'todos os departamentos',
   'todos os departamentos, com sigilosos no dono',
   'todos os departamentos, liberada',
@@ -146,7 +150,7 @@ const BAIXAM_NO_DONO = [
   'liberada que consulta no dono',
   'liberada que é gestora no dono',
 ] as const;
-const COM_PERFIL_NO_DONO = [
+export const COM_PERFIL_NO_DONO = [
   ...BAIXAM_NO_DONO,
   'só vê no dono',
   'só edita no dono',
@@ -156,10 +160,12 @@ const COM_PERFIL_NO_DONO = [
   'só classifica no dono',
   'só transfere no dono',
   'só aprova exclusão no dono',
+  'só gerencia Dossiês no dono',
+  'só gerencia Arquivos no dono',
   'vê no dono e consulta no adicional',
   'sigilosos no dono, sem baixar',
 ] as const;
-const BAIXAM_NO_ADICIONAL = [
+export const BAIXAM_NO_ADICIONAL = [
   'consulta no adicional',
   'gestor no adicional',
   'sigilosos no adicional',

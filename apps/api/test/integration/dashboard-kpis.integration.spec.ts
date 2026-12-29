@@ -417,7 +417,6 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
       expect(repo.filtros).toEqual([
         {
           acesso: acessoDoToken({ sub: 'u-1', email: 'u@ged.local', role: 'VIEWER' }, [MEU]),
-          accessScope: { userId: 'u-1', userDepartamentoIds: [MEU] },
           departamentoId: undefined,
         },
       ]);

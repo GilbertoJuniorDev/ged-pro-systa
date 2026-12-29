@@ -1,3 +1,4 @@
+import { ACOES_NO_ARQUIVO } from '@ged/types';
 import type { ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -32,7 +33,7 @@ const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
 const ARQUIVO = {
   id: 'a1', codigo: '1', nome: 'Geral', descricao: null, status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'DIGITAL',
   enderecamentoId: null, responsavel: null, dataAbertura: '2026-01-02', dataEncerramento: null, departamentoId: RH.id,
-  departamentoNome: RH.nome, departamentoIds: [], dossiesCount: 0, temDossies: false,
+  departamentoNome: RH.nome, departamentoIds: [], dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO,
   createdAt: '2026-01-02T15:00:00Z', updatedAt: '2026-01-02T15:00:00Z',
 };
 const get = jest.mocked(apiClient.get);
@@ -56,7 +57,7 @@ function consultas(recurso: string): URLSearchParams[] {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  respostas = { '/departments': [FIN, RH], '/classes': [], '/users': [], '/enderecamentos': [], '/arquivos/responsaveis': [] };
+  respostas = { '/departments': [FIN, RH], '/classes': [], '/users': [], '/enderecamentos': [], '/arquivos/responsaveis': [], '/arquivos/departamentos': [FIN, RH] };
   get.mockImplementation((path) => {
     const { pathname } = new URL(path, 'http://ged.local');
     return Promise.resolve(respostas[pathname] ?? { data: [], total: 0, page: 1, limit: 20 });

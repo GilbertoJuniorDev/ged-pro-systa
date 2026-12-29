@@ -63,7 +63,7 @@ describe('DossiesService', () => {
   let service: DossiesService;
   let mockRepository: jest.Mocked<IDossieRepository>;
   let mockDepartmentRepository: { findOne: jest.Mock };
-  let mockArquivoRepository: { findById: jest.Mock };
+  let mockArquivoRepository: { findById: jest.Mock; findDepartamentoIds: jest.Mock };
   // Onde o VIEWER tem perfil, e o que ele permite; sem dizer, tudo menos "Acessar sigilosos".
   let departamentos: readonly string[];
   let permissoes: readonly PermissaoDoDepartamento[] | undefined;
@@ -80,6 +80,7 @@ describe('DossiesService', () => {
       countDocumentsByDossie: jest.fn().mockResolvedValue(new Map()),
       reclassificar: jest.fn(),
       temDocumentoForaDaFaseCorrente: jest.fn().mockResolvedValue(false),
+      temDocumentoOculto: jest.fn().mockResolvedValue(false),
       encerrar: jest.fn(),
       reabrir: jest.fn(),
     };
@@ -91,6 +92,7 @@ describe('DossiesService', () => {
 
     mockArquivoRepository = {
       findById: jest.fn(),
+      findDepartamentoIds: jest.fn().mockResolvedValue([]),
     };
 
     departamentos = ['dept-1'];
@@ -113,82 +115,17 @@ describe('DossiesService', () => {
   });
 
   describe('findAll', () => {
-    it('should return all dossiês for a privileged user', async () => {
+    it.each([
+      ['an ADMIN', makeJwtPayload({ role: ROLE.ADMIN }), []],
+      ['a VIEWER', makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }), ['dept-1']],
+    ])('should ask the repository for the filters as seen by %s', async (_quem, user, onde) => {
       const page = { data: [makeDossie()], total: 1, page: 1, limit: 20 };
       mockRepository.findAll.mockResolvedValue(page);
+      const filtro = { departamentoId: 'dept-1', arquivoId: 'arquivo-1', semArquivo: false, search: 'contrato' };
 
-      const result = await service.findAll({}, makeJwtPayload({ role: ROLE.ADMIN }));
+      expect(await service.findAll(filtro, user)).toEqual(page);
 
-      expect(result).toEqual(page);
-      expect(mockRepository.findAll).toHaveBeenCalledWith({});
-    });
-
-    it('should filter by departamentoId when provided by a privileged user', async () => {
-      const page = { data: [makeDossie()], total: 1, page: 1, limit: 20 };
-      mockRepository.findAll.mockResolvedValue(page);
-
-      const result = await service.findAll(
-        { departamentoId: 'dept-1' },
-        makeJwtPayload({ role: ROLE.ADMIN }),
-      );
-
-      expect(result).toEqual(page);
-      expect(mockRepository.findAll).toHaveBeenCalledWith({ departamentoId: 'dept-1' });
-    });
-
-    it('should forward arquivoId, semArquivo and search to the repository', async () => {
-      const page = { data: [], total: 0, page: 1, limit: 20 };
-      mockRepository.findAll.mockResolvedValue(page);
-
-      await service.findAll(
-        { arquivoId: 'arquivo-1', semArquivo: false, search: 'contrato' },
-        makeJwtPayload({ role: ROLE.ADMIN }),
-      );
-
-      expect(mockRepository.findAll).toHaveBeenCalledWith({
-        arquivoId: 'arquivo-1',
-        semArquivo: false,
-        search: 'contrato',
-      });
-    });
-
-    it('should scope a VIEWER to their departamentos via allowedDepartamentoIds', async () => {
-      const page = { data: [makeDossie()], total: 1, page: 1, limit: 20 };
-      mockRepository.findAll.mockResolvedValue(page);
-      departamentos = ['dept-1', 'dept-2'];
-
-      const result = await service.findAll(
-        {},
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
-      );
-
-      expect(result).toEqual(page);
-      expect(mockRepository.findAll).toHaveBeenCalledWith({
-        allowedDepartamentoIds: ['dept-1', 'dept-2'],
-      });
-    });
-
-    it('should return an empty page without querying when a VIEWER has no departamentos', async () => {
-      departamentos = [];
-
-      const result = await service.findAll(
-        {},
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
-      );
-
-      expect(result).toEqual({ data: [], total: 0, page: 1, limit: 20 });
-      expect(mockRepository.findAll).not.toHaveBeenCalled();
-    });
-
-    it('should return an empty page when a VIEWER filters by a departamento outside their scope', async () => {
-
-      const result = await service.findAll(
-        { departamentoId: 'dept-9' },
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
-      );
-
-      expect(result).toEqual({ data: [], total: 0, page: 1, limit: 20 });
-      expect(mockRepository.findAll).not.toHaveBeenCalled();
+      expect(mockRepository.findAll).toHaveBeenCalledWith({ ...filtro, acesso: acessoDoToken(user, onde) });
     });
   });
 
@@ -226,7 +163,7 @@ describe('DossiesService', () => {
       const dossie = makeDossie();
       mockRepository.findById.mockResolvedValue(dossie);
 
-      const result = await service.findOne('dossie-1');
+      const result = await service.findOne('dossie-1', makeJwtPayload());
 
       expect(result).toEqual(dossie);
     });
@@ -234,7 +171,7 @@ describe('DossiesService', () => {
     it('should throw NotFoundException when dossiê not found', async () => {
       mockRepository.findById.mockResolvedValue(null);
 
-      await expect(service.findOne('non-existent')).rejects.toThrow(NotFoundException);
+      await expect(service.findOne('non-existent', makeJwtPayload())).rejects.toThrow(NotFoundException);
     });
 
     it('should return the dossiê for a VIEWER of the same departamento', async () => {
@@ -535,7 +472,7 @@ describe('DossiesService', () => {
       mockRepository.temDocumentoForaDaFaseCorrente.mockResolvedValue(true);
 
       await expect(service.remove('dossie-1', makeJwtPayload())).rejects.toThrow(
-        new ConflictException('Dossiê com documento fora da Fase Corrente não pode ser excluído'),
+        new ConflictException('Este Dossiê guarda itens que você não pode excluir'),
       );
       expect(mockRepository.delete).not.toHaveBeenCalled();
     });

@@ -1,3 +1,4 @@
+import { ACOES_NO_ARQUIVO, ACOES_NO_DOSSIE } from '@ged/types';
 import type { ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -29,12 +30,12 @@ const DATAS = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:
 const ARQUIVO = {
   id: 'a1', codigo: 'FIN-2026-001', ano: 2026, nome: 'Contratos', descricao: null, departamentoId: 'dep', departamentoNome: 'Financeiro', departamentoIds: [],
   status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'FISICO', enderecamentoId: null, responsavel: null,
-  dataAbertura: '2026-01-02', dataEncerramento: null, dossiesCount: 0, temDossies: false, ...DATAS,
+  dataAbertura: '2026-01-02', dataEncerramento: null, dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO, ...DATAS,
 };
 const DOSSIE = {
   id: 'd1', nome: 'Processo 1', descricao: null, status: 'ABERTO' as const, dataAbertura: '2026-01-02', dataEncerramento: null,
   departamentoId: 'dep', arquivoId: null, nivelAcesso: 'RESTRITO', interessadoNome: null, interessadoDocumento: null,
-  classeId: null, temporalidadeId: null, documentsCount: 0, ...DATAS,
+  classeId: null, temporalidadeId: null, documentsCount: 0, acoes: ACOES_NO_DOSSIE, ...DATAS,
 };
 const DOCUMENTO = {
   id: 'doc-1', nome: 'Contrato', descricao: null, validade: null, nivelAcesso: 'PUBLICO', departamentoId: 'dep', classeId: null,

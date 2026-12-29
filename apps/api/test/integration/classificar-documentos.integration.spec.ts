@@ -22,7 +22,6 @@ import { CABECALHO_DEPARTAMENTO_ATIVO, type PermissaoDoDepartamento } from '@ged
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -33,10 +32,11 @@ import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.ser
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
 import { DossiesController } from '@/modules/dossies/dossies.controller';
 import { ARQUIVO_REPOSITORY } from '@/modules/arquivos/arquivos.service';
+import { podeNoDossie } from '@/modules/acesso/acesso-ao-arquivo-e-dossie';
 import { DossiesService, DOSSIE_REPOSITORY } from '@/modules/dossies/dossies.service';
 import type {
   CreateDossieData,
-  DossieQueryFilter,
+  ConsultaDeDossies,
   IDossieRepository,
   UpdateDossieData,
 } from '@/modules/dossies/interfaces/dossie-repository.interface';
@@ -122,12 +122,12 @@ class Banco {
 class InMemoryDossieRepository implements IDossieRepository {
   constructor(private readonly banco: Banco) {}
 
-  async findAll(filter: DossieQueryFilter) {
+  async findAll(filter: ConsultaDeDossies) {
     const data = [...this.banco.dossies.values()].filter(
       (d) =>
         (filter.semClasse !== true || d.classeId === null) &&
         (!filter.departamentoId || d.departamentoId === filter.departamentoId) &&
-        (!filter.allowedDepartamentoIds || filter.allowedDepartamentoIds.includes(d.departamentoId)),
+        podeNoDossie(filter.acesso, 'VISUALIZAR', d),
     ) as Dossie[];
     return { data, total: data.length, page: filter.page ?? 1, limit: filter.limit ?? 20 };
   }
@@ -177,6 +177,10 @@ class InMemoryDossieRepository implements IDossieRepository {
   async countDocumentsByDossie(ids: readonly string[]): Promise<Map<string, number>> {
     const docs = [...this.banco.documents.values()];
     return new Map(ids.map((id) => [id, docs.filter((d) => d.dossieId === id).length]));
+  }
+
+  async temDocumentoOculto(): Promise<boolean> {
+    return false;
   }
 
   async temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
@@ -469,12 +473,6 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
           },
         },
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
-        {
-          provide: USER_PERMISSIONS_SERVICE,
-          useValue: {
-            hasPermission: jest.fn().mockResolvedValue(true),
-          },
-        },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         {
           provide: ModoUsoService,
@@ -486,7 +484,6 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         contaDoTokenEm(() => departamentosDoUsuario, () => perfilNoDepartamento),
         Reflector,
         RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),

@@ -24,7 +24,7 @@ export function DossieEncerramentoDialog({
   if (dossie.status === 'ENCERRADO') {
     const efeito = isRed
       ? 'Os documentos dele voltam a aparecer como Ativos.'
-      : 'A contagem dos prazos é cancelada. Só é possível com todos os documentos na Fase Corrente.';
+      : 'A contagem dos prazos é cancelada. Alguns itens que ele guarda podem não deixar reabri-lo.';
     return (
       <ReabrirDialog
         title="Reabrir dossiê?"

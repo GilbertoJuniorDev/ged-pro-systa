@@ -5,7 +5,6 @@ import type { Arquivo, Department } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { ArquivosController } from './arquivos.controller';
 import { ArquivosService } from './arquivos.service';
 import type { CreateArquivoDto } from './dto/create-arquivo.dto';
@@ -57,6 +56,7 @@ describe('ArquivosController', () => {
       | 'findDepartamentoIds'
       | 'findDepartamentoIdsByArquivos'
       | 'countDossiesByArquivo'
+      | 'acoesPara'
       | 'create'
       | 'update'
       | 'encerrar'
@@ -73,6 +73,7 @@ describe('ArquivosController', () => {
       findDepartamentoIds: jest.fn().mockResolvedValue([]),
       findDepartamentoIdsByArquivos: jest.fn().mockResolvedValue(new Map()),
       countDossiesByArquivo: jest.fn().mockResolvedValue(new Map()),
+      acoesPara: jest.fn().mockResolvedValue(() => ['GERENCIAR_ARQUIVOS']),
       create: jest.fn(),
       update: jest.fn(),
       encerrar: jest.fn(),
@@ -88,10 +89,7 @@ describe('ArquivosController', () => {
         { provide: ArquivosService, useValue: arquivosService },
         { provide: AuditLogsService, useValue: auditLogsService },
       ],
-    })
-      .overrideGuard(PermissionsGuard)
-      .useValue({ canActivate: () => true })
-      .compile();
+    }).compile();
 
     controller = module.get(ArquivosController);
   });
@@ -108,7 +106,7 @@ describe('ArquivosController', () => {
       const result = await controller.findAll({}, makeJwtPayload());
 
       expect(result.total).toBe(1);
-      expect(result.data[0]).toEqual(expect.objectContaining({ id: 'arquivo-1', codigo: '2026-001' }));
+      expect(result.data[0]).toEqual(expect.objectContaining({ id: 'arquivo-1', codigo: '2026-001', acoes: ['GERENCIAR_ARQUIVOS'] }));
     });
 
     it('should resolve departamentoIds and dossiesCount in a single batch query, not per row', async () => {

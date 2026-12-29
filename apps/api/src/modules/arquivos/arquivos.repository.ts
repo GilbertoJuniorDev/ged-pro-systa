@@ -11,10 +11,13 @@ import {
   Dossie,
   User,
 } from '@ged/database';
+import type { Acesso } from '../acesso/acesso';
+import { dossiesVisiveisSql } from '../acesso/acesso-ao-arquivo-e-dossie';
+import { documentosVisiveisSql } from '../acesso/acesso-ao-documento';
 import { aplicarFiltroDeArquivos } from './filtro-arquivos';
 import type {
   IArquivoRepository,
-  ArquivoQueryFilter,
+  ConsultaDeArquivos,
   DossieDoArquivo,
   DossiesNoArquivo,
   EncerramentoArquivo,
@@ -40,7 +43,7 @@ export class ArquivosRepository implements IArquivoRepository {
     private readonly userRepo: Repository<User>,
   ) {}
 
-  async findAll(filter: ArquivoQueryFilter): Promise<PaginatedArquivos> {
+  async findAll(filter: ConsultaDeArquivos): Promise<PaginatedArquivos> {
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;
@@ -59,7 +62,7 @@ export class ArquivosRepository implements IArquivoRepository {
     return { data, total, page, limit };
   }
 
-  count(filter: ArquivoQueryFilter): Promise<number> {
+  count(filter: ConsultaDeArquivos): Promise<number> {
     const qb = this.repo.createQueryBuilder('arquivo');
     aplicarFiltroDeArquivos(qb, filter);
     return qb.getCount();
@@ -117,22 +120,19 @@ export class ArquivosRepository implements IArquivoRepository {
 
   async countDossiesByArquivo(
     arquivoIds: readonly string[],
-    allowedDepartamentoIds: readonly string[] | null,
+    acesso: Acesso,
+    departamentoId?: string,
   ): Promise<Map<string, DossiesNoArquivo>> {
     if (arquivoIds.length === 0) {
       return new Map();
     }
+    const { sql, parametros } = dossiesVisiveisSql(acesso);
+    const noDepartamento = departamentoId === undefined ? 'TRUE' : 'dossie.departamento_id = :departamentoId';
     const rows = await this.dossieRepo
       .createQueryBuilder('dossie')
       .select('dossie.arquivo_id', 'arquivoId')
-      .addSelect(
-        'COUNT(*) FILTER (WHERE :todos OR dossie.departamento_id = ANY(:allowedDepartamentoIds))',
-        'visiveis',
-      )
-      .setParameters({
-        todos: allowedDepartamentoIds === null,
-        allowedDepartamentoIds: [...(allowedDepartamentoIds ?? [])],
-      })
+      .addSelect(`COUNT(*) FILTER (WHERE ${sql} AND ${noDepartamento})`, 'visiveis')
+      .setParameters({ ...parametros, departamentoId })
       .where('dossie.arquivo_id = ANY(:arquivoIds)', { arquivoIds: [...arquivoIds] })
       .groupBy('dossie.arquivo_id')
       .getRawMany<{ arquivoId: string; visiveis: string }>();
@@ -171,6 +171,17 @@ export class ArquivosRepository implements IArquivoRepository {
       .innerJoin('document.dossie', 'dossie')
       .where('dossie.arquivo_id = :arquivoId', { arquivoId })
       .andWhere('document.fase <> :corrente', { corrente: DOCUMENT_FASE.CORRENTE })
+      .getExists();
+  }
+
+  temDocumentoOculto(arquivoId: string, acesso: Acesso): Promise<boolean> {
+    const { sql, parametros } = documentosVisiveisSql(acesso);
+    return this.documentRepo
+      .createQueryBuilder('document')
+      .innerJoin('document.dossie', 'dossie')
+      .where('dossie.arquivo_id = :arquivoId', { arquivoId })
+      // Sem departamento, a condição pode dar nulo, que também é não ver.
+      .andWhere(`(${sql}) IS NOT TRUE`, parametros)
       .getExists();
   }
 

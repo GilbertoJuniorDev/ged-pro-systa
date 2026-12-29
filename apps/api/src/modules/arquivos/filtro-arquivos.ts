@@ -1,12 +1,13 @@
 import type { SelectQueryBuilder } from 'typeorm';
 import type { Arquivo } from '@ged/database';
-import type { ArquivoQueryFilter } from './interfaces/arquivo-repository.interface';
+import { arquivosVisiveisSql } from '../acesso/acesso-ao-arquivo-e-dossie';
+import type { ConsultaDeArquivos } from './interfaces/arquivo-repository.interface';
 
 // Único predicado da lista, do total, dos indicadores e do Dashboard: filtro novo entra aqui e
 // vale em todos. Requer o alias `arquivo`.
 export function aplicarFiltroDeArquivos(
   qb: SelectQueryBuilder<Arquivo>,
-  filter: ArquivoQueryFilter,
+  filter: ConsultaDeArquivos,
 ): void {
   if (filter.departamentoId) {
     qb.andWhere(
@@ -37,14 +38,6 @@ export function aplicarFiltroDeArquivos(
       enderecamentoIds: [...filter.enderecamentoIds],
     });
   }
-  if (filter.allowedDepartamentoIds) {
-    qb.andWhere(
-      `(arquivo.departamento_id = ANY(:allowedDepartamentoIds)
-        OR EXISTS (
-          SELECT 1 FROM arquivo_departments ad
-          WHERE ad.arquivo_id = arquivo.id AND ad.departamento_id = ANY(:allowedDepartamentoIds)
-        ))`,
-      { allowedDepartamentoIds: [...filter.allowedDepartamentoIds] },
-    );
-  }
+  const { sql, parametros } = arquivosVisiveisSql(filter.acesso);
+  qb.andWhere(sql, parametros);
 }
