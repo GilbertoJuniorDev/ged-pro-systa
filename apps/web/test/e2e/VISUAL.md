@@ -107,6 +107,8 @@ Em `apps/web/visual-results/` (ignorada no git):
   `protocolo.e2e.spec.ts`, que mede e grava os prints desses estados);
 - o Detalhe do Documento nas Fases Intermediária e Permanente, com exclusão pendente, de outro departamento e
   não encontrado (veja `detalhe-documento.e2e.spec.ts`, que mede e grava os prints desses estados);
+- mudar um Documento de departamento e torná-lo Sigiloso, com quem vai poder abri-lo (veja
+  `acesso-ao-documento.e2e.spec.ts`, que mede e grava os prints dessas janelas);
 - ícones e cores dos departamentos: uma instância recém-semeada só tem os neutros. Cadastro, seleção
   com busca, Tarja aberta e inativação são medidos em `departamentos.e2e.spec.ts`, que cria e apaga
   os próprios departamentos.
