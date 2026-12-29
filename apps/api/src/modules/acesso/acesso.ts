@@ -72,3 +72,8 @@ export function temEmAlgumDepartamento(acesso: Acesso, codigo: CodigoPermissao):
     [...acesso.departamentos.values()].some((perfil) => perfil.permissoes.includes(codigo))
   );
 }
+
+/** Só pelos perfis de departamento. Confira antes `temEmTodosOsDepartamentos`. */
+export function departamentosEmQueTem(acesso: Acesso, codigo: CodigoPermissao): string[] {
+  return [...acesso.departamentos].flatMap(([id, perfil]) => (perfil.permissoes.includes(codigo) ? [id] : []));
+}

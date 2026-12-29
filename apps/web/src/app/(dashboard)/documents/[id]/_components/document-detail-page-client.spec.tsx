@@ -27,7 +27,7 @@ const DOCUMENTO = {
   tipoDocumentalId: 't1', tipoDocumental: { id: 't1', nome: 'Ofício' }, interessadoNome: 'Maria da Silva',
   interessadoDocumento: '52998224725', arquivoNome: 'c.pdf', arquivoMimeType: 'application/pdf', arquivoTamanho: 2048,
   createdAt: '2026-01-05T02:30:00Z', updatedAt: '2026-02-06T15:00:00Z', exclusaoPendente: null as object | null,
-  acessoDepartamentoIds: [] as string[], acessoUsuarioIds: [] as string[], podeAlterar: true, protocoladoPor: 'Ana Souza',
+  acessoDepartamentoIds: [] as string[], acessoUsuarioIds: [] as string[], podeAlterar: true, acoes: ['BAIXAR'], protocoladoPor: 'Ana Souza',
   fase: 'CORRENTE', faseDesde: '2026-01-05', temporalidadeId: 'tt', vencimentoCorrente: '2031-01-02',
   vencimentoIntermediario: null, destinacao: 'ELIMINACAO', aptoTransferencia: false, aguardandoDestinacao: false,
 };
@@ -88,7 +88,7 @@ const trilha = () =>
   within(screen.getByRole('navigation', { name: 'Trilha de navegação' }))
     .getAllByRole('listitem')
     .map((item) => [item.textContent, item.querySelector('a')?.getAttribute('href') ?? null]);
-const botoes = () => within(screen.getByRole('group', { name: 'Ações do documento' })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+const botoes = () => within(screen.getByRole('group', { name: 'Ações do documento' })).queryAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
 
 beforeEach(() => jest.resetAllMocks());
 
@@ -219,10 +219,16 @@ describe('trilha e localização', () => {
 });
 
 describe('ações', () => {
-  it('should always offer Baixar, and nothing else without permission', async () => {
+  it('should offer Baixar to who can download, and nothing else without permission', async () => {
     abrir();
     await campo('Classe');
     expect(botoes()).toEqual(['Baixar']);
+  });
+
+  it.each([[[]], [undefined]])('should hide Baixar when the API does not allow it (%j)', async (acoes) => {
+    abrir({ permissoes: ['BAIXAR'], documento: { acoes } });
+    await campo('Classe');
+    expect(botoes()).toEqual([]);
   });
 
   it('should offer every action to who can change the document, with Excluir inside the menu', async () => {

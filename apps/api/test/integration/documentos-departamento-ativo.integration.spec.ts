@@ -6,7 +6,7 @@ import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
-import { DocumentAccessDepartment, DocumentAccessUser, Dossie } from '@ged/database';
+import { DocumentAccessDepartment, DocumentAccessUser, Dossie, type Role } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
@@ -20,11 +20,11 @@ import { ClassesService } from '@/modules/classes/classes.service';
 import { DocumentsController } from '@/modules/documents/documents.controller';
 import { DocumentsService } from '@/modules/documents/documents.service';
 import { DOCUMENT_REPOSITORY } from '@/modules/documents/interfaces/document-repository.interface';
-import type { DocumentQueryFilter } from '@/modules/documents/interfaces/document-repository.interface';
+import type { ConsultaDeDocumentos } from '@/modules/documents/interfaces/document-repository.interface';
 import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
-import { contaDoToken } from '../fakes/acesso.fakes';
+import { acessoDoToken, contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -36,11 +36,16 @@ const DEPT = '11111111-1111-4111-8111-111111111111';
 describe('Documentos por Departamento ativo (integration)', () => {
   let app: INestApplication;
   let jwtService: JwtService;
-  const findAll = jest.fn<Promise<unknown>, [DocumentQueryFilter]>();
-  const count = jest.fn<Promise<number>, [DocumentQueryFilter]>();
+  const findAll = jest.fn<Promise<unknown>, [ConsultaDeDocumentos]>();
+  const count = jest.fn<Promise<number>, [ConsultaDeDocumentos]>();
   let isGed = true;
 
-  const get = (path: string, role: string, sub: string) =>
+  const departamentosDe = (userId: string) => (userId === 'vinculado' ? [DEPT] : []);
+  // Quem consulta, como chega ao repositório.
+  const acessoDe = (role: Role, sub: string) =>
+    acessoDoToken({ sub, email: 'u@ged.local', role }, role === 'VIEWER' ? departamentosDe(sub) : []);
+
+  const get = (path: string, role: Role, sub: string) =>
     request(app.getHttpServer())
       .get(path)
       .set('Authorization', `Bearer ${jwtService.sign({ sub, email: 'u@ged.local', role })}`);
@@ -70,12 +75,12 @@ describe('Documentos por Departamento ativo (integration)', () => {
           provide: UserDepartmentsService,
           useValue: {
             findByUserId: (userId: string) =>
-              Promise.resolve(userId === 'vinculado' ? [{ departamentoId: DEPT }] : []),
+              Promise.resolve(departamentosDe(userId).map((departamentoId) => ({ departamentoId }))),
           },
         },
         { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(isGed) } },
         JwtStrategy,
-        contaDoToken,
+        contaDoTokenEm(departamentosDe),
         Reflector,
         RolesGuard,
         PermissionsGuard,
@@ -109,18 +114,18 @@ describe('Documentos por Departamento ativo (integration)', () => {
     const AVULSOS = `/documents?departamentoId=${DEPT}&semDossie=true&incluirSemDepartamento=true`;
 
     it.each([
-      ['SUPER_ADMIN', 'super', null],
-      ['ADMIN', 'admin', null],
-      ['VIEWER', 'vinculado', { userId: 'vinculado', userDepartamentoIds: [DEPT] }],
-      ['VIEWER', 'sem-vinculo', { userId: 'sem-vinculo', userDepartamentoIds: [] }],
-    ])('should keep the access scope of %s (%s)', async (role, sub, accessScope) => {
+      ['SUPER_ADMIN', 'super'],
+      ['ADMIN', 'admin'],
+      ['VIEWER', 'vinculado'],
+      ['VIEWER', 'sem-vinculo'],
+    ] as const)('should keep the access of %s (%s)', async (role, sub) => {
       await get(AVULSOS, role, sub).expect(200);
 
       expect(findAll).toHaveBeenCalledWith({
         departamentoId: DEPT,
         semDossie: true,
         incluirSemDepartamento: true,
-        accessScope,
+        acesso: acessoDe(role, sub),
       });
     });
 
@@ -145,8 +150,8 @@ describe('Documentos por Departamento ativo (integration)', () => {
       await get('/documents?nivelAcesso=PUBLICO', 'ADMIN', 'admin').expect(200);
 
       expect(findAll.mock.calls.map(([filtro]) => filtro)).toEqual([
-        { validade: 'VENCIDOS', nivelAcesso: ['RESTRITO', 'SIGILOSO'], accessScope: null },
-        { nivelAcesso: ['PUBLICO'], accessScope: null },
+        { validade: 'VENCIDOS', nivelAcesso: ['RESTRITO', 'SIGILOSO'], acesso: acessoDe('ADMIN', 'admin') },
+        { nivelAcesso: ['PUBLICO'], acesso: acessoDe('ADMIN', 'admin') },
       ]);
     });
 
@@ -173,14 +178,14 @@ describe('Documentos por Departamento ativo (integration)', () => {
       ).expect(200);
 
       expect(body).toEqual({ total: 13, validos: 10, vencidos: 3, confidenciais: 2, usaClasse: true });
-      const accessScope = { userId: 'vinculado', userDepartamentoIds: [DEPT] };
-      const filtros = { departamentoId: DEPT, classeId: CLASSE, accessScope };
+      const acesso = acessoDe('VIEWER', 'vinculado');
+      const filtros = { departamentoId: DEPT, classeId: CLASSE, acesso };
       expect(count.mock.calls.map(([filtro]) => filtro)).toEqual([
         { ...filtros, nivelAcesso: ['PUBLICO'], validade: 'VALIDOS' },
         { ...filtros, nivelAcesso: ['PUBLICO'], validade: 'VENCIDOS' },
         { ...filtros, nivelAcesso: ['RESTRITO', 'SIGILOSO'], validade: 'VENCIDOS' },
         // O uso de Classe não depende dos filtros, só do departamento e do acesso.
-        { departamentoId: DEPT, accessScope, comClasse: true },
+        { departamentoId: DEPT, acesso, comClasse: true },
       ]);
     });
 
@@ -208,8 +213,8 @@ describe('Documentos por Departamento ativo (integration)', () => {
         expect(findAll).toHaveBeenCalledWith(
           expect.objectContaining({
             departamentoId: DEPT,
-            somenteAlteraveis: true,
-            accessScope: { userId: 'vinculado', userDepartamentoIds: [DEPT] },
+            acesso: acessoDe('VIEWER', 'vinculado'),
+            escopoDeEscrita: { userId: 'vinculado', userDepartamentoIds: [DEPT] },
           }),
         );
       });
@@ -224,9 +229,9 @@ describe('Documentos por Departamento ativo (integration)', () => {
         ['VIEWER', 'vinculado', { userId: 'vinculado', userDepartamentoIds: [DEPT] }],
         ['VIEWER', 'sem-vinculo', { userId: 'sem-vinculo', userDepartamentoIds: [] }],
         ['VIEWER', 'autor', { userId: 'autor', userDepartamentoIds: [] }],
-      ])(
+      ] as const)(
         'should include documents without departamento within the write scope of %s (%s)',
-        async (role, sub, accessScope) => {
+        async (role, sub, escopoDeEscrita) => {
           await get(
             `${path}?departamentoId=${DEPT}&incluirSemDepartamento=true&page=2&limit=5`,
             role,
@@ -239,8 +244,8 @@ describe('Documentos por Departamento ativo (integration)', () => {
             page: 2,
             limit: 5,
             [path === '/documents/lixeira' ? 'lixeira' : 'exclusaoPendente']: true,
-            somenteAlteraveis: true,
-            accessScope,
+            acesso: acessoDe(role, sub),
+            escopoDeEscrita,
           });
         },
       );

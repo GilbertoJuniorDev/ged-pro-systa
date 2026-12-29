@@ -28,7 +28,7 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UploadComLimite } from '../../common/upload/upload-com-limite';
-import type { DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
+import type { AcaoNoDocumento, DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 import type { Document } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
@@ -77,6 +77,7 @@ interface PaginatedLixeiraResponse {
 // de quem o protocolou, sem mais nada da pessoa; nulo se o usuário foi removido.
 type DocumentoListadoResponse = DocumentResponseDto & {
   readonly podeAlterar: boolean;
+  readonly acoes: readonly AcaoNoDocumento[];
   readonly dossie: { readonly id: string; readonly nome: string } | null;
   readonly protocoladoPor: string | null;
 };
@@ -84,7 +85,7 @@ type DocumentoListadoResponse = DocumentResponseDto & {
 // No detalhe: se o usuário pode alterar o Documento e os nomes do departamento e de quem protocolou.
 // O departamento pode ser um a que o usuário não pertence (Público ou liberado) ou estar inativo.
 type DocumentoDetalhadoResponse = DocumentResponseDto &
-  NomesDoDocumento & { readonly podeAlterar: boolean };
+  NomesDoDocumento & { readonly podeAlterar: boolean; readonly acoes: readonly AcaoNoDocumento[] };
 
 // `jaRegistrado`: o mesmo envio já tinha criado este Documento (ver CreateDocumentDto.envioId).
 type DocumentoProtocoladoResponse = DocumentResponseDto & { readonly jaRegistrado: boolean };
@@ -115,15 +116,16 @@ export class DocumentsController {
   ): Promise<PaginatedDocumentResponse<DocumentoListadoResponse>> {
     const { data, total, page, limit } = await this.documentsService.findAll(query, user);
     const exibirCicloDeVida = await this.documentsService.exibeCicloDeVida();
-    const podeAlterar = await this.documentsService.alteravelPor(user);
+    const alcanceDe = await this.documentsService.alcanceDe(data, user);
     return {
       data: data.map((document) => {
         const { dossie } = document;
-        const alteravel = podeAlterar(document);
+        const { podeAlterar, acoes } = alcanceDe(document);
         return {
           ...this.documentsService.toResponseDto(document, undefined, exibirCicloDeVida),
-          podeAlterar: alteravel,
-          dossie: alteravel && dossie ? { id: dossie.id, nome: dossie.nome } : null,
+          podeAlterar,
+          acoes,
+          dossie: podeAlterar && dossie ? { id: dossie.id, nome: dossie.nome } : null,
           protocoladoPor: document.autor?.name ?? null,
         };
       }),
@@ -194,17 +196,19 @@ export class DocumentsController {
   ): Promise<DocumentoDetalhadoResponse> {
     // Primeiro o acesso: sem ele, nada mais é lido.
     const document = await this.documentsService.findOne(id, user);
-    const [resposta, podeAlterar, nomes] = await Promise.all([
+    const [resposta, alcanceDe, nomes] = await Promise.all([
       this.respostaCompleta(document),
-      this.documentsService.alteravelPor(user),
+      this.documentsService.alcanceDe([document], user),
       this.documentsService.nomesDoDocumento(id),
     ]);
-    return { ...resposta, ...nomes, podeAlterar: podeAlterar(document) };
+    const { podeAlterar, acoes } = alcanceDe(document);
+    return { ...resposta, ...nomes, podeAlterar, acoes };
   }
 
   @Get(':id/download')
   @ApiOperation({ summary: 'Download the document file' })
   @ApiResponse({ status: 200, description: 'File stream' })
+  @ApiResponse({ status: 403, description: 'The user can see the document but not download it' })
   @ApiResponse({ status: 404, description: 'Document not found' })
   @ApiResponse({ status: 503, description: 'Storage unavailable' })
   async download(

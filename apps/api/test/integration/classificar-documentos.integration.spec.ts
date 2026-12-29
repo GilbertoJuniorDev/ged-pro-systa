@@ -16,6 +16,7 @@ import {
   MODO_USO,
   NIVEL_ACESSO,
   type ModoUso,
+  type NivelAcesso,
 } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
@@ -43,7 +44,7 @@ import { DocumentsController } from '@/modules/documents/documents.controller';
 import { DocumentsService } from '@/modules/documents/documents.service';
 import { DOCUMENT_REPOSITORY } from '@/modules/documents/interfaces/document-repository.interface';
 import type {
-  DocumentQueryFilter,
+  ConsultaDeDocumentos,
   IDocumentRepository,
 } from '@/modules/documents/interfaces/document-repository.interface';
 import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
@@ -63,7 +64,7 @@ import {
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
 import { InMemoryTipoDocumentalRepository } from '../fakes/tipos-documentais.fakes';
 import { pdf } from '../fixtures/conteudos';
-import { contaDoToken } from '../fakes/acesso.fakes';
+import { alcancadoPela, contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -79,6 +80,7 @@ type DocumentRow = Record<string, unknown> & {
   temporalidadeId: string | null;
   dossieId: string | null;
   criadoPor: string | null;
+  nivelAcesso: NivelAcesso;
 };
 
 // Fakes em memória: o teste observa o comportamento pela API HTTP, não pelas chamadas.
@@ -205,7 +207,7 @@ class InMemoryDossieRepository implements IDossieRepository {
 function fakeDocumentRepository(banco: Banco): IDocumentRepository {
   return {
     count: jest.fn(),
-    findAll: async (filter: DocumentQueryFilter) => {
+    findAll: async (filter: ConsultaDeDocumentos) => {
       const rows = [...banco.documents.values()].filter(
         (d) =>
           (filter.semDossie !== true || d.dossieId === null) &&
@@ -213,11 +215,7 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
           (filter.departamentoId === undefined ||
             d.departamentoId === filter.departamentoId ||
             (filter.incluirSemDepartamento === true && d.departamentoId === null)) &&
-          (!filter.accessScope ||
-            (d.departamentoId !== null &&
-              filter.accessScope.userDepartamentoIds.includes(d.departamentoId)) ||
-            (d.departamentoId === null && d.criadoPor === filter.accessScope.userId) ||
-            d['nivelAcesso'] === NIVEL_ACESSO.PUBLICO),
+          alcancadoPela(filter, d),
       );
       const data = await Promise.all(rows.map((r) => banco.carregarDocumento(r.id)));
       return {
@@ -251,6 +249,7 @@ function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
         temporalidadeId: null,
         dossieId: null,
         criadoPor: null,
+        nivelAcesso: NIVEL_ACESSO.RESTRITO,
         ...data,
         id: banco.novoId('33333333-3333-4333-8333'),
         isActive: true,
@@ -444,17 +443,11 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
-          useValue: {
-            find: jest.fn().mockResolvedValue([]),
-            exists: jest.fn().mockResolvedValue(false),
-          },
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         {
           provide: getRepositoryToken(DocumentAccessUser),
-          useValue: {
-            find: jest.fn().mockResolvedValue([]),
-            exists: jest.fn().mockResolvedValue(false),
-          },
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         { provide: getDataSourceToken(), useValue: fakeDataSource(banco) },
         {
@@ -495,7 +488,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
           },
         },
         JwtStrategy,
-        contaDoToken,
+        contaDoTokenEm(() => departamentosDoUsuario),
         Reflector,
         RolesGuard,
         PermissionsGuard,

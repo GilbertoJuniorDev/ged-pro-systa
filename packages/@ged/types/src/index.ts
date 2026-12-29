@@ -1,4 +1,4 @@
-import type { PermissaoDaEmpresa, PermissaoDoDepartamento } from './perfis';
+import type { AcaoNoDocumento, PermissaoDaEmpresa, PermissaoDoDepartamento } from './perfis';
 
 export * from './perfis';
 
@@ -978,6 +978,8 @@ export interface DocumentDto {
   readonly vencido: boolean;
   // Na listagem e no detalhe: o usuário pode alterar este Documento (além da permissão de cada ação).
   readonly podeAlterar?: boolean;
+  // Na listagem e no detalhe: o que a pessoa pode fazer neste Documento, já decidido pela API.
+  readonly acoes?: readonly AcaoNoDocumento[];
   // Só na listagem: o Dossiê, se o usuário pode abri-lo.
   readonly dossie?: { readonly id: string; readonly nome: string } | null;
   // Só no detalhe: nome do departamento, mesmo inativo ou um a que o usuário não pertence.

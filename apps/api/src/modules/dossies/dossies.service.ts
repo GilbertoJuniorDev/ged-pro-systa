@@ -13,7 +13,8 @@ import {
 import { IMPEDIMENTO_CLASSIFICACAO } from '@ged/types';
 import type { DossiesIndicadoresDto, ImpedimentoClassificacao, JwtPayload } from '@ged/types';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
-import { PRIVILEGED_ROLES, resolveAccessScope } from '../documents/access-scope';
+import { ContaAtualService } from '../acesso/conta-atual.service';
+import { PRIVILEGED_ROLES } from '../documents/access-scope';
 import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
 import type { IArquivoRepository } from '../arquivos/interfaces/arquivo-repository.interface';
 import { ClassesService } from '../classes/classes.service';
@@ -66,6 +67,7 @@ export class DossiesService {
     private readonly modoUsoService: ModoUsoService,
     @Inject(USER_PERMISSIONS_SERVICE)
     private readonly permissionChecker: IPermissionChecker,
+    private readonly contaAtual: ContaAtualService,
   ) {}
 
   private async findArquivo(arquivoId: string): Promise<Arquivo> {
@@ -153,8 +155,7 @@ export class DossiesService {
     dossieIds: readonly string[],
     user: JwtPayload,
   ): Promise<Map<string, number>> {
-    const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
-    return this.dossieRepository.countDocumentsByDossie(dossieIds, accessScope);
+    return this.dossieRepository.countDocumentsByDossie(dossieIds, await this.contaAtual.acesso(user));
   }
 
   // `user` omitido só para recarregar um dossiê já validado na mesma operação; leitura e

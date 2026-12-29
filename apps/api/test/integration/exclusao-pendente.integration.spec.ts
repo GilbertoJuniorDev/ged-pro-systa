@@ -31,15 +31,14 @@ import { DocumentsController } from '@/modules/documents/documents.controller';
 import { DocumentsService } from '@/modules/documents/documents.service';
 import { DOCUMENT_REPOSITORY } from '@/modules/documents/interfaces/document-repository.interface';
 import type {
-  DocumentQueryFilter,
+  ConsultaDeDocumentos,
   IDocumentRepository,
   UpdateDocumentData,
 } from '@/modules/documents/interfaces/document-repository.interface';
 import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
-import { podeAlterarDocumento } from '@/modules/documents/access-scope';
-import { contaDoToken } from '../fakes/acesso.fakes';
+import { alcancadoPela, contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -59,8 +58,8 @@ function carregar(rows: Map<string, DocumentRow>, id: string): Document | null {
   return row ? ({ ...row, classe: null, temporalidade: null } as unknown as Document) : null;
 }
 
-// Fake do repositório: espelha o contrato de DocumentQueryFilter.lixeira (fora da Lixeira por
-// padrão; só a Lixeira quando `lixeira: true`) e de somenteAlteraveis (escopo de escrita).
+// Fake do repositório: espelha o contrato de `lixeira` (fora da Lixeira por
+// padrão; só a Lixeira quando `lixeira: true`) e de quem consulta (ver e alterar).
 // `aoLer` simula outra requisição que altera o documento logo depois desta o carregar
 // (corrida entre decisões sobre o mesmo pedido).
 function fakeDocumentRepository(
@@ -69,18 +68,13 @@ function fakeDocumentRepository(
 ): IDocumentRepository {
   return {
     count: jest.fn(),
-    findAll: async (filter: DocumentQueryFilter) => {
+    findAll: async (filter: ConsultaDeDocumentos) => {
       const docs = [...rows.keys()]
         .map((id) => carregar(rows, id))
         .filter((d): d is Document => d !== null)
         .filter((d) => (filter.lixeira === true ? d.excluidoEm !== null : d.excluidoEm === null))
         .filter((d) => filter.exclusaoPendente !== true || d.exclusaoSolicitadaEm !== null)
-        .filter(
-          (d) =>
-            filter.somenteAlteraveis !== true ||
-            filter.accessScope == null ||
-            podeAlterarDocumento(d, filter.accessScope),
-        );
+        .filter((d) => alcancadoPela(filter, d));
       return { data: docs, total: docs.length, page: 1, limit: 20 };
     },
     findById: async (id: string) => {
@@ -238,14 +232,11 @@ describe('Exclusão pendente (integration)', () => {
         { provide: getRepositoryToken(Dossie), useValue: { findOne: jest.fn() } },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
-          useValue: {
-            find: jest.fn().mockResolvedValue([]),
-            exists: jest.fn().mockResolvedValue(false),
-          },
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         {
           provide: getRepositoryToken(DocumentAccessUser),
-          useValue: { find: jest.fn().mockResolvedValue([]), exists: jest.fn().mockResolvedValue(false) },
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         { provide: getDataSourceToken(), useValue: { transaction: jest.fn() } },
         {
@@ -280,7 +271,7 @@ describe('Exclusão pendente (integration)', () => {
           },
         },
         JwtStrategy,
-        contaDoToken,
+        contaDoTokenEm((sub) => (['viewer-do-dept', 'aprovador-do-dept'].includes(sub) ? [DEPT] : [])),
         Reflector,
         RolesGuard,
         PermissionsGuard,

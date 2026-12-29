@@ -8,7 +8,7 @@ import type {
   IDocumentRepository,
   CreateDocumentData,
   UpdateDocumentData,
-  DocumentQueryFilter,
+  ConsultaDeDocumentos,
   PaginatedDocuments,
   PedidoDeExclusaoLido,
   NomesDoDocumento,
@@ -21,7 +21,7 @@ export class DocumentsRepository implements IDocumentRepository {
     private readonly repo: Repository<Document>,
   ) {}
 
-  async findAll(filter: DocumentQueryFilter): Promise<PaginatedDocuments> {
+  async findAll(filter: ConsultaDeDocumentos): Promise<PaginatedDocuments> {
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;
@@ -54,7 +54,7 @@ export class DocumentsRepository implements IDocumentRepository {
     return { data, total, page, limit };
   }
 
-  count(filter: DocumentQueryFilter): Promise<number> {
+  count(filter: ConsultaDeDocumentos): Promise<number> {
     const qb = this.repo.createQueryBuilder('document').leftJoin('document.dossie', 'dossie');
     aplicarFiltroDeDocumentos(qb, filter);
     return qb.getCount();

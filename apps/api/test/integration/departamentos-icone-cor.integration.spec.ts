@@ -14,7 +14,7 @@ import type {
   IDepartmentRepository,
   UpdateDepartmentData,
 } from '@/modules/departments/interfaces/department-repository.interface';
-import { bancoComPermissoes } from '../fakes/acesso.fakes';
+import { bancoComPermissoes, contaDoToken } from '../fakes/acesso.fakes';
 
 const definidos = <T extends object>(data: T): Partial<T> =>
   Object.fromEntries(Object.entries(data).filter(([, valor]) => valor !== undefined)) as Partial<T>;
@@ -69,6 +69,7 @@ describe('Ícone e cor do departamento (integration)', () => {
         DepartmentsService,
         { provide: DEPARTMENT_REPOSITORY, useValue: repo },
         { provide: AuditLogsService, useValue: auditoria },
+        contaDoToken,
         bancoComPermissoes({}),
       ],
     })

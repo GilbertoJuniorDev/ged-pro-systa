@@ -111,7 +111,11 @@ describe('DocumentsController', () => {
   beforeEach(async () => {
     const mockDocumentsService = {
       findAll: jest.fn(),
-      alteravelPor: jest.fn().mockResolvedValue((document: Document) => document.departamentoId === 'dept-1'),
+      alcanceDe: jest.fn().mockResolvedValue(({ departamentoId }: Document) => ({
+        ve: true,
+        podeAlterar: departamentoId === 'dept-1',
+        acoes: departamentoId === 'dept-1' ? ['BAIXAR'] : [],
+      })),
       findOne: jest.fn(),
       upload: jest.fn(),
       update: jest.fn(),
@@ -149,12 +153,12 @@ describe('DocumentsController', () => {
 
       const result = await controller.findAll({}, makeJwtPayload());
 
-      expect(result).toEqual({ data: [{ ...makeResponseDto(), podeAlterar: true, dossie: null, protocoladoPor: null }], total: 1, page: 1, limit: 20 });
+      expect(result).toEqual({ data: [{ ...makeResponseDto(), podeAlterar: true, acoes: ['BAIXAR'], dossie: null, protocoladoPor: null }], total: 1, page: 1, limit: 20 });
       expect(documentsService.findAll).toHaveBeenCalledWith({}, makeJwtPayload());
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(documents[0], undefined, true);
     });
 
-    it('tells who can change each document, and the Dossiê name only to them', async () => {
+    it('tells what the user can do with each document, and the Dossiê name only to who can change it', async () => {
       const dossie = { id: 'dossie-1', nome: 'Fornecedores' } as Document['dossie'];
       documentsService.findAll.mockResolvedValue({
         data: [
@@ -169,9 +173,9 @@ describe('DocumentsController', () => {
 
       const { data } = await controller.findAll({}, makeJwtPayload());
 
-      expect(data.map(({ podeAlterar, dossie: resumo }) => [podeAlterar, resumo])).toEqual([
-        [true, { id: 'dossie-1', nome: 'Fornecedores' }],
-        [false, null],
+      expect(data.map(({ podeAlterar, acoes, dossie: resumo }) => [podeAlterar, acoes, resumo])).toEqual([
+        [true, ['BAIXAR'], { id: 'dossie-1', nome: 'Fornecedores' }],
+        [false, [], null],
       ]);
     });
 
@@ -224,16 +228,16 @@ describe('DocumentsController', () => {
     });
 
     it.each([
-      ['the own departamento', 'dept-1', true],
-      ['another departamento', 'dept-2', false],
-    ])('tells whether the user can change it, and the names of a document of %s', async (_caso, departamentoId, pode) => {
+      ['the own departamento', 'dept-1', true, ['BAIXAR']],
+      ['another departamento', 'dept-2', false, []],
+    ])('tells what the user can do with it, and the names of a document of %s', async (_caso, departamentoId, pode, acoes) => {
       documentsService.findOne.mockResolvedValue(makeDocument({ departamentoId }));
       documentsService.toResponseDto.mockReturnValue(makeResponseDto({ departamentoId }));
       documentsService.nomesDoDocumento.mockResolvedValue({ departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
 
       const result = await controller.findOne('doc-1', makeJwtPayload());
 
-      expect(result).toMatchObject({ podeAlterar: pode, departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
+      expect(result).toMatchObject({ podeAlterar: pode, acoes, departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
     });
 
     it('loads access grants and passes them to toResponseDto', async () => {

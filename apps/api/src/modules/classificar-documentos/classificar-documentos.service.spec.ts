@@ -28,7 +28,7 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
 
 describe('ClassificarDocumentosService', () => {
   let dossiesService: jest.Mocked<Pick<DossiesService, 'findAll' | 'findOne' | 'assertPodeReceberClasse' | 'impedimentosDeClassificacao'>>;
-  let documentsService: jest.Mocked<Pick<DocumentsService, 'findAll' | 'findOneParaAlterar' | 'alteravelPor'>>;
+  let documentsService: jest.Mocked<Pick<DocumentsService, 'findAll' | 'findOneParaAlterar' | 'alcanceDe'>>;
   let classesService: jest.Mocked<Pick<ClassesService, 'resolverClassificacao'>>;
   let userDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
   let classificarEmLote: { execute: jest.Mock };
@@ -44,7 +44,7 @@ describe('ClassificarDocumentosService', () => {
     };
     documentsService = {
       findAll: jest.fn().mockResolvedValue(vazia),
-      alteravelPor: jest.fn().mockResolvedValue(() => true),
+      alcanceDe: jest.fn().mockResolvedValue(() => ({ ve: true, podeAlterar: true, acoes: [] })),
       findOneParaAlterar: jest.fn(async (id: string, _user: JwtPayload) => makeDocument({ id })),
     };
     classesService = {

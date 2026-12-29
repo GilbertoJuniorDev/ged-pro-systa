@@ -53,16 +53,18 @@ export function DocumentCabecalho({ document, onOpen }: Props) {
         )}
       </div>
 
-      <div role="group" aria-label="Ações do documento" className="flex flex-wrap items-center gap-2 lg:max-w-md lg:shrink-0 lg:justify-end">
-        <button
-          type="button"
-          onClick={() => baixar.mutate({ id: document.id, filename: document.arquivoNome })}
-          disabled={baixar.isPending}
-          className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
-        >
-          <Download className="size-4" aria-hidden="true" />
-          Baixar
-        </button>
+      <div role="group" aria-label="Ações do documento" className="flex flex-wrap items-center gap-2 empty:hidden lg:max-w-md lg:shrink-0 lg:justify-end">
+        {document.acoes?.includes('BAIXAR') && (
+          <button
+            type="button"
+            onClick={() => baixar.mutate({ id: document.id, filename: document.arquivoNome })}
+            disabled={baixar.isPending}
+            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
+          >
+            <Download className="size-4" aria-hidden="true" />
+            Baixar
+          </button>
+        )}
         {/* Mudar o nível é uma alteração do documento: a API pede as duas permissões. */}
         {pode('GERENCIAR_NIVEL_ACESSO') && temNoDepartamento('EDITAR_DOCUMENTOS') && (
           <button type="button" onClick={() => onOpen('nivel-de-acesso')} className={SECUNDARIO}>

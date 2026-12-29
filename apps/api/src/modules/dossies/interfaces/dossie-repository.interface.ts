@@ -1,4 +1,5 @@
 import type { Dossie, DossieStatus, NivelAcesso } from '@ged/database';
+import type { Acesso } from '../../acesso/acesso';
 
 export interface CreateDossieData {
   readonly nome: string;
@@ -75,10 +76,10 @@ export interface IDossieRepository {
   // versão do Dossiê, que volta a ser fixada só no próximo encerramento. Os documentos
   // mantêm a versão fixada.
   reabrir(id: string): Promise<Dossie>;
-  // Conta documentos por dossiê, respeitando o escopo de acesso (null = sem restrição).
+  // Conta por dossiê os documentos que a pessoa vê.
   // Chaves ausentes do Map significam contagem 0.
   countDocumentsByDossie(
     dossieIds: readonly string[],
-    accessScope: { readonly userId: string; readonly userDepartamentoIds: readonly string[] } | null,
+    acesso: Acesso,
   ): Promise<Map<string, number>>;
 }

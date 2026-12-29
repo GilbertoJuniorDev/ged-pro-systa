@@ -6,6 +6,8 @@ import {
   Department,
   DESTINACAO_FINAL,
   Document,
+  DocumentAccessDepartment,
+  DocumentAccessUser,
   DOCUMENT_FASE,
   Dossie,
   EVENTO_INICIO,
@@ -17,7 +19,7 @@ import {
   User,
 } from '@ged/database';
 import type { ModoUso, Role } from '@ged/database';
-import type { DashboardSummaryDto, JwtPayload } from '@ged/types';
+import { PERMISSOES_DO_DEPARTAMENTO, type DashboardSummaryDto, type JwtPayload } from '@ged/types';
 import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
 import { ArquivosService } from '@/modules/arquivos/arquivos.service';
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
@@ -29,7 +31,11 @@ import { DocumentsService } from '@/modules/documents/documents.service';
 import type { DocumentQueryFilter } from '@/modules/documents/interfaces/document-repository.interface';
 import { DossiesRepository } from '@/modules/dossies/dossies.repository';
 import { DossiesService } from '@/modules/dossies/dossies.service';
+import { acessoDoToken } from '../fakes/acesso.fakes';
 import { createTestDataSource } from './test-database';
+
+const ADMIN = '00000000-0000-4000-8000-00000000ad01';
+const SUPER_ADMIN = '00000000-0000-4000-8000-00000000ad02';
 
 // Cada indicador do Dashboard e a lista que o seu atalho abre, pelos serviços e contra Postgres
 // real, para cada papel: o número é sempre o total da lista. Cada teste é revertido.
@@ -117,8 +123,15 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
       (await manager.save(User, { name: email, email, passwordHash: 'x' })).id;
     autor = await salvar('autor-dash@teste.local');
     const leitor = await salvar('leitor-dash@teste.local');
+    const deSigilosos = await salvar('sigilosos-dash@teste.local');
 
-    const vinculos: Record<string, string[]> = { [autor]: [fin, rh], [leitor]: [fin] };
+    const vinculos: Record<string, string[]> = { [autor]: [fin, rh], [leitor]: [fin], [deSigilosos]: [fin] };
+    const conta = {
+      acesso: (token: JwtPayload) =>
+        Promise.resolve(
+          acessoDoToken(token, vinculos[token.sub], token.sub === deSigilosos ? PERMISSOES_DO_DEPARTAMENTO : undefined),
+        ),
+    } as never;
     const userDepartments = {
       findByUserId: (id: string) =>
         Promise.resolve((vinculos[id] ?? []).map((departamentoId) => ({ departamentoId }))),
@@ -135,11 +148,12 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
       userDepartments,
       modo,
       { findSingletonOrNull: () => Promise.resolve(null) } as never,
+      conta,
     );
     documents = new DocumentsService(
       new DocumentsRepository(repo(Document)),
-      naoUsado, naoUsado, naoUsado, naoUsado, naoUsado, naoUsado,
-      userDepartments, naoUsado, naoUsado, modo, naoUsado,
+      naoUsado, naoUsado, naoUsado, naoUsado, repo(DocumentAccessDepartment), repo(DocumentAccessUser),
+      userDepartments, naoUsado, naoUsado, modo, naoUsado, conta,
     );
     const arquivosRepository = new ArquivosRepository(
       repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User),
@@ -150,16 +164,20 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     );
     const dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),
-      naoUsado, arquivosRepository, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado,
+      naoUsado, arquivosRepository, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado, conta,
     );
     fila = new ClassificarDocumentosService(dossies, documents, naoUsado, userDepartments, naoUsado);
     papeis = [
-      ['SUPER_ADMIN', usuario(ROLE.SUPER_ADMIN, 'super')],
-      ['ADMIN', usuario(ROLE.ADMIN, 'admin')],
+      ['SUPER_ADMIN', usuario(ROLE.SUPER_ADMIN, SUPER_ADMIN)],
+      ['ADMIN', usuario(ROLE.ADMIN, ADMIN)],
       ['VIEWER do departamento', usuario(ROLE.VIEWER, leitor)],
       ['VIEWER autor, de dois departamentos', usuario(ROLE.VIEWER, autor)],
+      ['VIEWER com "Acessar sigilosos"', usuario(ROLE.VIEWER, deSigilosos)],
     ];
   });
+
+  const alcancados = (papel: string): readonly string[] =>
+    papel === 'VIEWER do departamento' || papel === 'VIEWER com "Acessar sigilosos"' ? [fin] : [fin, rh];
 
   let papeis: readonly (readonly [string, JwtPayload])[];
 
@@ -294,7 +312,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     await acervo();
 
     for (const [papel, quem] of papeis) {
-      for (const departamentoId of papel === 'VIEWER do departamento' ? [fin] : [fin, rh]) {
+      for (const departamentoId of alcancados(papel)) {
         expect({ papel, ...indicadores(await dashboard.getSummary(quem, departamentoId)) }).toEqual({
           papel,
           ...(await listas(quem, departamentoId)),
@@ -306,11 +324,17 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
   it('should count the known Acervo of the Financeiro', async () => {
     aoRelogio('2026-12-19T22:30:00-03:00');
     await acervo();
-    const [, [, admin], [, leitor]] = papeis as readonly [unknown, readonly [string, JwtPayload], readonly [string, JwtPayload]];
+    const [admin, leitor, deSigilosos] = [papeis[1], papeis[2], papeis[4]].map((papel) => papel?.[1]) as [
+      JwtPayload, JwtPayload, JwtPayload,
+    ];
 
-    // Fila: 1 Dossiê + 5 avulsos do FIN + 5 sem departamento.
+    // Fila: 1 Dossiê + 4 avulsos do FIN + 4 sem departamento, sem os sigilosos.
     expect(indicadores(await dashboard.getSummary(admin, fin))).toEqual({
-      arquivos: 2, documentos: 12, vencidos: 2, faseCorrente: 10, pendentes: 11, aptos: 2,
+      arquivos: 2, documentos: 11, vencidos: 1, faseCorrente: 9, pendentes: 9, aptos: 2,
+    });
+    // Com o sigiloso do FIN, vencido e na fila; dos sem departamento, só os 3 públicos.
+    expect(indicadores(await dashboard.getSummary(deSigilosos, fin))).toEqual({
+      arquivos: 2, documentos: 12, vencidos: 2, faseCorrente: 10, pendentes: 9, aptos: 2,
     });
     // Sem os sigilosos; dos sem departamento, só os 3 públicos.
     expect(indicadores(await dashboard.getSummary(leitor, fin))).toEqual({
@@ -331,7 +355,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     });
 
     for (const [papel, quem] of papeis) {
-      for (const departamentoId of papel === 'VIEWER do departamento' ? [fin] : [fin, rh]) {
+      for (const departamentoId of alcancados(papel)) {
         const resumo = await dashboard.getSummary(quem, departamentoId);
         if (resumo.modoUso !== MODO_USO.GED) throw new Error('esperava o resumo do GED');
         const { documentosPorFase: fase, documentosPorDestinacaoFinal: destinacao, documentosPorClasse } = resumo;
@@ -360,15 +384,15 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
   it('should count in a Classe the documents of its Dossiês, biggest first', async () => {
     aoRelogio('2026-12-19T22:30:00-03:00');
     await acervo();
-    const resumo = await dashboard.getSummary(usuario(ROLE.ADMIN, 'admin'), fin);
+    const resumo = await dashboard.getSummary(usuario(ROLE.ADMIN, ADMIN), fin);
 
     expect(resumo).toMatchObject({
       documentosPorClasse: [
         { codigo: '997.1', nome: 'Classe 997.1', total: 4 },
         { codigo: '997.2', nome: 'Classe 997.2', total: 2 },
       ],
-      // 5 avulsos e o que está em Dossiê sem Classe.
-      documentosSemClasse: 6,
+      // 4 avulsos, sem o sigiloso, e o que está em Dossiê sem Classe.
+      documentosSemClasse: 5,
     });
   });
 
@@ -386,7 +410,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     await documento('ofício', { tipo_documental_id: oficio });
 
     for (const [papel, quem] of papeis) {
-      for (const departamentoId of papel === 'VIEWER do departamento' ? [fin] : [fin, rh]) {
+      for (const departamentoId of alcancados(papel)) {
         const resumo = await dashboard.getSummary(quem, departamentoId);
         if (resumo.modoUso !== MODO_USO.RED) throw new Error('esperava o resumo do RED');
         const tipos = Object.fromEntries(
@@ -402,19 +426,19 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
         );
       }
     }
-    expect(await dashboard.getSummary(papeis[1]?.[1] ?? usuario(ROLE.ADMIN, 'admin'), fin)).toMatchObject({
+    expect(await dashboard.getSummary(papeis[1]?.[1] ?? usuario(ROLE.ADMIN, ADMIN), fin)).toMatchObject({
       documentosPorTipoDocumental: [
-        { nome: 'Nota de teste', total: 2 },
+        { nome: 'Nota de teste', total: 1 },
         { nome: 'Ofício de teste', total: 1 },
       ],
-      documentosSemTipoDocumental: 12,
+      documentosSemTipoDocumental: 11,
     });
   });
 
   it('should measure the storage of the whole company, the same for every departamento and user', async () => {
     const usado = async (quem: JwtPayload, departamentoId?: string): Promise<number> =>
       (await dashboard.getSummary(quem, departamentoId)).armazenamentoEmpresa.usadoBytes;
-    const antes = await usado(usuario(ROLE.ADMIN, 'admin'));
+    const antes = await usado(usuario(ROLE.ADMIN, ADMIN));
     await documento('do FIN', { arquivo_tamanho: 1000 });
     await documento('do RH', { departamento_id: rh, nivel_acesso: 'SIGILOSO', arquivo_tamanho: 200 });
     // Na Lixeira o Conteúdo continua guardado.
@@ -439,7 +463,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     await criadoEm('dezembro à noite', '2026-12-31T21:30:00-03:00');
     aoRelogio('2026-12-31T22:00:00-03:00');
 
-    const { documentosCriadosPorMes } = await dashboard.getSummary(usuario(ROLE.ADMIN, 'admin'), fin);
+    const { documentosCriadosPorMes } = await dashboard.getSummary(usuario(ROLE.ADMIN, ADMIN), fin);
 
     expect(documentosCriadosPorMes).toEqual([
       { mes: '2026-07', total: 1 },
@@ -462,7 +486,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     const base = { classe_id: classeId, temporalidade_id: id };
     await documento('corrente', { ...base, data_documento: inicio });
     await documento('intermediária', { ...base, fase: 'INTERMEDIARIA', fase_desde: inicio });
-    const admin = usuario(ROLE.ADMIN, 'admin');
+    const admin = usuario(ROLE.ADMIN, ADMIN);
 
     for (const fuso of ['UTC', 'America/Sao_Paulo']) {
       await manager.query(`SET LOCAL TIME ZONE '${fuso}'`);
@@ -495,7 +519,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
       nome: 'Dossiê', departamentoId: fin, dataAbertura: new Date(2026, 0, 2), classeId, arquivoId: arquivo.id,
     });
     await documento('do Arquivo encerrado', { dossie_id: dossie.id, temporalidade_id: id });
-    const admin = usuario(ROLE.ADMIN, 'admin');
+    const admin = usuario(ROLE.ADMIN, ADMIN);
     aoRelogio(instante);
 
     const { data } = await documents.findAll({ departamentoId: fin }, admin);

@@ -37,6 +37,7 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     validade: null,
     vencido: false,
     podeAlterar: true,
+    acoes: ['BAIXAR'],
     nivelAcesso: 'RESTRITO',
     departamentoId: 'dept-1',
     classeId: null,
@@ -154,6 +155,14 @@ describe('DocumentsTable — menu da linha', () => {
     renderTable(doc);
     expect(acoes()).toEqual(['Abrir', 'Baixar']);
     expect(screen.queryByRole('button', { name: /^Classificar/ })).not.toBeInTheDocument();
+  });
+
+  it.each([[[]], [undefined]])('não oferece Baixar quando a API não permite (%j)', (permitidas) => {
+    mockPermissoes = ['BAIXAR'];
+    renderTable(documento({ acoes: permitidas }));
+    // Com uma ação só, a linha traz o atalho no lugar do menu.
+    expect(screen.getByRole('link', { name: 'Abrir: Contrato' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Baixar|Ações/ })).not.toBeInTheDocument();
   });
 
   it('não oferece nova exclusão com um pedido pendente', () => {

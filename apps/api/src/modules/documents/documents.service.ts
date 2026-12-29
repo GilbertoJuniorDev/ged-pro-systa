@@ -9,7 +9,6 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import {
-  NIVEL_ACESSO,
   DESTINACAO_FINAL,
   Document,
   DOCUMENT_FASE,
@@ -20,10 +19,12 @@ import {
 } from '@ged/database';
 import type { DocumentFase, NivelAcesso } from '@ged/database';
 import { FILTRO_VALIDADE } from '@ged/types';
-import type { DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
+import type { AcaoNoDocumento, DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { exigirStorage } from '../storage/storage-indisponivel';
+import { acoesNoDocumento, podeNoDocumento } from '../acesso/acesso-ao-documento';
+import { ContaAtualService } from '../acesso/conta-atual.service';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
@@ -38,7 +39,6 @@ import {
   NIVEIS_CONFIDENCIAIS,
   assertNaoMenosRestritoQueOPai,
 } from '../nivel-acesso/nivel-acesso';
-import type { AccessScope } from './access-scope';
 import { UploadDocumentUseCase } from './use-cases/upload-document.use-case';
 import type {
   DocumentoProtocolado,
@@ -58,6 +58,7 @@ import {
 } from './interfaces/document-repository.interface';
 import type {
   IDocumentRepository,
+  ConsultaDeDocumentos,
   DocumentQueryFilter,
   NomesDoDocumento,
   PaginatedDocuments,
@@ -100,6 +101,15 @@ const SEM_PEDIDO_DE_EXCLUSAO = {
 export interface LiberacoesDeAcesso {
   readonly acessoDepartamentoIds: string[];
   readonly acessoUsuarioIds: string[];
+}
+
+const SEM_LIBERACOES: LiberacoesDeAcesso = { acessoDepartamentoIds: [], acessoUsuarioIds: [] };
+
+// O que a pessoa pode em um Documento.
+export interface AlcanceDoDocumento {
+  readonly ve: boolean;
+  readonly podeAlterar: boolean;
+  readonly acoes: readonly AcaoNoDocumento[];
 }
 
 export interface AdocaoDeTemporalidade {
@@ -158,6 +168,7 @@ export class DocumentsService {
     private readonly modoUsoService: ModoUsoService,
     @Inject(USER_PERMISSIONS_SERVICE)
     private readonly permissionChecker: IPermissionChecker,
+    private readonly contaAtual: ContaAtualService,
   ) {}
 
   // No RED, respostas de Documento omitem Fase, prazos e Destinação. Consultado uma vez por
@@ -166,47 +177,51 @@ export class DocumentsService {
     return this.modoUsoService.permite([MODO_USO.GED]);
   }
 
-  // Não vaza existência: usuário sem acesso recebe 404 (igual a documento inexistente).
-  private async assertCanAccess(document: Document, user: JwtPayload): Promise<void> {
-    const scope = await resolveAccessScope(user, this.userDepartmentsService);
-    if (scope === null) {
-      return;
-    }
-    if (await this.canAccessWithScope(document, scope)) {
-      return;
-    }
-    throw new NotFoundException('Documento não encontrado');
+  // O que a pessoa pode em cada um destes Documentos, com os perfis dela e as liberações deles lidos
+  // uma vez só. Toda leitura e toda escrita de um Documento a pedido de alguém passa por aqui.
+  async alcanceDe(
+    documents: readonly Document[],
+    user: JwtPayload,
+  ): Promise<(document: Document) => AlcanceDoDocumento> {
+    const [acesso, escopoDeEscrita, liberacoes] = await Promise.all([
+      this.contaAtual.acesso(user),
+      resolveAccessScope(user, this.userDepartmentsService),
+      this.liberacoesDe(documents.map(({ id }) => id)),
+    ]);
+    return (document) => {
+      const { acessoDepartamentoIds, acessoUsuarioIds } = liberacoes(document.id);
+      const { nivelAcesso, departamentoId, criadoPor } = document;
+      const noAcesso = {
+        nivelAcesso,
+        departamentoId,
+        criadoPor,
+        departamentosAdicionais: acessoDepartamentoIds,
+        pessoasLiberadas: acessoUsuarioIds,
+      };
+      const ve = podeNoDocumento(acesso, 'VISUALIZAR', noAcesso);
+      return {
+        ve,
+        podeAlterar: ve && podeAlterarDocumento(noAcesso, escopoDeEscrita),
+        acoes: acoesNoDocumento(acesso, noAcesso),
+      };
+    };
   }
 
-  private async canAccessWithScope(document: Document, scope: AccessScope): Promise<boolean> {
-    if (document.nivelAcesso === NIVEL_ACESSO.PUBLICO) {
-      return true;
-    }
-    if (document.nivelAcesso === NIVEL_ACESSO.RESTRITO) {
-      const { departamentoId } = document;
-      if (departamentoId !== null && scope.userDepartamentoIds.includes(departamentoId)) {
-        return true;
-      }
-      // Documento não classificado (sem departamento): só o próprio autor do upload
-      // enxerga, até a classificação — espelha o ramo NULL de accessScopeSqlFragment.
-      if (departamentoId === null && document.criadoPor === scope.userId) {
-        return true;
-      }
-      return this.documentAccessDepartmentRepo.exists({
-        where: { documentId: document.id, departamentoId: In([...scope.userDepartamentoIds]) },
-      });
-    }
-    // SIGILOSO
-    return this.documentAccessUserRepo.exists({
-      where: { documentId: document.id, usuarioId: scope.userId },
+  private async liberacoesDe(
+    documentIds: readonly string[],
+  ): Promise<(documentId: string) => LiberacoesDeAcesso> {
+    if (documentIds.length === 0) return () => SEM_LIBERACOES;
+    const where = { documentId: In([...documentIds]) };
+    const [departamentos, usuarios] = await Promise.all([
+      this.documentAccessDepartmentRepo.find({ where }),
+      this.documentAccessUserRepo.find({ where }),
+    ]);
+    return (documentId) => ({
+      acessoDepartamentoIds: departamentos.flatMap((d) => (d.documentId === documentId ? [d.departamentoId] : [])),
+      acessoUsuarioIds: usuarios.flatMap((u) => (u.documentId === documentId ? [u.usuarioId] : [])),
     });
   }
 
-  // Nota: um usuário sem NENHUM departamento ainda pode enxergar documentos PUBLICO ou
-  // SIGILOSO liberados individualmente para ele — por isso não há mais um atalho que
-  // retorna página vazia quando userDepartamentoIds está vazio (isso só era correto sob o
-  // modelo antigo, restrito a departamento). A query sempre é executada, e o repositório
-  // avalia PUBLICO/SIGILOSO de forma independente de userDepartamentoIds estar vazio.
   async findAll(filter: DocumentQueryFilter, user: JwtPayload): Promise<PaginatedDocuments> {
     return this.documentRepository.findAll(await this.filtroComAcesso(filter, user));
   }
@@ -218,7 +233,7 @@ export class DocumentsService {
     user: JwtPayload,
   ): Promise<DocumentosIndicadoresDto> {
     const filtro = await this.filtroComAcesso(filter, user);
-    const { departamentoId, incluirSemDepartamento, semDossie, accessScope } = filtro;
+    const { departamentoId, incluirSemDepartamento, semDossie, acesso } = filtro;
     const [validos, vencidos, confidenciais, comClasse] = await Promise.all([
       this.documentRepository.count({ ...filtro, validade: FILTRO_VALIDADE.VALIDOS }),
       this.documentRepository.count({ ...filtro, validade: FILTRO_VALIDADE.VENCIDOS }),
@@ -227,7 +242,7 @@ export class DocumentsService {
         departamentoId,
         incluirSemDepartamento,
         semDossie,
-        accessScope,
+        acesso,
         comClasse: true,
       }),
     ]);
@@ -240,11 +255,11 @@ export class DocumentsService {
     };
   }
 
-  // Valida os filtros e acrescenta o escopo de leitura do usuário: lista e indicadores.
+  // Valida os filtros e acrescenta quem consulta: lista e indicadores.
   private async filtroComAcesso(
     filter: DocumentQueryFilter,
     user: JwtPayload,
-  ): Promise<DocumentQueryFilter> {
+  ): Promise<ConsultaDeDocumentos> {
     if (filter.dossieId !== undefined && filter.semDossie === true) {
       throw new BadRequestException('Informe dossieId ou semDossie, não ambos');
     }
@@ -257,14 +272,7 @@ export class DocumentsService {
         'O filtro de aptos para transferência existe apenas no modo GED',
       );
     }
-    const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
-    return { ...filter, accessScope };
-  }
-
-  // Quais documentos da lista o usuário pode alterar, com o escopo lido uma vez só.
-  async alteravelPor(user: JwtPayload): Promise<(document: Document) => boolean> {
-    const scope = await resolveAccessScope(user, this.userDepartmentsService);
-    return (document) => podeAlterarDocumento(document, scope);
+    return { ...filter, acesso: await this.contaAtual.acesso(user) };
   }
 
   // Não verifica acesso: quem chama já carregou o documento com `findOne`.
@@ -272,69 +280,68 @@ export class DocumentsService {
     return this.documentRepository.findNomes(id);
   }
 
-  // Visibilidade: fora do escopo de leitura do usuário, ou na Lixeira, 404 — igual a
-  // documento inexistente.
+  // Quem não pode ver recebe 404, igual a documento inexistente ou na Lixeira.
   async findOne(id: string, user: JwtPayload): Promise<Document> {
-    const document = await this.documentRepository.findById(id);
-    if (!document || document.excluidoEm !== null) {
-      throw new NotFoundException('Documento não encontrado');
-    }
-    await this.assertCanAccess(document, user);
-    return document;
+    return (await this.carregarVisivel(id, user)).document;
   }
 
-  // Carrega o documento para uma escrita do usuário: exige leitura (Sigiloso sem grant →
-  // 404) E escopo de escrita (ver podeAlterarDocumento; Público ou grant de outro
-  // departamento → 404).
-  async findOneParaAlterar(id: string, user: JwtPayload): Promise<Document> {
-    const document = await this.documentRepository.findById(id);
-    if (!document || document.excluidoEm !== null) {
-      throw new NotFoundException('Documento não encontrado');
-    }
-    await this.assertPodeAlterar(document, user, 'Documento não encontrado');
-    return document;
-  }
-
-  // Portão de escrita: leitura E escrita no mesmo escopo (resolvido uma vez); fora de
-  // qualquer um, 404 com a mensagem do caso.
-  private async assertPodeAlterar(
-    document: Document,
+  private async carregarVisivel(
+    id: string,
     user: JwtPayload,
-    mensagem: string,
-  ): Promise<void> {
-    const scope = await resolveAccessScope(user, this.userDepartmentsService);
-    if (scope === null) return;
-    if (!podeAlterarDocumento(document, scope) || !(await this.canAccessWithScope(document, scope))) {
-      throw new NotFoundException(mensagem);
+  ): Promise<{ readonly document: Document; readonly alcance: AlcanceDoDocumento }> {
+    const document = await this.documentRepository.findById(id);
+    if (!document || document.excluidoEm !== null) {
+      throw new NotFoundException('Documento não encontrado');
     }
+    const alcance = (await this.alcanceDe([document], user))(document);
+    if (!alcance.ve) {
+      throw new NotFoundException('Documento não encontrado');
+    }
+    return { document, alcance };
   }
 
+  // Carrega o documento para uma escrita do usuário: exige ver E o escopo de escrita (ver
+  // podeAlterarDocumento). Fora de qualquer um, 404.
+  async findOneParaAlterar(id: string, user: JwtPayload): Promise<Document> {
+    const { document, alcance } = await this.carregarVisivel(id, user);
+    if (!alcance.podeAlterar) {
+      throw new NotFoundException('Documento não encontrado');
+    }
+    return document;
+  }
+
+  // Só o que o usuário pode restaurar: além de ver, alterar.
   async findAllNaLixeira(
     filter: FiltroDeExclusao,
     user: JwtPayload,
   ): Promise<PaginatedDocuments> {
-    const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
-    // Só o que o usuário pode restaurar: leitura E escrita.
     return this.documentRepository.findAll({
       ...filter,
       lixeira: true,
-      somenteAlteraveis: true,
-      accessScope,
+      ...(await this.soOsAlteraveisPor(user)),
     });
   }
 
-  // Pedidos de exclusão que o usuário pode decidir: leitura E escrita, como na Lixeira.
+  // Pedidos de exclusão que o usuário pode decidir: além de ver, alterar, como na Lixeira.
   async findAllComExclusaoPendente(
     filter: FiltroDeExclusao,
     user: JwtPayload,
   ): Promise<PaginatedDocuments> {
-    const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
     return this.documentRepository.findAll({
       ...filter,
       exclusaoPendente: true,
-      somenteAlteraveis: true,
-      accessScope,
+      ...(await this.soOsAlteraveisPor(user)),
     });
+  }
+
+  private async soOsAlteraveisPor(
+    user: JwtPayload,
+  ): Promise<Pick<ConsultaDeDocumentos, 'acesso' | 'escopoDeEscrita'>> {
+    const [acesso, escopoDeEscrita] = await Promise.all([
+      this.contaAtual.acesso(user),
+      resolveAccessScope(user, this.userDepartmentsService),
+    ]);
+    return { acesso, escopoDeEscrita };
   }
 
   // Exclusão direta (RED): o Documento vai para a Lixeira. No GED a rota é recusada pela
@@ -434,7 +441,9 @@ export class DocumentsService {
       throw new NotFoundException('Documento não encontrado na Lixeira');
     }
     // Mesmo portão de findOneParaAlterar (o Documento pode estar na Lixeira).
-    await this.assertPodeAlterar(anterior, user, 'Documento não encontrado na Lixeira');
+    if (!(await this.alcanceDe([anterior], user))(anterior).podeAlterar) {
+      throw new NotFoundException('Documento não encontrado na Lixeira');
+    }
     if (pedido !== null) {
       // Segregação de funções: só o solicitante desiste do próprio pedido; os demais
       // decidem pela recusa (permissão de aprovar exclusão + motivo).
@@ -457,8 +466,7 @@ export class DocumentsService {
   async upload(dto: UploadDocumentData, file: Express.Multer.File): Promise<DocumentoProtocolado> {
     const scope = await resolveAccessScope(dto.actingUser, this.userDepartmentsService);
     // Upload "só repositório": sem departamento informado não há escopo a validar. O
-    // controle de acesso volta na classificação (PATCH), e a visibilidade até lá é
-    // dada por criado_por (ver access-scope.ts).
+    // controle de acesso volta na classificação (PATCH), e até lá quem o vê é o autor.
     if (
       scope !== null &&
       dto.departamentoId !== undefined &&
@@ -469,7 +477,9 @@ export class DocumentsService {
     const protocolado = await this.uploadDocumentUseCase.execute(dto, file);
     if (protocolado.jaRegistrado) {
       const { document } = protocolado;
-      await this.assertCanAccess(document, dto.actingUser);
+      if (!(await this.alcanceDe([document], dto.actingUser))(document).ve) {
+        throw new NotFoundException('Documento não encontrado');
+      }
       if (document.excluidoEm) {
         throw new ConflictException(
           `Este documento já foi protocolado (${document.numeroProtocolo}) e está na Lixeira`,
@@ -754,29 +764,21 @@ export class DocumentsService {
     id: string,
     user: JwtPayload,
   ): Promise<{ document: Document; stream: NodeJS.ReadableStream }> {
-    // findOne(id, user) já aplica assertCanAccess — download herda o mesmo escopo.
-    const document = await this.findOne(id, user);
+    const { document, alcance } = await this.carregarVisivel(id, user);
+    if (!alcance.acoes.includes('BAIXAR')) {
+      throw new ForbiddenException('Você não tem permissão para baixar este documento');
+    }
     const stream = await exigirStorage(this.storageService.getStream(document.arquivoChave));
     return { document, stream };
   }
 
   async getAccessGrants(documentId: string): Promise<LiberacoesDeAcesso> {
-    const [departmentGrants, userGrants] = await Promise.all([
-      this.documentAccessDepartmentRepo.find({ where: { documentId } }),
-      this.documentAccessUserRepo.find({ where: { documentId } }),
-    ]);
-    return {
-      acessoDepartamentoIds: departmentGrants.map((g) => g.departamentoId),
-      acessoUsuarioIds: userGrants.map((g) => g.usuarioId),
-    };
+    return (await this.liberacoesDe([documentId]))(documentId);
   }
 
   toResponseDto(
     document: Document,
-    grants: LiberacoesDeAcesso = {
-      acessoDepartamentoIds: [],
-      acessoUsuarioIds: [],
-    },
+    grants: LiberacoesDeAcesso = SEM_LIBERACOES,
     exibirCicloDeVida = true,
   ): DocumentResponseDto {
     const { temporalidade } = document;

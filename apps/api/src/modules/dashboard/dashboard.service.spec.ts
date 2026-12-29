@@ -10,6 +10,7 @@ import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { DashboardService } from './dashboard.service';
 import { DASHBOARD_REPOSITORY } from './interfaces/dashboard-repository.interface';
 import type { IDashboardRepository } from './interfaces/dashboard-repository.interface';
+import { acessoDoToken, contaDoTokenEm } from '../../../test/fakes/acesso.fakes';
 
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
@@ -22,7 +23,7 @@ const makeUserDepartment = (departamentoId: string): UserDepartment =>
   ({ departamentoId }) as UserDepartment;
 
 // Papel privilegiado, sem departamento escolhido.
-const TUDO = { accessScope: null, departamentoId: undefined };
+const TUDO = { acesso: acessoDoToken(makeJwtPayload()), accessScope: null, departamentoId: undefined };
 
 describe('DashboardService', () => {
   let service: DashboardService;
@@ -30,6 +31,12 @@ describe('DashboardService', () => {
   let userDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
   let subscriptionService: jest.Mocked<Pick<SubscriptionService, 'findSingletonOrNull'>>;
   let modoUso: ModoUso;
+  let departamentos: readonly string[];
+
+  const vincularA = (...ids: string[]) => {
+    departamentos = ids;
+    userDepartmentsService.findByUserId.mockResolvedValue(ids.map(makeUserDepartment));
+  };
 
   const stubAllCounts = () => {
     dashboardRepository.countTotal.mockResolvedValue(10);
@@ -84,12 +91,14 @@ describe('DashboardService', () => {
     userDepartmentsService = { findByUserId: jest.fn() };
     subscriptionService = { findSingletonOrNull: jest.fn(async () => null) };
     modoUso = MODO_USO.GED;
+    departamentos = [];
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DashboardService,
         { provide: DASHBOARD_REPOSITORY, useValue: dashboardRepository },
         { provide: UserDepartmentsService, useValue: userDepartmentsService },
+        contaDoTokenEm(() => departamentos),
         { provide: SubscriptionService, useValue: subscriptionService },
         {
           provide: ModoUsoService,
@@ -124,22 +133,22 @@ describe('DashboardService', () => {
     it('resolves scope to null for a SUPER_ADMIN user as well', async () => {
       stubAllCounts();
 
-      await service.getSummary(makeJwtPayload({ role: ROLE.SUPER_ADMIN }));
+      const superAdmin = makeJwtPayload({ role: ROLE.SUPER_ADMIN });
+      await service.getSummary(superAdmin);
 
       expect(userDepartmentsService.findByUserId).not.toHaveBeenCalled();
-      expect(dashboardRepository.countTotal).toHaveBeenCalledWith(TUDO);
+      expect(dashboardRepository.countTotal).toHaveBeenCalledWith({ ...TUDO, acesso: acessoDoToken(superAdmin) });
     });
 
     it("resolves a non-privileged (VIEWER) user's departamentos and calls repository methods with that scope", async () => {
       stubAllCounts();
-      userDepartmentsService.findByUserId.mockResolvedValue([
-        makeUserDepartment('dept-1'),
-        makeUserDepartment('dept-2'),
-      ]);
+      vincularA('dept-1', 'dept-2');
 
-      await service.getSummary(makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }));
+      const viewer = makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER });
+      await service.getSummary(viewer);
 
       const expectedScope = {
+        acesso: acessoDoToken(viewer, ['dept-1', 'dept-2']),
         accessScope: { userId: 'viewer-1', userDepartamentoIds: ['dept-1', 'dept-2'] },
         departamentoId: undefined,
       };
@@ -186,7 +195,7 @@ describe('DashboardService', () => {
 
       it('recusa um departamento a que o usuário não está vinculado, sem contar nada', async () => {
         stubAllCounts();
-        userDepartmentsService.findByUserId.mockResolvedValue([makeUserDepartment('dept-1')]);
+        vincularA('dept-1');
 
         await expect(service.getSummary(viewer, 'dept-2')).rejects.toThrow(
           new ForbiddenException('Você não tem acesso a este departamento'),
@@ -199,14 +208,11 @@ describe('DashboardService', () => {
         ['ADMIN', makeJwtPayload({ role: ROLE.ADMIN }), null],
       ])('conta só o departamento, no alcance do %s', async (_quem, user, accessScope) => {
         stubAllCounts();
-        userDepartmentsService.findByUserId.mockResolvedValue([
-          makeUserDepartment('dept-1'),
-          makeUserDepartment('dept-2'),
-        ]);
+        vincularA('dept-1', 'dept-2');
 
         await service.getSummary(user, 'dept-2');
 
-        const filtro = { accessScope, departamentoId: 'dept-2' };
+        const filtro = { acesso: acessoDoToken(user, user.role === ROLE.ADMIN ? [] : departamentos), accessScope, departamentoId: 'dept-2' };
         for (const metodo of [
           'countTotal',
           'countArquivos',
@@ -301,16 +307,16 @@ describe('DashboardService', () => {
   });
 
   describe('getAdminSummary', () => {
-    it('assembles documentosPorDepartamento, totalUsuariosAtivos and totalDepartamentos without resolving any access scope', async () => {
+    it('assembles documentosPorDepartamento, totalUsuariosAtivos and totalDepartamentos counting the Documentos for who asks', async () => {
       dashboardRepository.countPorDepartamento.mockResolvedValue([
         { departamentoId: 'dept-1', departamentoNome: 'Financeiro', totalDocumentos: 12 },
       ]);
       dashboardRepository.countUsuariosAtivos.mockResolvedValue(8);
       dashboardRepository.countDepartamentos.mockResolvedValue(3);
 
-      const result = await service.getAdminSummary();
+      const result = await service.getAdminSummary(makeJwtPayload());
 
-      expect(dashboardRepository.countPorDepartamento).toHaveBeenCalledWith();
+      expect(dashboardRepository.countPorDepartamento).toHaveBeenCalledWith(TUDO.acesso);
       expect(dashboardRepository.countUsuariosAtivos).toHaveBeenCalledWith();
       expect(dashboardRepository.countDepartamentos).toHaveBeenCalledWith();
       expect(userDepartmentsService.findByUserId).not.toHaveBeenCalled();

@@ -138,7 +138,7 @@ describe('inativar', () => {
 
   it('should first say what leaves the lists and how many documents', async () => {
     inativar();
-    await waitFor(() => expect(pergunta()).toHaveAccessibleDescription(/1\.250 documentos/));
+    await waitFor(() => expect(pergunta()).toHaveAccessibleDescription(/1\.250 documentos que você pode ver/));
     expect(pergunta()).toHaveAccessibleDescription(/saem de todas as listas de trabalho/);
     expect(pergunta()).toHaveAccessibleDescription(/até ele ser reativado/);
     expect(api.patch).not.toHaveBeenCalled();
@@ -146,6 +146,14 @@ describe('inativar', () => {
     clicar('Inativar');
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(enviado('patch')).toMatchObject({ isActive: false });
+  });
+
+  it('should not say that a departamento is empty when there may be documents out of sight', async () => {
+    abrir(<EditDepartamentoDialog departamento={{ ...FIN, documentosCount: 0 }} onClose={onClose} />);
+    fireEvent.click(screen.getByLabelText('Departamento ativo'));
+    clicar('Salvar');
+
+    await waitFor(() => expect(pergunta()).toHaveAccessibleDescription(/nenhum documento que você possa ver/));
   });
 
   it('should go back to the form, as it was, when the answer is no', async () => {

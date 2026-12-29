@@ -1,9 +1,14 @@
 import type { DataSource, EntityManager, MigrationInterface, QueryRunner } from 'typeorm';
 import { Department, Document, NIVEL_ACESSO, ORIGEM_DOCUMENTO, User, UserDepartment } from '@ged/database';
-import { PERFIL_PRONTO } from '@ged/types';
+import { PERFIL_PRONTO, PERMISSOES_DO_DEPARTAMENTO, type JwtPayload } from '@ged/types';
+import type { Acesso } from '@/modules/acesso/acesso';
 import { DepartmentsRepository } from '@/modules/departments/departments.repository';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
+import { acessoDoToken } from '../fakes/acesso.fakes';
 import { createTestDataSource } from './test-database';
+
+const TOKEN: JwtPayload = { sub: crypto.randomUUID(), email: 'x@teste.local', role: 'VIEWER' };
+const ADMINISTRADOR = acessoDoToken({ ...TOKEN, role: 'ADMIN' });
 
 // Contagens da lista de Departamentos e colunas de ícone e cor, contra Postgres real. Cada
 // teste roda numa transação revertida.
@@ -60,7 +65,7 @@ describe('Departamentos (Postgres)', () => {
     }
   }
 
-  it('should count the usuários linked and the documentos of the list, without multiplying them', async () => {
+  it('should count the usuários linked and the documentos the person sees, without multiplying them', async () => {
     const fin = await departamento('Financeiro de teste', 'TSTFIN');
     const rh = await departamento('RH de teste', 'TSTRH');
     const vazio = await departamento('Vazio de teste', 'TSTVAZ');
@@ -73,19 +78,22 @@ describe('Departamentos (Postgres)', () => {
     await documento(rh.id);
     await documento(null);
 
-    const lista = await new DepartmentsRepository(manager.getRepository(Department)).findAllComContagens();
+    const contagens = async (acesso: Acesso): Promise<Record<string, number[]>> => {
+      const lista = await new DepartmentsRepository(manager.getRepository(Department)).findAllComContagens(acesso);
+      return Object.fromEntries(
+        lista.map(({ id, usuariosCount, documentosCount }) => [id, [usuariosCount, documentosCount]]),
+      );
+    };
+    // Sem o Sigiloso, que ninguém liberou para o administrador.
+    expect(await contagens(ADMINISTRADOR)).toMatchObject({ [fin.id]: [2, 2], [rh.id]: [1, 1], [vazio.id]: [0, 0] });
+    const deSigilosos = { ...acessoDoToken(TOKEN, [fin.id], PERMISSOES_DO_DEPARTAMENTO), empresa: ADMINISTRADOR.empresa };
+    expect(await contagens(deSigilosos)).toMatchObject({ [fin.id]: [2, 3], [rh.id]: [1, 1] });
 
-    const contagens = Object.fromEntries(
-      lista.map(({ id, usuariosCount, documentosCount }) => [id, [usuariosCount, documentosCount]]),
-    );
-    expect(contagens[fin.id]).toEqual([2, 3]);
-    expect(contagens[rh.id]).toEqual([1, 1]);
-    expect(contagens[vazio.id]).toEqual([0, 0]);
-
-    // O número é o total da lista de Documentos que o administrador abre no departamento.
+    // O número é o total da lista de Documentos que a mesma pessoa abre no departamento.
     const documentos = new DocumentsRepository(manager.getRepository(Document));
-    const { total } = await documentos.findAll({ departamentoId: fin.id, page: 1, limit: 1 });
-    expect(total).toBe(3);
+    const filtro = { departamentoId: fin.id, page: 1, limit: 1 };
+    expect((await documentos.findAll({ ...filtro, acesso: ADMINISTRADOR })).total).toBe(2);
+    expect((await documentos.findAll({ ...filtro, acesso: deSigilosos })).total).toBe(3);
   });
 
   it('should add the columns empty, and run again without effect', async () => {

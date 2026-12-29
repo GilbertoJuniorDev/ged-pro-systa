@@ -49,8 +49,8 @@ export class DepartmentsController {
   )
   @ApiOperation({ summary: 'List all departments' })
   @ApiResponse({ status: 200, description: 'Departments listed successfully' })
-  async findAll(): Promise<DepartmentListItemResponseDto[]> {
-    const departments = await this.departmentsService.findAll();
+  async findAll(@CurrentUser() user: JwtPayload): Promise<DepartmentListItemResponseDto[]> {
+    const departments = await this.departmentsService.findAll(user);
     return departments.map((d) => new DepartmentListItemResponseDto(d));
   }
 

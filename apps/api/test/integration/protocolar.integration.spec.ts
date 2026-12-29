@@ -235,11 +235,11 @@ describe('Protocolar (integration)', () => {
         { provide: getRepositoryToken(Dossie), useValue: { findOne: jest.fn() } },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
-          useValue: { find: jest.fn().mockResolvedValue([]), exists: jest.fn().mockResolvedValue(false) },
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         {
           provide: getRepositoryToken(DocumentAccessUser),
-          useValue: { find: jest.fn().mockResolvedValue([]), exists: jest.fn().mockResolvedValue(false) },
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         { provide: getDataSourceToken(), useValue: fakeDataSource(banco) },
         { provide: STORAGE_SERVICE, useValue: storage },

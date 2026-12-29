@@ -76,13 +76,14 @@ describe('DashboardController', () => {
   });
 
   describe('adminSummary', () => {
-    it('returns the admin-only summary', async () => {
+    it('returns the admin-only summary, counted for who asks', async () => {
       const dto = makeAdminSummaryDto();
       dashboardService.getAdminSummary.mockResolvedValue(dto);
 
-      const result = await controller.adminSummary();
+      const user = makeJwtPayload();
+      const result = await controller.adminSummary(user);
 
-      expect(dashboardService.getAdminSummary).toHaveBeenCalledWith();
+      expect(dashboardService.getAdminSummary).toHaveBeenCalledWith(user);
       expect(result).toEqual(dto);
     });
   });

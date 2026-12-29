@@ -132,7 +132,8 @@ export function DocumentsTable({
         actions={(doc) =>
           rowActions({
             abrir: `/documents/${doc.id}`,
-            baixar: () => downloadDocument.mutate({ id: doc.id, filename: doc.arquivoNome }),
+            baixar: doc.acoes?.includes('BAIXAR') &&
+              (() => downloadDocument.mutate({ id: doc.id, filename: doc.arquivoNome })),
             editar: pode('EDITAR_DOCUMENTOS', doc) && (() => setJanela({ tipo: 'editar', doc })),
             // No GED a exclusão direta não existe: o menu pede a exclusão, que outro usuário aprova.
             excluir: pode('EXCLUIR', doc) &&

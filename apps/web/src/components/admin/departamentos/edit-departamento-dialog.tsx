@@ -108,8 +108,8 @@ function InativarDescricao({ departamento, isActiveDepartment, hasOther }: Inati
   const { nome, documentosCount } = departamento;
   const documentos =
     documentosCount === 0
-      ? 'nenhum documento'
-      : `${documentosCount.toLocaleString('pt-BR')} ${documentosCount === 1 ? 'documento' : 'documentos'}`;
+      ? 'nenhum documento que você possa ver'
+      : `${documentosCount.toLocaleString('pt-BR')} ${documentosCount === 1 ? 'documento' : 'documentos'} que você pode ver`;
 
   return (
     <>
