@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { DocumentDto } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
+import { adicionaisParaEnviar } from '@/lib/departamentos-adicionais';
 import { Dialog } from '@/components/ui/dialog';
 import { ConfidentialitySection } from '@/components/documents/confidentiality-section';
 import { confidentialitySchema } from '@/components/documents/confidentiality-schema';
@@ -32,7 +33,7 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
     defaultValues: {
       confidentiality: {
         nivelAcesso: document.nivelAcesso,
-        accessDepartamentoIds: [...document.acessoDepartamentoIds],
+        departamentosAdicionais: [...document.departamentosAdicionais],
         accessUserIds: [...document.acessoUsuarioIds],
         exigeCadastro: document.exigeCadastro,
         destaque: document.destaque,
@@ -46,7 +47,7 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
         id: document.id,
         payload: {
           nivelAcesso: data.confidentiality.nivelAcesso,
-          accessDepartamentoIds: data.confidentiality.accessDepartamentoIds,
+          departamentosAdicionais: adicionaisParaEnviar(data.confidentiality.departamentosAdicionais),
           accessUserIds: data.confidentiality.accessUserIds,
           exigeCadastro: data.confidentiality.exigeCadastro,
           destaque: data.confidentiality.destaque,

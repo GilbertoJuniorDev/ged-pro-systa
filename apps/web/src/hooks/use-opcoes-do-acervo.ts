@@ -67,7 +67,7 @@ export function useOpcoesDeDossie({ query, value, enabled = true }: OpcoesDeDoss
   const foraDaLista = falta(options, value);
   const { data: escolhido, isError } = useDossie(foraDaLista ? value : undefined);
   if (foraDaLista) {
-    options.unshift({ value, label: escolhido?.nome ?? (isError ? 'Dossiê não encontrado' : 'Carregando…') });
+    options.unshift({ value, label: escolhido?.nome ?? (isError ? 'Dossiê a que você não tem acesso' : 'Carregando…') });
   }
   return { options, onSearch };
 }

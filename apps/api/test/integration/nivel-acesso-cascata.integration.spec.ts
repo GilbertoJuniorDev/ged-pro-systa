@@ -197,9 +197,9 @@ describe('Nível de acesso em cascata (integration)', () => {
         return Promise.resolve(banco.buscar('Arquivo', { id })[0]);
       }),
       delete: jest.fn(),
-      findDepartamentoIds: jest.fn().mockResolvedValue([]),
-      findDepartamentoIdsByArquivos: jest.fn().mockResolvedValue(new Map()),
-      syncDepartamentos: jest.fn().mockResolvedValue(undefined),
+      findAdicionais: jest.fn().mockResolvedValue([]),
+      findAdicionaisByArquivos: jest.fn().mockResolvedValue(new Map()),
+      syncAdicionais: jest.fn().mockResolvedValue(undefined),
       countDossiesByArquivo: jest.fn().mockResolvedValue(new Map()),
     };
     const dossieRepository = {
@@ -528,7 +528,7 @@ describe('Nível de acesso em cascata (integration)', () => {
     it('should drop department grants and grant the author when a document becomes Sigiloso', async () => {
       criarDossie('dossie-1', 'RESTRITO', null);
       criarDocumento('doc-restrito', 'RESTRITO', 'dossie-1');
-      banco.tabelas.DocumentAccessDepartment.push({ id: 'g-1', documentId: 'doc-restrito', departamentoId: 'dept-2' });
+      banco.tabelas.DocumentAccessDepartment.push({ id: 'g-1', documentId: 'doc-restrito', departamentoId: 'dept-2', departamento: { nome: 'RH' } });
 
       await request(app.getHttpServer())
         .patch('/dossies/dossie-1')

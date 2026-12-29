@@ -28,9 +28,10 @@ import { UploadComLimite } from '../../common/upload/upload-com-limite';
 import type { AcaoNoDocumento, DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 import type { Document } from '@ged/database';
+import { adicionaisNaAuditoria } from '../acesso/departamentos-adicionais';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DocumentsService, toIsoDate } from './documents.service';
-import type { MudancaDeFase } from './documents.service';
+import type { LiberacoesDeAcesso, MudancaDeFase } from './documents.service';
 import type { NomesDoDocumento } from './interfaces/document-repository.interface';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
@@ -261,6 +262,7 @@ export class DocumentsController {
         temporalidadeId: document.temporalidadeId,
         dossieId: document.dossieId,
         nivelAcesso: document.nivelAcesso,
+        ...liberacoesNaAuditoria(resposta),
         arquivoNome: document.arquivoNome,
       },
       ipCliente: req.ip ?? null,
@@ -299,7 +301,7 @@ export class DocumentsController {
         temporalidadeId: before.temporalidadeId,
         dossieId: before.dossieId,
         isActive: before.isActive,
-        ...grantsBefore,
+        ...liberacoesNaAuditoria(grantsBefore),
       },
       dadosNovos: {
         nome: document.nome,
@@ -310,7 +312,7 @@ export class DocumentsController {
         temporalidadeId: document.temporalidadeId,
         dossieId: document.dossieId,
         isActive: document.isActive,
-        ...grantsAfter,
+        ...liberacoesNaAuditoria(grantsAfter),
       },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
@@ -591,6 +593,13 @@ export class DocumentsController {
     });
     return this.respostaCompleta(document, currentUser);
   }
+}
+
+function liberacoesNaAuditoria({
+  departamentosAdicionais,
+  acessoUsuarioIds,
+}: LiberacoesDeAcesso): Record<string, readonly string[]> {
+  return { departamentosAdicionais: adicionaisNaAuditoria(departamentosAdicionais), acessoUsuarioIds };
 }
 
 function pedidoDeExclusaoAuditado(document: Document): Record<string, unknown> {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { OpcoesDeAcessoDto } from '@ged/types';
+import type { DepartamentoAdicionalInput, OpcoesDeAcessoDto } from '@ged/types';
 import { apiClient } from '../lib/api-client';
 import { downloadFile } from '../lib/download';
 import { mensagemDaFalhaNoDownload } from '../lib/falha-no-download';
@@ -60,7 +60,7 @@ export interface UploadDocumentPayload {
   dossieId?: string | null;
   destaque?: boolean;
   exigeCadastro?: boolean;
-  accessDepartamentoIds?: string[];
+  departamentosAdicionais?: DepartamentoAdicionalInput[];
   accessUserIds?: string[];
   // Protocolo: data do documento ('YYYY-MM-DD'), Tipo documental, origem e Interessado
   // (CPF/CNPJ só dígitos).
@@ -169,9 +169,11 @@ export function useUploadDocument() {
       // for exactly one value (verified against append-field@1.0.0, the version this repo's
       // multer@1.4.5-lts.x pulls in) — and a single value is the common case here (e.g. a
       // Sigiloso document with only the acting user granted).
-      if (payload.accessDepartamentoIds) {
-        payload.accessDepartamentoIds.forEach((id) => formData.append('accessDepartamentoIds[]', id));
-      }
+      // O índice junta o tipo ao departamento dele.
+      payload.departamentosAdicionais?.forEach(({ departamentoId, tipo }, i) => {
+        formData.append(`departamentosAdicionais[${i}][departamentoId]`, departamentoId);
+        if (tipo) formData.append(`departamentosAdicionais[${i}][tipo]`, tipo);
+      });
       if (payload.accessUserIds) {
         payload.accessUserIds.forEach((id) => formData.append('accessUserIds[]', id));
       }

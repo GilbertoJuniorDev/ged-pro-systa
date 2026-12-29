@@ -46,6 +46,8 @@ const makeHttpRequest = (overrides: Partial<HttpRequest> = {}): HttpRequest => (
   ...overrides,
 });
 
+const RH = { departamentoId: 'dept-2', nome: 'RH', tipo: 'LEITURA' } as const;
+
 describe('ArquivosController', () => {
   let controller: ArquivosController;
   let arquivosService: jest.Mocked<
@@ -53,8 +55,8 @@ describe('ArquivosController', () => {
       ArquivosService,
       | 'findAll'
       | 'findOne'
-      | 'findDepartamentoIds'
-      | 'findDepartamentoIdsByArquivos'
+      | 'findAdicionais'
+      | 'findAdicionaisByArquivos'
       | 'countDossiesByArquivo'
       | 'acoesPara'
       | 'create'
@@ -70,8 +72,8 @@ describe('ArquivosController', () => {
     arquivosService = {
       findAll: jest.fn(),
       findOne: jest.fn(),
-      findDepartamentoIds: jest.fn().mockResolvedValue([]),
-      findDepartamentoIdsByArquivos: jest.fn().mockResolvedValue(new Map()),
+      findAdicionais: jest.fn().mockResolvedValue([]),
+      findAdicionaisByArquivos: jest.fn().mockResolvedValue(new Map()),
       countDossiesByArquivo: jest.fn().mockResolvedValue(new Map()),
       acoesPara: jest.fn().mockResolvedValue(() => ['GERENCIAR_ARQUIVOS']),
       create: jest.fn(),
@@ -109,32 +111,32 @@ describe('ArquivosController', () => {
       expect(result.data[0]).toEqual(expect.objectContaining({ id: 'arquivo-1', codigo: '2026-001', acoes: ['GERENCIAR_ARQUIVOS'] }));
     });
 
-    it('should resolve departamentoIds and dossiesCount in a single batch query, not per row', async () => {
+    it('should resolve departamentosAdicionais and dossiesCount in a single batch query, not per row', async () => {
       arquivosService.findAll.mockResolvedValue({
         data: [makeArquivo({ id: 'arquivo-1' }), makeArquivo({ id: 'arquivo-2' })],
         total: 2,
         page: 1,
         limit: 20,
       });
-      arquivosService.findDepartamentoIdsByArquivos.mockResolvedValue(
-        new Map([['arquivo-1', ['dept-2']]]),
+      arquivosService.findAdicionaisByArquivos.mockResolvedValue(
+        new Map([['arquivo-1', [RH]]]),
       );
       arquivosService.countDossiesByArquivo.mockResolvedValue(new Map([['arquivo-2', { visiveis: 0, temDossies: true }]]));
 
       const result = await controller.findAll({}, makeJwtPayload());
 
-      expect(arquivosService.findDepartamentoIds).not.toHaveBeenCalled();
-      expect(arquivosService.findDepartamentoIdsByArquivos).toHaveBeenCalledTimes(1);
-      expect(arquivosService.findDepartamentoIdsByArquivos).toHaveBeenCalledWith([
+      expect(arquivosService.findAdicionais).not.toHaveBeenCalled();
+      expect(arquivosService.findAdicionaisByArquivos).toHaveBeenCalledTimes(1);
+      expect(arquivosService.findAdicionaisByArquivos).toHaveBeenCalledWith([
         'arquivo-1',
         'arquivo-2',
       ]);
       expect(arquivosService.countDossiesByArquivo).toHaveBeenCalledTimes(1);
       expect(result.data[0]).toEqual(
-        expect.objectContaining({ id: 'arquivo-1', departamentoIds: ['dept-2'], dossiesCount: 0, temDossies: false }),
+        expect.objectContaining({ id: 'arquivo-1', departamentosAdicionais: [RH], dossiesCount: 0, temDossies: false }),
       );
       expect(result.data[1]).toEqual(
-        expect.objectContaining({ id: 'arquivo-2', departamentoNome: 'Financeiro', departamentoIds: [], dossiesCount: 0, temDossies: true }),
+        expect.objectContaining({ id: 'arquivo-2', departamentoNome: 'Financeiro', departamentosAdicionais: [], dossiesCount: 0, temDossies: true }),
       );
     });
   });
@@ -156,14 +158,14 @@ describe('ArquivosController', () => {
   });
 
   describe('findOne', () => {
-    it('should return an arquivo by id with departamentoIds', async () => {
+    it('should return an arquivo by id with departamentosAdicionais', async () => {
       arquivosService.findOne.mockResolvedValue(makeArquivo());
-      arquivosService.findDepartamentoIds.mockResolvedValue(['dept-2']);
+      arquivosService.findAdicionais.mockResolvedValue([RH]);
 
       const result = await controller.findOne('arquivo-1', {}, makeJwtPayload());
 
       expect(result.id).toBe('arquivo-1');
-      expect(result.departamentoIds).toEqual(['dept-2']);
+      expect(result.departamentosAdicionais).toEqual([RH]);
     });
 
     it('should throw NotFoundException when arquivo does not exist', async () => {

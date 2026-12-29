@@ -47,7 +47,7 @@ function arquivo(id: string, codigo: string, nome: string, enderecamentoId: stri
     departamentoNome: 'Financeiro',
     temDossies: false,
     acoes: ACOES_NO_ARQUIVO,
-    departamentoIds: [],
+    departamentosAdicionais: [],
     dossiesCount: 0,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',

@@ -65,7 +65,7 @@ function pedido(overrides: Partial<DocumentDto> = {}): DocumentDto {
     isActive: true,
     destaque: false,
     exigeCadastro: false,
-    acessoDepartamentoIds: [],
+    departamentosAdicionais: [],
     acessoUsuarioIds: [],
     exclusaoPendente: {
       solicitadaEm: '2026-12-10T12:00:00.000Z',

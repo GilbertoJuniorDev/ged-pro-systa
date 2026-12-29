@@ -212,8 +212,8 @@ export class ClassificarDocumentosService {
   ): Promise<Document> {
     const documento = await this.documentsService.findOnePara(['CLASSIFICAR'], id, user);
     if (documento.departamentoId === null) {
-      // Ao receber a Classe ele recebe também o departamento, o que é editá-lo e protocolá-lo lá.
-      await this.documentsService.findOnePara(['EDITAR_DOCUMENTOS'], id, user);
+      // Ao receber a Classe ele recebe também o departamento, e é protocolado lá.
+      await this.documentsService.findOnePara(['MUDAR_DEPARTAMENTO'], id, user);
       if (departamentoId === undefined) {
         throw new BadRequestException('Informe o departamento dos documentos sem departamento');
       }
@@ -276,7 +276,7 @@ function impedimentoDoDocumento(
 ): ImpedimentoClassificacao | null {
   const classifica = acoes.includes('CLASSIFICAR');
   if (documento.departamentoId === null) {
-    if (!classifica || !acoes.includes('EDITAR_DOCUMENTOS') || !recebe) return IMPEDIMENTO_CLASSIFICACAO.SEM_ALCANCE;
+    if (!classifica || !acoes.includes('MUDAR_DEPARTAMENTO') || !recebe) return IMPEDIMENTO_CLASSIFICACAO.SEM_ALCANCE;
   } else if (!classifica) return IMPEDIMENTO_CLASSIFICACAO.SEM_PERMISSAO;
   if (documento.fase !== DOCUMENT_FASE.CORRENTE) return IMPEDIMENTO_CLASSIFICACAO.FORA_DA_CORRENTE;
   return null;

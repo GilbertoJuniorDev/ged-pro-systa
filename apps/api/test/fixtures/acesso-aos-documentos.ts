@@ -1,5 +1,11 @@
 import type { NivelAcesso } from '@ged/database';
-import type { AcaoNoDocumento, CodigoPermissao, PermissaoDaEmpresa, PermissaoDoDepartamento } from '@ged/types';
+import type {
+  AcaoNoDocumento,
+  CodigoPermissao,
+  PermissaoDaEmpresa,
+  PermissaoDoDepartamento,
+  TipoDeAcesso,
+} from '@ged/types';
 
 /*
  * Quem vê e o que cada um pode fazer em cada Documento, escrito à mão a partir da spec #79. É o gabarito
@@ -86,6 +92,17 @@ export const PESSOAS = {
   'todos os departamentos, liberada': { empresa: TODOS },
   'Super Admin': { superAdmin: true },
   desativada: { desativada: true, empresa: TODOS, departamentos: { dono: CONSULTA_SIGILOSOS } },
+  'só vê no adicional': { departamentos: { adicional: VE } },
+  'só edita no adicional': { departamentos: { adicional: ['VISUALIZAR', 'EDITAR_DOCUMENTOS'] } },
+  'só gerencia o nível no adicional': { departamentos: { adicional: ['VISUALIZAR', 'GERENCIAR_NIVEL_ACESSO'] } },
+  'só exclui no adicional': { departamentos: { adicional: ['VISUALIZAR', 'EXCLUIR'] } },
+  'só cuida da Lixeira no adicional': { departamentos: { adicional: ['VISUALIZAR', 'GERENCIAR_LIXEIRA'] } },
+  'só classifica no adicional': { departamentos: { adicional: ['VISUALIZAR', 'CLASSIFICAR'] } },
+  'só transfere no adicional': { departamentos: { adicional: ['VISUALIZAR', 'TRANSFERIR_RECOLHER'] } },
+  'só aprova exclusão no adicional': { departamentos: { adicional: ['VISUALIZAR', 'APROVAR_EXCLUSAO'] } },
+  'só gerencia Arquivos no adicional': { departamentos: { adicional: ['VISUALIZAR', 'GERENCIAR_ARQUIVOS'] } },
+  'vê no dono e é gestora no adicional': { departamentos: { dono: VE, adicional: GESTAO }, ativo: 'dono' },
+  'liberada que é gestora no adicional': { departamentos: { adicional: GESTAO }, ativo: 'adicional' },
 } as const satisfies Record<string, Pessoa>;
 
 export type NomeDaPessoa = keyof typeof PESSOAS;
@@ -110,7 +127,8 @@ export interface Caso {
   readonly documento: string;
   readonly nivel: NivelAcesso;
   readonly departamento: Departamento | null;
-  readonly adicional?: boolean;
+  /** O acesso dado ao departamento adicional. Ausente: não foi compartilhado. */
+  readonly adicional?: TipoDeAcesso;
   readonly autor?: NomeDaPessoa;
   readonly liberadas?: readonly NomeDaPessoa[];
   /** Todas as demais recebem 404. */
@@ -118,6 +136,8 @@ export interface Caso {
   /** Destas que veem, as demais recebem 403; o mesmo vale nos campos abaixo. */
   readonly baixam: readonly NomeDaPessoa[];
   readonly editam: readonly NomeDaPessoa[];
+  /** Só pelo departamento adicional: não podem o que é só do dono. */
+  readonly editamPeloAdicional?: readonly NomeDaPessoa[];
   readonly gerenciamNivel: readonly NomeDaPessoa[];
 }
 
@@ -163,14 +183,33 @@ export const COM_PERFIL_NO_DONO = [
   'só gerencia Dossiês no dono',
   'só gerencia Arquivos no dono',
   'vê no dono e consulta no adicional',
+  'vê no dono e é gestora no adicional',
   'sigilosos no dono, sem baixar',
 ] as const;
-export const BAIXAM_NO_ADICIONAL = [
-  'consulta no adicional',
+export const GESTORES_NO_ADICIONAL = [
   'gestor no adicional',
-  'sigilosos no adicional',
   'gestor com sigilosos no adicional',
+  'vê no dono e é gestora no adicional',
+  'liberada que é gestora no adicional',
+] as const;
+const EDITAM_NO_ADICIONAL = ['só edita no adicional', ...GESTORES_NO_ADICIONAL] as const;
+const BAIXAM_NO_ADICIONAL = [
+  'consulta no adicional',
+  'sigilosos no adicional',
   'vê no dono e consulta no adicional',
+  ...GESTORES_NO_ADICIONAL,
+] as const;
+export const COM_PERFIL_NO_ADICIONAL = [
+  ...BAIXAM_NO_ADICIONAL,
+  'só vê no adicional',
+  'só edita no adicional',
+  'só gerencia o nível no adicional',
+  'só exclui no adicional',
+  'só cuida da Lixeira no adicional',
+  'só classifica no adicional',
+  'só transfere no adicional',
+  'só aprova exclusão no adicional',
+  'só gerencia Arquivos no adicional',
 ] as const;
 
 export const CASOS: readonly Caso[] = [
@@ -178,11 +217,22 @@ export const CASOS: readonly Caso[] = [
     documento: 'Público',
     nivel: 'PUBLICO',
     departamento: 'dono',
-    adicional: true,
+    adicional: 'LEITURA',
     veem: ATIVAS,
     baixam: ATIVAS,
     // Aberto a todos para ver e baixar, e só para isso.
     editam: [...EDITAM_NO_DONO, ...QUEM_ACESSA_TODOS],
+    gerenciamNivel: [...GERENCIAM_NO_DONO, ...QUEM_ACESSA_TODOS],
+  },
+  {
+    documento: 'Público, com Edição no adicional',
+    nivel: 'PUBLICO',
+    departamento: 'dono',
+    adicional: 'EDICAO',
+    veem: ATIVAS,
+    baixam: ATIVAS,
+    editam: [...EDITAM_NO_DONO, ...QUEM_ACESSA_TODOS],
+    editamPeloAdicional: EDITAM_NO_ADICIONAL,
     gerenciamNivel: [...GERENCIAM_NO_DONO, ...QUEM_ACESSA_TODOS],
   },
   {
@@ -207,14 +257,26 @@ export const CASOS: readonly Caso[] = [
     gerenciamNivel: [...GERENCIAM_NO_DONO, ...QUEM_ACESSA_TODOS],
   },
   {
-    documento: 'Restrito com departamento adicional',
+    documento: 'Restrito, com Leitura no adicional',
     nivel: 'RESTRITO',
     departamento: 'dono',
-    adicional: true,
-    veem: [...COM_PERFIL_NO_DONO, ...BAIXAM_NO_ADICIONAL, ...QUEM_ACESSA_TODOS].filter(unico),
+    adicional: 'LEITURA',
+    veem: [...COM_PERFIL_NO_DONO, ...COM_PERFIL_NO_ADICIONAL, ...QUEM_ACESSA_TODOS].filter(unico),
     // Quem vê por um departamento e baixa pelo outro soma as permissões.
     baixam: [...BAIXAM_NO_DONO, ...BAIXAM_NO_ADICIONAL, ...QUEM_ACESSA_TODOS],
     editam: [...EDITAM_NO_DONO, ...QUEM_ACESSA_TODOS],
+    gerenciamNivel: [...GERENCIAM_NO_DONO, ...QUEM_ACESSA_TODOS],
+  },
+  {
+    documento: 'Restrito, com Edição no adicional',
+    nivel: 'RESTRITO',
+    departamento: 'dono',
+    adicional: 'EDICAO',
+    veem: [...COM_PERFIL_NO_DONO, ...COM_PERFIL_NO_ADICIONAL, ...QUEM_ACESSA_TODOS].filter(unico),
+    // A Edição não dá o que o perfil no adicional não tem: baixar ainda pede "Baixar".
+    baixam: [...BAIXAM_NO_DONO, ...BAIXAM_NO_ADICIONAL, ...QUEM_ACESSA_TODOS],
+    editam: [...EDITAM_NO_DONO, ...QUEM_ACESSA_TODOS],
+    editamPeloAdicional: EDITAM_NO_ADICIONAL,
     gerenciamNivel: [...GERENCIAM_NO_DONO, ...QUEM_ACESSA_TODOS],
   },
   {
@@ -263,10 +325,38 @@ export const CASOS: readonly Caso[] = [
     ],
   },
   {
-    documento: 'Sigiloso sem ninguém liberado, com departamento adicional',
+    documento: 'Sigiloso, com Edição no adicional e uma pessoa dele liberada',
     nivel: 'SIGILOSO',
     departamento: 'dono',
-    adicional: true,
+    adicional: 'EDICAO',
+    liberadas: ['liberada que é gestora no adicional'],
+    veem: [
+      'liberada que é gestora no adicional',
+      'sigilosos no dono',
+      'sigilosos no dono, sem baixar',
+      'gestor com sigilosos no dono',
+      'sigilosos no adicional',
+      'gestor com sigilosos no adicional',
+      'todos os departamentos, com sigilosos no dono',
+    ],
+    baixam: [
+      'liberada que é gestora no adicional',
+      'sigilosos no dono',
+      'gestor com sigilosos no dono',
+      'sigilosos no adicional',
+      'gestor com sigilosos no adicional',
+      'todos os departamentos, com sigilosos no dono',
+    ],
+    editam: ['gestor com sigilosos no dono', 'todos os departamentos, com sigilosos no dono'],
+    // A Edição não abre um Sigiloso: age quem já o abre.
+    editamPeloAdicional: ['liberada que é gestora no adicional', 'gestor com sigilosos no adicional'],
+    gerenciamNivel: ['gestor com sigilosos no dono', 'todos os departamentos, com sigilosos no dono'],
+  },
+  {
+    documento: 'Sigiloso sem ninguém liberado, com Leitura no adicional',
+    nivel: 'SIGILOSO',
+    departamento: 'dono',
+    adicional: 'LEITURA',
     veem: [
       'sigilosos no dono',
       'sigilosos no dono, sem baixar',
@@ -344,13 +434,24 @@ export const CASOS: readonly Caso[] = [
     gerenciamNivel: QUEM_ACESSA_TODOS,
   },
   {
-    documento: 'Restrito sem departamento, com departamento adicional',
+    documento: 'Restrito sem departamento, com Leitura no adicional',
     nivel: 'RESTRITO',
     departamento: null,
-    adicional: true,
-    veem: [...BAIXAM_NO_ADICIONAL, ...QUEM_ACESSA_TODOS],
+    adicional: 'LEITURA',
+    veem: [...COM_PERFIL_NO_ADICIONAL, ...QUEM_ACESSA_TODOS],
     baixam: [...BAIXAM_NO_ADICIONAL, ...QUEM_ACESSA_TODOS],
     editam: QUEM_ACESSA_TODOS,
+    gerenciamNivel: QUEM_ACESSA_TODOS,
+  },
+  {
+    documento: 'Restrito sem departamento, com Edição no adicional',
+    nivel: 'RESTRITO',
+    departamento: null,
+    adicional: 'EDICAO',
+    veem: [...COM_PERFIL_NO_ADICIONAL, ...QUEM_ACESSA_TODOS],
+    baixam: [...BAIXAM_NO_ADICIONAL, ...QUEM_ACESSA_TODOS],
+    editam: QUEM_ACESSA_TODOS,
+    editamPeloAdicional: EDITAM_NO_ADICIONAL,
     gerenciamNivel: QUEM_ACESSA_TODOS,
   },
   {
@@ -380,14 +481,29 @@ function unico<T>(item: T, i: number, todos: readonly T[]): boolean {
   return todos.indexOf(item) === i;
 }
 
+type AcaoComoEditar = Exclude<AcaoNoDocumento, 'BAIXAR' | 'GERENCIAR_NIVEL_ACESSO'>;
+
 /** Quem tem só esta permissão, além de ver, no departamento dono. */
-const SO_ISTO_NO_DONO: Readonly<Record<Exclude<AcaoNoDocumento, 'BAIXAR' | 'GERENCIAR_NIVEL_ACESSO'>, NomeDaPessoa>> = {
+const SO_ISTO_NO_DONO: Readonly<Record<AcaoComoEditar, NomeDaPessoa>> = {
   EDITAR_DOCUMENTOS: 'só edita no dono',
+  // Mudar de departamento pede a mesma permissão de editar, mas só no dono.
+  MUDAR_DEPARTAMENTO: 'só edita no dono',
   EXCLUIR: 'só exclui no dono',
   GERENCIAR_LIXEIRA: 'só cuida da Lixeira no dono',
   CLASSIFICAR: 'só classifica no dono',
   TRANSFERIR_RECOLHER: 'só transfere no dono',
   APROVAR_EXCLUSAO: 'só aprova exclusão no dono',
+};
+
+/** O mesmo, no adicional. Nulo: a ação é só do departamento dono, mesmo com Edição. */
+const SO_ISTO_NO_ADICIONAL: Readonly<Record<AcaoComoEditar, NomeDaPessoa | null>> = {
+  EDITAR_DOCUMENTOS: 'só edita no adicional',
+  GERENCIAR_LIXEIRA: 'só cuida da Lixeira no adicional',
+  CLASSIFICAR: 'só classifica no adicional',
+  TRANSFERIR_RECOLHER: 'só transfere no adicional',
+  MUDAR_DEPARTAMENTO: null,
+  EXCLUIR: null,
+  APROVAR_EXCLUSAO: null,
 };
 
 /**
@@ -398,7 +514,13 @@ export function quemPode(caso: Caso, acao: 'VISUALIZAR' | AcaoNoDocumento): read
   if (acao === 'VISUALIZAR') return caso.veem;
   if (acao === 'BAIXAR') return caso.baixam;
   if (acao === 'GERENCIAR_NIVEL_ACESSO') return caso.gerenciamNivel;
-  return caso.editam.map((nome) => (nome === SO_ISTO_NO_DONO.EDITAR_DOCUMENTOS ? SO_ISTO_NO_DONO[acao] : nome));
+  const peloDono = caso.editam.map((nome) => (nome === 'só edita no dono' ? SO_ISTO_NO_DONO[acao] : nome));
+  const soIstoNoAdicional = SO_ISTO_NO_ADICIONAL[acao];
+  if (soIstoNoAdicional === null) return peloDono;
+  const peloAdicional = (caso.editamPeloAdicional ?? []).map((nome) =>
+    nome === 'só edita no adicional' ? soIstoNoAdicional : nome,
+  );
+  return [...peloDono, ...peloAdicional];
 }
 
 export const idDoDocumento = (caso: Caso): string => uuid(3, CASOS.indexOf(caso) + 1);

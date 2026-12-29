@@ -119,6 +119,18 @@ describe('alterações', () => {
     expect(iguais).toHaveTextContent('NomeContrato');
   });
 
+  it('should show the departamentos adicionais by name, with the type of each', async () => {
+    const janela = await abrir({
+      acao: 'ATUALIZAR_ARQUIVO',
+      entidade: 'Arquivo',
+      dadosAnteriores: { departamentosAdicionais: ['Recursos Humanos: Leitura'] },
+      dadosNovos: { departamentosAdicionais: ['Jurídico: Leitura', 'Recursos Humanos: Edição'] },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['Departamentos adicionais', 'Recursos Humanos: Leitura', 'Jurídico: Leitura, Recursos Humanos: Edição'],
+    ]);
+  });
+
   it('should tell a field that was not recorded from an empty one', async () => {
     const janela = await abrir({
       acao: 'REABRIR_DOSSIE',

@@ -4,11 +4,11 @@ type Alvo = Pick<DocumentDto, 'acoes' | 'departamentoId' | 'dossieId'>;
 
 /**
  * Dar Classe pela janela Classificar (GED). Sem departamento, o Documento passa ao Departamento ativo, o que
- * é também editá-lo e protocolá-lo ali.
+ * é também mudá-lo de departamento e protocolá-lo ali.
  */
 export function podeDarClasse({ acoes = [], departamentoId }: Alvo, protocolaNoAtivo: boolean): boolean {
   if (!acoes.includes('CLASSIFICAR')) return false;
-  return departamentoId !== null || (acoes.includes('EDITAR_DOCUMENTOS') && protocolaNoAtivo);
+  return departamentoId !== null || (acoes.includes('MUDAR_DEPARTAMENTO') && protocolaNoAtivo);
 }
 
 /** Só classifica: na janela de edição muda a Classe do avulso, e nada mais. */

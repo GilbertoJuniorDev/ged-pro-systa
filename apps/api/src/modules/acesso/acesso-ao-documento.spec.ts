@@ -16,7 +16,9 @@ describe('podeNoDocumento', () => {
       nivelAcesso: caso.nivel,
       departamentoId: caso.departamento && DEPARTAMENTOS[caso.departamento],
       criadoPor: caso.autor ? idDaPessoa(caso.autor) : null,
-      departamentosAdicionais: caso.adicional ? [DEPARTAMENTOS.adicional] : [],
+      departamentosAdicionais: caso.adicional
+        ? [{ departamentoId: DEPARTAMENTOS.adicional, tipo: caso.adicional }]
+        : [],
       pessoasLiberadas: (caso.liberadas ?? []).map(idDaPessoa),
       exclusaoPedidaPor: null,
     };

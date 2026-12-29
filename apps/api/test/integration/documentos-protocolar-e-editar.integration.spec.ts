@@ -61,12 +61,12 @@ describe('Protocolar e editar Documentos (integration)', () => {
 
         expect({ nome, editar: editar.status, nivel: nivel.status }).toEqual({
           nome,
-          editar: esperado(em(c.editam, nome)),
+          editar: esperado(em(quemPode(c, 'EDITAR_DOCUMENTOS'), nome)),
           nivel: esperado(em(c.gerenciamNivel, nome)),
         });
         const acoes = ACOES_NO_DOCUMENTO.filter((acao) => em(quemPode(c, acao), nome));
         if (em(c.veem, nome)) expect({ nome, acoes: body.acoes }).toEqual({ nome, acoes });
-        if (em(c.editam, nome)) expect({ nome, acoes: editar.body.acoes }).toEqual({ nome, acoes });
+        if (editar.status === 200) expect({ nome, acoes: editar.body.acoes }).toEqual({ nome, acoes });
       }
     });
 
@@ -110,8 +110,13 @@ describe('Protocolar e editar Documentos (integration)', () => {
       ['opening to everyone', 'Restrito', { nivelAcesso: 'PUBLICO' }],
       ['closing a Público', 'Público', { nivelAcesso: 'RESTRITO' }],
       ['sending the same level', 'Restrito', { nivelAcesso: 'RESTRITO' }],
-      ['adding a departamento', 'Restrito', { accessDepartamentoIds: [OUTRO] }],
-      ['taking the departamentos out', 'Restrito com departamento adicional', { accessDepartamentoIds: [] }],
+      ['adding a departamento', 'Restrito', { departamentosAdicionais: [{ departamentoId: OUTRO }] }],
+      ['taking the departamentos out', 'Restrito, com Leitura no adicional', { departamentosAdicionais: [] }],
+      [
+        'changing the type of one',
+        'Restrito, com Leitura no adicional',
+        { departamentosAdicionais: [{ departamentoId: ADICIONAL, tipo: 'EDICAO' }] },
+      ],
       ['showing it on the portal', 'Público', { destaque: true }],
       ['changing who downloads it on the portal', 'Público', { exigeCadastro: true }],
       ['taking it off the portal', 'Público', { isActive: false }],
@@ -157,6 +162,95 @@ describe('Protocolar e editar Documentos (integration)', () => {
       await pedir('get', id, 'gestor no dono').expect(200);
       await pedir('get', id, 'sem perfil').expect(200);
       await pedir('get', id, 'só edita no dono').expect(404);
+    });
+  });
+
+  describe('departamentos adicionais', () => {
+    const EM_LEITURA = 'Restrito, com Leitura no adicional';
+    const EM_EDICAO = 'Restrito, com Edição no adicional';
+
+    it.each(['RED', 'GED'] as const)('should let the adicional edit only with Edição, and only what is not of the owner, in %s', async (modo) => {
+      app.modoUso = modo;
+      const antes = { ...app.gravado(caso(EM_LEITURA)) };
+      for (const quem of ['só edita no adicional', 'gestor no adicional', 'vê no dono e é gestora no adicional'] as const) {
+        await alterar(caso(EM_LEITURA), quem, { nome: 'Novo' }).expect(403);
+        await alterar(caso(EM_EDICAO), quem, { nome: `Por ${quem}`, descricao: 'Nova' }).expect(200);
+        expect(app.gravado(caso(EM_EDICAO)).nome).toBe(`Por ${quem}`);
+        // O departamento enviado como está não muda nada, e não exige mais nada.
+        await alterar(caso(EM_EDICAO), quem, { departamentoId: DONO, nome: 'Outro' }).expect(200);
+      }
+      expect(app.gravado(caso(EM_LEITURA))).toEqual(antes);
+
+      app.auditoria.mockClear();
+      const editado = { ...app.gravado(caso(EM_EDICAO)) };
+      app.darPerfil('gestor no adicional', OUTRO, ['VISUALIZAR', 'PROTOCOLAR']);
+      for (const dados of [
+        { nivelAcesso: 'PUBLICO' },
+        { departamentosAdicionais: [] },
+        { departamentosAdicionais: [{ departamentoId: ADICIONAL, tipo: 'LEITURA' }] },
+        { accessUserIds: [idDaPessoa('sem perfil')] },
+        { destaque: true },
+        { isActive: false },
+        { departamentoId: OUTRO },
+        { nome: 'Novo', nivelAcesso: 'SIGILOSO', accessUserIds: [idDaPessoa('gestor no adicional')] },
+      ]) {
+        const { status } = await alterar(caso(EM_EDICAO), 'gestor no adicional', dados);
+        expect({ dados, status }).toEqual({ dados, status: 403 });
+      }
+      expect(app.gravado(caso(EM_EDICAO))).toEqual(editado);
+      expect(app.liberacoes(caso(EM_EDICAO)).departamentos).toEqual({ [ADICIONAL]: 'EDICAO' });
+      expect(app.auditoria).not.toHaveBeenCalled();
+    });
+
+    it('should show in the detail each one, by name, with its type', async () => {
+      const { body } = await pedir('get', caso(EM_EDICAO), 'só vê no dono').expect(200);
+
+      expect(body.departamentosAdicionais).toEqual([{ departamentoId: ADICIONAL, nome: 'adicional', tipo: 'EDICAO' }]);
+    });
+
+    it('should keep in the audit what each one had before and after', async () => {
+      const departamentosAdicionais = [{ departamentoId: ADICIONAL, tipo: 'EDICAO' }, { departamentoId: OUTRO }];
+
+      await alterar(caso(EM_LEITURA), 'só gerencia o nível no dono', { departamentosAdicionais }).expect(200);
+
+      expect(app.liberacoes(caso(EM_LEITURA)).departamentos).toEqual({ [ADICIONAL]: 'EDICAO', [OUTRO]: 'LEITURA' });
+      expect(app.auditoria).toHaveBeenCalledWith(
+        expect.objectContaining({
+          acao: 'ATUALIZAR_DOCUMENTO',
+          dadosAnteriores: expect.objectContaining({ departamentosAdicionais: ['adicional: Leitura'] }),
+          dadosNovos: expect.objectContaining({ departamentosAdicionais: ['adicional: Edição', 'outro: Leitura'] }),
+        }),
+      );
+    });
+
+    it.each([
+      ['only the people', { accessUserIds: [idDaPessoa('sem perfil')] }],
+      ['the same level', { nivelAcesso: 'RESTRITO' }],
+      ['the portal', { destaque: true }],
+      ['the data', { nome: 'Novo' }],
+    ])('should stay as they are when the pedido says %s', async (_caso, dados) => {
+      await alterar(caso(EM_EDICAO), 'gestor no dono', dados).expect(200);
+
+      expect(app.liberacoes(caso(EM_EDICAO)).departamentos).toEqual({ [ADICIONAL]: 'EDICAO' });
+    });
+
+    it('should keep who opens a Sigiloso when the pedido only repeats the level', async () => {
+      const id = caso('Sigiloso');
+      const { pessoas } = app.liberacoes(id);
+
+      await alterar(id, 'liberada que é gestora no dono', { nivelAcesso: 'SIGILOSO' }).expect(200);
+
+      expect(app.liberacoes(id).pessoas).toEqual(pessoas);
+    });
+
+    it.each([
+      ['an unknown type', [{ departamentoId: OUTRO, tipo: 'TOTAL' }]],
+      ['only the id', [OUTRO]],
+      ['nothing in the place of one', [null]],
+    ])('should answer 400 and change nothing for %s', async (_caso, departamentosAdicionais) => {
+      await alterar(caso(EM_EDICAO), 'gestor no dono', { departamentosAdicionais }).expect(400);
+
+      expect(app.liberacoes(caso(EM_EDICAO)).departamentos).toEqual({ [ADICIONAL]: 'EDICAO' });
     });
   });
 
@@ -221,9 +315,10 @@ describe('Protocolar e editar Documentos (integration)', () => {
     it('should not let an adicional departamento take the Documento', async () => {
       app.darPerfil('gestor no adicional', ADICIONAL, [...EDITOR, 'PROTOCOLAR']);
 
-      await mudar('gestor no adicional', caso('Restrito com departamento adicional'), {
-        departamentoId: ADICIONAL,
-      }).expect(403);
+      for (const titulo of ['Restrito, com Leitura no adicional', 'Restrito, com Edição no adicional']) {
+        await mudar('gestor no adicional', caso(titulo), { departamentoId: ADICIONAL }).expect(403);
+        expect(app.gravado(caso(titulo)).departamentoId).toBe(DONO);
+      }
     });
 
     it('should say what the person can still do in it, and keep both departamentos in the audit', async () => {
@@ -252,11 +347,11 @@ describe('Protocolar e editar Documentos (integration)', () => {
     });
 
     it('should drop the new departamento from the adicionais', async () => {
-      const id = caso('Restrito com departamento adicional');
+      const id = caso('Restrito, com Leitura no adicional');
 
       await mudar('todos os departamentos', id, { departamentoId: ADICIONAL }).expect(200);
 
-      expect(app.liberacoes(id).departamentos).toEqual([]);
+      expect(app.liberacoes(id).departamentos).toEqual({});
     });
 
     it('should not take a Documento away from its Dossiê, only with it into one of the new departamento', async () => {
@@ -364,7 +459,7 @@ describe('Protocolar e editar Documentos (integration)', () => {
     it.each([
       ['a Público', { nivelAcesso: 'PUBLICO' }],
       ['a Sigiloso', { nivelAcesso: 'SIGILOSO', 'accessUserIds[]': [idDaPessoa('sem perfil')] }],
-      ['another departamento', { 'accessDepartamentoIds[]': [OUTRO] }],
+      ['another departamento', { 'departamentosAdicionais[0][departamentoId]': OUTRO }],
       ['the portal', { destaque: 'true' }],
       ['a registration on the portal', { exigeCadastro: 'true' }],
     ])('should ask for "Gerenciar Nível de acesso" to choose %s', async (_caso, dados) => {
@@ -377,6 +472,25 @@ describe('Protocolar e editar Documentos (integration)', () => {
 
       app.darPerfil('gestor no dono', DONO, [...PROTOCOLO, 'GERENCIAR_NIVEL_ACESSO']);
       await protocolar('gestor no dono', campos).expect(201);
+    });
+
+    it('should share with each departamento the type chosen, and Leitura when none is, and keep it in the audit', async () => {
+      const { body } = await protocolar('todos os departamentos', {
+        departamentoId: DONO,
+        'departamentosAdicionais[0][departamentoId]': ADICIONAL,
+        'departamentosAdicionais[0][tipo]': 'EDICAO',
+        'departamentosAdicionais[1][departamentoId]': OUTRO,
+      }).expect(201);
+
+      expect(app.liberacoes(body.id).departamentos).toEqual({ [ADICIONAL]: 'EDICAO', [OUTRO]: 'LEITURA' });
+      expect(app.auditoria.mock.calls[0][0].dadosNovos.departamentosAdicionais).toEqual([
+        'adicional: Edição', 'outro: Leitura',
+      ]);
+      await protocolar('todos os departamentos', {
+        departamentoId: DONO,
+        'departamentosAdicionais[0][departamentoId]': ADICIONAL,
+        'departamentosAdicionais[0][tipo]': 'TOTAL',
+      }).expect(400);
     });
 
     it('should refuse a Dossiê of another departamento, even to who protocola in both', async () => {
@@ -428,7 +542,7 @@ describe('Protocolar e editar Documentos (integration)', () => {
       expect(app.gravado(id).temporalidadeId).toBeNull();
 
       const { body } = await adotar('só edita no dono').expect(200);
-      expect(body.acoes).toEqual(['EDITAR_DOCUMENTOS']);
+      expect(body.acoes).toEqual(['EDITAR_DOCUMENTOS', 'MUDAR_DEPARTAMENTO']);
       expect(app.gravado(id).temporalidadeId).toBe(vigente);
     });
   });

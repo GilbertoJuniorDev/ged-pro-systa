@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { NIVEL_ACESSO } from '@/types';
+import { departamentosAdicionaisSchema } from '@/lib/departamentos-adicionais';
 
 // Compartilhado entre UploadDocumentForm e EditConfidentialityDialog — espelha a
 // regra do backend (ApplyDocumentConfidentialityUseCase): documentos Sigilosos
@@ -10,7 +11,7 @@ export const confidentialitySchema = z
       [NIVEL_ACESSO.PUBLICO, NIVEL_ACESSO.RESTRITO, NIVEL_ACESSO.SIGILOSO],
       { required_error: 'Selecione o nível de acesso' },
     ),
-    accessDepartamentoIds: z.array(z.string().uuid()),
+    departamentosAdicionais: departamentosAdicionaisSchema,
     accessUserIds: z.array(z.string().uuid()),
     exigeCadastro: z.boolean(),
     destaque: z.boolean(),

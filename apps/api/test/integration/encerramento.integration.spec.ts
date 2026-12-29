@@ -20,6 +20,7 @@ import {
   NIVEL_ACESSO,
 } from '@ged/database';
 import type { EventoInicio, ModoUso } from '@ged/database';
+import type { DepartamentoAdicionalDto } from '@ged/types';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
@@ -237,15 +238,15 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     this.banco.arquivos.delete(id);
   }
 
-  async findDepartamentoIds(): Promise<string[]> {
+  async findAdicionais(): Promise<DepartamentoAdicionalDto[]> {
     return [];
   }
 
-  async findDepartamentoIdsByArquivos(): Promise<Map<string, string[]>> {
+  async findAdicionaisByArquivos(): Promise<Map<string, DepartamentoAdicionalDto[]>> {
     return new Map();
   }
 
-  async syncDepartamentos(): Promise<void> {
+  async syncAdicionais(): Promise<void> {
     return undefined;
   }
 

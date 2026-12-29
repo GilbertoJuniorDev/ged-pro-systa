@@ -11,9 +11,11 @@ import {
   Dossie,
   User,
 } from '@ged/database';
+import type { DepartamentoAdicionalDto } from '@ged/types';
 import type { Acesso } from '../acesso/acesso';
 import { dossiesVisiveisSql } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { documentosVisiveisSql } from '../acesso/acesso-ao-documento';
+import { adicionaisPorNome, type AdicionalNoAcesso } from '../acesso/departamentos-adicionais';
 import { aplicarFiltroDeArquivos } from './filtro-arquivos';
 import type {
   IArquivoRepository,
@@ -92,30 +94,23 @@ export class ArquivosRepository implements IArquivoRepository {
     await this.repo.delete(id);
   }
 
-  async findDepartamentoIds(arquivoId: string): Promise<string[]> {
-    const rows = await this.arquivoDepartmentRepo.find({ where: { arquivoId } });
-    return rows.map((row) => row.departamentoId);
+  async findAdicionais(arquivoId: string): Promise<DepartamentoAdicionalDto[]> {
+    return (await this.findAdicionaisByArquivos([arquivoId])).get(arquivoId) ?? [];
   }
 
-  async findDepartamentoIdsByArquivos(
+  async findAdicionaisByArquivos(
     arquivoIds: readonly string[],
-  ): Promise<Map<string, string[]>> {
+  ): Promise<Map<string, DepartamentoAdicionalDto[]>> {
     if (arquivoIds.length === 0) {
       return new Map();
     }
     const rows = await this.arquivoDepartmentRepo.find({
       where: { arquivoId: In([...arquivoIds]) },
+      relations: { departamento: true },
     });
-    const map = new Map<string, string[]>();
-    for (const row of rows) {
-      const list = map.get(row.arquivoId);
-      if (list) {
-        list.push(row.departamentoId);
-      } else {
-        map.set(row.arquivoId, [row.departamentoId]);
-      }
-    }
-    return map;
+    return new Map(
+      arquivoIds.map((id) => [id, adicionaisPorNome(rows.filter(({ arquivoId }) => arquivoId === id))]),
+    );
   }
 
   async countDossiesByArquivo(
@@ -228,12 +223,12 @@ export class ArquivosRepository implements IArquivoRepository {
     return users.map((user) => ({ id: user.id, nome: user.name }));
   }
 
-  async syncDepartamentos(arquivoId: string, departamentoIds: readonly string[]): Promise<void> {
+  async syncAdicionais(arquivoId: string, adicionais: readonly AdicionalNoAcesso[]): Promise<void> {
     await this.arquivoDepartmentRepo.manager.transaction(async (manager) => {
       await manager.delete(ArquivoDepartment, { arquivoId });
-      if (departamentoIds.length === 0) return;
-      const rows = departamentoIds.map((departamentoId) =>
-        manager.create(ArquivoDepartment, { arquivoId, departamentoId }),
+      if (adicionais.length === 0) return;
+      const rows = adicionais.map(({ departamentoId, tipo }) =>
+        manager.create(ArquivoDepartment, { arquivoId, departamentoId, tipo }),
       );
       await manager.save(ArquivoDepartment, rows);
     });

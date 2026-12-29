@@ -2,13 +2,14 @@
 
 import type { ReactNode } from 'react';
 import type { ArquivoDto } from '@/types';
-import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
+import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { arquivoEhDoDepartamento } from '@/lib/arquivos';
 import { SUPORTE_ARQUIVO_LABEL } from '@/lib/enderecamento';
 import { formatarDataCivil } from '@/lib/utils';
 import { ActionMenu } from '@/components/ui/action-menu';
 import { ArquivoStatusBadge } from '../arquivo-status-badge';
+import { DepartamentosAdicionaisLista } from '../departamentos-adicionais-lista';
 import { LocalDoArquivo } from '../local-do-arquivo';
 import { NivelAcessoBadge } from '../nivel-acesso-badge';
 import { useArquivoAcoes } from './use-arquivo-acoes';
@@ -29,11 +30,9 @@ function Campo({ nome, children }: { readonly nome: string; readonly children: R
 export function ArquivoDados({ arquivo }: { readonly arquivo: ArquivoDto }) {
   const { setParams } = useExplorerParams();
   const { departmentId = '' } = useActiveDepartment();
-  const nomeDepartamento = useDepartmentName();
   const { acoes, janela } = useArquivoAcoes({
     onRemovido: () => setParams({ arquivo: undefined, page: undefined }),
   });
-  const tambemVisivelPara = arquivo.departamentoIds.flatMap((id) => nomeDepartamento(id) ?? []);
 
   return (
     <>
@@ -56,8 +55,10 @@ export function ArquivoDados({ arquivo }: { readonly arquivo: ArquivoDto }) {
 
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-4 md:grid-cols-3 xl:grid-cols-5">
           <Campo nome="Departamento (dono)">{arquivo.departamentoNome}</Campo>
-          {tambemVisivelPara.length > 0 && (
-            <Campo nome="Também visível para">{tambemVisivelPara.join(', ')}</Campo>
+          {arquivo.departamentosAdicionais.length > 0 && (
+            <Campo nome="Departamentos adicionais">
+              <DepartamentosAdicionaisLista adicionais={arquivo.departamentosAdicionais} />
+            </Campo>
           )}
           <Campo nome="Localização física">
             <LocalDoArquivo arquivo={arquivo} />

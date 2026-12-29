@@ -19,6 +19,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { ArquivosIndicadoresDto, JwtPayload } from '@ged/types';
 import type { Arquivo } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { adicionaisNaAuditoria } from '../acesso/departamentos-adicionais';
 import { auditarCascataNivelAcesso } from '../nivel-acesso/auditar-cascata';
 import { ArquivosService } from './arquivos.service';
 import { CreateArquivoDto } from './dto/create-arquivo.dto';
@@ -50,16 +51,16 @@ export class ArquivosController {
     user: JwtPayload,
     departamentoId?: string,
   ): Promise<ArquivoResponseDto> {
-    const [departamentoIds, dossies, acoesDe] = await Promise.all([
-      this.arquivosService.findDepartamentoIds(arquivo.id),
+    const [departamentosAdicionais, dossies, acoesDe] = await Promise.all([
+      this.arquivosService.findAdicionais(arquivo.id),
       this.arquivosService.countDossiesByArquivo([arquivo.id], user, departamentoId),
       this.arquivosService.acoesPara(user),
     ]);
     return new ArquivoResponseDto({
       arquivo,
-      departamentoIds,
+      departamentosAdicionais,
       dossies: dossies.get(arquivo.id),
-      acoes: acoesDe(arquivo, departamentoIds),
+      acoes: acoesDe(arquivo, departamentosAdicionais),
     });
   }
 
@@ -72,18 +73,18 @@ export class ArquivosController {
   ): Promise<PaginatedArquivoResponse> {
     const result = await this.arquivosService.findAll(query, user);
     const ids = result.data.map((arquivo) => arquivo.id);
-    const [departamentoIdsByArquivo, dossiesByArquivo, acoesDe] = await Promise.all([
-      this.arquivosService.findDepartamentoIdsByArquivos(ids),
+    const [adicionaisByArquivo, dossiesByArquivo, acoesDe] = await Promise.all([
+      this.arquivosService.findAdicionaisByArquivos(ids),
       this.arquivosService.countDossiesByArquivo(ids, user, query.departamentoId),
       this.arquivosService.acoesPara(user),
     ]);
     const data = result.data.map((arquivo) => {
-      const departamentoIds = departamentoIdsByArquivo.get(arquivo.id) ?? [];
+      const departamentosAdicionais = adicionaisByArquivo.get(arquivo.id) ?? [];
       return new ArquivoResponseDto({
         arquivo,
-        departamentoIds,
+        departamentosAdicionais,
         dossies: dossiesByArquivo.get(arquivo.id),
-        acoes: acoesDe(arquivo, departamentoIds),
+        acoes: acoesDe(arquivo, departamentosAdicionais),
       });
     });
     return { data, total: result.total, page: result.page, limit: result.limit };
@@ -144,6 +145,7 @@ export class ArquivosController {
     @Body() dto: CreateArquivoDto,
   ): Promise<ArquivoResponseDto> {
     const arquivo = await this.arquivosService.create(dto, currentUser);
+    const resposta = await this.toResponse(arquivo, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'CRIAR_ARQUIVO',
@@ -156,6 +158,7 @@ export class ArquivosController {
         nome: arquivo.nome,
         departamentoId: arquivo.departamentoId,
         nivelAcesso: arquivo.nivelAcesso,
+        departamentosAdicionais: adicionaisNaAuditoria(resposta.departamentosAdicionais),
         enderecamentoId: arquivo.enderecamentoId,
         suporte: arquivo.suporte,
         responsavelId: arquivo.responsavelId,
@@ -164,7 +167,7 @@ export class ArquivosController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.toResponse(arquivo, currentUser);
+    return resposta;
   }
 
   @Patch(':id')
@@ -180,7 +183,9 @@ export class ArquivosController {
     @Body() dto: UpdateArquivoDto,
   ): Promise<ArquivoResponseDto> {
     const before = await this.arquivosService.findOne(id, currentUser);
+    const adicionaisAntes = await this.arquivosService.findAdicionais(before.id);
     const { arquivo, alteracoesEmCascata } = await this.arquivosService.update(id, dto, currentUser);
+    const adicionaisDepois = await this.arquivosService.findAdicionais(arquivo.id);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'ATUALIZAR_ARQUIVO',
@@ -191,6 +196,7 @@ export class ArquivosController {
         nome: before.nome,
         descricao: before.descricao,
         nivelAcesso: before.nivelAcesso,
+        departamentosAdicionais: adicionaisNaAuditoria(adicionaisAntes),
         enderecamentoId: before.enderecamentoId,
         suporte: before.suporte,
         responsavelId: before.responsavelId,
@@ -201,6 +207,7 @@ export class ArquivosController {
         nome: arquivo.nome,
         descricao: arquivo.descricao,
         nivelAcesso: arquivo.nivelAcesso,
+        departamentosAdicionais: adicionaisNaAuditoria(adicionaisDepois),
         enderecamentoId: arquivo.enderecamentoId,
         suporte: arquivo.suporte,
         responsavelId: arquivo.responsavelId,

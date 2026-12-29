@@ -1,5 +1,5 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import type { OpcoesDeAcessoDto } from '@ged/types';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import type { DepartamentoAdicionalDto, OpcoesDeAcessoDto } from '@ged/types';
 import { NIVEL_ACESSO } from '@/types';
 import { useOpcoesDeAcesso } from '../../hooks/use-documents';
 import { ConfidentialitySection, type ConfidentialitySectionValue } from './confidentiality-section';
@@ -13,6 +13,7 @@ jest.mock('next-auth/react', () => ({
 
 jest.mock('../../hooks/use-documents', () => ({ useOpcoesDeAcesso: jest.fn() }));
 
+const JURIDICO: DepartamentoAdicionalDto = { departamentoId: 'dep-2', nome: 'Jurídico', tipo: 'LEITURA' };
 const ANA = { id: 'user-1', nome: 'Ana Souza', email: 'ana@test.com' };
 const BRUNO = { id: 'user-2', nome: 'Bruno Lima', email: 'bruno@test.com' };
 const CARLA = { id: 'user-3', nome: 'Carla Reis', email: 'carla@test.com' };
@@ -31,7 +32,7 @@ beforeEach(() => {
 function baseValue(overrides?: Partial<ConfidentialitySectionValue>): ConfidentialitySectionValue {
   return {
     nivelAcesso: NIVEL_ACESSO.RESTRITO,
-    accessDepartamentoIds: [],
+    departamentosAdicionais: [],
     accessUserIds: [],
     exigeCadastro: false,
     destaque: false,
@@ -68,7 +69,7 @@ describe('ConfidentialitySection', () => {
     );
 
     expect(screen.getByText('Departamentos adicionais com acesso')).toBeInTheDocument();
-    expect(screen.getByText('Eles podem ver e baixar. O departamento do documento sempre tem acesso.')).toBeInTheDocument();
+    expect(screen.getByText(/^Leitura: ver e baixar\. Edição: também/)).toBeInTheDocument();
     expect(screen.queryByText('Usuários com acesso')).not.toBeInTheDocument();
   });
 
@@ -112,7 +113,7 @@ describe('ConfidentialitySection', () => {
     expect(destaque).not.toBeDisabled();
   });
 
-  it('clears accessDepartamentoIds/accessUserIds when the level changes', () => {
+  it('clears departamentosAdicionais/accessUserIds when the level changes', () => {
     const onChange = jest.fn();
     render(
       <ConfidentialitySection
@@ -133,7 +134,7 @@ describe('ConfidentialitySection', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith({
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
-      accessDepartamentoIds: [],
+      departamentosAdicionais: [],
       accessUserIds: [],
       exigeCadastro: false,
       destaque: false,
@@ -144,7 +145,7 @@ describe('ConfidentialitySection', () => {
     const onChange = jest.fn();
     render(
       <ConfidentialitySection
-        value={baseValue({ nivelAcesso: NIVEL_ACESSO.RESTRITO, accessDepartamentoIds: ['dep-1'] })}
+        value={baseValue({ nivelAcesso: NIVEL_ACESSO.RESTRITO, departamentosAdicionais: [JURIDICO] })}
         onChange={onChange}
         canManage
         departamentoId="dep-1"
@@ -156,7 +157,7 @@ describe('ConfidentialitySection', () => {
 
     expect(onChange).toHaveBeenCalledWith({
       nivelAcesso: NIVEL_ACESSO.SIGILOSO,
-      accessDepartamentoIds: [],
+      departamentosAdicionais: [],
       accessUserIds: ['user-1'],
       exigeCadastro: false,
       destaque: false,
@@ -228,22 +229,75 @@ describe('ConfidentialitySection', () => {
     });
   });
 
-  it('should keep the released departamentos that are not offered, and not offer the one of the document', () => {
-    const onChange = jest.fn();
-    render(
-      <ConfidentialitySection
-        value={baseValue({ accessDepartamentoIds: ['dep-9'] })}
-        onChange={onChange}
-        canManage
-        departamentoId="dep-1"
-      />,
-    );
+  describe('Departamentos adicionais', () => {
+    const abrir = (departamentosAdicionais: DepartamentoAdicionalDto[]) => {
+      const onChange = jest.fn();
+      render(
+        <ConfidentialitySection
+          value={baseValue({ departamentosAdicionais })}
+          onChange={onChange}
+          canManage
+          departamentoId="dep-1"
+        />,
+      );
+      return onChange;
+    };
+    const tipo = (departamento: string, nome: string) =>
+      within(screen.getByRole('group', { name: `Tipo de acesso de ${departamento}` })).getByRole('radio', { name: nome });
 
-    expect(screen.getByText('Mais 1 departamento desativado continua liberado.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Departamentos adicionais com acesso' }));
-    expect(screen.queryByRole('option', { name: 'Financeiro' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('option', { name: 'Jurídico' }));
+    it('should offer every one but that of the document, and add it in Leitura', () => {
+      const onChange = abrir([]);
 
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ accessDepartamentoIds: ['dep-2', 'dep-9'] }));
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Departamentos adicionais com acesso' }));
+      expect(screen.getAllByRole('option').map((opcao) => opcao.textContent)).toEqual(['Jurídico']);
+      fireEvent.click(screen.getByRole('option', { name: 'Jurídico' }));
+
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ departamentosAdicionais: [JURIDICO] }));
+    });
+
+    it('should change the type of one and leave the others', () => {
+      const RH: DepartamentoAdicionalDto = { departamentoId: 'dep-3', nome: 'RH', tipo: 'EDICAO' };
+      const onChange = abrir([JURIDICO, RH]);
+
+      expect(tipo('Jurídico', 'Leitura')).toBeChecked();
+      expect(tipo('RH', 'Edição')).toBeChecked();
+      fireEvent.click(tipo('Jurídico', 'Edição'));
+
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({ departamentosAdicionais: [{ ...JURIDICO, tipo: 'EDICAO' }, RH] }),
+      );
+    });
+
+    it('should keep, by name, those that are not offered any more, and the type of those already chosen', () => {
+      const ANTIGO: DepartamentoAdicionalDto = { departamentoId: 'dep-9', nome: 'Almoxarifado', tipo: 'EDICAO' };
+      opcoes({ departamentos: [...OPCOES.departamentos, { id: 'dep-3', nome: 'RH' }] });
+      const onChange = abrir([ANTIGO, { ...JURIDICO, tipo: 'EDICAO' }]);
+
+      expect(screen.getByText('Almoxarifado').closest('li')).toHaveTextContent('Desativado');
+      expect(tipo('Almoxarifado', 'Edição')).toBeChecked();
+      fireEvent.click(screen.getByRole('button', { name: 'Departamentos adicionais com acesso' }));
+      fireEvent.click(screen.getByRole('option', { name: 'RH' }));
+
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({
+          departamentosAdicionais: [
+            ANTIGO,
+            { ...JURIDICO, tipo: 'EDICAO' },
+            { departamentoId: 'dep-3', nome: 'RH', tipo: 'LEITURA' },
+          ],
+        }),
+      );
+    });
+
+    it('should take out only the one that is unchosen', () => {
+      const ANTIGO: DepartamentoAdicionalDto = { departamentoId: 'dep-9', nome: 'Almoxarifado', tipo: 'LEITURA' };
+      const onChange = abrir([ANTIGO, JURIDICO]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Departamentos adicionais com acesso' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Jurídico' }));
+
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ departamentosAdicionais: [ANTIGO] }));
+    });
   });
 });

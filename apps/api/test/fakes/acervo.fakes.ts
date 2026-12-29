@@ -28,7 +28,7 @@ function ve(banco: BancoFalso, acesso: Acesso, documento: Document): boolean {
     nivelAcesso: documento.nivelAcesso,
     departamentoId: documento.departamentoId,
     criadoPor: documento.criadoPor,
-    departamentosAdicionais: banco.linhas(DocumentAccessDepartment).filter(doDocumento).map((l) => l.departamentoId),
+    departamentosAdicionais: banco.linhas(DocumentAccessDepartment).filter(doDocumento),
     pessoasLiberadas: banco.linhas(DocumentAccessUser).filter(doDocumento).map((l) => l.usuarioId),
     exclusaoPedidaPor: documento.exclusaoSolicitadaPor,
   });
@@ -100,13 +100,12 @@ export class ArquivosEmMemoria extends ArquivosRepository {
   }
 
   override async findAll({ acesso, departamentoId }: ConsultaDeArquivos): Promise<PaginatedArquivos> {
-    const adicionais = (id: string) =>
-      this.banco.linhas(ArquivoDepartment).flatMap((l) => (l.arquivoId === id ? [l.departamentoId] : []));
     const visiveis = this.banco.linhas(Arquivo).filter((arquivo) => {
-      const departamentosAdicionais = adicionais(arquivo.id);
+      const departamentosAdicionais = this.banco.linhas(ArquivoDepartment).filter((l) => l.arquivoId === arquivo.id);
       return (
         podeNoArquivo(acesso, 'VISUALIZAR', { departamentoId: arquivo.departamentoId, departamentosAdicionais }) &&
-        (departamentoId === undefined || [arquivo.departamentoId, ...departamentosAdicionais].includes(departamentoId))
+        (departamentoId === undefined ||
+          [arquivo, ...departamentosAdicionais].some((dele) => dele.departamentoId === departamentoId))
       );
     });
     const lidos = await Promise.all(visiveis.map(({ id }) => this.findById(id)));
@@ -157,7 +156,7 @@ export class ArquivosEmMemoria extends ArquivosRepository {
 
 /** A gravação do Arquivo novo, sem a sequência do código, que é SQL. */
 export function criarArquivoEm(banco: BancoFalso): (dados: CreateArquivoData) => Promise<Arquivo> {
-  return ({ departamentoIds = [], ...dados }) => {
+  return ({ departamentosAdicionais, ...dados }) => {
     const sequencia = banco.linhas(Arquivo).length + 1;
     const arquivo = banco.inserir(Arquivo, {
       ...arquivoAberto(sequencia),
@@ -165,8 +164,8 @@ export function criarArquivoEm(banco: BancoFalso): (dados: CreateArquivoData) =>
       nivelAcesso: dados.nivelAcesso ?? 'RESTRITO',
       descricao: dados.descricao ?? null,
     });
-    for (const departamentoId of departamentoIds) {
-      banco.inserir(ArquivoDepartment, { arquivoId: arquivo.id, departamentoId });
+    for (const adicional of departamentosAdicionais) {
+      banco.inserir(ArquivoDepartment, { arquivoId: arquivo.id, ...adicional });
     }
     return Promise.resolve(arquivo);
   };

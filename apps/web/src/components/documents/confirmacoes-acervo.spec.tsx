@@ -28,7 +28,7 @@ jest.mock('@/lib/api-client', () => ({
 const api = jest.mocked(apiClient);
 const DATAS = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
 const ARQUIVO = {
-  id: 'a1', codigo: 'FIN-2026-001', ano: 2026, nome: 'Contratos', descricao: null, departamentoId: 'dep', departamentoNome: 'Financeiro', departamentoIds: [],
+  id: 'a1', codigo: 'FIN-2026-001', ano: 2026, nome: 'Contratos', descricao: null, departamentoId: 'dep', departamentoNome: 'Financeiro', departamentosAdicionais: [],
   status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'FISICO', enderecamentoId: null, responsavel: null,
   dataAbertura: '2026-01-02', dataEncerramento: null, dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO, ...DATAS,
 };
@@ -41,7 +41,7 @@ const DOCUMENTO = {
   id: 'doc-1', nome: 'Contrato', descricao: null, validade: null, nivelAcesso: 'PUBLICO', departamentoId: 'dep', classeId: null,
   classe: null, dossieId: null, numeroProtocolo: '2026/000001', hashSha256: null, dataDocumento: '2026-01-01', origem: null,
   tipoDocumental: null, interessadoNome: null, interessadoDocumento: null, fase: 'CORRENTE', faseDesde: '2026-01-01',
-  arquivoNome: 'c.pdf', arquivoMimeType: 'application/pdf', arquivoTamanho: 10, isActive: true, acessoDepartamentoIds: [],
+  arquivoNome: 'c.pdf', arquivoMimeType: 'application/pdf', arquivoTamanho: 10, isActive: true, departamentosAdicionais: [],
   acessoUsuarioIds: [], acoes: ['EXCLUIR', 'GERENCIAR_LIXEIRA', 'APROVAR_EXCLUSAO'], excluidoEm: '2026-06-01T12:00:00Z',
   exclusaoPendente: { solicitadaEm: '2026-06-01T12:00:00Z', solicitadaPor: 'outro', motivo: 'Duplicado' }, ...DATAS,
 };

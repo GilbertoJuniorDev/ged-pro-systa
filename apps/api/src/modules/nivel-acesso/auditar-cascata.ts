@@ -1,3 +1,4 @@
+import { adicionaisNaAuditoria } from '../acesso/departamentos-adicionais';
 import type { AuditLogsService } from '../audit-logs/audit-logs.service';
 import type { AlteracaoNivelAcesso } from './nivel-acesso-cascata.service';
 
@@ -20,13 +21,22 @@ export function auditarCascataNivelAcesso(
   contexto: ContextoAuditoria,
 ): void {
   for (const alteracao of alteracoes) {
+    const retirados = alteracao.adicionaisRetirados ?? [];
+    const perdeuAdicionais = retirados.length > 0;
     void auditLogsService.log({
       usuarioId: contexto.usuarioId,
       acao: 'ELEVAR_NIVEL_ACESSO_EM_CASCATA',
       entidade: alteracao.entidade,
       entidadeId: alteracao.entidadeId,
-      dadosAnteriores: { nivelAcesso: alteracao.nivelAnterior },
-      dadosNovos: { nivelAcesso: alteracao.nivelNovo, origem: { ...origem } },
+      dadosAnteriores: {
+        nivelAcesso: alteracao.nivelAnterior,
+        ...(perdeuAdicionais && { departamentosAdicionais: adicionaisNaAuditoria(retirados) }),
+      },
+      dadosNovos: {
+        nivelAcesso: alteracao.nivelNovo,
+        ...(perdeuAdicionais && { departamentosAdicionais: [] }),
+        origem: { ...origem },
+      },
       ipCliente: contexto.ipCliente,
       userAgent: contexto.userAgent,
     });

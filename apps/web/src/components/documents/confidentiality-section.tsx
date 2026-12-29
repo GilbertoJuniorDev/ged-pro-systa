@@ -2,6 +2,7 @@
 
 import { Lock } from 'lucide-react';
 import { NIVEL_ACESSO, isNivelAcesso, type NivelAcesso } from '@/types';
+import type { DepartamentoAdicionalDto } from '@ged/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useOpcoesDeAcesso } from '@/hooks/use-documents';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
@@ -13,7 +14,7 @@ import { PublicoFields } from './publico-fields';
 
 export interface ConfidentialitySectionValue {
   nivelAcesso: NivelAcesso;
-  accessDepartamentoIds: string[];
+  departamentosAdicionais: DepartamentoAdicionalDto[];
   accessUserIds: string[];
   exigeCadastro: boolean;
   destaque: boolean;
@@ -65,7 +66,7 @@ export function ConfidentialitySection({
     onChange({
       ...value,
       nivelAcesso: next,
-      accessDepartamentoIds: [],
+      departamentosAdicionais: [],
       accessUserIds: next === NIVEL_ACESSO.SIGILOSO ? [...new Set(incluidos)] : [],
       exigeCadastro: staysPublico ? value.exigeCadastro : false,
       destaque: staysPublico ? value.destaque : false,
@@ -114,9 +115,10 @@ export function ConfidentialitySection({
           {isRestrito && (
             <DepartamentosAdicionaisField
               departamentoId={departamentoId}
-              opcoes={opcoes.data}
-              values={value.accessDepartamentoIds}
-              onChange={(accessDepartamentoIds) => onChange({ ...value, accessDepartamentoIds })}
+              departamentos={opcoes.data?.departamentos}
+              values={value.departamentosAdicionais}
+              onChange={(departamentosAdicionais) => onChange({ ...value, departamentosAdicionais })}
+              explicacao="Leitura: ver e baixar. Edição: também o que o perfil da pessoa nesse departamento permite, menos excluir, mudar o nível de acesso e mudar os departamentos."
             />
           )}
           {isSigiloso && (

@@ -63,7 +63,7 @@ describe('DossiesService', () => {
   let service: DossiesService;
   let mockRepository: jest.Mocked<IDossieRepository>;
   let mockDepartmentRepository: { findOne: jest.Mock };
-  let mockArquivoRepository: { findById: jest.Mock; findDepartamentoIds: jest.Mock };
+  let mockArquivoRepository: { findById: jest.Mock; findAdicionais: jest.Mock };
   // Onde o VIEWER tem perfil, e o que ele permite; sem dizer, tudo menos "Acessar sigilosos".
   let departamentos: readonly string[];
   let permissoes: readonly PermissaoDoDepartamento[] | undefined;
@@ -92,7 +92,7 @@ describe('DossiesService', () => {
 
     mockArquivoRepository = {
       findById: jest.fn(),
-      findDepartamentoIds: jest.fn().mockResolvedValue([]),
+      findAdicionais: jest.fn().mockResolvedValue([]),
     };
 
     departamentos = ['dept-1'];

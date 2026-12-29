@@ -11,10 +11,17 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import type { Arquivo, NivelAcesso, SuporteArquivo } from '@ged/database';
 import { ARQUIVO_STATUS, Department, NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@ged/database';
-import type { AcaoNoArquivo, ArquivosIndicadoresDto, JwtPayload } from '@ged/types';
+import type {
+  AcaoNoArquivo,
+  ArquivosIndicadoresDto,
+  DepartamentoAdicionalDto,
+  DepartamentoAdicionalInput,
+  JwtPayload,
+} from '@ged/types';
 import { departamentosQueVe, temEmAlgumDepartamento, type Acesso } from '../acesso/acesso';
 import { acoesNoArquivo, podeNoArquivo, type ArquivoNoAcesso } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { ContaAtualService } from '../acesso/conta-atual.service';
+import { adicionaisPedidos, mesmosAdicionais, type AdicionalNoAcesso } from '../acesso/departamentos-adicionais';
 import { NIVEIS_CONFIDENCIAIS } from '../nivel-acesso/nivel-acesso';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '../classes/classes.service';
@@ -44,7 +51,7 @@ export interface CreateArquivoInput {
   // Ausente = hoje.
   readonly dataAbertura?: string;
   readonly departamentoId: string;
-  readonly departamentoIds?: readonly string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly nivelAcesso?: NivelAcesso;
 }
 
@@ -55,7 +62,7 @@ export interface UpdateArquivoInput {
   readonly suporte?: SuporteArquivo;
   readonly responsavelId?: string | null;
   readonly dataAbertura?: string;
-  readonly departamentoIds?: readonly string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly nivelAcesso?: NivelAcesso;
 }
 
@@ -122,7 +129,7 @@ export class ArquivosService {
   /** O que a pessoa pode fazer em cada Arquivo, dados os seus departamentos adicionais (`acoes`). */
   async acoesPara(
     user: JwtPayload,
-  ): Promise<(arquivo: Arquivo, departamentosAdicionais: readonly string[]) => readonly AcaoNoArquivo[]> {
+  ): Promise<(arquivo: Arquivo, departamentosAdicionais: readonly AdicionalNoAcesso[]) => readonly AcaoNoArquivo[]> {
     const acesso = await this.contaAtual.acesso(user);
     return ({ departamentoId }, departamentosAdicionais) =>
       acoesNoArquivo(acesso, { departamentoId, departamentosAdicionais });
@@ -134,13 +141,13 @@ export class ArquivosService {
 
   // Quem não vê recebe 404, como se ele não existisse; quem vê, mas não pode fazer tudo isto, 403.
   private async carregarPara(
-    acoesDe: (arquivo: Arquivo, departamentosAdicionais: readonly string[]) => readonly AcaoNoArquivo[],
+    acoesDe: (arquivo: Arquivo, departamentosAdicionais: readonly AdicionalNoAcesso[]) => readonly AcaoNoArquivo[],
     id: string,
     acesso: Acesso,
   ): Promise<Arquivo> {
     const arquivo = await this.carregar(id);
     const { departamentoId } = arquivo;
-    const departamentosAdicionais = await this.arquivoRepository.findDepartamentoIds(arquivo.id);
+    const departamentosAdicionais = await this.arquivoRepository.findAdicionais(arquivo.id);
     if (!podeNoArquivo(acesso, 'VISUALIZAR', { departamentoId, departamentosAdicionais })) {
       throw new NotFoundException('Arquivo não encontrado');
     }
@@ -190,12 +197,12 @@ export class ArquivosService {
     }
   }
 
-  findDepartamentoIds(id: string): Promise<string[]> {
-    return this.arquivoRepository.findDepartamentoIds(id);
+  findAdicionais(id: string): Promise<DepartamentoAdicionalDto[]> {
+    return this.arquivoRepository.findAdicionais(id);
   }
 
-  findDepartamentoIdsByArquivos(ids: readonly string[]): Promise<Map<string, string[]>> {
-    return this.arquivoRepository.findDepartamentoIdsByArquivos(ids);
+  findAdicionaisByArquivos(ids: readonly string[]): Promise<Map<string, DepartamentoAdicionalDto[]>> {
+    return this.arquivoRepository.findAdicionaisByArquivos(ids);
   }
 
   // Com departamento, `visiveis` é o total da lista de Dossiês do Arquivo nesse departamento.
@@ -209,15 +216,16 @@ export class ArquivosService {
   }
 
   async create(dados: CreateArquivoInput, user: JwtPayload): Promise<Arquivo> {
+    const departamentoId = dados.departamentoId.toLowerCase();
     const data = {
       ...dados,
-      departamentoId: dados.departamentoId.toLowerCase(),
-      departamentoIds: dados.departamentoIds?.map((id) => id.toLowerCase()),
+      departamentoId,
+      departamentosAdicionais: adicionaisPedidos(dados.departamentosAdicionais ?? [], departamentoId, []),
     };
     const acesso = await this.contaAtual.acesso(user);
     exigir(
       ['GERENCIAR_ARQUIVOS', ...nivelEscolhido(data.nivelAcesso, NIVEL_ACESSO.RESTRITO)],
-      { departamentoId: data.departamentoId, departamentosAdicionais: [] },
+      { departamentoId, departamentosAdicionais: [] },
       acesso,
     );
     const responsavelId = data.responsavelId === undefined ? user.sub : data.responsavelId;
@@ -249,19 +257,12 @@ export class ArquivosService {
     }
     await this.assertLocalEResponsavel(data, acesso);
 
-    const { departamentoIds, nivelAcesso, ...scalar } = data;
+    const { departamentosAdicionais, nivelAcesso, ...scalar } = data;
 
-    if (departamentoIds !== undefined) {
-      const extra = adicionaisPedidos(departamentoIds, current);
-      if (extra.length > 0) {
-        const found = await this.departmentRepository.find({ where: { id: In(extra) } });
-        if (found.length !== extra.length) {
-          throw new BadRequestException(
-            'Um ou mais departamentos vinculados não foram encontrados',
-          );
-        }
-      }
-      await this.arquivoRepository.syncDepartamentos(current.id, extra);
+    if (departamentosAdicionais !== undefined) {
+      const atuais = await this.arquivoRepository.findAdicionais(current.id);
+      const pedidos = adicionaisPedidos(departamentosAdicionais ?? [], current.departamentoId, atuais);
+      if (!mesmosAdicionais(pedidos, atuais)) await this.gravarAdicionais(current.id, pedidos);
     }
 
     const hasScalarChanges = Object.values(scalar).some((value) => value !== undefined);
@@ -275,6 +276,17 @@ export class ArquivosService {
     }
     const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoArquivo(current.id, nivelAlvo);
     return { arquivo: await this.carregar(current.id), alteracoesEmCascata };
+  }
+
+  private async gravarAdicionais(id: string, adicionais: readonly AdicionalNoAcesso[]): Promise<void> {
+    const ids = adicionais.map(({ departamentoId }) => departamentoId);
+    if (ids.length > 0) {
+      const found = await this.departmentRepository.find({ where: { id: In(ids) } });
+      if (found.length !== ids.length) {
+        throw new BadRequestException('Um ou mais departamentos vinculados não foram encontrados');
+      }
+    }
+    await this.arquivoRepository.syncAdicionais(id, adicionais);
   }
 
   // Encerrar o Arquivo vale como encerramento dos seus Dossiês ainda abertos: inicia a
@@ -342,18 +354,17 @@ function nivelEscolhido(nivel: NivelAcesso | null | undefined, atual: NivelAcess
   return (nivel ?? atual) === atual ? [] : ['GERENCIAR_NIVEL_ACESSO'];
 }
 
-const adicionaisPedidos = (ids: readonly string[] | null, { departamentoId }: Arquivo): string[] =>
-  [...new Set((ids ?? []).map((id) => id.toLowerCase()))].filter((id) => id !== departamentoId);
-
-// Cada parte do pedido, a sua permissão. O nível e os departamentos enviados como já estão não exigem nada.
+// Cada parte do pedido, a sua permissão. O nível e os departamentos (com o tipo de cada um) enviados como
+// já estão não exigem nada.
 function acoesExigidas(
-  { nivelAcesso, departamentoIds, ...dados }: UpdateArquivoInput,
+  { nivelAcesso, departamentosAdicionais, ...dados }: UpdateArquivoInput,
   atual: Arquivo,
-  adicionais: readonly string[],
+  adicionais: readonly AdicionalNoAcesso[],
 ): readonly AcaoNoArquivo[] {
   const edita = Object.values(dados).some((valor) => valor !== undefined);
-  const pedidos = departamentoIds === undefined ? adicionais : adicionaisPedidos(departamentoIds, atual);
-  const mudaDepartamentos = pedidos.length !== adicionais.length || pedidos.some((id) => !adicionais.includes(id));
+  const mudaDepartamentos =
+    departamentosAdicionais !== undefined &&
+    !mesmosAdicionais(adicionaisPedidos(departamentosAdicionais ?? [], atual.departamentoId, adicionais), adicionais);
   const exigidas: readonly AcaoNoArquivo[] = [
     ...(edita ? (['GERENCIAR_ARQUIVOS'] as const) : []),
     ...(mudaDepartamentos ? (['MUDAR_DEPARTAMENTOS'] as const) : []),

@@ -73,7 +73,7 @@ function baseDocument(overrides?: Partial<DocumentDto>): DocumentDto {
     destaque: false,
     exigeCadastro: false,
     acoes: ['GERENCIAR_NIVEL_ACESSO'],
-    acessoDepartamentoIds: [DEPARTAMENTO_EXTRA_ID],
+    departamentosAdicionais: [{ departamentoId: DEPARTAMENTO_EXTRA_ID, nome: 'Jurídico', tipo: 'EDICAO' }],
     acessoUsuarioIds: [],
     exclusaoPendente: null,
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -100,9 +100,9 @@ describe('EditConfidentialityDialog', () => {
 
     // Nível pré-selecionado: Restrito.
     expect(screen.getByRole('button', { name: 'Restrito' })).toBeInTheDocument();
-    // Departamento adicional pré-selecionado (dep-2 = Jurídico) exibido como chip.
     expect(screen.getByText('Departamentos adicionais com acesso')).toBeInTheDocument();
-    expect(screen.getByText('Jurídico')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Departamentos adicionais com acesso' })).toHaveTextContent('Jurídico');
+    expect(screen.getByRole('radio', { name: 'Edição' })).toBeChecked();
   });
 
   it('submits the edited payload via useUpdateDocument().mutate and closes the dialog on success', async () => {
@@ -121,7 +121,7 @@ describe('EditConfidentialityDialog', () => {
           id: DOC_ID,
           payload: {
             nivelAcesso: 'RESTRITO',
-            accessDepartamentoIds: [DEPARTAMENTO_EXTRA_ID],
+            departamentosAdicionais: [{ departamentoId: DEPARTAMENTO_EXTRA_ID, tipo: 'EDICAO' }],
             accessUserIds: [],
             exigeCadastro: false,
             destaque: false,

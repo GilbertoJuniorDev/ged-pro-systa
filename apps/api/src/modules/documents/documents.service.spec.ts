@@ -21,7 +21,7 @@ import {
   UNIDADE_PRAZO,
 } from '@ged/database';
 import type { Temporalidade } from '@ged/database';
-import type { JwtPayload, PermissaoDoDepartamento } from '@ged/types';
+import type { JwtPayload, PermissaoDoDepartamento, TipoDeAcesso } from '@ged/types';
 import { STORAGE_SERVICE, type IStorageService } from '../storage/interfaces/storage.interface';
 import { ClassesService } from '../classes/classes.service';
 import { DocumentsService } from './documents.service';
@@ -40,8 +40,12 @@ const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
 });
 
 // Um adicional e uma liberação individual, como vêm do banco.
-const adicional = (departamentoId: string): DocumentAccessDepartment =>
-  ({ documentId: 'doc-1', departamentoId }) as DocumentAccessDepartment;
+const adicional = (
+  departamentoId: string,
+  nome = departamentoId,
+  tipo: TipoDeAcesso = 'LEITURA',
+): DocumentAccessDepartment =>
+  ({ documentId: 'doc-1', departamentoId, departamento: { nome }, tipo }) as DocumentAccessDepartment;
 const liberacao = (usuarioId: string): DocumentAccessUser =>
   ({ documentId: 'doc-1', usuarioId }) as DocumentAccessUser;
 
@@ -1040,8 +1044,10 @@ describe('DocumentsService', () => {
       expect(applyConfidentiality.execute).toHaveBeenCalledWith(
         {
           documentId: 'doc-1',
+          departamentoId: current.departamentoId,
+          nivelAtual: NIVEL_ACESSO.RESTRITO,
           requestedNivelAcesso: NIVEL_ACESSO.PUBLICO,
-          requestedAccessDepartamentoIds: undefined,
+          requestedAdicionais: undefined,
           requestedAccessUserIds: undefined,
           actingUser,
         },
@@ -1055,10 +1061,7 @@ describe('DocumentsService', () => {
       expect(result.nivelAcesso).toBe(NIVEL_ACESSO.PUBLICO);
     });
 
-    it('falls back to the document current nivelAcesso when only grant fields are requested (does not leave it undefined)', async () => {
-      // Regression guard: leaving requestedNivelAcesso undefined here would resolve to
-      // RESTRITO inside ApplyDocumentConfidentialityUseCase and silently wipe an existing
-      // SIGILOSO document's grants instead of just updating the access-user list.
+    it('should say which level the document has when only grant fields are requested', async () => {
       const current = makeDocument({ nivelAcesso: NIVEL_ACESSO.SIGILOSO });
       const actingUser = makeJwtPayload({ role: ROLE.ADMIN });
       documentRepository.findById.mockResolvedValue(current);
@@ -1073,8 +1076,10 @@ describe('DocumentsService', () => {
       expect(applyConfidentiality.execute).toHaveBeenCalledWith(
         {
           documentId: 'doc-1',
-          requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
-          requestedAccessDepartamentoIds: undefined,
+          departamentoId: current.departamentoId,
+          nivelAtual: NIVEL_ACESSO.SIGILOSO,
+          requestedNivelAcesso: undefined,
+          requestedAdicionais: undefined,
           requestedAccessUserIds: ['user-9'],
           actingUser,
         },
@@ -1498,36 +1503,38 @@ describe('DocumentsService', () => {
       expect(dto.exigeCadastro).toBe(false);
     });
 
-    it('defaults acessoDepartamentoIds and acessoUsuarioIds to [] when no grants argument is passed', () => {
+    it('defaults departamentosAdicionais and acessoUsuarioIds to [] when no grants argument is passed', () => {
       const dto = service.toResponseDto(makeDocument());
 
-      expect(dto.acessoDepartamentoIds).toEqual([]);
+      expect(dto.departamentosAdicionais).toEqual([]);
       expect(dto.acessoUsuarioIds).toEqual([]);
     });
 
     it('passes the provided grants through when a second argument is given', () => {
-      const dto = service.toResponseDto(makeDocument(), {
-        acessoDepartamentoIds: ['dept-1', 'dept-2'],
-        acessoUsuarioIds: ['user-9'],
-      });
+      const departamentosAdicionais = [{ departamentoId: 'dept-1', nome: 'RH', tipo: 'LEITURA' }] as const;
 
-      expect(dto.acessoDepartamentoIds).toEqual(['dept-1', 'dept-2']);
+      const dto = service.toResponseDto(makeDocument(), { departamentosAdicionais, acessoUsuarioIds: ['user-9'] });
+
+      expect(dto.departamentosAdicionais).toEqual(departamentosAdicionais);
       expect(dto.acessoUsuarioIds).toEqual(['user-9']);
     });
   });
 
   describe('getAccessGrants', () => {
-    it('maps document_access_departments and document_access_users rows to id arrays', async () => {
+    it('should tell the departamentos adicionais by name, with the type of each, and the people', async () => {
       documentAccessDepartmentRepo.find.mockResolvedValue([
-        adicional('dept-1'),
-        adicional('dept-2'),
+        adicional('dept-1', 'Tesouraria', 'EDICAO'),
+        adicional('dept-2', 'Água', 'LEITURA'),
       ]);
       documentAccessUserRepo.find.mockResolvedValue([liberacao('user-9')]);
 
       const result = await service.getAccessGrants('doc-1');
 
       expect(result).toEqual({
-        acessoDepartamentoIds: ['dept-1', 'dept-2'],
+        departamentosAdicionais: [
+          { departamentoId: 'dept-2', nome: 'Água', tipo: 'LEITURA' },
+          { departamentoId: 'dept-1', nome: 'Tesouraria', tipo: 'EDICAO' },
+        ],
         acessoUsuarioIds: ['user-9'],
       });
     });
@@ -1538,7 +1545,7 @@ describe('DocumentsService', () => {
 
       const result = await service.getAccessGrants('doc-1');
 
-      expect(result).toEqual({ acessoDepartamentoIds: [], acessoUsuarioIds: [] });
+      expect(result).toEqual({ departamentosAdicionais: [], acessoUsuarioIds: [] });
     });
   });
 });

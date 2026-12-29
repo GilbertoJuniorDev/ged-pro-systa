@@ -83,7 +83,7 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
     destaque: false,
     exigeCadastro: false,
     situacao: null,
-    acessoDepartamentoIds: [],
+    departamentosAdicionais: [],
     acessoUsuarioIds: [],
     exclusaoPendente: null,
     ...overrides,
@@ -102,7 +102,8 @@ const makeHttpRequest = (overrides: Partial<HttpRequest> = {}): HttpRequest => (
   ...overrides,
 });
 
-const SEM_LIBERACOES = { acessoDepartamentoIds: [], acessoUsuarioIds: [] };
+const SEM_LIBERACOES = { departamentosAdicionais: [], acessoUsuarioIds: [] };
+const RH = { departamentoId: 'dept-1', nome: 'RH', tipo: 'LEITURA' } as const;
 
 /** O que o serviço diz que a pessoa pode fazer no Documento devolvido. */
 const alcanceCom = (liberacoes: LiberacoesDeAcesso) => () => ({
@@ -137,7 +138,7 @@ describe('DocumentsController', () => {
       restaurar: jest.fn(),
       getDownload: jest.fn(),
       toResponseDto: jest.fn(),
-      getAccessGrants: jest.fn(),
+      getAccessGrants: jest.fn().mockResolvedValue(SEM_LIBERACOES),
       exibeCicloDeVida: jest.fn().mockResolvedValue(true),
       nomesDoDocumento: jest.fn().mockResolvedValue({ departamentoNome: null, protocoladoPor: null }),
     };
@@ -253,7 +254,7 @@ describe('DocumentsController', () => {
 
     it('loads access grants and passes them to toResponseDto', async () => {
       const document = makeDocument();
-      const grants = { acessoDepartamentoIds: ['dept-1'], acessoUsuarioIds: ['user-1'] };
+      const grants = { departamentosAdicionais: [RH], acessoUsuarioIds: ['user-1'] };
       documentsService.findOne.mockResolvedValue(document);
       documentsService.alcanceDe.mockResolvedValue(alcanceCom(grants));
       documentsService.toResponseDto.mockReturnValue(makeResponseDto(grants));
@@ -261,7 +262,7 @@ describe('DocumentsController', () => {
       const result = await controller.findOne('doc-1', makeJwtPayload());
 
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(document, grants, true);
-      expect(result.acessoDepartamentoIds).toEqual(['dept-1']);
+      expect(result.departamentosAdicionais).toEqual([RH]);
       expect(result.acessoUsuarioIds).toEqual(['user-1']);
     });
   });
@@ -394,8 +395,8 @@ describe('DocumentsController', () => {
     it('logs the access grants before and after, and answers with what the user can do now', async () => {
       const before = makeDocument();
       const updated = makeDocument({ nome: 'Contrato Renovado' });
-      const grantsBefore = { acessoDepartamentoIds: ['dept-1'], acessoUsuarioIds: [] };
-      const grantsAfter = { acessoDepartamentoIds: ['dept-1', 'dept-2'], acessoUsuarioIds: [] };
+      const grantsBefore = { departamentosAdicionais: [RH], acessoUsuarioIds: [] };
+      const grantsAfter = { departamentosAdicionais: [{ ...RH, tipo: 'EDICAO' as const }], acessoUsuarioIds: [] };
       documentsService.findOne.mockResolvedValue(before);
       documentsService.getAccessGrants
         .mockResolvedValueOnce(grantsBefore)
@@ -413,8 +414,8 @@ describe('DocumentsController', () => {
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(updated, grantsAfter, true);
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
-          dadosAnteriores: expect.objectContaining(grantsBefore),
-          dadosNovos: expect.objectContaining(grantsAfter),
+          dadosAnteriores: expect.objectContaining({ departamentosAdicionais: ['RH: Leitura'], acessoUsuarioIds: [] }),
+          dadosNovos: expect.objectContaining({ departamentosAdicionais: ['RH: Edição'], acessoUsuarioIds: [] }),
         }),
       );
     });

@@ -97,6 +97,7 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
   moduloId: { label: 'Módulo (ID)' },
   departamentoId: { label: 'Departamento (ID)' },
   departamentoIds: { label: 'Departamentos (IDs)' },
+  departamentosAdicionais: { label: 'Departamentos adicionais' },
   icone: {
     label: 'Ícone',
     escrever: opcoes(Object.fromEntries(Object.entries(ICON_OPTIONS).map(([icone, { label }]) => [icone, label]))),

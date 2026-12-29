@@ -78,7 +78,9 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
         arquivoTamanho: 1,
       });
       if (caso.adicional) {
-        await manager.insert(DocumentAccessDepartment, { documentId, departamentoId: DEPARTAMENTOS.adicional });
+        await manager.insert(DocumentAccessDepartment, {
+          documentId, departamentoId: DEPARTAMENTOS.adicional, tipo: caso.adicional,
+        });
       }
       for (const liberada of caso.liberadas ?? []) {
         await manager.insert(DocumentAccessUser, { documentId, usuarioId: idDaPessoa(liberada) });
@@ -230,7 +232,7 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
           documentosQue(nome, 'CLASSIFICAR').filter(
             (documento) =>
               CASOS.find((caso) => caso.documento === documento)?.departamento !== null ||
-              documentosQue(nome, 'EDITAR_DOCUMENTOS').includes(documento),
+              documentosQue(nome, 'MUDAR_DEPARTAMENTO').includes(documento),
           ),
         );
         const pendentes = await dashboard.countPendentesClassificacao({ acesso: await conta.acesso(token(nome)) });

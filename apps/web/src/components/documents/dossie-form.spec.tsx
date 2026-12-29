@@ -40,13 +40,13 @@ const VIGENTE = {
 };
 const ARQUIVO: ArquivoDto = {
   id: 'b7f1a1de-0000-4000-8000-000000000020', codigo: 'FIN-2026-001', ano: 2026, sequencia: 1, nome: 'Geral', descricao: null,
-  departamentoId: FIN.id, departamentoNome: FIN.nome, departamentoIds: [], status: 'ABERTO', nivelAcesso: 'RESTRITO',
+  departamentoId: FIN.id, departamentoNome: FIN.nome, departamentosAdicionais: [], status: 'ABERTO', nivelAcesso: 'RESTRITO',
   suporte: 'DIGITAL', enderecamentoId: null, responsavel: null, dataAbertura: '2026-01-02', dataEncerramento: null,
   encerradoPorId: null, dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO, ...DATAS,
 };
 const DO_RH: ArquivoDto = {
   ...ARQUIVO, id: 'b7f1a1de-0000-4000-8000-000000000021', codigo: 'RH-2026-009', nome: 'Compartilhado',
-  departamentoId: RH.id, departamentoNome: RH.nome, departamentoIds: [FIN.id],
+  departamentoId: RH.id, departamentoNome: RH.nome, departamentosAdicionais: [{ departamentoId: FIN.id, nome: FIN.nome, tipo: 'LEITURA' }],
 };
 const DOSSIE: DossieDto = {
   id: 'd1', nome: 'Processo 1', descricao: null, status: 'ABERTO', dataAbertura: '2026-01-02', dataEncerramento: null,

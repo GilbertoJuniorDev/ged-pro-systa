@@ -61,7 +61,9 @@ describe('Acesso aos Arquivos e Dossiês: a decisão e o espelho em SQL (Postgre
         id, nome: `${nome} ${DO_GABARITO}`, nivelAcesso: nivel, departamentoId: DONO, codigo: `ACDON-2096-${i}`,
         ano: 2096, sequencia: i + 1, dataAbertura: '2096-01-01',
       });
-      if (adicional) await manager.insert(ArquivoDepartment, { arquivoId: id, departamentoId: ADICIONAL });
+      if (adicional) {
+        await manager.insert(ArquivoDepartment, { arquivoId: id, departamentoId: ADICIONAL, tipo: adicional });
+      }
     }
 
     const naoUsado = {} as never;
@@ -133,7 +135,7 @@ describe('Acesso aos Arquivos e Dossiês: a decisão e o espelho em SQL (Postgre
       expect((await arquivos.indicadores(filtro, token(nome))).total).toBe(visiveis.length);
       expect(await abertos(CASOS_DE_ARQUIVO.map(({ id }) => id), (id) => arquivos.findOne(id, token(nome)))).toEqual(visiveis);
 
-      const adicionais = await arquivos.findDepartamentoIdsByArquivos(data.map(({ id }) => id));
+      const adicionais = await arquivos.findAdicionaisByArquivos(data.map(({ id }) => id));
       const acoesDe = await arquivos.acoesPara(token(nome));
       for (const acao of ACOES_NO_ARQUIVO) {
         const podem = data.filter((a) => acoesDe(a, adicionais.get(a.id) ?? []).includes(acao));
@@ -144,12 +146,12 @@ describe('Acesso aos Arquivos e Dossiês: a decisão e o espelho em SQL (Postgre
     it('should only narrow the lists when filtering by any departamento, and count the same in the Dashboard', async () => {
       const todos = await arquivos.findAll({ search: DO_GABARITO, limit: 100 }, token(nome));
       const pastas = await dossies.findAll({ search: DO_GABARITO, limit: 100 }, token(nome));
-      const adicionais = await arquivos.findDepartamentoIdsByArquivos(todos.data.map(({ id }) => id));
+      const adicionais = await arquivos.findAdicionaisByArquivos(todos.data.map(({ id }) => id));
       const acesso = await conta.acesso(token(nome));
 
       for (const departamentoId of [DONO, ADICIONAL, OUTRO]) {
         const filtro = { search: DO_GABARITO, departamentoId };
-        const dele = todos.data.filter((a) => [a.departamentoId, ...(adicionais.get(a.id) ?? [])].includes(departamentoId));
+        const dele = todos.data.filter((a) => [a, ...(adicionais.get(a.id) ?? [])].some((d) => d.departamentoId === departamentoId));
         const filtrados = await arquivos.findAll({ ...filtro, limit: 100 }, token(nome));
         expect(nomes(filtrados.data)).toEqual(nomes(dele));
         expect((await arquivos.indicadores(filtro, token(nome))).total).toBe(dele.length);

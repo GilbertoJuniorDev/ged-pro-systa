@@ -243,7 +243,7 @@ describe('UploadDocumentForm', () => {
       dossieId: undefined,
       destaque: false,
       exigeCadastro: false,
-      accessDepartamentoIds: [],
+      departamentosAdicionais: [],
       accessUserIds: [],
       dataDocumento: hojeNoFusoDaInstancia(),
       origem: 'NATO_DIGITAL',

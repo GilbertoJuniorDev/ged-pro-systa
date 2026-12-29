@@ -4,9 +4,9 @@ import {
   ACOES_NO_DOSSIE,
   type AcaoNoArquivo,
   type AcaoNoDossie,
-  type CodigoPermissao,
 } from '@ged/types';
 import { departamentosEmQueTem, temEmTodosOsDepartamentos, temNoDepartamento, type Acesso } from './acesso';
+import { temNoDonoOuAdicional, type AdicionalNoAcesso, type Exigencia } from './departamentos-adicionais';
 
 /*
  * A decisão de acesso ao Arquivo e ao Dossiê (spec #79): `podeNoArquivo` e `podeNoDossie` para um, e os
@@ -23,7 +23,7 @@ export interface DossieNoAcesso {
 
 export interface ArquivoNoAcesso {
   readonly departamentoId: string;
-  readonly departamentosAdicionais: readonly string[];
+  readonly departamentosAdicionais: readonly AdicionalNoAcesso[];
 }
 
 export function podeNoDossie(
@@ -42,14 +42,13 @@ export function acoesNoDossie(acesso: Acesso, dossie: DossieNoAcesso): readonly 
   return ACOES_NO_DOSSIE.filter((acao) => podeNoDossie(acesso, acao, dossie));
 }
 
-const EXIGE_NO_ARQUIVO: Readonly<
-  Record<'VISUALIZAR' | AcaoNoArquivo, { readonly permissao: CodigoPermissao; readonly valeNoAdicional: boolean }>
-> = {
-  VISUALIZAR: { permissao: 'VISUALIZAR', valeNoAdicional: true },
-  GERENCIAR_ARQUIVOS: { permissao: 'GERENCIAR_ARQUIVOS', valeNoAdicional: true },
-  REMOVER: { permissao: 'GERENCIAR_ARQUIVOS', valeNoAdicional: false },
-  MUDAR_DEPARTAMENTOS: { permissao: 'GERENCIAR_ARQUIVOS', valeNoAdicional: false },
-  GERENCIAR_NIVEL_ACESSO: { permissao: 'GERENCIAR_NIVEL_ACESSO', valeNoAdicional: false },
+// Leitura no departamento adicional: só ver. Edição: também os dados, encerrar e reabrir.
+const EXIGE_NO_ARQUIVO: Readonly<Record<'VISUALIZAR' | AcaoNoArquivo, Exigencia>> = {
+  VISUALIZAR: { permissao: 'VISUALIZAR', noAdicional: 'SEMPRE' },
+  GERENCIAR_ARQUIVOS: { permissao: 'GERENCIAR_ARQUIVOS', noAdicional: 'COM_EDICAO' },
+  REMOVER: { permissao: 'GERENCIAR_ARQUIVOS', noAdicional: 'NUNCA' },
+  MUDAR_DEPARTAMENTOS: { permissao: 'GERENCIAR_ARQUIVOS', noAdicional: 'NUNCA' },
+  GERENCIAR_NIVEL_ACESSO: { permissao: 'GERENCIAR_NIVEL_ACESSO', noAdicional: 'NUNCA' },
 };
 
 export function podeNoArquivo(
@@ -57,18 +56,10 @@ export function podeNoArquivo(
   acao: 'VISUALIZAR' | AcaoNoArquivo,
   arquivo: ArquivoNoAcesso,
 ): boolean {
-  return acesso.ativo && temNoArquivo(acesso, 'VISUALIZAR', arquivo) && temNoArquivo(acesso, acao, arquivo);
-}
-
-function temNoArquivo(
-  acesso: Acesso,
-  acao: 'VISUALIZAR' | AcaoNoArquivo,
-  { departamentoId, departamentosAdicionais }: ArquivoNoAcesso,
-): boolean {
-  const { permissao, valeNoAdicional } = EXIGE_NO_ARQUIVO[acao];
-  return [departamentoId, ...(valeNoAdicional ? departamentosAdicionais : [])].some((id) =>
-    temNoDepartamento(acesso, permissao, id),
-  );
+  const { departamentoId, departamentosAdicionais } = arquivo;
+  const tem = (exigida: 'VISUALIZAR' | AcaoNoArquivo): boolean =>
+    temNoDonoOuAdicional(acesso, EXIGE_NO_ARQUIVO[exigida], departamentoId, departamentosAdicionais);
+  return acesso.ativo && tem('VISUALIZAR') && tem(acao);
 }
 
 export function acoesNoArquivo(acesso: Acesso, arquivo: ArquivoNoAcesso): readonly AcaoNoArquivo[] {
