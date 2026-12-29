@@ -36,7 +36,6 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - `JwtAuthGuard` registrado como `APP_GUARD` (`app.module.ts`) → **toda rota protegida por padrão**. Abrir com `@Public()`.
 - **Pelo perfil da empresa**: `@ExigePermissao('GERENCIAR_DEPARTAMENTOS')` (`modules/acesso/exige-permissao.ts`), no controller ou na rota, que vence. Com várias, basta uma. Já traz a guarda, que lê o perfil no banco a cada pedido; o módulo não importa nada.
 - **Só o Super Admin**: `@Roles(ROLE.SUPER_ADMIN)` + `RolesGuard` (logs técnicos, assinatura).
-- **Checagem antiga, por departamento**: `@Permissions('nome')` + `PermissionsGuard` (**ADMIN faz bypass**), só em Dossiês e Arquivos, até os tickets #89 a #91.
 - `@CurrentUser()` extrai o `JwtPayload` (`{ sub, email, role }`). bcrypt 12 rounds.
 - O token só diz quem é: `ContaAtualService` (`modules/acesso/`) relê a conta no banco a cada pedido. Quem foi desativado ou excluído recebe 401, e perfil dado ou retirado vale no pedido seguinte.
 
@@ -57,7 +56,13 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
   - Filas (Classificar, Lixeira, Exclusões pendentes): `abreFila` diz quem as abre, com a permissão em algum departamento; elas listam tudo o que a pessoa vê, o filtro por departamento só reduz a lista, e cada item diz nas `acoes`, ou no `impedimento`, se ela pode agir nele. O motivo nunca conta de um Documento que a pessoa talvez não veja.
   - Ninguém decide o próprio pedido de exclusão, nem o Super Admin: `APROVAR_EXCLUSAO` já sai das `acoes`.
   - Classificar em lote: cada item vale por si. O que não pode fica de fora em `itensNaoClassificados`; só a escolha errada (400) recusa o lote inteiro.
-- **Checagens antigas** (`@Permissions`, `hasPermission`, `role`) passam por `modules/acesso/ponte-modelo-antigo.ts`, que as responde pelos perfis e só conhece as do departamento. A ponte some no #96: migre a checagem para `acesso.ts` e não acrescente nada a ela.
+- **Arquivos e Dossiês**: a regra é uma só, `acesso/acesso-ao-arquivo-e-dossie.ts`, com os espelhos em SQL (`dossiesVisiveisSql`, `arquivosVisiveisSql`) e os casos de `test/fixtures/acesso-aos-arquivos-e-dossies.ts`.
+  - O Nível de acesso não esconde o próprio Arquivo ou Dossiê: vê quem tem perfil no departamento. Os Documentos dentro dele se decidem um a um, e só os que a pessoa vê são listados e contados.
+  - `PATCH` pede por parte do que muda: Classe, `CLASSIFICAR`; Nível de acesso, `GERENCIAR_NIVEL_ACESSO`; departamentos adicionais, gerenciar no dono; o resto, `GERENCIAR_DOSSIES` ou `GERENCIAR_ARQUIVOS`. O que vem igual ao que está não pede nada.
+  - A cascata do Nível de acesso não confere permissão: quem a chama já conferiu a do Arquivo ou Dossiê, e ela vale para tudo o que está dentro.
+  - Recusa por causa do que ele guarda ("guarda itens que…") não diz quais itens, quantos, nem a Fase: a pessoa pode não vê-los.
+  - Departamento adicional do Arquivo: gerenciar ali permite editar, encerrar e reabrir; remover, mudar o nível e mudar os departamentos contam só no dono.
+- **Papel antigo** (`@Roles`, `user.role`): `modules/acesso/ponte-modelo-antigo.ts` o tira do perfil. Some no #96: checagem nova não o usa.
 - **`GET /auth/me`** (`ContaAtualService.perfil`) diz as permissões da empresa e, em cada departamento em que a pessoa pode trabalhar, o perfil dela e o que ele permite. Quem acessa todos os departamentos recebe os ativos, com `perfil` nulo nos que não tem. É para a tela decidir o que mostrar; a API confere cada pedido por conta própria.
 - **Dar, trocar e retirar perfil**: só por `DarPerfisService.aplicar` (`modules/perfis/concessao/`), dentro de `MudancaDeContasService.executar`. A regra de quem pode conceder é `permissoesQueFaltam`, a mesma que `GET /perfis/concessao` usa para a tela dizer o motivo.
 - **Criar, alterar e remover perfil**: só por `EditarPerfisService` (`modules/perfis/edicao/`), na mesma fila. Vale `permissoesQueFaltam`, contada em todos os departamentos (`alcanceDeEdicao`), para o perfil como está e como fica; além dela, ninguém altera um perfil que tem, e o Administrador é só do Super Admin (`impedimentoDeEdicao`). `GET /perfis/edicao` dá à tela a mesma resposta.
