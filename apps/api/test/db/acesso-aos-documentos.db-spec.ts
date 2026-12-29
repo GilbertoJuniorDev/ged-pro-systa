@@ -12,6 +12,7 @@ import {
   UserDepartment,
 } from '@ged/database';
 import type { Escopo, CodigoPermissao, JwtPayload } from '@ged/types';
+import { lerAcesso } from '@/modules/acesso/acesso';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { DocumentsService } from '@/modules/documents/documents.service';
@@ -34,6 +35,7 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
   let dataSource: DataSource;
   let queryRunner: QueryRunner;
   let manager: EntityManager;
+  let repository: DocumentsRepository;
   let documents: DocumentsService;
   let dossies: DossiesRepository;
   let conta: ContaAtualService;
@@ -109,8 +111,9 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
     const naoUsado = {} as never;
     const repo = <T extends object>(entidade: new () => T) => manager.getRepository(entidade);
     conta = new ContaAtualService({ manager } as never);
+    repository = new DocumentsRepository(repo(Document));
     documents = new DocumentsService(
-      new DocumentsRepository(repo(Document)),
+      repository,
       { getStream: () => Promise.resolve('conteúdo') } as never,
       naoUsado,
       naoUsado,
@@ -183,5 +186,9 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
 
   it('should show nothing to someone deactivated', async () => {
     await expect(documents.findAll({ dossieId }, token('desativada'))).rejects.toThrow('Token de acesso inválido');
+    // Nem a consulta sozinha, sem a recusa da sessão à frente dela.
+    const acesso = await lerAcesso(manager, idDaPessoa('desativada'));
+    if (!acesso) throw new Error('pessoa desativada não gravada');
+    expect(await repository.count({ dossieId, acesso })).toBe(0);
   });
 });
