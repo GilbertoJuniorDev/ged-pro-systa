@@ -44,7 +44,7 @@ const pedir = <T>(method: string, caminho: string, data?: unknown): Promise<T | 
 async function criados(nome = MARCA): Promise<readonly DocumentDto[]> {
   const pagina = await pedir<PaginatedResult<DocumentDto>>(
     'GET',
-    `/documents?limit=100&search=${encodeURIComponent(nome)}`,
+    `/documents?departamentoId=${await departamentoDaSessao(context)}&limit=100&search=${encodeURIComponent(nome)}`,
   );
   return pagina?.data ?? [];
 }

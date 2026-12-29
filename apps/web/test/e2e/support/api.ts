@@ -1,4 +1,5 @@
 import type { APIRequestContext, APIResponse, BrowserContext } from '@playwright/test';
+import type { DepartmentListItemDto, PaginatedResult } from '@ged/types';
 
 /** O corpo de um pedido à API: JSON (`data`) ou formulário com ficheiros (`multipart`). */
 export interface CorpoDoPedido {
@@ -36,6 +37,21 @@ export async function pedirApi<T>(request: APIRequestContext, url: string, pedid
   }
   if (resposta.status() === 204) return undefined as T;
   return ((await resposta.json()) as { data: T }).data;
+}
+
+/** Os itens de uma lista do Acervo em todos os departamentos: a API lista um por vez. */
+export async function deTodosOsDepartamentos<T extends { readonly id: string }>(
+  pedir: <R>(rota: string) => Promise<R>,
+  rota: string,
+  filtros = '',
+): Promise<readonly T[]> {
+  const itens = new Map<string, T>();
+  for (const { id, isActive } of await pedir<readonly DepartmentListItemDto[]>('/departments')) {
+    if (!isActive) continue;
+    const { data } = await pedir<PaginatedResult<T>>(`${rota}?departamentoId=${id}&limit=100${filtros}`);
+    for (const item of data) itens.set(item.id, item);
+  }
+  return [...itens.values()];
 }
 
 /** O Departamento ativo da sessão web aberta neste contexto. */

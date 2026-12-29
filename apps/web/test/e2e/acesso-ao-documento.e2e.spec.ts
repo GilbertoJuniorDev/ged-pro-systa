@@ -4,7 +4,6 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import {
-  CABECALHO_DEPARTAMENTO_ATIVO,
   MODO_USO,
   type DepartmentListItemDto,
   type DocumentDto,
@@ -17,6 +16,7 @@ import { THEME_MODES } from '@ged/utils';
 import { departamentoDaSessao, pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { criarPerfil, darPerfis, removerPerfis } from './support/perfis';
+import { deixarSemDepartamento } from './support/sem-departamento';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
 import { measureOverflow, waitForSettledLayout } from './support/visual-layout';
@@ -52,12 +52,11 @@ const recusados: string[] = [];
 const comoAdmin = <T>(method: string, rota: string, data?: unknown): Promise<T> =>
   pedirPelaSessao<T>(admin, apiUrl + rota, { method, data });
 
-async function protocolar(nome: string, departamentoId?: string): Promise<DocumentDto> {
+async function protocolar(nome: string): Promise<DocumentDto> {
   const documento = await pedirPelaSessao<DocumentDto>(comum, `${apiUrl}/documents`, {
     method: 'POST',
-    headers: { [CABECALHO_DEPARTAMENTO_ATIVO]: ativoId },
     multipart: {
-      nome, origem: 'NATO_DIGITAL', tipoDocumentalId, ...(departamentoId && { departamentoId }),
+      nome, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: ativoId,
       arquivo: { name: 'e2e.pdf', mimeType: 'application/pdf', buffer: PDF },
     },
   });
@@ -160,7 +159,7 @@ test.afterAll(async () => {
 
 test('muda o documento para um departamento em que a pessoa só protocola', async () => {
   test.setTimeout(180_000);
-  const documento = await protocolar(`${NOME} mudança`, ativoId);
+  const documento = await protocolar(`${NOME} mudança`);
   await abrir(documento);
 
   await acao('Alterar classificação').click();
@@ -177,7 +176,7 @@ test('muda o documento para um departamento em que a pessoa só protocola', asyn
 
 test('torna Sigiloso dizendo antes quem vai poder abrir', async () => {
   test.setTimeout(180_000);
-  const documento = await protocolar(`${NOME} sigilo`, ativoId);
+  const documento = await protocolar(`${NOME} sigilo`);
   const eu = await pedirPelaSessao<MeResponseDto>(admin, `${apiUrl}/auth/me`, { method: 'GET' });
   await abrir(documento);
 
@@ -200,7 +199,7 @@ test('torna Sigiloso dizendo antes quem vai poder abrir', async () => {
 test('num documento sem departamento, o autor age com o perfil no Departamento ativo', async () => {
   test.setTimeout(180_000);
   const documento = await protocolar(`${NOME} sem departamento`);
-  expect(documento.departamentoId).toBeNull();
+  await deixarSemDepartamento(documento.id);
   await abrir(documento);
 
   await acao('Alterar classificação').click();
