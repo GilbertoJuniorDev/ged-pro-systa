@@ -1,3 +1,4 @@
+import { ACOES_NO_ARQUIVO, ACOES_NO_DOSSIE } from '@ged/types';
 import { cloneElement, type ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -40,12 +41,12 @@ const MARIA = { id: 'b7f1a1de-0000-4000-8000-000000000003', nome: 'Maria' };
 const ARQUIVO: ArquivoDto = {
   id: 'a1', codigo: 'FIN-2026-001', ano: 2026, sequencia: 1, nome: 'Contratos', descricao: null, departamentoId: FIN.id, departamentoNome: FIN.nome, departamentoIds: [],
   status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'FISICO', enderecamentoId: null,
-  responsavel: MARIA, dataAbertura: '2026-01-02', dataEncerramento: null, encerradoPorId: null, dossiesCount: 0, temDossies: false, ...DATAS,
+  responsavel: MARIA, dataAbertura: '2026-01-02', dataEncerramento: null, encerradoPorId: null, dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO, ...DATAS,
 };
 const DOSSIE: DossieDto = {
   id: 'd1', nome: 'Processo 1', descricao: null, status: 'ABERTO', dataAbertura: '2026-01-02', dataEncerramento: null,
   departamentoId: FIN.id, arquivoId: null, nivelAcesso: 'RESTRITO', interessadoNome: null, interessadoDocumento: null,
-  classeId: CLASSE.id, temporalidadeId: null, documentsCount: 0, ...DATAS,
+  classeId: CLASSE.id, temporalidadeId: null, documentsCount: 0, acoes: ACOES_NO_DOSSIE, ...DATAS,
 };
 const EDITA_E_CLASSIFICA = ['EDITAR_DOCUMENTOS', 'CLASSIFICAR'] as const;
 const DOCUMENTO: DocumentDto = {

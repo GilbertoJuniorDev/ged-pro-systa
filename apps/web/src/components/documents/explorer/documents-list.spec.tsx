@@ -20,7 +20,7 @@ const FIN = { id: 'b7f1a1de-0000-4000-8000-000000000001', nome: 'Financeiro' };
 const CLASSE = { id: 'b7f1a1de-0000-4000-8000-000000000002', codigo: '010', nome: 'Pessoal', isActive: true, folha: true, departamentoIds: [] };
 const DOSSIE = {
   id: 'b7f1a1de-0000-4000-8000-000000000003', nome: 'Processo 1', status: 'ABERTO', departamentoId: FIN.id,
-  arquivoId: 'a1', classeId: null, documentsCount: 0,
+  arquivoId: 'a1', classeId: null, documentsCount: 0, acoes: ['CLASSIFICAR'],
 };
 const DOCUMENTO = {
   id: 'doc-1', nome: 'Contrato', validade: null, vencido: false, acoes: ['CLASSIFICAR', 'EDITAR_DOCUMENTOS'], nivelAcesso: 'PUBLICO',

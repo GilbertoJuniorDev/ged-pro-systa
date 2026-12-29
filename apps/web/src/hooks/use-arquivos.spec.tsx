@@ -1,3 +1,4 @@
+import { ACOES_NO_ARQUIVO } from '@ged/types';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -57,6 +58,7 @@ function makeArquivo(overrides: Partial<ArquivoDto> = {}): ArquivoDto {
     departamentoIds: [],
     dossiesCount: 0,
     temDossies: false,
+    acoes: ACOES_NO_ARQUIVO,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,

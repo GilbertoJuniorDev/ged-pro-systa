@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import type { PermissaoDoDepartamento } from '@ged/types';
+import { ACOES_NO_ARQUIVO, ACOES_NO_DOSSIE, type PermissaoDoDepartamento } from '@ged/types';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { DocumentsPageClient } from '@/app/(dashboard)/documents/_components/documents-page-client';
 import { ArquivosPageClient } from '@/app/(dashboard)/documents/arquivos/_components/arquivos-page-client';
@@ -30,12 +30,12 @@ const ARQUIVO = {
   id: 'a1', codigo: 'FIN-2026-001', ano: 2026, sequencia: 1, nome: 'Contratos', descricao: 'Contratos da sede',
   departamentoId: FIN.id, departamentoNome: FIN.nome, departamentoIds: [RH.id], status: 'ABERTO', nivelAcesso: 'RESTRITO',
   suporte: 'FISICO', enderecamentoId: uuid(4), responsavel: { id: 'u2', nome: 'Maria' }, dataAbertura: '2026-01-02',
-  dataEncerramento: null, encerradoPorId: null, dossiesCount: 0, temDossies: false, ...DATAS,
+  dataEncerramento: null, encerradoPorId: null, dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO, ...DATAS,
 };
 const DOSSIE = {
   id: 'd1', nome: 'Processo 1', descricao: 'Primeiro processo', status: 'ABERTO', dataAbertura: '2026-01-02',
   dataEncerramento: null, departamentoId: FIN.id, arquivoId: 'a1', arquivo: { id: 'a1', codigo: 'FIN-2026-001', nome: 'Contratos' },
-  nivelAcesso: 'RESTRITO', classeId: null, documentsCount: 2, ...DATAS,
+  nivelAcesso: 'RESTRITO', classeId: null, documentsCount: 2, acoes: ACOES_NO_DOSSIE, ...DATAS,
 };
 
 const api = jest.mocked(apiClient);
@@ -209,9 +209,47 @@ describe('Arquivos, iguais no Acervo e na tela Arquivos', () => {
   });
 
   it.each(ambas)('%s: sem permissão para gerir, só abre', async (nome) => {
+    respostas['/arquivos'] = pagina({ ...ARQUIVO, acoes: [] });
     abrir(nome, '', { permissoes: [] });
     expect(await screen.findByRole('link', { name: 'Abrir: Contratos' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Novo Arquivo|^Ações de/ })).not.toBeInTheDocument();
+  });
+});
+
+// O menu segue o que a API diz de cada item, e não o Departamento ativo.
+describe('O menu de cada item', () => {
+  it.each([
+    [['GERENCIAR_ARQUIVOS', 'REMOVER'], ['Abrir', 'Editar', 'Encerrar', 'Remover']],
+    // De um departamento adicional: gerencia, mas não remove.
+    [['GERENCIAR_ARQUIVOS'], ['Abrir', 'Editar', 'Encerrar']],
+    // Editar abre só com o Nível de acesso.
+    [['GERENCIAR_NIVEL_ACESSO'], ['Abrir', 'Editar']],
+  ])('should follow the acoes %j of an Arquivo, whatever the Departamento ativo allows', async (acoes, menu) => {
+    respostas['/arquivos'] = pagina({ ...ARQUIVO, acoes });
+    abrir('arquivos', '', { permissoes: [] });
+    expect(await acoesDe('Contratos')).toEqual(menu);
+  });
+
+  it.each([
+    [['GERENCIAR_DOSSIES'], ['Abrir', 'Editar', 'Encerrar', 'Remover']],
+    [['CLASSIFICAR'], ['Abrir', 'Editar']],
+    [['GERENCIAR_NIVEL_ACESSO'], ['Abrir', 'Editar']],
+  ])('should follow the acoes %j of a Dossiê, whatever the Departamento ativo allows', async (acoes, menu) => {
+    respostas['/dossies'] = pagina({ ...DOSSIE, acoes });
+    abrir('acervo', 'view=dossies', { permissoes: [] });
+    expect(await acoesDe('Processo 1')).toEqual(menu);
+  });
+
+  it('should offer Classificar only in the Dossiês avulsos sem Classe the person may classify', async () => {
+    const avulso = { ...DOSSIE, arquivoId: null, arquivo: null };
+    respostas['/dossies'] = pagina(
+      { ...avulso, acoes: ['CLASSIFICAR'] },
+      { ...avulso, id: 'd2', nome: 'Processo 2', acoes: ['GERENCIAR_DOSSIES'] },
+    );
+    abrir('acervo', 'view=dossies', { permissoes: ['CLASSIFICAR'] });
+    const linha = async (nome: string) => (await screen.findByRole('link', { name: nome })).closest('tr');
+    expect(await linha('Processo 1')).toHaveTextContent('Classificar');
+    expect(await linha('Processo 2')).not.toHaveTextContent('Classificar');
   });
 });
 
@@ -270,6 +308,8 @@ describe('Dentro de um Arquivo, no Acervo', () => {
   });
 
   it('sem permissão, só consulta', async () => {
+    respostas['/arquivos/a1'] = { ...ARQUIVO, acoes: [] };
+    respostas['/dossies'] = pagina({ ...DOSSIE, acoes: [] });
     abrir('acervo', 'arquivo=a1', { permissoes: [] });
     expect(await screen.findByRole('link', { name: 'Abrir: Processo 1' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Ações de|Vincular/ })).not.toBeInTheDocument();
@@ -385,6 +425,7 @@ describe('Dossiês', () => {
   });
 
   it('sem permissão para gerir, só abre', async () => {
+    respostas['/dossies'] = pagina({ ...DOSSIE, acoes: [] });
     abrir('acervo', 'view=dossies', { permissoes: [] });
     expect(await screen.findByRole('link', { name: 'Abrir: Processo 1' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Novo Dossiê|^Ações de/ })).not.toBeInTheDocument();

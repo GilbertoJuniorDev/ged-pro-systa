@@ -2,12 +2,13 @@
 
 import { NIVEL_ACESSO, type NivelAcesso } from '@/types';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
+import { ReadOnlyField } from '@/components/ui/read-only-field';
+import { NIVEL_ACESSO_LABEL } from './nivel-acesso-badge';
 
-const OPTIONS: readonly ComboboxOption[] = [
-  { value: NIVEL_ACESSO.PUBLICO, label: 'Público' },
-  { value: NIVEL_ACESSO.RESTRITO, label: 'Restrito' },
-  { value: NIVEL_ACESSO.SIGILOSO, label: 'Sigiloso' },
-];
+const OPTIONS: readonly ComboboxOption[] = Object.values(NIVEL_ACESSO).map((value) => ({
+  value,
+  label: NIVEL_ACESSO_LABEL[value],
+}));
 
 function isNivelAcesso(value: string): value is NivelAcesso {
   return Object.values<string>(NIVEL_ACESSO).includes(value);
@@ -18,10 +19,22 @@ interface Props {
   readonly value: NivelAcesso | undefined;
   readonly onChange: (value: NivelAcesso) => void;
   readonly placeholder?: string;
+  /** Se a pessoa gerencia o Nível de acesso no departamento do item; senão, só o lê. */
+  readonly podeMudar: boolean;
 }
 
 /** Nível de acesso de um contêiner (Arquivo ou Dossiê), com o aviso da regra de cascata. */
-export function NivelAcessoField({ id, value, onChange, placeholder = 'Selecionar…' }: Props) {
+export function NivelAcessoField({ id, value, onChange, placeholder = 'Selecionar…', podeMudar }: Props) {
+  if (!podeMudar) {
+    return (
+      <ReadOnlyField
+        label="Nível de acesso"
+        value={value ? NIVEL_ACESSO_LABEL[value] : placeholder}
+        hint="Só quem gerencia o nível de acesso no departamento pode mudá-lo."
+      />
+    );
+  }
+
   return (
     <div>
       <label className="block text-sm text-muted-foreground mb-1" htmlFor={id}>

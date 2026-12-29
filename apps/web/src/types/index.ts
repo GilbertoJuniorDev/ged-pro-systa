@@ -63,6 +63,7 @@ export type {
   UpdateArquivoInput,
   ArquivoQuery,
   SuporteArquivo,
+  DepartamentoParaCompartilharDto,
   ResponsavelArquivoDto,
   EnderecamentoDto,
   CreateEnderecamentoInput,
