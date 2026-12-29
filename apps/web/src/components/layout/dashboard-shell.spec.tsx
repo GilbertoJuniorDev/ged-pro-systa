@@ -264,7 +264,8 @@ describe('sem o perfil', () => {
   });
 
   it('should say that it failed, and open the screen when the new try works', async () => {
-    jest.mocked(apiClient.get).mockRejectedValueOnce(new Error('fora do ar'));
+    // Uma recusa: fora do ar, a leitura ainda tentaria sozinha por alguns segundos.
+    jest.mocked(apiClient.get).mockRejectedValueOnce(Object.assign(new Error('recusada'), { statusCode: 403 }));
     abrir();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os seus departamentos.');
