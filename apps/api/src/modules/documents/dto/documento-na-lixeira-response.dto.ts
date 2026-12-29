@@ -1,4 +1,5 @@
 import type { NivelAcesso } from '@ged/database';
+import type { AcaoNoDocumento } from '@ged/types';
 
 // Item da Lixeira: o suficiente para identificar o Documento, saber quem excluiu, por quê
 // e até quando ele pode ser restaurado.
@@ -14,6 +15,7 @@ export class DocumentoNaLixeiraResponseDto {
   readonly excluidoPor!: string | null;
   // Data da purga definitiva (excluidoEm + 30 dias).
   readonly purgaEm!: Date;
+  readonly acoes!: readonly AcaoNoDocumento[];
 
   constructor(partial: DocumentoNaLixeiraResponseDto) {
     Object.assign(this, partial);

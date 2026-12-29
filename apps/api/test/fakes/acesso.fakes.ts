@@ -8,7 +8,6 @@ import {
 } from '@ged/types';
 import type { Acesso } from '@/modules/acesso/acesso';
 import { podeNoDocumento } from '@/modules/acesso/acesso-ao-documento';
-import { podeAlterarDocumento } from '@/modules/documents/access-scope';
 import type { ConsultaDeDocumentos } from '@/modules/documents/interfaces/document-repository.interface';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { BancoFalso } from './banco.fakes';
@@ -47,13 +46,13 @@ export function acessoDoToken(
  */
 export const contaDoTokenEm = (
   departamentosDe: (sub: string) => readonly string[] | Promise<readonly string[]>,
-  permissoes: () => readonly PermissaoDoDepartamento[] | undefined = () => undefined,
+  permissoes: (sub: string) => readonly PermissaoDoDepartamento[] | undefined = () => undefined,
 ) => ({
   provide: ContaAtualService,
   useValue: {
     resolver: (token: JwtPayload): Promise<JwtPayload> => Promise.resolve(token),
     acesso: async (token: JwtPayload): Promise<Acesso> =>
-      acessoDoToken(token, token.role === 'VIEWER' ? await departamentosDe(token.sub) : [], permissoes()),
+      acessoDoToken(token, token.role === 'VIEWER' ? await departamentosDe(token.sub) : [], permissoes(token.sub)),
     perfil: () => Promise.resolve({ permissoesDaEmpresa: [], departamentos: [] }),
   },
 });
@@ -62,11 +61,12 @@ export const contaDoToken = contaDoTokenEm(() => []);
 
 /** Para repositórios falsos: o que a consulta devolve a quem pede, de um Documento sem liberações. */
 export function alcancadoPela(
-  { acesso, escopoDeEscrita }: ConsultaDeDocumentos,
+  { acesso }: ConsultaDeDocumentos,
   { nivelAcesso, departamentoId, criadoPor }: Pick<Document, 'nivelAcesso' | 'departamentoId' | 'criadoPor'>,
 ): boolean {
-  const documento = { nivelAcesso, departamentoId, criadoPor, departamentosAdicionais: [], pessoasLiberadas: [] };
-  return podeNoDocumento(acesso, 'VISUALIZAR', documento) && podeAlterarDocumento(documento, escopoDeEscrita ?? null);
+  return podeNoDocumento(acesso, 'VISUALIZAR', {
+    nivelAcesso, departamentoId, criadoPor, departamentosAdicionais: [], pessoasLiberadas: [], exclusaoPedidaPor: null,
+  });
 }
 
 /** O banco em que cada pessoa dos tokens de teste, pelo `sub`, tem estas permissões da empresa. */

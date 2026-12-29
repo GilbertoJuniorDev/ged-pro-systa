@@ -1,7 +1,6 @@
 import type { SelectQueryBuilder } from 'typeorm';
 import type { Document } from '@ged/database';
 import { documentosVisiveisSql } from '../acesso/acesso-ao-documento';
-import { escopoDeEscritaSqlFragment } from './access-scope';
 import { aptoTransferenciaSqlFragment, cicloDeVidaSqlParams } from './ciclo-de-vida-sql';
 import { validadeSqlFragment, validadeSqlParams } from './validade';
 import type { ConsultaDeDocumentos } from './interfaces/document-repository.interface';
@@ -65,8 +64,4 @@ export function aplicarFiltroDeDocumentos(
   }
   const { sql, parametros } = documentosVisiveisSql(filter.acesso);
   qb.andWhere(sql, parametros);
-  if (filter.escopoDeEscrita) {
-    const { userId, userDepartamentoIds } = filter.escopoDeEscrita;
-    qb.andWhere(escopoDeEscritaSqlFragment(), { userDepartamentoIds, userId });
-  }
 }

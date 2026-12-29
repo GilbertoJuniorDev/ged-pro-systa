@@ -16,7 +16,7 @@ import {
   User,
 } from '@ged/database';
 import type { ModoUso } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import type { JwtPayload, PermissaoDoDepartamento } from '@ged/types';
 import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
 import { ClassesRepository } from '@/modules/classes/classes.repository';
 import { ClassesService } from '@/modules/classes/classes.service';
@@ -45,6 +45,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
   let leitor: string;
   let classeId: string;
   let sequencia: number;
+  let permissoesDoLeitor: readonly PermissaoDoDepartamento[] | undefined;
 
   const quem = (sub: string, role: JwtPayload['role'] = ROLE.VIEWER): JwtPayload => ({
     sub,
@@ -101,6 +102,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
     await queryRunner.startTransaction();
     ({ manager } = queryRunner);
     sequencia = 0;
+    permissoesDoLeitor = undefined;
     fin = (await manager.save(Department, { nome: 'Financeiro da fila', sigla: 'TSTFILA' })).id;
     const usuario = async (email: string): Promise<string> =>
       (await manager.save(User, { name: email, email, passwordHash: 'x' })).id;
@@ -109,17 +111,13 @@ describe('Fila Classificar documentos (Postgres)', () => {
     classeId = (await manager.save(Classe, { codigo: '996.1', nome: 'Classe da fila' })).id;
 
     // Os dois usuários são só do Financeiro.
-    const userDepartments = {
-      findByUserId: () => Promise.resolve([{ departamentoId: fin }]),
-    } as never;
     const conta = {
       acesso: (token: JwtPayload) =>
-        Promise.resolve(acessoDoToken(token, token.role === ROLE.VIEWER ? [fin] : [])),
+        Promise.resolve(acessoDoToken(token, token.role === ROLE.VIEWER ? [fin] : [], token.sub === leitor ? permissoesDoLeitor : undefined)),
     } as never;
     const modo = {
       permite: (modos: readonly ModoUso[]) => Promise.resolve(modos.includes(MODO_USO.GED)),
     } as never;
-    const permissoes = { hasPermission: () => Promise.resolve(true) } as never;
     const naoUsado = {} as never;
     const repo = <T extends object>(entidade: new () => T) => manager.getRepository(entidade);
     const classes = new ClassesService(
@@ -135,17 +133,17 @@ describe('Fila Classificar documentos (Postgres)', () => {
     documents = new DocumentsService(
       new DocumentsRepository(repo(Document)),
       naoUsado, naoUsado, classes, repo(Dossie), repo(DocumentAccessDepartment), repo(DocumentAccessUser),
-      userDepartments, banco, naoUsado, modo, permissoes, conta,
+      banco, naoUsado, modo, conta,
     );
     const arquivos = new ArquivosRepository(
       repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User),
     );
     dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),
-      repo(Department), arquivos, userDepartments, classes, naoUsado, modo, permissoes, conta,
+      repo(Department), arquivos, classes, naoUsado, modo, conta,
     );
     fila = new ClassificarDocumentosService(
-      dossies, documents, classes, new ClassificarEmLoteUseCase(manager as never),
+      dossies, documents, classes, new ClassificarEmLoteUseCase(manager as never), conta,
     );
   });
 
@@ -212,7 +210,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
       aberto: null,
       encerrado: 'DOSSIE_ENCERRADO',
       'em Arquivo encerrado': 'ARQUIVO_ENCERRADO',
-      'com documento transferido': 'FORA_DA_CORRENTE',
+      'com documento transferido': 'ITENS_DO_DOSSIE',
     };
     const tudo = {
       ...pastas,
@@ -222,12 +220,18 @@ describe('Fila Classificar documentos (Postgres)', () => {
     };
     expect(await situacao(quem(ADMIN, ROLE.ADMIN))).toEqual(tudo);
     expect(await situacao(quem(autor))).toEqual(tudo);
-    // Lê o público sem departamento, mas só o autor ou um administrador o altera.
+    // Vê o público sem departamento, mas só o autor ou quem acessa todos os departamentos o classifica.
     expect(await situacao(quem(leitor))).toEqual({
       ...pastas,
       'do departamento': null,
       'sem departamento, público': 'SEM_ALCANCE',
     });
+    // Vê tudo do departamento e não classifica nada nele: a fila nem abre, e o lote recusa cada um.
+    permissoesDoLeitor = ['VISUALIZAR', 'EDITAR_DOCUMENTOS'];
+    await expect(fila.listarDossies({ departamentoId: fin }, quem(leitor))).rejects.toThrow('permissão');
+    const { data } = await dossies.findAll({ departamentoId: fin }, quem(leitor));
+    expect(data).toHaveLength(4);
+    for (const { id } of data) expect(await aceito({ dossieIds: [id] }, quem(leitor))).toBe(false);
   });
 
   it('should count the days without Classe since the item was created', async () => {

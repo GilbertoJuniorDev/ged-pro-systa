@@ -30,9 +30,6 @@ const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 class RotasAntigasController {
   @Get('admin') @Roles('ADMIN') admin(): string { return 'ok'; }
   @Get('systa') @Roles('SUPER_ADMIN') systa(): string { return 'ok'; }
-  @Get('DOCUMENTS_EDIT') @Permissions('DOCUMENTS_EDIT') b(): string { return 'ok'; }
-  @Get('DOCUMENTS_DELETE') @Permissions('DOCUMENTS_DELETE') c(): string { return 'ok'; }
-  @Get('DOCUMENTS_APPROVE_DELETE') @Permissions('DOCUMENTS_APPROVE_DELETE') d(): string { return 'ok'; }
   @Get('DOCUMENTS_CLASSIFY') @Permissions('DOCUMENTS_CLASSIFY') e(): string { return 'ok'; }
   @Get('DOCUMENTS_MANAGE_CONFIDENTIALITY') @Permissions('DOCUMENTS_MANAGE_CONFIDENTIALITY') f(): string { return 'ok'; }
   @Get('DOSSIES_MANAGE') @Permissions('DOSSIES_MANAGE') g(): string { return 'ok'; }
@@ -116,10 +113,6 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
   };
 
   it.each<[string, CodigoPermissao]>([
-    ['DOCUMENTS_EDIT', 'EDITAR_DOCUMENTOS'],
-    ['DOCUMENTS_DELETE', 'EXCLUIR'],
-    ['DOCUMENTS_APPROVE_DELETE', 'APROVAR_EXCLUSAO'],
-    ['DOCUMENTS_CLASSIFY', 'CLASSIFICAR'],
     ['DOCUMENTS_MANAGE_CONFIDENTIALITY', 'GERENCIAR_NIVEL_ACESSO'],
     ['DOSSIES_MANAGE', 'GERENCIAR_DOSSIES'],
     ['ARQUIVOS_MANAGE', 'GERENCIAR_ARQUIVOS'],
@@ -136,13 +129,13 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
   it('should give what every departamento allows to a perfil that reaches all of them', async () => {
     naEmpresa(undefined, ['ACESSAR_TODOS_DEPARTAMENTOS']);
 
-    await abrir('/antigas/DOCUMENTS_EDIT').expect(200);
+    await abrir('/antigas/DOSSIES_MANAGE').expect(200);
     await abrir('/antigas/admin').expect(403);
   });
 
-  // As da empresa já são conferidas pela permissão nova; aqui também não valem mais nada.
-  it.each(['CADASTRADA_PELA_TELA', 'SETTINGS_EDIT'])('should never match %s, that no perfil gives', async (antiga) => {
-    noDepartamento(fin, ['VISUALIZAR']);
+  // As já migradas são conferidas pela permissão nova; aqui não valem mais nada.
+  it.each(['CADASTRADA_PELA_TELA', 'SETTINGS_EDIT', 'DOCUMENTS_CLASSIFY'])('should never match %s, that no perfil gives', async (antiga) => {
+    noDepartamento(fin, ['VISUALIZAR', 'CLASSIFICAR']);
     naEmpresa(undefined, [...PERMISSOES_DA_EMPRESA]);
 
     await abrir(`/antigas/${antiga}`).expect(403);
@@ -165,7 +158,7 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
     ana.role = 'SUPER_ADMIN';
 
     await abrir('/antigas/systa').expect(200);
-    await abrir('/antigas/DOCUMENTS_EDIT').expect(200);
+    await abrir('/antigas/DOSSIES_MANAGE').expect(200);
   });
 
   it('should stop answering a person who was deactivated or removed, even with a valid token', async () => {

@@ -28,6 +28,7 @@ function fakeQueryBuilder(total: number): FakeQueryBuilder {
 }
 
 const acesso = acessoDoToken({ sub: 'user-1', email: 'u@ged.local', role: 'VIEWER' }, ['dept-1']);
+const deTodos = acessoDoToken({ sub: 'admin-1', email: 'a@ged.local', role: 'ADMIN' });
 
 describe('DashboardRepository.countPendentesClassificacao', () => {
   let documentos: FakeQueryBuilder;
@@ -49,7 +50,7 @@ describe('DashboardRepository.countPendentesClassificacao', () => {
   });
 
   it('should count the fila Classificar documentos: Dossiês and Documentos avulsos without Classe', async () => {
-    await expect(repository.countPendentesClassificacao({ acesso, accessScope: null })).resolves.toBe(5);
+    await expect(repository.countPendentesClassificacao({ acesso: deTodos, accessScope: null })).resolves.toBe(5);
 
     expect(documentos.condicoes).toEqual(
       expect.arrayContaining([
@@ -66,7 +67,7 @@ describe('DashboardRepository.countPendentesClassificacao', () => {
   it('should scope the Dossiês to the user departamentos, like the fila', async () => {
     await repository.countPendentesClassificacao({
       acesso,
-      accessScope: { userId: 'user-1', userDepartamentoIds: ['dept-1'] },
+      accessScope: null,
     });
 
     expect(dossies.condicoes).toContain('dossie.departamento_id = ANY(:allowedDepartamentoIds)');

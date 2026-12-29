@@ -41,10 +41,16 @@ import {
 import { PROTOCOLO_REPOSITORY } from '@/modules/documents/protocolo/protocolo.repository';
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
+import { ARQUIVO_REPOSITORY } from '@/modules/arquivos/arquivos.service';
+import { ClassificarDocumentosController } from '@/modules/classificar-documentos/classificar-documentos.controller';
+import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
+import { ClassificarEmLoteUseCase } from '@/modules/classificar-documentos/use-cases/classificar-em-lote.use-case';
+import { DOSSIE_REPOSITORY, DossiesService } from '@/modules/dossies/dossies.service';
+import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
+import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { TiposDocumentaisService } from '@/modules/tipos-documentais/tipos-documentais.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import {
   CASOS,
   DEPARTAMENTOS,
@@ -64,7 +70,7 @@ export const TIPO_DOCUMENTAL_ID = '44444444-4444-4444-8444-444444444444';
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
 /**
- * As rotas de Documentos com toda a decisão de produção e os dados do gabarito
+ * As rotas de Documentos, e o lote de Classificar, com toda a decisão de produção e os dados do gabarito
  * (`fixtures/acesso-aos-documentos.ts`) em memória. Listas e totais são SQL: provam-se em `test/db`.
  */
 export class AppDeDocumentos {
@@ -78,6 +84,10 @@ export class AppDeDocumentos {
   async iniciar(): Promise<void> {
     const { banco } = this;
     const daClasse = (classeId: string) => banco.linhas(Temporalidade).filter((t) => t.classeId === classeId);
+    const atualizar = async (id: string, dados: UpdateDocumentData): Promise<Document> => {
+      await banco.manager.update(Document, id, dados);
+      return banco.manager.findOneOrFail(Document, { where: { id }, relations: DOCUMENT_RELATIONS });
+    };
     const moduleRef = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({ JWT_SECRET })] }),
@@ -92,26 +102,41 @@ export class AppDeDocumentos {
         AcessoModule,
       ],
       // Antes de DocumentsController, para não cair em `:id`.
-      controllers: [OpcoesDeAcessoController, DocumentsController],
+      controllers: [OpcoesDeAcessoController, DocumentsController, ClassificarDocumentosController],
       providers: [
         DocumentsService,
         OpcoesDeAcessoService,
         UploadDocumentUseCase,
         ApplyDocumentConfidentialityUseCase,
         ClassesService,
+        ClassificarDocumentosService,
+        ClassificarEmLoteUseCase,
+        DossiesService,
         JwtStrategy,
         { provide: APP_GUARD, useClass: JwtAuthGuard },
+        { provide: APP_GUARD, useClass: ModoUsoGuard },
         {
           provide: DOCUMENT_REPOSITORY,
           useValue: {
             findById: (id: string) => banco.manager.findOne(Document, { where: { id }, relations: DOCUMENT_RELATIONS }),
             findNomes: () => Promise.resolve({ departamentoNome: null, protocoladoPor: null }),
-            update: async (id: string, dados: UpdateDocumentData) => {
-              await banco.manager.update(Document, id, dados);
-              return banco.manager.findOneOrFail(Document, { where: { id }, relations: DOCUMENT_RELATIONS });
-            },
+            update: atualizar,
+            // As duas escritas condicionais, sem a corrida: ela se prova no Postgres.
+            atualizarSePedidoPendente: (id: string, _pedido: unknown, dados: UpdateDocumentData) => atualizar(id, dados),
+            restaurarDaLixeira: (id: string) =>
+              atualizar(id, { excluidoEm: null, motivoExclusao: null, excluidoPor: null }),
           },
         },
+        {
+          provide: DOSSIE_REPOSITORY,
+          useValue: {
+            findById: (id: string) => banco.manager.findOne(Dossie, { where: { id } }),
+            temDocumentoForaDaFaseCorrente: (id: string) =>
+              Promise.resolve(banco.linhas(Document).some((d) => d.dossieId === id && d.fase !== 'CORRENTE')),
+          },
+        },
+        { provide: ARQUIVO_REPOSITORY, useValue: {} },
+        { provide: NivelAcessoCascataService, useValue: {} },
         {
           provide: STORAGE_SERVICE,
           useValue: {
@@ -133,13 +158,6 @@ export class AppDeDocumentos {
           provide: getRepositoryToken(entidade),
           useValue: banco.repositorio<object>(entidade),
         })),
-        {
-          provide: UserDepartmentsService,
-          useValue: {
-            findByUserId: (usuarioId: string) =>
-              Promise.resolve(banco.linhas(UserDepartment).filter((v) => v.usuarioId === usuarioId)),
-          },
-        },
         {
           provide: ModoUsoService,
           useValue: { permite: (modos: readonly string[]) => Promise.resolve(modos.includes(this.modoUso)) },
@@ -229,6 +247,7 @@ export class AppDeDocumentos {
       faseDesde: new Date('2026-01-01'),
       excluidoEm: null,
       exclusaoSolicitadaEm: null,
+      exclusaoSolicitadaPor: null,
       validade: null,
       isActive: true,
       destaque: false,
@@ -258,7 +277,7 @@ export class AppDeDocumentos {
     };
   }
 
-  /** Com o Departamento ativo que a tela da pessoa informa, ou outro. O papel do token não decide nada. */
+  /** Em `/documents`, ou no caminho inteiro se começar com barra. Com o Departamento ativo que a tela da pessoa informa, ou outro. O papel do token não decide nada. */
   pedir(
     metodo: 'get' | 'post' | 'patch' | 'delete',
     caminho: string,
@@ -273,7 +292,9 @@ export class AppDeDocumentos {
 
   semSessao(metodo: 'get' | 'post' | 'patch' | 'delete', caminho: string): request.Test {
     if (!this.app) throw new Error('App não iniciada');
-    return request(this.app.getHttpServer())[metodo](`/documents${caminho && `/${caminho}`}`);
+    return request(this.app.getHttpServer())[metodo](
+      caminho.startsWith('/') ? caminho : `/documents${caminho && `/${caminho}`}`,
+    );
   }
 }
 

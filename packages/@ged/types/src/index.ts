@@ -708,16 +708,21 @@ export interface ClassificarDocumentosInput {
 export interface ClassificacaoEmLoteResult {
   readonly dossiesClassificados: number;
   readonly documentosClassificados: number;
+  // Os que ficaram de fora, com o motivo; os demais foram classificados.
+  readonly itensNaoClassificados: readonly ItemNaoClassificado[];
 }
 
 // Limite de Dossiês, e também de Documentos, num lote.
 export const MAX_ITENS_POR_LOTE = 200;
 
-// Por que um item da fila não pode ser classificado agora. SEM_ALCANCE: o usuário o lê, mas não
-// pode alterá-lo.
+// Por que um item da fila, que a pessoa vê, não pode ser classificado agora. SEM_PERMISSAO: falta
+// "Classificar" no departamento dele. SEM_ALCANCE: não tem departamento, e a pessoa não pode dar-lhe um.
+// ITENS_DO_DOSSIE: não diz quais itens nem por quê, porque a pessoa pode não vê-los.
 export const IMPEDIMENTO_CLASSIFICACAO = {
+  SEM_PERMISSAO: 'SEM_PERMISSAO',
   SEM_ALCANCE: 'SEM_ALCANCE',
   FORA_DA_CORRENTE: 'FORA_DA_CORRENTE',
+  ITENS_DO_DOSSIE: 'ITENS_DO_DOSSIE',
   DOSSIE_ENCERRADO: 'DOSSIE_ENCERRADO',
   ARQUIVO_ENCERRADO: 'ARQUIVO_ENCERRADO',
 } as const;
@@ -726,7 +731,7 @@ export type ImpedimentoClassificacao =
   (typeof IMPEDIMENTO_CLASSIFICACAO)[keyof typeof IMPEDIMENTO_CLASSIFICACAO];
 
 export interface SituacaoNaFila {
-  // Nulo: pode ser classificado. Com um impedido no lote, a API recusa o lote inteiro.
+  // Nulo: pode ser classificado. Num lote, o impedido fica de fora e os demais são classificados.
   readonly impedimento: ImpedimentoClassificacao | null;
   // Dias de calendário sem Classe; 0 = desde hoje.
   readonly diasSemClasse: number;
@@ -735,13 +740,13 @@ export interface SituacaoNaFila {
 export type DossieNaFilaDto = DossieDto & SituacaoNaFila;
 export type DocumentoNaFilaDto = DocumentDto & SituacaoNaFila;
 
-// `error.details` do lote recusado: nada foi gravado, e estes são os itens que o impediram.
 export interface ItemNaoClassificado {
   readonly tipo: 'dossie' | 'documento';
   readonly id: string;
   readonly motivo: string;
 }
 
+// `error.details` do lote em que nenhum item pôde ser classificado.
 export interface LoteRecusadoDetails {
   readonly itensNaoClassificados: readonly ItemNaoClassificado[];
 }
@@ -994,9 +999,7 @@ export interface DocumentDto {
   readonly validade: string | null;
   // Validade anterior a hoje, pela regra do servidor. Não a recalcule na tela.
   readonly vencido: boolean;
-  // Na listagem e no detalhe: o usuário pode alterar este Documento (além da permissão de cada ação).
-  readonly podeAlterar?: boolean;
-  // Na listagem e no detalhe: o que a pessoa pode fazer neste Documento, já decidido pela API.
+  // Nas listas e no detalhe: o que a pessoa pode fazer neste Documento, já decidido pela API.
   readonly acoes?: readonly AcaoNoDocumento[];
   // Só na listagem: o Dossiê, se o usuário pode abri-lo.
   readonly dossie?: { readonly id: string; readonly nome: string } | null;
@@ -1126,6 +1129,8 @@ export interface DocumentoNaLixeiraDto {
   // Nulo se o usuário que excluiu foi removido.
   readonly excluidoPor: string | null;
   readonly purgaEm: string;
+  // O que a pessoa pode fazer nele, já decidido pela API.
+  readonly acoes: readonly AcaoNoDocumento[];
 }
 
 export interface ExcluirDocumentInput {

@@ -7,7 +7,6 @@ import type { Response } from 'express';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { DocumentsController } from './documents.controller';
 import { DocumentsService, type LiberacoesDeAcesso } from './documents.service';
 import { DocumentResponseDto } from './dto/document-response.dto';
@@ -108,7 +107,7 @@ const SEM_LIBERACOES = { acessoDepartamentoIds: [], acessoUsuarioIds: [] };
 /** O que o serviço diz que a pessoa pode fazer no Documento devolvido. */
 const alcanceCom = (liberacoes: LiberacoesDeAcesso) => () => ({
   ve: true,
-  podeAlterar: true,
+  veODossie: true,
   acoes: ['EDITAR_DOCUMENTOS'] as const,
   liberacoes,
 });
@@ -123,7 +122,7 @@ describe('DocumentsController', () => {
       findAll: jest.fn(),
       alcanceDe: jest.fn().mockResolvedValue(({ departamentoId }: Document) => ({
         ve: true,
-        podeAlterar: departamentoId === 'dept-1',
+        veODossie: departamentoId === 'dept-1',
         acoes: departamentoId === 'dept-1' ? ['BAIXAR'] : [],
         liberacoes: SEM_LIBERACOES,
       })),
@@ -146,10 +145,7 @@ describe('DocumentsController', () => {
         { provide: DocumentsService, useValue: mockDocumentsService },
         { provide: AuditLogsService, useValue: auditLogsService },
       ],
-    })
-      .overrideGuard(PermissionsGuard)
-      .useValue({ canActivate: () => true })
-      .compile();
+    }).compile();
 
     controller = module.get(DocumentsController);
     documentsService = module.get(DocumentsService) as jest.Mocked<DocumentsService>;
@@ -163,12 +159,12 @@ describe('DocumentsController', () => {
 
       const result = await controller.findAll({}, makeJwtPayload());
 
-      expect(result).toEqual({ data: [{ ...makeResponseDto(), podeAlterar: true, acoes: ['BAIXAR'], dossie: null, protocoladoPor: null }], total: 1, page: 1, limit: 20 });
+      expect(result).toEqual({ data: [{ ...makeResponseDto(), acoes: ['BAIXAR'], dossie: null, protocoladoPor: null }], total: 1, page: 1, limit: 20 });
       expect(documentsService.findAll).toHaveBeenCalledWith({}, makeJwtPayload());
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(documents[0], undefined, true);
     });
 
-    it('tells what the user can do with each document, and the Dossiê name only to who can change it', async () => {
+    it('tells what the user can do with each document, and the Dossiê name only to who can open it', async () => {
       const dossie = { id: 'dossie-1', nome: 'Fornecedores' } as Document['dossie'];
       documentsService.findAll.mockResolvedValue({
         data: [
@@ -183,9 +179,9 @@ describe('DocumentsController', () => {
 
       const { data } = await controller.findAll({}, makeJwtPayload());
 
-      expect(data.map(({ podeAlterar, acoes, dossie: resumo }) => [podeAlterar, acoes, resumo])).toEqual([
-        [true, ['BAIXAR'], { id: 'dossie-1', nome: 'Fornecedores' }],
-        [false, [], null],
+      expect(data.map(({ acoes, dossie: resumo }) => [acoes, resumo])).toEqual([
+        [['BAIXAR'], { id: 'dossie-1', nome: 'Fornecedores' }],
+        [[], null],
       ]);
     });
 
@@ -238,16 +234,16 @@ describe('DocumentsController', () => {
     });
 
     it.each([
-      ['the own departamento', 'dept-1', true, ['BAIXAR']],
-      ['another departamento', 'dept-2', false, []],
-    ])('tells what the user can do with it, and the names of a document of %s', async (_caso, departamentoId, pode, acoes) => {
+      ['the own departamento', 'dept-1', ['BAIXAR']],
+      ['another departamento', 'dept-2', []],
+    ])('tells what the user can do with it, and the names of a document of %s', async (_caso, departamentoId, acoes) => {
       documentsService.findOne.mockResolvedValue(makeDocument({ departamentoId }));
       documentsService.toResponseDto.mockReturnValue(makeResponseDto({ departamentoId }));
       documentsService.nomesDoDocumento.mockResolvedValue({ departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
 
       const result = await controller.findOne('doc-1', makeJwtPayload());
 
-      expect(result).toMatchObject({ podeAlterar: pode, acoes, departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
+      expect(result).toMatchObject({ acoes, departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
     });
 
     it('loads access grants and passes them to toResponseDto', async () => {
@@ -408,7 +404,7 @@ describe('DocumentsController', () => {
 
       const result = await controller.update(makeHttpRequest(), makeJwtPayload(), 'doc-1', dto);
 
-      expect(result).toMatchObject({ podeAlterar: true, acoes: ['EDITAR_DOCUMENTOS'] });
+      expect(result).toMatchObject({ acoes: ['EDITAR_DOCUMENTOS'] });
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(updated, grantsAfter, true);
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({

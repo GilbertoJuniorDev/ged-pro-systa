@@ -9,11 +9,8 @@ import { APP_GUARD, Reflector } from '@nestjs/core';
 import { DocumentAccessDepartment, DocumentAccessUser, Dossie, type Role } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
 import { ClassesService } from '@/modules/classes/classes.service';
@@ -28,9 +25,10 @@ import { acessoDoToken, contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
+const OUTRO_DEPT = '22222222-2222-4222-8222-222222222222';
 
 /**
- * O que a API aceita do Departamento ativo e o escopo que ela acrescenta por papel. Quais
+ * O que a API aceita do Departamento ativo e quem ela diz ao repositório que consulta. Quais
  * linhas cada combinação devolve se prova no Postgres: `test/db/documents.repository.db-spec.ts`.
  */
 describe('Documentos por Departamento ativo (integration)', () => {
@@ -70,20 +68,10 @@ describe('Documentos por Departamento ativo (integration)', () => {
         { provide: UploadDocumentUseCase, useValue: {} },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: {} },
         { provide: AuditLogsService, useValue: { log: jest.fn() } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: () => Promise.resolve(true) } },
-        {
-          provide: UserDepartmentsService,
-          useValue: {
-            findByUserId: (userId: string) =>
-              Promise.resolve(departamentosDe(userId).map((departamentoId) => ({ departamentoId }))),
-          },
-        },
         { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(isGed) } },
         JwtStrategy,
         contaDoTokenEm(departamentosDe),
         Reflector,
-        RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -207,16 +195,11 @@ describe('Documentos por Departamento ativo (integration)', () => {
   describe.each(['/documents/lixeira', '/documents/exclusoes-pendentes'])(
     'GET %s?departamentoId',
     (path) => {
-      it('should filter by department within the write scope of the user', async () => {
-        await get(`${path}?departamentoId=${DEPT}`, 'VIEWER', 'vinculado').expect(200);
+      it('should refuse who has the permission nowhere, or not in that department', async () => {
+        await get(path, 'VIEWER', 'sem-vinculo').expect(403);
+        await get(`${path}?departamentoId=${OUTRO_DEPT}`, 'VIEWER', 'vinculado').expect(403);
 
-        expect(findAll).toHaveBeenCalledWith(
-          expect.objectContaining({
-            departamentoId: DEPT,
-            acesso: acessoDe('VIEWER', 'vinculado'),
-            escopoDeEscrita: { userId: 'vinculado', userDepartamentoIds: [DEPT] },
-          }),
-        );
+        expect(findAll).not.toHaveBeenCalled();
       });
 
       it('should refuse a department that is not a UUID', async () => {
@@ -224,14 +207,12 @@ describe('Documentos por Departamento ativo (integration)', () => {
       });
 
       it.each([
-        ['SUPER_ADMIN', 'super', null],
-        ['ADMIN', 'admin', null],
-        ['VIEWER', 'vinculado', { userId: 'vinculado', userDepartamentoIds: [DEPT] }],
-        ['VIEWER', 'sem-vinculo', { userId: 'sem-vinculo', userDepartamentoIds: [] }],
-        ['VIEWER', 'autor', { userId: 'autor', userDepartamentoIds: [] }],
+        ['SUPER_ADMIN', 'super'],
+        ['ADMIN', 'admin'],
+        ['VIEWER', 'vinculado'],
       ] as const)(
-        'should include documents without departamento within the write scope of %s (%s)',
-        async (role, sub, escopoDeEscrita) => {
+        'should include, when asked to, the documents without departamento that %s (%s) sees',
+        async (role, sub) => {
           await get(
             `${path}?departamentoId=${DEPT}&incluirSemDepartamento=true&page=2&limit=5`,
             role,
@@ -245,7 +226,6 @@ describe('Documentos por Departamento ativo (integration)', () => {
             limit: 5,
             [path === '/documents/lixeira' ? 'lixeira' : 'exclusaoPendente']: true,
             acesso: acessoDe(role, sub),
-            escopoDeEscrita,
           });
         },
       );

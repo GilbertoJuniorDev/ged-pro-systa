@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { Classe, Department, Dossie, Temporalidade } from '@ged/database';
-import type { CodigoPermissao } from '@ged/types';
+import { ACOES_NO_DOCUMENTO, type CodigoPermissao } from '@ged/types';
 import { AppDeDocumentos, TIPO_DOCUMENTAL_ID, idDoCaso as caso } from '../fakes/app-de-documentos';
 import { TIPO, pdf } from '../fixtures/conteudos';
 import {
@@ -10,6 +10,7 @@ import {
   idDaPessoa,
   idDoDocumento,
   pessoa,
+  quemPode,
   type NomeDaPessoa,
 } from '../fixtures/acesso-aos-documentos';
 
@@ -63,11 +64,7 @@ describe('Protocolar e editar Documentos (integration)', () => {
           editar: esperado(em(c.editam, nome)),
           nivel: esperado(em(c.gerenciamNivel, nome)),
         });
-        const acoes = [
-          ...(em(c.baixam, nome) ? ['BAIXAR'] : []),
-          ...(em(c.editam, nome) ? ['EDITAR_DOCUMENTOS'] : []),
-          ...(em(c.gerenciamNivel, nome) ? ['GERENCIAR_NIVEL_ACESSO'] : []),
-        ];
+        const acoes = ACOES_NO_DOCUMENTO.filter((acao) => em(quemPode(c, acao), nome));
         if (em(c.veem, nome)) expect({ nome, acoes: body.acoes }).toEqual({ nome, acoes });
         if (em(c.editam, nome)) expect({ nome, acoes: editar.body.acoes }).toEqual({ nome, acoes });
       }

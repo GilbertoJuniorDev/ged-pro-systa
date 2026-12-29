@@ -45,7 +45,7 @@ export interface DashboardDepartamentoCountRow {
 export interface DashboardFiltro {
   // De quem é o Dashboard: conta só os Documentos que a pessoa vê.
   readonly acesso: Acesso;
-  // Dos Arquivos e Dossiês, como nas suas listas (até o #89). null = todos os departamentos.
+  // Dos Arquivos, como na sua lista (até o #89). null = todos os departamentos.
   readonly accessScope: AccessScope | null;
   // Sem ele, conta tudo o que o usuário vê.
   readonly departamentoId?: string;

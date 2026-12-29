@@ -20,6 +20,7 @@ import { DossiesService } from '@/modules/dossies/dossies.service';
 import type { DossieQueryFilter } from '@/modules/dossies/interfaces/dossie-repository.interface';
 import { EnderecamentoRepository } from '@/modules/enderecamento/enderecamento.repository';
 import { EnderecamentoService } from '@/modules/enderecamento/enderecamento.service';
+import { acessoDoToken } from '../fakes/acesso.fakes';
 import { createTestDataSource } from './test-database';
 
 // A lista, o total e cada indicador, pelo serviço e contra Postgres real, para cada papel: o
@@ -105,6 +106,9 @@ describe('Arquivos e Dossiês (Postgres)', () => {
       findByUserId: (id: string) =>
         Promise.resolve((departamentos[id] ?? []).map((departamentoId) => ({ departamentoId }))),
     } as never;
+    const conta = {
+      acesso: (quem: JwtPayload) => Promise.resolve(acessoDoToken(quem, departamentos[quem.sub])),
+    } as never;
     // Só o que lista, indicadores e remoção usam; as demais dependências não participam.
     const naoUsado = {} as never;
     const repo = <T extends object>(entidade: new () => T) => manager.getRepository(entidade);
@@ -117,7 +121,7 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     );
     dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),
-      naoUsado, naoUsado, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado, naoUsado,
+      naoUsado, naoUsado, naoUsado, naoUsado, naoUsado, conta,
     );
   });
 

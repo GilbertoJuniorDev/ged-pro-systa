@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   Injectable,
   NotFoundException,
@@ -15,6 +16,9 @@ import type {
   LoteRecusadoDetails,
   SituacaoNaFila,
 } from '@ged/types';
+import { abreFila, podeNoDestino } from '../acesso/acesso-ao-documento';
+import { ContaAtualService } from '../acesso/conta-atual.service';
+import type { Acesso } from '../acesso/acesso';
 import { DossiesService } from '../dossies/dossies.service';
 import { DocumentsService, toIsoDate, type AlcanceDoDocumento } from '../documents/documents.service';
 import { ClassesService } from '../classes/classes.service';
@@ -60,6 +64,7 @@ export interface ItemClassificado {
 export interface ResultadoClassificacao {
   readonly dossies: readonly ItemClassificado[];
   readonly documentos: readonly ItemClassificado[];
+  readonly itensNaoClassificados: readonly ItemNaoClassificado[];
 }
 
 /**
@@ -73,12 +78,14 @@ export class ClassificarDocumentosService {
     private readonly documentsService: DocumentsService,
     private readonly classesService: ClassesService,
     private readonly classificarEmLote: ClassificarEmLoteUseCase,
+    private readonly contaAtual: ContaAtualService,
   ) {}
 
-  // A fila mostra tudo o que o usuário lê, e cada item diz se `classificar` o aceitaria.
+  // A fila mostra tudo o que a pessoa vê, e cada item diz se `classificar` o aceitaria.
   async listarDossies(filtro: FiltroFila, user: JwtPayload): Promise<PaginaDaFila<Dossie>> {
+    await this.acessoAFila(filtro, user);
     const pagina = await this.dossiesService.findAll({ ...filtro, semClasse: true }, user);
-    const impedimentos = await this.dossiesService.impedimentosDeClassificacao(pagina.data);
+    const impedimentos = await this.dossiesService.impedimentosDeClassificacao(pagina.data, user);
     return {
       ...pagina,
       data: pagina.data.map((item) => ({
@@ -93,16 +100,19 @@ export class ClassificarDocumentosService {
     filtro: FiltroFilaDocumentos,
     user: JwtPayload,
   ): Promise<PaginaDaFila<Document>> {
+    const acesso = await this.acessoAFila(filtro, user);
     const pagina = await this.documentsService.findAll(
       { ...filtro, semDossie: true, semClasse: true },
       user,
     );
     const alcanceDe = await this.documentsService.alcanceDe(pagina.data, user);
+    // Classificado, o Documento sem departamento entra no da fila.
+    const recebe = filtro.departamentoId === undefined || podeNoDestino(acesso, 'PROTOCOLAR', filtro.departamentoId);
     return {
       ...pagina,
       data: pagina.data.map((item) => ({
         item,
-        impedimento: impedimentoDoDocumento(item, alcanceDe(item)),
+        impedimento: impedimentoDoDocumento(item, alcanceDe(item), recebe),
         diasSemClasse: diasSemClasse({
           createdAt: item.createdAt,
           semClasseDesde: item.semClasseDesde && toIsoDate(item.semClasseDesde),
@@ -111,12 +121,20 @@ export class ClassificarDocumentosService {
     };
   }
 
-  // Valida o lote inteiro antes de gravar: Classe indisponível para um dos departamentos
-  // ou item fora da fila recusa tudo, sem classificar parte do lote. O erro lista em `details`
-  // todos os itens que o impediram, e não só o primeiro.
+  private async acessoAFila({ departamentoId }: FiltroFila, user: JwtPayload): Promise<Acesso> {
+    const acesso = await this.contaAtual.acesso(user);
+    if (!abreFila(acesso, 'CLASSIFICAR', departamentoId)) {
+      throw new ForbiddenException('Você não tem permissão para classificar documentos');
+    }
+    return acesso;
+  }
+
+  // Cada item vale por si: o que a pessoa não pode classificar, ou já saiu da fila, fica de fora com o
+  // motivo, e os demais são gravados juntos. Sem nenhum que possa, o erro lista todos em `details`. A
+  // escolha errada (Classe indisponível a um dos departamentos, departamento por informar) recusa tudo.
   async classificar(lote: ClassificacaoEmLote, user: JwtPayload): Promise<ResultadoClassificacao> {
-    const dossieIds = [...new Set(lote.dossieIds ?? [])];
-    const documentIds = [...new Set(lote.documentIds ?? [])];
+    const dossieIds = semRepetir(lote.dossieIds);
+    const documentIds = semRepetir(lote.documentIds);
     if (dossieIds.length === 0 && documentIds.length === 0) {
       throw new BadRequestException('Selecione ao menos um Dossiê ou Documento');
     }
@@ -125,20 +143,18 @@ export class ClassificarDocumentosService {
       dossieIds.map((id) => tentar('dossie', id, () => this.dossieDaFila(id, user))),
     );
     const lidosDocumentos = await Promise.all(
-      documentIds.map((id) => tentar('documento', id, () => this.documentoDaFila(id, user))),
+      documentIds.map((id) => tentar('documento', id, () => this.documentoDaFila(id, lote.departamentoId, user))),
     );
     const falhas = [...lidosDossies, ...lidosDocumentos].filter((lido) => 'erro' in lido);
-    if (falhas.length > 0) {
-      throw recusaDoLote(falhas);
-    }
     const dossies = lidosDossies.flatMap((lido) => ('erro' in lido ? [] : [lido.valor]));
     const documentos = lidosDocumentos.flatMap((lido) => ('erro' in lido ? [] : [lido.valor]));
 
-    const departamentoAdotado = documentos.some((d) => d.departamentoId === null)
-      ? await this.departamentoAdotavel(lote.departamentoId, user)
-      : undefined;
+    if (dossies.length + documentos.length === 0) {
+      throw recusaDoLote(falhas);
+    }
+
     const departamentoDe = (documento: Document): string => {
-      const departamentoId = documento.departamentoId ?? departamentoAdotado;
+      const departamentoId = documento.departamentoId ?? lote.departamentoId;
       if (departamentoId === undefined) {
         throw new Error(`Documento ${documento.id} sem departamento a adotar`);
       }
@@ -170,12 +186,13 @@ export class ClassificarDocumentosService {
         id: documento.id,
         classeId: lote.classeId,
         temporalidadeId: temporalidadeDe(departamentoDe(documento)),
-        departamentoId: documento.departamentoId === null ? departamentoAdotado : undefined,
+        departamentoId: documento.departamentoId === null ? lote.departamentoId : undefined,
       })),
     });
     return {
       dossies: parear(dossies, gravado.dossies),
       documentos: parear(documentos, gravado.documentos),
+      itensNaoClassificados: falhas.map(({ item }) => item),
     };
   }
 
@@ -184,15 +201,23 @@ export class ClassificarDocumentosService {
     if (dossie.classeId !== null) {
       throw new ConflictException(`O Dossiê "${dossie.nome}" já está classificado`);
     }
-    await this.dossiesService.assertPodeReceberClasse(dossie);
+    await this.dossiesService.assertPodeReceberClasse(dossie, user);
     return dossie;
   }
 
-  private async documentoDaFila(id: string, user: JwtPayload): Promise<Document> {
-    const documento = await this.documentsService.findOneParaAlterar(id, user);
+  private async documentoDaFila(
+    id: string,
+    departamentoId: string | undefined,
+    user: JwtPayload,
+  ): Promise<Document> {
+    const documento = await this.documentsService.findOnePara(['CLASSIFICAR'], id, user);
     if (documento.departamentoId === null) {
-      // Ao receber a Classe ele recebe também o departamento, o que é editá-lo.
+      // Ao receber a Classe ele recebe também o departamento, o que é editá-lo e protocolá-lo lá.
       await this.documentsService.findOnePara(['EDITAR_DOCUMENTOS'], id, user);
+      if (departamentoId === undefined) {
+        throw new BadRequestException('Informe o departamento dos documentos sem departamento');
+      }
+      await this.documentsService.assertPodeReceberDocumentos(departamentoId, user);
     }
     if (documento.dossieId !== null || documento.classeId !== null) {
       throw new ConflictException(
@@ -205,18 +230,6 @@ export class ClassificarDocumentosService {
       );
     }
     return documento;
-  }
-
-  // Documento Protocolado sem departamento adota o informado, como ao mudar de departamento.
-  private async departamentoAdotavel(
-    departamentoId: string | undefined,
-    user: JwtPayload,
-  ): Promise<string> {
-    if (departamentoId === undefined) {
-      throw new BadRequestException('Informe o departamento dos documentos sem departamento');
-    }
-    await this.documentsService.assertPodeReceberDocumentos(departamentoId, user);
-    return departamentoId;
   }
 }
 
@@ -233,12 +246,15 @@ async function tentar<T>(
   try {
     return { valor: await carregar() };
   } catch (erro) {
-    if (!(erro instanceof HttpException)) throw erro;
+    // 400 é erro do pedido, e não deste item.
+    if (!(erro instanceof HttpException) || erro instanceof BadRequestException) throw erro;
     return { item: { tipo, id, motivo: erro.message }, erro };
   }
 }
 
-// 404 só se nenhum item foi encontrado (ou alcançado); se algum foi, o lote conflita.
+const semRepetir = (ids: readonly string[] = []): string[] => [...new Set(ids.map((id) => id.toLowerCase()))];
+
+// 404 só se a pessoa não vê nenhum, e 403 se não pode classificar nenhum; no resto, conflito.
 function recusaDoLote(falhas: readonly Falha[]): HttpException {
   const [primeira] = falhas;
   const corpo = {
@@ -248,17 +264,20 @@ function recusaDoLote(falhas: readonly Falha[]): HttpException {
         : `${falhas.length} itens do lote não podem ser classificados`,
     details: { itensNaoClassificados: falhas.map(({ item }) => item) } satisfies LoteRecusadoDetails,
   };
-  return falhas.every(({ erro }) => erro instanceof NotFoundException)
-    ? new NotFoundException(corpo)
-    : new ConflictException(corpo);
+  if (falhas.every(({ erro }) => erro instanceof NotFoundException)) return new NotFoundException(corpo);
+  if (falhas.every(({ erro }) => erro instanceof ForbiddenException)) return new ForbiddenException(corpo);
+  return new ConflictException(corpo);
 }
 
 function impedimentoDoDocumento(
   documento: Document,
-  { podeAlterar, acoes }: AlcanceDoDocumento,
+  { acoes }: AlcanceDoDocumento,
+  recebe: boolean,
 ): ImpedimentoClassificacao | null {
-  const podeReceberDepartamento = documento.departamentoId !== null || acoes.includes('EDITAR_DOCUMENTOS');
-  if (!podeAlterar || !podeReceberDepartamento) return IMPEDIMENTO_CLASSIFICACAO.SEM_ALCANCE;
+  const classifica = acoes.includes('CLASSIFICAR');
+  if (documento.departamentoId === null) {
+    if (!classifica || !acoes.includes('EDITAR_DOCUMENTOS') || !recebe) return IMPEDIMENTO_CLASSIFICACAO.SEM_ALCANCE;
+  } else if (!classifica) return IMPEDIMENTO_CLASSIFICACAO.SEM_PERMISSAO;
   if (documento.fase !== DOCUMENT_FASE.CORRENTE) return IMPEDIMENTO_CLASSIFICACAO.FORA_DA_CORRENTE;
   return null;
 }

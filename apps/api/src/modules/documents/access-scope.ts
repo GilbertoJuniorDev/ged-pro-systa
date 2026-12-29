@@ -1,15 +1,14 @@
 import { ROLE } from '@ged/database';
 import type { Role } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
-import type { DocumentoNoAcesso } from '../acesso/acesso-ao-documento';
 import type { UserDepartmentsService } from '../user-departments/user-departments.service';
 
 /*
- * Escopo de ESCRITA do modelo antigo, até as ações passarem à decisão de acesso (#87 a #89). Quem VÊ
- * e quem BAIXA um Documento se decide só em `../acesso/acesso-ao-documento.ts`.
+ * Escopo do modelo antigo, só para os Arquivos, até passarem à decisão de acesso (#89). O que se pode num
+ * Documento se decide só em `../acesso/acesso-ao-documento.ts`.
  */
 
-// Papéis que alteram itens de qualquer departamento.
+// Papéis que alcançam Arquivos de qualquer departamento.
 export const PRIVILEGED_ROLES: readonly Role[] = [ROLE.SUPER_ADMIN, ROLE.ADMIN];
 
 export interface AccessScope {
@@ -28,33 +27,4 @@ export async function resolveAccessScope(
   }
   const departments = await userDepartmentsService.findByUserId(user.sub);
   return { userId: user.sub, userDepartamentoIds: departments.map((d) => d.departamentoId) };
-}
-
-// Mais estreito que ver: só o próprio departamento ou, sem departamento, o autor do Protocolo; e o
-// Sigiloso só com liberação individual. Não basta sozinho: toda escrita exige também poder ver
-// (`DocumentsService.alcanceDe`).
-export function podeAlterarDocumento(
-  document: Omit<DocumentoNoAcesso, 'departamentosAdicionais'>,
-  scope: AccessScope | null,
-): boolean {
-  if (scope === null) return true;
-  if (document.nivelAcesso === 'SIGILOSO' && !document.pessoasLiberadas.includes(scope.userId)) return false;
-  if (document.departamentoId === null) return document.criadoPor === scope.userId;
-  return scope.userDepartamentoIds.includes(document.departamentoId);
-}
-
-// Espelho em SQL de `podeAlterarDocumento`, com os binds :userDepartamentoIds e :userId.
-export function escopoDeEscritaSqlFragment(documentAlias: string = 'document'): string {
-  return `(
-          (
-            ${documentAlias}.departamento_id = ANY(:userDepartamentoIds)
-            OR (${documentAlias}.departamento_id IS NULL AND ${documentAlias}.criado_por = :userId)
-          )
-          AND (
-            ${documentAlias}.nivel_acesso <> 'SIGILOSO'
-            OR ${documentAlias}.id IN (
-              SELECT dau.document_id FROM document_access_users dau WHERE dau.usuario_id = :userId
-            )
-          )
-        )`;
 }
