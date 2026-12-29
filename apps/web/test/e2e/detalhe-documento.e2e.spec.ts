@@ -7,6 +7,7 @@ import { MODO_USO, type DocumentDto, type DossieDto, type MeResponseDto, type Ni
 import { THEME_MODES } from '@ged/utils';
 
 import { departamentoDaSessao, pedirPelaSessao } from './support/api';
+import { criarPerfil, darPerfis, removerPerfis } from './support/perfis';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
@@ -17,7 +18,8 @@ import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
 /**
  * Detalhe do Documento com clique real: trilha, exclusão nos dois modos (desfeita no fim), janelas do
  * ciclo de vida e o que vê quem não é do departamento (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`): por
- * instantes um Documento Público de fora vira Restrito, e volta. Os estados que os dados de exemplo
+ * instantes um Documento Público de fora vira Restrito, e volta; e ele fica com um perfil que só
+ * visualiza, até o fim do teste. Os estados que os dados de exemplo
  * não têm são trocados na resposta da API, só para medir e gravar os prints. O departamento da sessão
  * precisa de um Documento em Dossiê dentro de um Arquivo e de um avulso sem Classe; e a instância, de
  * um Documento Público e de um Dossiê fora dos departamentos do usuário comum.
@@ -28,6 +30,7 @@ test.describe.configure({ mode: 'serial' });
 const USUARIO = { email: process.env['E2E_USER_EMAIL'] ?? '', password: process.env['E2E_USER_PASSWORD'] ?? '' };
 const LARGURAS = [375, 768, 1024, 1440] as const;
 const MOTIVO = 'Teste e2e do Detalhe';
+const PERFIL = 'E2E detalhe';
 
 let context: BrowserContext;
 let page: Page;
@@ -37,9 +40,13 @@ let emDossie: DocumentDto;
 let avulso: DocumentDto;
 let foiExcluido = false;
 let fechado: DocumentDto | undefined;
+let devolverPerfis: (() => Promise<unknown>) | undefined;
 
 const pedir = <T>(caminho: string, { metodo = 'GET', data }: { readonly metodo?: string; readonly data?: object } = {}): Promise<T> =>
   pedirPelaSessao<T>(context, apiUrl + caminho, { method: metodo, data });
+
+const pedirPerfis = <T>(metodo: string, rota: string, data?: unknown): Promise<T> =>
+  pedir<T>(rota, { metodo, data: data as object | undefined });
 
 async function mudarNivel({ id, exigeCadastro, destaque }: DocumentDto, nivelAcesso: NivelAcesso): Promise<void> {
   const publico = nivelAcesso === 'PUBLICO' ? { exigeCadastro, destaque } : {};
@@ -147,6 +154,8 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   try {
     if (fechado) await mudarNivel(fechado, 'PUBLICO');
+    await devolverPerfis?.();
+    if (apiUrl !== '') await removerPerfis(pedirPerfis, PERFIL);
     if (foiExcluido) await pedir(`/documents/${avulso.id}/restaurar`, { metodo: 'POST' });
   } finally {
     await modo?.restore();
@@ -284,6 +293,47 @@ test('usuário comum: vê o que é Público em outro departamento, sem poder alt
     await tela.goto(`/documents/${publico.id}`);
     await expect(tela.getByText('Documento não encontrado.')).toBeVisible();
     await expect(tela.getByRole('main')).not.toContainText(publico.nome);
+  } finally {
+    await comum.close();
+  }
+});
+
+test('usuário comum: com perfil que só visualiza, abre o Restrito do departamento e não vê Baixar', async ({ browser }) => {
+  test.skip(USUARIO.email === '', 'Requer E2E_USER_EMAIL e E2E_USER_PASSWORD no ambiente');
+  test.setTimeout(240_000);
+  const departamentoId = await departamentoDaSessao(context);
+  const { data } = await pedir<PaginatedResult<DocumentDto>>(`/documents?departamentoId=${departamentoId}&nivelAcesso=RESTRITO`);
+  const restrito = obrigatorio(data[0], 'um Documento Restrito do departamento');
+  const { id: perfilId } = await criarPerfil(pedirPerfis, {
+    nome: `${PERFIL} ${Date.now()}`,
+    descricao: null,
+    escopo: 'DEPARTAMENTO',
+    permissoes: ['VISUALIZAR'],
+  });
+  devolverPerfis = await darPerfis(pedirPerfis, USUARIO.email, {
+    perfilEmpresaId: null,
+    departamentos: [{ departamentoId, perfilId }],
+  });
+  const comum = await entrarComoUsuarioComum(browser);
+  try {
+    const tela = await comum.newPage();
+    await tela.goto(`/documents?view=documentos&q=${encodeURIComponent(restrito.nome)}`);
+    const linha = tela.getByRole('row').filter({ hasText: restrito.numeroProtocolo });
+    await expect(linha.getByRole('link', { name: `Abrir: ${restrito.nome}` })).toBeVisible();
+    await expect(linha.getByRole('button', { name: /^(Ações de|Baixar)/ })).toHaveCount(0);
+
+    for (const modoUso of [MODO_USO.GED, MODO_USO.RED]) {
+      await passarAoModo(context, modo, modoUso);
+      await abrir(tela, restrito);
+      await expect(tela.getByRole('button', { name: 'Baixar' })).toHaveCount(0);
+      await medir(tela, `${modoUso.toLowerCase()}-so-visualiza`);
+    }
+
+    // Volta a ter "Baixar": o botão aparece na mesma sessão.
+    await devolverPerfis();
+    devolverPerfis = undefined;
+    await abrir(tela, restrito);
+    await expect(tela.getByRole('button', { name: 'Baixar' })).toBeVisible();
   } finally {
     await comum.close();
   }
