@@ -313,7 +313,7 @@ export class DocumentsService {
   }
 
   // Quem não pode ver recebe 404; quem vê, mas não pode fazer tudo isto, 403.
-  private async carregarPara(
+  async findOnePara(
     acoes: readonly AcaoNoDocumento[],
     id: string,
     user: JwtPayload,
@@ -522,7 +522,7 @@ export class DocumentsService {
     data: UpdateDocumentInputData,
     actingUser: JwtPayload,
   ): Promise<Document> {
-    const current = await this.carregarPara(acoesExigidas(data), id, actingUser);
+    const current = await this.findOnePara(acoesExigidas(data), id, actingUser);
     const novoDepartamentoId = await this.resolverMudancaDeDepartamento(
       current,
       data.departamentoId,
@@ -555,13 +555,6 @@ export class DocumentsService {
       classificacao?.classeEfetivaId === null && classeEfetivaDe(current) !== null;
 
     return this.dataSource.transaction(async (manager) => {
-      if (
-        novoDepartamentoId !== undefined &&
-        !(await manager.existsBy(Department, { id: novoDepartamentoId, isActive: true }))
-      ) {
-        throw new BadRequestException('Departamento não encontrado');
-      }
-
       // Invariante filho ≥ pai: vale ao entrar num Dossiê e, no mesmo Dossiê, se o nível
       // mudar. Lido na transação da escrita, com trava, para não correr com a cascata.
       const dossieAlvoId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
@@ -639,10 +632,18 @@ export class DocumentsService {
     if (departamentoId === undefined || departamentoId === current.departamentoId) {
       return undefined;
     }
-    if (!podeNoDestino(await this.contaAtual.acesso(actingUser), 'PROTOCOLAR', departamentoId)) {
+    await this.assertPodeReceberDocumentos(departamentoId, actingUser);
+    return departamentoId;
+  }
+
+  // O destino de um Documento que muda de departamento, ou recebe o primeiro.
+  async assertPodeReceberDocumentos(departamentoId: string, user: JwtPayload): Promise<void> {
+    if (!podeNoDestino(await this.contaAtual.acesso(user), 'PROTOCOLAR', departamentoId)) {
       throw new ForbiddenException('Você não tem permissão para protocolar no departamento de destino');
     }
-    return departamentoId;
+    if (!(await this.dataSource.manager.existsBy(Department, { id: departamentoId, isActive: true }))) {
+      throw new BadRequestException('Departamento não encontrado');
+    }
   }
 
   // Classe e versão de Temporalidade a gravar; `null` = nada muda na classificação.
@@ -768,7 +769,7 @@ export class DocumentsService {
     id: string,
     user: JwtPayload,
   ): Promise<AdocaoDeTemporalidade> {
-    const document = await this.carregarPara(['EDITAR_DOCUMENTOS'], id, user);
+    const document = await this.findOnePara(['EDITAR_DOCUMENTOS'], id, user);
     const classeId = await this.classeAplicada(document);
     if (classeId === null) {
       throw new ConflictException('Documento sem Classe não tem Temporalidade a adotar');
@@ -809,7 +810,7 @@ export class DocumentsService {
     id: string,
     user: JwtPayload,
   ): Promise<{ document: Document; stream: NodeJS.ReadableStream }> {
-    const document = await this.carregarPara(['BAIXAR'], id, user);
+    const document = await this.findOnePara(['BAIXAR'], id, user);
     const stream = await exigirStorage(this.storageService.getStream(document.arquivoChave));
     return { document, stream };
   }

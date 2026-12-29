@@ -133,10 +133,10 @@ describe('DocumentsService', () => {
     Pick<Repository<DocumentAccessDepartment>, 'find'>
   >;
   let documentAccessUserRepo: jest.Mocked<Pick<Repository<DocumentAccessUser>, 'find'>>;
-  let manager: { update: jest.Mock; findOneOrFail: jest.Mock; findOne: jest.Mock; existsBy: jest.Mock; delete: jest.Mock };
+  let manager: { update: jest.Mock; findOneOrFail: jest.Mock; findOne: jest.Mock; delete: jest.Mock };
   let permissionChecker: { hasPermission: jest.Mock };
   let modoUso: { permite: jest.Mock };
-  let dataSource: jest.Mocked<Pick<DataSource, 'transaction'>>;
+  let dataSource: Pick<DataSource, 'transaction' | 'manager'>;
 
   beforeEach(async () => {
     documentRepository = {
@@ -172,18 +172,18 @@ describe('DocumentsService', () => {
     manager = {
       update: jest.fn(),
       findOneOrFail: jest.fn(),
-      existsBy: jest.fn().mockResolvedValue(true),
       delete: jest.fn(),
       findOne: jest.fn((_entity: unknown, options: unknown) => dossieRepo.findOne(options as never)),
     };
     permissionChecker = { hasPermission: jest.fn().mockResolvedValue(false) };
     modoUso = { permite: jest.fn().mockResolvedValue(true) };
     dataSource = {
+      manager: { existsBy: jest.fn().mockResolvedValue(true) },
       transaction: jest.fn(
         async (cb: (manager: EntityManager) => Promise<unknown>) =>
           cb(manager as unknown as EntityManager),
       ),
-    } as unknown as jest.Mocked<Pick<DataSource, 'transaction'>>;
+    } as unknown as Pick<DataSource, 'transaction' | 'manager'>;
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [

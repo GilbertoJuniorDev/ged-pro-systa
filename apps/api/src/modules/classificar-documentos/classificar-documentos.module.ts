@@ -5,7 +5,6 @@ import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 import { ClassesModule } from '../classes/classes.module';
 import { DocumentsModule } from '../documents/documents.module';
 import { DossiesModule } from '../dossies/dossies.module';
-import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 import { AcessoModule } from '../acesso/acesso.module';
 import { ClassificarDocumentosController } from './classificar-documentos.controller';
 import { ClassificarDocumentosService } from './classificar-documentos.service';
@@ -17,7 +16,6 @@ import { ClassificarEmLoteUseCase } from './use-cases/classificar-em-lote.use-ca
     ClassesModule,
     DocumentsModule,
     DossiesModule,
-    UserDepartmentsModule,
     AcessoModule,
   ],
   controllers: [ClassificarDocumentosController],

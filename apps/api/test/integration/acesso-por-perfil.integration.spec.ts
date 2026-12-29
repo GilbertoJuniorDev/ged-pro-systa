@@ -30,7 +30,6 @@ const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 class RotasAntigasController {
   @Get('admin') @Roles('ADMIN') admin(): string { return 'ok'; }
   @Get('systa') @Roles('SUPER_ADMIN') systa(): string { return 'ok'; }
-  @Get('DOCUMENTS_CREATE') @Permissions('DOCUMENTS_CREATE') a(): string { return 'ok'; }
   @Get('DOCUMENTS_EDIT') @Permissions('DOCUMENTS_EDIT') b(): string { return 'ok'; }
   @Get('DOCUMENTS_DELETE') @Permissions('DOCUMENTS_DELETE') c(): string { return 'ok'; }
   @Get('DOCUMENTS_APPROVE_DELETE') @Permissions('DOCUMENTS_APPROVE_DELETE') d(): string { return 'ok'; }
@@ -117,7 +116,6 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
   };
 
   it.each<[string, CodigoPermissao]>([
-    ['DOCUMENTS_CREATE', 'PROTOCOLAR'],
     ['DOCUMENTS_EDIT', 'EDITAR_DOCUMENTOS'],
     ['DOCUMENTS_DELETE', 'EXCLUIR'],
     ['DOCUMENTS_APPROVE_DELETE', 'APROVAR_EXCLUSAO'],
@@ -138,7 +136,7 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
   it('should give what every departamento allows to a perfil that reaches all of them', async () => {
     naEmpresa(undefined, ['ACESSAR_TODOS_DEPARTAMENTOS']);
 
-    await abrir('/antigas/DOCUMENTS_CREATE').expect(200);
+    await abrir('/antigas/DOCUMENTS_EDIT').expect(200);
     await abrir('/antigas/admin').expect(403);
   });
 
@@ -167,7 +165,7 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
     ana.role = 'SUPER_ADMIN';
 
     await abrir('/antigas/systa').expect(200);
-    await abrir('/antigas/DOCUMENTS_CREATE').expect(200);
+    await abrir('/antigas/DOCUMENTS_EDIT').expect(200);
   });
 
   it('should stop answering a person who was deactivated or removed, even with a valid token', async () => {
