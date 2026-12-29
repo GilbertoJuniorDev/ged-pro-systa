@@ -14,7 +14,15 @@ export interface JwtPayload {
   sub: string;
   email: string;
   role: Role;
+  /**
+   * O Departamento ativo que a tela informou no pedido (`CABECALHO_DEPARTAMENTO_ATIVO`), sem conferir.
+   * Nunca vem do token. Serve só ao Documento sem departamento.
+   */
+  departamentoAtivoId?: string;
 }
+
+/** Cabeçalho em que a web diz o Departamento ativo. A API só o aceita se a pessoa tem perfil nele. */
+export const CABECALHO_DEPARTAMENTO_ATIVO = 'X-Departamento-Ativo';
 
 export interface AuthTokensResponse {
   accessToken: string;

@@ -1,8 +1,10 @@
+import type { AcaoNoDocumento } from '@ged/types';
 import {
   CASOS,
   DEPARTAMENTOS,
   NOMES_DAS_PESSOAS,
   idDaPessoa,
+  idDoAtivo,
   permissoesPorDepartamento,
   pessoa,
   type NomeDaPessoa,
@@ -20,12 +22,13 @@ function acessoDe(nome: NomeDaPessoa): Acesso {
     departamentos: new Map(
       permissoesPorDepartamento(nome).map(([id, permissoes]) => [id, { id: 'd', nome: 'Do departamento', permissoes }]),
     ),
+    departamentoAtivoId: idDoAtivo(nome),
   };
 }
 
 // O mesmo gabarito passa pelo espelho em SQL em `test/db/acesso-aos-documentos.db-spec.ts`.
 describe('podeNoDocumento', () => {
-  it.each(CASOS)('should let only the right people see and download: $documento', (caso) => {
+  it.each(CASOS)('should let only the right people see, download and alter: $documento', (caso) => {
     const documento = {
       nivelAcesso: caso.nivel,
       departamentoId: caso.departamento && DEPARTAMENTOS[caso.departamento],
@@ -33,10 +36,12 @@ describe('podeNoDocumento', () => {
       departamentosAdicionais: caso.adicional ? [DEPARTAMENTOS.adicional] : [],
       pessoasLiberadas: (caso.liberadas ?? []).map(idDaPessoa),
     };
-    const quem = (acao: 'VISUALIZAR' | 'BAIXAR') =>
+    const quem = (acao: 'VISUALIZAR' | AcaoNoDocumento) =>
       NOMES_DAS_PESSOAS.filter((nome) => podeNoDocumento(acessoDe(nome), acao, documento));
 
     expect(quem('VISUALIZAR').sort()).toEqual([...caso.veem].sort());
     expect(quem('BAIXAR').sort()).toEqual([...caso.baixam].sort());
+    expect(quem('EDITAR_DOCUMENTOS').sort()).toEqual([...caso.editam].sort());
+    expect(quem('GERENCIAR_NIVEL_ACESSO').sort()).toEqual([...caso.gerenciamNivel].sort());
   });
 });

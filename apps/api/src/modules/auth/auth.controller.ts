@@ -102,9 +102,10 @@ export class AuthController {
   @ApiOperation({ summary: 'Retornar dados do usuário autenticado' })
   @ApiResponse({ status: 200, description: 'Dados do usuário autenticado' })
   async me(@CurrentUser() user: JwtPayload): Promise<MeResponseDto> {
-    const perfil = await this.contaAtual.perfil(user.sub);
+    const { sub, email, role } = user;
+    const perfil = await this.contaAtual.perfil(sub);
     const { modoUso } = await this.modoUsoService.obterModoAtual();
-    return { ...user, ...perfil, modoUso };
+    return { sub, email, role, ...perfil, modoUso };
   }
 
   @Public()

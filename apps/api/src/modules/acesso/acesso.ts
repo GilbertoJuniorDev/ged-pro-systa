@@ -18,6 +18,11 @@ export interface Acesso {
   readonly empresa: PerfilRecebido | null;
   /** Por id do departamento. */
   readonly departamentos: ReadonlyMap<string, PerfilRecebido>;
+  /**
+   * O Departamento ativo, informado pela tela e já conferido. Só o Documento sem departamento o usa: o
+   * autor age nele com o perfil que tem aqui.
+   */
+  readonly departamentoAtivoId?: string;
 }
 
 const paraRecebido = ({ id, nome, permissoes }: PerfilRecebido): PerfilRecebido => ({ id, nome, permissoes });
@@ -64,6 +69,13 @@ export function temNoDepartamento(
     temEmTodosOsDepartamentos(acesso, codigo) ||
     (acesso.departamentos.get(departamentoId)?.permissoes.includes(codigo) ?? false)
   );
+}
+
+/** O que vale para um Documento sem departamento: o perfil no Departamento ativo, ou acessar todos. */
+export function temNoDepartamentoAtivo(acesso: Acesso, codigo: CodigoPermissao): boolean {
+  const { departamentoAtivoId } = acesso;
+  if (departamentoAtivoId === undefined) return temEmTodosOsDepartamentos(acesso, codigo);
+  return temNoDepartamento(acesso, codigo, departamentoAtivoId);
 }
 
 export function temEmAlgumDepartamento(acesso: Acesso, codigo: CodigoPermissao): boolean {
