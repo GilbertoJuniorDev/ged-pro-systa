@@ -18,6 +18,7 @@ import { PROTOCOLO_REPOSITORY } from '../protocolo/protocolo.repository';
 import type { JwtPayload } from '@ged/types';
 import { ModoUsoService } from '../../modo-uso/modo-uso.service';
 import { TiposDocumentaisService } from '../../tipos-documentais/tipos-documentais.service';
+import { contaDoToken } from '../../../../test/fakes/acesso.fakes';
 
 // Modo RED: Classe opcional. A obrigatoriedade no GED é coberta em
 // test/integration/classificar-documentos.integration.spec.ts.
@@ -136,6 +137,7 @@ describe('UploadDocumentUseCase', () => {
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
         { provide: PROTOCOLO_REPOSITORY, useValue: { proximaSequencia: jest.fn().mockResolvedValue(1) } },
+        contaDoToken,
       ],
     }).compile();
 
