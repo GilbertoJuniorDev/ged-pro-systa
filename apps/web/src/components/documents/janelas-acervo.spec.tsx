@@ -39,7 +39,7 @@ const CLASSE = { id: 'b7f1a1de-0000-4000-8000-000000000002', codigo: '010', nome
 const MARIA = { id: 'b7f1a1de-0000-4000-8000-000000000003', nome: 'Maria' };
 
 const ARQUIVO: ArquivoDto = {
-  id: 'a1', codigo: 'FIN-2026-001', ano: 2026, sequencia: 1, nome: 'Contratos', descricao: null, departamentoId: FIN.id, departamentoNome: FIN.nome, departamentoIds: [],
+  id: 'a1', codigo: 'FIN-2026-001', ano: 2026, sequencia: 1, nome: 'Contratos', descricao: null, departamentoId: FIN.id, departamentoNome: FIN.nome, departamentosAdicionais: [],
   status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'FISICO', enderecamentoId: null,
   responsavel: MARIA, dataAbertura: '2026-01-02', dataEncerramento: null, encerradoPorId: null, dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO, ...DATAS,
 };
@@ -48,7 +48,7 @@ const DOSSIE: DossieDto = {
   departamentoId: FIN.id, arquivoId: null, nivelAcesso: 'RESTRITO', interessadoNome: null, interessadoDocumento: null,
   classeId: CLASSE.id, temporalidadeId: null, documentsCount: 0, acoes: ACOES_NO_DOSSIE, ...DATAS,
 };
-const EDITA_E_CLASSIFICA = ['EDITAR_DOCUMENTOS', 'CLASSIFICAR'] as const;
+const EDITA_E_CLASSIFICA = ['EDITAR_DOCUMENTOS', 'MUDAR_DEPARTAMENTO', 'CLASSIFICAR'] as const;
 const DOCUMENTO: DocumentDto = {
   id: 'doc-1', nome: 'Contrato', descricao: null, validade: null, vencido: false, nivelAcesso: 'PUBLICO', departamentoId: FIN.id,
   classeId: null, classe: null, temporalidadeId: null, temporalidadeVersao: null, dossieId: null,
@@ -56,7 +56,7 @@ const DOCUMENTO: DocumentDto = {
   tipoDocumentalId: null, tipoDocumental: null, interessadoNome: null, interessadoDocumento: null, fase: 'CORRENTE',
   faseDesde: '2026-01-01', arquivoNome: 'c.pdf', arquivoMimeType: 'application/pdf', arquivoTamanho: 10, isActive: true,
   vencimentoCorrente: null, vencimentoIntermediario: null, aptoTransferencia: false, aguardandoDestinacao: false,
-  destaque: false, exigeCadastro: false, acessoDepartamentoIds: [], acessoUsuarioIds: [], exclusaoPendente: null, ...DATAS,
+  destaque: false, exigeCadastro: false, departamentosAdicionais: [], acessoUsuarioIds: [], exclusaoPendente: null, ...DATAS,
 };
 
 const preencher = (rotulo: RegExp, valor: string) =>
@@ -99,7 +99,7 @@ const CASOS: readonly Caso[] = [
     caminho: '/arquivos',
     payload: {
       nome: 'Valor novo', descricao: null, enderecamentoId: null, suporte: 'FISICO', responsavelId: MARIA.id,
-      dataAbertura: '2026-06-15', departamentoId: FIN.id, departamentoIds: [], nivelAcesso: undefined,
+      dataAbertura: '2026-06-15', departamentoId: FIN.id, departamentosAdicionais: [], nivelAcesso: undefined,
     },
   },
   {
@@ -114,7 +114,7 @@ const CASOS: readonly Caso[] = [
     caminho: '/arquivos/a1',
     payload: {
       nome: 'Valor novo', descricao: null, enderecamentoId: null, suporte: 'FISICO', dataAbertura: '2026-01-02',
-      departamentoIds: [], nivelAcesso: 'RESTRITO',
+      departamentosAdicionais: [], nivelAcesso: 'RESTRITO',
     },
   },
   {
@@ -129,7 +129,7 @@ const CASOS: readonly Caso[] = [
     caminho: '/arquivos/a1',
     payload: {
       nome: 'Contratos', descricao: null, enderecamentoId: null, suporte: 'FISICO', responsavelId: null,
-      dataAbertura: '2026-01-02', departamentoIds: [], nivelAcesso: 'RESTRITO',
+      dataAbertura: '2026-01-02', departamentosAdicionais: [], nivelAcesso: 'RESTRITO',
     },
   },
   {
@@ -184,7 +184,7 @@ const CASOS: readonly Caso[] = [
     enviar: 'Salvar',
     metodo: 'patch',
     caminho: '/documents/doc-1',
-    payload: { nivelAcesso: 'PUBLICO', accessDepartamentoIds: [], accessUserIds: [], exigeCadastro: false, destaque: true },
+    payload: { nivelAcesso: 'PUBLICO', departamentosAdicionais: [], accessUserIds: [], exigeCadastro: false, destaque: true },
   },
   {
     nome: 'cadastro do Portal',

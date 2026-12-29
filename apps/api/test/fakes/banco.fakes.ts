@@ -2,9 +2,11 @@ import { randomUUID } from 'crypto';
 import { FindOperator, type DataSource, type EntityManager, type Repository } from 'typeorm';
 import {
   Arquivo,
+  ArquivoDepartment,
   Classe,
   Department,
   Document,
+  DocumentAccessDepartment,
   Dossie,
   Perfil,
   Temporalidade,
@@ -31,6 +33,8 @@ const RELACOES = new Map<Entidade, Record<string, { readonly de: Entidade; reado
       departamento: { de: Department, chave: 'departamentoId' },
     },
   ],
+  [ArquivoDepartment, { departamento: { de: Department, chave: 'departamentoId' } }],
+  [DocumentAccessDepartment, { departamento: { de: Department, chave: 'departamentoId' } }],
   [User, { perfilEmpresa: { de: Perfil, chave: 'perfilEmpresaId' } }],
   [
     UserDepartment,

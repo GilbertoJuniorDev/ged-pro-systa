@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { NIVEL_ACESSO, SUPORTE_ARQUIVO, type ArquivoDto } from '@/types';
+import { adicionaisParaEnviar, departamentosAdicionaisSchema } from '@/lib/departamentos-adicionais';
 
 // Os ids vêm das opções de cada campo, e a API os confere. Vazio = sem local ou sem responsável.
 export const arquivoSchema = z.object({
@@ -7,7 +8,7 @@ export const arquivoSchema = z.object({
   descricao: z.string().max(500, 'Máximo 500 caracteres'),
   responsavelId: z.string(),
   dataAbertura: z.string(),
-  departamentoIds: z.array(z.string()),
+  departamentosAdicionais: departamentosAdicionaisSchema,
   nivelAcesso: z.nativeEnum(NIVEL_ACESSO).optional(),
   suporte: z.nativeEnum(SUPORTE_ARQUIVO),
   enderecamentoId: z.string(),
@@ -39,7 +40,7 @@ export function arquivoPayload(data: ArquivoFormData, salvo?: LocalSalvo) {
     enderecamentoId: localParaGravar(data, salvo),
     suporte: data.suporte,
     ...(data.dataAbertura ? { dataAbertura: data.dataAbertura } : {}),
-    departamentoIds: data.departamentoIds,
+    departamentosAdicionais: adicionaisParaEnviar(data.departamentosAdicionais),
     nivelAcesso: data.nivelAcesso,
   };
 }

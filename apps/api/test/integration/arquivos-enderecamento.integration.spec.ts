@@ -7,7 +7,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { ARQUIVO_STATUS, type Arquivo, Department, NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@ged/database';
-import type { PermissaoDoDepartamento } from '@ged/types';
+import type { DepartamentoAdicionalDto, PermissaoDoDepartamento } from '@ged/types';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
@@ -119,15 +119,15 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     this.rows.delete(id);
   }
 
-  async findDepartamentoIds(): Promise<string[]> {
+  async findAdicionais(): Promise<DepartamentoAdicionalDto[]> {
     return [];
   }
 
-  async findDepartamentoIdsByArquivos(): Promise<Map<string, string[]>> {
+  async findAdicionaisByArquivos(): Promise<Map<string, DepartamentoAdicionalDto[]>> {
     return new Map();
   }
 
-  async syncDepartamentos(): Promise<void> {}
+  async syncAdicionais(): Promise<void> {}
 
   async countDossiesByArquivo(): Promise<Map<string, DossiesNoArquivo>> {
     return new Map();

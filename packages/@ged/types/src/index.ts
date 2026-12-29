@@ -1,4 +1,12 @@
-import type { AcaoNoArquivo, AcaoNoDocumento, AcaoNoDossie, PermissaoDaEmpresa, PermissaoDoDepartamento } from './perfis';
+import type {
+  AcaoNoArquivo,
+  AcaoNoDocumento,
+  AcaoNoDossie,
+  DepartamentoAdicionalDto,
+  DepartamentoAdicionalInput,
+  PermissaoDaEmpresa,
+  PermissaoDoDepartamento,
+} from './perfis';
 
 export * from './perfis';
 
@@ -879,7 +887,8 @@ export interface ArquivoDto {
   readonly departamentoId: string;
   // Nome do dono: o Arquivo pode ter sido liberado por um departamento a que o usuário não tem acesso.
   readonly departamentoNome: string;
-  readonly departamentoIds: readonly string[];
+  // Com quem o departamento dono o compartilha, por nome.
+  readonly departamentosAdicionais: readonly DepartamentoAdicionalDto[];
   // Só os Dossiês que o usuário pode abrir, no departamento pedido na consulta, se houver um.
   readonly dossiesCount: number;
   // Há algum Dossiê, de qualquer departamento, inclusive os que o usuário não pode abrir: a API recusa remover o Arquivo.
@@ -898,7 +907,7 @@ export interface CreateArquivoInput {
   readonly responsavelId?: string | null;
   readonly dataAbertura?: string;
   readonly departamentoId: string;
-  readonly departamentoIds?: readonly string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly nivelAcesso?: NivelAcesso;
 }
 
@@ -909,7 +918,7 @@ export interface UpdateArquivoInput {
   readonly suporte?: SuporteArquivo;
   readonly responsavelId?: string | null;
   readonly dataAbertura?: string;
-  readonly departamentoIds?: readonly string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly nivelAcesso?: NivelAcesso;
 }
 
@@ -1058,7 +1067,8 @@ export interface DocumentDto {
   readonly isActive: boolean;
   readonly destaque: boolean;
   readonly exigeCadastro: boolean;
-  readonly acessoDepartamentoIds: string[];
+  // Com quem o departamento dono o compartilha, por nome. Só no detalhe: nas listas vem vazio.
+  readonly departamentosAdicionais: readonly DepartamentoAdicionalDto[];
   readonly acessoUsuarioIds: string[];
   // Pedido de exclusão aguardando aprovação (GED): o selo "Exclusão pendente".
   readonly exclusaoPendente: ExclusaoPendenteDto | null;
@@ -1090,7 +1100,7 @@ export interface UploadDocumentInput {
   readonly dossieId?: string | null;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
-  readonly accessDepartamentoIds?: string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly accessUserIds?: string[];
   readonly dataDocumento?: string;
   readonly origem: OrigemDocumento;
@@ -1111,7 +1121,7 @@ export interface UpdateDocumentInput {
   readonly isActive?: boolean;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
-  readonly accessDepartamentoIds?: string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly accessUserIds?: string[];
 }
 

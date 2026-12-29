@@ -1,5 +1,13 @@
-import { Arquivo, ArquivoDepartment, Department, Dossie, type Document } from '@ged/database';
-import type { AcaoNoArquivo } from '@ged/types';
+import { randomUUID } from 'crypto';
+import {
+  Arquivo,
+  ArquivoDepartment,
+  Department,
+  DocumentAccessDepartment,
+  Dossie,
+  type Document,
+} from '@ged/database';
+import type { AcaoNoArquivo, DepartamentoAdicionalInput, TipoDeAcesso } from '@ged/types';
 import { dossieAberto } from '../fakes/acervo.fakes';
 import { AppDeDocumentos } from '../fakes/app-de-documentos';
 import { CASOS_DE_ARQUIVO } from '../fixtures/acesso-aos-arquivos-e-dossies';
@@ -14,6 +22,7 @@ import {
 const { dono: DONO, adicional: ADICIONAL, outro: OUTRO } = DEPARTAMENTOS;
 const INEXISTENTE = '99999999-0000-4000-8000-000000000001';
 const MOTIVO = { motivo: 'Juntada de documentos' };
+const ROTULO = { LEITURA: 'Leitura', EDICAO: 'Edição' } as const;
 
 const ativas = NOMES_DAS_PESSOAS.filter((nome) => pessoa(nome).desativada !== true);
 
@@ -23,7 +32,8 @@ function doGabarito(nome: string): string {
   return caso.id;
 }
 const RESTRITO = doGabarito('Arquivo RESTRITO');
-const COMPARTILHADO = doGabarito('Arquivo RESTRITO com departamento adicional');
+const EM_LEITURA = doGabarito('Arquivo RESTRITO, com LEITURA no adicional');
+const EM_EDICAO = doGabarito('Arquivo RESTRITO, com EDICAO no adicional');
 
 interface Rota {
   readonly nome: string;
@@ -42,8 +52,10 @@ describe('Arquivos conforme o perfil (integration)', () => {
     if (!linha) throw new Error(`Arquivo não encontrado: ${id}`);
     return linha;
   };
-  const adicionais = (id: string): string[] =>
-    banco.linhas(ArquivoDepartment).flatMap((l) => (l.arquivoId === id ? [l.departamentoId] : []));
+  const adicionais = (id: string): Record<string, TipoDeAcesso> =>
+    Object.fromEntries(
+      banco.linhas(ArquivoDepartment).flatMap((l) => (l.arquivoId === id ? [[l.departamentoId, l.tipo]] : [])),
+    );
   const dossieEm = (arquivoId: string, dados: Partial<Dossie> = {}): Dossie =>
     banco.inserir(Dossie, {
       ...dossieAberto, nome: 'Dossiê', nivelAcesso: 'PUBLICO', departamentoId: DONO, arquivoId, ...dados,
@@ -63,7 +75,7 @@ describe('Arquivos conforme o perfil (integration)', () => {
     {
       nome: 'mudar os departamentos adicionais',
       exige: ['MUDAR_DEPARTAMENTOS'],
-      pedir: editar({ departamentoIds: [OUTRO] }),
+      pedir: editar({ departamentosAdicionais: [{ departamentoId: OUTRO }] }),
     },
     {
       nome: 'mudar o Nível de acesso',
@@ -110,22 +122,29 @@ describe('Arquivos conforme o perfil (integration)', () => {
         );
       });
 
-      it.each(['consulta no dono e gestor em outro', 'só vê no dono', 'consulta no adicional'] as const)(
+      it.each([
+        ['consulta no dono e gestor em outro', EM_EDICAO],
+        ['só vê no dono', EM_EDICAO],
+        ['consulta no adicional', EM_EDICAO],
+        ['gestor no adicional', EM_LEITURA],
+        ['vê no dono e é gestora no adicional', EM_LEITURA],
+        // Com Edição, o que é só do departamento dono.
+        ...(exige.some((acao) => acao !== 'GERENCIAR_ARQUIVOS') ? ([['gestor no adicional', EM_EDICAO]] as const) : []),
+      ] as const)(
         'should answer 403 and change nothing for %s, and 404 for who only works elsewhere',
-        async (quem) => {
+        async (quem, id) => {
           app.modoUso = modo;
-          Object.assign(arquivo(COMPARTILHADO), estado);
-          const dossie = { ...dossieEm(COMPARTILHADO) };
-          const antes = { ...arquivo(COMPARTILHADO) };
+          Object.assign(arquivo(id), estado);
+          const dossie = { ...dossieEm(id) };
+          const antes = { arquivo: { ...arquivo(id) }, adicionais: adicionais(id) };
 
-          await chamar(COMPARTILHADO, quem).expect(403);
-          const { body: escondido } = await chamar(COMPARTILHADO, 'gestor em outro').expect(404);
+          await chamar(id, quem).expect(403);
+          const { body: escondido } = await chamar(id, 'gestor em outro').expect(404);
           const { body: inexistente } = await chamar(INEXISTENTE, 'gestor em outro').expect(404);
 
           expect(escondido.error).toEqual(inexistente.error);
-          expect(arquivo(COMPARTILHADO)).toEqual(antes);
-          expect(adicionais(COMPARTILHADO)).toEqual([ADICIONAL]);
-          expect(banco.linhas(Dossie).find(({ id }) => id === dossie.id)).toEqual(dossie);
+          expect({ arquivo: arquivo(id), adicionais: adicionais(id) }).toEqual(antes);
+          expect(banco.linhas(Dossie).find((d) => d.id === dossie.id)).toEqual(dossie);
           expect(app.auditoria).not.toHaveBeenCalled();
         },
       );
@@ -142,29 +161,30 @@ describe('Arquivos conforme o perfil (integration)', () => {
 
     it('should tell in the list, in the detail and in what it saves what the person can do in it', async () => {
       const TUDO = ['GERENCIAR_ARQUIVOS', 'REMOVER', 'MUDAR_DEPARTAMENTOS', 'GERENCIAR_NIVEL_ACESSO'];
-      const esperadas: readonly (readonly [NomeDaPessoa, readonly string[]])[] = [
-        ['só vê no dono', []],
-        ['só gerencia Arquivos no dono', ['GERENCIAR_ARQUIVOS', 'REMOVER', 'MUDAR_DEPARTAMENTOS']],
-        ['consulta no dono e gestor em outro', []],
-        // O departamento adicional trabalha no Arquivo; o dono decide quem o vê e se ele fica.
-        ['gestor no adicional', ['GERENCIAR_ARQUIVOS']],
-        ['Super Admin', TUDO],
+      const esperadas: readonly (readonly [NomeDaPessoa, string, readonly string[]])[] = [
+        ['só vê no dono', EM_EDICAO, []],
+        ['só gerencia Arquivos no dono', EM_LEITURA, ['GERENCIAR_ARQUIVOS', 'REMOVER', 'MUDAR_DEPARTAMENTOS']],
+        ['consulta no dono e gestor em outro', EM_EDICAO, []],
+        // Com Edição, o departamento adicional trabalha no Arquivo; o dono decide quem o vê e se ele fica.
+        ['gestor no adicional', EM_EDICAO, ['GERENCIAR_ARQUIVOS']],
+        ['gestor no adicional', EM_LEITURA, []],
+        ['Super Admin', EM_LEITURA, TUDO],
       ];
-      for (const [nome, acoes] of esperadas) {
+      for (const [nome, qual, acoes] of esperadas) {
         const { body: lista } = await pedir('get', '/arquivos', nome).expect(200);
-        const { body: detalhe } = await pedir('get', `/arquivos/${COMPARTILHADO}`, nome).expect(200);
-        expect(lista.data.find(({ id }: Arquivo) => id === COMPARTILHADO).acoes).toEqual(acoes);
+        const { body: detalhe } = await pedir('get', `/arquivos/${qual}`, nome).expect(200);
+        expect(lista.data.find(({ id }: Arquivo) => id === qual).acoes).toEqual(acoes);
         expect(detalhe.acoes).toEqual(acoes);
       }
 
-      const { body: salvo } = await editar({ nome: 'Novo' })(COMPARTILHADO, 'gestor no adicional').expect(200);
+      const { body: salvo } = await editar({ nome: 'Novo' })(EM_EDICAO, 'gestor no adicional').expect(200);
       expect(salvo).toMatchObject({ nome: 'Novo', acoes: ['GERENCIAR_ARQUIVOS'] });
     });
 
     it('should count only the Dossiês the person can see', async () => {
-      dossieEm(COMPARTILHADO, { nivelAcesso: 'SIGILOSO' });
+      dossieEm(EM_EDICAO, { nivelAcesso: 'SIGILOSO' });
       const contar = async (quem: NomeDaPessoa) =>
-        (await pedir('get', `/arquivos/${COMPARTILHADO}`, quem).expect(200)).body.dossiesCount;
+        (await pedir('get', `/arquivos/${EM_EDICAO}`, quem).expect(200)).body.dossiesCount;
 
       expect(await contar('só vê no dono')).toBe(1);
       expect(await contar('gestor no adicional')).toBe(0);
@@ -177,8 +197,8 @@ describe('Arquivos conforme o perfil (integration)', () => {
 
     it.each(['RED', 'GED'] as const)('should ask for "Gerenciar Arquivos" in the informed departamento, in %s', async (modo) => {
       app.modoUso = modo;
-      const { body } = await criar('só gerencia Arquivos no dono', { departamentoIds: [OUTRO] }).expect(201);
-      expect(body).toMatchObject({ departamentoId: DONO, departamentoIds: [OUTRO], nivelAcesso: 'RESTRITO' });
+      const { body } = await criar('só gerencia Arquivos no dono').expect(201);
+      expect(body).toMatchObject({ departamentoId: DONO, departamentosAdicionais: [], nivelAcesso: 'RESTRITO' });
       expect(body.acoes).toEqual(['GERENCIAR_ARQUIVOS', 'REMOVER', 'MUDAR_DEPARTAMENTOS']);
 
       const antes = banco.linhas(Arquivo).length;
@@ -189,7 +209,9 @@ describe('Arquivos conforme o perfil (integration)', () => {
       await criar('gestor no dono', { departamentoId: OUTRO }).expect(403);
       await criar('gestor no dono', { departamentoId: INEXISTENTE }).expect(403);
       // Compartilhar com o próprio departamento não basta para criar no de outros.
-      await criar('gestor no dono', { departamentoId: OUTRO, departamentoIds: [DONO] }).expect(403);
+      await criar('gestor no dono', {
+        departamentoId: OUTRO, departamentosAdicionais: [{ departamentoId: DONO, tipo: 'EDICAO' }],
+      }).expect(403);
       expect(banco.linhas(Arquivo)).toHaveLength(antes);
       expect(app.auditoria).not.toHaveBeenCalled();
     });
@@ -209,13 +231,78 @@ describe('Arquivos conforme o perfil (integration)', () => {
     expect(arquivo(RESTRITO).departamentoId).toBe(DONO);
   });
 
-  it('should ask nothing for a level and departamentos sent as they are', async () => {
-    const comoEstao = { nivelAcesso: 'RESTRITO', departamentoIds: [ADICIONAL.toUpperCase(), DONO] };
+  describe('departamentos adicionais', () => {
+    const compartilhar = (...departamentosAdicionais: readonly DepartamentoAdicionalInput[]) => editar({ departamentosAdicionais });
 
-    await editar({ nome: 'Novo', ...comoEstao })(COMPARTILHADO, 'gestor no adicional').expect(200);
-    await editar(comoEstao)(COMPARTILHADO, 'só vê no dono').expect(403);
+    it.each([
+      ['with the type of each', { tipo: 'EDICAO' }],
+      ['without the type', {}],
+    ])('should ask nothing when sent as they are, %s', async (_como, tipo) => {
+      const comoEstao = {
+        nivelAcesso: 'RESTRITO',
+        departamentosAdicionais: [{ departamentoId: ADICIONAL.toUpperCase(), ...tipo }, { departamentoId: DONO }],
+      };
 
-    expect(adicionais(COMPARTILHADO)).toEqual([ADICIONAL]);
+      await editar({ nome: 'Novo', ...comoEstao })(EM_EDICAO, 'gestor no adicional').expect(200);
+      await editar(comoEstao)(EM_EDICAO, 'só vê no dono').expect(403);
+
+      expect(adicionais(EM_EDICAO)).toEqual({ [ADICIONAL]: 'EDICAO' });
+    });
+
+    it.each([
+      [EM_LEITURA, 'LEITURA', 'EDICAO'],
+      [EM_EDICAO, 'EDICAO', 'LEITURA'],
+    ] as const)('should let only the owner change the type of one (%#)', async (id, antes, depois) => {
+      const mudar = compartilhar({ departamentoId: ADICIONAL, tipo: depois });
+
+      await mudar(id, 'gestor no adicional').expect(403);
+      await mudar(id, 'vê no dono e é gestora no adicional').expect(403);
+      expect(adicionais(id)).toEqual({ [ADICIONAL]: antes });
+      expect(app.auditoria).not.toHaveBeenCalled();
+
+      const { body } = await mudar(id, 'só gerencia Arquivos no dono').expect(200);
+      expect(body.departamentosAdicionais).toEqual([{ departamentoId: ADICIONAL, nome: 'adicional', tipo: depois }]);
+      expect(adicionais(id)).toEqual({ [ADICIONAL]: depois });
+      expect(app.auditoria).toHaveBeenCalledWith(
+        expect.objectContaining({
+          acao: 'ATUALIZAR_ARQUIVO',
+          dadosAnteriores: expect.objectContaining({ departamentosAdicionais: [`adicional: ${ROTULO[antes]}`] }),
+          dadosNovos: expect.objectContaining({ departamentosAdicionais: [`adicional: ${ROTULO[depois]}`] }),
+        }),
+      );
+    });
+
+    it('should share in Leitura when the type is not informed, on creating and on editing', async () => {
+      const criado = await pedir('post', '/arquivos', 'só gerencia Arquivos no dono')
+        .send({ nome: 'Novo', departamentoId: DONO, departamentosAdicionais: [{ departamentoId: OUTRO }] })
+        .expect(201);
+      expect(criado.body.departamentosAdicionais).toEqual([{ departamentoId: OUTRO, nome: 'outro', tipo: 'LEITURA' }]);
+      expect(app.auditoria.mock.calls[0][0].dadosNovos.departamentosAdicionais).toEqual(['outro: Leitura']);
+
+      // O que já estava compartilhado mantém o tipo.
+      await compartilhar({ departamentoId: ADICIONAL }, { departamentoId: OUTRO })(EM_EDICAO, 'gestor no dono').expect(200);
+      expect(adicionais(EM_EDICAO)).toEqual({ [ADICIONAL]: 'EDICAO', [OUTRO]: 'LEITURA' });
+    });
+
+    it('should stay as they are when the pedido does not say them', async () => {
+      await editar({ nome: 'Novo' })(EM_EDICAO, 'gestor no dono').expect(200);
+
+      expect(adicionais(EM_EDICAO)).toEqual({ [ADICIONAL]: 'EDICAO' });
+    });
+
+    it.each([
+      ['an unknown type', [{ departamentoId: OUTRO, tipo: 'TOTAL' }]],
+      ['a type without departamento', [{ tipo: 'EDICAO' }]],
+      ['only the id', [OUTRO]],
+      ['nothing in the place of one', [null]],
+      ['a list inside the list', [[]]],
+      ['one departamento out of a list', { departamentoId: OUTRO }],
+      ['a departamento that does not exist', [{ departamentoId: INEXISTENTE }]],
+    ])('should answer 400 and change nothing for %s', async (_caso, departamentosAdicionais) => {
+      await editar({ departamentosAdicionais })(EM_EDICAO, 'gestor no dono').expect(400);
+
+      expect(adicionais(EM_EDICAO)).toEqual({ [ADICIONAL]: 'EDICAO' });
+    });
   });
 
   describe('opções dos formulários', () => {
@@ -245,6 +332,25 @@ describe('Arquivos conforme o perfil (integration)', () => {
 
       expect(app.gravado(documento.id).nivelAcesso).toBe('SIGILOSO');
       expect(banco.linhas(Dossie).find(({ id }) => id === documento.dossieId)?.nivelAcesso).toBe('SIGILOSO');
+    });
+
+    it('should keep in the audit the departamentos adicionais that a Documento loses on being raised to Sigiloso', async () => {
+      const compartilhado = guardar({ id: randomUUID(), nivelAcesso: 'RESTRITO' });
+      const soDoDono = app.documento({ id: randomUUID(), dossieId: compartilhado.dossieId });
+      banco.inserir(DocumentAccessDepartment, {
+        documentId: compartilhado.id, departamentoId: ADICIONAL, tipo: 'EDICAO',
+      });
+
+      await editar({ nivelAcesso: 'SIGILOSO' })(RESTRITO, 'gestor no dono').expect(200);
+
+      expect(app.liberacoes(compartilhado.id).departamentos).toEqual({});
+      const registro = (id: string) => app.auditoria.mock.calls.map(([linha]) => linha).find((l) => l.entidadeId === id);
+      expect(registro(compartilhado.id)).toMatchObject({
+        acao: 'ELEVAR_NIVEL_ACESSO_EM_CASCATA',
+        dadosAnteriores: { nivelAcesso: 'RESTRITO', departamentosAdicionais: ['adicional: Edição'] },
+        dadosNovos: { nivelAcesso: 'SIGILOSO', departamentosAdicionais: [] },
+      });
+      expect(registro(soDoDono.id).dadosAnteriores).toEqual({ nivelAcesso: 'RESTRITO' });
     });
 
     it('should refuse to remove it without saying what it holds', async () => {

@@ -27,7 +27,7 @@ jest.mock('../edit-document-classification-dialog', () => ({ EditDocumentClassif
 jest.mock('../classificar-dialog', () => ({ ClassificarDialog: () => null }));
 
 const CLASSE = { id: 'c1', codigo: '010', nome: 'Pessoal' };
-const TODAS = ['BAIXAR', 'EDITAR_DOCUMENTOS', 'EXCLUIR', 'CLASSIFICAR'] as const;
+const TODAS = ['BAIXAR', 'EDITAR_DOCUMENTOS', 'MUDAR_DEPARTAMENTO', 'EXCLUIR', 'CLASSIFICAR'] as const;
 
 function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
   return {
@@ -57,7 +57,7 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     isActive: true,
     destaque: false,
     exigeCadastro: false,
-    acessoDepartamentoIds: [],
+    departamentosAdicionais: [],
     acessoUsuarioIds: [],
     exclusaoPendente: null,
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -191,7 +191,7 @@ describe('DocumentsTable — pendência de Classe', () => {
     expect(classificar()).toBeInTheDocument();
   });
 
-  it('sem departamento, só a quem também o edita e protocola no Departamento ativo', () => {
+  it('sem departamento, só a quem pode dá-lo a um e protocola no Departamento ativo', () => {
     const semDepartamento = documento({ departamentoId: null, acoes: TODAS });
     const { unmount } = renderTable(semDepartamento);
     expect(classificar()).not.toBeInTheDocument();

@@ -23,7 +23,7 @@ const DOSSIE = {
   arquivoId: 'a1', classeId: null, documentsCount: 0, acoes: ['CLASSIFICAR'],
 };
 const DOCUMENTO = {
-  id: 'doc-1', nome: 'Contrato', validade: null, vencido: false, acoes: ['CLASSIFICAR', 'EDITAR_DOCUMENTOS'], nivelAcesso: 'PUBLICO',
+  id: 'doc-1', nome: 'Contrato', validade: null, vencido: false, acoes: ['CLASSIFICAR', 'EDITAR_DOCUMENTOS', 'MUDAR_DEPARTAMENTO'], nivelAcesso: 'PUBLICO',
   departamentoId: FIN.id, classeId: null, classe: null, dossieId: null, dossie: null, fase: 'CORRENTE',
   numeroProtocolo: '2026/000001', arquivoNome: 'c.pdf', arquivoTamanho: 10, exclusaoPendente: null,
 };
@@ -236,7 +236,7 @@ describe('Trilha', () => {
 
   it('num Dossiê, mostra o Arquivo dele e volta à aba com os filtros', async () => {
     respostas[`/dossies/${DOSSIE.id}`] = DOSSIE;
-    respostas['/arquivos/a1'] = { id: 'a1', codigo: 'FIN-1', nome: 'Contratos', departamentoId: FIN.id, departamentoIds: [] };
+    respostas['/arquivos/a1'] = { id: 'a1', codigo: 'FIN-1', nome: 'Contratos', departamentoId: FIN.id, departamentosAdicionais: [] };
     abrir(`view=documentos&validade=VENCIDOS&dossie=${DOSSIE.id}`);
 
     await waitFor(() => expect(trilha()).toEqual(['Acervo', 'Documentos', 'FIN-1 — Contratos', 'Processo 1']));

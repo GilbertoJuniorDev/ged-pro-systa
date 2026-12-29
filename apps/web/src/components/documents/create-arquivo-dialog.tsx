@@ -31,7 +31,7 @@ export function CreateArquivoDialog({ onClose }: Props) {
       descricao: '',
       responsavelId: user?.id ?? '',
       dataAbertura: hojeNoFusoDaInstancia(),
-      departamentoIds: [],
+      departamentosAdicionais: [],
       nivelAcesso: undefined,
       suporte: SUPORTE_ARQUIVO.FISICO,
       enderecamentoId: '',

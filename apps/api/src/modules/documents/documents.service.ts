@@ -21,7 +21,13 @@ import {
 } from '@ged/database';
 import type { DocumentFase, NivelAcesso } from '@ged/database';
 import { FILTRO_VALIDADE } from '@ged/types';
-import type { AcaoNoDocumento, DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
+import type {
+  AcaoNoDocumento,
+  DepartamentoAdicionalDto,
+  DepartamentoAdicionalInput,
+  DocumentosIndicadoresDto,
+  JwtPayload,
+} from '@ged/types';
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { exigirStorage } from '../storage/storage-indisponivel';
@@ -29,6 +35,7 @@ import type { Acesso } from '../acesso/acesso';
 import { podeNoDossie } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { abreFila, acoesNoDocumento, podeNoDestino, podeNoDocumento } from '../acesso/acesso-ao-documento';
 import { ContaAtualService } from '../acesso/conta-atual.service';
+import { adicionaisPorNome } from '../acesso/departamentos-adicionais';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { hojeComoData } from '../../common/datas/data-civil';
@@ -97,13 +104,13 @@ const SEM_PEDIDO_DE_EXCLUSAO = {
   motivoExclusaoSolicitada: null,
 } as const satisfies UpdateDocumentData;
 
-// Liberações individuais de acesso do Documento (departamentos e usuários).
+// Quem mais acessa o Documento: os departamentos adicionais, por nome, e as pessoas liberadas.
 export interface LiberacoesDeAcesso {
-  readonly acessoDepartamentoIds: string[];
+  readonly departamentosAdicionais: readonly DepartamentoAdicionalDto[];
   readonly acessoUsuarioIds: string[];
 }
 
-const SEM_LIBERACOES: LiberacoesDeAcesso = { acessoDepartamentoIds: [], acessoUsuarioIds: [] };
+const SEM_LIBERACOES: LiberacoesDeAcesso = { departamentosAdicionais: [], acessoUsuarioIds: [] };
 
 // O que a pessoa pode em um Documento.
 export interface AlcanceDoDocumento {
@@ -117,6 +124,7 @@ export interface AlcanceDoDocumento {
 const RECUSA: Readonly<Record<AcaoNoDocumento, string>> = {
   BAIXAR: 'Você não tem permissão para baixar este documento',
   EDITAR_DOCUMENTOS: 'Você não tem permissão para editar este documento',
+  MUDAR_DEPARTAMENTO: 'Só quem edita os documentos do departamento dono pode mudar o departamento deste documento',
   EXCLUIR: 'Você não tem permissão para excluir este documento',
   GERENCIAR_LIXEIRA: 'Você não tem permissão para restaurar este documento',
   CLASSIFICAR: 'Você não tem permissão para classificar este documento',
@@ -160,7 +168,7 @@ export interface UpdateDocumentInputData {
   readonly isActive?: boolean;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
-  readonly accessDepartamentoIds?: string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly accessUserIds?: string[];
 }
 
@@ -209,7 +217,7 @@ export class DocumentsService {
         nivelAcesso,
         departamentoId,
         criadoPor,
-        departamentosAdicionais: doDocumento.acessoDepartamentoIds,
+        departamentosAdicionais: doDocumento.departamentosAdicionais,
         pessoasLiberadas: doDocumento.acessoUsuarioIds,
         exclusaoPedidaPor: document.exclusaoSolicitadaPor,
       };
@@ -228,11 +236,11 @@ export class DocumentsService {
     if (documentIds.length === 0) return () => SEM_LIBERACOES;
     const where = { documentId: In([...documentIds]) };
     const [departamentos, usuarios] = await Promise.all([
-      this.documentAccessDepartmentRepo.find({ where }),
+      this.documentAccessDepartmentRepo.find({ where, relations: { departamento: true } }),
       this.documentAccessUserRepo.find({ where }),
     ]);
     return (documentId) => ({
-      acessoDepartamentoIds: departamentos.flatMap((d) => (d.documentId === documentId ? [d.departamentoId] : [])),
+      departamentosAdicionais: adicionaisPorNome(departamentos.filter((d) => d.documentId === documentId)),
       acessoUsuarioIds: usuarios.flatMap((u) => (u.documentId === documentId ? [u.usuarioId] : [])),
     });
   }
@@ -511,7 +519,10 @@ export class DocumentsService {
     actingUser: JwtPayload,
   ): Promise<Document> {
     const { document: current, alcance } = await this.carregarVisivel(id, actingUser);
-    exigir(acoesExigidas(data), alcance);
+    exigir(acoesExigidas(data, current), alcance);
+    if (mudaDeDossie(data, current) && current.dossieId !== null && !alcance.veODossie) {
+      throw new ForbiddenException('Só quem vê o dossiê em que este documento está pode tirá-lo de lá');
+    }
     const novoDepartamentoId = await this.resolverMudancaDeDepartamento(
       current,
       data.departamentoId,
@@ -568,21 +579,18 @@ export class DocumentsService {
 
       const managesConfidentiality =
         data.nivelAcesso !== undefined ||
-        data.accessDepartamentoIds !== undefined ||
+        data.departamentosAdicionais !== undefined ||
         data.accessUserIds !== undefined;
 
       let nivelAcesso = current.nivelAcesso;
       if (managesConfidentiality) {
-        // If the level itself isn't part of this request (only grants are being touched —
-        // e.g. adding a user to an already-SIGILOSO document's access list), fall back to
-        // the document's CURRENT level rather than leaving it undefined. Leaving it undefined
-        // would resolve to RESTRITO inside the use-case and silently wipe the existing grants
-        // instead of updating them (see Global Constraints).
         const result = await this.applyConfidentiality.execute(
           {
             documentId: id,
-            requestedNivelAcesso: data.nivelAcesso ?? current.nivelAcesso,
-            requestedAccessDepartamentoIds: data.accessDepartamentoIds,
+            departamentoId: targetDepartamentoId,
+            nivelAtual: current.nivelAcesso,
+            requestedNivelAcesso: data.nivelAcesso,
+            requestedAdicionais: data.departamentosAdicionais,
             requestedAccessUserIds: data.accessUserIds,
             actingUser,
           },
@@ -616,8 +624,8 @@ export class DocumentsService {
     });
   }
 
-  // Mudar de departamento, ou receber o primeiro: além de editar o documento, exige protocolar no
-  // destino. `undefined` = não muda.
+  // Mudar de departamento, ou receber o primeiro: além de `MUDAR_DEPARTAMENTO` no documento, exige
+  // protocolar no destino. `undefined` = não muda.
   private async resolverMudancaDeDepartamento(
     current: Document,
     departamentoId: string | undefined,
@@ -880,7 +888,7 @@ export class DocumentsService {
       updatedAt: document.updatedAt,
       destaque: document.destaque,
       exigeCadastro: document.exigeCadastro,
-      acessoDepartamentoIds: grants.acessoDepartamentoIds,
+      departamentosAdicionais: grants.departamentosAdicionais,
       acessoUsuarioIds: grants.acessoUsuarioIds,
       exclusaoPendente: exclusaoPendenteDe(document),
     });
@@ -906,7 +914,7 @@ interface Classificacao {
 // Quem abre o Documento, aqui e no portal: mudar qualquer um exige gerenciar o Nível de acesso.
 const DO_NIVEL_DE_ACESSO: ReadonlySet<string> = new Set([
   'nivelAcesso',
-  'accessDepartamentoIds',
+  'departamentosAdicionais',
   'accessUserIds',
   // O portal só mostra os ativos.
   'isActive',
@@ -915,21 +923,26 @@ const DO_NIVEL_DE_ACESSO: ReadonlySet<string> = new Set([
 ] satisfies readonly (keyof UpdateDocumentInputData)[]);
 
 // Mudar só a Classe é classificar, e não editar.
-function acoesExigidas(data: UpdateDocumentInputData): readonly AcaoNoDocumento[] {
+function acoesExigidas(data: UpdateDocumentInputData, atual: Document): readonly AcaoNoDocumento[] {
   const campos = Object.entries(data).flatMap(([campo, valor]) => (valor === undefined ? [] : [campo]));
   const edita = campos.some((campo) => campo !== 'classeId' && !DO_NIVEL_DE_ACESSO.has(campo));
+  const mudaDepartamento = data.departamentoId !== undefined && data.departamentoId !== atual.departamentoId;
   const exigidas = [
     ...(edita || campos.length === 0 ? (['EDITAR_DOCUMENTOS'] as const) : []),
+    ...(mudaDepartamento ? (['MUDAR_DEPARTAMENTO'] as const) : []),
     ...(campos.some((campo) => DO_NIVEL_DE_ACESSO.has(campo)) ? (['GERENCIAR_NIVEL_ACESSO'] as const) : []),
   ];
   return exigidas.length > 0 ? exigidas : ['CLASSIFICAR'];
 }
 
+const mudaDeDossie = (data: UpdateDocumentInputData, atual: Document): boolean =>
+  data.dossieId !== undefined && data.dossieId !== atual.dossieId;
+
 // Ao Protocolar, o padrão (Restrito, sem liberações) não é escolha de ninguém e não exige nada.
 function abreOuFechaMais(data: UploadDocumentData): boolean {
   return (
     (data.nivelAcesso !== undefined && data.nivelAcesso !== NIVEL_ACESSO.RESTRITO) ||
-    (data.accessDepartamentoIds?.length ?? 0) > 0 ||
+    (data.departamentosAdicionais?.length ?? 0) > 0 ||
     (data.accessUserIds?.length ?? 0) > 0 ||
     data.destaque === true ||
     data.exigeCadastro === true

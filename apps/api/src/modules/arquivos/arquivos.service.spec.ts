@@ -59,9 +59,9 @@ describe('ArquivosService', () => {
       findIdsEncerrados: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
-      findDepartamentoIds: jest.fn().mockResolvedValue([]),
-      findDepartamentoIdsByArquivos: jest.fn().mockResolvedValue(new Map()),
-      syncDepartamentos: jest.fn(),
+      findAdicionais: jest.fn().mockResolvedValue([]),
+      findAdicionaisByArquivos: jest.fn().mockResolvedValue(new Map()),
+      syncAdicionais: jest.fn(),
       countDossiesByArquivo: jest.fn().mockResolvedValue(new Map()),
       findDossiesAbertos: jest.fn().mockResolvedValue([]),
       encerrar: jest.fn(),
@@ -127,7 +127,7 @@ describe('ArquivosService', () => {
 
     it('should allow access when user departamento matches an arquivo_department link', async () => {
       mockRepository.findById.mockResolvedValue(makeArquivo({ departamentoId: 'dept-1' }));
-      mockRepository.findDepartamentoIds.mockResolvedValue(['dept-2']);
+      mockRepository.findAdicionais.mockResolvedValue([{ departamentoId: 'dept-2', nome: 'RH', tipo: 'LEITURA' }]);
       departamentos = ['dept-2'];
 
       const result = await service.findOne('arquivo-1', makeJwtPayload({ role: ROLE.VIEWER }));
@@ -137,7 +137,7 @@ describe('ArquivosService', () => {
 
     it('should throw NotFoundException when a VIEWER is outside both owner and linked departamentos', async () => {
       mockRepository.findById.mockResolvedValue(makeArquivo({ departamentoId: 'dept-1' }));
-      mockRepository.findDepartamentoIds.mockResolvedValue([]);
+      mockRepository.findAdicionais.mockResolvedValue([]);
       departamentos = ['dept-9'];
 
       await expect(
@@ -170,9 +170,9 @@ describe('ArquivosService', () => {
       mockDepartmentRepository.find.mockResolvedValue([]);
 
       await expect(
-        service.update('arquivo-1', { departamentoIds: ['dept-9'] }, makeJwtPayload()),
+        service.update('arquivo-1', { departamentosAdicionais: [{ departamentoId: 'dept-9' }] }, makeJwtPayload()),
       ).rejects.toThrow(BadRequestException);
-      expect(mockRepository.syncDepartamentos).not.toHaveBeenCalled();
+      expect(mockRepository.syncAdicionais).not.toHaveBeenCalled();
     });
 
     it('should sync departamentos excluding the owner departamento', async () => {
@@ -180,9 +180,12 @@ describe('ArquivosService', () => {
       mockDepartmentRepository.find.mockResolvedValue([{ id: 'dept-2' }]);
       mockRepository.update.mockResolvedValue(makeArquivo());
 
-      await service.update('arquivo-1', { departamentoIds: ['dept-1', 'dept-2'] }, makeJwtPayload());
+      const departamentosAdicionais = [{ departamentoId: 'dept-1' }, { departamentoId: 'dept-2' }];
+      await service.update('arquivo-1', { departamentosAdicionais }, makeJwtPayload());
 
-      expect(mockRepository.syncDepartamentos).toHaveBeenCalledWith('arquivo-1', ['dept-2']);
+      expect(mockRepository.syncAdicionais).toHaveBeenCalledWith('arquivo-1', [
+        { departamentoId: 'dept-2', tipo: 'LEITURA' },
+      ]);
     });
   });
 

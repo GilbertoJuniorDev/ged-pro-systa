@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { Classe, Dossie, Temporalidade, type Document } from '@ged/database';
+import { Classe, DocumentAccessDepartment, Dossie, Temporalidade, type Document } from '@ged/database';
 import type { AcaoNoDocumento } from '@ged/types';
 import { AppDeDocumentos, idDoCaso as caso } from '../fakes/app-de-documentos';
 import {
@@ -97,7 +97,9 @@ describe('Gestão documental, exclusão e Lixeira (integration)', () => {
   const ativas = NOMES_DAS_PESSOAS.filter((nome) => pessoa(nome).desativada !== true);
   const comDepartamento = [
     'Público',
-    'Restrito com departamento adicional',
+    'Restrito, com Leitura no adicional',
+    'Restrito, com Edição no adicional',
+    'Sigiloso, com Edição no adicional e uma pessoa dele liberada',
     'Sigiloso',
     'Restrito sem departamento, de autor gestor no ativo',
   ].map((nome) => {
@@ -136,6 +138,23 @@ describe('Gestão documental, exclusão e Lixeira (integration)', () => {
         expect(escondido.error).toEqual(inexistente.error);
         expect(app.gravado(caso('Restrito'))).toEqual(antes);
         expect(app.auditoria).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['Leitura', 'Restrito, com Leitura no adicional', true],
+        ['Edição', 'Restrito, com Edição no adicional', ['EXCLUIR', 'APROVAR_EXCLUSAO'].includes(permissao)],
+      ] as const)('should follow the type of the departamento adicional: %s', async (_tipo, titulo, recusa) => {
+        app.modoUso = modo;
+        const id = caso(titulo);
+        Object.assign(app.gravado(id), estado);
+        const antes = { ...app.gravado(id) };
+
+        const { status } = await chamar(id, 'gestor no adicional');
+
+        expect(status < 300 ? 'pode' : status).toBe(recusa ? 403 : 'pode');
+        if (recusa) expect(app.gravado(id)).toEqual(antes);
+        else expect(app.gravado(id)).not.toEqual(antes);
+        expect(app.auditoria).toHaveBeenCalledTimes(recusa ? 0 : 1);
       });
     },
   );
@@ -238,6 +257,46 @@ describe('Gestão documental, exclusão e Lixeira (integration)', () => {
       expect([caso('Sigiloso'), publicoDeLa].map((id) => app.gravado(id).classeId)).toEqual([null, null]);
       const auditados = app.auditoria.mock.calls.map(([linha]) => linha.entidadeId);
       expect(auditados.sort()).toEqual([daqui, caso('Restrito')].sort());
+    });
+
+    it('should classify through a departamento adicional only with Edição, and never give the first departamento', async () => {
+      app.darPerfil('gestor no adicional', DEPARTAMENTOS.adicional, ['VISUALIZAR', 'CLASSIFICAR', 'EDITAR_DOCUMENTOS', 'PROTOCOLAR']);
+      const emEdicao = caso('Restrito, com Edição no adicional');
+      const emLeitura = caso('Restrito, com Leitura no adicional');
+      const semDepartamento = caso('Restrito sem departamento, com Edição no adicional');
+
+      const { body } = await pedir('post', '/classificar-documentos', 'gestor no adicional')
+        .send({
+          classeId: CLASSE,
+          departamentoId: DEPARTAMENTOS.adicional,
+          documentIds: [emEdicao, emLeitura, semDepartamento],
+        })
+        .expect(201);
+
+      expect(body.documentosClassificados).toBe(1);
+      expect(body.itensNaoClassificados.map(({ id }: { id: string }) => id)).toEqual([emLeitura, semDepartamento]);
+      expect(app.gravado(emEdicao)).toMatchObject({ classeId: CLASSE, departamentoId: DONO });
+      expect(app.gravado(semDepartamento)).toMatchObject({ classeId: null, departamentoId: null });
+    });
+
+    it('should drop the departamento given to the Documento from its adicionais, and keep it in the audit', async () => {
+      const { adicional: ADICIONAL } = DEPARTAMENTOS;
+      const id = caso('Restrito sem departamento, com Edição no adicional');
+      banco.inserir(DocumentAccessDepartment, { documentId: id, departamentoId: OUTRO, tipo: 'LEITURA' });
+      const semAdicionais = app.documento({ id: randomUUID(), departamentoId: null }).id;
+
+      await pedir('post', '/classificar-documentos', 'todos os departamentos')
+        .send({ classeId: CLASSE, departamentoId: ADICIONAL, documentIds: [id, semAdicionais, caso('Restrito')] })
+        .expect(201);
+
+      expect(app.gravado(id).departamentoId).toBe(ADICIONAL);
+      expect(app.liberacoes(id).departamentos).toEqual({ [OUTRO]: 'LEITURA' });
+      const registro = (de: string) => app.auditoria.mock.calls.map(([linha]) => linha).find((l) => l.entidadeId === de);
+      expect(registro(id)).toMatchObject({
+        dadosAnteriores: { departamentoId: null, departamentosAdicionais: ['adicional: Edição', 'outro: Leitura'] },
+        dadosNovos: { departamentoId: ADICIONAL, departamentosAdicionais: ['outro: Leitura'] },
+      });
+      expect(registro(semAdicionais).dadosNovos).not.toHaveProperty('departamentosAdicionais');
     });
 
     it('should refuse when the person may classify none of them', async () => {

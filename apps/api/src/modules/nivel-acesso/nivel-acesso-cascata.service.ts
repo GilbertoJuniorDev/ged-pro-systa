@@ -11,6 +11,8 @@ import {
   NIVEL_ACESSO,
 } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
+import type { DepartamentoAdicionalDto } from '@ged/types';
+import { adicionaisPorNome } from '../acesso/departamentos-adicionais';
 import { ehMenosRestrito } from './nivel-acesso';
 
 export interface AlteracaoNivelAcesso {
@@ -18,6 +20,8 @@ export interface AlteracaoNivelAcesso {
   readonly entidadeId: string;
   readonly nivelAnterior: NivelAcesso;
   readonly nivelNovo: NivelAcesso;
+  // Os departamentos adicionais que o documento deixou de ter, ao subir para Sigiloso.
+  readonly adicionaisRetirados?: readonly DepartamentoAdicionalDto[];
 }
 
 /**
@@ -100,20 +104,28 @@ export class NivelAcessoCascataService {
       nivelNovo: nivel,
     }));
     await manager.update(Document, { id: In(abaixo.map((d) => d.id)) }, { nivelAcesso: nivel });
-    if (nivel === NIVEL_ACESSO.SIGILOSO) {
-      await this.ajustarLiberacoesParaSigiloso(manager, abaixo);
-    }
-    return alteracoes;
+    if (nivel !== NIVEL_ACESSO.SIGILOSO) return alteracoes;
+    const retirados = await this.ajustarLiberacoesParaSigiloso(manager, abaixo);
+    return alteracoes.map((alteracao) => ({
+      ...alteracao,
+      adicionaisRetirados: adicionaisPorNome(
+        retirados.filter(({ documentId }) => documentId === alteracao.entidadeId),
+      ),
+    }));
   }
 
   // Sigiloso abre por liberação individual (acesso-ao-documento.ts). Liberações por
   // departamento deixam de valer; para o documento não ficar órfão, quem o protocolou
-  // recebe a liberação — mesma regra do upload, que sempre inclui o autor.
+  // recebe a liberação — mesma regra do upload, que sempre inclui o autor. Devolve as retiradas.
   private async ajustarLiberacoesParaSigiloso(
     manager: EntityManager,
     documentos: readonly Document[],
-  ): Promise<void> {
+  ): Promise<readonly DocumentAccessDepartment[]> {
     const ids = documentos.map((d) => d.id);
+    const retirados = await manager.find(DocumentAccessDepartment, {
+      where: { documentId: In(ids) },
+      relations: { departamento: true },
+    });
     await manager.delete(DocumentAccessDepartment, { documentId: In(ids) });
     const existentes = await manager.find(DocumentAccessUser, { where: { documentId: In(ids) } });
     const novas = documentos.flatMap((documento) => {
@@ -127,5 +139,6 @@ export class NivelAcessoCascataService {
     if (novas.length > 0) {
       await manager.save(DocumentAccessUser, novas);
     }
+    return retirados;
   }
 }

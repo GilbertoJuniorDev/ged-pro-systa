@@ -16,6 +16,7 @@ import {
   type NivelAcesso,
   type OrigemDocumento,
 } from '@ged/database';
+import { DepartamentosAdicionais, type DepartamentoAdicionalPedidoDto } from '../../acesso/dto/departamento-adicional.dto';
 import { toBoolean } from '../../../common/transforms/to-boolean';
 import { emptyToUndefined } from '../../../common/transforms/empty-to-undefined';
 import { IsCpfOuCnpj, somenteDigitos } from '../../../common/validators/cpf-cnpj';
@@ -62,9 +63,8 @@ export class CreateDocumentDto {
   @IsUUID()
   readonly dossieId?: string | null;
 
-  @IsOptional()
-  @IsUUID('all', { each: true })
-  readonly accessDepartamentoIds?: string[];
+  @DepartamentosAdicionais()
+  readonly departamentosAdicionais?: DepartamentoAdicionalPedidoDto[];
 
   @IsOptional()
   @IsUUID('all', { each: true })

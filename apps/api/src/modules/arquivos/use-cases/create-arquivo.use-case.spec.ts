@@ -29,6 +29,7 @@ describe('CreateArquivoUseCase', () => {
     suporte: 'FISICO',
     responsavelId: null,
     dataAbertura: '2026-01-01',
+    departamentosAdicionais: [],
   } as const;
 
   it('should generate the código with the sigla do departamento dono', async () => {

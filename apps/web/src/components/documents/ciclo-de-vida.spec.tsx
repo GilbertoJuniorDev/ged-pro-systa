@@ -33,7 +33,7 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     isActive: true,
     destaque: false,
     exigeCadastro: false,
-    acessoDepartamentoIds: [],
+    departamentosAdicionais: [],
     acessoUsuarioIds: [],
     exclusaoPendente: null,
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -156,9 +156,9 @@ describe('Ciclo de vida do Documento', () => {
   });
 
   it.each<[string, PermissaoDoDepartamento[], DocumentDto['acoes'], boolean]>([
-    ['edits it and registers in the active one', ['PROTOCOLAR'], ['CLASSIFICAR', 'EDITAR_DOCUMENTOS'], true],
-    ['cannot edit it', ['PROTOCOLAR'], ['CLASSIFICAR'], false],
-    ['cannot register in the active one', [], ['CLASSIFICAR', 'EDITAR_DOCUMENTOS'], false],
+    ['can give it one and registers in the active one', ['PROTOCOLAR'], ['CLASSIFICAR', 'MUDAR_DEPARTAMENTO'], true],
+    ['cannot give it one', ['PROTOCOLAR'], ['CLASSIFICAR'], false],
+    ['cannot register in the active one', [], ['CLASSIFICAR', 'MUDAR_DEPARTAMENTO'], false],
   ])('should classify a document without departamento only when the person %s', (_caso, permissoes, acoes, oferece) => {
     abrir({ ...SEM_CLASSE, departamentoId: null, acoes }, { permissoes });
     expect(screen.queryAllByRole('button')).toHaveLength(oferece ? 1 : 0);

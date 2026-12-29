@@ -17,7 +17,7 @@ import {
   type OrigemDocumento,
 } from '@ged/database';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../../nivel-acesso/nivel-acesso';
-import type { JwtPayload } from '@ged/types';
+import type { DepartamentoAdicionalInput, JwtPayload } from '@ged/types';
 import { nomeDoDocumentoPeloFicheiro } from '@ged/utils';
 import { STORAGE_SERVICE } from '../../storage/interfaces/storage.interface';
 import type { IStorageService } from '../../storage/interfaces/storage.interface';
@@ -67,7 +67,7 @@ export interface UploadDocumentData {
   readonly dossieId?: string | null;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
-  readonly accessDepartamentoIds?: string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly accessUserIds?: string[];
   // 'YYYY-MM-DD'; sem ela vale o dia do Protocolo.
   readonly dataDocumento?: string;
@@ -234,8 +234,10 @@ export class UploadDocumentUseCase {
         const { nivelAcesso } = await this.applyConfidentiality.execute(
           {
             documentId: savedDocument.id,
+            departamentoId,
+            nivelAtual: null,
             requestedNivelAcesso: data.nivelAcesso,
-            requestedAccessDepartamentoIds: data.accessDepartamentoIds,
+            requestedAdicionais: data.departamentosAdicionais,
             requestedAccessUserIds: data.accessUserIds,
             actingUser: data.actingUser,
           },

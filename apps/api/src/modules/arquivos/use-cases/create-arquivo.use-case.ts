@@ -4,6 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
 import { Arquivo, ArquivoDepartment, Department, NIVEL_ACESSO } from '@ged/database';
 import type { NivelAcesso, SuporteArquivo } from '@ged/database';
+import type { AdicionalNoAcesso } from '../../acesso/departamentos-adicionais';
 import { formatArquivoCodigo } from '../arquivo-codigo';
 
 export interface CreateArquivoData {
@@ -14,7 +15,8 @@ export interface CreateArquivoData {
   readonly responsavelId: string | null;
   readonly dataAbertura: string;
   readonly departamentoId: string;
-  readonly departamentoIds?: readonly string[];
+  // Sem repetir e sem o dono.
+  readonly departamentosAdicionais: readonly AdicionalNoAcesso[];
   readonly nivelAcesso?: NivelAcesso;
 }
 
@@ -38,9 +40,7 @@ export class CreateArquivoUseCase {
       throw new BadRequestException('Departamento não encontrado');
     }
 
-    const departamentoIds = [...new Set(data.departamentoIds ?? [])].filter(
-      (id) => id !== data.departamentoId,
-    );
+    const departamentoIds = data.departamentosAdicionais.map((adicional) => adicional.departamentoId);
     if (departamentoIds.length > 0) {
       const found = await this.dataSource.manager.findBy(Department, { id: In(departamentoIds) });
       if (found.length !== departamentoIds.length) {
@@ -86,8 +86,8 @@ export class CreateArquivoUseCase {
           const saved = await manager.save(Arquivo, arquivo);
 
           if (departamentoIds.length > 0) {
-            const rows = departamentoIds.map((departamentoId) =>
-              manager.create(ArquivoDepartment, { arquivoId: saved.id, departamentoId }),
+            const rows = data.departamentosAdicionais.map(({ departamentoId, tipo }) =>
+              manager.create(ArquivoDepartment, { arquivoId: saved.id, departamentoId, tipo }),
             );
             await manager.save(ArquivoDepartment, rows);
           }

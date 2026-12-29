@@ -3,12 +3,17 @@ import type { EntityManager } from 'typeorm';
 import { In } from 'typeorm';
 import { NIVEL_ACESSO, DocumentAccessDepartment, DocumentAccessUser } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import type { DepartamentoAdicionalInput, JwtPayload } from '@ged/types';
+import { adicionaisPedidos } from '../../acesso/departamentos-adicionais';
 
 export interface ApplyConfidentialityInput {
   readonly documentId: string;
+  /** O dono, com que o Documento fica: não pode ser também adicional. */
+  readonly departamentoId: string | null;
+  /** Nulo: o Documento está sendo protocolado agora. */
+  readonly nivelAtual: NivelAcesso | null;
   readonly requestedNivelAcesso: NivelAcesso | undefined;
-  readonly requestedAccessDepartamentoIds: string[] | undefined;
+  readonly requestedAdicionais: readonly DepartamentoAdicionalInput[] | undefined;
   readonly requestedAccessUserIds: string[] | undefined;
   readonly actingUser: JwtPayload;
 }
@@ -17,73 +22,58 @@ export interface ApplyConfidentialityResult {
   readonly nivelAcesso: NivelAcesso;
 }
 
-/** Grava o Nível de acesso e as liberações. Quem chama já conferiu que a pessoa pode gerenciá-los. */
+/**
+ * Grava o Nível de acesso e as liberações. Quem chama já conferiu que a pessoa pode gerenciá-los.
+ * Só o Restrito tem departamentos adicionais, e só o Sigiloso, pessoas liberadas. No mesmo nível, o que não
+ * é enviado fica como está; ao mudar de nível, valem só as liberações enviadas.
+ */
 @Injectable()
 export class ApplyDocumentConfidentialityUseCase {
   async execute(
     input: ApplyConfidentialityInput,
     manager: EntityManager,
   ): Promise<ApplyConfidentialityResult> {
-    const nivelAcesso: NivelAcesso =
-      input.requestedNivelAcesso ?? NIVEL_ACESSO.RESTRITO;
+    const nivelAcesso = input.requestedNivelAcesso ?? input.nivelAtual ?? NIVEL_ACESSO.RESTRITO;
+    const mudaDeNivel = nivelAcesso !== input.nivelAtual;
 
-    if (nivelAcesso === NIVEL_ACESSO.SIGILOSO) {
-      const requestedUserIds = input.requestedAccessUserIds ?? [];
-      if (requestedUserIds.length === 0) {
-        throw new BadRequestException(
-          'Documentos sigilosos exigem ao menos um usuário com acesso',
-        );
-      }
-      const accessUserIds = requestedUserIds.includes(input.actingUser.sub)
-        ? requestedUserIds
-        : [...requestedUserIds, input.actingUser.sub];
-
-      await this.syncDepartmentGrants(manager, input.documentId, []);
-      await this.syncUserGrants(manager, input.documentId, accessUserIds);
-      return { nivelAcesso };
+    if (mudaDeNivel || input.requestedAdicionais !== undefined) {
+      const adicionais = nivelAcesso === NIVEL_ACESSO.RESTRITO ? (input.requestedAdicionais ?? []) : [];
+      await this.syncDepartmentGrants(manager, input.documentId, input.departamentoId, adicionais);
     }
-
-    if (nivelAcesso === NIVEL_ACESSO.RESTRITO) {
-      const accessDepartamentoIds = input.requestedAccessDepartamentoIds ?? [];
-      await this.syncDepartmentGrants(manager, input.documentId, accessDepartamentoIds);
-      await this.syncUserGrants(manager, input.documentId, []);
-      return { nivelAcesso };
+    if (mudaDeNivel || input.requestedAccessUserIds !== undefined) {
+      const usuarioIds = nivelAcesso === NIVEL_ACESSO.SIGILOSO ? pessoasDoSigiloso(input) : [];
+      await this.syncUserGrants(manager, input.documentId, usuarioIds);
     }
-
-    // PUBLICO — nenhuma liberação por departamento/usuário faz sentido.
-    await this.syncDepartmentGrants(manager, input.documentId, []);
-    await this.syncUserGrants(manager, input.documentId, []);
     return { nivelAcesso };
   }
 
   private async syncDepartmentGrants(
     manager: EntityManager,
     documentId: string,
-    departamentoIds: string[],
+    dono: string | null,
+    pedidos: readonly DepartamentoAdicionalInput[],
   ): Promise<void> {
-    const current = await manager.find(DocumentAccessDepartment, { where: { documentId } });
-    const currentIds = current.map((row) => row.departamentoId);
+    const atuais = await manager.find(DocumentAccessDepartment, { where: { documentId } });
+    const adicionais = adicionaisPedidos(pedidos, dono, atuais);
 
-    // Full clear (e.g. moving away from RESTRITO to PUBLICO/SIGILOSO): wipe every
-    // grant row for the document in one shot rather than diffing id-by-id.
-    if (departamentoIds.length === 0) {
-      if (currentIds.length > 0) {
-        await manager.delete(DocumentAccessDepartment, { documentId });
+    const saem = atuais.flatMap(({ departamentoId }) =>
+      adicionais.some((adicional) => adicional.departamentoId === departamentoId) ? [] : [departamentoId],
+    );
+    if (saem.length > 0) {
+      await manager.delete(DocumentAccessDepartment, { documentId, departamentoId: In(saem) });
+    }
+
+    const novos: DocumentAccessDepartment[] = [];
+    for (const { departamentoId, tipo } of adicionais) {
+      const atual = atuais.find((adicional) => adicional.departamentoId === departamentoId);
+      if (atual === undefined) {
+        novos.push(manager.create(DocumentAccessDepartment, { documentId, departamentoId, tipo }));
+      } else if (atual.tipo !== tipo) {
+        await manager.update(DocumentAccessDepartment, { documentId, departamentoId }, { tipo });
       }
-      return;
     }
-
-    const toRemove = currentIds.filter((id) => !departamentoIds.includes(id));
-    const toAdd = departamentoIds.filter((id) => !currentIds.includes(id));
-
-    if (toRemove.length > 0) {
-      await manager.delete(DocumentAccessDepartment, { documentId, departamentoId: In(toRemove) });
-    }
-    if (toAdd.length > 0) {
-      const rows = toAdd.map((departamentoId) =>
-        manager.create(DocumentAccessDepartment, { documentId, departamentoId }),
-      );
-      await manager.save(DocumentAccessDepartment, rows);
+    if (novos.length > 0) {
+      await manager.save(DocumentAccessDepartment, novos);
     }
   }
 
@@ -115,4 +105,13 @@ export class ApplyDocumentConfidentialityUseCase {
       await manager.save(DocumentAccessUser, rows);
     }
   }
+}
+
+// Quem libera entra junto, para não perder o Documento de vista.
+function pessoasDoSigiloso({ requestedAccessUserIds, actingUser }: ApplyConfidentialityInput): string[] {
+  const pedidas = requestedAccessUserIds ?? [];
+  if (pedidas.length === 0) {
+    throw new BadRequestException('Documentos sigilosos exigem ao menos um usuário com acesso');
+  }
+  return pedidas.includes(actingUser.sub) ? pedidas : [...pedidas, actingUser.sub];
 }

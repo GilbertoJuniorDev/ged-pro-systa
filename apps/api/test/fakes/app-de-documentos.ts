@@ -5,6 +5,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { Test } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
+import { Agent } from 'http';
 import { Readable } from 'stream';
 import * as request from 'supertest';
 import {
@@ -23,7 +24,7 @@ import {
   User,
   UserDepartment,
 } from '@ged/database';
-import { CABECALHO_DEPARTAMENTO_ATIVO, type CodigoPermissao, type Escopo, type Role } from '@ged/types';
+import { CABECALHO_DEPARTAMENTO_ATIVO, type CodigoPermissao, type Escopo, type Role, type TipoDeAcesso } from '@ged/types';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { AcessoModule } from '@/modules/acesso/acesso.module';
@@ -87,6 +88,9 @@ export class AppDeDocumentos {
   readonly guardar = jest.fn((_dados: unknown) => Promise.resolve({ chave: 'segredo/novo.pdf', tamanho: 8 }));
   modoUso: 'RED' | 'GED' = MODO_USO.GED;
   private app: INestApplication | undefined;
+  private endereco = '';
+  // As mesmas conexões servem a todos os pedidos: as matrizes fazem milhares, e cada uma nova gasta uma porta.
+  private readonly conexoes = new Agent({ keepAlive: true });
   private protocolos = 0;
 
   async iniciar(): Promise<void> {
@@ -182,10 +186,12 @@ export class AppDeDocumentos {
     this.app = moduleRef.createNestApplication();
     this.app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
     this.app.useGlobalFilters(new HttpExceptionFilter());
-    await this.app.init();
+    await this.app.listen(0, '127.0.0.1');
+    this.endereco = await this.app.getUrl();
   }
 
   async encerrar(): Promise<void> {
+    this.conexoes.destroy();
     await this.app?.close();
   }
 
@@ -222,7 +228,9 @@ export class AppDeDocumentos {
         criadoPor: caso.autor ? idDaPessoa(caso.autor) : null,
       });
       if (caso.adicional) {
-        banco.inserir(DocumentAccessDepartment, { documentId, departamentoId: DEPARTAMENTOS.adicional });
+        banco.inserir(DocumentAccessDepartment, {
+          documentId, departamentoId: DEPARTAMENTOS.adicional, tipo: caso.adicional,
+        });
       }
       for (const liberada of caso.liberadas ?? []) {
         banco.inserir(DocumentAccessUser, { documentId, usuarioId: idDaPessoa(liberada) });
@@ -241,7 +249,9 @@ export class AppDeDocumentos {
       banco.inserir(Arquivo, {
         ...arquivoAberto(i + 1), id, nome, nivelAcesso: nivel, departamentoId: DEPARTAMENTOS.dono,
       });
-      if (adicional) banco.inserir(ArquivoDepartment, { arquivoId: id, departamentoId: DEPARTAMENTOS.adicional });
+      if (adicional) {
+        banco.inserir(ArquivoDepartment, { arquivoId: id, departamentoId: DEPARTAMENTOS.adicional, tipo: adicional });
+      }
     }
   }
 
@@ -294,14 +304,19 @@ export class AppDeDocumentos {
     return documento;
   }
 
-  /** Quem está liberado para o Documento: pessoas e departamentos adicionais. */
-  liberacoes(documentId: string): { readonly pessoas: string[]; readonly departamentos: string[] } {
+  /** Quem está liberado para o Documento: pessoas e departamentos adicionais, com o tipo de cada um. */
+  liberacoes(documentId: string): {
+    readonly pessoas: string[];
+    readonly departamentos: Readonly<Record<string, TipoDeAcesso>>;
+  } {
     const { banco } = this;
     return {
       pessoas: banco.linhas(DocumentAccessUser).flatMap((l) => (l.documentId === documentId ? [l.usuarioId] : [])),
-      departamentos: banco
-        .linhas(DocumentAccessDepartment)
-        .flatMap((l) => (l.documentId === documentId ? [l.departamentoId] : [])),
+      departamentos: Object.fromEntries(
+        banco
+          .linhas(DocumentAccessDepartment)
+          .flatMap((l) => (l.documentId === documentId ? [[l.departamentoId, l.tipo]] : [])),
+      ),
     };
   }
 
@@ -320,9 +335,9 @@ export class AppDeDocumentos {
 
   semSessao(metodo: 'get' | 'post' | 'patch' | 'delete', caminho: string): request.Test {
     if (!this.app) throw new Error('App não iniciada');
-    return request(this.app.getHttpServer())[metodo](
-      caminho.startsWith('/') ? caminho : `/documents${caminho && `/${caminho}`}`,
-    );
+    return request(this.endereco)
+      [metodo](caminho.startsWith('/') ? caminho : `/documents${caminho && `/${caminho}`}`)
+      .agent(this.conexoes);
   }
 }
 

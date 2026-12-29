@@ -40,9 +40,11 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   const podeClassificar = document.acoes?.includes('CLASSIFICAR') === true;
   // Quem só classifica muda a Classe, e nem o departamento nem o Dossiê.
   const podeEditar = document.acoes?.includes('EDITAR_DOCUMENTOS') === true;
+  // Quem o edita por um departamento adicional não muda o dono.
+  const podeMudarDepartamento = document.acoes?.includes('MUDAR_DEPARTAMENTO') === true;
 
   // Documento ainda sem departamento: sugere o Departamento ativo, se a pessoa pode protocolar nele.
-  const semDepartamento = document.departamentoId === null;
+  const vaiReceberDepartamento = document.departamentoId === null && podeMudarDepartamento;
   const sugerido = destinos.find(({ id }) => id === departmentId)?.id ?? '';
   // Em Dossiê, a Classe é a do Dossiê: ao sair dele, o documento fica sem nenhuma até receber outra.
   const classePropria = document.dossieId === null ? (document.classeId ?? '') : '';
@@ -57,7 +59,7 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
-      departamentoId: document.departamentoId ?? sugerido,
+      departamentoId: document.departamentoId ?? (vaiReceberDepartamento ? sugerido : ''),
       classeId: classePropria,
       dossieId: document.dossieId ?? '',
     },
@@ -70,7 +72,7 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   const dossies = useOpcoesDeDossie({ query: { departamentoId }, value: dossieId });
 
   function onSubmit(data: FormData) {
-    if (data.departamentoId === '' && destinos.length > 0) {
+    if (data.departamentoId === '' && vaiReceberDepartamento && destinos.length > 0) {
       setError('departamentoId', { message: 'Selecione o departamento' });
       return;
     }
@@ -93,7 +95,7 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
     <Dialog
       title={rotuloAlterarClassificacao(document, isGed)}
       description={
-        semDepartamento
+        vaiReceberDepartamento
           ? `"${document.nome}" está sem departamento. Ao salvar, ele vai para o departamento escolhido.`
           : `"${document.nome}"`
       }
@@ -118,7 +120,7 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
         name="departamentoId"
         control={control}
         render={({ field }) =>
-          podeEditar ? (
+          podeMudarDepartamento ? (
             <DepartamentoDoDocumentoField
               document={document}
               value={field.value}
@@ -132,7 +134,7 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
           ) : (
             <DepartamentoField
               nome={document.departamentoNome ?? nomeDepartamento(document.departamentoId) ?? '—'}
-              hint="Só muda para quem pode editar este documento."
+              hint="Só muda para quem pode editar os documentos do departamento dele."
             />
           )
         }
@@ -177,12 +179,14 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
               options={[{ value: '', label: 'Nenhum (avulso)' }, ...dossies.options]}
               onSearch={dossies.onSearch}
               placeholder="Nenhum (avulso)"
-              disabled={!podeEditar}
+              disabled={!podeEditar || dossies.semAcesso}
             />
           )}
         />
         {!podeEditar ? (
           <p className="mt-1 text-xs text-muted-foreground">Só muda para quem pode editar este documento.</p>
+        ) : dossies.semAcesso ? (
+          <p className="mt-1 text-xs text-muted-foreground">Só quem vê este dossiê pode tirar o documento dele.</p>
         ) : (
           !podeClassificar &&
           document.classe !== null && (

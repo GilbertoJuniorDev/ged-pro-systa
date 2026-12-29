@@ -220,7 +220,7 @@ test('GED: os estados do ciclo de vida que os dados de exemplo não têm', async
     aguardando: {
       nome, fase: 'INTERMEDIARIA', faseDesde: '2020-03-10', vencimentoCorrente: '2020-03-01',
       vencimentoIntermediario: '2021-03-10', aguardandoDestinacao: true, aptoTransferencia: false, vencido: true, validade: '2024-01-31',
-      acessoDepartamentoIds: [], nivelAcesso: 'SIGILOSO', arquivoNome: `${nome.replaceAll(' ', '_')}_versao_final.docx`,
+      departamentosAdicionais: [], nivelAcesso: 'SIGILOSO', arquivoNome: `${nome.replaceAll(' ', '_')}_versao_final.docx`,
       arquivoMimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     },
     permanente: {

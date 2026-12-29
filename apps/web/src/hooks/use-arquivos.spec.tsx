@@ -55,7 +55,7 @@ function makeArquivo(overrides: Partial<ArquivoDto> = {}): ArquivoDto {
     dataAbertura: '2026-01-01',
     departamentoId: 'dept-1',
     departamentoNome: 'Financeiro',
-    departamentoIds: [],
+    departamentosAdicionais: [],
     dossiesCount: 0,
     temDossies: false,
     acoes: ACOES_NO_ARQUIVO,

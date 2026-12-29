@@ -1,4 +1,6 @@
+import type { DepartamentoAdicionalDto } from '@ged/types';
 import type { Acesso } from '../../acesso/acesso';
+import type { AdicionalNoAcesso } from '../../acesso/departamentos-adicionais';
 import type { Arquivo, ArquivoStatus, NivelAcesso, SuporteArquivo } from '@ged/database';
 
 export interface ArquivoQueryFilter {
@@ -83,11 +85,13 @@ export interface IArquivoRepository {
   findIdsEncerrados(ids: readonly string[]): Promise<string[]>;
   update(id: string, data: UpdateArquivoData): Promise<Arquivo>;
   delete(id: string): Promise<void>;
-  findDepartamentoIds(arquivoId: string): Promise<string[]>;
-  // Versão em lote de findDepartamentoIds — evita 1 query por linha ao listar uma página.
-  // Chaves ausentes do Map significam "sem departamentos vinculados".
-  findDepartamentoIdsByArquivos(arquivoIds: readonly string[]): Promise<Map<string, string[]>>;
-  syncDepartamentos(arquivoId: string, departamentoIds: readonly string[]): Promise<void>;
+  // Os departamentos adicionais, por nome.
+  findAdicionais(arquivoId: string): Promise<DepartamentoAdicionalDto[]>;
+  // Versão em lote de findAdicionais — evita 1 query por linha ao listar uma página.
+  // Chaves ausentes do Map significam "sem departamentos adicionais".
+  findAdicionaisByArquivos(arquivoIds: readonly string[]): Promise<Map<string, DepartamentoAdicionalDto[]>>;
+  // Ficam só estes, cada um com o seu tipo.
+  syncAdicionais(arquivoId: string, adicionais: readonly AdicionalNoAcesso[]): Promise<void>;
   // Conta por Arquivo os Dossiês que a pessoa vê, só os do departamento se ele vier. Chaves
   // ausentes do Map significam nenhum Dossiê.
   countDossiesByArquivo(

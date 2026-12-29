@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { dataHoraNoFusoDaInstancia, formatCnpj, formatCpf } from '@ged/utils';
 import type { DocumentDto } from '@/types';
-import { useDepartmentName } from '@/hooks/use-active-department';
 import { useDepartmentDetails } from '@/hooks/use-departments';
 import { enderecoDoDossie, type Guarda, type LocalizacaoDoDocumento } from '@/hooks/use-localizacao-do-documento';
 import { useModoUso } from '@/hooks/use-modo-uso';
@@ -14,6 +13,7 @@ import { rotuloClasseDoDocumento } from '@/lib/classes';
 import { ORIGEM_LABEL } from '@/lib/origem-documento';
 import { formatarDataCivil, formatBytes } from '@/lib/utils';
 import { DepartmentIcon } from '@/components/departments/department-icon';
+import { DepartamentosAdicionaisLista } from '@/components/documents/departamentos-adicionais-lista';
 import { LocalDoArquivo } from '@/components/documents/local-do-arquivo';
 import { NivelAcessoBadge } from '@/components/documents/nivel-acesso-badge';
 import { SemDepartamentoBadge } from '@/components/documents/sem-departamento-badge';
@@ -45,28 +45,15 @@ function Vago({ children = 'Não informado' }: { readonly children?: string }) {
   return <span className="text-muted-foreground italic">{children}</span>;
 }
 
-/** Quem vê além do padrão do Nível. O departamento do Documento já tem acesso e não entra aqui. */
-function TambemVisivelPara({ nomes }: { readonly nomes: readonly string[] }) {
+// Os nomes são de quem pode mudar as liberações; aos demais, nada aparece.
+function UsuariosLiberados({ document: { departamentoId, acoes, acessoUsuarioIds } }: { readonly document: DocumentDto }) {
+  const { data } = useOpcoesDeAcesso(departamentoId, acoes?.includes('GERENCIAR_NIVEL_ACESSO') === true);
+  const nomes = (data?.pessoas ?? []).filter(({ id }) => acessoUsuarioIds.includes(id)).map(({ nome }) => nome);
   if (nomes.length === 0) return null;
   return (
     <span className="mt-1 block text-xs text-muted-foreground">
       Também visível para: <span className="text-foreground">{nomes.join(', ')}</span>
     </span>
-  );
-}
-
-function DepartamentosLiberados({ ids }: { readonly ids: readonly string[] }) {
-  const nomeDepartamento = useDepartmentName();
-  return <TambemVisivelPara nomes={ids.flatMap((id) => nomeDepartamento(id) ?? [])} />;
-}
-
-// Os nomes são de quem pode mudar as liberações; aos demais, nada aparece.
-function UsuariosLiberados({ document: { departamentoId, acoes, acessoUsuarioIds } }: { readonly document: DocumentDto }) {
-  const { data } = useOpcoesDeAcesso(departamentoId, acoes?.includes('GERENCIAR_NIVEL_ACESSO') === true);
-  return (
-    <TambemVisivelPara
-      nomes={(data?.pessoas ?? []).filter(({ id }) => acessoUsuarioIds.includes(id)).map(({ nome }) => nome)}
-    />
   );
 }
 
@@ -173,9 +160,18 @@ export function DocumentMetadados({ document, localizacao }: Props) {
         </Campo>
         <Campo nome="Nível de acesso">
           <NivelAcessoBadge nivel={document.nivelAcesso} />
-          {document.nivelAcesso === 'RESTRITO' && <DepartamentosLiberados ids={document.acessoDepartamentoIds} />}
           {document.nivelAcesso === 'SIGILOSO' && <UsuariosLiberados document={document} />}
         </Campo>
+        {/* Só o Restrito se compartilha com outros departamentos. */}
+        {document.nivelAcesso === 'RESTRITO' && (
+          <Campo nome="Departamentos adicionais">
+            {document.departamentosAdicionais.length > 0 ? (
+              <DepartamentosAdicionaisLista adicionais={document.departamentosAdicionais} />
+            ) : (
+              <Vago>Nenhum</Vago>
+            )}
+          </Campo>
+        )}
         <Campo nome="Validade">{document.validade ? <ValidadeDoDocumento documento={document} /> : <Vago />}</Campo>
         {!isGed && document.situacao && (
           <Campo nome="Situação">

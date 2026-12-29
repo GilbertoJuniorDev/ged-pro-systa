@@ -27,7 +27,7 @@ const DOCUMENTO = {
   tipoDocumentalId: 't1', tipoDocumental: { id: 't1', nome: 'Ofício' }, interessadoNome: 'Maria da Silva',
   interessadoDocumento: '52998224725', arquivoNome: 'c.pdf', arquivoMimeType: 'application/pdf', arquivoTamanho: 2048,
   createdAt: '2026-01-05T02:30:00Z', updatedAt: '2026-02-06T15:00:00Z', exclusaoPendente: null as object | null,
-  acessoDepartamentoIds: [] as string[], acessoUsuarioIds: [] as string[], acoes: ['BAIXAR'], protocoladoPor: 'Ana Souza',
+  departamentosAdicionais: [] as object[], acessoUsuarioIds: [] as string[], acoes: ['BAIXAR'], protocoladoPor: 'Ana Souza',
   fase: 'CORRENTE', faseDesde: '2026-01-05', temporalidadeId: 'tt', vencimentoCorrente: '2031-01-02',
   vencimentoIntermediario: null, destinacao: 'ELIMINACAO', aptoTransferencia: false, aguardandoDestinacao: false,
 };
@@ -143,10 +143,30 @@ describe('Metadados', () => {
     expect(await campo('Validade')).toHaveTextContent('Vencido');
   });
 
-  it('should name who else can see it', async () => {
-    abrir({ documento: { acessoDepartamentoIds: [RH.id, 'desconhecido'] } });
+  it('should name the departamentos adicionais and the type of each, also those not of the person', async () => {
+    abrir({
+      documento: {
+        departamentosAdicionais: [
+          { departamentoId: 'jur', nome: 'Jurídico', tipo: 'EDICAO' },
+          { departamentoId: RH.id, nome: RH.nome, tipo: 'LEITURA' },
+        ],
+      },
+    });
 
-    expect(await campo('Nível de acesso')).toHaveTextContent('RestritoTambém visível para: Recursos Humanos');
+    const itens = within(await campo('Departamentos adicionais')).getAllByRole('listitem');
+    expect(itens.map((item) => item.textContent)).toEqual(['JurídicoEdição', 'Recursos HumanosLeitura']);
+  });
+
+  it.each([
+    ['RESTRITO', 'Nenhum'],
+    ['PUBLICO', undefined],
+    ['SIGILOSO', undefined],
+  ])('should say there are none only in the level that can have them: %s', async (nivelAcesso, texto) => {
+    abrir({ documento: { nivelAcesso } });
+    await campo('Nível de acesso');
+
+    const rotulo = screen.queryByText('Departamentos adicionais', { selector: 'dt' });
+    expect(rotulo?.nextElementSibling?.textContent).toBe(texto);
   });
 
   it('should name a departamento that is not of the person', async () => {

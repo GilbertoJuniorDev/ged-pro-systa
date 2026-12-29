@@ -1,15 +1,16 @@
 import type { DataSource, EntityManager } from 'typeorm';
-import { Document, Dossie } from '@ged/database';
+import { Document, DocumentAccessDepartment, Dossie } from '@ged/database';
 import { ClassificarEmLoteUseCase } from './classificar-em-lote.use-case';
 
 describe('ClassificarEmLoteUseCase', () => {
-  let manager: { update: jest.Mock; findOneOrFail: jest.Mock };
+  let manager: { update: jest.Mock; delete: jest.Mock; findOneOrFail: jest.Mock };
   let transaction: jest.Mock;
   let useCase: ClassificarEmLoteUseCase;
 
   beforeEach(() => {
     manager = {
       update: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn().mockResolvedValue(undefined),
       findOneOrFail: jest.fn(async (entity: unknown, { where }: { where: { id: string } }) => ({
         id: where.id,
         tipo: entity === Dossie ? 'dossie' : 'documento',
@@ -44,6 +45,7 @@ describe('ClassificarEmLoteUseCase', () => {
       temporalidadeId: 't-1',
       departamentoId: 'dept-1',
     });
+    expect(manager.delete).toHaveBeenCalledWith(DocumentAccessDepartment, { documentId: 'doc-1', departamentoId: 'dept-1' });
   });
 
   it('should not touch the departamento of a Documento that already has one', async () => {
@@ -56,6 +58,7 @@ describe('ClassificarEmLoteUseCase', () => {
       classeId: 'classe-1',
       temporalidadeId: 't-1',
     });
+    expect(manager.delete).not.toHaveBeenCalled();
   });
 
   it('should propagate a failing write so the transaction rolls back the whole lote', async () => {

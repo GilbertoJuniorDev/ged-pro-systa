@@ -88,7 +88,7 @@ export class DossiesService {
   private async assertArquivoValido(arquivoId: string, departamentoId: string, acesso: Acesso): Promise<Arquivo> {
     const arquivo = await this.findArquivo(arquivoId);
     if (arquivo.departamentoId !== departamentoId) {
-      const departamentosAdicionais = await this.arquivoRepository.findDepartamentoIds(arquivo.id);
+      const departamentosAdicionais = await this.arquivoRepository.findAdicionais(arquivo.id);
       if (!podeNoArquivo(acesso, 'VISUALIZAR', { departamentoId: arquivo.departamentoId, departamentosAdicionais })) {
         throw new BadRequestException('Arquivo não encontrado');
       }

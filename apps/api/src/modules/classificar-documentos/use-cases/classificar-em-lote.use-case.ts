@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { Document, Dossie } from '@ged/database';
+import { Document, DocumentAccessDepartment, Dossie } from '@ged/database';
 
 export interface DossieAClassificar {
   readonly id: string;
@@ -50,6 +50,10 @@ export class ClassificarEmLoteUseCase {
           temporalidadeId,
           ...(departamentoId !== undefined ? { departamentoId } : {}),
         });
+        if (departamentoId !== undefined) {
+          // Agora é o dono: deixa de ser um dos adicionais.
+          await manager.delete(DocumentAccessDepartment, { documentId: id, departamentoId });
+        }
       }
       const dossies: Dossie[] = [];
       for (const { id } of plano.dossies) {

@@ -23,7 +23,7 @@ describe('podeNoArquivo', () => {
   it.each(CASOS_DE_ARQUIVO)('should let only the right people see and manage: $nome', ({ adicional, veem, podem }) => {
     const arquivo = {
       departamentoId: DEPARTAMENTOS.dono,
-      departamentosAdicionais: adicional ? [DEPARTAMENTOS.adicional] : [],
+      departamentosAdicionais: adicional ? [{ departamentoId: DEPARTAMENTOS.adicional, tipo: adicional }] : [],
     };
 
     expect(quem((nome) => podeNoArquivo(acessoDaPessoa(nome), 'VISUALIZAR', arquivo))).toEqual([...veem].sort());

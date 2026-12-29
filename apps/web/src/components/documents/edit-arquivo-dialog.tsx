@@ -24,7 +24,7 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
       descricao: arquivo.descricao ?? '',
       responsavelId: responsavelSalvo,
       dataAbertura: arquivo.dataAbertura,
-      departamentoIds: [...arquivo.departamentoIds],
+      departamentosAdicionais: [...arquivo.departamentosAdicionais],
       nivelAcesso: arquivo.nivelAcesso,
       suporte: arquivo.suporte,
       enderecamentoId: arquivo.enderecamentoId ?? '',
@@ -40,14 +40,14 @@ export function EditArquivoDialog({ arquivo, onClose }: Props) {
   function onSubmit(data: ArquivoFormData) {
     // Um pedido sem mudança é de quem gerencia os Arquivos.
     if (!pode.dados && !form.formState.isDirty) return onClose();
-    const { departamentoIds, nivelAcesso, ...dados } = arquivoPayload(data, arquivo);
+    const { departamentosAdicionais, nivelAcesso, ...dados } = arquivoPayload(data, arquivo);
     update.mutate(
       {
         id: arquivo.id,
         // Só o que a pessoa pode mudar. Sem departamento: editar nunca muda o dono do Arquivo.
         payload: {
           ...(pode.dados && dados),
-          ...(pode.departamentos && { departamentoIds }),
+          ...(pode.departamentos && { departamentosAdicionais }),
           ...(pode.nivelAcesso && { nivelAcesso }),
           // Só envia quando muda: o responsável atual pode ser de um departamento que quem
           // edita não alcança (a API recusaria).

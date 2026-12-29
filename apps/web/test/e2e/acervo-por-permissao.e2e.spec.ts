@@ -260,7 +260,7 @@ test('RED: gerenciar os Arquivos cria, encerra, reabre e remove, e não mexe nos
   const novo = janela('Novo Arquivo');
   await novo.getByLabel(/^Nome/).fill(nome);
   await expect(campo(novo, 'Nível de acesso')).toHaveCount(0);
-  await campo(novo, 'Setores adicionais com acesso').click();
+  await campo(novo, 'Departamentos adicionais com acesso').click();
   await expect(page.getByRole('option').first()).toBeVisible();
   await page.getByRole('option').first().click();
   await page.keyboard.press('Escape');
@@ -270,7 +270,7 @@ test('RED: gerenciar os Arquivos cria, encerra, reabre e remove, e não mexe nos
 
   await buscar('/documents/arquivos', nome);
   const criado = (await comoAdmin<{ data: ArquivoDto[] }>('GET', `/arquivos?search=${encodeURIComponent(nome)}`)).data[0];
-  expect(criado).toMatchObject({ departamentoId: ativoId, nivelAcesso: 'RESTRITO', departamentoIds: [expect.any(String)] });
+  expect(criado).toMatchObject({ departamentoId: ativoId, nivelAcesso: 'RESTRITO', departamentosAdicionais: [{ tipo: 'LEITURA' }] });
   if (criado) arquivos.push(criado.id);
 
   await menu(nome, ['Abrir', 'Editar', 'Encerrar', 'Remover']);

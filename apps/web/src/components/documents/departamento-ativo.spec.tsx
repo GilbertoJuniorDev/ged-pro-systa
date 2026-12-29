@@ -33,7 +33,7 @@ const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
 const ARQUIVO = {
   id: 'a1', codigo: '1', nome: 'Geral', descricao: null, status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'DIGITAL',
   enderecamentoId: null, responsavel: null, dataAbertura: '2026-01-02', dataEncerramento: null, departamentoId: RH.id,
-  departamentoNome: RH.nome, departamentoIds: [], dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO,
+  departamentoNome: RH.nome, departamentosAdicionais: [], dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO,
   createdAt: '2026-01-02T15:00:00Z', updatedAt: '2026-01-02T15:00:00Z',
 };
 const get = jest.mocked(apiClient.get);
@@ -126,7 +126,7 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
     ['dossiê', 'dossie=d1', '/dossies/d1', '/documents'],
     ['arquivo', 'arquivo=a1', '/arquivos/a1', '/dossies'],
   ])('não lista um %s de outro departamento, e diz qual é', async (nome, search, item, lista) => {
-    respostas[item] = { ...ARQUIVO, nome: 'Admissões', departamentoIds: [] };
+    respostas[item] = { ...ARQUIVO, nome: 'Admissões', departamentosAdicionais: [] };
     abrir(<DocumentsExplorer />, search);
 
     expect(
@@ -138,7 +138,7 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
   it('abre um arquivo de outro departamento liberado ao ativo, com os Dossiês do ativo', async () => {
     respostas['/arquivos/a1'] = {
       ...ARQUIVO,
-      departamentoIds: [FIN.id],
+      departamentosAdicionais: [{ departamentoId: FIN.id, nome: FIN.nome, tipo: 'LEITURA' }],
     };
     abrir(<DocumentsExplorer />, 'arquivo=a1');
 

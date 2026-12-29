@@ -77,12 +77,12 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     aguardandoDestinacao: false,
     destaque: false,
     exigeCadastro: false,
-    acessoDepartamentoIds: [],
+    departamentosAdicionais: [],
     acessoUsuarioIds: [],
     exclusaoPendente: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
-    acoes: ['EDITAR_DOCUMENTOS', 'CLASSIFICAR'],
+    acoes: ['EDITAR_DOCUMENTOS', 'MUDAR_DEPARTAMENTO', 'CLASSIFICAR'],
     ...overrides,
   };
 }
@@ -258,6 +258,45 @@ describe('EditDocumentClassificationDialog', () => {
     expect(screen.queryByText(/a troca só é aceita/)).not.toBeInTheDocument();
   });
 
+  it('should let who edits from a departamento adicional change the Classe, but not the departamento', async () => {
+    const doc = documento({ acoes: ['EDITAR_DOCUMENTOS', 'CLASSIFICAR'], departamentoNome: 'Financeiro' });
+    renderizar(<EditDocumentClassificationDialog document={doc} onClose={jest.fn()} />);
+
+    expect(screen.getByText('Financeiro')).toBeInTheDocument();
+    expect(screen.getByText('Só muda para quem pode editar os documentos do departamento dele.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Departamento' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Classe' }));
+    fireEvent.click(screen.getByRole('option', { name: '01.1 — Contratos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(mutate.mock.calls[0][0]).toEqual({ id: 'doc-1', payload: { classeId: 'contratos' } });
+  });
+
+  it('should keep the Documento in a Dossiê the person does not see, and say why', () => {
+    (useDossie as jest.Mock).mockReturnValue({ isError: true });
+    renderizar(<EditDocumentClassificationDialog document={documento({ dossieId: 'dossie-9' })} onClose={jest.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Dossiê' })).toHaveTextContent('Dossiê a que você não tem acesso');
+    expect(screen.getByRole('button', { name: 'Dossiê' })).toBeDisabled();
+    expect(screen.getByText('Só quem vê este dossiê pode tirar o documento dele.')).toBeInTheDocument();
+  });
+
+  it('should not suggest a departamento, nor ask for one, to who cannot give it', () => {
+    const onClose = jest.fn();
+    const doc = documento({ acoes: ['EDITAR_DOCUMENTOS'], departamentoId: null });
+    renderizar(<EditDocumentClassificationDialog document={doc} onClose={onClose} />);
+
+    expect(screen.queryByText('RH')).not.toBeInTheDocument();
+    expect(screen.queryByText(/ele vai para o departamento escolhido/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    return waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(mutate).not.toHaveBeenCalled();
+    });
+  });
+
   it('com Classe, avisa antes que trocar o Dossiê sem classificar só vale se a Classe continuar a mesma', () => {
     const doc = documento({
       acoes: ['EDITAR_DOCUMENTOS'], classeId: 'contratos', classe: { id: 'contratos', codigo: '01.1', nome: 'Contratos' },
@@ -272,7 +311,7 @@ describe('EditDocumentClassificationDialog', () => {
 
     expect(screen.queryByRole('button', { name: 'Departamento' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Dossiê' })).toBeDisabled();
-    expect(screen.getAllByText('Só muda para quem pode editar este documento.')).toHaveLength(2);
+    expect(screen.getByText('Só muda para quem pode editar este documento.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Classe' }));
     fireEvent.click(screen.getByRole('option', { name: '01.1 — Contratos' }));
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));

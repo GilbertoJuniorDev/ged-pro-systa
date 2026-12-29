@@ -28,7 +28,7 @@ const LOCAIS = [
 const CLASSE = { id: uuid(5), codigo: '010', nome: 'Pessoal', isActive: true, folha: true, departamentoIds: [] };
 const ARQUIVO = {
   id: 'a1', codigo: 'FIN-2026-001', ano: 2026, sequencia: 1, nome: 'Contratos', descricao: 'Contratos da sede',
-  departamentoId: FIN.id, departamentoNome: FIN.nome, departamentoIds: [RH.id], status: 'ABERTO', nivelAcesso: 'RESTRITO',
+  departamentoId: FIN.id, departamentoNome: FIN.nome, departamentosAdicionais: [{ departamentoId: RH.id, nome: RH.nome, tipo: 'EDICAO' }], status: 'ABERTO', nivelAcesso: 'RESTRITO',
   suporte: 'FISICO', enderecamentoId: uuid(4), responsavel: { id: 'u2', nome: 'Maria' }, dataAbertura: '2026-01-02',
   dataEncerramento: null, encerradoPorId: null, dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO, ...DATAS,
 };
@@ -261,7 +261,7 @@ describe('Dentro de um Arquivo, no Acervo', () => {
     const campos = [...dados.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
     expect(campos).toEqual([
       ['Departamento (dono)', 'Financeiro'],
-      ['Também visível para', 'Recursos Humanos'],
+      ['Departamentos adicionais', 'Recursos HumanosEdição'],
       ['Localização física', 'Sede / Caixa 7'],
       ['Suporte', 'Físico'],
       ['Responsável', 'Maria'],
@@ -317,7 +317,7 @@ describe('Dentro de um Arquivo, no Acervo', () => {
 
   it('de outro departamento, mostra os dados e os atos, e avisa no lugar dos Dossiês', async () => {
     respostas['/arquivos/a1'] = {
-      ...ARQUIVO, departamentoId: RH.id, departamentoNome: RH.nome, departamentoIds: [],
+      ...ARQUIVO, departamentoId: RH.id, departamentoNome: RH.nome, departamentosAdicionais: [],
     };
     abrir('acervo', 'arquivo=a1');
     expect(await screen.findByText('Este arquivo é de outro departamento: Recursos Humanos.')).toBeInTheDocument();

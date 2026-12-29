@@ -55,6 +55,7 @@ import { AddLogoEscuroToAppearance1782950524000 } from './1782950524000-AddLogoE
 import { CorrigirNomesComAcento1782950525000 } from './1782950525000-CorrigirNomesComAcento';
 import { CreatePerfis1782951080000 } from './1782951080000-CreatePerfis';
 import { CpfOpcional1782951081000 } from './1782951081000-CpfOpcional';
+import { LeituraOuEdicao1782951090000 } from './1782951090000-LeituraOuEdicao';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -121,6 +122,7 @@ const dataSource = new DataSource({
     CorrigirNomesComAcento1782950525000,
     CreatePerfis1782951080000,
     CpfOpcional1782951081000,
+    LeituraOuEdicao1782951090000,
   ],
   migrationsTableName: 'migrations',
 });

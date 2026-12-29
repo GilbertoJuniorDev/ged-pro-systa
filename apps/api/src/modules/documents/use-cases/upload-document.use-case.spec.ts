@@ -509,8 +509,10 @@ describe('UploadDocumentUseCase', () => {
       expect(applyConfidentiality.execute).toHaveBeenCalledWith(
         {
           documentId: 'doc-1',
+          departamentoId: data.departamentoId,
+          nivelAtual: null,
           requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
-          requestedAccessDepartamentoIds: undefined,
+          requestedAdicionais: undefined,
           requestedAccessUserIds: ['other-user'],
           actingUser,
         },

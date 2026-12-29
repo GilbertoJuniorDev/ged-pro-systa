@@ -10,6 +10,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
+import { DepartamentosAdicionais, type DepartamentoAdicionalPedidoDto } from '../../acesso/dto/departamento-adicional.dto';
 
 export class UpdateDocumentDto {
   @IsOptional()
@@ -56,9 +57,8 @@ export class UpdateDocumentDto {
   @IsBoolean()
   readonly exigeCadastro?: boolean;
 
-  @IsOptional()
-  @IsUUID('all', { each: true })
-  readonly accessDepartamentoIds?: string[];
+  @DepartamentosAdicionais()
+  readonly departamentosAdicionais?: DepartamentoAdicionalPedidoDto[];
 
   @IsOptional()
   @IsUUID('all', { each: true })

@@ -263,6 +263,8 @@ function fakeDataSource(banco: Banco) {
       banco.documents.set(row.id, row);
       return row;
     },
+    // Os Documentos daqui não têm departamentos adicionais.
+    delete: async () => undefined,
     // Critério por id (string) ou por igualdade de campos ({ dossieId }).
     update: async (
       entity: unknown,

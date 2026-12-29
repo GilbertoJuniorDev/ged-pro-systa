@@ -196,17 +196,44 @@ export const PERMISSOES_DO_DEPARTAMENTO: readonly PermissaoDoDepartamento[] = LI
   permissao.escopo === 'DEPARTAMENTO' ? [permissao.codigo] : [],
 );
 
-/** O que se pode fazer num Documento, além de vê-lo: cada resposta dele diz quais a pessoa pode (`acoes`). */
+/**
+ * O acesso de um departamento adicional a um Arquivo ou Documento. Leitura: ver e baixar. Edição: usar nele
+ * as permissões do perfil que a pessoa tem naquele departamento, menos o que é só do departamento dono.
+ */
+export const TIPO_DE_ACESSO = { LEITURA: 'LEITURA', EDICAO: 'EDICAO' } as const;
+
+export type TipoDeAcesso = (typeof TIPO_DE_ACESSO)[keyof typeof TIPO_DE_ACESSO];
+
+export const TIPO_DE_ACESSO_ROTULO: Readonly<Record<TipoDeAcesso, string>> = { LEITURA: 'Leitura', EDICAO: 'Edição' };
+
+/** Como a API devolve um departamento adicional; o nome vale também para um que a pessoa não acessa. */
+export interface DepartamentoAdicionalDto {
+  readonly departamentoId: string;
+  readonly nome: string;
+  readonly tipo: TipoDeAcesso;
+}
+
+/** Como se envia um. Sem `tipo`, o que já está liberado fica como está, e um novo entra em Leitura. */
+export interface DepartamentoAdicionalInput {
+  readonly departamentoId: string;
+  readonly tipo?: TipoDeAcesso;
+}
+
+/**
+ * O que se pode fazer num Documento, além de vê-lo: cada resposta dele diz quais a pessoa pode (`acoes`).
+ * Excluir, decidir a exclusão, mudar o Nível de acesso e mudar de departamento são só do departamento dono.
+ */
 export const ACOES_NO_DOCUMENTO = [
   'BAIXAR',
   'EDITAR_DOCUMENTOS',
+  'MUDAR_DEPARTAMENTO',
   'EXCLUIR',
   'GERENCIAR_LIXEIRA',
   'CLASSIFICAR',
   'GERENCIAR_NIVEL_ACESSO',
   'TRANSFERIR_RECOLHER',
   'APROVAR_EXCLUSAO',
-] as const satisfies readonly PermissaoDoDepartamento[];
+] as const;
 
 export type AcaoNoDocumento = (typeof ACOES_NO_DOCUMENTO)[number];
 
@@ -221,7 +248,7 @@ export type AcaoNoDossie = (typeof ACOES_NO_DOSSIE)[number];
 
 /**
  * O mesmo, num Arquivo. `GERENCIAR_ARQUIVOS`: editar os dados, encerrar e reabrir, também por um
- * departamento adicional. As demais são só do departamento dono.
+ * departamento adicional com Edição. As demais são só do departamento dono.
  */
 export const ACOES_NO_ARQUIVO = [
   'GERENCIAR_ARQUIVOS',
