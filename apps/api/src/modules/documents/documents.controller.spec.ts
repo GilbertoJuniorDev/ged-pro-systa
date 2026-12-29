@@ -130,6 +130,11 @@ describe('DocumentsController', () => {
       upload: jest.fn(),
       update: jest.fn(),
       transferir: jest.fn(),
+      excluir: jest.fn(),
+      solicitarExclusao: jest.fn(),
+      aprovarExclusao: jest.fn(),
+      recusarExclusao: jest.fn(),
+      restaurar: jest.fn(),
       getDownload: jest.fn(),
       toResponseDto: jest.fn(),
       getAccessGrants: jest.fn(),
@@ -479,6 +484,45 @@ describe('DocumentsController', () => {
         controller.transferir(makeHttpRequest(), makeJwtPayload(), 'doc-1'),
       ).rejects.toThrow(ConflictException);
       expect(auditLogsService.log).not.toHaveBeenCalled();
+    });
+  });
+
+  // O registro leva o id gravado no banco, seja como for que ele venha no endereço.
+  describe('id do Documento na Auditoria', () => {
+    const PEDIDO_ID = 'DOC-1';
+    const motivo = { motivo: 'Duplicado' };
+
+    beforeEach(() => {
+      const document = makeDocument();
+      const decisao = { document, anterior: document };
+      documentsService.excluir.mockResolvedValue(document);
+      documentsService.solicitarExclusao.mockResolvedValue(document);
+      documentsService.aprovarExclusao.mockResolvedValue(decisao);
+      documentsService.recusarExclusao.mockResolvedValue(decisao);
+      documentsService.restaurar.mockResolvedValue({ tipo: 'RESTAURADO', ...decisao });
+    });
+
+    it.each<[string, (req: HttpRequest, user: JwtPayload) => Promise<unknown>]>([
+      ['excluir', (req, user) => controller.remove(req, user, PEDIDO_ID, motivo)],
+      ['pedir a exclusão', (req, user) => controller.solicitarExclusao(req, user, PEDIDO_ID, motivo)],
+      ['aprovar', (req, user) => controller.aprovarExclusao(req, user, PEDIDO_ID)],
+      ['recusar', (req, user) => controller.recusarExclusao(req, user, PEDIDO_ID, motivo)],
+      ['restaurar', (req, user) => controller.restaurar(req, user, PEDIDO_ID)],
+    ])('should be the one in the database when asked to %s', async (_ato, pedir) => {
+      await pedir(makeHttpRequest(), makeJwtPayload());
+
+      expect(auditLogsService.log).toHaveBeenCalledWith(expect.objectContaining({ entidadeId: 'doc-1' }));
+    });
+
+    it('should also be the one that reads the access grants before and after an update', async () => {
+      const document = makeDocument();
+      documentsService.findOne.mockResolvedValue(document);
+      documentsService.update.mockResolvedValue(document);
+      documentsService.getAccessGrants.mockResolvedValue(SEM_LIBERACOES);
+
+      await controller.update(makeHttpRequest(), makeJwtPayload(), PEDIDO_ID, {});
+
+      expect(documentsService.getAccessGrants.mock.calls).toEqual([['doc-1'], ['doc-1']]);
     });
   });
 

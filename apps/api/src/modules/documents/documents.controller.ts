@@ -282,9 +282,9 @@ export class DocumentsController {
     @Body() dto: UpdateDocumentDto,
   ): Promise<DocumentoComAcoesResponse> {
     const before = await this.documentsService.findOne(id, currentUser);
-    const grantsBefore = await this.documentsService.getAccessGrants(id);
+    const grantsBefore = await this.documentsService.getAccessGrants(before.id);
     const document = await this.documentsService.update(id, dto, currentUser);
-    const grantsAfter = await this.documentsService.getAccessGrants(id);
+    const grantsAfter = await this.documentsService.getAccessGrants(document.id);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       acao: 'ATUALIZAR_DOCUMENTO',
@@ -443,7 +443,7 @@ export class DocumentsController {
       usuarioId: currentUser.sub,
       acao: 'EXCLUIR_DOCUMENTO',
       entidade: 'Document',
-      entidadeId: id,
+      entidadeId: document.id,
       dadosAnteriores: {
         nome: document.nome,
         numeroProtocolo: document.numeroProtocolo,
@@ -481,7 +481,7 @@ export class DocumentsController {
       usuarioId: currentUser.sub,
       acao: 'SOLICITAR_EXCLUSAO_DOCUMENTO',
       entidade: 'Document',
-      entidadeId: id,
+      entidadeId: document.id,
       dadosAnteriores: null,
       dadosNovos: {
         exclusaoSolicitadaEm: document.exclusaoSolicitadaEm,
@@ -512,7 +512,7 @@ export class DocumentsController {
       usuarioId: currentUser.sub,
       acao: 'APROVAR_EXCLUSAO_DOCUMENTO',
       entidade: 'Document',
-      entidadeId: id,
+      entidadeId: document.id,
       dadosAnteriores: pedidoDeExclusaoAuditado(anterior),
       dadosNovos: {
         excluidoEm: document.excluidoEm,
@@ -544,7 +544,7 @@ export class DocumentsController {
       usuarioId: currentUser.sub,
       acao: 'RECUSAR_EXCLUSAO_DOCUMENTO',
       entidade: 'Document',
-      entidadeId: id,
+      entidadeId: document.id,
       dadosAnteriores: pedidoDeExclusaoAuditado(anterior),
       dadosNovos: { motivoRecusa: dto.motivo },
       ipCliente: req.ip ?? null,
@@ -570,7 +570,7 @@ export class DocumentsController {
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
       entidade: 'Document',
-      entidadeId: id,
+      entidadeId: document.id,
       ...(tipo === 'PEDIDO_CANCELADO'
         ? {
             acao: 'CANCELAR_PEDIDO_EXCLUSAO_DOCUMENTO',
