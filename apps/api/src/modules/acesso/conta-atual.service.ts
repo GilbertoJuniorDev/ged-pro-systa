@@ -8,7 +8,13 @@ import {
   type JwtPayload,
   type MeResponseDto,
 } from '@ged/types';
-import { lerAcesso, temEmTodosOsDepartamentos, temNaEmpresa, temNoDepartamento } from './acesso';
+import {
+  lerAcesso,
+  temEmTodosOsDepartamentos,
+  temNaEmpresa,
+  temNoDepartamento,
+  type Acesso,
+} from './acesso';
 import { papelAntigo } from './ponte-modelo-antigo';
 
 /**
@@ -25,6 +31,15 @@ export class ContaAtualService {
       throw new UnauthorizedException('Token de acesso inválido');
     }
     return { sub, email, role: papelAntigo(usuario) };
+  }
+
+  /** Os perfis da pessoa agora, para decidir o que ela pode. */
+  async acesso({ sub }: JwtPayload): Promise<Acesso> {
+    const acesso = await lerAcesso(this.dataSource.manager, sub);
+    if (!acesso?.ativo) {
+      throw new UnauthorizedException('Token de acesso inválido');
+    }
+    return acesso;
   }
 
   /** O que a pessoa pode agora, na empresa e em cada departamento não inativo que alcança. */
