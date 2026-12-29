@@ -52,9 +52,8 @@ export function escopoDeEscritaSqlFragment(documentAlias: string = 'document'): 
           )
           AND (
             ${documentAlias}.nivel_acesso <> 'SIGILOSO'
-            OR EXISTS (
-              SELECT 1 FROM document_access_users dau
-              WHERE dau.document_id = ${documentAlias}.id AND dau.usuario_id = :userId
+            OR ${documentAlias}.id IN (
+              SELECT dau.document_id FROM document_access_users dau WHERE dau.usuario_id = :userId
             )
           )
         )`;

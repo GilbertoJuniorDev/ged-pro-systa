@@ -69,35 +69,44 @@ export function documentosVisiveisSql(
   alias = 'document',
 ): { readonly sql: string; readonly parametros: ObjectLiteral } {
   if (!acesso.ativo) return { sql: 'FALSE', parametros: {} };
-  const sql = `(
-    ${alias}.nivel_acesso = '${NIVEL_ACESSO.PUBLICO}'
-    OR (${alias}.nivel_acesso = '${NIVEL_ACESSO.RESTRITO}' AND ${
-      temEmTodosOsDepartamentos(acesso, 'VISUALIZAR')
-        ? 'TRUE'
-        : `(${emUmDosDepartamentosSql(alias, 'acessoVisualizar')}
-      OR (${alias}.departamento_id IS NULL AND ${alias}.criado_por = :acessoUsuario))`
-    })
-    OR (${alias}.nivel_acesso = '${NIVEL_ACESSO.SIGILOSO}' AND (
-      ${emUmDosDepartamentosSql(alias, 'acessoSigilosos')}
-      OR EXISTS (
-        SELECT 1 FROM document_access_users dau
-        WHERE dau.document_id = ${alias}.id AND dau.usuario_id = :acessoUsuario
-      )))
-  )`;
+  const comVisualizar = departamentosEmQueTem(acesso, 'VISUALIZAR');
+  const comSigilosos = departamentosEmQueTem(acesso, 'ACESSAR_SIGILOSOS');
+  const restrito = temEmTodosOsDepartamentos(acesso, 'VISUALIZAR')
+    ? []
+    : [
+        `(${alias}.departamento_id IS NULL AND ${alias}.criado_por = :acessoUsuario)`,
+        ...emUmDosDepartamentosSql(alias, 'acessoVisualizar', comVisualizar),
+      ];
+  const sigiloso = [
+    `${alias}.id IN (SELECT dau.document_id FROM document_access_users dau WHERE dau.usuario_id = :acessoUsuario)`,
+    ...emUmDosDepartamentosSql(alias, 'acessoSigilosos', comSigilosos),
+  ];
+  const ramos = [
+    `${alias}.nivel_acesso = '${NIVEL_ACESSO.PUBLICO}'`,
+    `(${[`${alias}.nivel_acesso = '${NIVEL_ACESSO.RESTRITO}'`, ...ou(restrito)].join(' AND ')})`,
+    `(${[`${alias}.nivel_acesso = '${NIVEL_ACESSO.SIGILOSO}'`, ...ou(sigiloso)].join(' AND ')})`,
+  ];
   return {
-    sql,
+    sql: `(${ramos.join(' OR ')})`,
     parametros: {
       acessoUsuario: acesso.usuarioId,
-      acessoVisualizar: departamentosEmQueTem(acesso, 'VISUALIZAR'),
-      acessoSigilosos: departamentosEmQueTem(acesso, 'ACESSAR_SIGILOSOS'),
+      acessoVisualizar: comVisualizar,
+      acessoSigilosos: comSigilosos,
     },
   };
 }
 
-function emUmDosDepartamentosSql(alias: string, parametro: string): string {
-  return `(${alias}.departamento_id = ANY(:${parametro})
-      OR EXISTS (
-        SELECT 1 FROM document_access_departments dad
-        WHERE dad.document_id = ${alias}.id AND dad.departamento_id = ANY(:${parametro})
-      ))`;
+const ou = (condicoes: readonly string[]): string[] =>
+  condicoes.length > 0 ? [`(${condicoes.join(' OR ')})`] : [];
+
+// `IN` com a subconsulta solta, e não EXISTS: o Postgres lê as liberações uma vez, e não estima uma
+// leitura por Documento, o que o faria compilar a consulta (JIT) por mais tempo do que ela leva.
+function emUmDosDepartamentosSql(alias: string, parametro: string, departamentos: readonly string[]): string[] {
+  if (departamentos.length === 0) return [];
+  return [
+    `${alias}.departamento_id = ANY(:${parametro})`,
+    `${alias}.id IN (
+      SELECT dad.document_id FROM document_access_departments dad WHERE dad.departamento_id = ANY(:${parametro})
+    )`,
+  ];
 }
