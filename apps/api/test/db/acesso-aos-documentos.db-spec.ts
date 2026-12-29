@@ -17,7 +17,7 @@ import { ACOES_NO_DOCUMENTO, type AcaoNoDocumento, type CodigoPermissao, type Es
 import { lerAcesso } from '@/modules/acesso/acesso';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
-import { ClassificarDocumentosService, type FiltroFila } from '@/modules/classificar-documentos/classificar-documentos.service';
+import { ClassificarDocumentosService, type FiltroFila, type ItemNaFila } from '@/modules/classificar-documentos/classificar-documentos.service';
 import { DashboardRepository } from '@/modules/dashboard/dashboard.repository';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { DocumentsService } from '@/modules/documents/documents.service';
@@ -278,9 +278,11 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
             [(f: FiltroFila) => fila.listarDocumentos(f, token(nome)), avulsos],
             [(f: FiltroFila) => fila.listarDossies(f, token(nome)), pastas],
           ] as const) {
-            const situacao = (itens: typeof data) => itens.map(({ item, impedimento }) => [item.nome, impedimento]).sort();
+            const situacao = (itens: readonly ItemNaFila<Document | Dossie>[]) =>
+              itens.map(({ item, impedimento }) => [item.nome, impedimento]).sort();
             const filtrada = await listar({ limit: 100, departamentoId });
-            expect(situacao(filtrada.data)).toEqual(situacao(data.filter(({ item }) => item.departamentoId === departamentoId)));
+            const doDepartamento = (data as readonly ItemNaFila<Document | Dossie>[]).filter(({ item }) => item.departamentoId === departamentoId);
+            expect(situacao(filtrada.data)).toEqual(situacao(doDepartamento));
           }
         }
       });

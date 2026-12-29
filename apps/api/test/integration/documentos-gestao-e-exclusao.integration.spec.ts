@@ -254,7 +254,7 @@ describe('Gestão documental, exclusão e Lixeira (integration)', () => {
     ['exclusoes-pendentes', 'APROVAR_EXCLUSAO'],
     ['/classificar-documentos/documentos', 'CLASSIFICAR'],
     ['/classificar-documentos/dossies', 'CLASSIFICAR'],
-  ] as const)('should close %s to who has %s nowhere', async (fila) => {
+  ] as const)('should close %s to who has %s nowhere', async (fila, _permissao) => {
     for (const quem of ['sem perfil', 'consulta no dono', 'só edita no dono', 'só exclui no dono'] as const) {
       await pedir('get', fila, quem).expect(403);
       await pedir('get', `${fila}?departamentoId=${DONO}`, quem).expect(403);
