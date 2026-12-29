@@ -10,6 +10,7 @@ import { DOCUMENT_FASE } from '@ged/database';
 import type { Document, Dossie } from '@ged/database';
 import { IMPEDIMENTO_CLASSIFICACAO } from '@ged/types';
 import type {
+  DepartamentoAdicionalDto,
   ImpedimentoClassificacao,
   ItemNaoClassificado,
   JwtPayload,
@@ -56,9 +57,16 @@ export interface ClassificacaoEmLote {
   readonly departamentoId?: string;
 }
 
+interface MudancaDosAdicionais {
+  readonly antes: readonly DepartamentoAdicionalDto[];
+  readonly depois: readonly DepartamentoAdicionalDto[];
+}
+
 export interface ItemClassificado {
   readonly antes: Dossie | Document;
   readonly depois: Dossie | Document;
+  // Só se o departamento que o Documento recebeu era um dos adicionais dele.
+  readonly adicionais?: MudancaDosAdicionais;
 }
 
 export interface ResultadoClassificacao {
@@ -176,6 +184,7 @@ export class ClassificarDocumentosService {
     const temporalidadeDe = (departamentoId: string): string | null =>
       temporalidadePorDepartamento.get(departamentoId) ?? null;
 
+    const adicionais = await this.adicionaisQueMudam(documentos, lote.departamentoId);
     const gravado = await this.classificarEmLote.execute({
       dossies: dossies.map((dossie) => ({
         id: dossie.id,
@@ -191,9 +200,26 @@ export class ClassificarDocumentosService {
     });
     return {
       dossies: parear(dossies, gravado.dossies),
-      documentos: parear(documentos, gravado.documentos),
+      documentos: parear(documentos, gravado.documentos).map((item) => ({
+        ...item,
+        adicionais: adicionais.get(item.antes.id),
+      })),
       itensNaoClassificados: falhas.map(({ item }) => item),
     };
+  }
+
+  // O departamento que um Documento recebe passa a ser o dono, e deixa os adicionais.
+  private async adicionaisQueMudam(
+    documentos: readonly Document[],
+    departamentoId: string | undefined,
+  ): Promise<ReadonlyMap<string, MudancaDosAdicionais>> {
+    const mudam = new Map<string, MudancaDosAdicionais>();
+    for (const { id } of documentos.filter((documento) => documento.departamentoId === null)) {
+      const { departamentosAdicionais: antes } = await this.documentsService.getAccessGrants(id);
+      const depois = antes.filter((adicional) => adicional.departamentoId !== departamentoId?.toLowerCase());
+      if (depois.length < antes.length) mudam.set(id, { antes, depois });
+    }
+    return mudam;
   }
 
   private async dossieDaFila(id: string, user: JwtPayload): Promise<Dossie> {

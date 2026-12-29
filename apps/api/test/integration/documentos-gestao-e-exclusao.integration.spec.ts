@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { Classe, Dossie, Temporalidade, type Document } from '@ged/database';
+import { Classe, DocumentAccessDepartment, Dossie, Temporalidade, type Document } from '@ged/database';
 import type { AcaoNoDocumento } from '@ged/types';
 import { AppDeDocumentos, idDoCaso as caso } from '../fakes/app-de-documentos';
 import {
@@ -277,6 +277,26 @@ describe('Gestão documental, exclusão e Lixeira (integration)', () => {
       expect(body.itensNaoClassificados.map(({ id }: { id: string }) => id)).toEqual([emLeitura, semDepartamento]);
       expect(app.gravado(emEdicao)).toMatchObject({ classeId: CLASSE, departamentoId: DONO });
       expect(app.gravado(semDepartamento)).toMatchObject({ classeId: null, departamentoId: null });
+    });
+
+    it('should drop the departamento given to the Documento from its adicionais, and keep it in the audit', async () => {
+      const { adicional: ADICIONAL } = DEPARTAMENTOS;
+      const id = caso('Restrito sem departamento, com Edição no adicional');
+      banco.inserir(DocumentAccessDepartment, { documentId: id, departamentoId: OUTRO, tipo: 'LEITURA' });
+      const semAdicionais = app.documento({ id: randomUUID(), departamentoId: null }).id;
+
+      await pedir('post', '/classificar-documentos', 'todos os departamentos')
+        .send({ classeId: CLASSE, departamentoId: ADICIONAL, documentIds: [id, semAdicionais, caso('Restrito')] })
+        .expect(201);
+
+      expect(app.gravado(id).departamentoId).toBe(ADICIONAL);
+      expect(app.liberacoes(id).departamentos).toEqual({ [OUTRO]: 'LEITURA' });
+      const registro = (de: string) => app.auditoria.mock.calls.map(([linha]) => linha).find((l) => l.entidadeId === de);
+      expect(registro(id)).toMatchObject({
+        dadosAnteriores: { departamentoId: null, departamentosAdicionais: ['adicional: Edição', 'outro: Leitura'] },
+        dadosNovos: { departamentoId: ADICIONAL, departamentosAdicionais: ['outro: Leitura'] },
+      });
+      expect(registro(semAdicionais).dadosNovos).not.toHaveProperty('departamentosAdicionais');
     });
 
     it('should refuse when the person may classify none of them', async () => {

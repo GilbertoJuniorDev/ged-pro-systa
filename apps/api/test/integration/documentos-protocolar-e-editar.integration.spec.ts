@@ -373,6 +373,12 @@ describe('Protocolar e editar Documentos (integration)', () => {
       await mudar('todos os departamentos', id, { departamentoId: ADICIONAL }).expect(200);
 
       expect(app.liberacoes(id).departamentos).toEqual({});
+      expect(app.auditoria).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dadosAnteriores: expect.objectContaining({ departamentoId: DONO, departamentosAdicionais: ['adicional: Leitura'] }),
+          dadosNovos: expect.objectContaining({ departamentoId: ADICIONAL, departamentosAdicionais: [] }),
+        }),
+      );
     });
 
     it('should not take a Documento away from its Dossiê, only with it into one of the new departamento', async () => {

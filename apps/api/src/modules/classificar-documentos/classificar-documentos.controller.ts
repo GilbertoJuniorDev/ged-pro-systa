@@ -5,6 +5,7 @@ import type { HttpRequest } from '../../common/interfaces/http-request.interface
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
+import { adicionaisNaAuditoria } from '../acesso/departamentos-adicionais';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DossiesService } from '../dossies/dossies.service';
 import { DossieResponseDto } from '../dossies/dto/dossie-response.dto';
@@ -120,11 +121,13 @@ export class ClassificarDocumentosController {
           classeId: item.antes.classeId,
           temporalidadeId: item.antes.temporalidadeId,
           departamentoId: item.antes.departamentoId,
+          ...(item.adicionais && { departamentosAdicionais: adicionaisNaAuditoria(item.adicionais.antes) }),
         },
         dadosNovos: {
           classeId: item.depois.classeId,
           temporalidadeId: item.depois.temporalidadeId,
           departamentoId: item.depois.departamentoId,
+          ...(item.adicionais && { departamentosAdicionais: adicionaisNaAuditoria(item.adicionais.depois) }),
         },
         ipCliente: req.ip ?? null,
         userAgent: req.headers['user-agent'] ?? null,
