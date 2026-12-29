@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { CABECALHO_DEPARTAMENTO_ATIVO } from '@ged/types';
 import { randomUUID } from 'crypto';
 import helmet from 'helmet';
 import type { NextFunction, Request, Response } from 'express';
@@ -30,7 +31,7 @@ export function configurarHttp(app: NestExpressApplication): void {
       }
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', CABECALHO_DEPARTAMENTO_ATIVO],
     credentials: true,
   });
 

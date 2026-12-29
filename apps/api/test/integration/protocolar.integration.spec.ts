@@ -61,10 +61,11 @@ import {
   pdf,
   zip,
 } from '../fixtures/conteudos';
-import { contaDoToken } from '../fakes/acesso.fakes';
+import { contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
+const OUTRO_DEPT = '11111111-1111-4111-8111-222222222222';
 const CONTEUDO = pdf('conteúdo do contrato');
 const SHA256_CONTEUDO = createHash('sha256').update(CONTEUDO).digest('hex');
 // CPF/CNPJ com dígitos verificadores válidos (gerados para teste).
@@ -249,7 +250,7 @@ describe('Protocolar (integration)', () => {
         { provide: UserDepartmentsService, useValue: { findByUserId: departamentosDoUsuario } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         JwtStrategy,
-        contaDoToken,
+        contaDoTokenEm(() => [OUTRO_DEPT]),
         Reflector,
         RolesGuard,
         PermissionsGuard,
@@ -503,7 +504,7 @@ describe('Protocolar (integration)', () => {
       const { id, numeroProtocolo } = primeira.data;
       banco.documents.set(id, { ...banco.documents.get(id), departamentoId: DEPT, excluidoEm });
 
-      const { body } = await protocolar({ envioId: ENVIO })
+      const { body } = await protocolar({ envioId: ENVIO, departamentoId: OUTRO_DEPT })
         .set('Authorization', token('user-uuid-1', 'VIEWER'))
         .expect(404);
       expect(JSON.stringify(body)).not.toContain(numeroProtocolo);

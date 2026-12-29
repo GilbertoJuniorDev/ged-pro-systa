@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { useSession } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
 import type { MeResponseDto } from '@ged/types';
 import { PerfilContext } from '@/hooks/use-perfil';
+import { setActiveDepartmentId } from '@/lib/active-department-header';
 import { fetchPerfil } from '@/lib/perfil';
 import { retryUnlessRefused } from '@/lib/query-retry';
 import { isSessionBehind } from '@/lib/session-profile';
@@ -31,6 +32,12 @@ interface PerfilProviderProps {
 export function PerfilProvider({ inicial, children }: PerfilProviderProps) {
   const { data: session, update } = useSession();
   const user = session?.user;
+  const departamentoAtivoId = user?.departamentoAtivo?.id;
+  // Antes dos efeitos das telas, que são os que buscam: nenhum pedido sai com o departamento anterior.
+  useLayoutEffect(() => {
+    setActiveDepartmentId(departamentoAtivoId);
+    return () => setActiveDepartmentId(undefined);
+  }, [departamentoAtivoId]);
   const { data, dataUpdatedAt, error, isError, refetch } = useQuery({
     // Sob 'departments': quem grava um departamento já relê esta consulta também.
     queryKey: ['departments', 'mine', user?.id],

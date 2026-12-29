@@ -133,16 +133,18 @@ describe('DocumentsTable — colunas', () => {
 });
 
 describe('DocumentsTable — menu da linha', () => {
+  const EDITAVEL = { acoes: ['BAIXAR', 'EDITAR_DOCUMENTOS'] } as const;
+
   it('oferece Abrir, Baixar, Editar e o pedido de exclusão, sem Mover nem Renovar', () => {
     mockPermissoes = TODAS;
-    renderTable(documento());
+    renderTable(documento(EDITAVEL));
     expect(acoes()).toEqual(['Abrir', 'Baixar', 'Editar', 'Pedir exclusão']);
   });
 
   it('exclui direto no RED', () => {
     mockIsRed = true;
     mockPermissoes = TODAS;
-    renderTable(documento());
+    renderTable(documento(EDITAVEL));
     expect(acoes()).toEqual(['Abrir', 'Baixar', 'Editar', 'Excluir']);
   });
 
@@ -172,7 +174,7 @@ describe('DocumentsTable — menu da linha', () => {
       solicitadaPor: 'user-1',
       motivo: 'Protocolado por erro',
     };
-    renderTable(documento({ exclusaoPendente }));
+    renderTable(documento({ ...EDITAVEL, exclusaoPendente }));
     expect(screen.getByText('Exclusão pendente')).toBeInTheDocument();
     expect(acoes()).toEqual(['Abrir', 'Baixar', 'Editar']);
   });

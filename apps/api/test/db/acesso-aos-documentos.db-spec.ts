@@ -22,6 +22,7 @@ import {
   DEPARTAMENTOS,
   NOMES_DAS_PESSOAS,
   idDaPessoa,
+  idDoAtivo,
   idDoDocumento,
   permissoesPorDepartamento,
   pessoa,
@@ -30,7 +31,7 @@ import {
 import { createTestDataSource } from './test-database';
 
 // O gabarito de `test/fixtures/acesso-aos-documentos.ts` gravado no Postgres, com os perfis e as
-// liberações lidos de lá: a decisão (abrir, baixar) e o espelho em SQL (lista, total) dão o mesmo.
+// liberações lidos de lá: a decisão (abrir, baixar, editar) e o espelho em SQL (lista, total) dão o mesmo.
 describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () => {
   let dataSource: DataSource;
   let queryRunner: QueryRunner;
@@ -46,6 +47,7 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
     sub: idDaPessoa(nome),
     email: 'x@teste.local',
     role: ROLE.VIEWER,
+    departamentoAtivoId: idDoAtivo(nome),
   });
 
   const criarPerfil = async (escopo: Escopo, permissoes: readonly CodigoPermissao[]): Promise<string> =>
@@ -136,7 +138,13 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
     await dataSource?.destroy();
   });
 
-  const documentosQue = (quem: NomeDaPessoa, campo: 'veem' | 'baixam'): string[] =>
+  const ACOES = [
+    ['BAIXAR', 'baixam'],
+    ['EDITAR_DOCUMENTOS', 'editam'],
+    ['GERENCIAR_NIVEL_ACESSO', 'gerenciamNivel'],
+  ] as const;
+
+  const documentosQue = (quem: NomeDaPessoa, campo: 'veem' | 'baixam' | 'editam' | 'gerenciamNivel'): string[] =>
     CASOS.filter((caso) => (caso[campo] as readonly string[]).includes(quem))
       .map(({ documento }) => documento)
       .sort();
@@ -165,7 +173,7 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
       expect(abertos.sort()).toEqual(documentosQue(nome, 'veem'));
     });
 
-    it('should download only with the permission, and say so in the list', async () => {
+    it('should download only with the permission, and say in the list what can be done', async () => {
       const baixados: string[] = [];
       const recusados: string[] = [];
       for (const caso of CASOS) {
@@ -178,9 +186,10 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
 
       expect(baixados.sort()).toEqual(documentosQue(nome, 'baixam'));
       expect([...baixados, ...recusados].sort()).toEqual(documentosQue(nome, 'veem'));
-      expect(
-        data.filter((d) => alcanceDe(d).acoes.includes('BAIXAR')).map((d) => d.nome).sort(),
-      ).toEqual(documentosQue(nome, 'baixam'));
+      for (const [acao, campo] of ACOES) {
+        const podem = data.filter((d) => alcanceDe(d).acoes.includes(acao)).map((d) => d.nome);
+        expect({ acao, podem: podem.sort() }).toEqual({ acao, podem: documentosQue(nome, campo) });
+      }
     });
   });
 

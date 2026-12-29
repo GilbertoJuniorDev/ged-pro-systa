@@ -1,6 +1,17 @@
 import { randomUUID } from 'crypto';
 import { FindOperator, type DataSource, type EntityManager, type Repository } from 'typeorm';
-import { Department, Perfil, User, UserDepartment } from '@ged/database';
+import {
+  Arquivo,
+  Classe,
+  Department,
+  Document,
+  Dossie,
+  Perfil,
+  Temporalidade,
+  TipoDocumental,
+  User,
+  UserDepartment,
+} from '@ged/database';
 import { PESSOAS_POR_PERFIL } from '@/modules/perfis/pessoas-por-perfil';
 
 type Entidade = abstract new () => object;
@@ -8,7 +19,8 @@ type Linha = Record<string, unknown>;
 type Onde = Record<string, unknown>;
 interface Busca {
   readonly where?: Onde;
-  readonly relations?: Record<string, boolean>;
+  /** `{ perfil: true }` ou caminhos, como 'dossie.classe'. */
+  readonly relations?: Record<string, boolean> | readonly string[];
 }
 
 const RELACOES = new Map<Entidade, Record<string, { readonly de: Entidade; readonly chave: string }>>([
@@ -21,7 +33,34 @@ const RELACOES = new Map<Entidade, Record<string, { readonly de: Entidade; reado
       usuario: { de: User, chave: 'usuarioId' },
     },
   ],
+  [
+    Document,
+    {
+      classe: { de: Classe, chave: 'classeId' },
+      temporalidade: { de: Temporalidade, chave: 'temporalidadeId' },
+      dossie: { de: Dossie, chave: 'dossieId' },
+      tipoDocumental: { de: TipoDocumental, chave: 'tipoDocumentalId' },
+    },
+  ],
+  [
+    Dossie,
+    { classe: { de: Classe, chave: 'classeId' }, arquivo: { de: Arquivo, chave: 'arquivoId' } },
+  ],
 ]);
+
+/** Cada relação pedida, com os caminhos pedidos dentro dela. */
+function relacoesPedidas(relations: NonNullable<Busca['relations']>): ReadonlyMap<string, readonly string[]> {
+  const caminhos = Array.isArray(relations)
+    ? (relations as readonly string[])
+    : Object.entries(relations).flatMap(([nome, pedida]) => (pedida ? [nome] : []));
+  const pedidas = new Map<string, string[]>();
+  for (const caminho of caminhos) {
+    const [nome = '', ...dentro] = caminho.split('.');
+    const internos = pedidas.get(nome) ?? [];
+    pedidas.set(nome, dentro.length > 0 ? [...internos, dentro.join('.')] : internos);
+  }
+  return pedidas;
+}
 
 function confere(valor: unknown, esperado: unknown): boolean {
   if (esperado === undefined) return true;
@@ -57,6 +96,10 @@ export class BancoFalso {
     findBy: (entidade: Entidade, where: Onde) => Promise.resolve(this.buscar(entidade, { where })),
     findOne: (entidade: Entidade, busca: Busca) =>
       Promise.resolve(this.buscar(entidade, busca)[0] ?? null),
+    findOneOrFail: (entidade: Entidade, busca: Busca) => {
+      const [linha] = this.buscar(entidade, busca);
+      return linha ? Promise.resolve(linha) : Promise.reject(new Error('Linha não encontrada'));
+    },
     findOneBy: (entidade: Entidade, where: Onde) =>
       Promise.resolve(this.buscar(entidade, { where })[0] ?? null),
     existsBy: (entidade: Entidade, where: Onde) =>
@@ -68,7 +111,8 @@ export class BancoFalso {
           ? dados.map((linha) => this.gravar(entidade, linha))
           : this.gravar(entidade, dados),
       ),
-    update: (entidade: Entidade, where: Onde, dados: Linha) => {
+    update: (entidade: Entidade, criterio: string | Onde, dados: Linha) => {
+      const where = typeof criterio === 'string' ? { id: criterio } : criterio;
       const informados = Object.entries(dados).filter(([, valor]) => valor !== undefined);
       for (const linha of this.filtrar(entidade, where)) Object.assign(linha, Object.fromEntries(informados));
       return Promise.resolve();
@@ -142,10 +186,11 @@ export class BancoFalso {
   private buscar(entidade: Entidade, { where, relations = {} }: Busca): Linha[] {
     return this.filtrar(entidade, where).map((linha) => {
       const copia = { ...linha };
-      for (const [nome, pedida] of Object.entries(relations)) {
+      for (const [nome, dentro] of relacoesPedidas(relations)) {
         const relacao = RELACOES.get(entidade)?.[nome];
         if (!relacao) throw new Error(`Relação não simulada: ${nome}`);
-        if (pedida) copia[nome] = this.buscar(relacao.de, { where: { id: linha[relacao.chave] } })[0] ?? null;
+        const id = linha[relacao.chave] ?? null;
+        copia[nome] = this.buscar(relacao.de, { where: { id }, relations: dentro })[0] ?? null;
       }
       return copia;
     });

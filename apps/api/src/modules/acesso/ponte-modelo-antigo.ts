@@ -18,7 +18,6 @@ import { lerAcesso, temEmAlgumDepartamento } from './acesso';
 
 /** Permissão antiga → a que a substitui. Sem equivalente (LOGS_VIEW, as criadas pela tela): ninguém. */
 const PERMISSAO_EQUIVALENTE = new Map<string, CodigoPermissao>([
-  ['DOCUMENTS_CREATE', 'PROTOCOLAR'],
   ['DOCUMENTS_EDIT', 'EDITAR_DOCUMENTOS'],
   ['DOCUMENTS_DELETE', 'EXCLUIR'],
   ['DOCUMENTS_APPROVE_DELETE', 'APROVAR_EXCLUSAO'],

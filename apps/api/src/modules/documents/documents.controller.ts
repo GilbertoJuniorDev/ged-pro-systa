@@ -33,7 +33,6 @@ import { MODO_USO } from '@ged/database';
 import type { Document } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DocumentsService, toIsoDate } from './documents.service';
-import type { LiberacoesDeAcesso } from './documents.service';
 import type { MudancaDeFase } from './documents.service';
 import type { NomesDoDocumento } from './interfaces/document-repository.interface';
 import { CreateDocumentDto } from './dto/create-document.dto';
@@ -82,13 +81,19 @@ type DocumentoListadoResponse = DocumentResponseDto & {
   readonly protocoladoPor: string | null;
 };
 
-// No detalhe: se o usuário pode alterar o Documento e os nomes do departamento e de quem protocolou.
-// O departamento pode ser um a que o usuário não pertence (Público ou liberado) ou estar inativo.
-type DocumentoDetalhadoResponse = DocumentResponseDto &
-  NomesDoDocumento & { readonly podeAlterar: boolean; readonly acoes: readonly AcaoNoDocumento[] };
+// Um Documento, com o que a pessoa pode fazer nele: as telas não repetem a regra.
+type DocumentoComAcoesResponse = DocumentResponseDto & {
+  readonly podeAlterar: boolean;
+  readonly acoes: readonly AcaoNoDocumento[];
+};
+
+// No detalhe, também os nomes do departamento e de quem protocolou. O departamento pode ser um a que o
+// usuário não pertence (Público ou liberado) ou estar inativo.
+type DocumentoDetalhadoResponse = DocumentoComAcoesResponse &
+  NomesDoDocumento & { readonly protocoladoPorId: string | null };
 
 // `jaRegistrado`: o mesmo envio já tinha criado este Documento (ver CreateDocumentDto.envioId).
-type DocumentoProtocoladoResponse = DocumentResponseDto & { readonly jaRegistrado: boolean };
+type DocumentoProtocoladoResponse = DocumentoComAcoesResponse & { readonly jaRegistrado: boolean };
 
 interface PaginatedDocumentResponse<T = DocumentResponseDto> {
   readonly data: T[];
@@ -196,13 +201,11 @@ export class DocumentsController {
   ): Promise<DocumentoDetalhadoResponse> {
     // Primeiro o acesso: sem ele, nada mais é lido.
     const document = await this.documentsService.findOne(id, user);
-    const [resposta, alcanceDe, nomes] = await Promise.all([
-      this.respostaCompleta(document),
-      this.documentsService.alcanceDe([document], user),
+    const [resposta, nomes] = await Promise.all([
+      this.respostaCompleta(document, user),
       this.documentsService.nomesDoDocumento(id),
     ]);
-    const { podeAlterar, acoes } = alcanceDe(document);
-    return { ...resposta, ...nomes, podeAlterar, acoes };
+    return { ...resposta, ...nomes, protocoladoPorId: document.criadoPor };
   }
 
   @Get(':id/download')
@@ -222,12 +225,12 @@ export class DocumentsController {
   }
 
   @Post()
-  @Permissions('DOCUMENTS_CREATE')
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(ConteudoInterceptor)
   @ApiOperation({ summary: 'Upload a new document' })
   @ApiResponse({ status: 201, description: 'Document created successfully' })
   @ApiResponse({ status: 400, description: 'Invalid file, departamento, Classe or dossiê' })
+  @ApiResponse({ status: 403, description: 'No permission to protocolar, or to set the level, in the departamento' })
   @ApiResponse({ status: 409, description: 'envioId already used by another document' })
   @ApiResponse({ status: 413, description: 'File above STORAGE_MAX_FILE_SIZE' })
   async create(
@@ -241,14 +244,7 @@ export class DocumentsController {
       { ...dto, actingUser: currentUser },
       file,
     );
-    const resposta = {
-      ...this.documentsService.toResponseDto(
-        document,
-        undefined,
-        await this.documentsService.exibeCicloDeVida(),
-      ),
-      jaRegistrado,
-    };
+    const resposta = { ...(await this.respostaCompleta(document, currentUser)), jaRegistrado };
     if (jaRegistrado) return resposta;
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
@@ -273,18 +269,18 @@ export class DocumentsController {
   }
 
   @Patch(':id')
-  @Permissions('DOCUMENTS_EDIT')
   @ApiOperation({ summary: 'Update document metadata' })
   @ApiResponse({ status: 200, description: 'Document updated successfully' })
   @ApiResponse({ status: 404, description: 'Document not found' })
-  @ApiResponse({ status: 400, description: 'Invalid Classe or dossiê' })
+  @ApiResponse({ status: 400, description: 'Invalid Classe, dossiê or departamento' })
+  @ApiResponse({ status: 403, description: 'The user can see the document but not change this in it' })
   async update(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
     @Body() dto: UpdateDocumentDto,
-  ): Promise<DocumentResponseDto> {
-    const before = await this.documentsService.findOneParaAlterar(id, currentUser);
+  ): Promise<DocumentoComAcoesResponse> {
+    const before = await this.documentsService.findOne(id, currentUser);
     const grantsBefore = await this.documentsService.getAccessGrants(id);
     const document = await this.documentsService.update(id, dto, currentUser);
     const grantsAfter = await this.documentsService.getAccessGrants(id);
@@ -297,6 +293,7 @@ export class DocumentsController {
         nome: before.nome,
         descricao: before.descricao,
         nivelAcesso: before.nivelAcesso,
+        departamentoId: before.departamentoId,
         classeId: before.classeId,
         temporalidadeId: before.temporalidadeId,
         dossieId: before.dossieId,
@@ -307,6 +304,7 @@ export class DocumentsController {
         nome: document.nome,
         descricao: document.descricao,
         nivelAcesso: document.nivelAcesso,
+        departamentoId: document.departamentoId,
         classeId: document.classeId,
         temporalidadeId: document.temporalidadeId,
         dossieId: document.dossieId,
@@ -316,7 +314,7 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.respostaCompleta(document, grantsAfter);
+    return this.respostaCompleta(document, currentUser);
   }
 
   @Patch(':id/transferir')
@@ -331,10 +329,10 @@ export class DocumentsController {
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
-  ): Promise<DocumentResponseDto> {
+  ): Promise<DocumentoComAcoesResponse> {
     const mudanca = await this.documentsService.transferir(id, currentUser);
     this.auditarMudancaDeFase('TRANSFERIR_DOCUMENTO', mudanca, req, currentUser);
-    return this.documentsService.toResponseDto(mudanca.document);
+    return this.respostaCompleta(mudanca.document, currentUser);
   }
 
   @Patch(':id/recolher')
@@ -352,15 +350,14 @@ export class DocumentsController {
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
-  ): Promise<DocumentResponseDto> {
+  ): Promise<DocumentoComAcoesResponse> {
     const mudanca = await this.documentsService.recolher(id, currentUser);
     this.auditarMudancaDeFase('RECOLHER_DOCUMENTO', mudanca, req, currentUser);
-    return this.documentsService.toResponseDto(mudanca.document);
+    return this.respostaCompleta(mudanca.document, currentUser);
   }
 
   @Patch(':id/adotar-temporalidade-vigente')
   @SomenteGed()
-  @Permissions('DOCUMENTS_EDIT')
   @ApiOperation({ summary: 'Adotar a versão vigente da Temporalidade da Classe do documento' })
   @ApiResponse({ status: 200, description: 'Versão vigente adotada' })
   @ApiResponse({ status: 403, description: 'Operation only available in modo GED' })
@@ -373,7 +370,7 @@ export class DocumentsController {
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
-  ): Promise<DocumentResponseDto> {
+  ): Promise<DocumentoComAcoesResponse> {
     const { document, anterior } = await this.documentsService.adotarTemporalidadeVigente(
       id,
       currentUser,
@@ -391,20 +388,22 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.documentsService.toResponseDto(document);
+    return this.respostaCompleta(document, currentUser);
   }
 
-  // Resposta de um Documento único: com as liberações de acesso (lidas agora, se não
-  // vierem prontas) e o ciclo de vida conforme o Modo de uso.
-  private async respostaCompleta(
-    document: Document,
-    grants?: LiberacoesDeAcesso,
-  ): Promise<DocumentResponseDto> {
-    return this.documentsService.toResponseDto(
-      document,
-      grants ?? (await this.documentsService.getAccessGrants(document.id)),
-      await this.documentsService.exibeCicloDeVida(),
-    );
+  // Resposta de um Documento único: com as liberações de acesso, o que a pessoa pode fazer nele e o
+  // ciclo de vida conforme o Modo de uso.
+  private async respostaCompleta(document: Document, user: JwtPayload): Promise<DocumentoComAcoesResponse> {
+    const [alcanceDe, exibirCicloDeVida] = await Promise.all([
+      this.documentsService.alcanceDe([document], user),
+      this.documentsService.exibeCicloDeVida(),
+    ]);
+    const { podeAlterar, acoes, liberacoes } = alcanceDe(document);
+    return {
+      ...this.documentsService.toResponseDto(document, liberacoes, exibirCicloDeVida),
+      podeAlterar,
+      acoes,
+    };
   }
 
   // O histórico de Fases do Documento é a trilha destes registros de auditoria.
@@ -480,7 +479,7 @@ export class DocumentsController {
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
     @Body() dto: ExcluirDocumentDto,
-  ): Promise<DocumentResponseDto> {
+  ): Promise<DocumentoComAcoesResponse> {
     const document = await this.documentsService.solicitarExclusao(id, dto.motivo, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
@@ -496,7 +495,7 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.respostaCompleta(document);
+    return this.respostaCompleta(document, currentUser);
   }
 
   @Post(':id/pedido-exclusao/aprovar')
@@ -545,7 +544,7 @@ export class DocumentsController {
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
     @Body() dto: RecusarExclusaoDto,
-  ): Promise<DocumentResponseDto> {
+  ): Promise<DocumentoComAcoesResponse> {
     const { document, anterior } = await this.documentsService.recusarExclusao(id, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
@@ -557,7 +556,7 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.respostaCompleta(document);
+    return this.respostaCompleta(document, currentUser);
   }
 
   @Post(':id/restaurar')
@@ -573,7 +572,7 @@ export class DocumentsController {
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
-  ): Promise<DocumentResponseDto> {
+  ): Promise<DocumentoComAcoesResponse> {
     const { tipo, document, anterior } = await this.documentsService.restaurar(id, currentUser);
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
@@ -597,7 +596,7 @@ export class DocumentsController {
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });
-    return this.respostaCompleta(document);
+    return this.respostaCompleta(document, currentUser);
   }
 }
 

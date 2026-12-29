@@ -29,7 +29,7 @@ export function DocumentCabecalho({ document, onOpen }: Props) {
   const { user } = useAuth();
   const { exclusaoPendente } = document;
 
-  // A API exige a permissão E o alcance de escrita sobre este documento (`podeAlterar`).
+  // Excluir ainda pede a permissão E o alcance de escrita (`podeAlterar`); o resto a API diz em `acoes`.
   const pode = (permissao: PermissaoDoDepartamento): boolean => document.podeAlterar === true && temNoDepartamento(permissao);
   // Só quem pediu desiste do pedido; os demais o recusam em Exclusões pendentes.
   const podeCancelar =
@@ -65,13 +65,12 @@ export function DocumentCabecalho({ document, onOpen }: Props) {
             Baixar
           </button>
         )}
-        {/* Mudar o nível é uma alteração do documento: a API pede as duas permissões. */}
-        {pode('GERENCIAR_NIVEL_ACESSO') && temNoDepartamento('EDITAR_DOCUMENTOS') && (
+        {document.acoes?.includes('GERENCIAR_NIVEL_ACESSO') && (
           <button type="button" onClick={() => onOpen('nivel-de-acesso')} className={SECUNDARIO}>
             Alterar nível de acesso
           </button>
         )}
-        {pode('EDITAR_DOCUMENTOS') && (
+        {document.acoes?.includes('EDITAR_DOCUMENTOS') && (
           <button type="button" onClick={() => onOpen('classificacao')} className={SECUNDARIO}>
             Alterar classificação
           </button>

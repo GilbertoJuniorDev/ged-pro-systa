@@ -193,7 +193,7 @@ test('usuário comum: o que não pode classificar não é selecionável e diz po
   await expect(alheio).toContainText('Sem departamento');
   const caixa = alheio.getByRole('checkbox');
   await expect(caixa).toBeDisabled();
-  await expect(caixa).toHaveAccessibleDescription(/só quem o protocolou ou um administrador pode classificar/);
+  await expect(caixa).toHaveAccessibleDescription(/só quem o protocolou, com permissão para editar/);
   await expect(alheio.getByRole('button')).toHaveCount(0);
 
   await tela.getByRole('checkbox', { name: 'Selecionar todos os Documentos avulsos' }).click();

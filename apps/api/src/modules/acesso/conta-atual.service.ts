@@ -25,21 +25,32 @@ import { papelAntigo } from './ponte-modelo-antigo';
 export class ContaAtualService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
-  async resolver({ sub, email }: JwtPayload): Promise<JwtPayload> {
+  async resolver({ sub, email, departamentoAtivoId }: JwtPayload): Promise<JwtPayload> {
     const usuario = await this.dataSource.manager.findOne(User, { where: { id: sub } });
     if (!usuario?.isActive) {
       throw new UnauthorizedException('Token de acesso inválido');
     }
-    return { sub, email, role: papelAntigo(usuario) };
+    return { sub, email, role: papelAntigo(usuario), ...(departamentoAtivoId !== undefined && { departamentoAtivoId }) };
   }
 
   /** Os perfis da pessoa agora, para decidir o que ela pode. */
-  async acesso({ sub }: JwtPayload): Promise<Acesso> {
+  async acesso({ sub, departamentoAtivoId: informado }: JwtPayload): Promise<Acesso> {
     const acesso = await lerAcesso(this.dataSource.manager, sub);
     if (!acesso?.ativo) {
       throw new UnauthorizedException('Token de acesso inválido');
     }
-    return acesso;
+    const departamentoAtivoId = informado?.toLowerCase();
+    return departamentoAtivoId !== undefined && (await this.trabalhaEm(departamentoAtivoId, acesso))
+      ? { ...acesso, departamentoAtivoId }
+      : acesso;
+  }
+
+  // Pelo perfil nele, e não por acessar todos. O mapa vem antes: só um id do banco chega à consulta.
+  private async trabalhaEm(departamentoId: string, acesso: Acesso): Promise<boolean> {
+    return (
+      acesso.departamentos.has(departamentoId) &&
+      (await this.dataSource.manager.existsBy(Department, { id: departamentoId, isActive: true }))
+    );
   }
 
   /** O que a pessoa pode agora, na empresa e em cada departamento não inativo que alcança. */

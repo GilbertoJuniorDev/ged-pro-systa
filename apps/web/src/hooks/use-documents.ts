@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { OpcoesDeAcessoDto } from '@ged/types';
 import { apiClient } from '../lib/api-client';
 import { downloadFile } from '../lib/download';
 import { mensagemDaFalhaNoDownload } from '../lib/falha-no-download';
@@ -19,6 +20,7 @@ import type {
   UpdateDocumentInput,
 } from '../types';
 import { invalidarAcervo } from './invalidar-acervo';
+import { useActiveDepartment } from './use-active-department';
 
 export interface DocumentFilters {
   departamentoId?: string;
@@ -120,9 +122,11 @@ export function useDocumentosIndicadores(filters: Omit<DocumentFilters, 'page' |
 
 export function useDocument(id: string | undefined) {
   const { data: session } = useSession();
+  const { departmentId } = useActiveDepartment();
 
   return useQuery({
-    queryKey: ['documents', 'detail', id],
+    // O que se pode fazer num Documento sem departamento depende do Departamento ativo.
+    queryKey: ['documents', 'detail', id, departmentId],
     queryFn: () =>
       apiClient.get<DocumentDto>(`/documents/${id}`, {
         token: session?.user?.accessToken,
@@ -207,6 +211,25 @@ export function useUpdateDocument() {
       const message = err instanceof Error ? err.message : 'Erro ao atualizar documento';
       toast.error(message);
     },
+  });
+}
+
+/**
+ * O que escolher ao mudar o Nível de acesso, num departamento ou, sem ele, num Documento sem
+ * departamento. A API só responde a quem pode mudá-lo: `enabled` diz se a pessoa pode.
+ */
+export function useOpcoesDeAcesso(departamentoId: string | null, enabled: boolean) {
+  const { data: session } = useSession();
+  const { departmentId } = useActiveDepartment();
+
+  return useQuery({
+    queryKey: ['documents', 'opcoes-de-acesso', departamentoId, departmentId],
+    queryFn: () =>
+      apiClient.get<OpcoesDeAcessoDto>(
+        `/documents/opcoes-de-acesso${departamentoId === null ? '' : `?departamentoId=${departamentoId}`}`,
+        { token: session?.user?.accessToken },
+      ),
+    enabled: enabled && !!session?.user?.accessToken,
   });
 }
 

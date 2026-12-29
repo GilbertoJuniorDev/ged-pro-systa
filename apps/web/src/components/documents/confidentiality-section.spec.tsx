@@ -1,31 +1,32 @@
 import { render, screen, fireEvent } from '@testing-library/react';
+import type { OpcoesDeAcessoDto } from '@ged/types';
 import { NIVEL_ACESSO } from '@/types';
+import { useOpcoesDeAcesso } from '../../hooks/use-documents';
 import { ConfidentialitySection, type ConfidentialitySectionValue } from './confidentiality-section';
 
 jest.mock('next-auth/react', () => ({
   useSession: jest.fn().mockReturnValue({
-    data: { user: { id: 'user-1', accessToken: 'test-token' } },
+    data: { user: { id: 'user-1', name: 'Ana Souza', accessToken: 'test-token' } },
     status: 'authenticated',
   }),
 }));
 
-jest.mock('../../hooks/use-departments', () => ({
-  useDepartments: jest.fn().mockReturnValue({
-    data: [
-      { id: 'dep-1', nome: 'Financeiro' },
-      { id: 'dep-2', nome: 'Jurídico' },
-    ],
-  }),
-}));
+jest.mock('../../hooks/use-documents', () => ({ useOpcoesDeAcesso: jest.fn() }));
 
-jest.mock('../../hooks/use-users', () => ({
-  useUsers: jest.fn().mockReturnValue({
-    data: [
-      { id: 'user-1', name: 'Ana Souza', email: 'ana@test.com' },
-      { id: 'user-2', name: 'Bruno Lima', email: 'bruno@test.com' },
-    ],
-  }),
-}));
+const ANA = { id: 'user-1', nome: 'Ana Souza', email: 'ana@test.com' };
+const BRUNO = { id: 'user-2', nome: 'Bruno Lima', email: 'bruno@test.com' };
+const CARLA = { id: 'user-3', nome: 'Carla Reis', email: 'carla@test.com' };
+const OPCOES: OpcoesDeAcessoDto = {
+  departamentos: [{ id: 'dep-1', nome: 'Financeiro' }, { id: 'dep-2', nome: 'Jurídico' }],
+  pessoas: [ANA, BRUNO, CARLA],
+  abremSigilosos: [],
+};
+const opcoes = (dados: Partial<OpcoesDeAcessoDto> = {}) =>
+  (useOpcoesDeAcesso as jest.Mock).mockReturnValue({ data: { ...OPCOES, ...dados } });
+
+beforeEach(() => {
+  opcoes();
+});
 
 function baseValue(overrides?: Partial<ConfidentialitySectionValue>): ConfidentialitySectionValue {
   return {
@@ -41,13 +42,13 @@ function baseValue(overrides?: Partial<ConfidentialitySectionValue>): Confidenti
 describe('ConfidentialitySection', () => {
   it('renders the level selector disabled and locked to Restrito, with no department/user picker, when canManage is false', () => {
     render(
-      <ConfidentialitySection value={baseValue()} onChange={jest.fn()} canManage={false} />,
+      <ConfidentialitySection value={baseValue()} onChange={jest.fn()} canManage={false} departamentoId="dep-1" />,
     );
 
     const levelTrigger = screen.getByRole('button', { name: 'Restrito' });
     expect(levelTrigger).toBeDisabled();
     expect(
-      screen.getByText('Apenas administradores ou usuários com permissão podem definir outro nível.'),
+      screen.getByText('Só quem pode gerenciar o nível de acesso escolhe outro.'),
     ).toBeInTheDocument();
 
     // Nenhum outro controle (picker de departamentos/usuários, toggle público) aparece.
@@ -62,11 +63,12 @@ describe('ConfidentialitySection', () => {
         value={baseValue({ nivelAcesso: NIVEL_ACESSO.RESTRITO })}
         onChange={jest.fn()}
         canManage
+        departamentoId="dep-1"
       />,
     );
 
     expect(screen.getByText('Departamentos adicionais com acesso')).toBeInTheDocument();
-    expect(screen.getByText('O departamento do documento sempre tem acesso.')).toBeInTheDocument();
+    expect(screen.getByText('Eles podem ver e baixar. O departamento do documento sempre tem acesso.')).toBeInTheDocument();
     expect(screen.queryByText('Usuários com acesso')).not.toBeInTheDocument();
   });
 
@@ -76,6 +78,7 @@ describe('ConfidentialitySection', () => {
         value={baseValue({ nivelAcesso: NIVEL_ACESSO.SIGILOSO, accessUserIds: ['user-1'] })}
         onChange={jest.fn()}
         canManage
+        departamentoId="dep-1"
         errors={{ accessUserIds: 'Selecione ao menos um usuário' }}
       />,
     );
@@ -93,6 +96,7 @@ describe('ConfidentialitySection', () => {
         value={baseValue({ nivelAcesso: NIVEL_ACESSO.PUBLICO })}
         onChange={jest.fn()}
         canManage
+        departamentoId="dep-1"
       />,
     );
 
@@ -119,6 +123,7 @@ describe('ConfidentialitySection', () => {
         })}
         onChange={onChange}
         canManage
+        departamentoId="dep-1"
       />,
     );
 
@@ -142,6 +147,7 @@ describe('ConfidentialitySection', () => {
         value={baseValue({ nivelAcesso: NIVEL_ACESSO.RESTRITO, accessDepartamentoIds: ['dep-1'] })}
         onChange={onChange}
         canManage
+        departamentoId="dep-1"
       />,
     );
 
@@ -155,5 +161,89 @@ describe('ConfidentialitySection', () => {
       exigeCadastro: false,
       destaque: false,
     });
+  });
+
+  describe('Sigiloso: quem vai poder abrir', () => {
+    const autor = { id: BRUNO.id, nome: BRUNO.nome };
+    const abrir = (accessUserIds: string[], quemProtocolou?: typeof autor) => {
+      const onChange = jest.fn();
+      render(
+        <ConfidentialitySection
+          value={baseValue({ nivelAcesso: NIVEL_ACESSO.SIGILOSO, accessUserIds })}
+          onChange={onChange}
+          canManage
+          departamentoId="dep-1"
+          autor={quemProtocolou}
+        />,
+      );
+      return onChange;
+    };
+
+    it('should say it before saving, with who opens it through the perfil', () => {
+      opcoes({ abremSigilosos: [CARLA] });
+      abrir([ANA.id, BRUNO.id]);
+
+      expect(screen.getByText('Vão poder abrir este documento: você e Bruno Lima.')).toBeInTheDocument();
+      expect(screen.getByText(/^Também abre, porque o perfil .*: Carla Reis\.$/)).toBeInTheDocument();
+    });
+
+    it('should say when nobody else will', () => {
+      abrir([ANA.id]);
+
+      expect(screen.getByText('Só você vai poder abrir este documento.')).toBeInTheDocument();
+    });
+
+    it('should already include who protocolou when the level becomes Sigiloso', () => {
+      const onChange = jest.fn();
+      render(
+        <ConfidentialitySection value={baseValue()} onChange={onChange} canManage departamentoId="dep-1" autor={autor} />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Restrito' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Sigiloso' }));
+
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ accessUserIds: [ANA.id, BRUNO.id] }));
+    });
+
+    it.each([
+      ['taken out of the list', {}, true],
+      ['still opening it through the perfil', { abremSigilosos: [BRUNO] }, false],
+      ['with the account deactivated', { pessoas: [ANA, CARLA] }, false],
+    ])('should warn about who protocolou, %s', (_caso, dados, avisa) => {
+      opcoes(dados);
+      abrir([ANA.id], autor);
+
+      const aviso = screen.queryByText('Bruno Lima, que protocolou este documento, não vai mais poder abri-lo.');
+      expect(aviso !== null).toBe(avisa);
+    });
+
+    it('should keep the ones already released that are not offered any more', () => {
+      const onChange = abrir([ANA.id, 'user-9']);
+
+      expect(screen.getByText('Mais 1 usuário desativado continua liberado.')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Usuários com acesso' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Carla Reis (carla@test.com)' }));
+
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ accessUserIds: [ANA.id, CARLA.id, 'user-9'] }));
+    });
+  });
+
+  it('should keep the released departamentos that are not offered, and not offer the one of the document', () => {
+    const onChange = jest.fn();
+    render(
+      <ConfidentialitySection
+        value={baseValue({ accessDepartamentoIds: ['dep-9'] })}
+        onChange={onChange}
+        canManage
+        departamentoId="dep-1"
+      />,
+    );
+
+    expect(screen.getByText('Mais 1 departamento desativado continua liberado.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Departamentos adicionais com acesso' }));
+    expect(screen.queryByRole('option', { name: 'Financeiro' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: 'Jurídico' }));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ accessDepartamentoIds: ['dep-2', 'dep-9'] }));
   });
 });

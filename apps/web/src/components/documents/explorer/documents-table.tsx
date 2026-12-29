@@ -56,7 +56,8 @@ export function DocumentsTable({
   const [janela, setJanela] = useState<{ readonly tipo: Janela; readonly doc: DocumentDto } | null>(null);
   const fechar = () => setJanela(null);
 
-  // A API exige a permissão E o alcance de escrita sobre este documento (`podeAlterar`).
+  // Classificar e excluir ainda pedem a permissão E o alcance de escrita (`podeAlterar`); o resto a API
+  // diz em `acoes`.
   const pode = (permissao: PermissaoDoDepartamento, doc: DocumentDto): boolean =>
     doc.podeAlterar === true && temNoDepartamento(permissao);
 
@@ -134,7 +135,7 @@ export function DocumentsTable({
             abrir: `/documents/${doc.id}`,
             baixar: doc.acoes?.includes('BAIXAR') &&
               (() => downloadDocument.mutate({ id: doc.id, filename: doc.arquivoNome })),
-            editar: pode('EDITAR_DOCUMENTOS', doc) && (() => setJanela({ tipo: 'editar', doc })),
+            editar: doc.acoes?.includes('EDITAR_DOCUMENTOS') && (() => setJanela({ tipo: 'editar', doc })),
             // No GED a exclusão direta não existe: o menu pede a exclusão, que outro usuário aprova.
             excluir: pode('EXCLUIR', doc) &&
               !doc.exclusaoPendente && {

@@ -5,7 +5,6 @@ import type { JwtPayload } from '@ged/types';
 import type { DossiesService } from '../dossies/dossies.service';
 import type { DocumentsService } from '../documents/documents.service';
 import type { ClassesService } from '../classes/classes.service';
-import type { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassificarDocumentosService } from './classificar-documentos.service';
 import type { ClassificarEmLoteUseCase } from './use-cases/classificar-em-lote.use-case';
 
@@ -28,9 +27,10 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
 
 describe('ClassificarDocumentosService', () => {
   let dossiesService: jest.Mocked<Pick<DossiesService, 'findAll' | 'findOne' | 'assertPodeReceberClasse' | 'impedimentosDeClassificacao'>>;
-  let documentsService: jest.Mocked<Pick<DocumentsService, 'findAll' | 'findOneParaAlterar' | 'alcanceDe'>>;
+  let documentsService: jest.Mocked<
+    Pick<DocumentsService, 'findAll' | 'findOneParaAlterar' | 'findOnePara' | 'assertPodeReceberDocumentos' | 'alcanceDe'>
+  >;
   let classesService: jest.Mocked<Pick<ClassesService, 'resolverClassificacao'>>;
-  let userDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
   let classificarEmLote: { execute: jest.Mock };
   let service: ClassificarDocumentosService;
 
@@ -46,6 +46,8 @@ describe('ClassificarDocumentosService', () => {
       findAll: jest.fn().mockResolvedValue(vazia),
       alcanceDe: jest.fn().mockResolvedValue(() => ({ ve: true, podeAlterar: true, acoes: [] })),
       findOneParaAlterar: jest.fn(async (id: string, _user: JwtPayload) => makeDocument({ id })),
+      findOnePara: jest.fn(async (_acoes, id: string, _user: JwtPayload) => makeDocument({ id })),
+      assertPodeReceberDocumentos: jest.fn().mockResolvedValue(undefined),
     };
     classesService = {
       resolverClassificacao: jest.fn(async (classeId: string, departamentoId: string) => ({
@@ -53,7 +55,6 @@ describe('ClassificarDocumentosService', () => {
         temporalidadeId: `t-${departamentoId}`,
       })),
     };
-    userDepartmentsService = { findByUserId: jest.fn().mockResolvedValue([{ departamentoId: 'dept-1' }]) };
     classificarEmLote = {
       execute: jest.fn(async (plano: { dossies: { id: string }[]; documentos: { id: string }[] }) => ({
         dossies: plano.dossies.map(({ id }) => makeDossie({ id, classeId: 'classe-1' })),
@@ -64,7 +65,6 @@ describe('ClassificarDocumentosService', () => {
       dossiesService as unknown as DossiesService,
       documentsService as unknown as DocumentsService,
       classesService as unknown as ClassesService,
-      userDepartmentsService as unknown as UserDepartmentsService,
       classificarEmLote as unknown as ClassificarEmLoteUseCase,
     );
   });
@@ -184,8 +184,9 @@ describe('ClassificarDocumentosService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('should forbid adopting a departamento outside the user scope', async () => {
+    it('should forbid adopting a departamento where the user may not protocolar', async () => {
       documentsService.findOneParaAlterar.mockResolvedValue(makeDocument({ departamentoId: null }));
+      documentsService.assertPodeReceberDocumentos.mockRejectedValue(new ForbiddenException());
 
       await expect(
         service.classificar(

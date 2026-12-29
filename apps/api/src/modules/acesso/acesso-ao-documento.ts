@@ -3,10 +3,11 @@ import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 import type { AcaoNoDocumento, CodigoPermissao } from '@ged/types';
 import {
   departamentosEmQueTem,
-  temEmAlgumDepartamento,
   temEmTodosOsDepartamentos,
   temNoDepartamento,
+  temNoDepartamentoAtivo,
   type Acesso,
+  type PerfilRecebido,
 } from './acesso';
 
 /*
@@ -30,37 +31,68 @@ export function podeNoDocumento(
   acao: 'VISUALIZAR' | AcaoNoDocumento,
   documento: DocumentoNoAcesso,
 ): boolean {
-  if (!acesso.ativo) return false;
-  if (documento.nivelAcesso === NIVEL_ACESSO.PUBLICO) return true;
-  const abre =
-    documento.nivelAcesso === NIVEL_ACESSO.SIGILOSO
-      ? documento.pessoasLiberadas.includes(acesso.usuarioId) || temPara(acesso, 'ACESSAR_SIGILOSOS', documento)
-      : temPara(acesso, 'VISUALIZAR', documento);
-  return abre && (acao === 'VISUALIZAR' || temPara(acesso, acao, documento));
+  if (!acesso.ativo || !abre(acesso, documento)) return false;
+  if (acao === 'VISUALIZAR') return true;
+  // Público é aberto a todos para ver e baixar; o resto exige a permissão, como nos demais níveis.
+  if (acao === 'BAIXAR' && documento.nivelAcesso === NIVEL_ACESSO.PUBLICO) return true;
+  return temPara(acesso, acao, documento);
 }
 
-const ACOES: readonly AcaoNoDocumento[] = ['BAIXAR'];
+function abre(acesso: Acesso, documento: DocumentoNoAcesso): boolean {
+  switch (documento.nivelAcesso) {
+    case NIVEL_ACESSO.PUBLICO:
+      return true;
+    case NIVEL_ACESSO.RESTRITO:
+      return temPara(acesso, 'VISUALIZAR', documento);
+    case NIVEL_ACESSO.SIGILOSO:
+      return documento.pessoasLiberadas.includes(acesso.usuarioId) || temPara(acesso, 'ACESSAR_SIGILOSOS', documento);
+  }
+}
+
+/** Este perfil abre os Sigilosos do departamento em que foi dado, sem a pessoa ser liberada. */
+export const abreSigilososPeloPerfil = ({ permissoes }: Pick<PerfilRecebido, 'permissoes'>): boolean =>
+  permissoes.includes('ACESSAR_SIGILOSOS');
+
+const ACOES: readonly AcaoNoDocumento[] = ['BAIXAR', 'EDITAR_DOCUMENTOS', 'GERENCIAR_NIVEL_ACESSO'];
 
 /** O que a pessoa pode fazer no Documento, além de vê-lo. */
 export function acoesNoDocumento(acesso: Acesso, documento: DocumentoNoAcesso): readonly AcaoNoDocumento[] {
   return ACOES.filter((acao) => podeNoDocumento(acesso, acao, documento));
 }
 
+/**
+ * A permissão que vale para um Documento que ainda vai entrar no departamento, ao Protocolar ou ao
+ * mudar de departamento. Nulo: sem departamento, vale a do Departamento ativo.
+ */
+export function podeNoDestino(
+  acesso: Acesso,
+  codigo: 'PROTOCOLAR' | 'GERENCIAR_NIVEL_ACESSO',
+  departamentoId: string | null,
+): boolean {
+  if (!acesso.ativo) return false;
+  return departamentoId === null
+    ? temNoDepartamentoAtivo(acesso, codigo)
+    : temNoDepartamento(acesso, codigo, departamentoId);
+}
+
+// O departamento adicional só consulta: o que altera o Documento conta apenas no dono.
+const VALEM_NO_ADICIONAL: ReadonlySet<CodigoPermissao> = new Set(['VISUALIZAR', 'BAIXAR', 'ACESSAR_SIGILOSOS']);
+
 // A permissão no departamento dono ou em um adicional: quem chega por mais de um soma as de todos.
 function temPara(acesso: Acesso, codigo: CodigoPermissao, documento: DocumentoNoAcesso): boolean {
   const { departamentoId, departamentosAdicionais, criadoPor } = documento;
   if (temEmTodosOsDepartamentos(acesso, codigo)) return true;
   if (departamentoId === null && criadoPor === acesso.usuarioId && autorTem(acesso, codigo)) return true;
-  return [departamentoId, ...departamentosAdicionais].some(
+  return [departamentoId, ...(VALEM_NO_ADICIONAL.has(codigo) ? departamentosAdicionais : [])].some(
     (id) => id !== null && temNoDepartamento(acesso, codigo, id),
   );
 }
 
 // Sem departamento, o autor sempre vê o que protocolou, respeitado o Nível de acesso; no resto, valem
-// as permissões dele em qualquer departamento.
+// as permissões do perfil dele no Departamento ativo.
 function autorTem(acesso: Acesso, codigo: CodigoPermissao): boolean {
   if (codigo === 'ACESSAR_SIGILOSOS') return false;
-  return codigo === 'VISUALIZAR' || temEmAlgumDepartamento(acesso, codigo);
+  return codigo === 'VISUALIZAR' || temNoDepartamentoAtivo(acesso, codigo);
 }
 
 /** Condição de WHERE, com os parâmetros dela: só os Documentos que a pessoa vê. */

@@ -13,8 +13,10 @@ import {
   Document,
   DOCUMENT_FASE,
   MODO_USO,
+  NIVEL_ACESSO,
   DocumentAccessDepartment,
   DocumentAccessUser,
+  Department,
   Dossie,
 } from '@ged/database';
 import type { DocumentFase, NivelAcesso } from '@ged/database';
@@ -23,7 +25,7 @@ import type { AcaoNoDocumento, DocumentosIndicadoresDto, JwtPayload } from '@ged
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { exigirStorage } from '../storage/storage-indisponivel';
-import { acoesNoDocumento, podeNoDocumento } from '../acesso/acesso-ao-documento';
+import { acoesNoDocumento, podeNoDestino, podeNoDocumento } from '../acesso/acesso-ao-documento';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
@@ -108,9 +110,18 @@ const SEM_LIBERACOES: LiberacoesDeAcesso = { acessoDepartamentoIds: [], acessoUs
 // O que a pessoa pode em um Documento.
 export interface AlcanceDoDocumento {
   readonly ve: boolean;
+  // Para os atos que ainda seguem o escopo antigo (`access-scope.ts`): classificar, transferir,
+  // recolher, excluir e a Lixeira. Editar e o Nível de acesso estão em `acoes`.
   readonly podeAlterar: boolean;
   readonly acoes: readonly AcaoNoDocumento[];
+  readonly liberacoes: LiberacoesDeAcesso;
 }
+
+const RECUSA: Readonly<Record<AcaoNoDocumento, string>> = {
+  BAIXAR: 'Você não tem permissão para baixar este documento',
+  EDITAR_DOCUMENTOS: 'Você não tem permissão para editar este documento',
+  GERENCIAR_NIVEL_ACESSO: 'Você não tem permissão para gerenciar o nível de acesso deste documento',
+};
 
 export interface AdocaoDeTemporalidade {
   readonly document: Document;
@@ -134,7 +145,7 @@ export interface UpdateDocumentInputData {
   readonly descricao?: string | null;
   readonly validade?: string | null;
   readonly nivelAcesso?: NivelAcesso;
-  // Só para documento sem departamento (não classificado): o departamento é adotado.
+  // Diferente do atual, o documento muda de departamento.
   readonly departamentoId?: string;
   // Classe própria — só para documento avulso; em Dossiê vale a Classe do Dossiê.
   readonly classeId?: string;
@@ -189,20 +200,21 @@ export class DocumentsService {
       this.liberacoesDe(documents.map(({ id }) => id)),
     ]);
     return (document) => {
-      const { acessoDepartamentoIds, acessoUsuarioIds } = liberacoes(document.id);
+      const doDocumento = liberacoes(document.id);
       const { nivelAcesso, departamentoId, criadoPor } = document;
       const noAcesso = {
         nivelAcesso,
         departamentoId,
         criadoPor,
-        departamentosAdicionais: acessoDepartamentoIds,
-        pessoasLiberadas: acessoUsuarioIds,
+        departamentosAdicionais: doDocumento.acessoDepartamentoIds,
+        pessoasLiberadas: doDocumento.acessoUsuarioIds,
       };
       const ve = podeNoDocumento(acesso, 'VISUALIZAR', noAcesso);
       return {
         ve,
         podeAlterar: ve && podeAlterarDocumento(noAcesso, escopoDeEscrita),
         acoes: acoesNoDocumento(acesso, noAcesso),
+        liberacoes: doDocumento,
       };
     };
   }
@@ -300,8 +312,21 @@ export class DocumentsService {
     return { document, alcance };
   }
 
-  // Carrega o documento para uma escrita do usuário: exige ver E o escopo de escrita (ver
-  // podeAlterarDocumento). Fora de qualquer um, 404.
+  // Quem não pode ver recebe 404; quem vê, mas não pode fazer tudo isto, 403.
+  async findOnePara(
+    acoes: readonly AcaoNoDocumento[],
+    id: string,
+    user: JwtPayload,
+  ): Promise<Document> {
+    const { document, alcance } = await this.carregarVisivel(id, user);
+    const falta = acoes.find((acao) => !alcance.acoes.includes(acao));
+    if (falta !== undefined) {
+      throw new ForbiddenException(RECUSA[falta]);
+    }
+    return document;
+  }
+
+  // Escopo antigo, até o #88 (ver AlcanceDoDocumento.podeAlterar): fora dele, 404.
   async findOneParaAlterar(id: string, user: JwtPayload): Promise<Document> {
     const { document, alcance } = await this.carregarVisivel(id, user);
     if (!alcance.podeAlterar) {
@@ -464,15 +489,18 @@ export class DocumentsService {
   }
 
   async upload(dto: UploadDocumentData, file: Express.Multer.File): Promise<DocumentoProtocolado> {
-    const scope = await resolveAccessScope(dto.actingUser, this.userDepartmentsService);
-    // Upload "só repositório": sem departamento informado não há escopo a validar. O
-    // controle de acesso volta na classificação (PATCH), e até lá quem o vê é o autor.
-    if (
-      scope !== null &&
-      dto.departamentoId !== undefined &&
-      !scope.userDepartamentoIds.includes(dto.departamentoId)
-    ) {
-      throw new ForbiddenException('Você não tem acesso a este departamento');
+    const acesso = await this.contaAtual.acesso(dto.actingUser);
+    const departamentoId = dto.departamentoId ?? null;
+    if (!podeNoDestino(acesso, 'PROTOCOLAR', departamentoId)) {
+      throw new ForbiddenException(
+        departamentoId === null
+          ? 'Você não tem permissão para protocolar sem departamento'
+          : 'Você não tem permissão para protocolar neste departamento',
+      );
+    }
+    // Antes de guardar o Conteúdo: sem permissão, nada do envio é aproveitado.
+    if (abreOuFechaMais(dto) && !podeNoDestino(acesso, 'GERENCIAR_NIVEL_ACESSO', departamentoId)) {
+      throw new ForbiddenException(RECUSA.GERENCIAR_NIVEL_ACESSO);
     }
     const protocolado = await this.uploadDocumentUseCase.execute(dto, file);
     if (protocolado.jaRegistrado) {
@@ -494,13 +522,13 @@ export class DocumentsService {
     data: UpdateDocumentInputData,
     actingUser: JwtPayload,
   ): Promise<Document> {
-    const current = await this.findOneParaAlterar(id, actingUser);
-    const departamentoAdotado = await this.resolverDepartamentoAdotado(
+    const current = await this.findOnePara(acoesExigidas(data), id, actingUser);
+    const novoDepartamentoId = await this.resolverMudancaDeDepartamento(
       current,
       data.departamentoId,
       actingUser,
     );
-    const targetDepartamentoId = departamentoAdotado ?? current.departamentoId;
+    const targetDepartamentoId = novoDepartamentoId ?? current.departamentoId;
     const classificacao = await this.resolverClassificacao(current, data, targetDepartamentoId);
     if (
       classificacao !== null &&
@@ -575,7 +603,7 @@ export class DocumentsService {
         validade:
           data.validade !== undefined ? validadeComoData(data.validade) : undefined,
         nivelAcesso: managesConfidentiality ? nivelAcesso : undefined,
-        departamentoId: departamentoAdotado,
+        departamentoId: novoDepartamentoId,
         classeId: classificacao?.classeId,
         temporalidadeId: classificacao?.temporalidadeId,
         semClasseDesde: perdeuAClasse ? hojeComoData() : undefined,
@@ -586,13 +614,17 @@ export class DocumentsService {
       };
 
       await manager.update(Document, id, this.stripUndefined(updateData));
+      if (novoDepartamentoId !== undefined) {
+        // Agora é o dono: a liberação de adicional não pode sobrar se o documento sair de lá.
+        await manager.delete(DocumentAccessDepartment, { documentId: id, departamentoId: novoDepartamentoId });
+      }
       return manager.findOneOrFail(Document, { where: { id }, relations: DOCUMENT_RELATIONS });
     });
   }
 
-  // Documento já com departamento não muda de departamento; sem departamento (upload "só
-  // repositório"), adota o informado — dentro do escopo do usuário, como no upload.
-  private async resolverDepartamentoAdotado(
+  // Mudar de departamento, ou receber o primeiro: além de editar o documento, exige protocolar no
+  // destino. `undefined` = não muda.
+  private async resolverMudancaDeDepartamento(
     current: Document,
     departamentoId: string | undefined,
     actingUser: JwtPayload,
@@ -600,14 +632,18 @@ export class DocumentsService {
     if (departamentoId === undefined || departamentoId === current.departamentoId) {
       return undefined;
     }
-    if (current.departamentoId !== null) {
-      throw new BadRequestException('O departamento do documento não pode ser alterado');
-    }
-    const scope = await resolveAccessScope(actingUser, this.userDepartmentsService);
-    if (scope !== null && !scope.userDepartamentoIds.includes(departamentoId)) {
-      throw new ForbiddenException('Você não tem acesso a este departamento');
-    }
+    await this.assertPodeReceberDocumentos(departamentoId, actingUser);
     return departamentoId;
+  }
+
+  // O destino de um Documento que muda de departamento, ou recebe o primeiro.
+  async assertPodeReceberDocumentos(departamentoId: string, user: JwtPayload): Promise<void> {
+    if (!podeNoDestino(await this.contaAtual.acesso(user), 'PROTOCOLAR', departamentoId)) {
+      throw new ForbiddenException('Você não tem permissão para protocolar no departamento de destino');
+    }
+    if (!(await this.dataSource.manager.existsBy(Department, { id: departamentoId, isActive: true }))) {
+      throw new BadRequestException('Departamento não encontrado');
+    }
   }
 
   // Classe e versão de Temporalidade a gravar; `null` = nada muda na classificação.
@@ -622,7 +658,13 @@ export class DocumentsService {
     const dossieId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
     const entrandoEmDossie = !!data.dossieId && data.dossieId !== current.dossieId;
     const saindoDoDossie = data.dossieId === null && current.dossieId !== null;
+    const mudaDeDepartamento = departamentoId !== current.departamentoId;
 
+    if (mudaDeDepartamento && dossieId !== null && !entrandoEmDossie) {
+      throw new BadRequestException(
+        'O dossiê fica no departamento atual: tire o documento dele ou escolha um do novo departamento',
+      );
+    }
     if (data.classeId !== undefined && dossieId !== null) {
       throw new BadRequestException('Documento em Dossiê usa a Classe do Dossiê');
     }
@@ -657,6 +699,10 @@ export class DocumentsService {
     }
     if (saindoDoDossie) {
       return { classeId: null, temporalidadeId: null, classeEfetivaId: null };
+    }
+    if (mudaDeDepartamento && departamentoId !== null && current.classeId !== null) {
+      // Leva a Classe e a versão fixada como estão, se a Classe vale no destino.
+      await this.classesService.resolverClassificacao(current.classeId, departamentoId);
     }
     return null;
   }
@@ -723,7 +769,7 @@ export class DocumentsService {
     id: string,
     user: JwtPayload,
   ): Promise<AdocaoDeTemporalidade> {
-    const document = await this.findOneParaAlterar(id, user);
+    const document = await this.findOnePara(['EDITAR_DOCUMENTOS'], id, user);
     const classeId = await this.classeAplicada(document);
     if (classeId === null) {
       throw new ConflictException('Documento sem Classe não tem Temporalidade a adotar');
@@ -764,10 +810,7 @@ export class DocumentsService {
     id: string,
     user: JwtPayload,
   ): Promise<{ document: Document; stream: NodeJS.ReadableStream }> {
-    const { document, alcance } = await this.carregarVisivel(id, user);
-    if (!alcance.acoes.includes('BAIXAR')) {
-      throw new ForbiddenException('Você não tem permissão para baixar este documento');
-    }
+    const document = await this.findOnePara(['BAIXAR'], id, user);
     const stream = await exigirStorage(this.storageService.getStream(document.arquivoChave));
     return { document, stream };
   }
@@ -863,6 +906,37 @@ interface Classificacao {
   readonly classeId: string | null;
   readonly temporalidadeId: string | null;
   readonly classeEfetivaId: string | null;
+}
+
+// Quem abre o Documento, aqui e no portal: mudar qualquer um exige gerenciar o Nível de acesso.
+const DO_NIVEL_DE_ACESSO: ReadonlySet<string> = new Set([
+  'nivelAcesso',
+  'accessDepartamentoIds',
+  'accessUserIds',
+  // O portal só mostra os ativos.
+  'isActive',
+  'destaque',
+  'exigeCadastro',
+] satisfies readonly (keyof UpdateDocumentInputData)[]);
+
+function acoesExigidas(data: UpdateDocumentInputData): readonly AcaoNoDocumento[] {
+  const campos = Object.entries(data).flatMap(([campo, valor]) => (valor === undefined ? [] : [campo]));
+  const doNivel = campos.filter((campo) => DO_NIVEL_DE_ACESSO.has(campo));
+  return [
+    ...(doNivel.length < campos.length || campos.length === 0 ? (['EDITAR_DOCUMENTOS'] as const) : []),
+    ...(doNivel.length > 0 ? (['GERENCIAR_NIVEL_ACESSO'] as const) : []),
+  ];
+}
+
+// Ao Protocolar, o padrão (Restrito, sem liberações) não é escolha de ninguém e não exige nada.
+function abreOuFechaMais(data: UploadDocumentData): boolean {
+  return (
+    (data.nivelAcesso !== undefined && data.nivelAcesso !== NIVEL_ACESSO.RESTRITO) ||
+    (data.accessDepartamentoIds?.length ?? 0) > 0 ||
+    (data.accessUserIds?.length ?? 0) > 0 ||
+    data.destaque === true ||
+    data.exigeCadastro === true
+  );
 }
 
 // Classe que vale hoje para o Documento: a própria (avulso) ou a do Dossiê.

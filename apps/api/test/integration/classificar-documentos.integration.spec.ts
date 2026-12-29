@@ -18,6 +18,7 @@ import {
   type ModoUso,
   type NivelAcesso,
 } from '@ged/database';
+import { CABECALHO_DEPARTAMENTO_ATIVO, type PermissaoDoDepartamento } from '@ged/types';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { RolesGuard } from '@/common/guards/roles.guard';
@@ -237,7 +238,7 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
 }
 
 // EntityManager mínimo para o Protocolar e o update transacional do DocumentsService.
-function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
+function fakeDataSource(banco: Banco) {
   const manager = {
     create: (_entity: unknown, data: Record<string, unknown>) => ({ ...data }),
     save: async (_entity: unknown, data: Record<string, unknown>) => {
@@ -282,7 +283,10 @@ function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
     findOneOrFail: async (entity: unknown, { where }: { where: { id: string } }) =>
       entity === Dossie ? banco.dossies.get(where.id) : banco.carregarDocumento(where.id),
   };
-  return { transaction: jest.fn((cb: (m: typeof manager) => unknown) => cb(manager)) };
+  return {
+    manager: { existsBy: async () => true },
+    transaction: jest.fn((cb: (m: typeof manager) => unknown) => cb(manager)),
+  };
 }
 
 const protocoloRepository: IProtocoloRepository = {
@@ -296,6 +300,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
   let modoAtual: ModoUso;
   let permissoes: string[];
   let departamentosDoUsuario: string[];
+  let perfilNoDepartamento: readonly PermissaoDoDepartamento[] | undefined;
   let tipoDocumentalId: string;
 
   function token(role: 'SUPER_ADMIN' | 'ADMIN' | 'VIEWER' = 'ADMIN'): string {
@@ -404,6 +409,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
     modoAtual = MODO_USO.GED;
     permissoes = [];
     departamentosDoUsuario = [DEPT];
+    perfilNoDepartamento = undefined;
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [
@@ -488,7 +494,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
           },
         },
         JwtStrategy,
-        contaDoTokenEm(() => departamentosDoUsuario),
+        contaDoTokenEm(() => departamentosDoUsuario, () => perfilNoDepartamento),
         Reflector,
         RolesGuard,
         PermissionsGuard,
@@ -758,7 +764,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
       documento({ nome: 'meu', departamentoId: null, criadoPor: USUARIO, createdAt: ontem });
       documento({ nome: 'de outro', ...publico, criadoPor: OUTRO_USUARIO, createdAt: ontem });
       const listar = async (tipo: 'dossies' | 'documentos', role: 'ADMIN' | 'VIEWER') => {
-        const { body } = await fila(tipo, role).expect(200);
+        const { body } = await fila(tipo, role).set(CABECALHO_DEPARTAMENTO_ATIVO, DEPT).expect(200);
         const itens = body.data.data as { nome: string; impedimento: string | null; diasSemClasse: number }[];
         return itens.map(({ nome, impedimento, diasSemClasse }) => [nome, impedimento, diasSemClasse > 0]);
       };
@@ -814,7 +820,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
     describe('permissão "classificar" fora da fila', () => {
       // Usuário que edita documentos e gerencia dossiês, mas não classifica.
       beforeEach(() => {
-        permissoes = ['DOCUMENTS_EDIT', 'DOSSIES_MANAGE', 'DOCUMENTS_CREATE'];
+        permissoes = ['DOCUMENTS_EDIT', 'DOSSIES_MANAGE'];
       });
 
       function editar(id: string, corpo: Record<string, unknown>): request.Test {
@@ -1050,10 +1056,32 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
       await http()
         .post('/classificar-documentos')
         .set('Authorization', token('VIEWER'))
+        .set(CABECALHO_DEPARTAMENTO_ATIVO, DEPT)
         .send({ classeId, documentIds: [meu.id], departamentoId: DEPT })
         .expect(201);
 
       expect(banco.documents.get(meu.id)?.classeId).toBe(classeId);
+    });
+
+    it.each([
+      ['"Editar" through the active departamento', ['VISUALIZAR', 'PROTOCOLAR'], DEPT, 409],
+      ['the active departamento', ['VISUALIZAR', 'EDITAR_DOCUMENTOS', 'PROTOCOLAR'], null, 409],
+      ['"Protocolar" in the departamento it goes to', ['VISUALIZAR', 'EDITAR_DOCUMENTOS'], DEPT, 403],
+    ] as const)('should not give a Documento its departamento without %s', async (_caso, perfil, ativo, status) => {
+      permissoes = ['DOCUMENTS_CLASSIFY'];
+      perfilNoDepartamento = perfil;
+      const classeId = await classeFolha('010');
+      const meu = documento({ departamentoId: null, criadoPor: USUARIO });
+      const comAtivo = (pedido: request.Test) => (ativo ? pedido.set(CABECALHO_DEPARTAMENTO_ATIVO, ativo) : pedido);
+
+      const { body } = await comAtivo(fila('documentos', 'VIEWER')).expect(200);
+      expect(body.data.data[0].impedimento).toBe(status === 409 ? 'SEM_ALCANCE' : null);
+      await comAtivo(http().post('/classificar-documentos'))
+        .set('Authorization', token('VIEWER'))
+        .send({ classeId, documentIds: [meu.id], departamentoId: DEPT })
+        .expect(status);
+
+      expect(banco.documents.get(meu.id)).toMatchObject({ classeId: null, departamentoId: null });
     });
 
     it('should be refused in modo RED', async () => {

@@ -21,13 +21,14 @@ const DO_DEPARTAMENTO = PERMISSOES_DO_DEPARTAMENTO.filter((codigo) => codigo !==
  * dados aqui, com tudo o que um perfil de departamento permite menos "Acessar sigilosos".
  */
 export function acessoDoToken(
-  { sub, role }: JwtPayload,
+  { sub, role, departamentoAtivoId }: JwtPayload,
   departamentoIds: readonly string[] = [],
   permissoes: readonly PermissaoDoDepartamento[] = DO_DEPARTAMENTO,
 ): Acesso {
   return {
     usuarioId: sub,
     ativo: true,
+    departamentoAtivoId,
     superAdmin: role === 'SUPER_ADMIN',
     empresa:
       role === 'ADMIN'
@@ -44,12 +45,15 @@ export function acessoDoToken(
  * com um perfil de gestor em cada departamento dado aqui. Em produção tudo vem sempre do banco
  * (`acesso-por-perfil.integration.spec.ts` e `documentos-ver-e-baixar.integration.spec.ts`).
  */
-export const contaDoTokenEm = (departamentosDe: (sub: string) => readonly string[] | Promise<readonly string[]>) => ({
+export const contaDoTokenEm = (
+  departamentosDe: (sub: string) => readonly string[] | Promise<readonly string[]>,
+  permissoes: () => readonly PermissaoDoDepartamento[] | undefined = () => undefined,
+) => ({
   provide: ContaAtualService,
   useValue: {
     resolver: (token: JwtPayload): Promise<JwtPayload> => Promise.resolve(token),
     acesso: async (token: JwtPayload): Promise<Acesso> =>
-      acessoDoToken(token, token.role === 'VIEWER' ? await departamentosDe(token.sub) : []),
+      acessoDoToken(token, token.role === 'VIEWER' ? await departamentosDe(token.sub) : [], permissoes()),
     perfil: () => Promise.resolve({ permissoesDaEmpresa: [], departamentos: [] }),
   },
 });

@@ -50,6 +50,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
     sub,
     role,
     email: 'x@teste.local',
+    departamentoAtivoId: fin,
   });
 
   async function documento(nome: string, campos: Record<string, unknown> = {}): Promise<string> {
@@ -127,10 +128,14 @@ describe('Fila Classificar documentos (Postgres)', () => {
       repo(Department),
       { manager } as never,
     );
+    const banco = {
+      manager,
+      transaction: (trabalho: (m: EntityManager) => Promise<unknown>) => manager.transaction(trabalho),
+    } as never;
     documents = new DocumentsService(
       new DocumentsRepository(repo(Document)),
       naoUsado, naoUsado, classes, repo(Dossie), repo(DocumentAccessDepartment), repo(DocumentAccessUser),
-      userDepartments, manager as never, naoUsado, modo, permissoes, conta,
+      userDepartments, banco, naoUsado, modo, permissoes, conta,
     );
     const arquivos = new ArquivosRepository(
       repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User),
@@ -140,7 +145,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
       repo(Department), arquivos, userDepartments, classes, naoUsado, modo, permissoes, conta,
     );
     fila = new ClassificarDocumentosService(
-      dossies, documents, classes, userDepartments, new ClassificarEmLoteUseCase(manager as never),
+      dossies, documents, classes, new ClassificarEmLoteUseCase(manager as never),
     );
   });
 

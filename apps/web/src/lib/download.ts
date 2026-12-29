@@ -1,3 +1,4 @@
+import { activeDepartmentHeader } from './active-department-header';
 import { falhaNoDownload } from './falha-no-download';
 
 const BASE_URL = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? '';
@@ -7,7 +8,7 @@ const BASE_URL = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL
 // download link is the simplest approach that still works with token-based auth.
 export async function downloadFile(path: string, token: string | undefined, filename: string): Promise<void> {
   const response = await fetch(`${BASE_URL}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    headers: { ...(token && { Authorization: `Bearer ${token}` }), ...activeDepartmentHeader() },
   });
 
   if (!response.ok) {

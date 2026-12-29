@@ -7,6 +7,7 @@ import {
   IsUUID,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 
@@ -30,8 +31,8 @@ export class UpdateDocumentDto {
   @IsIn(Object.values(NIVEL_ACESSO))
   readonly nivelAcesso?: NivelAcesso;
 
-  // Só para documento ainda sem departamento (não classificado).
-  @IsOptional()
+  // Muda o documento de departamento, ou lhe dá o primeiro; não o deixa sem nenhum.
+  @ValidateIf((_dto, valor) => valor !== undefined)
   @IsUUID()
   readonly departamentoId?: string;
 

@@ -3,7 +3,8 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { ROLE } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import { CABECALHO_DEPARTAMENTO_ATIVO, type JwtPayload } from '@ged/types';
+import type { HttpRequest } from '../../../common/interfaces/http-request.interface';
 import { ContaAtualService } from '../../acesso/conta-atual.service';
 
 /** Conteúdo de um token com assinatura e validade já conferidas, mas de finalidade desconhecida. */
@@ -22,6 +23,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
+      passReqToCallback: true,
       secretOrKey: config.getOrThrow<string>('JWT_SECRET'),
     });
   }
@@ -29,7 +31,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   // Só o token de login autentica: ele identifica usuário, e-mail e papel, e não tem `scope`
   // nem `aud`, que marcam os tokens emitidos para outra finalidade.
   // O que a pessoa pode fazer não vem dele: é lido do banco.
-  async validate({ sub, email, role, scope, aud }: TokenClaims): Promise<JwtPayload> {
+  async validate(req: HttpRequest, { sub, email, role, scope, aud }: TokenClaims): Promise<JwtPayload> {
     const validRole = Object.values(ROLE).find((value) => value === role);
     if (
       scope !== undefined ||
@@ -40,6 +42,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     ) {
       throw new UnauthorizedException('Token de acesso inválido');
     }
-    return this.contaAtual.resolver({ sub, email, role: validRole });
+    const departamentoAtivoId = req.headers[CABECALHO_DEPARTAMENTO_ATIVO.toLowerCase()];
+    return this.contaAtual.resolver({ sub, email, role: validRole, departamentoAtivoId });
   }
 }

@@ -176,7 +176,7 @@ describe('FilaClassificarDocumentos', () => {
 
     const caixa = await screen.findByRole('checkbox', { name: 'Selecionar De outra pessoa' });
     expect(caixa).toBeDisabled();
-    expect(caixa).toHaveAccessibleDescription(/só quem o protocolou ou um administrador pode classificar/);
+    expect(caixa).toHaveAccessibleDescription(/só quem o protocolou, com permissão para editar/);
     expect(await screen.findByRole('checkbox', { name: 'Selecionar Processo 123' })).toHaveAccessibleDescription(
       'Dossiê encerrado: reabra-o para classificar.',
     );

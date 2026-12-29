@@ -1,0 +1,285 @@
+import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule, JwtService } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { Test } from '@nestjs/testing';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
+import { Readable } from 'stream';
+import * as request from 'supertest';
+import {
+  Classe,
+  Department,
+  Document,
+  DocumentAccessDepartment,
+  DocumentAccessUser,
+  Dossie,
+  MODO_USO,
+  Perfil,
+  Temporalidade,
+  TipoDocumental,
+  User,
+  UserDepartment,
+} from '@ged/database';
+import { CABECALHO_DEPARTAMENTO_ATIVO, type CodigoPermissao, type Escopo, type Role } from '@ged/types';
+import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
+import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
+import { AcessoModule } from '@/modules/acesso/acesso.module';
+import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
+import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
+import { CLASSE_REPOSITORY, ClassesService } from '@/modules/classes/classes.service';
+import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
+import { DocumentsController } from '@/modules/documents/documents.controller';
+import { DocumentsService } from '@/modules/documents/documents.service';
+import { OpcoesDeAcessoController } from '@/modules/documents/opcoes-de-acesso.controller';
+import { OpcoesDeAcessoService } from '@/modules/documents/opcoes-de-acesso.service';
+import {
+  DOCUMENT_RELATIONS,
+  DOCUMENT_REPOSITORY,
+  type UpdateDocumentData,
+} from '@/modules/documents/interfaces/document-repository.interface';
+import { PROTOCOLO_REPOSITORY } from '@/modules/documents/protocolo/protocolo.repository';
+import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
+import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
+import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
+import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
+import { TiposDocumentaisService } from '@/modules/tipos-documentais/tipos-documentais.service';
+import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
+import {
+  CASOS,
+  DEPARTAMENTOS,
+  NOMES_DAS_PESSOAS,
+  idDaPessoa,
+  idDoAtivo,
+  idDoDocumento,
+  permissoesPorDepartamento,
+  pessoa,
+  type NomeDaPessoa,
+} from '../fixtures/acesso-aos-documentos';
+import { BancoFalso } from './banco.fakes';
+
+/** O Tipo documental dos envios de teste. */
+export const TIPO_DOCUMENTAL_ID = '44444444-4444-4444-8444-444444444444';
+
+const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
+
+/**
+ * As rotas de Documentos com toda a decisão de produção e os dados do gabarito
+ * (`fixtures/acesso-aos-documentos.ts`) em memória. Listas e totais são SQL: provam-se em `test/db`.
+ */
+export class AppDeDocumentos {
+  readonly banco = new BancoFalso();
+  readonly auditoria = jest.fn().mockResolvedValue(undefined);
+  readonly guardar = jest.fn((_dados: unknown) => Promise.resolve({ chave: 'segredo/novo.pdf', tamanho: 8 }));
+  modoUso: 'RED' | 'GED' = MODO_USO.GED;
+  private app: INestApplication | undefined;
+  private protocolos = 0;
+
+  async iniciar(): Promise<void> {
+    const { banco } = this;
+    const daClasse = (classeId: string) => banco.linhas(Temporalidade).filter((t) => t.classeId === classeId);
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({ JWT_SECRET })] }),
+        PassportModule,
+        JwtModule.register({ secret: JWT_SECRET }),
+        {
+          module: class BancoModule {},
+          global: true,
+          providers: [{ provide: getDataSourceToken(), useValue: banco.dataSource }],
+          exports: [getDataSourceToken()],
+        },
+        AcessoModule,
+      ],
+      // Antes de DocumentsController, para não cair em `:id`.
+      controllers: [OpcoesDeAcessoController, DocumentsController],
+      providers: [
+        DocumentsService,
+        OpcoesDeAcessoService,
+        UploadDocumentUseCase,
+        ApplyDocumentConfidentialityUseCase,
+        ClassesService,
+        JwtStrategy,
+        { provide: APP_GUARD, useClass: JwtAuthGuard },
+        {
+          provide: DOCUMENT_REPOSITORY,
+          useValue: {
+            findById: (id: string) => banco.manager.findOne(Document, { where: { id }, relations: DOCUMENT_RELATIONS }),
+            findNomes: () => Promise.resolve({ departamentoNome: null, protocoladoPor: null }),
+            update: async (id: string, dados: UpdateDocumentData) => {
+              await banco.manager.update(Document, id, dados);
+              return banco.manager.findOneOrFail(Document, { where: { id }, relations: DOCUMENT_RELATIONS });
+            },
+          },
+        },
+        {
+          provide: STORAGE_SERVICE,
+          useValue: {
+            save: (dados: unknown) => this.guardar(dados),
+            getStream: () => Promise.resolve(Readable.from(['conteudo'])),
+            delete: () => Promise.resolve(),
+          },
+        },
+        {
+          provide: CLASSE_REPOSITORY,
+          useValue: {
+            findById: (id: string) => Promise.resolve(banco.linhas(Classe).find((c) => c.id === id) ?? null),
+            countFilhas: () => Promise.resolve(0),
+          },
+        },
+        { provide: TEMPORALIDADE_REPOSITORY, useValue: { findByClasse: (id: string) => Promise.resolve(daClasse(id)) } },
+        { provide: PROTOCOLO_REPOSITORY, useValue: { proximaSequencia: () => Promise.resolve(++this.protocolos) } },
+        ...[Department, Dossie, DocumentAccessDepartment, DocumentAccessUser].map((entidade) => ({
+          provide: getRepositoryToken(entidade),
+          useValue: banco.repositorio<object>(entidade),
+        })),
+        {
+          provide: UserDepartmentsService,
+          useValue: {
+            findByUserId: (usuarioId: string) =>
+              Promise.resolve(banco.linhas(UserDepartment).filter((v) => v.usuarioId === usuarioId)),
+          },
+        },
+        {
+          provide: ModoUsoService,
+          useValue: { permite: (modos: readonly string[]) => Promise.resolve(modos.includes(this.modoUso)) },
+        },
+        { provide: TiposDocumentaisService, useValue: { assertSelecionavel: () => Promise.resolve() } },
+        { provide: AuditLogsService, useValue: { log: this.auditoria } },
+      ],
+    }).compile();
+    this.app = moduleRef.createNestApplication();
+    this.app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    this.app.useGlobalFilters(new HttpExceptionFilter());
+    await this.app.init();
+  }
+
+  async encerrar(): Promise<void> {
+    await this.app?.close();
+  }
+
+  /** O gabarito de volta ao começo: departamentos, pessoas com os perfis delas e Documentos. */
+  repor(): void {
+    const { banco } = this;
+    banco.limpar();
+    this.modoUso = MODO_USO.GED;
+    this.auditoria.mockClear();
+    this.guardar.mockClear();
+    for (const [nome, id] of Object.entries(DEPARTAMENTOS)) banco.inserir(Department, { id, nome, isActive: true });
+    banco.inserir(TipoDocumental, { id: TIPO_DOCUMENTAL_ID, nome: 'Contrato' });
+    for (const nome of NOMES_DAS_PESSOAS) {
+      const { superAdmin, desativada, empresa } = pessoa(nome);
+      banco.inserir(User, {
+        id: idDaPessoa(nome),
+        name: nome,
+        email: `${idDaPessoa(nome)}@ged.local`,
+        role: superAdmin ? 'SUPER_ADMIN' : 'VIEWER',
+        isActive: !desativada,
+        perfilEmpresaId: empresa ? this.perfil('EMPRESA', empresa) : null,
+      });
+      for (const [departamentoId, permissoes] of permissoesPorDepartamento(nome)) {
+        this.darPerfil(nome, departamentoId, permissoes);
+      }
+    }
+    for (const caso of CASOS) {
+      const documentId = idDoDocumento(caso);
+      this.documento({
+        id: documentId,
+        nome: caso.documento,
+        nivelAcesso: caso.nivel,
+        departamentoId: caso.departamento && DEPARTAMENTOS[caso.departamento],
+        criadoPor: caso.autor ? idDaPessoa(caso.autor) : null,
+      });
+      if (caso.adicional) {
+        banco.inserir(DocumentAccessDepartment, { documentId, departamentoId: DEPARTAMENTOS.adicional });
+      }
+      for (const liberada of caso.liberadas ?? []) {
+        banco.inserir(DocumentAccessUser, { documentId, usuarioId: idDaPessoa(liberada) });
+      }
+    }
+  }
+
+  perfil(escopo: Escopo, permissoes: readonly CodigoPermissao[]): string {
+    return this.banco.inserir(Perfil, { nome: 'Teste', escopo, permissoes: [...permissoes] }).id;
+  }
+
+  /** O perfil da pessoa no departamento passa a ser um com estas permissões. */
+  darPerfil(nome: NomeDaPessoa, departamentoId: string, permissoes: readonly CodigoPermissao[]): void {
+    const perfilId = this.perfil('DEPARTAMENTO', permissoes);
+    const vinculo = this.banco
+      .linhas(UserDepartment)
+      .find((v) => v.usuarioId === idDaPessoa(nome) && v.departamentoId === departamentoId);
+    if (vinculo) vinculo.perfilId = perfilId;
+    else this.banco.inserir(UserDepartment, { usuarioId: idDaPessoa(nome), departamentoId, perfilId });
+  }
+
+  documento(dados: Partial<Document>): Document {
+    const chave = dados.id ?? 'avulso';
+    return this.banco.inserir(Document, {
+      nome: 'Documento',
+      descricao: null,
+      nivelAcesso: 'RESTRITO',
+      departamentoId: DEPARTAMENTOS.dono,
+      criadoPor: null,
+      classeId: null,
+      temporalidadeId: null,
+      dossieId: null,
+      fase: 'CORRENTE',
+      dataDocumento: new Date('2026-01-01'),
+      faseDesde: new Date('2026-01-01'),
+      excluidoEm: null,
+      exclusaoSolicitadaEm: null,
+      validade: null,
+      isActive: true,
+      destaque: false,
+      exigeCadastro: false,
+      arquivoNome: 'conteudo.pdf',
+      arquivoChave: `segredo/${chave}.pdf`,
+      arquivoMimeType: 'application/pdf',
+      arquivoTamanho: 8,
+      ...dados,
+    });
+  }
+
+  gravado(id: string): Document {
+    const documento = this.banco.linhas(Document).find((d) => d.id === id);
+    if (!documento) throw new Error(`Documento não encontrado: ${id}`);
+    return documento;
+  }
+
+  /** Quem está liberado para o Documento: pessoas e departamentos adicionais. */
+  liberacoes(documentId: string): { readonly pessoas: string[]; readonly departamentos: string[] } {
+    const { banco } = this;
+    return {
+      pessoas: banco.linhas(DocumentAccessUser).flatMap((l) => (l.documentId === documentId ? [l.usuarioId] : [])),
+      departamentos: banco
+        .linhas(DocumentAccessDepartment)
+        .flatMap((l) => (l.documentId === documentId ? [l.departamentoId] : [])),
+    };
+  }
+
+  /** Com o Departamento ativo que a tela da pessoa informa, ou outro. O papel do token não decide nada. */
+  pedir(
+    metodo: 'get' | 'post' | 'patch' | 'delete',
+    caminho: string,
+    quem: NomeDaPessoa,
+    { role = 'VIEWER', ativo = idDoAtivo(quem) }: { readonly role?: Role; readonly ativo?: string | null } = {},
+  ): request.Test {
+    if (!this.app) throw new Error('App não iniciada');
+    const token = this.app.get(JwtService).sign({ sub: idDaPessoa(quem), email: 'x@ged.local', role });
+    const pedido = this.semSessao(metodo, caminho).set('Authorization', `Bearer ${token}`);
+    return ativo ? pedido.set(CABECALHO_DEPARTAMENTO_ATIVO, ativo) : pedido;
+  }
+
+  semSessao(metodo: 'get' | 'post' | 'patch' | 'delete', caminho: string): request.Test {
+    if (!this.app) throw new Error('App não iniciada');
+    return request(this.app.getHttpServer())[metodo](`/documents${caminho && `/${caminho}`}`);
+  }
+}
+
+/** O id do Documento do gabarito com este nome. */
+export function idDoCaso(nome: string): string {
+  const caso = CASOS.find(({ documento }) => documento === nome);
+  if (!caso) throw new Error(`Caso não encontrado: ${nome}`);
+  return idDoDocumento(caso);
+}

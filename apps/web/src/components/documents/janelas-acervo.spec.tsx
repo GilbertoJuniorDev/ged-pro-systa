@@ -174,7 +174,7 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'Nível de acesso do Documento',
-    janela: <EditConfidentialityDialog document={DOCUMENTO} onClose={onClose} />,
+    janela: <EditConfidentialityDialog document={{ ...DOCUMENTO, acoes: ['GERENCIAR_NIVEL_ACESSO'] }} onClose={onClose} />,
     titulo: 'Alterar nível de acesso',
     mudar: () => fireEvent.click(screen.getByLabelText(/destaque/)),
     desfazer: () => fireEvent.click(screen.getByLabelText(/destaque/)),
@@ -311,11 +311,10 @@ it('should keep the typed values when the Arquivo is refreshed behind the window
   nomeDigitado();
 });
 
-it('should keep the Classe, and offer no other department, for a Documento without one', async () => {
+it('should keep the Classe, and suggest the active departamento, for a Documento without one', async () => {
   const semDepartamento = { ...DOCUMENTO, departamentoId: null };
   const atualizar = await abrir(<EditDocumentClassificationDialog document={semDepartamento} onClose={onClose} />);
-  expect(screen.getByText('Financeiro')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /departamento|Financeiro/i })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Departamento' })).toHaveTextContent('Financeiro');
   escolher('Classe', '010 — Pessoal');
   atualizar(<EditDocumentClassificationDialog document={{ ...semDepartamento }} onClose={onClose} />);
   expect(screen.getByRole('button', { name: 'Classe' })).toHaveTextContent('010 — Pessoal');

@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   HttpException,
   Injectable,
   NotFoundException,
@@ -17,10 +16,8 @@ import type {
   SituacaoNaFila,
 } from '@ged/types';
 import { DossiesService } from '../dossies/dossies.service';
-import { DocumentsService, toIsoDate } from '../documents/documents.service';
+import { DocumentsService, toIsoDate, type AlcanceDoDocumento } from '../documents/documents.service';
 import { ClassesService } from '../classes/classes.service';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
-import { resolveAccessScope } from '../documents/access-scope';
 import { diasSemClasse } from './dias-sem-classe';
 import { ClassificarEmLoteUseCase } from './use-cases/classificar-em-lote.use-case';
 
@@ -75,7 +72,6 @@ export class ClassificarDocumentosService {
     private readonly dossiesService: DossiesService,
     private readonly documentsService: DocumentsService,
     private readonly classesService: ClassesService,
-    private readonly userDepartmentsService: UserDepartmentsService,
     private readonly classificarEmLote: ClassificarEmLoteUseCase,
   ) {}
 
@@ -106,7 +102,7 @@ export class ClassificarDocumentosService {
       ...pagina,
       data: pagina.data.map((item) => ({
         item,
-        impedimento: impedimentoDoDocumento(item, alcanceDe(item).podeAlterar),
+        impedimento: impedimentoDoDocumento(item, alcanceDe(item)),
         diasSemClasse: diasSemClasse({
           createdAt: item.createdAt,
           semClasseDesde: item.semClasseDesde && toIsoDate(item.semClasseDesde),
@@ -194,6 +190,10 @@ export class ClassificarDocumentosService {
 
   private async documentoDaFila(id: string, user: JwtPayload): Promise<Document> {
     const documento = await this.documentsService.findOneParaAlterar(id, user);
+    if (documento.departamentoId === null) {
+      // Ao receber a Classe ele recebe também o departamento, o que é editá-lo.
+      await this.documentsService.findOnePara(['EDITAR_DOCUMENTOS'], id, user);
+    }
     if (documento.dossieId !== null || documento.classeId !== null) {
       throw new ConflictException(
         `O Documento "${documento.nome}" não está na fila Classificar documentos`,
@@ -207,7 +207,7 @@ export class ClassificarDocumentosService {
     return documento;
   }
 
-  // Documento Protocolado sem departamento adota o informado, dentro do escopo do usuário.
+  // Documento Protocolado sem departamento adota o informado, como ao mudar de departamento.
   private async departamentoAdotavel(
     departamentoId: string | undefined,
     user: JwtPayload,
@@ -215,10 +215,7 @@ export class ClassificarDocumentosService {
     if (departamentoId === undefined) {
       throw new BadRequestException('Informe o departamento dos documentos sem departamento');
     }
-    const scope = await resolveAccessScope(user, this.userDepartmentsService);
-    if (scope !== null && !scope.userDepartamentoIds.includes(departamentoId)) {
-      throw new ForbiddenException('Você não tem acesso a este departamento');
-    }
+    await this.documentsService.assertPodeReceberDocumentos(departamentoId, user);
     return departamentoId;
   }
 }
@@ -258,9 +255,10 @@ function recusaDoLote(falhas: readonly Falha[]): HttpException {
 
 function impedimentoDoDocumento(
   documento: Document,
-  podeAlterar: boolean,
+  { podeAlterar, acoes }: AlcanceDoDocumento,
 ): ImpedimentoClassificacao | null {
-  if (!podeAlterar) return IMPEDIMENTO_CLASSIFICACAO.SEM_ALCANCE;
+  const podeReceberDepartamento = documento.departamentoId !== null || acoes.includes('EDITAR_DOCUMENTOS');
+  if (!podeAlterar || !podeReceberDepartamento) return IMPEDIMENTO_CLASSIFICACAO.SEM_ALCANCE;
   if (documento.fase !== DOCUMENT_FASE.CORRENTE) return IMPEDIMENTO_CLASSIFICACAO.FORA_DA_CORRENTE;
   return null;
 }

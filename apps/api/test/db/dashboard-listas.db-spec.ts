@@ -166,7 +166,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
       new DossiesRepository(repo(Dossie), repo(Document)),
       naoUsado, arquivosRepository, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado, conta,
     );
-    fila = new ClassificarDocumentosService(dossies, documents, naoUsado, userDepartments, naoUsado);
+    fila = new ClassificarDocumentosService(dossies, documents, naoUsado, naoUsado);
     papeis = [
       ['SUPER_ADMIN', usuario(ROLE.SUPER_ADMIN, SUPER_ADMIN)],
       ['ADMIN', usuario(ROLE.ADMIN, ADMIN)],
