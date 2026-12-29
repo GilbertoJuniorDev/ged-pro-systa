@@ -1,8 +1,11 @@
 'use client';
 
+import { usePermissions } from '@/hooks/use-permissions';
 import { TransferenciaList } from '@/components/documents/transferencia-list';
+import { EmptyState } from '@/components/ui/empty-state';
 
 export function TransferenciasPageClient() {
+  const { temNoDepartamento } = usePermissions();
   return (
     <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="mb-8">
@@ -14,7 +17,11 @@ export function TransferenciasPageClient() {
         </p>
       </div>
 
-      <TransferenciaList />
+      {temNoDepartamento('TRANSFERIR_RECOLHER') ? (
+        <TransferenciaList />
+      ) : (
+        <EmptyState title="Você não tem permissão para transferir documentos." />
+      )}
     </main>
   );
 }

@@ -6,7 +6,6 @@ import type { DocumentDto } from '@/types';
 import { useDocuments } from '@/hooks/use-documents';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
-import { usePermissions } from '@/hooks/use-permissions';
 import { rotuloClasseDoDocumento } from '@/lib/classes';
 import { formatarDataCivil } from '@/lib/utils';
 import type { MenuAction } from '@/components/ui/action-menu';
@@ -27,11 +26,26 @@ type Janela =
   | { readonly tipo: 'transferir'; readonly documento: DocumentDto }
   | { readonly tipo: 'classificar'; readonly item: ItemSemClasse };
 
+/** Por que a linha não tem ação. Nulo: tem, ou a Situação já diz. */
+function motivoSemAcao(documento: DocumentDto): string | null {
+  const { acoes = [] } = documento;
+  switch (situacaoTransferencia(documento)) {
+    case 'SEM_TEMPORALIDADE':
+      return 'A Classe não tem Temporalidade: sem prazo, não pode ser transferido.';
+    case 'SEM_CLASSE':
+      return acoes.includes('CLASSIFICAR') && itemAClassificar(documento, documento.dossie) !== null
+        ? null
+        : 'Você não pode classificar este documento.';
+    case 'APTO':
+    case 'AGUARDANDO':
+      return acoes.includes('TRANSFERIR_RECOLHER') ? null : 'Você não pode transferir este documento.';
+  }
+}
+
 /** Documentos em Fase Corrente do Departamento ativo, e quais já podem ser transferidos (GED). */
 export function TransferenciaList() {
   const { params, setParams, hrefFor } = useExplorerParams();
   const { departmentId } = useActiveDepartment();
-  const { temNoDepartamento } = usePermissions();
   const [janela, setJanela] = useState<Janela | null>(null);
   const soAptos = params.aptos === '1';
 
@@ -54,18 +68,18 @@ export function TransferenciaList() {
   const filtrar = (patch: Parameters<typeof setParams>[0]) => setParams({ ...patch, page: undefined });
   const fechar = () => setJanela(null);
 
-  function acoes(documento: DocumentDto): (MenuAction | false)[] {
-    if (documento.podeAlterar !== true) return [];
+  function acoesDaLinha(documento: DocumentDto): (MenuAction | false)[] {
+    const { acoes = [] } = documento;
     const situacao = situacaoTransferencia(documento);
     const item = situacao === 'SEM_CLASSE' ? itemAClassificar(documento, documento.dossie) : null;
     return [
       item !== null &&
-        temNoDepartamento('CLASSIFICAR') && {
+        acoes.includes('CLASSIFICAR') && {
           label: item.tipo === 'dossie' ? 'Classificar dossiê' : 'Classificar',
           onSelect: () => setJanela({ tipo: 'classificar', item }),
         },
       (situacao === 'APTO' || situacao === 'AGUARDANDO') &&
-        temNoDepartamento('EDITAR_DOCUMENTOS') && {
+        acoes.includes('TRANSFERIR_RECOLHER') && {
           label: 'Transferir',
           onSelect: () => setJanela({ tipo: 'transferir', documento }),
         },
@@ -129,12 +143,10 @@ export function TransferenciaList() {
           {
             header: 'Situação',
             cell: (doc) => <SituacaoTransferencia documento={doc} />,
-            note: (doc) =>
-              situacaoTransferencia(doc) === 'SEM_TEMPORALIDADE' && (
-                <span className="text-xs text-muted-foreground">
-                  A Classe não tem Temporalidade: sem prazo, não pode ser transferido.
-                </span>
-              ),
+            note: (doc) => {
+              const motivo = motivoSemAcao(doc);
+              return motivo !== null && <span className="text-xs text-muted-foreground">{motivo}</span>;
+            },
           },
         ]}
         rows={data?.data}
@@ -148,7 +160,7 @@ export function TransferenciaList() {
             : 'Nenhum documento na Fase Corrente.',
         }}
         isHighlighted={(doc) => doc.classe === null}
-        actions={acoes}
+        actions={acoesDaLinha}
       />
       {data && (
         <Pagination

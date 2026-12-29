@@ -9,6 +9,7 @@ import { FASE_LABEL } from '@/lib/fases';
 import { cn, formatarDataCivil } from '@/lib/utils';
 import { InfoNote } from '@/components/ui/info-note';
 import { DESTINACAO_LABEL } from '@/components/admin/plano-classificacao/plano-classificacao-labels';
+import { podeDarClasse } from './atos-de-classificacao';
 import type { ItemSemClasse } from './classificar-dialog';
 import { itemAClassificar } from './item-a-classificar';
 import { situacaoTransferencia } from './situacao-transferencia';
@@ -123,10 +124,11 @@ export function CicloDeVida({ document, dossie, onAct }: Props) {
   if (!isGed || !document.fase) return null;
 
   const motivo = motivoSemData(document);
-  const situacao = document.fase === 'CORRENTE' && document.podeAlterar === true ? situacaoTransferencia(document) : null;
-  const item = situacao === 'SEM_CLASSE' && temNoDepartamento('CLASSIFICAR') ? itemAClassificar(document, dossie) : null;
+  const situacao = document.fase === 'CORRENTE' ? situacaoTransferencia(document) : null;
+  const item =
+    situacao === 'SEM_CLASSE' && podeDarClasse(document, temNoDepartamento('PROTOCOLAR')) ? itemAClassificar(document, dossie) : null;
   // As mesmas condições da lista de Transferências.
-  const podeTransferir = (situacao === 'APTO' || situacao === 'AGUARDANDO') && temNoDepartamento('EDITAR_DOCUMENTOS');
+  const podeTransferir = (situacao === 'APTO' || situacao === 'AGUARDANDO') && document.acoes?.includes('TRANSFERIR_RECOLHER');
   const botao =
     'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-primary/40 px-4 text-sm font-medium text-primary transition-colors hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 

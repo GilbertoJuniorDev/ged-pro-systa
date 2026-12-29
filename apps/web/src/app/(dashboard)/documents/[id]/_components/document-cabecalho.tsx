@@ -1,14 +1,13 @@
 'use client';
 
 import { Download, Trash2 } from 'lucide-react';
-import type { PermissaoDoDepartamento } from '@ged/types';
 import { dataHoraNoFusoDaInstancia } from '@ged/utils';
 import type { DocumentDto } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useDownloadDocument } from '@/hooks/use-documents';
 import { useModoUso } from '@/hooks/use-modo-uso';
-import { usePermissions } from '@/hooks/use-permissions';
 import { ActionMenu } from '@/components/ui/action-menu';
+import { soMudaAClasse } from '@/components/documents/atos-de-classificacao';
 import { ExclusaoPendenteBadge } from '@/components/documents/exclusao-pendente-badge';
 
 export type JanelaDoCabecalho = 'nivel-de-acesso' | 'classificacao' | 'excluir' | 'cancelar-pedido';
@@ -24,16 +23,15 @@ const SECUNDARIO = `min-h-11 cursor-pointer rounded-pill border border-border px
 /** O que é o Documento, a entrada dele no sistema e os atos que a pessoa pode fazer. */
 export function DocumentCabecalho({ document, onOpen }: Props) {
   const baixar = useDownloadDocument();
-  const { temNoDepartamento } = usePermissions();
   const { isGed } = useModoUso();
   const { user } = useAuth();
   const { exclusaoPendente } = document;
 
-  // Excluir ainda pede a permissão E o alcance de escrita (`podeAlterar`); o resto a API diz em `acoes`.
-  const pode = (permissao: PermissaoDoDepartamento): boolean => document.podeAlterar === true && temNoDepartamento(permissao);
+  const { acoes = [] } = document;
+  const podeExcluir = acoes.includes('EXCLUIR');
   // Só quem pediu desiste do pedido; os demais o recusam em Exclusões pendentes.
   const podeCancelar =
-    pode('EXCLUIR') && exclusaoPendente !== null && exclusaoPendente.solicitadaPor === (user?.id ?? user?.sub);
+    podeExcluir && exclusaoPendente !== null && exclusaoPendente.solicitadaPor === (user?.id ?? user?.sub);
 
   return (
     <header className="mb-6 flex flex-col gap-4 rounded-card border border-border glass p-4 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
@@ -54,7 +52,7 @@ export function DocumentCabecalho({ document, onOpen }: Props) {
       </div>
 
       <div role="group" aria-label="Ações do documento" className="flex flex-wrap items-center gap-2 empty:hidden lg:max-w-md lg:shrink-0 lg:justify-end">
-        {document.acoes?.includes('BAIXAR') && (
+        {acoes.includes('BAIXAR') && (
           <button
             type="button"
             onClick={() => baixar.mutate({ id: document.id, filename: document.arquivoNome })}
@@ -65,14 +63,14 @@ export function DocumentCabecalho({ document, onOpen }: Props) {
             Baixar
           </button>
         )}
-        {document.acoes?.includes('GERENCIAR_NIVEL_ACESSO') && (
+        {acoes.includes('GERENCIAR_NIVEL_ACESSO') && (
           <button type="button" onClick={() => onOpen('nivel-de-acesso')} className={SECUNDARIO}>
             Alterar nível de acesso
           </button>
         )}
-        {document.acoes?.includes('EDITAR_DOCUMENTOS') && (
+        {(acoes.includes('EDITAR_DOCUMENTOS') || soMudaAClasse(document)) && (
           <button type="button" onClick={() => onOpen('classificacao')} className={SECUNDARIO}>
-            Alterar classificação
+            {!isGed && soMudaAClasse(document) ? 'Definir categoria' : 'Alterar classificação'}
           </button>
         )}
         {podeCancelar && (
@@ -85,7 +83,7 @@ export function DocumentCabecalho({ document, onOpen }: Props) {
           target={document.nome}
           actions={[
             // No GED a exclusão direta não existe: pede-se a exclusão, que outro usuário aprova.
-            pode('EXCLUIR') &&
+            podeExcluir &&
               exclusaoPendente === null && {
                 label: isGed ? 'Pedir exclusão' : 'Excluir',
                 icon: Trash2,

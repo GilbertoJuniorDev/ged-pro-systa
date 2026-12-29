@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { FileStack } from 'lucide-react';
-import type { PermissaoDoDepartamento } from '@ged/types';
+import { FileStack, FolderTree } from 'lucide-react';
 import type { DocumentDto } from '@/types';
 import { useDownloadDocument } from '@/hooks/use-documents';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
@@ -12,6 +11,7 @@ import { useModoUso } from '@/hooks/use-modo-uso';
 import { ListTable } from '@/components/ui/list-table';
 import { formatBytes } from '@/lib/utils';
 import { rotuloClasseDoDocumento } from '@/lib/classes';
+import { podeDarClasse, soMudaAClasse } from '../atos-de-classificacao';
 import { ClassificarDialog } from '../classificar-dialog';
 import { ClassificarNaLinha } from '../classificar-na-linha';
 import { EditDocumentClassificationDialog } from '../edit-document-classification-dialog';
@@ -56,11 +56,6 @@ export function DocumentsTable({
   const [janela, setJanela] = useState<{ readonly tipo: Janela; readonly doc: DocumentDto } | null>(null);
   const fechar = () => setJanela(null);
 
-  // Classificar e excluir ainda pedem a permissão E o alcance de escrita (`podeAlterar`); o resto a API
-  // diz em `acoes`.
-  const pode = (permissao: PermissaoDoDepartamento, doc: DocumentDto): boolean =>
-    doc.podeAlterar === true && temNoDepartamento(permissao);
-
   return (
     <>
       <ListTable
@@ -100,7 +95,7 @@ export function DocumentsTable({
               isGed &&
               avulsoSemClasse(doc) &&
               doc.fase === 'CORRENTE' &&
-              pode('CLASSIFICAR', doc) && (
+              podeDarClasse(doc, temNoDepartamento('PROTOCOLAR')) && (
                 <ClassificarNaLinha
                   nome={doc.nome}
                   onClassificar={() => setJanela({ tipo: 'classificar', doc })}
@@ -136,8 +131,15 @@ export function DocumentsTable({
             baixar: doc.acoes?.includes('BAIXAR') &&
               (() => downloadDocument.mutate({ id: doc.id, filename: doc.arquivoNome })),
             editar: doc.acoes?.includes('EDITAR_DOCUMENTOS') && (() => setJanela({ tipo: 'editar', doc })),
+            outras: [
+              soMudaAClasse(doc) && {
+                label: isGed ? 'Alterar classificação' : 'Definir categoria',
+                icon: FolderTree,
+                onSelect: () => setJanela({ tipo: 'editar', doc }),
+              },
+            ],
             // No GED a exclusão direta não existe: o menu pede a exclusão, que outro usuário aprova.
-            excluir: pode('EXCLUIR', doc) &&
+            excluir: doc.acoes?.includes('EXCLUIR') &&
               !doc.exclusaoPendente && {
                 label: isGed ? 'Pedir exclusão' : 'Excluir',
                 onSelect: () => setJanela({ tipo: 'excluir', doc }),

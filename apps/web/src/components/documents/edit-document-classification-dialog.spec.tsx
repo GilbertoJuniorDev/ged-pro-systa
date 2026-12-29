@@ -5,7 +5,7 @@ import { EditDocumentClassificationDialog } from './edit-document-classification
 import { useUpdateDocument } from '../../hooks/use-documents';
 import { useClasses } from '../../hooks/use-classes';
 import { useDossie, useDossies } from '../../hooks/use-dossies';
-import { comPerfil, perfilCom, TUDO_NO_DEPARTAMENTO } from '../../../test/perfil';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('../../hooks/use-documents', () => ({ useUpdateDocument: jest.fn() }));
@@ -26,8 +26,7 @@ jest.mock('../../hooks/use-departments', () => ({
 const { useSession } = jest.requireMock('next-auth/react') as { useSession: jest.Mock };
 
 const RH = { id: 'dept-rh', nome: 'RH' };
-const renderizar = (janela: ReactElement, permissoes = TUDO_NO_DEPARTAMENTO) =>
-  render(janela, comPerfil(perfilCom([{ ...RH, permissoes }])));
+const renderizar = (janela: ReactElement) => render(janela, comPerfil(perfilCom([RH])));
 
 function classe(id: string, codigo: string, nome: string, departamentoIds: string[] = []): ClasseDto {
   return {
@@ -83,6 +82,7 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     exclusaoPendente: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    acoes: ['EDITAR_DOCUMENTOS', 'CLASSIFICAR'],
     ...overrides,
   };
 }
@@ -247,11 +247,38 @@ describe('EditDocumentClassificationDialog', () => {
     });
   });
 
-  it('sem a permissão de classificar, a Classe fica travada e explica o motivo', () => {
-    renderizar(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />, ['VISUALIZAR', 'EDITAR_DOCUMENTOS']);
+  it('quem edita e não classifica este documento tem a Classe travada, mesmo classificando no Departamento ativo', () => {
+    renderizar(
+      <EditDocumentClassificationDialog document={documento({ acoes: ['EDITAR_DOCUMENTOS'] })} onClose={jest.fn()} />,
+    );
 
-    expect(screen.getByRole('button', { name: /^(Classe|Categoria)$/ })).toBeDisabled();
-    expect(screen.getByText(/Só quem pode classificar documentos muda a/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Classe' })).toBeDisabled();
+    expect(screen.getByText('Só quem pode classificar este documento muda a Classe.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dossiê' })).toBeEnabled();
+    expect(screen.queryByText(/a troca só é aceita/)).not.toBeInTheDocument();
+  });
+
+  it('com Classe, avisa antes que trocar o Dossiê sem classificar só vale se a Classe continuar a mesma', () => {
+    const doc = documento({
+      acoes: ['EDITAR_DOCUMENTOS'], classeId: 'contratos', classe: { id: 'contratos', codigo: '01.1', nome: 'Contratos' },
+    });
+    renderizar(<EditDocumentClassificationDialog document={doc} onClose={jest.fn()} />);
+
+    expect(screen.getByText(/a troca só é aceita se a Classe dele continuar a mesma/)).toBeInTheDocument();
+  });
+
+  it('quem só classifica muda a Classe, e nem o departamento nem o Dossiê', async () => {
+    renderizar(<EditDocumentClassificationDialog document={documento({ acoes: ['CLASSIFICAR'] })} onClose={jest.fn()} />);
+
+    expect(screen.queryByRole('button', { name: 'Departamento' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dossiê' })).toBeDisabled();
+    expect(screen.getAllByText('Só muda para quem pode editar este documento.')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Classe' }));
+    fireEvent.click(screen.getByRole('option', { name: '01.1 — Contratos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    expect(mutate.mock.calls[0][0]).toEqual({ id: 'doc-1', payload: { classeId: 'contratos' } });
   });
 
   it.each(['INTERMEDIARIA', 'PERMANENTE'] as const)(

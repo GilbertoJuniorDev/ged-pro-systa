@@ -118,7 +118,7 @@ describe('FilaClassificarDocumentos', () => {
   });
 
   it('classifica em lote e diz o que foi classificado', async () => {
-    post.mockResolvedValue({ dossiesClassificados: 1, documentosClassificados: 1 });
+    post.mockResolvedValue({ dossiesClassificados: 1, documentosClassificados: 1, itensNaoClassificados: [] });
     abrir();
     expect(screen.getByRole('button', { name: 'Classificar selecionados' })).toBeDisabled();
     await marcar('Processo 123');
@@ -144,7 +144,7 @@ describe('FilaClassificarDocumentos', () => {
       documento('d0', 'Sem dono', { departamentoId: null }),
       ...Array.from({ length: 20 }, (_, i) => documento(`x${i}`, `Nota ${i}`)),
     ];
-    post.mockResolvedValue({ dossiesClassificados: 0, documentosClassificados: 2 });
+    post.mockResolvedValue({ dossiesClassificados: 0, documentosClassificados: 2, itensNaoClassificados: [] });
     abrir();
 
     expect(await screen.findByRole('row', { name: /Sem dono/ })).toHaveTextContent('Sem departamento');
@@ -170,13 +170,17 @@ describe('FilaClassificarDocumentos', () => {
     documentos = [
       documento('d1', 'Contrato avulso'),
       documento('d2', 'De outra pessoa', { departamentoId: null, impedimento: 'SEM_ALCANCE' }),
+      documento('d3', 'De outro departamento', { impedimento: 'SEM_PERMISSAO' }),
     ];
     dossies = [dossie('p1', 'Processo 123', { impedimento: 'DOSSIE_ENCERRADO' })];
     abrir();
 
     const caixa = await screen.findByRole('checkbox', { name: 'Selecionar De outra pessoa' });
     expect(caixa).toBeDisabled();
-    expect(caixa).toHaveAccessibleDescription(/só quem o protocolou, com permissão para editar/);
+    expect(caixa).toHaveAccessibleDescription(/só o classifica quem o protocolou/);
+    expect(screen.getByRole('checkbox', { name: 'Selecionar De outro departamento' })).toHaveAccessibleDescription(
+      'Você não pode classificar itens do departamento dele.',
+    );
     expect(await screen.findByRole('checkbox', { name: 'Selecionar Processo 123' })).toHaveAccessibleDescription(
       'Dossiê encerrado: reabra-o para classificar.',
     );
@@ -185,20 +189,20 @@ describe('FilaClassificarDocumentos', () => {
     expect(screen.getByRole('button', { name: 'Classificar 1 selecionado' })).toBeInTheDocument();
   });
 
-  it('do Dossiê parado pela Fase, diz que quem saiu da Corrente foram os documentos dele', async () => {
+  it('do Dossiê parado pelos itens dele, não diz quais, quantos nem a Fase deles', async () => {
     documentos = [documento('d1', 'Avulso transferido', { impedimento: 'FORA_DA_CORRENTE' })];
-    dossies = [dossie('p1', 'Processo 123', { impedimento: 'FORA_DA_CORRENTE' })];
+    dossies = [dossie('p1', 'Processo 123', { impedimento: 'ITENS_DO_DOSSIE' })];
     abrir();
 
     expect(await screen.findByRole('checkbox', { name: 'Selecionar Processo 123' })).toHaveAccessibleDescription(
-      'Há documentos deste Dossiê fora da Fase Corrente: a Classe não pode mais mudar.',
+      'Este Dossiê guarda itens que não deixam mudar a Classe.',
     );
     expect(await screen.findByRole('checkbox', { name: 'Selecionar Avulso transferido' })).toHaveAccessibleDescription(
       'Já saiu da Fase Corrente: a Classe não pode mais mudar.',
     );
   });
 
-  it('lote recusado: diz quais itens o impediram, guarda a seleção e a Classe, e deixa tirá-los', async () => {
+  it('lote em que nada pôde ser classificado: diz por quê, guarda a seleção e a Classe, e deixa tirá-los', async () => {
     documentos = [documento('d1', 'Contrato avulso'), documento('d2', 'Já resolvido')];
     abrir();
     await marcar('Processo 123');
@@ -218,7 +222,7 @@ describe('FilaClassificarDocumentos', () => {
 
     fireEvent.click(within(aviso).getByRole('button', { name: 'Tirar da seleção' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    post.mockResolvedValue({ dossiesClassificados: 1, documentosClassificados: 1 });
+    post.mockResolvedValue({ dossiesClassificados: 1, documentosClassificados: 1, itensNaoClassificados: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Classificar 2 selecionados' }));
     await waitFor(() =>
       expect(post).toHaveBeenLastCalledWith(
@@ -227,6 +231,33 @@ describe('FilaClassificarDocumentos', () => {
         expect.anything(),
       ),
     );
+  });
+
+  it('lote com um item proibido: classifica os outros, e só ele fica na seleção, com o motivo', async () => {
+    documentos = [documento('d1', 'Contrato avulso'), documento('d2', 'De outro departamento')];
+    post.mockResolvedValueOnce({
+      dossiesClassificados: 1,
+      documentosClassificados: 1,
+      itensNaoClassificados: [{ tipo: 'documento', id: 'd2', motivo: 'Você não tem permissão para classificar documentos' }],
+    });
+    abrir();
+    await marcar('Processo 123');
+    await marcar('Contrato avulso');
+    await marcar('De outro departamento');
+    escolherClasse();
+    fireEvent.click(screen.getByRole('button', { name: 'Classificar 3 selecionados' }));
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent('Parte do lote foi classificada. Este item ficou de fora:');
+    expect(within(aviso).getByRole('listitem')).toHaveTextContent(
+      'De outro departamento: Você não tem permissão para classificar documentos',
+    );
+    expect(toast.success).toHaveBeenCalledWith('1 dossiê e 1 documento classificados');
+    expect(screen.getByRole('button', { name: 'Classificar 1 selecionado' })).toBeInTheDocument();
+
+    fireEvent.click(within(aviso).getByRole('button', { name: 'Tirar da seleção' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Classificar selecionados' })).toBeDisabled();
   });
 
   it('outra falha: mostra o motivo e guarda a seleção e a Classe', async () => {
@@ -242,7 +273,7 @@ describe('FilaClassificarDocumentos', () => {
 
   it('classifica um item pela linha, e ele sai da seleção', async () => {
     documentos = [documento('d1', 'Contrato avulso'), documento('d2', 'Outro')];
-    post.mockResolvedValue({ dossiesClassificados: 0, documentosClassificados: 1 });
+    post.mockResolvedValue({ dossiesClassificados: 0, documentosClassificados: 1, itensNaoClassificados: [] });
     abrir();
     await marcar('Contrato avulso');
     await marcar('Outro');

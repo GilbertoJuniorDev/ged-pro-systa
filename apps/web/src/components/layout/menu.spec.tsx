@@ -23,7 +23,7 @@ const RAIZ = ['Dashboard', 'Acervo', 'Arquivos', 'Protocolo'];
 const CADASTROS = ['Departamentos', 'Usuários', 'Perfis e permissões', 'Aparência', 'Empresa e modo de uso'];
 const SUPER = ['Assinatura', 'Logs de erro'];
 const GESTAO = ['Classificar documentos', 'Transferências', 'Exclusões pendentes'];
-const PERMISSOES = ['VISUALIZAR', 'PROTOCOLAR', 'CLASSIFICAR', 'APROVAR_EXCLUSAO'] as const;
+const PERMISSOES = ['VISUALIZAR', 'PROTOCOLAR', 'CLASSIFICAR', 'TRANSFERIR_RECOLHER', 'APROVAR_EXCLUSAO'] as const;
 const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 
 interface Caso {
@@ -82,6 +82,14 @@ const CASOS: readonly Caso[] = [
     nome: 'usuário sem as permissões, no GED',
     user: { role: 'VIEWER', modoUso: 'GED' },
     permissoes: ['VISUALIZAR'],
+    raiz: ['Dashboard', 'Acervo', 'Arquivos', PORTAL, 'Configurações'],
+    gestao: [],
+    configuracoes: ['Plano de Classificação', 'Tabela de Temporalidade', 'Sobre'],
+  },
+  {
+    nome: 'quem só transfere, no GED',
+    user: { role: 'VIEWER', modoUso: 'GED' },
+    permissoes: ['VISUALIZAR', 'TRANSFERIR_RECOLHER'],
     raiz: ['Dashboard', 'Acervo', 'Arquivos', 'Gestão documental', PORTAL, 'Configurações'],
     gestao: ['Transferências'],
     configuracoes: ['Plano de Classificação', 'Tabela de Temporalidade', 'Sobre'],

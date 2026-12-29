@@ -27,8 +27,8 @@ function abrir(permissao: PermissaoDoDepartamento) {
 
 describe('Lixeira no Acervo', () => {
   it.each<[string, PermissaoDoDepartamento, boolean]>([
-    ['who can delete documents', 'EXCLUIR', true],
-    ['who cannot delete documents', 'EDITAR_DOCUMENTOS', false],
+    ['who can manage it', 'GERENCIAR_LIXEIRA', true],
+    ['who can only delete documents', 'EXCLUIR', false],
   ])('should be linked only for who can open it: %s', (_case, permissao, visible) => {
     abrir(permissao);
 

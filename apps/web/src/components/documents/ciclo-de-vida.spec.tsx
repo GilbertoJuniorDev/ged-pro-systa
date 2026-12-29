@@ -57,7 +57,6 @@ const CORRENTE: Partial<DocumentDto> = {
   vencimentoIntermediario: null,
   aptoTransferencia: false,
   aguardandoDestinacao: false,
-  podeAlterar: true,
 };
 const SEM_PRAZO = { temporalidadeId: null, temporalidadeVersao: null, destinacao: null, vencimentoCorrente: null };
 
@@ -145,22 +144,34 @@ describe('Ciclo de vida do Documento', () => {
     expect(textos().join(' ')).not.toMatch(/prevista para|cumprido/i);
   });
 
-  it.each<[string, Partial<DocumentDto>, PermissaoDoDepartamento[]]>([
-    ['Transferir', CORRENTE, ['EDITAR_DOCUMENTOS']],
-    ['Classificar', { ...CORRENTE, ...SEM_PRAZO, classe: null, classeId: null }, ['CLASSIFICAR']],
-    ['Classificar dossiê', { ...CORRENTE, ...SEM_PRAZO, classe: null, classeId: null, dossieId: 'd-1' }, ['CLASSIFICAR']],
-  ])('should offer "%s" only with the permission and on a document the person can change', (acao, campos, permissoes) => {
-    abrir(campos, { permissoes });
+  const SEM_CLASSE = { ...CORRENTE, ...SEM_PRAZO, classe: null, classeId: null, departamentoId: 'dept-rh' };
+
+  it.each<[string, Partial<DocumentDto>]>([
+    ['Transferir', { ...CORRENTE, acoes: ['TRANSFERIR_RECOLHER'] }],
+    ['Classificar', { ...SEM_CLASSE, acoes: ['CLASSIFICAR'] }],
+    ['Classificar dossiê', { ...SEM_CLASSE, dossieId: 'd-1', acoes: ['CLASSIFICAR'] }],
+  ])('should offer "%s" when the API allows it, whatever the perfil in the active departamento', (acao, campos) => {
+    abrir(campos);
     expect(screen.getAllByRole('button').map((botao) => botao.textContent)).toEqual([acao]);
   });
 
+  it.each<[string, PermissaoDoDepartamento[], DocumentDto['acoes'], boolean]>([
+    ['edits it and registers in the active one', ['PROTOCOLAR'], ['CLASSIFICAR', 'EDITAR_DOCUMENTOS'], true],
+    ['cannot edit it', ['PROTOCOLAR'], ['CLASSIFICAR'], false],
+    ['cannot register in the active one', [], ['CLASSIFICAR', 'EDITAR_DOCUMENTOS'], false],
+  ])('should classify a document without departamento only when the person %s', (_caso, permissoes, acoes, oferece) => {
+    abrir({ ...SEM_CLASSE, departamentoId: null, acoes }, { permissoes });
+    expect(screen.queryAllByRole('button')).toHaveLength(oferece ? 1 : 0);
+  });
+
   it.each([
-    ['sem a permissão', CORRENTE, []],
-    ['documento que não pode alterar', { ...CORRENTE, podeAlterar: false }, ['EDITAR_DOCUMENTOS', 'CLASSIFICAR']],
-    ['sem Temporalidade', { ...CORRENTE, ...SEM_PRAZO }, ['EDITAR_DOCUMENTOS', 'CLASSIFICAR']],
-    ['fora da Fase Corrente', { ...CORRENTE, fase: 'INTERMEDIARIA' }, ['EDITAR_DOCUMENTOS', 'CLASSIFICAR']],
-  ] as const)('should offer no action: %s', (_caso, campos, permissoes) => {
-    abrir(campos, { permissoes });
+    ['a API não diz o que pode', CORRENTE, undefined],
+    ['só pode editar e classificar', CORRENTE, ['EDITAR_DOCUMENTOS', 'CLASSIFICAR']],
+    ['sem Classe, só pode transferir', SEM_CLASSE, ['TRANSFERIR_RECOLHER']],
+    ['sem Temporalidade', { ...CORRENTE, ...SEM_PRAZO }, ['TRANSFERIR_RECOLHER', 'CLASSIFICAR']],
+    ['fora da Fase Corrente', { ...CORRENTE, fase: 'INTERMEDIARIA' }, ['TRANSFERIR_RECOLHER', 'CLASSIFICAR']],
+  ] as const)('should offer no action: %s', (_caso, campos, acoes) => {
+    abrir({ ...campos, acoes }, { permissoes: ['TRANSFERIR_RECOLHER', 'CLASSIFICAR', 'PROTOCOLAR'] });
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 

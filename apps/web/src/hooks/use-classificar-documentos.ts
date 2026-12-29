@@ -79,14 +79,17 @@ function rotuloResultado({ dossiesClassificados, documentosClassificados }: Clas
   return `${contarItens(dossiesClassificados, documentosClassificados)} classificado${plural ? 's' : ''}`;
 }
 
-/** Os itens que impediram o lote. Vazio se o erro foi outro (Classe indisponível, rede). */
+/** Os itens de um lote em que nenhum pôde ser classificado. Vazio se o erro foi outro (Classe indisponível, rede). */
 export function itensNaoClassificados(error: unknown): readonly ItemNaoClassificado[] {
   if (!(error instanceof ApiError)) return [];
   const details = error.details as { itensNaoClassificados?: unknown } | null | undefined;
   return Array.isArray(details?.itensNaoClassificados) ? details.itensNaoClassificados : [];
 }
 
-/** O lote é tudo ou nada. Com `erroNaTela`, quem chama mostra a falha, em vez do aviso (toast). */
+/**
+ * O que não pode ser classificado fica de fora, em `itensNaoClassificados`; o resto é gravado.
+ * Com `erroNaTela`, quem chama mostra a falha, em vez do aviso (toast).
+ */
 export function useClassificarEmLote({ erroNaTela = false }: { erroNaTela?: boolean } = {}) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();

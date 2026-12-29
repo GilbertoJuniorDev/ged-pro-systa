@@ -45,7 +45,7 @@ export function DocumentsPageClient() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:shrink-0">
-          {temNoDepartamento('EXCLUIR') && (
+          {temNoDepartamento('GERENCIAR_LIXEIRA') && (
             <Link
               href="/documents/lixeira"
               className="flex items-center gap-2 rounded-pill border border-border px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium text-foreground transition-colors hover:border-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
