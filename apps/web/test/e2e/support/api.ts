@@ -12,17 +12,18 @@ export interface CorpoDoPedido {
 interface Pedido extends CorpoDoPedido {
   readonly method: string;
   readonly token?: string;
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 /** Pede à API e devolve a resposta como veio, para o teste que verifica a recusa. */
 export function chamarApi(
   request: APIRequestContext,
   url: string,
-  { method, token, ...corpo }: Pedido,
+  { method, token, headers, ...corpo }: Pedido,
 ): Promise<APIResponse> {
   return request.fetch(url, {
     method,
-    headers: token ? { authorization: `Bearer ${token}` } : undefined,
+    headers: { ...headers, ...(token && { authorization: `Bearer ${token}` }) },
     ...corpo,
   });
 }

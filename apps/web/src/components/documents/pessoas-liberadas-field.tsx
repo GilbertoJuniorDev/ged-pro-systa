@@ -55,7 +55,7 @@ export function PessoasLiberadasField({ opcoes, autor, values, onChange, error }
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           <span
             title="Quem escolhe o acesso de um documento Sigiloso fica sempre na lista"
-            className="inline-flex items-center gap-1 rounded-md bg-foreground/10 px-2 py-1 text-xs font-medium text-muted-foreground"
+            className="inline-flex items-center gap-1 rounded-md bg-foreground/10 px-2 py-1 text-xs font-medium text-foreground"
           >
             <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
             Você{user?.name ? ` (${user.name})` : ''}
