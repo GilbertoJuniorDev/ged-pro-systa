@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { DocumentDto } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
-import { usePermissions } from '@/hooks/use-permissions';
 import { Dialog } from '@/components/ui/dialog';
 import { ConfidentialitySection } from '@/components/documents/confidentiality-section';
 import { confidentialitySchema } from '@/components/documents/confidentiality-schema';
@@ -23,8 +22,6 @@ interface EditConfidentialityDialogProps {
 
 export function EditConfidentialityDialog({ document, onClose }: EditConfidentialityDialogProps) {
   const updateDocument = useUpdateDocument();
-  const { temNoDepartamento } = usePermissions();
-  const canManageConfidentiality = temNoDepartamento('GERENCIAR_NIVEL_ACESSO');
 
   const {
     control,
@@ -77,7 +74,13 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
           <ConfidentialitySection
             value={field.value}
             onChange={field.onChange}
-            canManage={canManageConfidentiality}
+            canManage={document.acoes?.includes('GERENCIAR_NIVEL_ACESSO') === true}
+            departamentoId={document.departamentoId}
+            autor={
+              document.protocoladoPorId && document.protocoladoPor
+                ? { id: document.protocoladoPorId, nome: document.protocoladoPor }
+                : undefined
+            }
             errors={{
               nivelAcesso: errors.confidentiality?.nivelAcesso?.message,
               accessUserIds: errors.confidentiality?.accessUserIds?.message,

@@ -151,6 +151,7 @@ export function UploadDocumentForm({ onRegistrado }: Props) {
                 value={field.value}
                 onChange={field.onChange}
                 canManage={canManageConfidentiality}
+                departamentoId={destino?.id ?? null}
                 errors={{
                   nivelAcesso: errors.confidentiality?.nivelAcesso?.message,
                   accessUserIds: errors.confidentiality?.accessUserIds?.message,

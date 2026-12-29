@@ -3,7 +3,6 @@ import { useRouter } from 'next/navigation';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { UploadDocumentForm } from './upload-document-form';
 import { useUploadDocument } from '../../hooks/use-documents';
-import { useDepartments } from '../../hooks/use-departments';
 import { useClasses } from '../../hooks/use-classes';
 import { useDossie, useDossies } from '../../hooks/use-dossies';
 import { useArquivo, useArquivos } from '../../hooks/use-arquivos';
@@ -22,10 +21,7 @@ jest.mock('next-auth/react', () => ({
 
 jest.mock('../../hooks/use-documents', () => ({
   useUploadDocument: jest.fn(),
-}));
-
-jest.mock('../../hooks/use-departments', () => ({
-  useDepartments: jest.fn(),
+  useOpcoesDeAcesso: () => ({ data: undefined }),
 }));
 
 jest.mock('../../hooks/use-classes', () => ({
@@ -44,10 +40,6 @@ jest.mock('../../hooks/use-arquivos', () => ({
 
 jest.mock('../../hooks/use-tipos-documentais', () => ({
   useTiposDocumentais: jest.fn(),
-}));
-
-jest.mock('../../hooks/use-users', () => ({
-  useUsers: jest.fn().mockReturnValue({ data: [] }),
 }));
 
 const { useSession } = jest.requireMock('next-auth/react') as { useSession: jest.Mock };
@@ -127,9 +119,6 @@ function setup({
     mutate: mockMutate,
     isPending: false,
     progresso: 0,
-  });
-  (useDepartments as jest.Mock).mockReturnValue({
-    data: [{ id: 'dept-1', nome: 'Financeiro' }],
   });
   (useClasses as jest.Mock).mockReturnValue({ data: PLANO });
   (useTiposDocumentais as jest.Mock).mockReturnValue({ data: TIPOS_DOCUMENTAIS });

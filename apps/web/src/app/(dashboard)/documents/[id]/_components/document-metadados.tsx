@@ -8,7 +8,7 @@ import { useDepartmentName } from '@/hooks/use-active-department';
 import { useDepartmentDetails } from '@/hooks/use-departments';
 import { enderecoDoDossie, type Guarda, type LocalizacaoDoDocumento } from '@/hooks/use-localizacao-do-documento';
 import { useModoUso } from '@/hooks/use-modo-uso';
-import { useUsers } from '@/hooks/use-users';
+import { useOpcoesDeAcesso } from '@/hooks/use-documents';
 import { tituloDoArquivo } from '@/lib/arquivos';
 import { rotuloClasseDoDocumento } from '@/lib/classes';
 import { ORIGEM_LABEL } from '@/lib/origem-documento';
@@ -60,10 +60,14 @@ function DepartamentosLiberados({ ids }: { readonly ids: readonly string[] }) {
   return <TambemVisivelPara nomes={ids.flatMap((id) => nomeDepartamento(id) ?? [])} />;
 }
 
-// Só administradores leem os usuários: aos demais a API recusa, e nada aparece.
-function UsuariosLiberados({ ids }: { readonly ids: readonly string[] }) {
-  const { data: users } = useUsers();
-  return <TambemVisivelPara nomes={(users ?? []).filter(({ id }) => ids.includes(id)).map(({ name }) => name)} />;
+// Os nomes são de quem pode mudar as liberações; aos demais, nada aparece.
+function UsuariosLiberados({ document: { departamentoId, acoes, acessoUsuarioIds } }: { readonly document: DocumentDto }) {
+  const { data } = useOpcoesDeAcesso(departamentoId, acoes?.includes('GERENCIAR_NIVEL_ACESSO') === true);
+  return (
+    <TambemVisivelPara
+      nomes={(data?.pessoas ?? []).filter(({ id }) => acessoUsuarioIds.includes(id)).map(({ nome }) => nome)}
+    />
+  );
 }
 
 function Interessado({ document: { interessadoNome, interessadoDocumento } }: { readonly document: DocumentDto }) {
@@ -170,7 +174,7 @@ export function DocumentMetadados({ document, localizacao }: Props) {
         <Campo nome="Nível de acesso">
           <NivelAcessoBadge nivel={document.nivelAcesso} />
           {document.nivelAcesso === 'RESTRITO' && <DepartamentosLiberados ids={document.acessoDepartamentoIds} />}
-          {document.nivelAcesso === 'SIGILOSO' && <UsuariosLiberados ids={document.acessoUsuarioIds} />}
+          {document.nivelAcesso === 'SIGILOSO' && <UsuariosLiberados document={document} />}
         </Campo>
         <Campo nome="Validade">{document.validade ? <ValidadeDoDocumento documento={document} /> : <Vago />}</Campo>
         {!isGed && document.situacao && (

@@ -219,6 +219,8 @@ describe('trilha e localização', () => {
 });
 
 describe('ações', () => {
+  const TUDO = ['BAIXAR', 'EDITAR_DOCUMENTOS', 'GERENCIAR_NIVEL_ACESSO'];
+
   it('should offer Baixar to who can download, and nothing else without permission', async () => {
     abrir();
     await campo('Classe');
@@ -232,7 +234,7 @@ describe('ações', () => {
   });
 
   it('should offer every action to who can change the document, with Excluir inside the menu', async () => {
-    abrir({ permissoes: TODAS, modoUso: 'RED' });
+    abrir({ permissoes: ['EXCLUIR'], modoUso: 'RED', documento: { acoes: TUDO } });
     await campo('Categoria');
 
     expect(botoes()).toEqual(['Baixar', 'Alterar nível de acesso', 'Alterar classificação', 'Ações de Contrato']);
@@ -249,6 +251,15 @@ describe('ações', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ações de Contrato' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pedir exclusão' }));
     expect(screen.getByRole('dialog', { name: 'Pedir exclusão do documento?' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['EDITAR_DOCUMENTOS', 'Alterar classificação'],
+    ['GERENCIAR_NIVEL_ACESSO', 'Alterar nível de acesso'],
+  ])('should offer what the API allows (%s), whatever the perfil in the active departamento', async (acao, botao) => {
+    abrir({ documento: { podeAlterar: false, acoes: [acao] } });
+    await campo('Classe');
+    expect(botoes()).toEqual([botao]);
   });
 
   it('should offer only Baixar on a document that the person can see but not change', async () => {

@@ -176,11 +176,75 @@ describe('EditDocumentClassificationDialog', () => {
     expect(screen.getByRole('button', { name: 'Dossiê' })).toHaveTextContent('Processo 150');
   });
 
-  it('should show the departamento of the document as text that editing does not change', () => {
-    renderizar(<EditDocumentClassificationDialog document={documento()} onClose={jest.fn()} />);
+  describe('Departamento', () => {
+    const FIN = { id: 'dept-fin', nome: 'Financeiro' };
+    const abrir = (doc: DocumentDto, departamentos: Parameters<typeof perfilCom>[0]) =>
+      render(<EditDocumentClassificationDialog document={doc} onClose={jest.fn()} />, comPerfil(perfilCom(departamentos)));
+    const escolher = (campo: string, opcao: string) => {
+      fireEvent.click(screen.getByRole('button', { name: campo }));
+      fireEvent.click(screen.getByRole('option', { name: opcao }));
+    };
+    const salvar = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+      return mutate.mock.calls[0][0].payload;
+    };
 
-    expect(screen.getByText('Financeiro')).toBeInTheDocument();
-    expect(screen.getByText('Não muda ao editar.')).toBeInTheDocument();
+    it('should offer only where the person can protocolar, besides the current one', () => {
+      abrir(documento(), [
+        { ...FIN, permissoes: ['VISUALIZAR', 'EDITAR_DOCUMENTOS'] },
+        RH,
+        { id: 'dept-jur', nome: 'Jurídico', permissoes: ['VISUALIZAR', 'EDITAR_DOCUMENTOS'] },
+      ]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Departamento' }));
+      expect(screen.getAllByRole('option').map((opcao) => opcao.textContent)).toEqual(['Financeiro', 'RH']);
+    });
+
+    it('should show it as text when there is nowhere else to go', () => {
+      abrir(documento(), [FIN]);
+
+      expect(screen.getByText('Financeiro')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Departamento' })).not.toBeInTheDocument();
+    });
+
+    it('should move the document, leaving its Dossiê and the Classe that came from it', async () => {
+      abrir(documento({ dossieId: 'dossie-1', classeId: 'contratos' }), [FIN, RH]);
+
+      escolher('Departamento', 'RH');
+      expect(screen.getByText(/^O documento sai de Financeiro/)).toBeInTheDocument();
+      escolher('Classe', '01.2 — Admissões');
+
+      expect(await salvar()).toEqual({ departamentoId: 'dept-rh', dossieId: null, classeId: 'admissoes' });
+    });
+
+    it('should bring the Dossiê back when the departamento goes back', async () => {
+      abrir(documento({ dossieId: 'dossie-1' }), [FIN, RH]);
+
+      escolher('Departamento', 'RH');
+      escolher('Departamento', 'Financeiro');
+
+      expect(screen.getByRole('button', { name: 'Dossiê' })).toHaveTextContent('Processo 123');
+    });
+
+    it('should warn who will stop seeing it', () => {
+      abrir(documento(), [FIN, { ...RH, permissoes: ['PROTOCOLAR'] }]);
+
+      escolher('Departamento', 'RH');
+
+      expect(screen.getByText(/este deixa de aparecer para você/)).toBeInTheDocument();
+    });
+
+    it('should ask for the first one when the person cannot protocolar in the active departamento', async () => {
+      abrir(documento({ departamentoId: null }), [FIN, { ...RH, permissoes: ['EDITAR_DOCUMENTOS'] }]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      expect(await screen.findByText('Selecione o departamento', { selector: 'p' })).toBeInTheDocument();
+      expect(mutate).not.toHaveBeenCalled();
+      escolher('Departamento', 'Financeiro');
+
+      expect(await salvar()).toEqual({ departamentoId: 'dept-fin' });
+    });
   });
 
   it('sem a permissão de classificar, a Classe fica travada e explica o motivo', () => {
