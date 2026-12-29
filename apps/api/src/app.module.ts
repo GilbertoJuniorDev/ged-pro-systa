@@ -35,7 +35,6 @@ import { ModoUsoModule } from './modules/modo-uso/modo-uso.module';
 import { ModoUsoGuard } from './modules/modo-uso/modo-uso.guard';
 import { limitesDeRequisicao } from './config/limites-de-requisicao';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
-import { PermissionsGuard } from './common/guards/permissions.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 @Module({
@@ -96,7 +95,6 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
       provide: APP_FILTER,
       useClass: AllExceptionsFilter,
     },
-    PermissionsGuard,
   ],
 })
 export class AppModule {}
