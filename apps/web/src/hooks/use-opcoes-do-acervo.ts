@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { tituloDoArquivo } from '@/lib/arquivos';
 import type { ArquivoDto, ArquivoQuery, DossieDto, DossieQuery } from '@/types';
 import { useArquivo, useArquivos } from './use-arquivos';
+import type { NoDepartamento } from './no-departamento-ativo';
 import { useDebouncedValue } from './use-debounced-value';
 import { useDossie, useDossies } from './use-dossies';
 
@@ -29,7 +30,7 @@ function useBusca() {
 }
 
 interface OpcoesDeArquivo {
-  readonly query: Omit<ArquivoQuery, 'search' | 'page' | 'limit'>;
+  readonly query: NoDepartamento<Omit<ArquivoQuery, 'search' | 'page' | 'limit'>>;
   /** O escolhido, ou vazio. */
   readonly value: string;
   readonly aceita?: (arquivo: ArquivoDto) => boolean;
@@ -52,7 +53,7 @@ export function useOpcoesDeArquivo({ query, value, aceita = () => true, semNome 
 }
 
 interface OpcoesDeDossie {
-  readonly query: Omit<DossieQuery, 'search' | 'page' | 'limit'>;
+  readonly query: NoDepartamento<Omit<DossieQuery, 'search' | 'page' | 'limit'>>;
   /** O escolhido, ou vazio. */
   readonly value: string;
   readonly enabled?: boolean;

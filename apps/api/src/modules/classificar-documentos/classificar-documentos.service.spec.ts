@@ -74,14 +74,14 @@ describe('ClassificarDocumentosService', () => {
 
   describe('fila', () => {
     it('should list only Dossiês without Classe', async () => {
-      await service.listarDossies({ search: 'x' }, admin);
-      expect(dossiesService.findAll).toHaveBeenCalledWith({ search: 'x', semClasse: true }, admin);
+      await service.listarDossies({ departamentoId: 'dept-1', search: 'x' }, admin);
+      expect(dossiesService.findAll).toHaveBeenCalledWith({ departamentoId: 'dept-1', search: 'x', semClasse: true }, admin);
     });
 
     it('should list only Documentos avulsos without Classe', async () => {
-      await service.listarDocumentos({ page: 2 }, admin);
+      await service.listarDocumentos({ departamentoId: 'dept-1', page: 2 }, admin);
       expect(documentsService.findAll).toHaveBeenCalledWith(
-        { page: 2, semDossie: true, semClasse: true },
+        { departamentoId: 'dept-1', page: 2, semDossie: true, semClasse: true },
         admin,
       );
     });

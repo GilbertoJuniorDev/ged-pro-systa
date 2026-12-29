@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import type { JwtPayload } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExigeDepartamento } from '../acesso/exige-departamento';
 import { ExigePermissao } from '../acesso/exige-permissao';
 import { DashboardService } from './dashboard.service';
 import { QueryDashboardDto } from './dto/query-dashboard.dto';
@@ -17,9 +18,11 @@ export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
   @Get('summary')
-  @ApiOperation({ summary: 'Get dashboard summary scoped to the current user' })
+  @ExigeDepartamento()
+  @ApiOperation({ summary: 'Get the dashboard summary of a departamento, with what the user sees in it' })
   @ApiResponse({ status: 200, description: 'Dashboard summary (KPIs conforme o Modo de uso) retrieved successfully' })
-  @ApiResponse({ status: 403, description: 'Departamento fora do acesso do usuário' })
+  @ApiResponse({ status: 400, description: 'Without the departamento' })
+  @ApiResponse({ status: 403, description: 'The departamento is not one the user may work in' })
   async summary(
     @Query() { departamentoId }: QueryDashboardDto,
     @CurrentUser() user: JwtPayload,

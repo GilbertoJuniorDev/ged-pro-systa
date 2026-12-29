@@ -44,8 +44,7 @@ export interface DashboardDepartamentoCountRow {
 export interface DashboardFiltro {
   // De quem é o Dashboard: conta só o que a pessoa vê.
   readonly acesso: Acesso;
-  // Sem ele, conta tudo o que o usuário vê.
-  readonly departamentoId?: string;
+  readonly departamentoId: string;
 }
 
 // Cada contagem usa o predicado da lista correspondente (`aplicarFiltroDe…`), então o número é

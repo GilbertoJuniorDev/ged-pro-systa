@@ -161,17 +161,17 @@ describe('Arquivos conforme o perfil (integration)', () => {
 
     it('should tell in the list, in the detail and in what it saves what the person can do in it', async () => {
       const TUDO = ['GERENCIAR_ARQUIVOS', 'REMOVER', 'MUDAR_DEPARTAMENTOS', 'GERENCIAR_NIVEL_ACESSO'];
-      const esperadas: readonly (readonly [NomeDaPessoa, string, readonly string[]])[] = [
+      const esperadas: readonly (readonly [NomeDaPessoa, string, readonly string[], string?])[] = [
         ['só vê no dono', EM_EDICAO, []],
         ['só gerencia Arquivos no dono', EM_LEITURA, ['GERENCIAR_ARQUIVOS', 'REMOVER', 'MUDAR_DEPARTAMENTOS']],
         ['consulta no dono e gestor em outro', EM_EDICAO, []],
         // Com Edição, o departamento adicional trabalha no Arquivo; o dono decide quem o vê e se ele fica.
-        ['gestor no adicional', EM_EDICAO, ['GERENCIAR_ARQUIVOS']],
-        ['gestor no adicional', EM_LEITURA, []],
+        ['gestor no adicional', EM_EDICAO, ['GERENCIAR_ARQUIVOS'], ADICIONAL],
+        ['gestor no adicional', EM_LEITURA, [], ADICIONAL],
         ['Super Admin', EM_LEITURA, TUDO],
       ];
-      for (const [nome, qual, acoes] of esperadas) {
-        const { body: lista } = await pedir('get', '/arquivos', nome).expect(200);
+      for (const [nome, qual, acoes, departamento = DONO] of esperadas) {
+        const { body: lista } = await pedir('get', `/arquivos?departamentoId=${departamento}`, nome).expect(200);
         const { body: detalhe } = await pedir('get', `/arquivos/${qual}`, nome).expect(200);
         expect(lista.data.find(({ id }: Arquivo) => id === qual).acoes).toEqual(acoes);
         expect(detalhe.acoes).toEqual(acoes);

@@ -37,7 +37,7 @@ import {
   ENDERECAMENTO_REPOSITORY,
 } from '@/modules/enderecamento/enderecamento.service';
 import { InMemoryEnderecamentoRepository } from '../fakes/enderecamento.fakes';
-import { contaDoTokenEm } from '../fakes/acesso.fakes';
+import { bancoComPermissoes, contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT_A = '11111111-1111-4111-8111-111111111111';
@@ -276,6 +276,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
         JwtStrategy,
         contaDoTokenEm(() => [DEPT_A], () => permissoes),
+        bancoComPermissoes({ [ADMIN_ID]: ['GERENCIAR_ENDERECAMENTO_TIPOS'], [VIEWER_ID]: ['GERENCIAR_ENDERECAMENTO_TIPOS'], [MARIA_ID]: [] }),
         Reflector,
         RolesGuard,
         {
@@ -456,25 +457,25 @@ describe('Arquivo no Endereçamento (integration)', () => {
   });
 
   describe('o que está guardado num local', () => {
-    it('should list the Arquivos stored in the local and in all its sublocais', async () => {
+    it('should list the Arquivos stored in the local and in all its sublocais, of every departamento', async () => {
       const sede = await local('PREDIO', 'Sede');
       const sala = await local('SALA', 'Sala 1', sede);
       const caixa = await local('CAIXA', 'Caixa 1', sala);
       const anexo = await local('PREDIO', 'Anexo');
       const naSala = arquivo({ enderecamentoId: sala });
-      const naCaixa = arquivo({ enderecamentoId: caixa });
+      const naCaixa = arquivo({ enderecamentoId: caixa, departamentoId: DEPT_B });
       arquivo({ enderecamentoId: anexo });
       arquivo();
 
       const { body } = await http()
-        .get(`/arquivos?enderecamentoId=${sede}`)
+        .get(`/arquivos/no-local/${sede}?limit=100`)
         .set('Authorization', tokenAdmin())
         .expect(200);
 
       expect(body.data.data.map((a: { id: string }) => a.id).sort()).toEqual([naSala.id, naCaixa.id].sort());
 
       const daCaixa = await http()
-        .get(`/arquivos?enderecamentoId=${caixa}`)
+        .get(`/arquivos/no-local/${caixa}`)
         .set('Authorization', tokenAdmin())
         .expect(200);
       expect(daCaixa.body.data.data.map((a: { id: string }) => a.id)).toEqual([naCaixa.id]);
@@ -486,7 +487,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
       arquivo({ enderecamentoId: sala, departamentoId: DEPT_B });
 
       const { body } = await http()
-        .get(`/arquivos?enderecamentoId=${sala}`)
+        .get(`/arquivos/no-local/${sala}`)
         .set('Authorization', tokenViewer())
         .expect(200);
 
@@ -501,7 +502,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
       arquivo({ enderecamentoId: sala, departamentoId: DEPT_B });
       arquivo();
       const totais = (query: string) =>
-        http().get(`/arquivos/indicadores?enderecamentoId=${sala}${query}`).set('Authorization', tokenViewer());
+        http().get(`/arquivos/indicadores?departamentoId=${DEPT_A}&enderecamentoId=${sala}${query}`).set('Authorization', tokenViewer());
 
       expect((await totais('').expect(200)).body.data).toEqual({
         total: 3, abertos: 2, encerrados: 1, confidenciais: 2,
@@ -515,9 +516,30 @@ describe('Arquivo no Endereçamento (integration)', () => {
 
     it('should answer 404 for an unknown local', async () => {
       await http()
-        .get(`/arquivos?enderecamentoId=${INEXISTENTE}`)
+        .get(`/arquivos/no-local/${INEXISTENTE}`)
         .set('Authorization', tokenAdmin())
         .expect(404);
+    });
+
+    it('should be the same filter in the list of a departamento', async () => {
+      const sala = await local('SALA', 'Sala 1');
+      const meu = arquivo({ enderecamentoId: sala });
+      arquivo({ enderecamentoId: sala, departamentoId: DEPT_B });
+      arquivo();
+
+      const { body } = await http()
+        .get(`/arquivos?departamentoId=${DEPT_A}&enderecamentoId=${sala}`)
+        .set('Authorization', tokenAdmin())
+        .expect(200);
+
+      expect(body.data.data.map((a: { id: string }) => a.id)).toEqual([meu.id]);
+    });
+
+    it('should be for who manages the Endereçamento', async () => {
+      const sala = await local('SALA', 'Sala 1');
+      const maria = `Bearer ${jwtService.sign({ sub: MARIA_ID, email: 'maria@ged.local', role: 'ADMIN' })}`;
+
+      await http().get(`/arquivos/no-local/${sala}`).set('Authorization', maria).expect(403);
     });
   });
 

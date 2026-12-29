@@ -14,6 +14,7 @@ import { comPerfil, perfilCom } from '../../../../test/perfil';
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('@/lib/api-client', () => ({
   apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
+  setDepartmentRefusedHandler: jest.fn(),
 }));
 
 const api = jest.mocked(apiClient);

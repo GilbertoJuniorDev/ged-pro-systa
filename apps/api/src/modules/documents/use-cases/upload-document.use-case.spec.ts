@@ -267,8 +267,9 @@ describe('UploadDocumentUseCase', () => {
     });
   });
 
-  describe('upload apenas para o repositório', () => {
+  describe('upload sem nome ou sem Classe', () => {
     beforeEach(() => {
+      departmentRepo.findOne.mockResolvedValue(makeDepartment());
       manager.save.mockResolvedValue({ id: 'doc-1' });
       applyConfidentiality.execute.mockResolvedValue({
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
@@ -277,17 +278,16 @@ describe('UploadDocumentUseCase', () => {
       storageService.save.mockResolvedValue({ chave: 'drive-file-id', tamanho: 8 });
     });
 
-    it('creates the document with null departamentoId/classeId without consulting the FK repositories', async () => {
+    it('creates the document without Classe, without consulting the Plano de Classificação', async () => {
       await useCase.execute(
-        makeUploadData({ departamentoId: undefined, classeId: undefined }),
+        makeUploadData({ classeId: undefined }),
         makeFile(),
       );
 
-      expect(departmentRepo.findOne).not.toHaveBeenCalled();
       expect(classesService.resolverClassificacao).not.toHaveBeenCalled();
       expect(manager.create).toHaveBeenCalledWith(
         Document,
-        expect.objectContaining({ departamentoId: null, classeId: null, temporalidadeId: null }),
+        expect.objectContaining({ departamentoId: 'dept-1', classeId: null, temporalidadeId: null }),
       );
     });
 
@@ -295,7 +295,7 @@ describe('UploadDocumentUseCase', () => {
       const actingUser = makeJwtPayload({ sub: 'uploader-1' });
 
       await useCase.execute(
-        makeUploadData({ departamentoId: undefined, classeId: undefined, actingUser }),
+        makeUploadData({ classeId: undefined, actingUser }),
         makeFile(),
       );
 
@@ -307,7 +307,7 @@ describe('UploadDocumentUseCase', () => {
 
     it('derives nome from the uploaded file name (without extension) when nome is omitted', async () => {
       await useCase.execute(
-        makeUploadData({ nome: undefined, departamentoId: undefined, classeId: undefined }),
+        makeUploadData({ nome: undefined, classeId: undefined }),
         makeFile({ originalname: 'Relatório Financeiro.pdf' }),
       );
 
@@ -319,7 +319,7 @@ describe('UploadDocumentUseCase', () => {
 
     it('keeps the explicit nome when provided', async () => {
       await useCase.execute(
-        makeUploadData({ nome: 'Nome escolhido', departamentoId: undefined, classeId: undefined }),
+        makeUploadData({ nome: 'Nome escolhido', classeId: undefined }),
         makeFile({ originalname: 'arquivo-original.pdf' }),
       );
 
@@ -327,27 +327,6 @@ describe('UploadDocumentUseCase', () => {
         Document,
         expect.objectContaining({ nome: 'Nome escolhido' }),
       );
-    });
-
-    it('throws BadRequestException when classeId is provided without departamentoId', async () => {
-      await expect(
-        useCase.execute(makeUploadData({ departamentoId: undefined }), makeFile()),
-      ).rejects.toThrow(
-        new BadRequestException('Informe o departamento ao classificar o documento'),
-      );
-      expect(storageService.save).not.toHaveBeenCalled();
-    });
-
-    it('throws BadRequestException when dossieId is provided without departamentoId', async () => {
-      await expect(
-        useCase.execute(
-          makeUploadData({ departamentoId: undefined, classeId: undefined, dossieId: 'dossie-1' }),
-          makeFile(),
-        ),
-      ).rejects.toThrow(
-        new BadRequestException('Informe o departamento ao vincular o documento a um dossiê'),
-      );
-      expect(storageService.save).not.toHaveBeenCalled();
     });
   });
 

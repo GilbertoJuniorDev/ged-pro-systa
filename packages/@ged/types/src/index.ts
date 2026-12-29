@@ -32,6 +32,13 @@ export interface JwtPayload {
 /** Cabeçalho em que a web diz o Departamento ativo. A API só o aceita se a pessoa tem perfil nele. */
 export const CABECALHO_DEPARTAMENTO_ATIVO = 'X-Departamento-Ativo';
 
+/**
+ * `error.details.recusa` de uma lista, um total ou um cadastro do Acervo pedido em `departamentoId` num
+ * departamento em que a pessoa não pode trabalhar: sem acesso, inativo ou inexistente. A tela decide por
+ * este código, nunca pelo texto.
+ */
+export const RECUSA_DE_DEPARTAMENTO = 'DEPARTAMENTO_NAO_PERMITIDO';
+
 export interface AuthTokensResponse {
   accessToken: string;
   refreshToken: string;
@@ -775,7 +782,7 @@ export interface UpsertDossieInput {
 }
 
 export interface DossieQuery {
-  readonly departamentoId?: string;
+  readonly departamentoId: string;
   readonly arquivoId?: string;
   readonly classeId?: string;
   // Só Dossiês com Classe.
@@ -923,7 +930,7 @@ export interface UpdateArquivoInput {
 }
 
 export interface ArquivoQuery {
-  readonly departamentoId?: string;
+  readonly departamentoId: string;
   // Arquivos guardados neste local do Endereçamento ou em qualquer sublocal.
   readonly enderecamentoId?: string;
   readonly status?: ArquivoStatus;

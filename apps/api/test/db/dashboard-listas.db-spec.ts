@@ -46,6 +46,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
   let dashboard: DashboardService;
   let documents: DocumentsService;
   let arquivos: ArquivosService;
+  let dossies: DossiesService;
   let fila: ClassificarDocumentosService;
   let modoUso: ModoUso;
   let fin: string;
@@ -157,7 +158,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
       arquivosRepository,
       naoUsado, naoUsado, naoUsado, naoUsado, naoUsado, conta,
     );
-    const dossies = new DossiesService(
+    dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),
       naoUsado, arquivosRepository, naoUsado, naoUsado, naoUsado, conta,
     );
@@ -316,6 +317,35 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     }
   });
 
+  it('should bring in each list of the departamento as many rows as its totals say, for each papel', async () => {
+    aoRelogio('2026-12-19T22:30:00-03:00');
+    await acervo();
+
+    for (const [papel, quem] of papeis) {
+      for (const departamentoId of alcancados(papel)) {
+        const filtro = { departamentoId };
+        const pagina = { departamentoId, limit: 100 };
+        const totais = {
+          documentos: (await documents.indicadores(filtro, quem)).total,
+          dossies: (await dossies.indicadores(filtro, quem)).total,
+          arquivos: (await arquivos.indicadores(filtro, quem)).total,
+        };
+        expect({ papel, ...totais }).toEqual({
+          papel,
+          documentos: await total(documents.findAll(pagina, quem)),
+          dossies: await total(dossies.findAll(pagina, quem)),
+          arquivos: await total(arquivos.findAll(pagina, quem)),
+        });
+        const resumo = await dashboard.getSummary(quem, departamentoId);
+        expect(resumo).toMatchObject({ totalDocumentos: totais.documentos, totalArquivos: totais.arquivos });
+      }
+    }
+    // O Arquivo do RH compartilhado com o Financeiro está nos dois.
+    const admin = usuario(ROLE.ADMIN, ADMIN);
+    expect((await arquivos.indicadores({ departamentoId: fin }, admin)).total).toBe(2);
+    expect((await arquivos.indicadores({ departamentoId: rh }, admin)).total).toBe(2);
+  });
+
   it('should count the known Acervo of the Financeiro', async () => {
     aoRelogio('2026-12-19T22:30:00-03:00');
     await acervo();
@@ -431,16 +461,18 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
   });
 
   it('should measure the storage of the whole company, the same for every departamento and user', async () => {
-    const usado = async (quem: JwtPayload, departamentoId?: string): Promise<number> =>
+    const usado = async (quem: JwtPayload, departamentoId: string): Promise<number> =>
       (await dashboard.getSummary(quem, departamentoId)).armazenamentoEmpresa.usadoBytes;
-    const antes = await usado(usuario(ROLE.ADMIN, ADMIN));
+    const antes = await usado(usuario(ROLE.ADMIN, ADMIN), fin);
     await documento('do FIN', { arquivo_tamanho: 1000 });
     await documento('do RH', { departamento_id: rh, nivel_acesso: 'SIGILOSO', arquivo_tamanho: 200 });
     // Na Lixeira o Conteúdo continua guardado.
     await documento('excluído', { excluido_em: new Date(), motivo_exclusao: 'x', arquivo_tamanho: 30 });
 
-    for (const [, quem] of papeis) {
-      expect(await usado(quem, fin)).toBe(antes + 1230);
+    for (const [papel, quem] of papeis) {
+      for (const departamentoId of alcancados(papel)) {
+        expect(await usado(quem, departamentoId)).toBe(antes + 1230);
+      }
     }
   });
 

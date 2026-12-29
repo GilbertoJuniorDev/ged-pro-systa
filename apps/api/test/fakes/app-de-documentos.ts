@@ -39,6 +39,7 @@ import { OpcoesDeAcessoService } from '@/modules/documents/opcoes-de-acesso.serv
 import {
   DOCUMENT_RELATIONS,
   DOCUMENT_REPOSITORY,
+  type ConsultaDeDocumentos,
   type UpdateDocumentData,
 } from '@/modules/documents/interfaces/document-repository.interface';
 import { PROTOCOLO_REPOSITORY } from '@/modules/documents/protocolo/protocolo.repository';
@@ -50,6 +51,9 @@ import { CreateArquivoUseCase } from '@/modules/arquivos/use-cases/create-arquiv
 import { ClassificarDocumentosController } from '@/modules/classificar-documentos/classificar-documentos.controller';
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
 import { ClassificarEmLoteUseCase } from '@/modules/classificar-documentos/use-cases/classificar-em-lote.use-case';
+import { DashboardController } from '@/modules/dashboard/dashboard.controller';
+import { DashboardService } from '@/modules/dashboard/dashboard.service';
+import { DASHBOARD_REPOSITORY } from '@/modules/dashboard/interfaces/dashboard-repository.interface';
 import { DossiesController } from '@/modules/dossies/dossies.controller';
 import { DOSSIE_REPOSITORY, DossiesService } from '@/modules/dossies/dossies.service';
 import { EnderecamentoService } from '@/modules/enderecamento/enderecamento.service';
@@ -57,6 +61,7 @@ import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
+import { SubscriptionService } from '@/modules/subscription/subscription.service';
 import { TiposDocumentaisService } from '@/modules/tipos-documentais/tipos-documentais.service';
 import { CASOS_DE_ARQUIVO, CASOS_DE_DOSSIE } from '../fixtures/acesso-aos-arquivos-e-dossies';
 import {
@@ -72,6 +77,7 @@ import {
 } from '../fixtures/acesso-aos-documentos';
 import { ArquivosEmMemoria, DossiesEmMemoria, arquivoAberto, criarArquivoEm, dossieAberto } from './acervo.fakes';
 import { BancoFalso } from './banco.fakes';
+import { DashboardVazio } from './dashboard.fakes';
 
 /** O Tipo documental dos envios de teste. */
 export const TIPO_DOCUMENTAL_ID = '44444444-4444-4444-8444-444444444444';
@@ -79,13 +85,16 @@ export const TIPO_DOCUMENTAL_ID = '44444444-4444-4444-8444-444444444444';
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
 /**
- * As rotas de Documentos, Dossiês e Arquivos, e o lote de Classificar, com toda a decisão de produção e os dados do gabarito
+ * As rotas de Documentos, Dossiês, Arquivos, Classificar e Dashboard, com toda a decisão de produção e os dados do gabarito
  * (`fixtures/acesso-aos-documentos.ts`) em memória. Listas e totais são SQL: provam-se em `test/db`.
  */
 export class AppDeDocumentos {
   readonly banco = new BancoFalso();
   readonly auditoria = jest.fn().mockResolvedValue(undefined);
   readonly guardar = jest.fn((_dados: unknown) => Promise.resolve({ chave: 'segredo/novo.pdf', tamanho: 8 }));
+  /** O que as listas e os totais de Documentos pediram ao repositório. */
+  readonly consultas = jest.fn<undefined, [ConsultaDeDocumentos]>();
+  readonly dashboard = new DashboardVazio();
   modoUso: 'RED' | 'GED' = MODO_USO.GED;
   private app: INestApplication | undefined;
   private endereco = '';
@@ -120,8 +129,12 @@ export class AppDeDocumentos {
         ClassificarDocumentosController,
         DossiesController,
         ArquivosController,
+        DashboardController,
       ],
       providers: [
+        DashboardService,
+        { provide: DASHBOARD_REPOSITORY, useValue: this.dashboard },
+        { provide: SubscriptionService, useValue: { findSingletonOrNull: () => Promise.resolve(null) } },
         DocumentsService,
         OpcoesDeAcessoService,
         UploadDocumentUseCase,
@@ -138,6 +151,14 @@ export class AppDeDocumentos {
         {
           provide: DOCUMENT_REPOSITORY,
           useValue: {
+            findAll: (consulta: ConsultaDeDocumentos) => {
+              this.consultas(consulta);
+              return Promise.resolve({ data: [], total: 0, page: 1, limit: 20 });
+            },
+            count: (consulta: ConsultaDeDocumentos) => {
+              this.consultas(consulta);
+              return Promise.resolve(0);
+            },
             findById: (id: string) => banco.manager.findOne(Document, { where: { id }, relations: DOCUMENT_RELATIONS }),
             findNomes: () => Promise.resolve({ departamentoNome: null, protocoladoPor: null }),
             update: atualizar,
@@ -177,7 +198,10 @@ export class AppDeDocumentos {
         })),
         {
           provide: ModoUsoService,
-          useValue: { permite: (modos: readonly string[]) => Promise.resolve(modos.includes(this.modoUso)) },
+          useValue: {
+            permite: (modos: readonly string[]) => Promise.resolve(modos.includes(this.modoUso)),
+            obterModoAtual: () => Promise.resolve({ modoUso: this.modoUso }),
+          },
         },
         { provide: TiposDocumentaisService, useValue: { assertSelecionavel: () => Promise.resolve() } },
         { provide: AuditLogsService, useValue: { log: this.auditoria } },
@@ -201,6 +225,8 @@ export class AppDeDocumentos {
     banco.limpar();
     this.modoUso = MODO_USO.GED;
     this.auditoria.mockClear();
+    this.consultas.mockClear();
+    this.dashboard.filtros.length = 0;
     this.guardar.mockClear();
     for (const [nome, id] of Object.entries(DEPARTAMENTOS)) banco.inserir(Department, { id, nome, isActive: true });
     banco.inserir(TipoDocumental, { id: TIPO_DOCUMENTAL_ID, nome: 'Contrato' });

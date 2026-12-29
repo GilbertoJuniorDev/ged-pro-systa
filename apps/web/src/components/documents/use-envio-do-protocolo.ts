@@ -16,7 +16,7 @@ export function useEnvioDoProtocolo(onRegistrado: (documento: DocumentoProtocola
   const [envioIds] = useState(() => new EnvioIds());
   const enviando = useRef(false);
 
-  function enviar(file: File, data: UploadDocumentFormData, departamentoId: string | undefined): void {
+  function enviar(file: File, data: UploadDocumentFormData, departamentoId: string): void {
     // O segundo clique chega antes de o botão ser desabilitado.
     if (enviando.current) return;
     enviando.current = true;

@@ -133,6 +133,7 @@ describe('Limites de tamanho (integration)', () => {
   const protocolar = (tamanho: number, nome = 'contrato.pdf') =>
     request(app.getHttpServer())
       .post('/documents')
+      .field('departamentoId', '11111111-1111-4111-8111-111111111111')
       .field('origem', 'NATO_DIGITAL')
       .field('tipoDocumentalId', '44444444-4444-4444-8444-444444444444')
       .attach('arquivo', Buffer.alloc(tamanho, 'a'), { filename: nome, contentType: 'application/pdf' });

@@ -33,12 +33,16 @@ export default async function SelecionarDepartamentoPage() {
     redirect('/');
   }
 
+  const { departamentoPerdido } = session.user;
+  const voltou = perfil?.departamentos.some(({ id }) => id === departamentoPerdido?.id);
+
   return (
     <DepartmentSelectorClient
       departamentos={
         perfil?.departamentos.map(({ id, nome, sigla, icone, cor }) => ({ id, nome, sigla, icone, cor })) ?? null
       }
       semDepartamento={perfil ? semDepartamentoDe(perfil) : 'PEDIR_ACESSO'}
+      perdido={voltou ? undefined : departamentoPerdido?.nome}
       name={session.user.name ?? ''}
     />
   );

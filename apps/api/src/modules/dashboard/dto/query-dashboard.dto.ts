@@ -1,8 +1,3 @@
-import { IsOptional, IsUUID } from 'class-validator';
+import { NoDepartamentoDto } from '../../acesso/dto/no-departamento.dto';
 
-export class QueryDashboardDto {
-  // Ausente = tudo o que o usuário vê.
-  @IsOptional()
-  @IsUUID()
-  readonly departamentoId?: string;
-}
+export class QueryDashboardDto extends NoDepartamentoDto {}

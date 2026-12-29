@@ -1,10 +1,11 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
 import { Department, User } from '@ged/database';
 import {
   PERMISSOES_DA_EMPRESA,
   PERMISSOES_DO_DEPARTAMENTO,
+  RECUSA_DE_DEPARTAMENTO,
   type JwtPayload,
   type MeResponseDto,
 } from '@ged/types';
@@ -43,6 +44,21 @@ export class ContaAtualService {
     return departamentoAtivoId !== undefined && (await this.trabalhaEm(departamentoAtivoId, acesso))
       ? { ...acesso, departamentoAtivoId }
       : acesso;
+  }
+
+  /**
+   * Só segue se a pessoa pode trabalhar no departamento. Sem acesso, inativo e inexistente dão a mesma
+   * recusa, também a quem acessa todos. Nas rotas, use por `@ExigeDepartamento`.
+   */
+  async exigirDepartamento(departamentoId: string, user: JwtPayload): Promise<void> {
+    const id = departamentoId.toLowerCase();
+    const alcanca = temNoDepartamento(await this.acesso(user), 'VISUALIZAR', id);
+    if (!alcanca || !(await this.dataSource.manager.existsBy(Department, { id, isActive: true }))) {
+      throw new ForbiddenException({
+        message: 'Você não tem acesso a este departamento',
+        details: { recusa: RECUSA_DE_DEPARTAMENTO },
+      });
+    }
   }
 
   // Pelo perfil nele, e não por acessar todos. O mapa vem antes: só um id do banco chega à consulta.

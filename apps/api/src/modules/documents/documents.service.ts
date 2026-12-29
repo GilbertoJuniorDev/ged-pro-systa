@@ -486,13 +486,9 @@ export class DocumentsService {
 
   async upload(dto: UploadDocumentData, file: Express.Multer.File): Promise<DocumentoProtocolado> {
     const acesso = await this.contaAtual.acesso(dto.actingUser);
-    const departamentoId = dto.departamentoId ?? null;
+    const { departamentoId } = dto;
     if (!podeNoDestino(acesso, 'PROTOCOLAR', departamentoId)) {
-      throw new ForbiddenException(
-        departamentoId === null
-          ? 'Você não tem permissão para protocolar sem departamento'
-          : 'Você não tem permissão para protocolar neste departamento',
-      );
+      throw new ForbiddenException('Você não tem permissão para protocolar neste departamento');
     }
     // Antes de guardar o Conteúdo: sem permissão, nada do envio é aproveitado.
     if (abreOuFechaMais(dto) && !podeNoDestino(acesso, 'GERENCIAR_NIVEL_ACESSO', departamentoId)) {

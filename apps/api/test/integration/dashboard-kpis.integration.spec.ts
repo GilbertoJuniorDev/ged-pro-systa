@@ -222,7 +222,7 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
   let repo: InMemoryDashboardRepository;
   let modoUso: ModoUso;
 
-  function resumo(role: Role = 'ADMIN', query: Record<string, string> = {}): request.Test {
+  function resumo(role: Role = 'ADMIN', query: Record<string, string> = { departamentoId: MEU }): request.Test {
     const token = jwtService.sign({ sub: 'u-1', email: 'u@ged.local', role });
     return request(app.getHttpServer())
       .get('/dashboard/summary')
@@ -409,7 +409,7 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
       await resumo('ADMIN', { departamentoId: 'financeiro' }).expect(400);
     });
 
-    it('should keep counting everything the user sees without the parameter, adding only new fields', async () => {
+    it('should count in it what the user sees, with the same fields as always', async () => {
       repo.documentos = [documento()];
 
       const { body } = await resumo('VIEWER').expect(200);
@@ -417,7 +417,7 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
       expect(repo.filtros).toEqual([
         {
           acesso: acessoDoToken({ sub: 'u-1', email: 'u@ged.local', role: 'VIEWER' }, [MEU]),
-          departamentoId: undefined,
+          departamentoId: MEU,
         },
       ]);
       const {

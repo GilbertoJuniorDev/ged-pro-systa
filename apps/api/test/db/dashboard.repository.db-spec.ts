@@ -23,15 +23,15 @@ import { createTestDataSource } from './test-database';
 // Contra Postgres real: o SQL cru do DashboardRepository (CASE/COALESCE/make_interval e o
 // fragmento de escopo) só é validado executando. Cada teste roda numa transação revertida.
 
-// Quem acessa todos os departamentos e quem tem perfil só nestes.
-const TODOS: DashboardFiltro = {
+// O departamento do Dashboard, para quem acessa todos e para quem tem perfil só num deles.
+const deTodos = (departamentoId: string): DashboardFiltro => ({
   acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'admin@teste.local', role: 'ADMIN' }),
-};
-function soDe(...departamentoIds: readonly string[]): DashboardFiltro {
-  return {
-    acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'x@teste.local', role: 'VIEWER' }, departamentoIds),
-  };
-}
+  departamentoId,
+});
+const comPerfilEm = (perfilEm: string, departamentoId: string): DashboardFiltro => ({
+  acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'x@teste.local', role: 'VIEWER' }, [perfilEm]),
+  departamentoId,
+});
 
 function anosAtras(anos: number): Date {
   const data = new Date();
@@ -237,7 +237,7 @@ describe('DashboardRepository (Postgres)', () => {
         excluidoEm: new Date(),
       });
 
-      await expect(repository.countAptosTransferencia(TODOS)).resolves.toBe(2);
+      await expect(repository.countAptosTransferencia(deTodos(departamento.id))).resolves.toBe(2);
     });
 
     it('should apply the access scope', async () => {
@@ -263,8 +263,10 @@ describe('DashboardRepository (Postgres)', () => {
         });
       }
 
-      await expect(repository.countAptosTransferencia(soDe(meu.id))).resolves.toBe(1);
-      await expect(repository.countAptosTransferencia(TODOS)).resolves.toBe(2);
+      await expect(repository.countAptosTransferencia(comPerfilEm(meu.id, meu.id))).resolves.toBe(1);
+      await expect(repository.countAptosTransferencia(comPerfilEm(meu.id, outro.id))).resolves.toBe(0);
+      await expect(repository.countAptosTransferencia(deTodos(meu.id))).resolves.toBe(1);
+      await expect(repository.countAptosTransferencia(deTodos(outro.id))).resolves.toBe(1);
     });
   });
 
@@ -286,15 +288,15 @@ describe('DashboardRepository (Postgres)', () => {
       await seed.document({ ...base, faseDesde: anosAtras(1) });
       await seed.document({ ...base, faseDesde: anosAtras(4), fase: DOCUMENT_FASE.CORRENTE });
 
-      await expect(repository.countAguardandoDestinacao(TODOS)).resolves.toBe(1);
+      await expect(repository.countAguardandoDestinacao(deTodos(departamento.id))).resolves.toBe(1);
     });
   });
 
-  // Toda consulta do summary precisa executar no Postgres, com e sem escopo — é o que pega
+  // Toda consulta do summary precisa executar no Postgres, para quem acessa todos e para quem não — é o que pega
   // erro de SQL cru (alias, coluna, bind), que os testes com repositório fake não veem.
   describe.each<[string, DashboardFiltro]>([
-    ['todos os departamentos', TODOS],
-    ['nenhum departamento', soDe()],
+    ['quem acessa todos os departamentos', deTodos(crypto.randomUUID())],
+    ['quem não tem perfil no departamento', comPerfilEm(crypto.randomUUID(), crypto.randomUUID())],
   ])('todas as consultas (%s)', (_nome, filtro) => {
     it('should execute every query without SQL errors', async () => {
       // Em sequência: a transação do teste usa uma única conexão.

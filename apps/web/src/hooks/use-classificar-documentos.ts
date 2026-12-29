@@ -17,13 +17,14 @@ import { invalidarAcervo } from './invalidar-acervo';
 const FILA_KEY = 'classificar-documentos';
 
 export interface FiltroFila {
-  departamentoId?: string;
+  /** Sem ele, não há consulta: a API o exige. */
+  departamentoId: string | undefined;
   page?: number;
   limit?: number;
 }
 
 export interface FiltroFilaDocumentos extends FiltroFila {
-  /** Junto com `departamentoId`: traz também os Documentos sem departamento. */
+  /** Traz também os Documentos sem departamento. */
   incluirSemDepartamento?: boolean;
 }
 
@@ -38,7 +39,7 @@ function query(filtro: FiltroFilaDocumentos): string {
 }
 
 /** Dossiês sem Classe — fila Classificar documentos (só GED). */
-export function useFilaDossies(filtro: FiltroFila = {}) {
+export function useFilaDossies(filtro: FiltroFila) {
   const { data: session } = useSession();
   return useQuery({
     queryKey: [FILA_KEY, 'dossies', filtro],
@@ -46,12 +47,12 @@ export function useFilaDossies(filtro: FiltroFila = {}) {
       apiClient.get<PaginatedResult<DossieNaFilaDto>>(`/classificar-documentos/dossies${query(filtro)}`, {
         token: session?.user?.accessToken,
       }),
-    enabled: !!session?.user?.accessToken,
+    enabled: !!session?.user?.accessToken && !!filtro.departamentoId,
   });
 }
 
 /** Documentos avulsos sem Classe — fila Classificar documentos (só GED). */
-export function useFilaDocumentos(filtro: FiltroFilaDocumentos = {}) {
+export function useFilaDocumentos(filtro: FiltroFilaDocumentos) {
   const { data: session } = useSession();
   return useQuery({
     queryKey: [FILA_KEY, 'documentos', filtro],
@@ -60,7 +61,7 @@ export function useFilaDocumentos(filtro: FiltroFilaDocumentos = {}) {
         `/classificar-documentos/documentos${query(filtro)}`,
         { token: session?.user?.accessToken },
       ),
-    enabled: !!session?.user?.accessToken,
+    enabled: !!session?.user?.accessToken && !!filtro.departamentoId,
   });
 }
 

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DepartamentoAdicionalInput, OpcoesDeAcessoDto } from '@ged/types';
 import { apiClient } from '../lib/api-client';
 import { downloadFile } from '../lib/download';
@@ -20,13 +20,15 @@ import type {
   UpdateDocumentInput,
 } from '../types';
 import { invalidarAcervo } from './invalidar-acervo';
+import { anterioresDoDepartamento } from './no-departamento-ativo';
 import { useActiveDepartment } from './use-active-department';
 
 export interface DocumentFilters {
-  departamentoId?: string;
+  /** Sem ele, não há consulta: a API o exige em toda lista e todo total. */
+  departamentoId: string | undefined;
   dossieId?: string;
   semDossie?: boolean;
-  /** Junto com `departamentoId`: traz também os Documentos sem departamento. */
+  /** Traz também os Documentos sem departamento. */
   incluirSemDepartamento?: boolean;
   classeId?: string;
   fase?: DocumentFase;
@@ -55,7 +57,7 @@ export interface UploadDocumentPayload {
   descricao?: string | null;
   validade?: string | null;
   nivelAcesso?: NivelAcesso;
-  departamentoId?: string;
+  departamentoId: string;
   classeId?: string;
   dossieId?: string | null;
   destaque?: boolean;
@@ -89,7 +91,7 @@ function buildQueryString(filters: DocumentFilters): string {
   return qs ? `?${qs}` : '';
 }
 
-export function useDocuments(filters: DocumentFilters = {}) {
+export function useDocuments(filters: DocumentFilters) {
   const { data: session } = useSession();
 
   return useQuery({
@@ -98,12 +100,12 @@ export function useDocuments(filters: DocumentFilters = {}) {
       apiClient.get<PaginatedDocuments>(`/documents${buildQueryString(filters)}`, {
         token: session?.user?.accessToken,
       }),
-    enabled: !!session?.user?.accessToken,
+    enabled: !!session?.user?.accessToken && !!filters.departamentoId,
   });
 }
 
 /**
- * Totais gerais dos filtros da lista, iguais em qualquer página. Ao trocar de filtro, `data` segue
+ * Totais gerais dos filtros da lista, iguais em qualquer página. Ao trocar de filtro no departamento, `data` segue
  * com os anteriores (`isPlaceholderData`) até os novos chegarem: não os mostre como atuais.
  */
 export function useDocumentosIndicadores(filters: Omit<DocumentFilters, 'page' | 'limit'>) {
@@ -115,8 +117,8 @@ export function useDocumentosIndicadores(filters: Omit<DocumentFilters, 'page' |
       apiClient.get<DocumentosIndicadoresDto>(`/documents/indicadores${buildQueryString(filters)}`, {
         token: session?.user?.accessToken,
       }),
-    enabled: !!session?.user?.accessToken,
-    placeholderData: keepPreviousData,
+    enabled: !!session?.user?.accessToken && !!filters.departamentoId,
+    placeholderData: anterioresDoDepartamento(filters.departamentoId),
   });
 }
 
@@ -150,7 +152,7 @@ export function useUploadDocument() {
       if (payload.descricao) formData.append('descricao', payload.descricao);
       if (payload.validade) formData.append('validade', payload.validade);
       if (payload.nivelAcesso) formData.append('nivelAcesso', payload.nivelAcesso);
-      if (payload.departamentoId) formData.append('departamentoId', payload.departamentoId);
+      formData.append('departamentoId', payload.departamentoId);
       if (payload.classeId) formData.append('classeId', payload.classeId);
       if (payload.dossieId) formData.append('dossieId', payload.dossieId);
       if (payload.destaque !== undefined) formData.append('destaque', String(payload.destaque));

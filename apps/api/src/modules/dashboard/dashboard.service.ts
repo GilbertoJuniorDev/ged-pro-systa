@@ -1,11 +1,10 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { ArmazenamentoEmpresa, DashboardDocumentosPorMes } from '@ged/types';
 import type { JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
-import { temNoDepartamento } from '../acesso/acesso';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import { DASHBOARD_REPOSITORY } from './interfaces/dashboard-repository.interface';
 import type {
@@ -35,18 +34,15 @@ export class DashboardService {
     private readonly contaAtual: ContaAtualService,
   ) {}
 
-  // Com departamentoId, só o que é dele; sem, tudo o que o usuário vê.
+  // O que a pessoa vê no departamento.
   async getSummary(
     user: JwtPayload,
-    departamentoId?: string,
+    departamentoId: string,
   ): Promise<DashboardSummaryResponseDto> {
     const [acesso, { modoUso }] = await Promise.all([
       this.contaAtual.acesso(user),
       this.modoUsoService.obterModoAtual(),
     ]);
-    if (departamentoId !== undefined && !temNoDepartamento(acesso, 'VISUALIZAR', departamentoId)) {
-      throw new ForbiddenException('Você não tem acesso a este departamento');
-    }
     const filtro: DashboardFiltro = { acesso, departamentoId };
     const meses = this.lastMonthKeys(MESES_HISTORICO);
 
