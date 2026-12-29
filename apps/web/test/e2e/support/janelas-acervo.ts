@@ -129,7 +129,10 @@ export const JANELAS_ACERVO: readonly JanelaAcervo[] = [
     acao: 'Recusar',
     simular: {
       api: /:\d+\/documents\/exclusoes-pendentes\?(?!_rsc)/,
-      campos: { exclusaoPendente: { solicitadaEm: '2026-06-15T12:00:00Z', solicitadaPor: 'outro', motivo: 'Duplicado' } },
+      campos: {
+        exclusaoPendente: { solicitadaEm: '2026-06-15T12:00:00Z', solicitadaPor: 'outro', motivo: 'Duplicado' },
+        acoes: ['APROVAR_EXCLUSAO'],
+      },
     },
     ...motivo('Motivo da recusa'),
   },
