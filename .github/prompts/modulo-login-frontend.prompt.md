@@ -3,6 +3,8 @@ agent: agent
 description: Implementa o frontend completo de autenticação (login page, Auth.js, API client, providers, middleware, testes unitários e E2E) no GED Pro
 ---
 
+> **Histórico.** Papéis (`role`), `@Roles`, módulos e permissões por pessoa não existem mais: o acesso vem dos perfis ([ADR 0006](../../docs/adr/0006-permissoes-por-perfil-e-departamento.md)).
+
 Implemente a feature de autenticação no frontend do GED Pro, do zero.
 Siga estritamente as regras de:
 - #file:.github/instructions/frontend.instructions.md

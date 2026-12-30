@@ -3,6 +3,8 @@ agent: agent
 description: Implementa o módulo de configurações administrativas (acesso exclusivo ao usuário ADMIN) com criação de usuários no GED Pro
 ---
 
+> **Histórico.** Papéis (`role`), `@Roles`, módulos e permissões por pessoa não existem mais: o acesso vem dos perfis ([ADR 0006](../../docs/adr/0006-permissoes-por-perfil-e-departamento.md)).
+
 Implemente o módulo de configurações administrativas no GED Pro.
 Siga estritamente as regras de:
 - #file:.github/instructions/backend.instructions.md

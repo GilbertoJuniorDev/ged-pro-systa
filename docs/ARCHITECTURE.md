@@ -31,7 +31,7 @@
 
 O **GED Pro** é uma aplicação corporativa para controle, organização, armazenamento e acesso a documentos digitais. Oferece:
 
-- Autenticação e controle de acesso baseado em papéis (RBAC)
+- Autenticação e controle de acesso por perfil da empresa e do departamento (ADR 0006)
 - Upload, versionamento e download de documentos
 - Categorização e pesquisa avançada de documentos
 - Painel administrativo para gestão de usuários e permissões
@@ -215,13 +215,11 @@ apps/api/
 │   ├── common/
 │   │   ├── decorators/
 │   │   │   ├── current-user.decorator.ts
-│   │   │   ├── public.decorator.ts
-│   │   │   └── roles.decorator.ts
+│   │   │   └── public.decorator.ts
 │   │   ├── filters/
 │   │   │   └── http-exception.filter.ts    # Global exception filter
 │   │   ├── guards/
-│   │   │   ├── jwt-auth.guard.ts
-│   │   │   └── roles.guard.ts
+│   │   │   └── jwt-auth.guard.ts
 │   │   ├── interceptors/
 │   │   │   ├── logging.interceptor.ts
 │   │   │   └── transform.interceptor.ts    # Padroniza o response body
@@ -390,12 +388,6 @@ import {
   UpdateDateColumn, OneToMany,
 } from 'typeorm';
 
-export enum Role {
-  ADMIN = 'ADMIN',
-  MANAGER = 'MANAGER',
-  VIEWER = 'VIEWER',
-}
-
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -409,9 +401,6 @@ export class User {
 
   @Column({ name: 'password_hash' })
   passwordHash: string;
-
-  @Column({ type: 'enum', enum: Role, default: Role.VIEWER })
-  role: Role;
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
@@ -1053,7 +1042,7 @@ pnpm --filter=api test:cov
 | Funções / Métodos | `camelCase` | `uploadDocument()`, `findById()` |
 | Variáveis / Parâmetros | `camelCase` | `documentId`, `uploadedAt` |
 | Constantes globais | `SCREAMING_SNAKE_CASE` | `MAX_FILE_SIZE_MB` |
-| Enums | `PascalCase` (nome) + `SCREAMING_SNAKE_CASE` (valores) | `Role.ADMIN` |
+| Enums | `PascalCase` (nome) + `SCREAMING_SNAKE_CASE` (valores) | `MODO_USO.RED` |
 | Colunas do banco | `snake_case` (via `@Column({ name })`) | `created_at`, `file_name` |
 | Tabelas do banco | `snake_case` plural | `documents`, `refresh_tokens` |
 
