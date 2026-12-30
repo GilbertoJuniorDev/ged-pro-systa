@@ -86,8 +86,8 @@ describe('UserMenu', () => {
     openMenu({ compact: true });
 
     expect(screen.getByRole('button', { name: 'Menu de João Silva' })).toBeInTheDocument();
-    // As iniciais são enfeite: lidas como texto, não caberiam no nome do botão.
-    expect(screen.getByText('JS')).toHaveAttribute('aria-hidden', 'true');
+    // Sem aria-label sobre as iniciais à vista: o nome vem de um texto do próprio botão.
+    expect(screen.getByRole('button', { name: 'Menu de João Silva' })).not.toHaveAttribute('aria-label');
   });
 
   it('should display user initials in avatar', () => {

@@ -137,6 +137,7 @@ it('o que aparece num item desabilitado cabe no nome dele, e o motivo fica na de
 
   const item = screen.getByRole('menuitem', { name: 'Excluir' });
   expect(item).toHaveAccessibleDescription('É você.');
-  // Fora da árvore do nome: senão o texto visível não caberia no nome.
-  expect(screen.getByText('É você.')).toHaveAttribute('aria-hidden', 'true');
+  // O texto visível dentro do botão é o nome dele: o motivo fica ao lado, não dentro.
+  expect(item).toHaveTextContent(/^Excluir$/);
+  expect(screen.getByText('É você.')).toBeVisible();
 });

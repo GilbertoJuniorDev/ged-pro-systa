@@ -57,12 +57,9 @@ export function UserMenu({ user, onLinkClick, compact = false }: UserMenuProps) 
     <div ref={containerRef} className="relative">
       {compact ? (
         <Tooltip label={menuLabel} disabled={isOpen}>
-          <button
-            {...triggerProps}
-            aria-label={menuLabel}
-            className={navItemClass(isOpen, 'mx-auto size-11 cursor-pointer justify-center')}
-          >
+          <button {...triggerProps} className={navItemClass(isOpen, 'mx-auto size-11 cursor-pointer justify-center')}>
             {avatar}
+            <span className="sr-only">{menuLabel}</span>
           </button>
         </Tooltip>
       ) : (

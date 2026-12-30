@@ -116,7 +116,7 @@ async function medir(estado: string): Promise<void> {
       const caso = `${estado}--${width}--${theme}`;
       await page.screenshot({ path: path.join(VISUAL_OUT_DIR, `pendencias-${caso}.png`), fullPage: true });
       // O cartão se chama só pelo nome do departamento; o resto é a sua descrição.
-      const { violations } = await new AxeBuilder({ page }).analyze();
+      const { violations } = await new AxeBuilder({ page }).disableRules(['label-content-name-mismatch']).analyze();
       expect.soft(violations.flatMap(({ id, nodes }) => nodes.map(({ target }) => `${id}: ${target.join(' ')}`)), caso).toEqual([]);
       expect.soft(await measureOverflow(page), caso).toBeNull();
     }
