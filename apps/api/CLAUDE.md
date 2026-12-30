@@ -40,7 +40,8 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - O token só diz quem é: `ContaAtualService` (`modules/acesso/`) relê a conta no banco a cada pedido. Quem foi desativado ou excluído recebe 401, e perfil dado ou retirado vale no pedido seguinte.
 - **Senha**: só a própria pessoa cria a dela, pelo Convite (`modules/convites/`) ou pela recuperação. Nenhuma rota recebe a senha de outra. O cadastro e `POST /users/:id/convite` geram o Convite (`novoConvite`): o código vai só no link do e-mail, depois do `#`, e o banco guarda o resumo; não o ponha em resposta, log nem Auditoria. Quem tem Convite pendente (`users.convite_pendente`, sem `password_hash`) não entra, não renova sessão, não recupera senha e não conta como Administrador ativo.
 - **E-mail que falha não é erro**: o que foi gravado fica, e a resposta diz se saiu (`convite.enviado`). No log, só `codigoDaFalha(error)`: a mensagem do servidor pode repetir o link.
-- **Sessão**: `refresh_tokens` guarda o resumo de cada refresh token (`resumoDaSessao`). Renovar abre outra e deixa a anterior valer por um minuto, para os pedidos que já tinham saído com ela; sair, trocar a senha e desativar encerram na hora. Prova: `test/db/sessoes.db-spec.ts`.
+- **E-mail**: vale sem distinguir maiúsculas. Quem procura uma pessoa por ele usa `mesmoEmail` (`users/mesmo-email.ts`), nunca a igualdade; o cadastro grava em minúsculas. Entre pessoas antigas que só diferem nisso, entra a que escreve o próprio e-mail como está gravado.
+- **Sessão**: `refresh_tokens` guarda o resumo de cada refresh token (`resumoDoToken`). Renovar abre a seguinte e deixa a anterior valer por um minuto, para os pedidos que já tinham saído com ela: todos recebem essa mesma seguinte. Entrar, renovar e trocar a senha travam a pessoa (`travarPessoa`); sair, trocar a senha e desativar encerram na hora. Prova: `test/db/sessoes.db-spec.ts`.
 - O 401 dado antes da rota traz `details.recusa = RECUSA_DO_TOKEN`, e só esse a web repete, com a sessão renovada. Não o use num 401 decidido pela rota.
 
 ## Perfis (ADR 0006)
@@ -82,6 +83,7 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 ## Contrato HTTP
 
 - Input: DTO com `class-validator` (`ValidationPipe` global é `whitelist + forbidNonWhitelisted + transform` — campos desconhecidos são rejeitados). Campos `readonly`.
+- O que vale para qualquer rota está em duas peças globais, não em cada uma: `EntradaPipe` (`common/pipes/entrada.pipe.ts`) recusa com 400 o id malformado no caminho e o texto que o banco não grava, e deixa os ids em minúsculas; `comoExcecaoHttp` (`common/filters/erro-do-pedido.ts`) responde 400 quando o banco recusa um valor do pedido (nulo, fora do intervalo, id que não existe). Id no corpo ou na consulta leva `@IsUUID`. Prova: `test/integration/entrada-malformada.integration.spec.ts`.
 - Output: Response DTO plano com `constructor(partial) { Object.assign(this, partial) }` — nunca vazar a entidade crua.
 - Sucesso é envelopado por `TransformInterceptor` → `{ success, data, message, timestamp }`.
 - Erro: lançar exceção Nest padrão (`NotFoundException`, `ConflictException`, `BadRequestException`, `ForbiddenException`) com **mensagem em PT-BR**; `AllExceptionsFilter` formata `{ success:false, error:{ code, message, statusCode } }` e persiste em Mongo `error_logs`.
@@ -114,6 +116,7 @@ Em ações de escrita, disparar (fire-and-forget):
 void this.auditLogsService.log({ usuarioId, acao, entidade, entidadeId, dadosAnteriores, dadosNovos, ipCliente, userAgent });
 ```
 
+- `entidadeId` é o id do registro carregado, nunca o do endereço. Se a gravação falhar, o ato segue e o motivo vai para o log.
 - `entidade: 'Document'` exige `nivelAcesso`, o que o Documento tem depois do ato (na purga, o que tinha ao ser apagado: `apagarSeExpirado` o devolve). Sem ele não compila. Um registro por Documento, nunca um com vários.
 - `GET /audit-logs` pede `CONSULTAR_AUDITORIA`. De um Documento que é ou foi Sigiloso e a pessoa não pode abrir, a resposta traz só quem, o quê e quando, com `itemSigiloso: true`, sem o `entidadeId` e sem os dados. Vale para o Administrador e o Super Admin.
 - Quem decide é `SigilososNaAuditoria` (`audit-logs/sigilosos-na-auditoria.ts`), com `podeNoDocumento` e o Documento como está hoje. Se ele não existe mais, vale o nível guardado: basta um registro dele dizer Sigiloso, ou o próprio não dizer nível nenhum, para ocultar. São leituras fixas por página, não por linha.

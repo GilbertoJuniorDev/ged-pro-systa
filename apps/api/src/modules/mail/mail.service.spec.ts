@@ -27,7 +27,7 @@ describe('MailService', () => {
   describe('sendPasswordReset', () => {
     it('should call mailerService.sendMail with correct parameters', async () => {
       const to = 'user@ged.local';
-      const resetUrl = 'http://localhost:3000/reset-password?token=abc123';
+      const resetUrl = 'http://localhost:3000/reset-password#token=abc123';
       const name = 'Test User';
 
       await service.sendPasswordReset(to, resetUrl, name);
@@ -146,7 +146,7 @@ describe('MailService', () => {
   describe('sendPasswordReset', () => {
     it('should call mailerService.sendMail with correct parameters', async () => {
       const to = 'user@ged.local';
-      const resetUrl = 'http://localhost:3000/reset-password?token=abc123';
+      const resetUrl = 'http://localhost:3000/reset-password#token=abc123';
       const name = 'Test User';
 
       await service.sendPasswordReset(to, resetUrl, name);
