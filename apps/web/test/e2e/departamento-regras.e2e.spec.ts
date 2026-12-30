@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import {
+  MODO_USO,
   PERFIL_PRONTO,
   type ArquivoDto,
   type ClasseDto,
@@ -15,11 +16,13 @@ import { pessoaCom } from './support/convite';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { medir } from './support/medir';
 import { connectApi } from './support/visual-api';
+import { createModeSwitcher } from './support/visual-mode';
+import { ORIGINAL_MODE_FILE } from './support/visual-state';
 
 /**
  * As regras do departamento na tela: Responsável, sigla travada, remoção recusada com oferta de inativar e o que
  * ele guarda aberto por link, só para leitura. Cria um departamento com o prefixo abaixo e o apaga no fim, com o
- * Arquivo e o Dossiê; o Documento passa ao Financeiro. Cria também uma pessoa com perfil só nele, que fica
+ * Arquivo e o Dossiê; o Documento passa ao Financeiro e vai para a Lixeira. Cria também uma pessoa com perfil só nele, que fica
  * desativada. Faz 2 logins.
  */
 
@@ -49,6 +52,20 @@ async function acao(nome: string): Promise<void> {
   await page.getByRole('menuitem', { name: nome }).click();
 }
 
+/** Pela Lixeira do RED: no GED, a exclusão pede outra pessoa para aprovar. */
+async function excluirDocumentos(departamento: string): Promise<void> {
+  const busca = new URLSearchParams({ departamentoId: departamento, search: PREFIXO, limit: '100' });
+  const { data } = await api<{ data: readonly DocumentDto[] }>('GET', `/documents?${busca}`);
+  if (data.length === 0) return;
+  const modo = createModeSwitcher(await connectApi(context.request), ORIGINAL_MODE_FILE);
+  try {
+    await modo.ensure(MODO_USO.RED);
+    for (const { id } of data) await api('DELETE', `/documents/${id}`, { motivo: 'Fim do e2e' });
+  } finally {
+    await modo.restore();
+  }
+}
+
 async function limpar(): Promise<void> {
   const todos = await api<readonly DepartmentListItemDto[]>('GET', '/departments');
   const pessoa = (await api<readonly UserDto[]>('GET', '/users')).find(({ email }) => email === PESSOA.email);
@@ -68,6 +85,7 @@ async function limpar(): Promise<void> {
     for (const d of await de<ArquivoDto>('/arquivos')) await api('DELETE', `/arquivos/${d.id}`);
     await api('DELETE', `/departments/${id}`);
   }
+  if (fin) await excluirDocumentos(fin.id);
 }
 
 test.beforeAll(async ({ browser }) => {
