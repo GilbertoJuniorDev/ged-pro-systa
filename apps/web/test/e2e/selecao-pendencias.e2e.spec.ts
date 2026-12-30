@@ -55,7 +55,12 @@ const perfisDosDois = () =>
 const cartoes = (tela: Page = page) => tela.getByRole('list', { name: 'Departamentos' }).getByRole('button');
 const cartao = (nome: string, tela: Page = page) => cartoes(tela).filter({ hasText: nome });
 const emGed = async () => (await comoAdmin<ModoUsoDto>('GET', '/modo-uso')).modoUso === MODO_USO.GED;
-const mudarModo = (modoUso: ModoUso) => comoAdmin('PATCH', '/modo-uso', { modoUso });
+/** A API recusa a troca para o modo em que já está. */
+async function mudarModo(modoUso: ModoUso): Promise<void> {
+  if ((await comoAdmin<ModoUsoDto>('GET', '/modo-uso')).modoUso !== modoUso) {
+    await comoAdmin('PATCH', '/modo-uso', { modoUso });
+  }
+}
 
 const quantos = (total: number, um: string, varios: string) => `${total} ${total === 1 ? um : varios}`;
 
@@ -78,6 +83,18 @@ async function pelasListas(departamentoId: string, abreFila: boolean): Promise<s
 /** Voltar à aba: é quando a tela aberta relê o que pode ter mudado. */
 const voltarAAba = () => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
 
+/** Segura os pedidos das contagens até chamar o que devolve. */
+async function segurarContagens(): Promise<() => void> {
+  let liberar = () => {};
+  const seguro = new Promise<void>((resolve) => (liberar = resolve));
+  await page.route(PENDENCIAS, async (rota) => {
+    await seguro;
+    // A tela que o pediu pode já ter saído.
+    await rota.continue().catch(() => undefined);
+  });
+  return liberar;
+}
+
 async function irASelecao(): Promise<void> {
   await page.goto('/selecionar-departamento');
   await expect(cartoes().first()).toBeVisible();
@@ -86,6 +103,8 @@ async function irASelecao(): Promise<void> {
 async function medir(estado: string): Promise<void> {
   mkdirSync(VISUAL_OUT_DIR, { recursive: true });
   const original = await page.evaluate(() => document.documentElement.className);
+  // Sem transições: o print sai com as cores do Tema, e não a meio caminho.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const width of LARGURAS) {
     await page.setViewportSize({ width, height: 900 });
     for (const theme of THEME_MODES) {
@@ -104,6 +123,7 @@ async function medir(estado: string): Promise<void> {
   }
   await page.evaluate((classes) => (document.documentElement.className = classes), original);
   await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: null });
 }
 
 async function entrar(): Promise<void> {
@@ -179,12 +199,7 @@ test('cada cartão diz o perfil e as pendências das listas da própria pessoa',
 });
 
 test('contagem lenta: os cartões aparecem e funcionam antes dela, sem zero', async () => {
-  let liberar = () => {};
-  const seguro = new Promise<void>((resolve) => (liberar = resolve));
-  await page.route(PENDENCIAS, async (rota) => {
-    await seguro;
-    await rota.continue();
-  });
+  const liberar = await segurarContagens();
   try {
     await irASelecao();
     for (const nome of [fin.nome, rh.nome]) {
@@ -197,7 +212,7 @@ test('contagem lenta: os cartões aparecem e funcionam antes dela, sem zero', as
     await expect(page.getByRole('region', { name: 'Departamento ativo' })).toContainText(rh.nome);
   } finally {
     liberar();
-    await page.unroute(PENDENCIAS);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
 });
 
@@ -249,12 +264,7 @@ test('sair e entrar outra pessoa no mesmo navegador não mostra as contagens da 
   await page.getByRole('button', { name: 'Sair' }).click();
   await expect(page).toHaveURL(/\/login/);
 
-  let liberar = () => {};
-  const seguro = new Promise<void>((resolve) => (liberar = resolve));
-  await page.route(PENDENCIAS, async (rota) => {
-    await seguro;
-    await rota.continue();
-  });
+  const liberar = await segurarContagens();
   try {
     await page.fill('[data-testid="email"]', process.env['SEED_ADMIN_EMAIL'] ?? '');
     await page.fill('[data-testid="password"]', process.env['SEED_ADMIN_PASSWORD'] ?? '');
@@ -268,6 +278,6 @@ test('sair e entrar outra pessoa no mesmo navegador não mostra as contagens da 
   }
   // O Super Admin abre a fila em todos: no RH há o que classificar, que a outra pessoa não via.
   await expect(cartao(rh.nome)).toContainText('para classificar', { timeout: 30_000 });
-  await page.unroute(PENDENCIAS);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
   await medir('todos');
 });
