@@ -194,6 +194,14 @@ describe('ConfidentialitySection', () => {
       expect(screen.getByText('Só você vai poder abrir este documento.')).toBeInTheDocument();
     });
 
+    it('should say that being released includes downloading', () => {
+      abrir([ANA.id]);
+
+      expect(
+        screen.getByText('A liberação inclui baixar o documento, mesmo sem a permissão “Baixar”.'),
+      ).toBeInTheDocument();
+    });
+
     it('should already include who protocolou when the level becomes Sigiloso', () => {
       const onChange = jest.fn();
       render(

@@ -27,7 +27,7 @@ function listar(nomes: readonly string[]): string {
   return emLista.format([...nomes.slice(0, MAXIMO_DE_NOMES), `mais ${mais} pessoas`]);
 }
 
-/** Quem é liberado para abrir um Documento Sigiloso, e quem vai poder abri-lo assim. */
+/** Quem é liberado para abrir e baixar um Documento Sigiloso, e quem vai poder abri-lo assim. */
 export function PessoasLiberadasField({ opcoes, autor, values, onChange, error }: Props) {
   const { user } = useAuth();
   const euId = user?.id ?? '';
@@ -74,6 +74,9 @@ export function PessoasLiberadasField({ opcoes, autor, values, onChange, error }
           error={!!error}
         />
         {error && <p className="mt-1 text-xs text-danger">{error}</p>}
+        <p className="mt-1 text-xs text-muted-foreground">
+          A liberação inclui baixar o documento, mesmo sem a permissão “Baixar”.
+        </p>
         {ocultas.length > 0 && (
           <p className="mt-1 text-xs text-muted-foreground">
             {ocultas.length === 1

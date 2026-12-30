@@ -235,6 +235,28 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     await documento('Dossiê aberto', { ...porDossie, dossie_id: aberto });
   }
 
+  /** Um de cada estado do RH, também compartilhado com o Financeiro. */
+  async function compartilhados(): Promise<void> {
+    const { classeId, id } = await temporalidade('997.3');
+    const classificado = { classe_id: classeId, temporalidade_id: id };
+    const estados: Record<string, Record<string, unknown>> = {
+      'sem Classe': {},
+      vencido: { validade: '2020-01-01', nivel_acesso: 'RESTRITO' },
+      apto: { ...classificado, data_documento: '2026-06-01', nivel_acesso: 'RESTRITO' },
+      'aguardando destinação': { ...classificado, fase: 'INTERMEDIARIA', fase_desde: '2026-06-01' },
+      sigiloso: { nivel_acesso: 'SIGILOSO', validade: '2020-01-01' },
+      'na Lixeira': { excluido_em: new Date(), motivo_exclusao: 'x' },
+    };
+    for (const [nome, campos] of Object.entries(estados)) {
+      await documento(`compartilhado: ${nome}`, { departamento_id: rh, ...campos });
+    }
+    await manager.query(
+      `INSERT INTO document_access_departments (document_id, departamento_id, tipo)
+       SELECT id, $1, 'EDICAO' FROM documents WHERE nome LIKE 'compartilhado: %'`,
+      [fin],
+    );
+  }
+
   /** O total da lista, que nunca diverge do que ela traz. */
   async function total(
     lista: Promise<{ readonly data: readonly unknown[]; readonly total: number }>,
@@ -305,6 +327,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     modoUso = modo;
     aoRelogio('2026-12-19T22:30:00-03:00');
     await acervo();
+    await compartilhados();
 
     for (const [nome, quem] of pessoas) {
       for (const departamentoId of alcancados(nome)) {
@@ -316,9 +339,29 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     }
   });
 
+  it('should count one shared with the Financeiro in its lists, and leave what is pending in it to the owner', async () => {
+    aoRelogio('2026-12-19T22:30:00-03:00');
+    await acervo();
+    const quem = pessoas[2]?.[1] ?? usuario('');
+    const antes = await dashboard.getSummary(quem, fin);
+    await compartilhados();
+    const depois = await dashboard.getSummary(quem, fin);
+    if (antes.modoUso !== MODO_USO.GED || depois.modoUso !== MODO_USO.GED) throw new Error('esperava o resumo do GED');
+
+    // Os 4 fora da Lixeira, sem o sigiloso, e deles 1 vencido e 3 em Fase Corrente.
+    expect(depois.totalDocumentos).toBe(antes.totalDocumentos + 4);
+    expect(depois.documentosVencidos).toBe(antes.documentosVencidos + 1);
+    expect(depois.documentosPorFase.corrente).toBe(antes.documentosPorFase.corrente + 3);
+    // Filas e prazos são só do dono: um item não fica pendente em dois lugares.
+    expect(depois.itensPendentesClassificacao).toBe(antes.itensPendentesClassificacao);
+    expect(depois.documentosAptosTransferencia).toBe(antes.documentosAptosTransferencia);
+    expect(depois.documentosAguardandoDestinacao).toBe(antes.documentosAguardandoDestinacao);
+  });
+
   it('should bring in each list of the departamento as many rows as its totals say, for each person', async () => {
     aoRelogio('2026-12-19T22:30:00-03:00');
     await acervo();
+    await compartilhados();
 
     for (const [nome, quem] of pessoas) {
       for (const departamentoId of alcancados(nome)) {
@@ -371,6 +414,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
   it('should compose every chart of the GED with the items of the list, for each person', async () => {
     aoRelogio('2026-12-19T22:30:00-03:00');
     await acervo();
+    await compartilhados();
     const semTemporalidade = await manager.save(Classe, { codigo: '997.8', nome: 'Sem Temporalidade' });
     await documento('Classe sem Temporalidade', { classe_id: semTemporalidade.id });
     const permanente = await temporalidade('997.9', { destinacao: DESTINACAO_FINAL.GUARDA_PERMANENTE });

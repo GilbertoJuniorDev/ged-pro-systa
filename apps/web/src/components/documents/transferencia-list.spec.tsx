@@ -125,6 +125,8 @@ describe('TransferenciaList', () => {
 
     expect(consultas()).toHaveLength(3);
     for (const query of consultas()) {
+      // O compartilhado se transfere no departamento dono.
+      expect(query.get('soDoDono')).toBe('true');
       expect(query.get('classeId')).toBe(CLASSE.id);
       expect(query.get('fase')).toBe('CORRENTE');
       expect(query.get('departamentoId')).toBe('dept-fin');

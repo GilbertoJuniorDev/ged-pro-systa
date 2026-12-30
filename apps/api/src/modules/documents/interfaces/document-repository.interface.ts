@@ -68,6 +68,9 @@ export interface UpdateDocumentData {
 
 export interface DocumentQueryFilter {
   readonly departamentoId?: string;
+  // Com departamentoId, a lista traz também os compartilhados com ele. `true` tira esses: o que está pendente é só
+  // do dono. As filas que o próprio filtro identifica (Lixeira, Exclusões, Classificar, aptos) já são assim.
+  readonly soDoDono?: boolean;
   // Com departamentoId, soma os documentos sem departamento que a pessoa pode ver.
   readonly incluirSemDepartamento?: boolean;
   readonly dossieId?: string;

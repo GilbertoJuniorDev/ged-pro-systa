@@ -30,6 +30,8 @@ export interface DocumentFilters {
   semDossie?: boolean;
   /** Traz também os Documentos sem departamento. */
   incluirSemDepartamento?: boolean;
+  /** Deixa de fora os compartilhados com o departamento: o que está pendente neles é do dono. */
+  soDoDono?: boolean;
   classeId?: string;
   fase?: DocumentFase;
   /** Só os aptos para transferência (GED). */
@@ -79,6 +81,7 @@ function buildQueryString(filters: Partial<DocumentFilters>): string {
   if (filters.dossieId) params.set('dossieId', filters.dossieId);
   if (filters.semDossie) params.set('semDossie', 'true');
   if (filters.incluirSemDepartamento) params.set('incluirSemDepartamento', 'true');
+  if (filters.soDoDono) params.set('soDoDono', 'true');
   if (filters.classeId) params.set('classeId', filters.classeId);
   if (filters.fase) params.set('fase', filters.fase);
   if (filters.aptoTransferencia) params.set('aptoTransferencia', 'true');

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { usePathname, useRouter, useSearchParams, type ReadonlyURLSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
@@ -148,6 +148,50 @@ describe('Tarja', () => {
 
     expect(screen.getByText('Lista de Financeiro')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Trocar departamento' })).not.toBeInTheDocument();
+  });
+
+  describe('busca na lista de departamentos', () => {
+    const SIGLAS = ['Almoxarifado', 'Compras', 'Jurídico', 'Logística', 'Ouvidoria', 'Protocolo', 'Tesouraria'].map(
+      (nome, i) => ({ id: `dept-${i}`, nome, sigla: `S${i}` }),
+    );
+    const abrirCom = (quantos: number) => {
+      inicial = perfilCom([FIN, RH, ...SIGLAS].slice(0, quantos), { modoUso: 'RED' });
+      abrir();
+      fireEvent.click(screen.getByRole('button', { name: 'Trocar departamento' }));
+    };
+    const campo = () => screen.queryByRole('textbox', { name: 'Buscar departamento…' });
+    const buscar = (value: string) =>
+      fireEvent.change(screen.getByRole('textbox', { name: 'Buscar departamento…' }), { target: { value } });
+    const opcoes = () =>
+      within(screen.getByRole('list', { name: 'Departamentos' })).queryAllByRole('button').map((b) => b.textContent);
+
+    it('should offer it only with more than 8 departments, like the selection', () => {
+      abrirCom(8);
+      expect(campo()).not.toBeInTheDocument();
+      expect(opcoes()).toHaveLength(8);
+    });
+
+    it('should find by name or sigla, ignoring accents and case, and switch to the one found', async () => {
+      abrirCom(9);
+      buscar('JURI');
+      expect(opcoes()).toEqual(['Jurídico']);
+      buscar('s3');
+      expect(opcoes()).toEqual(['Logística']);
+      buscar('recursos');
+      fireEvent.click(screen.getByRole('button', { name: 'Recursos Humanos' }));
+      await waitFor(() => expect(screen.getByText('Lista de Recursos Humanos')).toBeInTheDocument());
+    });
+
+    it('should say when nothing is found, and start clean when opened again', () => {
+      abrirCom(9);
+      buscar('xyz');
+      expect(opcoes()).toEqual([]);
+      expect(screen.getByText('Nenhum departamento encontrado para “xyz”.')).toHaveAttribute('role', 'status');
+      fireEvent.keyDown(document, { key: 'Escape' });
+      fireEvent.click(screen.getByRole('button', { name: 'Trocar departamento' }));
+      expect(campo()).toHaveValue('');
+      expect(opcoes()).toHaveLength(9);
+    });
   });
 
   it('should list the departments and mark the active one', () => {

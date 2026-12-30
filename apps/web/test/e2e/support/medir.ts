@@ -2,14 +2,14 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { VISUAL_OUT_DIR } from './visual-state';
 
 const LARGURAS = [375, 768, 1024, 1440] as const;
 
-/** Contraste e largura de um trecho aberto, nas quatro larguras e nos dois Temas, com os prints. */
-export async function medir(page: Page, seletor: string, nome: string): Promise<void> {
+/** Contraste e largura de um trecho aberto, nas quatro larguras e nos dois Temas, com os prints, rolados até `foco`. */
+export async function medir(page: Page, seletor: string, nome: string, foco?: Locator): Promise<void> {
   mkdirSync(VISUAL_OUT_DIR, { recursive: true });
   await page.addStyleTag({
     content: `nextjs-portal, [data-sonner-toaster] { display: none !important; }
@@ -24,6 +24,7 @@ export async function medir(page: Page, seletor: string, nome: string): Promise<
         document.documentElement.classList.add(t);
       }, tema);
       const caso = `${nome}--${width}--${tema}`;
+      await foco?.scrollIntoViewIfNeeded();
       const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(sobra, caso).toBeLessThanOrEqual(0);
       const axe = await new AxeBuilder({ page }).withRules(['color-contrast']).include(seletor).analyze();

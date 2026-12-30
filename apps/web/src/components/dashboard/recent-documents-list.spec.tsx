@@ -9,7 +9,7 @@ const documento = {
   createdAt: '2026-12-10T15:00:00.000Z',
 } as const;
 
-const lista = (campos: Pick<DocumentDto, 'protocoladoPor'>, abreDetalhe = true) =>
+const lista = (campos: Pick<DocumentDto, 'protocoladoPor' | 'compartilhadoPor'>, abreDetalhe = true) =>
   render(
     <RecentDocumentsList
       documents={[{ ...documento, ...campos }]}
@@ -33,6 +33,12 @@ describe('RecentDocumentsList', () => {
     expect(screen.getByText('Contrato 01')).toBeInTheDocument();
     expect(screen.getByText('Protocolado por Ana Souza em 10/12/2026')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('diz quem compartilhou o Documento', () => {
+    lista({ protocoladoPor: 'Ana Souza', compartilhadoPor: 'Recursos Humanos' });
+
+    expect(screen.getByRole('link', { name: /Contrato 01.*Compartilhado por Recursos Humanos/ })).toBeInTheDocument();
   });
 
   it('trata o usuário removido', () => {

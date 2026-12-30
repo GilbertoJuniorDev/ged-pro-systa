@@ -19,6 +19,12 @@ export class QueryDocumentDto extends NoDepartamentoDto {
   @IsBoolean()
   readonly incluirSemDepartamento?: boolean;
 
+  // Sem os compartilhados com o departamento: a lista de Transferências.
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  readonly soDoDono?: boolean;
+
   @IsOptional()
   @IsUUID()
   readonly dossieId?: string;

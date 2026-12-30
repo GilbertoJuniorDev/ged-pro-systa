@@ -103,6 +103,7 @@ export const PESSOAS = {
   'só gerencia Arquivos no adicional': { departamentos: { adicional: ['VISUALIZAR', 'GERENCIAR_ARQUIVOS'] } },
   'vê no dono e é gestora no adicional': { departamentos: { dono: VE, adicional: GESTAO }, ativo: 'dono' },
   'liberada que é gestora no adicional': { departamentos: { adicional: GESTAO }, ativo: 'adicional' },
+  'liberada que só vê no dono': { departamentos: { dono: VE } },
 } as const satisfies Record<string, Pessoa>;
 
 export type NomeDaPessoa = keyof typeof PESSOAS;
@@ -185,6 +186,7 @@ export const COM_PERFIL_NO_DONO = [
   'vê no dono e consulta no adicional',
   'vê no dono e é gestora no adicional',
   'sigilosos no dono, sem baixar',
+  'liberada que só vê no dono',
 ] as const;
 export const GESTORES_NO_ADICIONAL = [
   'gestor no adicional',
@@ -286,6 +288,9 @@ export const CASOS: readonly Caso[] = [
     autor: 'autor gestor em outro',
     liberadas: [
       'liberada sem perfil',
+      'liberada que só vê no dono',
+      // Desativada, não entra: a liberação não lhe dá nada.
+      'desativada',
       'liberada que consulta no dono',
       'liberada que é gestora no dono',
       'liberada que é gestora em outro',
@@ -293,6 +298,7 @@ export const CASOS: readonly Caso[] = [
     ],
     veem: [
       'liberada sem perfil',
+      'liberada que só vê no dono',
       'liberada que consulta no dono',
       'liberada que é gestora no dono',
       'liberada que é gestora em outro',
@@ -302,7 +308,11 @@ export const CASOS: readonly Caso[] = [
       'gestor com sigilosos no dono',
       'todos os departamentos, com sigilosos no dono',
     ],
+    // A liberação individual inclui baixar, sem a permissão "Baixar"; quem abre pelo perfil precisa dela.
     baixam: [
+      'liberada sem perfil',
+      'liberada que só vê no dono',
+      'liberada que é gestora em outro',
       'liberada que consulta no dono',
       'liberada que é gestora no dono',
       'todos os departamentos, liberada',
@@ -471,9 +481,20 @@ export const CASOS: readonly Caso[] = [
     autor: 'autor gestor em outro',
     liberadas: ['autor gestor em outro', 'liberada sem perfil', 'liberada que é gestora em outro'],
     veem: ['autor gestor em outro', 'liberada sem perfil', 'liberada que é gestora em outro'],
-    baixam: ['autor gestor em outro'],
+    baixam: ['autor gestor em outro', 'liberada sem perfil', 'liberada que é gestora em outro'],
     editam: ['autor gestor em outro'],
     gerenciamNivel: ['autor gestor em outro'],
+  },
+  {
+    // A liberação é do Sigiloso: em outro nível, não abre nem baixa nada.
+    documento: 'Restrito, com pessoas liberadas de quando era Sigiloso',
+    nivel: 'RESTRITO',
+    departamento: 'dono',
+    liberadas: ['liberada sem perfil', 'liberada que só vê no dono'],
+    veem: [...COM_PERFIL_NO_DONO, ...QUEM_ACESSA_TODOS],
+    baixam: [...BAIXAM_NO_DONO, ...QUEM_ACESSA_TODOS],
+    editam: [...EDITAM_NO_DONO, ...QUEM_ACESSA_TODOS],
+    gerenciamNivel: [...GERENCIAM_NO_DONO, ...QUEM_ACESSA_TODOS],
   },
 ];
 

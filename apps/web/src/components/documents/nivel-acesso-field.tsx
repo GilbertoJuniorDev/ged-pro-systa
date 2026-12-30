@@ -23,14 +23,16 @@ interface Props {
   readonly podeMudar: boolean;
 }
 
-/** Nível de acesso de um contêiner (Arquivo ou Dossiê), com o aviso da regra de cascata. */
+const QUEM_VE_O_NOME = 'O nome aparece para todo o departamento e na Auditoria, mesmo que o item seja Sigiloso.';
+
+/** Nível de acesso de um contêiner (Arquivo ou Dossiê): quem vê o nome dele e a regra de cascata. */
 export function NivelAcessoField({ id, value, onChange, placeholder = 'Selecionar…', podeMudar }: Props) {
   if (!podeMudar) {
     return (
       <ReadOnlyField
         label="Nível de acesso"
         value={value ? NIVEL_ACESSO_LABEL[value] : placeholder}
-        hint="Só quem gerencia o nível de acesso no departamento pode mudá-lo."
+        hint={`Só quem gerencia o nível de acesso no departamento pode mudá-lo. ${QUEM_VE_O_NOME}`}
       />
     );
   }
@@ -50,7 +52,7 @@ export function NivelAcessoField({ id, value, onChange, placeholder = 'Seleciona
         placeholder={placeholder}
       />
       <p className="text-xs text-muted-foreground mt-1">
-        Itens contidos menos restritos sobem junto; rebaixar não altera os itens contidos.
+        Itens contidos menos restritos sobem junto; rebaixar não altera os itens contidos. {QUEM_VE_O_NOME}
       </p>
     </div>
   );

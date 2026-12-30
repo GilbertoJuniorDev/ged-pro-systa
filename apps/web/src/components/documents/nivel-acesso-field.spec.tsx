@@ -11,6 +11,14 @@ describe('NivelAcessoField', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([true, false])('should say who sees the name of the item, even Sigiloso (pode mudar: %s)', (podeMudar) => {
+    render(<NivelAcessoField id="nivel" value="SIGILOSO" onChange={jest.fn()} podeMudar={podeMudar} />);
+
+    expect(
+      screen.getByText(/O nome aparece para todo o departamento e na Auditoria, mesmo que o item seja Sigiloso\./),
+    ).toBeInTheDocument();
+  });
+
   it('informa o nível escolhido', () => {
     const onChange = jest.fn();
     render(<NivelAcessoField id="nivel" value="RESTRITO" onChange={onChange} podeMudar />);

@@ -1,16 +1,13 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import type { DepartamentoDoUsuarioDto } from '@ged/types';
+import { BuscaDeDepartamento, useBuscaDeDepartamento } from '@/components/departments/busca-de-departamento';
 import { DepartmentIcon } from '@/components/departments/department-icon';
-import { SearchInput } from '@/components/ui/search-input';
 import { Spinner } from '@/components/ui/spinner';
 import type { SessionDepartment } from '@/lib/active-department';
-import { cn, normalizeText } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { PendenciasNoCartao, PerfilNoCartao, type PendenciasDoCartao } from './resumo-do-cartao';
-
-/** Acima disso, achar um cartão com os olhos fica lento: aparece a busca. */
-export const MAX_WITHOUT_SEARCH = 8;
 
 export type SelectableDepartment = Pick<DepartamentoDoUsuarioDto, 'id' | 'nome' | 'sigla' | 'icone' | 'cor'> & {
   /** O nome do perfil da pessoa nele. Nulo: ela o acessa por acessar todos os departamentos. */
@@ -25,26 +22,11 @@ interface DepartmentCardsProps {
 }
 
 export function DepartmentCards({ departamentos, pendingId, pendenciasDe, onSelect }: DepartmentCardsProps) {
-  const [busca, setBusca] = useState('');
-  const temBusca = departamentos.length > MAX_WITHOUT_SEARCH;
-  const termo = temBusca ? normalizeText(busca) : '';
-  const encontrados = departamentos.filter(({ nome, sigla }) =>
-    normalizeText(`${nome} ${sigla}`).includes(termo),
-  );
+  const { encontrados, campo } = useBuscaDeDepartamento(departamentos);
 
   return (
     <>
-      {temBusca && (
-        <SearchInput
-          value={busca}
-          onChange={setBusca}
-          placeholder="Buscar departamento…"
-          className="mx-auto mb-6 max-w-md"
-        />
-      )}
-      <p role="status" className="text-center text-muted-foreground">
-        {encontrados.length === 0 && `Nenhum departamento encontrado para “${busca.trim()}”.`}
-      </p>
+      <BuscaDeDepartamento campo={campo} className="mx-auto mb-6 max-w-md" />
       <ul aria-label="Departamentos" className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
         {encontrados.map((departamento) => (
           <li key={departamento.id}>

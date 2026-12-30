@@ -20,6 +20,7 @@ import { ExclusaoPendenteBadge } from '../exclusao-pendente-badge';
 import { FaseBadge } from '../fase-badge';
 import { NivelAcessoBadge } from '../nivel-acesso-badge';
 import { rowActions } from '../row-actions';
+import { CompartilhadoBadge } from '../compartilhado-badge';
 import { SemDepartamentoBadge } from '../sem-departamento-badge';
 import { SituacaoBadge } from '../situacao-badge';
 import { ValidadeDoDocumento } from '../validade-do-documento';
@@ -68,6 +69,7 @@ export function DocumentsTable({
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-muted-foreground tabular-nums">{doc.numeroProtocolo}</span>
                 {doc.departamentoId === null && <SemDepartamentoBadge />}
+                {doc.compartilhadoPor && <CompartilhadoBadge por={doc.compartilhadoPor} />}
                 {doc.exclusaoPendente && <ExclusaoPendenteBadge document={doc} />}
               </span>
             ),
@@ -124,7 +126,8 @@ export function DocumentsTable({
           suggestions: emptySuggestions,
         }}
         rowHref={(doc) => `/documents/${doc.id}`}
-        isHighlighted={(doc) => isGed && avulsoSemClasse(doc)}
+        // No compartilhado, a Classe está pendente no departamento dono, não aqui.
+        isHighlighted={(doc) => isGed && avulsoSemClasse(doc) && !doc.compartilhadoPor}
         actions={(doc) =>
           rowActions({
             abrir: `/documents/${doc.id}`,

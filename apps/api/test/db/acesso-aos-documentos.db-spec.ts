@@ -190,6 +190,27 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
       expect(porDossie.get(dossieId) ?? 0).toBe(visiveis.length);
     });
 
+    it('should list and count in each departamento what it owns and what is shared with it, once each', async () => {
+      const quem = token(nome);
+      const visiveis = documentosQue(nome, 'VISUALIZAR');
+      for (const [departamento, departamentoId] of Object.entries(DEPARTAMENTOS)) {
+        const { data, total } = await documents.findAll({ departamentoId, dossieId, limit: 100 }, quem);
+        const esperados = CASOS.filter(
+          ({ documento, departamento: dono, adicional }) =>
+            visiveis.includes(documento) &&
+            (dono === departamento || (adicional !== undefined && departamento === 'adicional')),
+        );
+
+        expect({ departamento, nomes: data.map((d) => d.nome).sort() }).toEqual({
+          departamento,
+          nomes: esperados.map(({ documento }) => documento).sort(),
+        });
+        expect(total).toBe(esperados.length);
+        expect((await documents.indicadores({ departamentoId, dossieId }, quem)).total).toBe(esperados.length);
+        expect(await dashboard.countTotal({ departamentoId, acesso: await conta.acesso(quem) })).toBe(esperados.length);
+      }
+    });
+
     it('should open the same documents that the list brings, and answer 404 for the others', async () => {
       const abertos: string[] = [];
       for (const caso of CASOS) {

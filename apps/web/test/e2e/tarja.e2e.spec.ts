@@ -1,10 +1,15 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import type { DepartmentListItemDto } from '@ged/types';
 
+import { pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { medir } from './support/medir';
+import { connectApi } from './support/visual-api';
 
 /**
  * Troca do Departamento ativo pela Tarja, com clique, toque fora e teclado reais. Precisa de pelo
- * menos dois departamentos ativos na instância. Só muda a sessão deste teste, nada no servidor.
+ * menos dois departamentos ativos na instância. O teste da busca cadastra departamentos e os remove no fim;
+ * os demais só mudam a sessão deste teste.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -195,5 +200,83 @@ test('cabe de 375 a 1440 px com o nome mais comprido, e os alvos têm 44 px', as
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
     expect(sobra, `${width} px`).toBe(0);
+  }
+});
+
+test('com mais de 8 departamentos, busca por nome e sigla como na seleção, também pelo teclado', async () => {
+  test.setTimeout(240_000);
+  const PREFIXO = 'E2E Tarja';
+  const { url } = await connectApi(context.request);
+  if (!['localhost', '127.0.0.1'].includes(new URL(url).hostname)) {
+    throw new Error(`Este teste cadastra departamentos e só roda contra uma API local; esta é ${url}.`);
+  }
+  const api = <T>(method: string, rota: string, data?: unknown): Promise<T> =>
+    pedirPelaSessao<T>(context, url + rota, { method, data });
+  const limpar = async () => {
+    const todos = await api<readonly DepartmentListItemDto[]>('GET', '/departments');
+    for (const { id } of todos.filter(({ nome }) => nome.startsWith(PREFIXO))) await api('DELETE', `/departments/${id}`);
+  };
+  const campo = () => tarja().getByRole('textbox', { name: 'Buscar departamento…' });
+  const abrir = async () => {
+    await page.goto('/sobre');
+    await botao().click();
+    await expect(opcoes()).toBeVisible();
+  };
+
+  await limpar();
+  try {
+    const total = nomes.length;
+    const nomesNovos = ['Patrimônio', 'Ouvidoria', 'Compras', 'Convênios', 'Almoxarifado', 'Protocolo', 'Tesouraria', 'Frota'];
+    const novos = nomesNovos.slice(0, Math.max(9 - total, 1)).map((nome, i) => ({ nome: `${PREFIXO} ${nome}`, sigla: `ZQ${i}` }));
+    // Com 8, sem busca; o nono a traz.
+    for (const [i, novo] of novos.entries()) {
+      if (total + i === 8) {
+        await abrir();
+        await expect(opcoes().getByRole('button')).toHaveCount(8);
+        await expect(campo()).toHaveCount(0);
+      }
+      await api('POST', '/departments', novo);
+    }
+
+    await abrir();
+    await expect(opcoes().getByRole('button')).toHaveCount(total + novos.length);
+    await medir(page, 'section[aria-label="Departamento ativo"]', 'tarja-busca');
+    // Tab leva ao campo, e dele à lista: sem acento, sem caixa e pela sigla.
+    await botao().focus();
+    await page.keyboard.press('Tab');
+    await expect(campo()).toBeFocused();
+    await page.keyboard.type('PATRIMONIO', { delay: 20 });
+    await expect(opcoes().getByRole('button')).toHaveText([`${PREFIXO} Patrimônio`]);
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('zq1', { delay: 20 });
+    await expect(opcoes().getByRole('button')).toHaveText([`${PREFIXO} Ouvidoria`]);
+
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('nada assim', { delay: 20 });
+    await expect(tarja().getByRole('status')).toHaveText('Nenhum departamento encontrado para “nada assim”.');
+    await medir(page, 'section[aria-label="Departamento ativo"]', 'tarja-busca-vazia');
+    await tarja().getByRole('button', { name: 'Limpar busca' }).click();
+    await expect(opcoes().getByRole('button')).toHaveCount(total + novos.length);
+
+    // Esc fecha, devolve o foco e esquece a busca.
+    await campo().fill('frota');
+    await page.keyboard.press('Escape');
+    await expect(opcoes()).toBeHidden();
+    await expect(botao()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(campo()).toHaveValue('');
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('ouvidoria', { delay: 20 });
+    await page.keyboard.press('Tab'); // o botão de limpar
+    await page.keyboard.press('Tab');
+    await expect(opcao(`${PREFIXO} Ouvidoria`)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(tarja()).toContainText(`${PREFIXO} Ouvidoria`);
+    await expect(botao()).toBeEnabled();
+    await trocarPara(dois()[0]);
+    await expect(tarja()).toContainText(dois()[0]);
+  } finally {
+    await limpar();
   }
 });

@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page, type Request } from '@playwright/test';
 import { MODO_USO, PERFIL_PRONTO, type DepartmentListItemDto, type UserDto } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
@@ -203,6 +203,20 @@ test('dar, trocar e retirar perfis pela janela vale na hora e fica na Auditoria'
   await expect(registro.getByRole('table', { name: 'Alterações' })).toContainText('Protocolista');
   await expect(registro).toContainText(primeiro.nome);
   await page.keyboard.press('Escape');
+});
+
+test('a ficha da pessoa pede só os dados pessoais, sem endereços nem telefones', async () => {
+  test.setTimeout(240_000);
+  const pedidos: string[] = [];
+  const anotar = (pedido: Request) => pedidos.push(new URL(pedido.url()).pathname);
+  page.on('request', anotar);
+  await page.goto(`/admin/users/${outro.id}`);
+  await expect(page.getByRole('heading', { name: 'Dados Pessoais' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('main')).not.toContainText(/endereço|telefone/i);
+  expect(pedidos.filter((rota) => /address|phone|endereco|telefone/.test(rota))).toEqual([]);
+  page.off('request', anotar);
+  await medir('dados-pessoais');
 });
 
 test('o que não se pode dar nem retirar aparece desabilitado, com o motivo', async () => {
