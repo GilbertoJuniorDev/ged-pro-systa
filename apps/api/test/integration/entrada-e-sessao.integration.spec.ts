@@ -209,7 +209,7 @@ describe('Entrada e sessão (integration)', () => {
 
         await entrarDe(OUTRO_IP, ANA).expect(429);
         await entrarDe(ESCRITORIO, ANA).expect(200);
-      });
+      }, 30_000); // são 30 senhas conferidas: um e-mail sem conta leva o mesmo tempo que os outros
 
       it('should refuse a login without a valid e-mail', async () => {
         const semEmail = request(app.getHttpServer()).post('/auth/login');

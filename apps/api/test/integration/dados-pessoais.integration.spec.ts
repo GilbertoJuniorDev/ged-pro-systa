@@ -13,6 +13,7 @@ import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
+import { ConvitesService } from '@/modules/convites/convites.service';
 import { PhysicalPersonController } from '@/modules/physical-person/physical-person.controller';
 import {
   ADDRESS_REPOSITORY,
@@ -60,7 +61,7 @@ describe('Dados pessoais (integration)', () => {
   const http = (metodo: Metodo, caminho: string, corpo?: object) => pedir(SYSTA, metodo, caminho, corpo);
 
   const cadastrar = (email: string, pessoaFisica: object) =>
-    http('post', '/users', { name: 'Ana Souza', email, password: 'Senha-Teste-1', pessoaFisica });
+    http('post', '/users', { name: 'Ana Souza', email, pessoaFisica });
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -86,6 +87,7 @@ describe('Dados pessoais (integration)', () => {
         { provide: UpdateUserUseCase, useValue: {} },
         { provide: UserDepartmentsService, useValue: { findByUserId: () => Promise.resolve([]) } },
         { provide: AuditLogsService, useValue: { log: () => Promise.resolve() } },
+        { provide: ConvitesService, useValue: { enviar: () => Promise.resolve(true) } },
         JwtStrategy,
         ContaAtualService,
         Reflector,
