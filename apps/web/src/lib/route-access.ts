@@ -19,6 +19,7 @@ const TELAS: ReadonlyArray<readonly [string, readonly PermissaoDaEmpresa[]]> = [
   ['/admin/perfis', ['GERENCIAR_USUARIOS_PERFIS']],
   ['/admin/aparencia', ['EDITAR_CONFIGURACOES']],
   ['/admin/empresa', ['EDITAR_CONFIGURACOES', 'TROCAR_MODO_USO']],
+  ['/admin/audit-logs', ['CONSULTAR_AUDITORIA']],
   // Também abrem para quem só consulta o Acervo (ver `podeAbrirRota`).
   ['/documents/classificacao', ['GERENCIAR_CLASSIFICACAO']],
   ['/documents/temporalidade', ['GERENCIAR_CLASSIFICACAO']],
@@ -42,7 +43,7 @@ export function podeAbrirRota(pathname: string, quem: QuemAbre): boolean {
   const [, servem = []] = TELAS.find(([prefixo]) => sob(prefixo, pathname)) ?? [];
   if (servem.some((codigo) => temPermissaoDaEmpresa(quem, codigo))) return true;
   if (sob('/documents', pathname)) return abreAcervo(quem);
-  // Tela administrativa sem regra acima é da Systa: logs, assinatura, Auditoria.
+  // Tela administrativa sem regra acima é da Systa: logs e assinatura.
   return !sob('/admin', pathname) && !sob('/configuracoes/assinatura', pathname);
 }
 

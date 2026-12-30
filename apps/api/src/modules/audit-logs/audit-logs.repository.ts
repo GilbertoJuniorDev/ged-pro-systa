@@ -37,6 +37,8 @@ export class AuditLogsRepository {
     const qb = this.repo
       .createQueryBuilder('al')
       .orderBy('al.created_at', 'DESC')
+      // Registros do mesmo instante, como os de um lote, não trocam de página.
+      .addOrderBy('al.id', 'DESC')
       .skip(skip)
       .take(limit);
 

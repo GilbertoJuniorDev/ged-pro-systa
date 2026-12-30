@@ -67,7 +67,7 @@ const CASOS: readonly Caso[] = [
     gestao: GESTAO,
     configuracoes: [
       'Plano de Classificação', 'Tabela de Temporalidade', 'Tipos documentais', 'Endereçamento',
-      ...CADASTROS, 'Sobre',
+      ...CADASTROS, 'Auditoria', 'Sobre',
     ],
   },
   {
@@ -108,6 +108,13 @@ const CASOS: readonly Caso[] = [
     raiz: ['Dashboard', PORTAL, 'Configurações'],
     gestao: [],
     configuracoes: ['Departamentos', 'Sobre'],
+  },
+  {
+    nome: 'quem só consulta a Auditoria',
+    user: { role: 'VIEWER', modoUso: 'RED', permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'] },
+    raiz: ['Dashboard', PORTAL, 'Configurações'],
+    gestao: [],
+    configuracoes: ['Auditoria', 'Sobre'],
   },
   {
     nome: 'quem só troca o Modo de uso',
