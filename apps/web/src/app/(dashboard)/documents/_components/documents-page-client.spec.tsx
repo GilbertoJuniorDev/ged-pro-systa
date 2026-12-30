@@ -21,7 +21,7 @@ jest.mock('@/components/documents/create-dossie-dialog', () => ({ CreateDossieDi
 const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 
 function abrir(permissao: PermissaoDoDepartamento) {
-  (useSession as jest.Mock).mockReturnValue({ data: { user: { role: 'VIEWER', departamentoAtivo: FIN } } });
+  (useSession as jest.Mock).mockReturnValue({ data: { user: { departamentoAtivo: FIN } } });
   render(<DocumentsPageClient />, comPerfil(perfilCom([{ ...FIN, permissoes: [permissao] }])));
 }
 

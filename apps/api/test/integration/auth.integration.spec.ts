@@ -209,7 +209,7 @@ describe('AuthController (integration)', () => {
 
     it('should return user payload when JWT is valid', async () => {
       const token = jwtService.sign(
-        { sub: 'user-uuid-1', email: 'admin@ged.local', role: 'ADMIN' },
+        { sub: 'user-uuid-1', email: 'admin@ged.local' },
         { secret: JWT_SECRET },
       );
 
@@ -220,7 +220,7 @@ describe('AuthController (integration)', () => {
 
       expect(body.success).toBe(true);
       expect(body.data.email).toBe('admin@ged.local');
-      expect(body.data.role).toBe('ADMIN');
+      expect(body.data.superAdmin).toBe(false);
     });
 
     it('should accept the access token issued by the login', async () => {
@@ -244,11 +244,10 @@ describe('AuthController (integration)', () => {
       ['has an empty user', { sub: '' }],
       ['has no email', { email: undefined }],
       ['has an empty email', { email: '' }],
-      ['has no role', { role: undefined }],
-      ['has an unknown role', { role: 'MANAGER' }],
+      ['has a papel, from before the perfis', { role: 'ADMIN' }],
     ])('should return 401 when the token %s', async (_caso, diferenca) => {
       const token = jwtService.sign(
-        { sub: 'user-uuid-1', email: 'admin@ged.local', role: 'ADMIN', ...diferenca },
+        { sub: 'user-uuid-1', email: 'admin@ged.local', ...diferenca },
         { secret: JWT_SECRET },
       );
 
@@ -263,7 +262,7 @@ describe('AuthController (integration)', () => {
     it('should include the instance modo de uso when JWT is valid', async () => {
       mockModoUsoService.obterModoAtual.mockResolvedValue({ modoUso: 'RED', modoAlteradoEm: null });
       const token = jwtService.sign(
-        { sub: 'user-uuid-1', email: 'admin@ged.local', role: 'ADMIN' },
+        { sub: 'user-uuid-1', email: 'admin@ged.local' },
         { secret: JWT_SECRET },
       );
 
@@ -290,7 +289,7 @@ describe('AuthController (integration)', () => {
 
     it('should return 204 when logout is successful', async () => {
       const accessToken = jwtService.sign(
-        { sub: 'user-uuid-1', email: 'admin@ged.local', role: 'ADMIN' },
+        { sub: 'user-uuid-1', email: 'admin@ged.local' },
         { secret: JWT_SECRET },
       );
       const refreshToken = jwtService.sign(

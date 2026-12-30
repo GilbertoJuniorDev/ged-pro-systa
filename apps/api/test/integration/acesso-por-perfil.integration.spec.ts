@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards, type INestApplication } from '@nestjs/common';
+import { Controller, Get, type INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -7,12 +7,11 @@ import { Test } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import * as request from 'supertest';
 import { Department, Perfil, User, UserDepartment } from '@ged/database';
-import { PERFIL_PRONTO, PERMISSOES_DA_EMPRESA, type CodigoPermissao, type Role } from '@ged/types';
-import { Roles } from '@/common/decorators/roles.decorator';
+import { PERFIL_PRONTO, PERMISSOES_DA_EMPRESA, type CodigoPermissao } from '@ged/types';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AcessoModule } from '@/modules/acesso/acesso.module';
+import { SoSuperAdmin } from '@/modules/acesso/so-super-admin';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { AuthController } from '@/modules/auth/auth.controller';
 import { AuthService } from '@/modules/auth/auth.service';
@@ -22,15 +21,13 @@ import { BancoFalso } from '../fakes/banco.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
-// Uma rota por papel antigo, com as mesmas guardas dos controllers ainda não migrados.
-@Controller('antigas')
-@UseGuards(JwtAuthGuard, RolesGuard)
-class RotasAntigasController {
-  @Get('admin') @Roles('ADMIN') admin(): string { return 'ok'; }
-  @Get('systa') @Roles('SUPER_ADMIN') systa(): string { return 'ok'; }
+@Controller('so-da-systa')
+@SoSuperAdmin()
+class SoDaSystaController {
+  @Get() abrir(): string { return 'ok'; }
 }
 
-describe('Checagens antigas consultam os perfis (integration)', () => {
+describe('Quem é a pessoa e o que ela pode se lê do banco a cada pedido (integration)', () => {
   let app: INestApplication;
   let banco: BancoFalso;
   let fin: Department;
@@ -52,10 +49,9 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
         },
         AcessoModule,
       ],
-      controllers: [RotasAntigasController, AuthController],
+      controllers: [SoDaSystaController, AuthController],
       providers: [
         JwtStrategy,
-        RolesGuard,
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: AuthService, useValue: {} },
         { provide: AuditLogsService, useValue: {} },
@@ -82,13 +78,12 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
     });
   });
 
-  // O papel do token é o de quando a pessoa entrou.
-  const abrir = (caminho: string, papelNoToken: Role = 'VIEWER') =>
+  const abrir = (caminho: string, noToken: Record<string, unknown> = {}) =>
     request(app.getHttpServer())
       .get(caminho)
       .set(
         'Authorization',
-        `Bearer ${app.get(JwtService).sign({ sub: ana.id, email: ana.email, role: papelNoToken })}`,
+        `Bearer ${app.get(JwtService).sign({ sub: ana.id, email: ana.email, ...noToken })}`,
       );
 
   const naEmpresa = (id: string | undefined, permissoes: CodigoPermissao[]) => {
@@ -103,32 +98,32 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
     return perfil;
   };
 
-  it('should make the old papel follow the perfil Administrador, at once and whatever the token says', async () => {
-    const administrador = naEmpresa(PERFIL_PRONTO.ADMINISTRADOR, ['GERENCIAR_USUARIOS_PERFIS']);
-    await abrir('/antigas/admin', 'VIEWER').expect(200);
+  it('should open what belongs to the Systa only to the Super Admin, whatever the perfil', async () => {
+    naEmpresa(PERFIL_PRONTO.ADMINISTRADOR, [...PERMISSOES_DA_EMPRESA]);
+    await abrir('/so-da-systa').expect(403);
 
-    ana.perfilEmpresaId = null;
-    ana.role = 'ADMIN';
-    await abrir('/antigas/admin', 'ADMIN').expect(403);
-    await abrir('/antigas/systa', 'SUPER_ADMIN').expect(403);
-
-    ana.perfilEmpresaId = administrador.id;
-    await abrir('/antigas/systa', 'SUPER_ADMIN').expect(403);
+    ana.role = 'SUPER_ADMIN';
+    await abrir('/so-da-systa').expect(200);
   });
 
-  it('should keep Super Admin above the perfis', async () => {
+  it('should not take from the token who is the Super Admin', async () => {
+    await abrir('/so-da-systa', { superAdmin: true }).expect(403);
+  });
+
+  it.each(['VIEWER', 'ADMIN', 'SUPER_ADMIN'])('should ask for a new login when the token still has the papel %s', async (role) => {
     ana.role = 'SUPER_ADMIN';
 
-    await abrir('/antigas/systa').expect(200);
+    await abrir('/so-da-systa', { role }).expect(401);
+    await abrir('/auth/me', { role }).expect(401);
   });
 
   it('should stop answering a person who was deactivated or removed, even with a valid token', async () => {
     ana.role = 'SUPER_ADMIN';
     ana.isActive = false;
-    await abrir('/antigas/systa', 'SUPER_ADMIN').expect(401);
+    await abrir('/so-da-systa').expect(401);
 
     banco.limpar();
-    await abrir('/antigas/systa', 'SUPER_ADMIN').expect(401);
+    await abrir('/so-da-systa').expect(401);
   });
 
   describe('GET /auth/me', () => {
@@ -205,7 +200,7 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
     it('should follow the permission, and not the perfil Administrador, to give every departamento', async () => {
       naEmpresa(PERFIL_PRONTO.ADMINISTRADOR, ['EDITAR_CONFIGURACOES']);
 
-      expect(await eu()).toMatchObject({ role: 'ADMIN', departamentos: [] });
+      expect(await eu()).toMatchObject({ superAdmin: false, departamentos: [] });
     });
 
     it('should show a change of perfil in the next request', async () => {
@@ -229,7 +224,7 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
     it('should tell the Super Admin every permission of the empresa', async () => {
       ana.role = 'SUPER_ADMIN';
 
-      expect(await eu()).toMatchObject({ permissoesDaEmpresa: [...PERMISSOES_DA_EMPRESA] });
+      expect(await eu()).toMatchObject({ superAdmin: true, permissoesDaEmpresa: [...PERMISSOES_DA_EMPRESA] });
     });
   });
 });

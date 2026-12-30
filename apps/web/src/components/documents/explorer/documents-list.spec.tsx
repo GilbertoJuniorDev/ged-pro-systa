@@ -38,7 +38,7 @@ function abrir(search: string, modoUso: 'RED' | 'GED' = 'GED') {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
   (useSession as jest.Mock).mockReturnValue({
     data: {
-      user: { id: 'u1', role: 'ADMIN', accessToken: 't', modoUso, departamentoAtivo: FIN },
+      user: { id: 'u1', accessToken: 't', modoUso, departamentoAtivo: FIN },
     },
     status: 'authenticated',
   });

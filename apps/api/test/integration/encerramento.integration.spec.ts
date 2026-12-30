@@ -24,7 +24,6 @@ import type { DepartamentoAdicionalDto } from '@ged/types';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -60,7 +59,7 @@ import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-docu
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
-import { contaDoToken } from '../fakes/acesso.fakes';
+import { contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -325,12 +324,12 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
   let auditLog: jest.Mock;
 
   function token(): string {
-    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local' })}`;
   }
 
-  // VIEWER com as permissões de gestão, mas sem departamento: não enxerga o Dossiê nem o Arquivo.
+  // usuário com as permissões de gestão, mas sem departamento: não enxerga o Dossiê nem o Arquivo.
   function tokenViewerSemAcesso(): string {
-    return `Bearer ${jwtService.sign({ sub: 'viewer-uuid', email: 'v@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'viewer-uuid', email: 'v@ged.local' })}`;
   }
 
   function http(): ReturnType<typeof request> {
@@ -512,9 +511,8 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
           },
         },
         JwtStrategy,
-        contaDoToken,
+        contaDoTokenEm((sub) => (sub === 'viewer-uuid' ? [] : 'TODOS')),
         Reflector,
-        RolesGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),

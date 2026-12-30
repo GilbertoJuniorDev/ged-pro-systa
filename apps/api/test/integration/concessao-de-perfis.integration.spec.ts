@@ -122,14 +122,14 @@ describe('Dar perfis às pessoas (integration)', () => {
     consulta = perfil('Consulta', 'DEPARTAMENTO', ['VISUALIZAR', 'BAIXAR'], PERFIL_PRONTO.CONSULTA);
     comSigilosos = perfil('Consulta de sigilosos', 'DEPARTAMENTO', ['VISUALIZAR', 'ACESSAR_SIGILOSOS']);
     systa = pessoa('Systa', { role: 'SUPER_ADMIN' });
-    ada = pessoa('Ada', { role: 'ADMIN', perfilEmpresaId: administrador.id });
+    ada = pessoa('Ada', { perfilEmpresaId: administrador.id });
     ana = pessoa('Ana');
   });
 
   const pedir = (autor: User, metodo: 'get' | 'post' | 'patch' | 'delete', caminho: string, corpo?: object) =>
     request(app.getHttpServer())
       [metodo](caminho)
-      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email, role: 'ADMIN' })}`)
+      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email })}`)
       .send(corpo);
 
   const editar = (autor: User, alvo: User, corpo: object) => pedir(autor, 'patch', `/users/${alvo.id}`, corpo);
@@ -159,7 +159,7 @@ describe('Dar perfis às pessoas (integration)', () => {
 
       expect(body.data).toMatchObject({
         name: 'Bia Lima',
-        role: 'VIEWER',
+        superAdmin: false,
         perfilEmpresa: { id: auditor.id, nome: 'Auditor' },
         departamentos: [
           { departamentoId: fin.id, perfil: { id: gestor.id, nome: 'Gestor documental' } },
@@ -214,7 +214,8 @@ describe('Dar perfis às pessoas (integration)', () => {
       ['an unknown departamento', () => ({ departamentos: [{ departamentoId: 'b7f3c1de-2f5e-4c55-9a51-0d6a2f8f4b11', perfilId: consulta.id }] })],
       ['a departamento without perfil', () => ({ departamentos: [{ departamentoId: fin.id }] })],
       ['the same departamento twice', () => ({ departamentos: [em(fin, consulta), em(fin, gestor)] })],
-      ['the old papel', () => ({ role: 'ADMIN' })],
+      ['a papel', () => ({ role: 'ADMIN' })],
+      ['Super Admin', () => ({ superAdmin: true })],
       ['the old permissions', () => ({ permissaoIds: [] })],
       ['null in the place of the departamentos', () => ({ departamentos: null })],
       ['null in the place of the name', () => ({ name: null })],
@@ -424,9 +425,9 @@ describe('Dar perfis às pessoas (integration)', () => {
       expect(banco.linhas(User).find((u) => u.id === ada.id)?.name).toBe('Ada Souza');
     });
 
-    it('should let an Administrador make and unmake another one, and the old papel follows', async () => {
+    it('should let an Administrador make and unmake another one', async () => {
       const { body } = await editar(ada, ana, { perfilEmpresaId: administrador.id }).expect(200);
-      expect(body.data.role).toBe('ADMIN');
+      expect(body.data.superAdmin).toBe(false);
       await pedir(ana, 'get', '/users').expect(200);
 
       await editar(ada, ana, { perfilEmpresaId: null }).expect(200);
@@ -494,6 +495,7 @@ describe('Dar perfis às pessoas (integration)', () => {
     });
 
     it('should never turn anyone into Super Admin, nor give perfis to one', async () => {
+      await editar(systa, ana, { superAdmin: true }).expect(400);
       await editar(systa, ana, { role: 'SUPER_ADMIN' }).expect(400);
       const outra = pessoa('Outra', { role: 'SUPER_ADMIN' });
 

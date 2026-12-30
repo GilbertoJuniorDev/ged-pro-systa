@@ -18,7 +18,7 @@ interface DashboardShellProps {
   readonly user: {
     readonly name?: string | null;
     readonly email?: string | null;
-    readonly role?: string;
+    readonly superAdmin?: boolean;
   };
   readonly children: React.ReactNode;
 }

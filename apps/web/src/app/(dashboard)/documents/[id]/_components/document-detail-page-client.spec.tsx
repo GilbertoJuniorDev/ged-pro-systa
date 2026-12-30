@@ -56,7 +56,7 @@ function abrir({ documento = {}, dossie = {}, arquivo, permissoes = [], modoUso 
   (useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        id: 'u1', role: 'VIEWER', accessToken: 't', modoUso, departamentoAtivo: FIN,
+        id: 'u1', accessToken: 't', modoUso, departamentoAtivo: FIN,
       },
     },
     status: 'authenticated',

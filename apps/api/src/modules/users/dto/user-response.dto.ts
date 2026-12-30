@@ -1,5 +1,5 @@
-import type { User, UserDepartment } from '@ged/database';
-import type { ConvitePendenteDto, PerfilResumoDto, Role, UserDto } from '@ged/types';
+import { ROLE, type User, type UserDepartment } from '@ged/database';
+import type { ConvitePendenteDto, PerfilResumoDto, UserDto } from '@ged/types';
 import { convitePendenteDe } from '../../convites/codigo-do-convite';
 
 const resumo = ({ id, nome }: PerfilResumoDto): PerfilResumoDto => ({ id, nome });
@@ -8,7 +8,7 @@ export class UserResponseDto implements Omit<UserDto, 'createdAt' | 'ultimoAcess
   readonly id: string;
   readonly name: string;
   readonly email: string;
-  readonly role: Role;
+  readonly superAdmin: boolean;
   readonly isActive: boolean;
   readonly createdAt: Date;
   readonly perfilEmpresa: PerfilResumoDto | null;
@@ -21,7 +21,7 @@ export class UserResponseDto implements Omit<UserDto, 'createdAt' | 'ultimoAcess
     this.id = user.id;
     this.name = user.name;
     this.email = user.email;
-    this.role = user.role;
+    this.superAdmin = user.role === ROLE.SUPER_ADMIN;
     this.isActive = user.isActive;
     this.createdAt = user.createdAt;
     this.perfilEmpresa = user.perfilEmpresa && resumo(user.perfilEmpresa);

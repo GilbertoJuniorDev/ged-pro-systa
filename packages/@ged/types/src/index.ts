@@ -21,7 +21,8 @@ export type Role = (typeof ROLE)[keyof typeof ROLE];
 export interface JwtPayload {
   sub: string;
   email: string;
-  role: Role;
+  /** Lido do banco a cada pedido, nunca do token. O que os demais podem fazer vem dos perfis. */
+  superAdmin: boolean;
   /**
    * O Departamento ativo que a tela informou no pedido (`CABECALHO_DEPARTAMENTO_ATIVO`), sem conferir.
    * Nunca vem do token. Serve só ao Documento sem departamento.
@@ -53,7 +54,6 @@ export interface AuthTokensResponse {
     id: string;
     email: string;
     name: string;
-    role: string;
   };
 }
 
@@ -66,8 +66,8 @@ export interface UserDto {
   readonly id: string;
   readonly name: string;
   readonly email: string;
-  /** Distingue a Systa (Super Admin) dos demais. O que a pessoa pode fazer vem dos perfis. */
-  readonly role: Role;
+  /** A conta da Systa: tem acesso a tudo e não recebe perfis. */
+  readonly superAdmin: boolean;
   readonly isActive: boolean;
   readonly createdAt: string;
   readonly perfilEmpresa: PerfilResumoDto | null;

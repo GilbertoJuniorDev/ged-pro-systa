@@ -110,8 +110,8 @@ test('administrador e usuário comum não recebem dados de serviço nem de ambie
   const comoAdmin = <T>(method: string, rota: string, data?: unknown) =>
     pedirPelaSessao<T>(admin, apiUrl + rota, { method, data });
 
-  for (const role of ['ADMIN', 'VIEWER']) {
-    const perfilEmpresaId = role === 'ADMIN' ? PERFIL_PRONTO.ADMINISTRADOR : null;
+  for (const quem of ['administrador', 'usuario']) {
+    const perfilEmpresaId = quem === 'administrador' ? PERFIL_PRONTO.ADMINISTRADOR : null;
     const devolver = await darPerfis(comoAdmin, USUARIO.email, { perfilEmpresaId });
     devolverPerfis ??= devolver;
     const outro = await (browser as Browser).newContext({ viewport: { width: 1280, height: 800 } });
@@ -123,16 +123,16 @@ test('administrador e usuário comum não recebem dados de serviço nem de ambie
 
     await tela.goto('/admin/sobre');
     // O endereço antigo leva todos ao Sobre, que é de todos.
-    await expect.poll(() => new URL(tela.url()).pathname, role).toBe('/sobre');
+    await expect.poll(() => new URL(tela.url()).pathname, quem).toBe('/sobre');
     await tela.goto('/sobre');
     await expect(tela.getByText('0.0.1')).toBeVisible();
     await expect(servicos(tela)).toHaveCount(0);
-    expect(pedidos.filter((rota) => ROTAS_TECNICAS.some((tecnica) => rota === tecnica)), role).toEqual([]);
-    await medir(tela, `sobre-${role.toLowerCase()}`);
+    expect(pedidos.filter((rota) => ROTAS_TECNICAS.some((tecnica) => rota === tecnica)), quem).toEqual([]);
+    await medir(tela, `sobre-${quem}`);
 
-    for (const rota of ROTAS_TECNICAS) expect((await pedir(outro, 'GET', rota)).status(), `${role} ${rota}`).toBe(403);
+    for (const rota of ROTAS_TECNICAS) expect((await pedir(outro, 'GET', rota)).status(), `${quem} ${rota}`).toBe(403);
     const versao = (await (await pedir(outro, 'GET', '/system/version')).json()) as { data: object };
-    expect(Object.keys(versao.data).sort(), role).toEqual(['appName', 'version']);
+    expect(Object.keys(versao.data).sort(), quem).toEqual(['appName', 'version']);
     await outro.close();
   }
 });

@@ -44,7 +44,7 @@ const enviado = (metodo: 'post' | 'patch') => api[metodo].mock.calls[0]?.[1];
 beforeEach(() => {
   jest.resetAllMocks();
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { id: 'admin', role: 'ADMIN', accessToken: 't', departamentoAtivo: RH } },
+    data: { user: { id: 'admin', accessToken: 't', departamentoAtivo: RH } },
     update,
   });
   api.post.mockResolvedValue({});
@@ -185,7 +185,7 @@ describe('inativar', () => {
 
   const trabalhandoNele = () =>
     jest.mocked(useSession as jest.Mock).mockReturnValue({
-      data: { user: { role: 'ADMIN', accessToken: 't', departamentoAtivo: FIN } },
+      data: { user: { accessToken: 't', departamentoAtivo: FIN } },
       update,
     });
 

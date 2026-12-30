@@ -74,7 +74,7 @@ describe('Regras do departamento (integration)', () => {
       .overrideGuard(JwtAuthGuard)
       .useValue({
         canActivate: (context: ExecutionContext) => {
-          context.switchToHttp().getRequest().user = { sub: ADMIN, email: 'a@x', role: 'ADMIN' };
+          context.switchToHttp().getRequest().user = { sub: ADMIN, email: 'a@x', superAdmin: false };
           return true;
         },
       })

@@ -8,15 +8,11 @@ import {
   Post,
   Query,
   Req,
-  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { Throttle } from '@nestjs/throttler';
-import { ROLE } from '@ged/database';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { Public } from '../../common/decorators/public.decorator';
+import { SoSuperAdmin } from '../acesso/so-super-admin';
 import { ErrorLogsService } from './error-logs.service';
 import { QueryErrorLogDto } from './dto/query-error-log.dto';
 import { CreateClientErrorLogDto } from './dto/create-error-log.dto';
@@ -55,8 +51,7 @@ export class ErrorLogsController {
   constructor(private readonly errorLogsService: ErrorLogsService) {}
 
   @Get()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLE.SUPER_ADMIN)
+  @SoSuperAdmin()
   async findAll(
     @Query() query: QueryErrorLogDto,
   ): Promise<PaginatedErrorLogResponseDto> {

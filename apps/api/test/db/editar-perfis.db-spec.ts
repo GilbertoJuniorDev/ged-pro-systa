@@ -149,7 +149,7 @@ describe('Editar perfis (Postgres)', () => {
       for (let rodada = 0; rodada < 10; rodada++) {
         await dataSource.manager.update(Perfil, { id: direcao }, { permissoes: [...PERMISSOES_DA_EMPRESA] });
         await pessoa(`a${rodada}`, { perfilEmpresaId: direcao });
-        const b = await pessoa(`b${rodada}`, { role: ROLE.ADMIN, perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
+        const b = await pessoa(`b${rodada}`, { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
         const sair = [
           () => contas.setActive(b, false, systa),
           () => contas.remove(b, systa),

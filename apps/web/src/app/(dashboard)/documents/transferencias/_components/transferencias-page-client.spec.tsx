@@ -15,7 +15,7 @@ it.each<[PermissaoDoDepartamento, string, string]>([
   ['EDITAR_DOCUMENTOS', AVISO, 'Fila'],
 ])('with %s in the active departamento, should show "%s"', (permissao, aparece, ausente) => {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { role: 'VIEWER', modoUso: 'GED', departamentoAtivo: FIN } },
+    data: { user: { modoUso: 'GED', departamentoAtivo: FIN } },
   });
   render(<TransferenciasPageClient />, comPerfil(perfilCom([{ ...FIN, permissoes: [permissao] }])));
 

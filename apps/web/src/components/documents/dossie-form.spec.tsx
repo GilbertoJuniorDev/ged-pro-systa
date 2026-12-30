@@ -61,7 +61,7 @@ function entrar(user: Record<string, unknown> = {}): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        id: 'u1', role: 'ADMIN', accessToken: 't', modoUso: 'GED',
+        id: 'u1', accessToken: 't', modoUso: 'GED',
         departamentoAtivo: FIN, ...user,
       },
     },

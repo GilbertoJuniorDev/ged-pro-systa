@@ -8,7 +8,6 @@ import { APP_GUARD, Reflector } from '@nestjs/core';
 import { MODO_USO, type Company, type ModoUso } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -74,8 +73,7 @@ describe('Troca de Modo de uso (integration)', () => {
   let listarDossiesDaFila: jest.Mock;
 
   function token(quem: Pessoa): string {
-    const role = quem === SUPER_ADMIN ? 'SUPER_ADMIN' : 'VIEWER';
-    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local', role })}`;
+    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local' })}`;
   }
 
   function trocar(modoUso: string, quem: Pessoa): request.Test {
@@ -140,9 +138,8 @@ describe('Troca de Modo de uso (integration)', () => {
         },
         { provide: DocumentsService, useValue: {} },
         JwtStrategy,
-        contaDoTokenEm(() => [DEPT]),
+        contaDoTokenEm((sub) => (sub === SUPER_ADMIN ? 'SUPER_ADMIN' : [DEPT])),
         Reflector,
-        RolesGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),

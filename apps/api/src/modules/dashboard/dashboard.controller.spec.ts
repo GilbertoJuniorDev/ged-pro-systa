@@ -1,5 +1,4 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { DashboardController } from './dashboard.controller';
 import { ContaAtualService } from '../acesso/conta-atual.service';
@@ -9,7 +8,7 @@ import { DashboardSummaryGedResponseDto } from './dto/dashboard-summary-response
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
   email: 'user@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 
@@ -55,7 +54,7 @@ describe('DashboardController', () => {
     it("returns the scoped summary for the current user", async () => {
       const dto = makeSummaryDto();
       dashboardService.getSummary.mockResolvedValue(dto);
-      const user = makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER });
+      const user = makeJwtPayload({ sub: 'viewer-1' });
 
       const result = await controller.summary({ departamentoId: 'dept-1' }, user);
 

@@ -23,7 +23,7 @@ const mockDepartment = (overrides: Partial<Department> = {}): Department =>
     ...overrides,
   }) as Department;
 
-const ADMIN = { sub: 'admin-1', email: 'admin@ged.local', role: 'ADMIN' } as const;
+const ADMIN = { sub: 'admin-1', email: 'admin@ged.local', superAdmin: false } as const;
 
 describe('DepartmentsService', () => {
   let service: DepartmentsService;

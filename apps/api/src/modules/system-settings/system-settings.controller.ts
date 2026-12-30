@@ -9,7 +9,6 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -26,7 +25,7 @@ interface SystemSettingResponse {
 const SO_DO_SUPER_ADMIN: readonly string[] = [SYSTEM_SETTING_KEYS.ERROR_ALERT_EMAIL];
 
 function exigirAcessoAChave(key: string, user: JwtPayload): void {
-  if (SO_DO_SUPER_ADMIN.includes(key) && user.role !== ROLE.SUPER_ADMIN) {
+  if (SO_DO_SUPER_ADMIN.includes(key) && !user.superAdmin) {
     throw new ForbiddenException('Você não tem permissão para esta ação');
   }
 }

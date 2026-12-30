@@ -11,7 +11,6 @@ import {
   DOSSIE_STATUS,
   Dossie,
   MODO_USO,
-  ROLE,
   Temporalidade,
   User,
 } from '@ged/database';
@@ -47,9 +46,9 @@ describe('Fila Classificar documentos (Postgres)', () => {
   let sequencia: number;
   let permissoesDoLeitor: readonly PermissaoDoDepartamento[] | undefined;
 
-  const quem = (sub: string, role: JwtPayload['role'] = ROLE.VIEWER): JwtPayload => ({
+  const quem = (sub: string): JwtPayload => ({
     sub,
-    role,
+    superAdmin: false,
     email: 'x@teste.local',
     departamentoAtivoId: fin,
   });
@@ -113,7 +112,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
     // Os dois usuários são só do Financeiro.
     const conta = {
       acesso: (token: JwtPayload) =>
-        Promise.resolve(acessoDoToken(token, token.role === ROLE.VIEWER ? [fin] : [], token.sub === leitor ? permissoesDoLeitor : undefined)),
+        Promise.resolve(acessoDoToken(token, token.sub === ADMIN ? 'TODOS' : [fin], token.sub === leitor ? permissoesDoLeitor : undefined)),
     } as never;
     const modo = {
       permite: (modos: readonly ModoUso[]) => Promise.resolve(modos.includes(MODO_USO.GED)),
@@ -218,7 +217,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
       'sem departamento, público': null,
       'sem departamento, restrito': null,
     };
-    expect(await situacao(quem(ADMIN, ROLE.ADMIN))).toEqual(tudo);
+    expect(await situacao(quem(ADMIN))).toEqual(tudo);
     expect(await situacao(quem(autor))).toEqual(tudo);
     // Vê o público sem departamento, mas só o autor ou quem acessa todos os departamentos o classifica.
     expect(await situacao(quem(leitor))).toEqual({
@@ -255,7 +254,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
     // Já estava sem Classe dentro do Dossiê: continua contando do começo.
     const semClasse = await dossie('sem Classe');
     await documento('de Dossiê sem Classe', { ...antigo, dossie_id: semClasse });
-    const administrador = quem(ADMIN, ROLE.ADMIN);
+    const administrador = quem(ADMIN);
 
     await dossies.remove(removido, administrador);
     await dossies.remove(semClasse, administrador);

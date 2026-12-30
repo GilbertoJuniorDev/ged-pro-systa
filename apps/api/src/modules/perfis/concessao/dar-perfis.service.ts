@@ -12,7 +12,6 @@ import {
 } from '@ged/types';
 import { lerAcesso, type Acesso } from '../../acesso/acesso';
 import { travarDepartamentos } from '../../acesso/departamento-de-destino';
-import { papelAntigo } from '../../acesso/ponte-modelo-antigo';
 import { lerModoUso } from '../../modo-uso/ler-modo-uso';
 import { nomesDasPermissoes, permissoesQueFaltam, type Alcance } from './regras-de-concessao';
 
@@ -148,10 +147,7 @@ export class DarPerfisService {
   private async gravar(manager: EntityManager, alvo: User, trocas: readonly Troca[]): Promise<void> {
     for (const { departamentoId, anteriorId, novoId } of trocas) {
       if (departamentoId === null) {
-        await manager.update(User, { id: alvo.id }, {
-          perfilEmpresaId: novoId,
-          role: papelAntigo({ role: alvo.role, perfilEmpresaId: novoId }),
-        });
+        await manager.update(User, { id: alvo.id }, { perfilEmpresaId: novoId });
         continue;
       }
       const vinculo = { usuarioId: alvo.id, departamentoId };

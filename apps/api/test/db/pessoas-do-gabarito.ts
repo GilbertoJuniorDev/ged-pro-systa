@@ -43,6 +43,6 @@ export async function gravarPessoasDoGabarito(manager: EntityManager): Promise<v
 export const tokenDaPessoa = (nome: NomeDaPessoa): JwtPayload => ({
   sub: idDaPessoa(nome),
   email: 'x@teste.local',
-  role: ROLE.VIEWER,
+  superAdmin: false,
   departamentoAtivoId: idDoAtivo(nome),
 });

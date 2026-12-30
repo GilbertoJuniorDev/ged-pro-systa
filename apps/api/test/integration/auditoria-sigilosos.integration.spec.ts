@@ -119,7 +119,7 @@ describe('Auditoria: Documentos Sigilosos (integration)', () => {
     );
 
     it('should not trust the papel in the token, and ask for a session', async () => {
-      await app.pedir('get', '/audit-logs', 'sem perfil', { role: 'SUPER_ADMIN' }).expect(403);
+      await app.pedir('get', '/audit-logs', 'sem perfil', { noToken: { superAdmin: true } }).expect(403);
       await app.semSessao('get', '/audit-logs').expect(401);
     });
   });

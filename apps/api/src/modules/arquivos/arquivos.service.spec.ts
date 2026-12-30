@@ -1,7 +1,7 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { ARQUIVO_STATUS, Department, ROLE } from '@ged/database';
+import { ARQUIVO_STATUS, Department } from '@ged/database';
 import type { Arquivo } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
@@ -15,7 +15,7 @@ import type { IArquivoRepository } from './interfaces/arquivo-repository.interfa
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
   email: 'user@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 
@@ -47,7 +47,7 @@ describe('ArquivosService', () => {
   let service: ArquivosService;
   let mockRepository: jest.Mocked<IArquivoRepository>;
   let mockDepartmentRepository: { find: jest.Mock };
-  // Onde o VIEWER tem perfil, com tudo menos "Acessar sigilosos".
+  // Onde o usuário comum tem perfil, com tudo menos "Acessar sigilosos".
   let departamentos: readonly string[];
   let mockCreateArquivoUseCase: jest.Mocked<Pick<CreateArquivoUseCase, 'execute'>>;
 
@@ -80,7 +80,7 @@ describe('ArquivosService', () => {
         ArquivosService,
         { provide: ARQUIVO_REPOSITORY, useValue: mockRepository },
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
-        contaDoTokenEm(() => departamentos),
+        contaDoTokenEm((sub) => (sub === 'user-1' ? 'TODOS' : departamentos)),
         { provide: CreateArquivoUseCase, useValue: mockCreateArquivoUseCase },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoArquivo: jest.fn() } },
         { provide: ClassesService, useValue: { temporalidadeVigente: jest.fn() } },
@@ -93,8 +93,8 @@ describe('ArquivosService', () => {
 
   describe('findAll', () => {
     it.each([
-      ['an ADMIN', makeJwtPayload({ role: ROLE.ADMIN }), []],
-      ['a VIEWER', makeJwtPayload({ role: ROLE.VIEWER }), ['dept-1']],
+      ['an Administrador', makeJwtPayload(), 'TODOS' as const],
+      ['a common user', makeJwtPayload({ sub: 'viewer-1' }), ['dept-1']],
     ])('should ask the repository for the filters as seen by %s', async (_quem, user, onde) => {
       const paginated = { data: [makeArquivo()], total: 1, page: 1, limit: 20 };
       mockRepository.findAll.mockResolvedValue(paginated);
@@ -120,7 +120,7 @@ describe('ArquivosService', () => {
       mockRepository.findById.mockResolvedValue(makeArquivo({ departamentoId: 'dept-1' }));
       departamentos = ['dept-1'];
 
-      const result = await service.findOne('arquivo-1', makeJwtPayload({ role: ROLE.VIEWER }));
+      const result = await service.findOne('arquivo-1', makeJwtPayload({ sub: 'viewer-1' }));
 
       expect(result.departamentoId).toBe('dept-1');
     });
@@ -130,18 +130,18 @@ describe('ArquivosService', () => {
       mockRepository.findAdicionais.mockResolvedValue([{ departamentoId: 'dept-2', nome: 'RH', tipo: 'LEITURA' }]);
       departamentos = ['dept-2'];
 
-      const result = await service.findOne('arquivo-1', makeJwtPayload({ role: ROLE.VIEWER }));
+      const result = await service.findOne('arquivo-1', makeJwtPayload({ sub: 'viewer-1' }));
 
       expect(result.id).toBe('arquivo-1');
     });
 
-    it('should throw NotFoundException when a VIEWER is outside both owner and linked departamentos', async () => {
+    it('should throw NotFoundException when a common user is outside both owner and linked departamentos', async () => {
       mockRepository.findById.mockResolvedValue(makeArquivo({ departamentoId: 'dept-1' }));
       mockRepository.findAdicionais.mockResolvedValue([]);
       departamentos = ['dept-9'];
 
       await expect(
-        service.findOne('arquivo-1', makeJwtPayload({ role: ROLE.VIEWER })),
+        service.findOne('arquivo-1', makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(NotFoundException);
     });
   });

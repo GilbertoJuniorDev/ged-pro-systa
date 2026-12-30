@@ -42,7 +42,7 @@ describe('ClassesController (integration)', () => {
 
   /** `gestora` mantém o plano; `leitora` só tem os departamentos que o teste der. */
   function token(quem: 'gestora' | 'leitora' = 'gestora'): string {
-    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local' })}`;
   }
 
   function darALeitora(departamentoId: string): void {

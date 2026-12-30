@@ -18,7 +18,7 @@ const REGISTRO: AuditLogDto = {
 
 async function listar(registro: Partial<AuditLogDto>, modoUso = 'GED'): Promise<void> {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { id: 'admin', role: 'SUPER_ADMIN', modoUso, accessToken: 't' } },
+    data: { user: { id: 'admin', superAdmin: true, modoUso, accessToken: 't' } },
   });
   api.get.mockResolvedValue({ data: [{ ...REGISTRO, ...registro }], total: 1, page: 1, limit: 20 });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

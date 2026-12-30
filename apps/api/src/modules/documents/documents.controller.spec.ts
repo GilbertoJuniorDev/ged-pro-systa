@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException, NotFoundException, StreamableFile } from '@nestjs/common';
-import { ROLE, NIVEL_ACESSO, DOCUMENT_FASE } from '@ged/database';
+import { NIVEL_ACESSO, DOCUMENT_FASE } from '@ged/database';
 import type { Document } from '@ged/database';
 import type { Response } from 'express';
 import type { JwtPayload } from '@ged/types';
@@ -93,7 +93,7 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'admin-uuid',
   email: 'admin@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 

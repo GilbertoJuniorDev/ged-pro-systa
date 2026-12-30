@@ -108,7 +108,7 @@ describe('Convite (integration)', () => {
     administrador = perfil('Administrador', 'EMPRESA', ['GERENCIAR_USUARIOS_PERFIS'], PERFIL_PRONTO.ADMINISTRADOR);
     fin = banco.inserir(Department, { nome: 'Financeiro', sigla: 'FIN', isActive: true });
     ada = banco.inserir(User, {
-      name: 'Ada', email: 'ada@ged.local', role: 'ADMIN', isActive: true, perfilEmpresaId: administrador.id,
+      name: 'Ada', email: 'ada@ged.local', role: 'VIEWER', isActive: true, perfilEmpresaId: administrador.id,
       passwordHash: await bcrypt.hash(SENHA, 4),
     });
   });
@@ -116,7 +116,7 @@ describe('Convite (integration)', () => {
   const pedir = (metodo: 'get' | 'post' | 'patch' | 'delete', caminho: string, corpo?: object, autor = ada) =>
     request(app.getHttpServer())
       [metodo](caminho)
-      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email, role: 'ADMIN' })}`)
+      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email })}`)
       .send(corpo);
   const semSessao = (caminho: string, corpo: object) => request(app.getHttpServer()).post(caminho).send(corpo);
   const entrar = (endereco: string, password: string) => semSessao('/auth/login', { email: endereco, password });
@@ -219,7 +219,7 @@ describe('Convite (integration)', () => {
     const tokensDe = ({ id, email: endereco }: User) => {
       const jwt = app.get(JwtService);
       return {
-        acesso: jwt.sign({ sub: id, email: endereco, role: 'VIEWER' }),
+        acesso: jwt.sign({ sub: id, email: endereco }),
         renovacao: jwt.sign({ sub: id, rememberMe: true }, { secret: 'y'.repeat(32), expiresIn: 900 }),
       };
     };

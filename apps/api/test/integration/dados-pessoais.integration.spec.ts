@@ -55,7 +55,7 @@ describe('Dados pessoais (integration)', () => {
   const pedir = (quem: string, metodo: Metodo, caminho: string, corpo?: object) =>
     request(app.getHttpServer())
       [metodo](caminho)
-      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: quem, email: 'x@ged.local', role: 'ADMIN' })}`)
+      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: quem, email: 'x@ged.local' })}`)
       .send(corpo);
 
   const http = (metodo: Metodo, caminho: string, corpo?: object) => pedir(SYSTA, metodo, caminho, corpo);

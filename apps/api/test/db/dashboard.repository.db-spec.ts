@@ -25,11 +25,11 @@ import { createTestDataSource } from './test-database';
 
 // O departamento do Dashboard, para quem acessa todos e para quem tem perfil só num deles.
 const deTodos = (departamentoId: string): DashboardFiltro => ({
-  acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'admin@teste.local', role: 'ADMIN' }),
+  acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'admin@teste.local', superAdmin: false }),
   departamentoId,
 });
 const comPerfilEm = (perfilEm: string, departamentoId: string): DashboardFiltro => ({
-  acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'x@teste.local', role: 'VIEWER' }, [perfilEm]),
+  acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'x@teste.local', superAdmin: false }, [perfilEm]),
   departamentoId,
 });
 

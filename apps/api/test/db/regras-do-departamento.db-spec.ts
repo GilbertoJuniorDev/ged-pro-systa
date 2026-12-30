@@ -302,7 +302,7 @@ describe('Regras do departamento (Postgres)', () => {
           new ApplyDocumentConfidentialityUseCase().execute({
             documentId, departamentoId: null, nivelAtual: NIVEL_ACESSO.RESTRITO, requestedNivelAcesso: undefined,
             requestedAdicionais: adicional(departamentoId), requestedAccessUserIds: undefined,
-            actingUser: { sub: 'u', email: 'u@teste.local', role: 'VIEWER' },
+            actingUser: { sub: 'u', email: 'u@teste.local', superAdmin: false },
           }, manager));
       }],
       ['um Documento que recebe Classe e departamento', async (departamentoId) => {

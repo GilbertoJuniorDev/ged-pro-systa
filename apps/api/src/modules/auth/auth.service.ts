@@ -95,7 +95,7 @@ export class AuthService {
     rememberMe: boolean,
     manager: EntityManager = this.refreshTokenRepo.manager,
   ): Promise<AuthTokensResponse> {
-    const payload = { sub: user.id, email: user.email, role: user.role };
+    const payload = { sub: user.id, email: user.email };
 
     const jwtSecret = this.config.getOrThrow<string>('JWT_SECRET');
     const jwtExpiry = this.config.get<string>('JWT_EXPIRES_IN') ?? '15m';
@@ -125,7 +125,7 @@ export class AuthService {
       expiresAt: new Date(Date.now() + refreshExpiresIn * 1000),
     });
 
-    return { accessToken, refreshToken, expiresIn: accessExpiresIn, user: { id: user.id, email: user.email, name: user.name, role: user.role } };
+    return { accessToken, refreshToken, expiresIn: accessExpiresIn, user: { id: user.id, email: user.email, name: user.name } };
   }
 
   async refreshTokens(refreshToken: string): Promise<AuthTokensResponse> {

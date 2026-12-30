@@ -22,7 +22,7 @@ const mockSetting = (overrides: Partial<PortalAppearance> = {}): PortalAppearanc
     ...overrides,
   }) as unknown as PortalAppearance;
 
-const user: JwtPayload = { sub: 'user-1', email: 'admin@ged.local', role: 'ADMIN' };
+const user: JwtPayload = { sub: 'user-1', email: 'admin@ged.local', superAdmin: false };
 
 describe('PortalAppearanceController', () => {
   let controller: PortalAppearanceController;

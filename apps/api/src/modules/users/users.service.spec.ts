@@ -88,7 +88,7 @@ describe('UsersService', () => {
   });
 
   describe('findAll', () => {
-    it('should return all users when caller is SUPER_ADMIN', async () => {
+    it('should return all users when the caller is the Super Admin', async () => {
       const users = [
         makeUser(),
         makeUser({ id: 'user-uuid-2', email: 'other@ged.local' }),
@@ -96,13 +96,13 @@ describe('UsersService', () => {
       ];
       mockRepository.findAll.mockResolvedValue(users);
 
-      const result = await service.findAll(ROLE.SUPER_ADMIN);
+      const result = await service.findAll({ superAdmin: true });
 
       expect(result).toHaveLength(3);
       expect(mockRepository.findAll).toHaveBeenCalled();
     });
 
-    it('should filter out SUPER_ADMIN users when caller is not SUPER_ADMIN', async () => {
+    it('should leave out the Super Admin when the caller is someone else', async () => {
       const users = [
         makeUser(),
         makeUser({ id: 'user-uuid-2', email: 'other@ged.local' }),
@@ -110,7 +110,7 @@ describe('UsersService', () => {
       ];
       mockRepository.findAll.mockResolvedValue(users);
 
-      const result = await service.findAll(ROLE.ADMIN);
+      const result = await service.findAll({ superAdmin: false });
 
       expect(result).toHaveLength(2);
       expect(result.some((user) => user.role === ROLE.SUPER_ADMIN)).toBe(false);

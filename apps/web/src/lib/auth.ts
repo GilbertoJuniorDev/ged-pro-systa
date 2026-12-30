@@ -8,7 +8,7 @@ import { fetchPerfil } from '@/lib/perfil';
 import { SESSION_ERROR } from '@/lib/session-expiry';
 import { applyProfile, isProfileStale, refreshProfile, sessionUserOf, updateSession } from '@/lib/session-profile';
 import type { AuthUser } from '@/types';
-import type { AuthTokensResponse, Role } from '@ged/types';
+import type { AuthTokensResponse } from '@ged/types';
 
 /**
  * O IP que o proxy anotou, repassado à API: sem isso, todo login sai com o endereço deste servidor.
@@ -73,7 +73,6 @@ const config: NextAuthConfig = {
             id: response.user.id,
             email: response.user.email,
             name: response.user.name,
-            role: response.user.role as Role,
             accessToken: response.accessToken,
             refreshToken: response.refreshToken,
             expiresIn: response.expiresIn,
@@ -95,6 +94,9 @@ const config: NextAuthConfig = {
         token.expiresAt = venceEm(authUser.expiresIn);
         return applyProfile(token, authUser.perfil, authUser.lastDepartmentId);
       }
+
+      // Sessão de antes dos perfis: a API não aceita mais o token dela. A pessoa entra de novo.
+      if ('role' in token) return { ...token, error: SESSION_ERROR.REFRESH_TOKEN };
 
       // Vale também para a tela que pede uma mudança: com o acesso vencido, a API não a confirmaria.
       const reread = () => (trigger === 'update' ? updateSession(token, session) : refreshProfile(token));

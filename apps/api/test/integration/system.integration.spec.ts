@@ -9,13 +9,14 @@ import { Reflector } from '@nestjs/core';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { SystemController } from '@/modules/system/system.controller';
 import { SystemService, REDIS_CLIENT } from '@/modules/system/system.service';
-import { contaDoToken } from '../fakes/acesso.fakes';
+import { contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
+
+type Quem = 'systa' | 'administrador';
 
 describe('SystemController (integration)', () => {
   let app: INestApplication;
@@ -23,22 +24,13 @@ describe('SystemController (integration)', () => {
   let mockDataSource: { query: jest.Mock };
   let mockRedisClient: { ping: jest.Mock };
 
-  function makeToken(role: 'SUPER_ADMIN' | 'ADMIN' | 'VIEWER'): string {
-    return jwtService.sign({ sub: 'user-uuid-1', email: 'user@ged.local', role });
+  function makeToken(quem: Quem): string {
+    return jwtService.sign({ sub: quem, email: 'user@ged.local' });
   }
 
   beforeAll(async () => {
     mockDataSource = { query: jest.fn().mockResolvedValue([{ version: 'PostgreSQL 17.0' }]) };
     mockRedisClient = { ping: jest.fn().mockResolvedValue('PONG') };
-
-    const mockUsersService = {
-      findById: jest.fn().mockResolvedValue({
-        id: 'user-uuid-1',
-        email: 'user@ged.local',
-        role: 'VIEWER',
-        isActive: true,
-      }),
-    };
 
     const module: TestingModule = await Test.createTestingModule({
       imports: [
@@ -53,12 +45,10 @@ describe('SystemController (integration)', () => {
       controllers: [SystemController],
       providers: [
         SystemService,
-        RolesGuard,
         { provide: getDataSourceToken(), useValue: mockDataSource },
         { provide: REDIS_CLIENT, useValue: mockRedisClient },
-        { provide: 'UsersService', useValue: mockUsersService },
         JwtStrategy,
-        contaDoToken,
+        contaDoTokenEm((sub) => (sub === 'systa' ? 'SUPER_ADMIN' : 'TODOS')),
         Reflector,
         {
           provide: APP_GUARD,
@@ -79,14 +69,14 @@ describe('SystemController (integration)', () => {
     await app.close();
   });
 
-  const get = (path: string, role: 'SUPER_ADMIN' | 'ADMIN' | 'VIEWER') =>
-    request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${makeToken(role)}`);
+  const get = (path: string, quem: Quem) =>
+    request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${makeToken(quem)}`);
 
   describe('GET /system/version', () => {
-    it.each(['SUPER_ADMIN', 'ADMIN', 'VIEWER'] as const)(
+    it.each(['systa', 'administrador'] as const)(
       'should tell %s only the product name and version, nothing about the environment',
-      async (role) => {
-        const { body } = await get('/system/version', role).expect(200);
+      async (quem) => {
+        const { body } = await get('/system/version', quem).expect(200);
 
         expect(body.data).toEqual({
           appName: 'Systa GED Pro',
@@ -101,8 +91,8 @@ describe('SystemController (integration)', () => {
   });
 
   describe.each(['/system/version/admin', '/system/resources'])('GET %s', (path) => {
-    it.each(['ADMIN', 'VIEWER'] as const)('should refuse %s without leaking details', async (role) => {
-      const { body } = await get(path, role).expect(403);
+    it('should refuse who is not the Super Admin, without leaking details', async () => {
+      const { body } = await get(path, 'administrador').expect(403);
 
       expect(body.data).toBeUndefined();
     });
@@ -112,13 +102,13 @@ describe('SystemController (integration)', () => {
     });
 
     it('should answer the Super Admin', async () => {
-      await get(path, 'SUPER_ADMIN').expect(200);
+      await get(path, 'systa').expect(200);
     });
   });
 
   describe('GET /system/version/admin', () => {
     it('should give the Super Admin the services, the environment and when the API started', async () => {
-      const { body } = await get('/system/version/admin', 'SUPER_ADMIN').expect(200);
+      const { body } = await get('/system/version/admin', 'systa').expect(200);
 
       expect(body.data).toMatchObject({
         dbStatus: 'online',
@@ -133,7 +123,7 @@ describe('SystemController (integration)', () => {
     it('should return dbStatus offline when database is unavailable', async () => {
       mockDataSource.query.mockRejectedValueOnce(new Error('connection refused'));
 
-      const { body } = await get('/system/version/admin', 'SUPER_ADMIN').expect(200);
+      const { body } = await get('/system/version/admin', 'systa').expect(200);
 
       expect(body.data.dbStatus).toBe('offline');
     });

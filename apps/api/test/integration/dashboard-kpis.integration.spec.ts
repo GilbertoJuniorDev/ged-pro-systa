@@ -16,7 +16,6 @@ import {
   type DocumentFase,
   type ModoUso,
   type NivelAcesso,
-  type Role,
 } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
@@ -203,14 +202,16 @@ class InMemoryDashboardRepository implements IDashboardRepository {
   }
 }
 
+type Quem = 'administrador' | 'systa' | 'usuario';
+
 describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
   let app: INestApplication;
   let jwtService: JwtService;
   let repo: InMemoryDashboardRepository;
   let modoUso: ModoUso;
 
-  function resumo(role: Role = 'ADMIN', query: Record<string, string> = { departamentoId: MEU }): request.Test {
-    const token = jwtService.sign({ sub: 'u-1', email: 'u@ged.local', role });
+  function resumo(quem: Quem = 'administrador', query: Record<string, string> = { departamentoId: MEU }): request.Test {
+    const token = jwtService.sign({ sub: quem, email: 'u@ged.local' });
     return request(app.getHttpServer())
       .get('/dashboard/summary')
       .query(query)
@@ -252,7 +253,7 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
           },
         },
         JwtStrategy,
-        contaDoTokenEm(() => [MEU]),
+        contaDoTokenEm((sub) => (sub === 'usuario' ? [MEU] : sub === 'systa' ? 'SUPER_ADMIN' : 'TODOS')),
         Reflector,
         bancoComPermissoes({}),
         {
@@ -375,35 +376,35 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
   });
 
   describe('Departamento ativo', () => {
-    it.each(['ADMIN', 'SUPER_ADMIN', 'VIEWER'] as const)('should count only the departamento asked by %s', async (role) => {
-      await resumo(role, { departamentoId: MEU }).expect(200);
+    it.each(['administrador', 'systa', 'usuario'] as const)('should count only the departamento asked by %s', async (quem) => {
+      await resumo(quem, { departamentoId: MEU }).expect(200);
 
       expect(repo.filtros).toEqual([expect.objectContaining({ departamentoId: MEU })]);
     });
 
     it('should refuse a departamento out of the reach of the user', async () => {
-      const { body } = await resumo('VIEWER', { departamentoId: OUTRO }).expect(403);
+      const { body } = await resumo('usuario', { departamentoId: OUTRO }).expect(403);
 
       expect(body.error.message).toBe('Você não tem acesso a este departamento');
       expect(repo.filtros).toEqual([]);
     });
 
     it('should let an administrator ask for any departamento', async () => {
-      await resumo('ADMIN', { departamentoId: OUTRO }).expect(200);
+      await resumo('administrador', { departamentoId: OUTRO }).expect(200);
     });
 
     it('should refuse a value that is not a departamento id', async () => {
-      await resumo('ADMIN', { departamentoId: 'financeiro' }).expect(400);
+      await resumo('administrador', { departamentoId: 'financeiro' }).expect(400);
     });
 
     it('should count in it what the user sees, with the same fields as always', async () => {
       repo.documentos = [documento()];
 
-      const { body } = await resumo('VIEWER').expect(200);
+      const { body } = await resumo('usuario').expect(200);
 
       expect(repo.filtros).toEqual([
         {
-          acesso: acessoDoToken({ sub: 'u-1', email: 'u@ged.local', role: 'VIEWER' }, [MEU]),
+          acesso: acessoDoToken({ sub: 'usuario', email: 'u@ged.local', superAdmin: false }, [MEU]),
           departamentoId: MEU,
         },
       ]);
@@ -434,7 +435,7 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
     });
 
     it('should tell a user who is not an administrator only used and contracted storage, never plan or price', async () => {
-      const { text } = await resumo('VIEWER', { departamentoId: MEU }).expect(200);
+      const { text } = await resumo('usuario', { departamentoId: MEU }).expect(200);
 
       expect(text).not.toMatch(/plan|990/i);
     });

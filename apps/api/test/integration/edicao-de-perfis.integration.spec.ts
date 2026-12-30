@@ -101,14 +101,14 @@ describe('Criar, alterar e remover perfis (integration)', () => {
     consulta = perfil('Consulta', 'DEPARTAMENTO', ['VISUALIZAR', 'BAIXAR'], PERFIL_PRONTO.CONSULTA);
     comSigilosos = perfil('Consulta de sigilosos', 'DEPARTAMENTO', ['VISUALIZAR', 'ACESSAR_SIGILOSOS']);
     systa = pessoa('Systa', { role: 'SUPER_ADMIN' });
-    ada = pessoa('Ada', { role: 'ADMIN', perfilEmpresaId: administrador.id });
+    ada = pessoa('Ada', { perfilEmpresaId: administrador.id });
     ana = pessoa('Ana');
   });
 
   const pedir = (autor: User, metodo: 'get' | 'post' | 'patch' | 'delete', caminho: string, corpo?: object) =>
     request(app.getHttpServer())
       [metodo](caminho)
-      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email, role: 'ADMIN' })}`)
+      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email })}`)
       .send(corpo);
 
   const criar = (autor: User, corpo: object) => pedir(autor, 'post', '/perfis', corpo);

@@ -67,15 +67,15 @@ describe('Dar perfis (Postgres)', () => {
   }
 
   const administrador = (nome: string) =>
-    pessoa(nome, { role: ROLE.ADMIN, perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
+    pessoa(nome, { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
 
   const administradoresAtivos = () =>
     dataSource.manager.countBy(User, { isActive: true, perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
 
   async function perfisDe(id: string) {
-    const { role, perfilEmpresaId } = await dataSource.manager.findOneByOrFail(User, { id });
+    const { perfilEmpresaId } = await dataSource.manager.findOneByOrFail(User, { id });
     const vinculos = await dataSource.manager.findBy(UserDepartment, { usuarioId: id });
-    return { role, empresa: perfilEmpresaId, departamentos: Object.fromEntries(vinculos.map((v) => [v.departamentoId, v.perfilId])) };
+    return { empresa: perfilEmpresaId, departamentos: Object.fromEntries(vinculos.map((v) => [v.departamentoId, v.perfilId])) };
   }
 
   const recusas = (resultados: PromiseSettledResult<unknown>[]) =>
@@ -92,7 +92,6 @@ describe('Dar perfis (Postgres)', () => {
         departamentos: [{ departamentoId: fin, perfilId: PERFIL_PRONTO.CONSULTA }],
       });
       expect(await perfisDe(id)).toEqual({
-        role: ROLE.VIEWER,
         empresa: PERFIL_PRONTO.AUDITOR,
         departamentos: { [fin]: PERFIL_PRONTO.CONSULTA },
       });
@@ -105,14 +104,13 @@ describe('Dar perfis (Postgres)', () => {
         ],
       });
       expect(await perfisDe(id)).toEqual({
-        role: ROLE.ADMIN,
         empresa: PERFIL_PRONTO.ADMINISTRADOR,
         departamentos: { [fin]: PERFIL_PRONTO.GESTOR_DOCUMENTAL, [rh]: PERFIL_PRONTO.PROTOCOLISTA },
       });
 
       await administrador('outra');
       await editar.execute(systa, id, { perfilEmpresaId: null, departamentos: [] });
-      expect(await perfisDe(id)).toEqual({ role: ROLE.VIEWER, empresa: null, departamentos: {} });
+      expect(await perfisDe(id)).toEqual({ empresa: null, departamentos: {} });
     });
 
     it('should leave nothing behind when a perfil is refused', async () => {

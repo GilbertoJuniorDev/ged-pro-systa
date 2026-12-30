@@ -52,7 +52,7 @@ let classes: ClasseDto[];
 
 function entrar(user: Record<string, unknown> = {}): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { role: 'VIEWER', permissoesDaEmpresa: ['GERENCIAR_CLASSIFICACAO'], modoUso: 'GED', accessToken: 'token', ...user } },
+    data: { user: { permissoesDaEmpresa: ['GERENCIAR_CLASSIFICACAO'], modoUso: 'GED', accessToken: 'token', ...user } },
   });
 }
 

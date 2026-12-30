@@ -25,7 +25,7 @@ import {
   User,
   UserDepartment,
 } from '@ged/database';
-import { CABECALHO_DEPARTAMENTO_ATIVO, type CodigoPermissao, type Escopo, type Role, type TipoDeAcesso } from '@ged/types';
+import { CABECALHO_DEPARTAMENTO_ATIVO, type CodigoPermissao, type Escopo, type TipoDeAcesso } from '@ged/types';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { AcessoModule } from '@/modules/acesso/acesso.module';
@@ -389,15 +389,15 @@ export class AppDeDocumentos {
     };
   }
 
-  /** Em `/documents`, ou no caminho inteiro se começar com barra. Com o Departamento ativo que a tela da pessoa informa, ou outro. O papel do token não decide nada. */
+  /** Em `/documents`, ou no caminho inteiro se começar com barra. Com o Departamento ativo que a tela da pessoa informa, ou outro. */
   pedir(
     metodo: 'get' | 'post' | 'patch' | 'delete',
     caminho: string,
     quem: NomeDaPessoa,
-    { role = 'VIEWER', ativo = idDoAtivo(quem) }: { readonly role?: Role; readonly ativo?: string | null } = {},
+    { ativo = idDoAtivo(quem), noToken = {} }: { readonly ativo?: string | null; readonly noToken?: object } = {},
   ): request.Test {
     if (!this.app) throw new Error('App não iniciada');
-    const token = this.app.get(JwtService).sign({ sub: idDaPessoa(quem), email: 'x@ged.local', role });
+    const token = this.app.get(JwtService).sign({ sub: idDaPessoa(quem), email: 'x@ged.local', ...noToken });
     const pedido = this.semSessao(metodo, caminho).set('Authorization', `Bearer ${token}`);
     return ativo ? pedido.set(CABECALHO_DEPARTAMENTO_ATIVO, ativo) : pedido;
   }

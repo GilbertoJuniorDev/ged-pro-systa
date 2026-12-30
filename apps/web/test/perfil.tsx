@@ -17,7 +17,7 @@ export function perfilCom(
   return {
     sub: 'u1',
     email: 'ana@ged.local',
-    role: 'VIEWER',
+    superAdmin: false,
     permissoesDaEmpresa: [],
     veDepartamentoInativo: false,
     modoUso: 'GED',

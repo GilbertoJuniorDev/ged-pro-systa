@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
-import { Department, User } from '@ged/database';
+import { Department, ROLE, User } from '@ged/database';
 import {
   PERMISSOES_DA_EMPRESA,
   PERMISSOES_DO_DEPARTAMENTO,
@@ -16,22 +16,22 @@ import {
   temNoDepartamento,
   type Acesso,
 } from './acesso';
-import { papelAntigo } from './ponte-modelo-antigo';
 
 /**
  * A pessoa do token como ela está no banco agora, a cada requisição. Quem foi desativado ou
- * excluído deixa de entrar na hora, e o papel é o que o perfil atual dá, não o do token.
+ * excluído deixa de entrar na hora, e quem é Super Admin se lê aqui, não no token.
  */
 @Injectable()
 export class ContaAtualService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
-  async resolver({ sub, email, departamentoAtivoId }: JwtPayload): Promise<JwtPayload> {
+  async resolver({ sub, email, departamentoAtivoId }: Omit<JwtPayload, 'superAdmin'>): Promise<JwtPayload> {
     const usuario = await this.dataSource.manager.findOne(User, { where: { id: sub } });
     if (!usuario?.isActive || usuario.convitePendente) {
       throw new UnauthorizedException('Token de acesso inválido');
     }
-    return { sub, email, role: papelAntigo(usuario), ...(departamentoAtivoId !== undefined && { departamentoAtivoId }) };
+    const superAdmin = usuario.role === ROLE.SUPER_ADMIN;
+    return { sub, email, superAdmin, ...(departamentoAtivoId !== undefined && { departamentoAtivoId }) };
   }
 
   /** Os perfis da pessoa agora, para decidir o que ela pode. */

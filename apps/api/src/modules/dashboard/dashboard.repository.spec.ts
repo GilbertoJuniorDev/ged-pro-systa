@@ -27,8 +27,8 @@ function fakeQueryBuilder(total: number): FakeQueryBuilder {
   return qb;
 }
 
-const acesso = acessoDoToken({ sub: 'user-1', email: 'u@ged.local', role: 'VIEWER' }, ['dept-1']);
-const deTodos = acessoDoToken({ sub: 'admin-1', email: 'a@ged.local', role: 'ADMIN' });
+const acesso = acessoDoToken({ sub: 'user-1', email: 'u@ged.local', superAdmin: false }, ['dept-1']);
+const deTodos = acessoDoToken({ sub: 'admin-1', email: 'a@ged.local', superAdmin: false });
 
 describe('DashboardRepository.countPendentesClassificacao', () => {
   let documentos: FakeQueryBuilder;

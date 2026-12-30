@@ -161,7 +161,7 @@ describe('Convite (Postgres)', () => {
     ])('should not count a pending Convite, also with simultaneous requests: %s', async (_caso, retirar) => {
       const { id: pendente } = await convidar('pendente', PERFIL_PRONTO.ADMINISTRADOR);
       const ids = await Promise.all(
-        [1, 2, 3, 4, 5].map((i) => pessoa(`adm${i}`, { role: ROLE.ADMIN, perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR })),
+        [1, 2, 3, 4, 5].map((i) => pessoa(`adm${i}`, { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR })),
       );
 
       const falhas = recusas(await Promise.allSettled(ids.map(retirar)));
@@ -172,7 +172,7 @@ describe('Convite (Postgres)', () => {
     });
 
     it('should count the person as soon as the Convite is accepted', async () => {
-      const ada = await pessoa('ada', { role: ROLE.ADMIN, perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
+      const ada = await pessoa('ada', { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
       const { codigo } = await convidar('bia', PERFIL_PRONTO.ADMINISTRADOR);
       await expect(contas.setActive(ada, false, systa)).rejects.toThrow(ConflictException);
 
@@ -193,7 +193,7 @@ describe('Convite (Postgres)', () => {
   it('should list everyone with the departamentos and perfis in the same number of queries', async () => {
     const listar = async () => {
       const consultas = jest.spyOn(dataSource.logger, 'logQuery');
-      const pessoas = await contas.findAll(ROLE.SUPER_ADMIN);
+      const pessoas = await contas.findAll({ superAdmin: true });
       const porPessoa = await vinculos.findByUserIds(pessoas.map(({ id }) => id));
       const total = consultas.mock.calls.length;
       consultas.mockRestore();

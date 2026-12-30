@@ -1,13 +1,13 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
-import { MODO_USO, ROLE } from '@ged/database';
+import { MODO_USO } from '@ged/database';
 import type { Company } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { AuditLogsService } from '../audit-logs/audit-logs.service';
 import type { CompanyService } from '../company/company.service';
 import { ModoUsoService } from './modo-uso.service';
 
-const superAdmin: JwtPayload = { sub: 'user-1', email: 'u@ged.local', role: ROLE.SUPER_ADMIN };
-const admin: JwtPayload = { ...superAdmin, role: ROLE.ADMIN };
+const superAdmin: JwtPayload = { sub: 'user-1', email: 'u@ged.local', superAdmin: true };
+const admin: JwtPayload = { ...superAdmin, superAdmin: false };
 const contexto = { ipCliente: '127.0.0.1', userAgent: 'jest' };
 
 const makeCompany = (overrides: Partial<Company> = {}): Company =>

@@ -196,7 +196,6 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
-  role: JwtPayload['role'];
   accessToken: AuthTokensResponse['accessToken'];
   refreshToken: AuthTokensResponse['refreshToken'];
   expiresIn: AuthTokensResponse['expiresIn'];
@@ -216,7 +215,7 @@ declare module 'next-auth' {
       name?: string | null;
       email?: string | null;
       image?: string | null;
-      role?: string;
+      superAdmin?: boolean;
       accessToken?: string;
       refreshToken?: string;
       expiresIn?: number;

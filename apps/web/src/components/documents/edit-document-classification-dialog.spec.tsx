@@ -109,7 +109,7 @@ beforeEach(() => {
     ],
   });
   useSession.mockReturnValue({
-    data: { user: { role: 'ADMIN', accessToken: 't', departamentoAtivo: RH } },
+    data: { user: { accessToken: 't', departamentoAtivo: RH } },
     status: 'authenticated',
   });
 });
@@ -322,7 +322,7 @@ describe('EditDocumentClassificationDialog', () => {
 
   it('no RED, a quem só classifica, a janela se chama "Definir categoria"', () => {
     useSession.mockReturnValue({
-      data: { user: { role: 'ADMIN', accessToken: 't', modoUso: 'RED', departamentoAtivo: RH } },
+      data: { user: { accessToken: 't', modoUso: 'RED', departamentoAtivo: RH } },
       status: 'authenticated',
     });
     renderizar(<EditDocumentClassificationDialog document={documento({ acoes: ['CLASSIFICAR'] })} onClose={jest.fn()} />);
@@ -346,7 +346,7 @@ describe('EditDocumentClassificationDialog', () => {
     ['no RED, que não tem Fase', 'INTERMEDIARIA', 'RED'],
   ] as const)('%s, não avisa nada', (_caso, fase, modoUso) => {
     useSession.mockReturnValue({
-      data: { user: { role: 'ADMIN', accessToken: 't', modoUso, departamentoAtivo: RH } },
+      data: { user: { accessToken: 't', modoUso, departamentoAtivo: RH } },
       status: 'authenticated',
     });
     renderizar(<EditDocumentClassificationDialog document={documento({ fase })} onClose={jest.fn()} />);

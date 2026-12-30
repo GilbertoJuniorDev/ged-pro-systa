@@ -5,7 +5,7 @@ import { SystemSettingsService } from './system-settings.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissaoDaEmpresaGuard } from '../acesso/exige-permissao';
 
-const SUPER_ADMIN: JwtPayload = { sub: 'systa', email: 'systa@ged.local', role: 'SUPER_ADMIN' };
+const SUPER_ADMIN: JwtPayload = { sub: 'systa', email: 'systa@ged.local', superAdmin: true };
 
 describe('SystemSettingsController', () => {
   let controller: SystemSettingsController;

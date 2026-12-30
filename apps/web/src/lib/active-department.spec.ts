@@ -27,19 +27,19 @@ describe('needsDepartmentSelection', () => {
   const permissoesDaEmpresa = ['GERENCIAR_DEPARTAMENTOS'];
 
   it.each([
-    ['who has a valid choice', { role: 'VIEWER', departamentoAtivo: FIN, temDepartamentos: true }, '/documents', false],
-    ['ADMIN without a choice', { role: 'ADMIN', permissoesDaEmpresa, ...many }, '/', true],
-    ['ADMIN without a choice, in Configurações', { role: 'ADMIN', permissoesDaEmpresa, ...many }, '/admin/users', true],
-    ['the selection itself', { role: 'VIEWER', ...none }, '/selecionar-departamento', false],
-    ['VIEWER without departments', { role: 'VIEWER', ...none }, '/sobre', true],
-    ['ADMIN without departments, in a work screen', { role: 'ADMIN', permissoesDaEmpresa, ...none }, '/documents', true],
-    ['ADMIN without departments, in Configurações', { role: 'ADMIN', permissoesDaEmpresa, ...none }, '/admin/departamentos', false],
-    ['who only manages departamentos, in Configurações', { role: 'VIEWER', permissoesDaEmpresa, ...none }, '/admin/departamentos', false],
-    ['who only manages departamentos, in a work screen', { role: 'VIEWER', permissoesDaEmpresa, ...none }, '/', true],
-    ['who has a perfil da empresa that opens no screen', { role: 'VIEWER', permissoesDaEmpresa: ['ACESSAR_TODOS_DEPARTAMENTOS'], ...none }, '/configuracoes', true],
-    ['who only reads the Auditoria', { role: 'VIEWER', permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'], ...none }, '/admin/audit-logs', false],
-    ['SUPER_ADMIN without departments, in Sobre', { role: 'SUPER_ADMIN', ...none }, '/sobre', false],
-    ['a path that only looks like Configurações', { role: 'ADMIN', permissoesDaEmpresa, ...none }, '/administrar', true],
+    ['who has a valid choice', { departamentoAtivo: FIN, temDepartamentos: true }, '/documents', false],
+    ['an Administrador without a choice', { permissoesDaEmpresa, ...many }, '/', true],
+    ['an Administrador without a choice, in Configurações', { permissoesDaEmpresa, ...many }, '/admin/users', true],
+    ['the selection itself', { ...none }, '/selecionar-departamento', false],
+    ['a common user without departments', { ...none }, '/sobre', true],
+    ['an Administrador without departments, in a work screen', { permissoesDaEmpresa, ...none }, '/documents', true],
+    ['an Administrador without departments, in Configurações', { permissoesDaEmpresa, ...none }, '/admin/departamentos', false],
+    ['who only manages departamentos, in Configurações', { permissoesDaEmpresa, ...none }, '/admin/departamentos', false],
+    ['who only manages departamentos, in a work screen', { permissoesDaEmpresa, ...none }, '/', true],
+    ['who has a perfil da empresa that opens no screen', { permissoesDaEmpresa: ['ACESSAR_TODOS_DEPARTAMENTOS'], ...none }, '/configuracoes', true],
+    ['who only reads the Auditoria', { permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'], ...none }, '/admin/audit-logs', false],
+    ['the Super Admin without departments, in Sobre', { superAdmin: true, ...none }, '/sobre', false],
+    ['a path that only looks like Configurações', { permissoesDaEmpresa, ...none }, '/administrar', true],
   ])('%s', (_case, session, pathname, expected) => {
     expect(needsDepartmentSelection(session, pathname, new URLSearchParams())).toBe(expected);
   });
@@ -47,7 +47,7 @@ describe('needsDepartmentSelection', () => {
 
 describe('needsDepartmentSelection, with a perfil only in an inactive departamento', () => {
   const documento = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
-  const soInativo = { role: 'VIEWER', departamentoAtivo: null, temDepartamentos: false, veDepartamentoInativo: true };
+  const soInativo = { departamentoAtivo: null, temDepartamentos: false, veDepartamentoInativo: true };
 
   it.each([
     ['open a Documento by link', soInativo, `/documents/${documento}`, false],
