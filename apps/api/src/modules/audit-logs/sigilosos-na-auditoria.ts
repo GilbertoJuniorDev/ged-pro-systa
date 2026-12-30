@@ -82,7 +82,7 @@ async function sigilososEmAlgumRegistro(
   if (ids.length === 0) return new Set();
   const registros = await manager.find(AuditLog, {
     where: { entidade: DOCUMENTO, entidadeId: In(ids.flatMap(formasDoId)) },
-    select: { id: true, entidadeId: true, nivelAcesso: true, dadosAnteriores: true, dadosNovos: true },
+    select: { id: true, entidade: true, entidadeId: true, nivelAcesso: true, dadosAnteriores: true, dadosNovos: true },
   });
   return new Set(registros.filter(dizSigiloso).map(idDoDocumento));
 }
