@@ -13,7 +13,7 @@ jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() } }));
 const api = jest.mocked(apiClient);
 const REGISTRO: AuditLogDto = {
   id: 'log-1', usuarioId: 'u1', acao: 'ATUALIZAR_USUARIO', entidade: 'User', entidadeId: 'u2', ipCliente: '10.0.0.1',
-  userAgent: 'Firefox', dadosAnteriores: null, dadosNovos: null, createdAt: '2026-06-15T12:00:00Z',
+  userAgent: 'Firefox', dadosAnteriores: null, dadosNovos: null, itemSigiloso: false, createdAt: '2026-06-15T12:00:00Z',
 };
 
 async function listar(registro: Partial<AuditLogDto>, modoUso = 'GED'): Promise<void> {
@@ -101,6 +101,41 @@ it('should search by the code and clear what was typed', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
   expect(codigo).toHaveValue('');
+});
+
+describe('item sigiloso', () => {
+  // Como a API o manda: sem o id e sem os valores.
+  const OCULTO = {
+    acao: 'EXCLUIR_DOCUMENTO', entidade: 'Document', entidadeId: null, dadosAnteriores: null, dadosNovos: null, itemSigiloso: true,
+  };
+
+  it('should say it in the list, to who sees it and to who hears it', async () => {
+    await listar(OCULTO);
+    const celulas = screen.getAllByRole('cell');
+    expect(celulas[3]?.lastElementChild).toHaveTextContent(/^Item sigiloso$/);
+    expect(celulas[6]?.lastElementChild).toHaveTextContent(/^Ocultas$/);
+    expect(screen.getByRole('button', { name: /Enviou Documento à Lixeira, item sigiloso$/ })).toBeInTheDocument();
+  });
+
+  it('should explain it in the details, and keep who, what and when', async () => {
+    const janela = await abrir(OCULTO);
+    expect(janela).toHaveTextContent(
+      'Item sigilosoVocê não pode abrir este documento. O ID dele e o que o registro guarda ficam ocultos.',
+    );
+    expect(within(janela).queryByText('Este registro não guarda alterações de campos.')).not.toBeInTheDocument();
+    expect(within(janela).queryByRole('table')).not.toBeInTheDocument();
+    const dados = within(janela).getByRole('region', { name: 'Dados do registro' });
+    expect(dados).toHaveTextContent('ID do itemItem sigiloso');
+    expect(dados).toHaveTextContent('ID do usuáriou1');
+    expect(dados).toHaveTextContent('Endereço IP10.0.0.1');
+    expect(janela).toHaveAccessibleDescription(/Enviou Documento à Lixeira.*2026/);
+  });
+
+  it('should not say it of an item that is not hidden', async () => {
+    const janela = await abrir({ entidade: 'Document', entidadeId: null });
+    expect(document.body).not.toHaveTextContent(/sigiloso/i);
+    expect(within(janela).getByText('Este registro não guarda alterações de campos.')).toBeInTheDocument();
+  });
 });
 
 describe('alterações', () => {

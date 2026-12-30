@@ -11,6 +11,7 @@ import * as request from 'supertest';
 import {
   Arquivo,
   ArquivoDepartment,
+  AuditLog,
   Classe,
   Department,
   Document,
@@ -28,7 +29,11 @@ import { CABECALHO_DEPARTAMENTO_ATIVO, type CodigoPermissao, type Escopo, type R
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { AcessoModule } from '@/modules/acesso/acesso.module';
+import { AuditLogsController } from '@/modules/audit-logs/audit-logs.controller';
+import { AuditLogsRepository, type AuditLogFilter } from '@/modules/audit-logs/audit-logs.repository';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
+import type { CreateAuditLogData } from '@/modules/audit-logs/dto/create-audit-log.dto';
+import { SigilososNaAuditoria } from '@/modules/audit-logs/sigilosos-na-auditoria';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { CLASSE_REPOSITORY, ClassesService } from '@/modules/classes/classes.service';
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
@@ -90,7 +95,8 @@ const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
  */
 export class AppDeDocumentos {
   readonly banco = new BancoFalso();
-  readonly auditoria = jest.fn().mockResolvedValue(undefined);
+  /** Cada registro que a API gravou, como ela o mandou. */
+  readonly auditoria = jest.fn();
   readonly guardar = jest.fn((_dados: unknown) => Promise.resolve({ chave: 'segredo/novo.pdf', tamanho: 8 }));
   readonly descartar = jest.fn(() => Promise.resolve());
   /** O que as listas e os totais de Documentos pediram ao repositório. */
@@ -105,7 +111,8 @@ export class AppDeDocumentos {
 
   async iniciar(): Promise<void> {
     const { banco } = this;
-    const daClasse = (classeId: string) => banco.linhas(Temporalidade).filter((t) => t.classeId === classeId);
+    const daClasse = (classeId: string) =>
+      banco.linhas(Temporalidade).filter((t) => t.classeId === classeId).sort((a, b) => b.versao - a.versao);
     const atualizar = async (id: string, dados: UpdateDocumentData): Promise<Document> => {
       await banco.manager.update(Document, id, dados);
       return banco.manager.findOneOrFail(Document, { where: { id }, relations: DOCUMENT_RELATIONS });
@@ -131,6 +138,7 @@ export class AppDeDocumentos {
         DossiesController,
         ArquivosController,
         DashboardController,
+        AuditLogsController,
       ],
       providers: [
         DashboardService,
@@ -205,7 +213,18 @@ export class AppDeDocumentos {
           },
         },
         { provide: TiposDocumentaisService, useValue: { assertSelecionavel: () => Promise.resolve() } },
-        { provide: AuditLogsService, useValue: { log: this.auditoria } },
+        AuditLogsService,
+        SigilososNaAuditoria,
+        {
+          provide: AuditLogsRepository,
+          useValue: {
+            create: (dados: CreateAuditLogData) => {
+              this.auditoria(dados);
+              return Promise.resolve(this.registro(dados));
+            },
+            findAll: (filtro: AuditLogFilter) => Promise.resolve(this.registros(filtro)),
+          },
+        },
       ],
     }).compile();
     this.app = moduleRef.createNestApplication();
@@ -330,6 +349,28 @@ export class AppDeDocumentos {
     const documento = this.banco.linhas(Document).find((d) => d.id === id);
     if (!documento) throw new Error(`Documento não encontrado: ${id}`);
     return documento;
+  }
+
+  /** Um registro na Auditoria, com o que a coluna vale quando nada se informa. */
+  registro(dados: Partial<AuditLog>): AuditLog {
+    return this.banco.inserir(AuditLog, {
+      usuarioId: null, entidade: null, entidadeId: null, ipCliente: null, userAgent: null,
+      dadosAnteriores: null, dadosNovos: null, nivelAcesso: null, ...dados,
+    });
+  }
+
+  // O último gravado vem primeiro. A consulta de verdade se prova em `test/db/auditoria.db-spec.ts`.
+  private registros({ usuarioId, acao, entidade, page = 1, limit = 20 }: AuditLogFilter) {
+    const achados = this.banco
+      .linhas(AuditLog)
+      .filter(
+        (log) =>
+          (!usuarioId || log.usuarioId === usuarioId) &&
+          (!acao || log.acao.toLowerCase().includes(acao.toLowerCase())) &&
+          (!entidade || log.entidade === entidade),
+      )
+      .reverse();
+    return { data: achados.slice((page - 1) * limit, page * limit), total: achados.length };
   }
 
   /** Quem está liberado para o Documento: pessoas e departamentos adicionais, com o tipo de cada um. */

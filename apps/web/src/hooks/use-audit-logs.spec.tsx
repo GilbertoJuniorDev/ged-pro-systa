@@ -31,6 +31,7 @@ function makeAuditLog(overrides: Partial<AuditLogDto> = {}): AuditLogDto {
     userAgent: 'Mozilla/5.0',
     dadosAnteriores: null,
     dadosNovos: null,
+    itemSigiloso: false,
     createdAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
   };

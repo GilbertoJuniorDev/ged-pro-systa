@@ -225,7 +225,7 @@ export class ClassificarDocumentosService {
   private async dossieDaFila(id: string, user: JwtPayload): Promise<Dossie> {
     const dossie = await this.dossiesService.findOne(id, user);
     if (dossie.classeId !== null) {
-      throw new ConflictException(`O Dossiê "${dossie.nome}" já está classificado`);
+      throw new ConflictException('O Dossiê já está classificado');
     }
     await this.dossiesService.assertPodeReceberClasse(dossie, user);
     return dossie;
@@ -246,9 +246,7 @@ export class ClassificarDocumentosService {
       await this.documentsService.assertPodeReceberDocumentos(departamentoId, user);
     }
     if (documento.dossieId !== null || documento.classeId !== null) {
-      throw new ConflictException(
-        `O Documento "${documento.nome}" não está na fila Classificar documentos`,
-      );
+      throw new ConflictException('O documento não está na fila Classificar documentos');
     }
     if (documento.fase !== DOCUMENT_FASE.CORRENTE) {
       throw new ConflictException(

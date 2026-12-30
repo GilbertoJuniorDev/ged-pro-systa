@@ -378,6 +378,11 @@ export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
 
 export interface AuditLogDto {
   readonly id: string;
+  /**
+   * O registro é de um Documento Sigiloso que a pessoa não pode abrir: vêm só quem, o quê e quando, e
+   * `entidadeId`, `dadosAnteriores` e `dadosNovos` são nulos.
+   */
+  readonly itemSigiloso: boolean;
   readonly usuarioId: string | null;
   readonly acao: string;
   readonly entidade: string | null;
