@@ -64,7 +64,9 @@ export function ConfidentialitySection({
     const staysPublico = next === NIVEL_ACESSO.PUBLICO;
     const autorAtivo = opcoes.data?.pessoas.some(({ id }) => id === autor?.id) ?? true;
     const euAbro = opcoes.data?.abremSigilosos.some(({ id }) => id === user?.id) ?? false;
-    const incluidos = [euAbro ? undefined : user?.id, autorAtivo ? autor?.id : undefined].filter((id): id is string => !!id);
+    const incluidos = [user?.id, autorAtivo ? autor?.id : undefined]
+      .filter((id): id is string => !!id)
+      .filter((id) => !(euAbro && id === user?.id));
     onChange({
       ...value,
       nivelAcesso: next,

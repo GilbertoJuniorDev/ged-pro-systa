@@ -232,6 +232,7 @@ describe('ConfidentialitySection', () => {
     it.each([
       ['with nobody else', undefined, []],
       ['with who protocolou', autor, [BRUNO.id]],
+      ['being also who protocolou', { id: ANA.id, nome: ANA.nome }, []],
     ])('should start without who opens it through the perfil when the level becomes Sigiloso, %s', (_caso, quem, esperado) => {
       opcoes({ abremSigilosos: [ANA] });
       const onChange = jest.fn();
