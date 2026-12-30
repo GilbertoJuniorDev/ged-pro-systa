@@ -302,10 +302,10 @@ test('Documentos: o compartilhado está uma vez na lista de cada departamento, c
     await expect(linha(page)).toContainText(documento.nome);
     await expect(linha(page)).toContainText(selo);
     await expect(total(page)).toContainText('1');
-    await medirPagina(page, 'main', `compartilhado-${modoUso.toLowerCase()}`);
+    await medirPagina(page, 'main', `compartilhado-${modoUso.toLowerCase()}`, page.getByText(selo));
     await page.goto('/');
     await expect(page.getByRole('main').getByRole('link').filter({ hasText: documento.nome })).toContainText(selo);
-    await medirPagina(page, 'main', `compartilhado-dashboard-${modoUso.toLowerCase()}`);
+    await medirPagina(page, 'main', `compartilhado-dashboard-${modoUso.toLowerCase()}`, page.getByText(selo).first());
 
     // Quem acessa os dois o vê uma vez em cada, e sem o selo no do dono.
     await dono.goto(busca);
