@@ -31,7 +31,10 @@ function defeitos(): Promise<readonly string[] | null> {
     const alvo = document.activeElement;
     if (!(alvo instanceof HTMLElement) || alvo === document.body || alvo.dataset['visitado']) return null;
     alvo.dataset['visitado'] = 'sim';
-    await Promise.allSettled(document.getAnimations().map((a) => (a.effect?.getTiming().iterations === Infinity ? null : a.finished)));
+    // Direto ao estado final: esperar cada transição custava 150 ms por parada. As que não têm fim seguem.
+    for (const animacao of document.getAnimations()) {
+      if (animacao.effect?.getComputedTiming().endTime !== Infinity) animacao.finish();
+    }
 
     // O anel pode estar no próprio elemento ou na caixa que ele cobre (campo de arquivo, caixa de seleção).
     const temAnel = (el: Element | null | undefined): boolean => {
