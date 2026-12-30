@@ -64,7 +64,7 @@ export class CompanyAddressesService {
       usuarioId: requesterId,
       acao: 'company.address.deleted',
       entidade: 'address',
-      entidadeId: id,
+      entidadeId: existing.id,
     });
   }
 }

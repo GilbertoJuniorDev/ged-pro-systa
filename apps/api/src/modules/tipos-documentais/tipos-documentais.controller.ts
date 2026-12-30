@@ -118,7 +118,7 @@ export class TiposDocumentaisController {
       usuarioId: currentUser.sub,
       acao: 'EXCLUIR_TIPO_DOCUMENTAL',
       entidade: 'TipoDocumental',
-      entidadeId: id,
+      entidadeId: antes.id,
       dadosAnteriores: snapshot(antes),
       dadosNovos: null,
       ipCliente: req.ip ?? null,

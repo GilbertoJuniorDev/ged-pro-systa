@@ -68,7 +68,7 @@ export class CompanyPhonesService {
       usuarioId: requesterId,
       acao: 'company.phone.deleted',
       entidade: 'phone',
-      entidadeId: id,
+      entidadeId: existing.id,
       dadosAnteriores: { id: existing.id, numero: existing.numero, tipo: existing.tipo },
       dadosNovos: null,
     });
