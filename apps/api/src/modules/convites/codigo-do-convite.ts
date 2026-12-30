@@ -1,13 +1,11 @@
-import { createHash, randomBytes } from 'crypto';
+import { randomBytes } from 'crypto';
 import type { User } from '@ged/database';
 import { SITUACAO_DO_CONVITE, type ConvitePendenteDto, type SituacaoDoConvite } from '@ged/types';
+import { resumoDoSegredo } from '../../common/seguranca/resumo-do-segredo';
 
 const VALIDADE_MS = 7 * 24 * 60 * 60 * 1000;
 
 type CamposDoConvite = Pick<User, 'convitePendente' | 'conviteCodigoHash' | 'conviteExpiraEm' | 'conviteEnviadoEm'>;
-
-/** O banco guarda só isto do código. */
-export const resumoDoCodigo = (codigo: string): string => createHash('sha256').update(codigo).digest('hex');
 
 /**
  * Um Convite novo: o código, que só pode ir para o e-mail, e o que se grava na conta, no lugar do
@@ -19,7 +17,7 @@ export function novoConvite(): { readonly codigo: string; readonly campos: Campo
     codigo,
     campos: {
       convitePendente: true,
-      conviteCodigoHash: resumoDoCodigo(codigo),
+      conviteCodigoHash: resumoDoSegredo(codigo),
       conviteExpiraEm: new Date(Date.now() + VALIDADE_MS),
       conviteEnviadoEm: null,
     },

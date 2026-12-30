@@ -5,10 +5,11 @@ import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import { User } from '@ged/database';
 import { SITUACAO_DO_CONVITE, type SituacaoDoConvite, type SituacaoDoConviteDto } from '@ged/types';
+import { resumoDoSegredo } from '../../common/seguranca/resumo-do-segredo';
 import { enderecoDaWeb } from '../../config/endereco-da-web';
 import { codigoDaFalha } from '../mail/codigo-da-falha';
 import { MailService } from '../mail/mail.service';
-import { resumoDoCodigo, situacaoDoConvite } from './codigo-do-convite';
+import { situacaoDoConvite } from './codigo-do-convite';
 
 const BCRYPT_ROUNDS = 12;
 
@@ -40,17 +41,17 @@ export class ConvitesService {
       return false;
     }
     // Só o do link enviado: outro reenvio pode ter trocado o código enquanto este saía.
-    await this.contas.update({ id, conviteCodigoHash: resumoDoCodigo(codigo) }, { conviteEnviadoEm: new Date() });
+    await this.contas.update({ id, conviteCodigoHash: resumoDoSegredo(codigo) }, { conviteEnviadoEm: new Date() });
     return true;
   }
 
   async situacao(codigo: string): Promise<SituacaoDoConvite> {
-    return situacaoDoConvite(await this.contas.findOne({ where: { conviteCodigoHash: resumoDoCodigo(codigo) } }));
+    return situacaoDoConvite(await this.contas.findOne({ where: { conviteCodigoHash: resumoDoSegredo(codigo) } }));
   }
 
   /** Cria a senha e abre a conta. Devolve de quem é. */
   async aceitar(codigo: string, senha: string): Promise<string> {
-    const conviteCodigoHash = resumoDoCodigo(codigo);
+    const conviteCodigoHash = resumoDoSegredo(codigo);
     const conta = await this.contas.findOne({ where: { conviteCodigoHash } });
     const situacao = situacaoDoConvite(conta);
     if (!conta || situacao !== SITUACAO_DO_CONVITE.VALIDO) throw this.recusa(situacao);
