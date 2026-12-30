@@ -3,6 +3,8 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import type { DataSource } from 'typeorm';
 import { PasswordResetToken, RefreshToken, ROLE, User } from '@ged/database';
+import type { JwtPayload } from '@ged/types';
+import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import type { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { AuthService } from '@/modules/auth/auth.service';
 import type { MailService } from '@/modules/mail/mail.service';
@@ -75,10 +77,81 @@ describe('Sessões (Postgres)', () => {
   it('should end only the session that logs out, among the ones open at the same time', async () => {
     const [aqui, ali] = [await entrar(), await entrar()];
 
-    await auth.logout(ana.id, aqui);
+    await auth.logout(aqui);
 
     await recusado(aqui);
     await expect(auth.refreshTokens(ali)).resolves.toHaveProperty('accessToken');
+  });
+
+  it('should end every token of the session that logs out, whichever of them it sends', async () => {
+    const primeira = await entrar();
+    const { refreshToken: segunda } = await auth.refreshTokens(primeira);
+    const { refreshToken: terceira } = await auth.refreshTokens(segunda);
+    const ali = await entrar();
+
+    await expect(auth.logout(primeira)).resolves.toBe(ana.id);
+
+    await recusado(primeira);
+    await recusado(segunda);
+    await recusado(terceira);
+    await expect(auth.refreshTokens(ali)).resolves.toHaveProperty('accessToken');
+    // Sair de novo não encerra nada.
+    await expect(auth.logout(primeira)).resolves.toBeNull();
+  });
+
+  it('should leave no session open when the person logs out during a renewal', async () => {
+    // A saída chega antes, durante e depois da renovação.
+    for (const atraso of [0, 1, 2, 3, 5, 8, 15, 30]) {
+      const sessao = await entrar();
+
+      const renovacoes = Promise.allSettled([1, 2, 3, 4].map(() => auth.refreshTokens(sessao)));
+      await new Promise((resolve) => setTimeout(resolve, atraso));
+      await auth.logout(sessao);
+      const respostas = await renovacoes;
+
+      expect(await sessoes()).toEqual([]);
+      for (const { reason } of respostas.filter((r) => r.status === 'rejected')) {
+        expect(reason).toMatchObject({ message: 'Refresh token inválido ou expirado' });
+      }
+    }
+  });
+
+  describe('token de acesso', () => {
+    const abrir = (accessToken: string) => {
+      const { sub, email, role, sid } = new JwtService({}).verify<JwtPayload & { sid: string }>(accessToken, {
+        secret: ENV.JWT_SECRET,
+      });
+      return new ContaAtualService(dataSource).resolver({ sub, email, role }, sid);
+    };
+    const fechado = (accessToken: string) => expect(abrir(accessToken)).rejects.toThrow('Token de acesso inválido');
+
+    it('should be good while the session is open, renewals included', async () => {
+      const { accessToken, refreshToken } = await auth.login(ana);
+      const renovada = await auth.refreshTokens(refreshToken);
+
+      await expect(abrir(accessToken)).resolves.toMatchObject({ sub: ana.id });
+      await expect(abrir(renovada.accessToken)).resolves.toMatchObject({ sub: ana.id });
+    });
+
+    it('should end with the session, and only with its own', async () => {
+      const aqui = await auth.login(ana);
+      const renovada = await auth.refreshTokens(aqui.refreshToken);
+      const ali = await auth.login(ana);
+
+      await auth.logout(aqui.refreshToken);
+
+      await fechado(aqui.accessToken);
+      await fechado(renovada.accessToken);
+      await expect(abrir(ali.accessToken)).resolves.toMatchObject({ sub: ana.id });
+    });
+
+    it('should end when the password is changed', async () => {
+      const { accessToken } = await auth.login(ana);
+
+      await trocarSenha('Senha-Nova-2');
+
+      await fechado(accessToken);
+    });
   });
 
   it.each<[string, () => Promise<unknown>]>([

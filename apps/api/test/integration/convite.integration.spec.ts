@@ -116,7 +116,7 @@ describe('Convite (integration)', () => {
   const pedir = (metodo: 'get' | 'post' | 'patch' | 'delete', caminho: string, corpo?: object, autor = ada) =>
     request(app.getHttpServer())
       [metodo](caminho)
-      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email, role: 'ADMIN' })}`)
+      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email, role: 'ADMIN', sid: banco.sessaoDe(autor.id) })}`)
       .send(corpo);
   const semSessao = (caminho: string, corpo: object) => request(app.getHttpServer()).post(caminho).send(corpo);
   const entrar = (endereco: string, password: string) => semSessao('/auth/login', { email: endereco, password });
@@ -216,11 +216,12 @@ describe('Convite (integration)', () => {
   });
 
   describe('Convite pendente', () => {
+    const SESSAO = '00000000-0000-4000-8000-00000000000a';
     const tokensDe = ({ id, email: endereco }: User) => {
       const jwt = app.get(JwtService);
       return {
-        acesso: jwt.sign({ sub: id, email: endereco, role: 'VIEWER' }),
-        renovacao: jwt.sign({ sub: id, rememberMe: true }, { secret: 'y'.repeat(32), expiresIn: 900 }),
+        acesso: jwt.sign({ sub: id, email: endereco, role: 'VIEWER', sid: SESSAO }),
+        renovacao: jwt.sign({ sub: id, sid: SESSAO, rememberMe: true }, { secret: 'y'.repeat(32), expiresIn: 900 }),
       };
     };
 
@@ -237,7 +238,7 @@ describe('Convite (integration)', () => {
       await cadastrar();
       const { acesso, renovacao } = tokensDe(conta());
       banco.inserir(RefreshToken, {
-        userId: conta().id, token: createHash('sha256').update(renovacao).digest('hex'), expiresAt: new Date(Date.now() + DIA_MS),
+        userId: conta().id, sessaoId: SESSAO, token: createHash('sha256').update(renovacao).digest('hex'), expiresAt: new Date(Date.now() + DIA_MS),
       });
 
       await request(app.getHttpServer()).get('/auth/me').set('Authorization', `Bearer ${acesso}`).expect(401);

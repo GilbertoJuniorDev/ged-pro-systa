@@ -108,7 +108,7 @@ describe('Criar, alterar e remover perfis (integration)', () => {
   const pedir = (autor: User, metodo: 'get' | 'post' | 'patch' | 'delete', caminho: string, corpo?: object) =>
     request(app.getHttpServer())
       [metodo](caminho)
-      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email, role: 'ADMIN' })}`)
+      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email, role: 'ADMIN', sid: banco.sessaoDe(autor.id) })}`)
       .send(corpo);
 
   const criar = (autor: User, corpo: object) => pedir(autor, 'post', '/perfis', corpo);

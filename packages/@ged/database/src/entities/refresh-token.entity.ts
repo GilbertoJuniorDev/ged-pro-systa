@@ -16,6 +16,10 @@ export class RefreshToken {
   @Column({ name: 'token', unique: true })
   token!: string;
 
+  /** A mesma do login até a última renovação: sair encerra todos os tokens dela. */
+  @Column({ name: 'sessao_id', type: 'uuid' })
+  sessaoId!: string;
+
   @Column({ name: 'user_id' })
   userId!: string;
 

@@ -209,8 +209,13 @@ describe('AuthService', () => {
   // Com pedidos simultâneos e contra Postgres: test/db/sessoes.db-spec.ts.
   describe('refreshTokens e logout', () => {
     beforeEach(() => {
-      let assinados = 0;
-      mockJwtService.sign.mockImplementation(() => `token-${(assinados += 1)}`);
+      const assinados: unknown[] = [];
+      mockJwtService.sign.mockImplementation((conteudo) => `token-${assinados.push(conteudo)}`);
+      mockJwtService.verify.mockImplementation((token) => {
+        const conteudo = assinados[Number(token.replace('token-', '')) - 1];
+        if (!conteudo) throw new Error('jwt malformed');
+        return conteudo as object;
+      });
     });
 
     const entrar = async (conta: Partial<User> = {}): Promise<string> => {
@@ -260,11 +265,19 @@ describe('AuthService', () => {
     it('should end only the session that logs out', async () => {
       const refreshToken = await entrar();
 
-      await service.logout('user-uuid-1', 'outro-token');
+      await expect(service.logout('outro-token')).rejects.toThrow(UnauthorizedException);
       expect(banco.linhas(RefreshToken)).toHaveLength(1);
 
-      await service.logout('user-uuid-1', refreshToken);
+      await service.logout(refreshToken);
       expect(banco.linhas(RefreshToken)).toEqual([]);
+    });
+
+    it('should refuse a token that does not say its session, and end nothing', async () => {
+      await entrar();
+      const semSessao = mockJwtService.sign({ sub: 'user-uuid-1', rememberMe: false });
+
+      await expect(service.logout(semSessao)).rejects.toThrow(UnauthorizedException);
+      expect(banco.linhas(RefreshToken)).toHaveLength(1);
     });
   });
 

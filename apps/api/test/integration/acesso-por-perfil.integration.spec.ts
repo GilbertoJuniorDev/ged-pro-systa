@@ -88,7 +88,7 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
       .get(caminho)
       .set(
         'Authorization',
-        `Bearer ${app.get(JwtService).sign({ sub: ana.id, email: ana.email, role: papelNoToken })}`,
+        `Bearer ${app.get(JwtService).sign({ sub: ana.id, email: ana.email, role: papelNoToken, sid: banco.sessaoDe(ana.id) })}`,
       );
 
   const naEmpresa = (id: string | undefined, permissoes: CodigoPermissao[]) => {

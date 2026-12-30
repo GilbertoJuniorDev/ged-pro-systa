@@ -275,7 +275,7 @@ describe('Permissões da empresa em cada rota (integration)', () => {
     const verbo = metodo.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete';
     return request(app.getHttpServer())
       [verbo](url)
-      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: ana.id, email: ana.email, role: 'ADMIN' })}`)
+      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: ana.id, email: ana.email, role: 'ADMIN', sid: banco.sessaoDe(ana.id) })}`)
       .send(corpo);
   };
 

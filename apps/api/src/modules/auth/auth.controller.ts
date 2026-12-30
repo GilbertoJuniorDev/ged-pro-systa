@@ -76,22 +76,21 @@ export class AuthController {
     return this.authService.refreshTokens(dto.refreshToken);
   }
 
+  // Quem sai depois de uma pausa já não tem o token de acesso em dia: a prova é o refresh token.
+  @Public()
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Encerrar sessão e invalidar refresh token' })
+  @ApiOperation({ summary: 'Encerrar a sessão e todos os tokens dela' })
   @ApiResponse({ status: 204, description: 'Logout realizado com sucesso' })
-  async logout(
-    @Req() req: HttpRequest,
-    @CurrentUser() user: JwtPayload,
-    @Body() dto: RefreshTokenDto,
-  ): Promise<void> {
-    await this.authService.logout(user.sub, dto.refreshToken);
+  @ApiResponse({ status: 401, description: 'Refresh token inválido ou expirado' })
+  async logout(@Req() req: HttpRequest, @Body() dto: RefreshTokenDto): Promise<void> {
+    const usuarioId = await this.authService.logout(dto.refreshToken);
+    if (!usuarioId) return;
     void this.auditLogsService.log({
-      usuarioId: user.sub,
+      usuarioId,
       acao: 'LOGOUT',
       entidade: 'User',
-      entidadeId: user.sub,
+      entidadeId: usuarioId,
       ipCliente: req.ip ?? null,
       userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
     });
