@@ -267,6 +267,7 @@ export class DocumentsController {
       acao: 'CRIAR_DOCUMENTO',
       entidade: 'Document',
       entidadeId: document.id,
+      nivelAcesso: document.nivelAcesso,
       dadosAnteriores: null,
       dadosNovos: {
         id: document.id,
@@ -306,6 +307,7 @@ export class DocumentsController {
       acao: 'ATUALIZAR_DOCUMENTO',
       entidade: 'Document',
       entidadeId: document.id,
+      nivelAcesso: document.nivelAcesso,
       dadosAnteriores: {
         nome: before.nome,
         descricao: before.descricao,
@@ -395,6 +397,7 @@ export class DocumentsController {
       acao: 'ADOTAR_TEMPORALIDADE_VIGENTE',
       entidade: 'Document',
       entidadeId: document.id,
+      nivelAcesso: document.nivelAcesso,
       dadosAnteriores: { ...anterior },
       dadosNovos: {
         temporalidadeId: document.temporalidadeId,
@@ -432,6 +435,7 @@ export class DocumentsController {
       acao,
       entidade: 'Document',
       entidadeId: document.id,
+      nivelAcesso: document.nivelAcesso,
       dadosAnteriores: { ...anterior },
       dadosNovos: { fase: document.fase, faseDesde: toIsoDate(document.faseDesde) },
       ipCliente: req.ip ?? null,
@@ -460,6 +464,7 @@ export class DocumentsController {
       acao: 'EXCLUIR_DOCUMENTO',
       entidade: 'Document',
       entidadeId: document.id,
+      nivelAcesso: document.nivelAcesso,
       dadosAnteriores: {
         nome: document.nome,
         numeroProtocolo: document.numeroProtocolo,
@@ -498,6 +503,7 @@ export class DocumentsController {
       acao: 'SOLICITAR_EXCLUSAO_DOCUMENTO',
       entidade: 'Document',
       entidadeId: document.id,
+      nivelAcesso: document.nivelAcesso,
       dadosAnteriores: null,
       dadosNovos: {
         exclusaoSolicitadaEm: document.exclusaoSolicitadaEm,
@@ -529,6 +535,7 @@ export class DocumentsController {
       acao: 'APROVAR_EXCLUSAO_DOCUMENTO',
       entidade: 'Document',
       entidadeId: document.id,
+      nivelAcesso: document.nivelAcesso,
       dadosAnteriores: pedidoDeExclusaoAuditado(anterior),
       dadosNovos: {
         excluidoEm: document.excluidoEm,
@@ -561,6 +568,7 @@ export class DocumentsController {
       acao: 'RECUSAR_EXCLUSAO_DOCUMENTO',
       entidade: 'Document',
       entidadeId: document.id,
+      nivelAcesso: document.nivelAcesso,
       dadosAnteriores: pedidoDeExclusaoAuditado(anterior),
       dadosNovos: { motivoRecusa: dto.motivo },
       ipCliente: req.ip ?? null,
@@ -587,6 +595,7 @@ export class DocumentsController {
       usuarioId: currentUser.sub,
       entidade: 'Document',
       entidadeId: document.id,
+      nivelAcesso: document.nivelAcesso,
       ...(tipo === 'PEDIDO_CANCELADO'
         ? {
             acao: 'CANCELAR_PEDIDO_EXCLUSAO_DOCUMENTO',

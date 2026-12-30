@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, LessThan, Not, Repository } from 'typeorm';
-import { Document } from '@ged/database';
+import { Document, type NivelAcesso } from '@ged/database';
 import { aplicarFiltroDeDocumentos } from './filtro-documentos';
 import { DOCUMENT_RELATIONS } from './interfaces/document-repository.interface';
 import type {
@@ -131,8 +131,14 @@ export class DocumentsRepository implements IDocumentRepository {
     return this.repo.find({ where: { excluidoEm: LessThan(limite) }, order: { excluidoEm: 'ASC' } });
   }
 
-  async apagarSeExpirado(id: string, limite: Date): Promise<boolean> {
-    const { affected } = await this.repo.delete({ id, excluidoEm: LessThan(limite) });
-    return affected === 1;
+  async apagarSeExpirado(id: string, limite: Date): Promise<NivelAcesso | null> {
+    const { raw } = await this.repo
+      .createQueryBuilder()
+      .delete()
+      .where({ id, excluidoEm: LessThan(limite) })
+      .returning(['nivelAcesso'])
+      .execute();
+    const [apagado] = raw as { nivel_acesso: NivelAcesso }[];
+    return apagado?.nivel_acesso ?? null;
   }
 }

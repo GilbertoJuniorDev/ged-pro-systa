@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import type { Document } from '@ged/database';
+import type { Document, NivelAcesso } from '@ged/database';
 import { AuditLogsService } from '../../audit-logs/audit-logs.service';
 import { STORAGE_SERVICE } from '../../storage/interfaces/storage.interface';
 import type { IStorageService } from '../../storage/interfaces/storage.interface';
@@ -41,24 +41,26 @@ export class LixeiraPurgaService {
     const expirados = await this.documentRepository.findExpiradosNaLixeira(limite);
     let apagados = 0;
     for (const document of expirados) {
-      if (await this.apagarLinha(document, limite)) {
+      const nivelAcesso = await this.apagarLinha(document, limite);
+      if (nivelAcesso !== null) {
         apagados += 1;
         // A linha sai primeiro: linha apontando para Conteúdo inexistente seria um bug real;
         // Conteúdo órfão no Storage só ocupa espaço (e é avisado no log).
         await this.apagarConteudo(document);
-        await this.auditar(document);
+        await this.auditar(document, nivelAcesso);
       }
     }
     return apagados;
   }
 
-  // `false` = segue no banco: saiu da Lixeira depois da leitura, ou o banco falhou.
-  private async apagarLinha(document: Document, limite: Date): Promise<boolean> {
+  // O Nível de acesso no instante da exclusão. `null` = segue no banco: saiu da Lixeira depois da
+  // leitura, ou o banco falhou.
+  private async apagarLinha(document: Document, limite: Date): Promise<NivelAcesso | null> {
     try {
       return await this.documentRepository.apagarSeExpirado(document.id, limite);
     } catch (error) {
       this.logger.error(`Falha ao purgar o Documento ${document.id}: ${mensagemDe(error)}`);
-      return false;
+      return null;
     }
   }
 
@@ -72,13 +74,14 @@ export class LixeiraPurgaService {
     }
   }
 
-  private async auditar(document: Document): Promise<void> {
+  private async auditar(document: Document, nivelAcesso: NivelAcesso): Promise<void> {
     try {
       await this.auditLogsService.log({
         usuarioId: null,
         acao: 'PURGAR_DOCUMENTO',
         entidade: 'Document',
         entidadeId: document.id,
+        nivelAcesso,
         dadosAnteriores: {
           nome: document.nome,
           numeroProtocolo: document.numeroProtocolo,
