@@ -69,19 +69,24 @@ export class ContaAtualService {
     );
   }
 
-  /** O que a pessoa pode agora, na empresa e em cada departamento não inativo que alcança. */
-  async perfil(usuarioId: string): Promise<Omit<MeResponseDto, keyof JwtPayload | 'modoUso'>> {
-    const { manager } = this.dataSource;
-    const acesso = await lerAcesso(manager, usuarioId);
-    if (!acesso) return { permissoesDaEmpresa: [], departamentos: [], veDepartamentoInativo: false };
-
-    const departamentos = await manager.find(Department, {
+  /** Os departamentos ativos que a pessoa alcança: os da seleção de departamento. */
+  departamentosDe(acesso: Acesso): Promise<Department[]> {
+    return this.dataSource.manager.find(Department, {
       where: {
         isActive: true,
         ...(!temEmTodosOsDepartamentos(acesso, 'VISUALIZAR') && { id: In([...acesso.departamentos.keys()]) }),
       },
       order: { nome: 'ASC' },
     });
+  }
+
+  /** O que a pessoa pode agora, na empresa e em cada departamento não inativo que alcança. */
+  async perfil(usuarioId: string): Promise<Omit<MeResponseDto, keyof JwtPayload | 'modoUso'>> {
+    const { manager } = this.dataSource;
+    const acesso = await lerAcesso(manager, usuarioId);
+    if (!acesso) return { permissoesDaEmpresa: [], departamentos: [], veDepartamentoInativo: false };
+
+    const departamentos = await this.departamentosDe(acesso);
     return {
       permissoesDaEmpresa: PERMISSOES_DA_EMPRESA.filter((codigo) => temNaEmpresa(acesso, codigo)),
       departamentos: departamentos.map(({ id, nome, sigla, icone, cor }) => {

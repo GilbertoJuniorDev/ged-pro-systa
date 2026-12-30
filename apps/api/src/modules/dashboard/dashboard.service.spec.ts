@@ -74,6 +74,8 @@ describe('DashboardService', () => {
       countAptosTransferencia: jest.fn(),
       countAguardandoDestinacao: jest.fn(),
       countVencidos: jest.fn(),
+      countVencidosPorDepartamento: jest.fn(),
+      countPendentesClassificacaoPorDepartamento: jest.fn(),
       sumArmazenamentoBytes: jest.fn(),
       sumArmazenamentoEmpresaBytes: jest.fn(),
       countCriadosPorMes: jest.fn(),
