@@ -1,15 +1,18 @@
 import NextAuth, { type NextAuthConfig } from 'next-auth';
 import type { JWT } from 'next-auth/jwt';
 import type { CredentialsConfig } from 'next-auth/providers/credentials';
-import { apiClient } from './api-client';
+import { apiClient, ApiError } from './api-client';
 import './auth';
 
-jest.mock('next-auth', () => ({ __esModule: true, default: jest.fn(() => ({})) }));
+jest.mock('next-auth', () => ({ __esModule: true, default: jest.fn(() => ({})), CredentialsSignin: class extends Error {} }));
 jest.mock('next-auth/providers/credentials', () => ({
   __esModule: true,
   default: (config: unknown) => config,
 }));
-jest.mock('./api-client', () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
+jest.mock('./api-client', () => ({
+  ...jest.requireActual<object>('./api-client'),
+  apiClient: { get: jest.fn(), post: jest.fn() },
+}));
 
 const [{ providers, callbacks }] = jest.mocked(NextAuth).mock.calls[0] as unknown as [NextAuthConfig];
 const { authorize } = providers[0] as unknown as Pick<CredentialsConfig, 'authorize'>;
@@ -31,14 +34,40 @@ describe('login pelo servidor web', () => {
     expect(apiClient.post).toHaveBeenCalledWith(
       '/auth/login',
       expect.objectContaining({ email: 'ana@ged.local' }),
-      { headers: { 'X-Forwarded-For': '203.0.113.10' } },
+      { headers: { 'X-Forwarded-For': '203.0.113.10' }, signal: expect.any(AbortSignal) },
     );
   });
 
   it('should still log in when no proxy noted the IP', async () => {
     await expect(entrar({})).resolves.toMatchObject({ id: 'u1' });
 
-    expect(apiClient.post).toHaveBeenLastCalledWith('/auth/login', expect.anything(), { headers: {} });
+    expect(apiClient.post).toHaveBeenLastCalledWith('/auth/login', expect.anything(), { headers: {}, signal: expect.any(AbortSignal) });
+  });
+
+  it.each([[400], [401]])('should take a %i as wrong credentials', async (status) => {
+    jest.mocked(apiClient.post).mockRejectedValueOnce(new ApiError('Credenciais inválidas', status, 'X'));
+
+    await expect(entrar({})).resolves.toBeNull();
+  });
+
+  it.each([
+    ['the API is down', new TypeError('fetch failed'), 'indisponivel'],
+    ['the API fails', new ApiError('Erro interno', 500, 'X'), 'indisponivel'],
+    ['there were too many attempts', new ApiError('Too Many Requests', 429, 'X'), 'tentativas'],
+  ])('should tell the login screen when %s', async (_caso, erro, code) => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.mocked(apiClient.post).mockRejectedValueOnce(erro);
+
+    await expect(entrar({})).rejects.toMatchObject({ code });
+    log.mockRestore();
+  });
+
+  it('should tell the login screen when the login passes but the profile cannot be read', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.mocked(apiClient.get).mockRejectedValueOnce(new TypeError('fetch failed'));
+
+    await expect(entrar({})).rejects.toMatchObject({ code: 'indisponivel' });
+    log.mockRestore();
   });
 });
 

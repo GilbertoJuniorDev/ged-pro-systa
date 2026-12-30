@@ -1,7 +1,8 @@
-import NextAuth from 'next-auth';
+import NextAuth, { CredentialsSignin } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import type { NextAuthConfig } from 'next-auth';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, ApiError } from '@/lib/api-client';
+import { FALHA_NO_LOGIN, type FalhaNoLogin } from '@/lib/falha-no-login';
 import { rememberedDepartmentOf } from '@/lib/last-department';
 import { fetchPerfil } from '@/lib/perfil';
 import { SESSION_ERROR } from '@/lib/session-expiry';
@@ -17,6 +18,27 @@ function visitorIp(request: Request): Record<string, string> {
   const forwardedFor = request.headers.get('x-forwarded-for');
   return forwardedFor ? { 'X-Forwarded-For': forwardedFor } : {};
 }
+
+/** Quanto se espera pela API antes de dizer à pessoa que ela não respondeu. */
+const LOGIN_TIMEOUT_MS = 15_000;
+
+/** Leva à tela de login o motivo, em `code`. */
+class LoginIndisponivel extends CredentialsSignin {
+  constructor(readonly code: FalhaNoLogin) {
+    super();
+  }
+}
+
+/** Credencial recusada é `null`; o resto não diz nada sobre a credencial, e a tela mostra outra coisa. */
+function recusaDoLogin(error: unknown): null {
+  const status = error instanceof ApiError ? error.statusCode : undefined;
+  if (status === 400 || status === 401) return null;
+  console.error('[Auth] o login não chegou ao fim:', error instanceof Error ? error.message : String(error));
+  throw new LoginIndisponivel(status === 429 ? FALHA_NO_LOGIN.TENTATIVAS : FALHA_NO_LOGIN.INDISPONIVEL);
+}
+
+/** Renova um pouco antes de vencer: a API conta o prazo desde antes de a resposta chegar aqui. */
+const venceEm = (expiresIn: number): number => Date.now() + expiresIn * 900;
 
 const config: NextAuthConfig = {
   trustHost: true,
@@ -40,7 +62,7 @@ const config: NextAuthConfig = {
               password: credentials.password,
               rememberMe: credentials.rememberMe === 'true',
             },
-            { headers: visitorIp(request) },
+            { headers: visitorIp(request), signal: AbortSignal.timeout(LOGIN_TIMEOUT_MS) },
           );
 
           return {
@@ -55,9 +77,7 @@ const config: NextAuthConfig = {
             lastDepartmentId: rememberedDepartmentOf(credentials.lastDepartments, response.user.id),
           } satisfies AuthUser;
         } catch (error: unknown) {
-          const message = error instanceof Error ? error.message : String(error);
-          console.error('[Auth] authorize failed — verifique se a API está acessível:', message);
-          return null;
+          return recusaDoLogin(error);
         }
       },
     }),
@@ -68,7 +88,7 @@ const config: NextAuthConfig = {
         const authUser = user as AuthUser;
         token.accessToken = authUser.accessToken;
         token.refreshToken = authUser.refreshToken;
-        token.expiresAt = Date.now() + authUser.expiresIn * 1000;
+        token.expiresAt = venceEm(authUser.expiresIn);
         return applyProfile(token, authUser.perfil, authUser.lastDepartmentId);
       }
 
@@ -93,7 +113,7 @@ const config: NextAuthConfig = {
         );
         token.accessToken = refreshed.accessToken;
         token.refreshToken = refreshed.refreshToken;
-        token.expiresAt = Date.now() + refreshed.expiresIn * 1000;
+        token.expiresAt = venceEm(refreshed.expiresIn);
       } catch {
         token.error = SESSION_ERROR.REFRESH_TOKEN;
         return token;
