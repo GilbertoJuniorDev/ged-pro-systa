@@ -1,4 +1,5 @@
-import { ArrayMaxSize, IsArray, IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsOptional, IsUUID } from 'class-validator';
+import { SeVeio } from '../../../common/validators/se-veio';
 import { MAX_ITENS_POR_LOTE, type ItemNaoClassificado } from '@ged/types';
 
 export class ClassificarDocumentosDto {
@@ -6,13 +7,13 @@ export class ClassificarDocumentosDto {
   @IsUUID()
   readonly classeId!: string;
 
-  @ValidateIf((_dto, valor) => valor !== undefined)
+  @SeVeio()
   @IsArray()
   @ArrayMaxSize(MAX_ITENS_POR_LOTE)
   @IsUUID('all', { each: true })
   readonly dossieIds?: string[];
 
-  @ValidateIf((_dto, valor) => valor !== undefined)
+  @SeVeio()
   @IsArray()
   @ArrayMaxSize(MAX_ITENS_POR_LOTE)
   @IsUUID('all', { each: true })

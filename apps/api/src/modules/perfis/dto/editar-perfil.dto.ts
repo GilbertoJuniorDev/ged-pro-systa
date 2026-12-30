@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
-import { IsArray, IsIn, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsArray, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { SeVeio } from '../../../common/validators/se-veio';
 import {
   ESCOPO,
   PERMISSOES,
@@ -14,8 +15,6 @@ const CODIGOS = PERMISSOES.map(({ codigo }) => codigo);
 const semEspacos = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 /** Apagar o texto é ficar sem descrição. */
 const semEspacosOuNulo = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || null : value);
-/** Pode faltar, mas não ser nulo. */
-const veio = (_dto: unknown, valor: unknown) => valor !== undefined;
 
 export class CriarPerfilDto implements CriarPerfilInput {
   @Transform(semEspacos)
@@ -39,7 +38,7 @@ export class CriarPerfilDto implements CriarPerfilInput {
 }
 
 export class AlterarPerfilDto implements AlterarPerfilInput {
-  @ValidateIf(veio)
+  @SeVeio()
   @Transform(semEspacos)
   @IsString({ message: 'Informe o nome do perfil' })
   @MinLength(2, { message: 'O nome do perfil deve ter ao menos 2 caracteres' })
@@ -52,7 +51,7 @@ export class AlterarPerfilDto implements AlterarPerfilInput {
   @MaxLength(255, { message: 'A descrição deve ter no máximo 255 caracteres' })
   readonly descricao?: string | null;
 
-  @ValidateIf(veio)
+  @SeVeio()
   @IsArray({ message: 'Informe as permissões do perfil' })
   @IsIn(CODIGOS, { each: true, message: 'Permissão desconhecida' })
   readonly permissoes?: CodigoPermissao[];
