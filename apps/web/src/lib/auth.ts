@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import NextAuth, { CredentialsSignin } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import type { NextAuthConfig } from 'next-auth';
@@ -5,6 +6,7 @@ import { apiClient, ApiError } from '@/lib/api-client';
 import { FALHA_NO_LOGIN, type FalhaNoLogin } from '@/lib/falha-no-login';
 import { rememberedDepartmentOf } from '@/lib/last-department';
 import { fetchPerfil } from '@/lib/perfil';
+import { anotarEncerrada, foiEncerrada } from '@/lib/sessao-encerrada';
 import { SESSION_ERROR } from '@/lib/session-expiry';
 import { applyProfile, isProfileStale, refreshProfile, sessionUserOf, updateSession } from '@/lib/session-profile';
 import type { AuthUser } from '@/types';
@@ -14,13 +16,15 @@ import type { AuthTokensResponse } from '@ged/types';
  * O IP que o proxy anotou, repassado à API: sem isso, todo login sai com o endereço deste servidor.
  * Quanto do cabeçalho vale, a API decide (`TRUST_PROXY`).
  */
-function visitorIp(request: Request): Record<string, string> {
-  const forwardedFor = request.headers.get('x-forwarded-for');
+function visitorIp(cabecalhos: Pick<Headers, 'get'>): Record<string, string> {
+  const forwardedFor = cabecalhos.get('x-forwarded-for');
   return forwardedFor ? { 'X-Forwarded-For': forwardedFor } : {};
 }
 
 /** Quanto se espera pela API antes de dizer à pessoa que ela não respondeu. */
 const LOGIN_TIMEOUT_MS = 15_000;
+/** Quanto o "Sair" espera pela API. Neste navegador, a sessão termina com ou sem ela. */
+const LOGOUT_TIMEOUT_MS = 5_000;
 
 /** Leva à tela de login o motivo, em `code`. */
 class LoginIndisponivel extends CredentialsSignin {
@@ -66,7 +70,7 @@ const config: NextAuthConfig = {
               password: credentials.password,
               rememberMe: credentials.rememberMe === 'true',
             },
-            { headers: visitorIp(request), signal: AbortSignal.timeout(LOGIN_TIMEOUT_MS) },
+            { headers: visitorIp(request.headers), signal: AbortSignal.timeout(LOGIN_TIMEOUT_MS) },
           );
 
           return {
@@ -89,6 +93,7 @@ const config: NextAuthConfig = {
     async jwt({ token, user, trigger, session }) {
       if (trigger === 'signIn' && user) {
         const authUser = user as AuthUser;
+        token.sessaoId = crypto.randomUUID();
         token.accessToken = authUser.accessToken;
         token.refreshToken = authUser.refreshToken;
         token.expiresAt = venceEm(authUser.expiresIn);
@@ -97,6 +102,7 @@ const config: NextAuthConfig = {
 
       // Sessão de antes dos perfis: a API não aceita mais o token dela. A pessoa entra de novo.
       if ('role' in token) return { ...token, error: SESSION_ERROR.REFRESH_TOKEN };
+      if (await foiEncerrada(token)) return null;
 
       // Vale também para a tela que pede uma mudança: com o acesso vencido, a API não a confirmaria.
       const reread = () => (trigger === 'update' ? updateSession(token, session) : refreshProfile(token));
@@ -139,6 +145,24 @@ const config: NextAuthConfig = {
       // @ts-expect-error — extending default session user type
       session.user = { ...session.user, ...sessionUserOf(token) };
       return session;
+    },
+  },
+  events: {
+    async signOut(message) {
+      const token = 'token' in message ? message.token : null;
+      if (!token) return;
+      await anotarEncerrada(token);
+      try {
+        await apiClient.post(
+          '/auth/logout',
+          { refreshToken: token.refreshToken },
+          { headers: visitorIp(await headers()), signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS) },
+        );
+      } catch (error: unknown) {
+        // 401: a API já a tinha encerrado.
+        if (error instanceof ApiError && error.statusCode === 401) return;
+        console.error('[Auth] a API não encerrou a sessão:', error instanceof Error ? error.message : String(error));
+      }
     },
   },
   pages: {

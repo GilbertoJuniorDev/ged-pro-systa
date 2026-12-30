@@ -1,4 +1,5 @@
 import NextAuth, { type NextAuthConfig } from 'next-auth';
+import { cookies, headers } from 'next/headers';
 import type { JWT } from 'next-auth/jwt';
 import type { CredentialsConfig } from 'next-auth/providers/credentials';
 import { apiClient, ApiError } from './api-client';
@@ -9,12 +10,13 @@ jest.mock('next-auth/providers/credentials', () => ({
   __esModule: true,
   default: (config: unknown) => config,
 }));
+jest.mock('next/headers', () => ({ cookies: jest.fn(), headers: jest.fn() }));
 jest.mock('./api-client', () => ({
   ...jest.requireActual<object>('./api-client'),
   apiClient: { get: jest.fn(), post: jest.fn() },
 }));
 
-const [{ providers, callbacks }] = jest.mocked(NextAuth).mock.calls[0] as unknown as [NextAuthConfig];
+const [{ providers, callbacks, events }] = jest.mocked(NextAuth).mock.calls[0] as unknown as [NextAuthConfig];
 const { authorize } = providers[0] as unknown as Pick<CredentialsConfig, 'authorize'>;
 
 function entrar(cabecalhos: Record<string, string>) {
@@ -22,7 +24,16 @@ function entrar(cabecalhos: Record<string, string>) {
   return authorize({ email: 'ana@ged.local', password: 'Senha@12345' }, requisicao);
 }
 
+/** Os cookies do navegador, menos o da sessão, que o Auth.js guarda. */
+const navegador = new Map<string, string>();
+
 beforeEach(() => {
+  navegador.clear();
+  jest.mocked(cookies).mockResolvedValue({
+    get: (nome: string) => (navegador.has(nome) ? { name: nome, value: navegador.get(nome) } : undefined),
+    set: (nome: string, valor: string) => void navegador.set(nome, valor),
+  } as never);
+  jest.mocked(headers).mockResolvedValue(new Headers({ 'x-forwarded-for': '203.0.113.10' }) as never);
   jest.mocked(apiClient.post).mockResolvedValue({ user: { id: 'u1' }, accessToken: 't' });
   jest.mocked(apiClient.get).mockResolvedValue({ departamentos: [] });
 });
@@ -148,5 +159,53 @@ describe('sessão com o acesso à API vencido', () => {
 
       await expect(avisar(noPrazo(), 'recusado')).resolves.toMatchObject({ error: 'RefreshTokenError' });
     });
+  });
+});
+
+describe('sair', () => {
+  const { jwt } = callbacks as { jwt: (pedido: unknown) => Promise<JWT | null> };
+  const { signOut } = events as { signOut: (mensagem: unknown) => Promise<void> };
+  const abrir = async (): Promise<JWT> => {
+    const user = { accessToken: 'a1', refreshToken: 'r1', expiresIn: 900, perfil: { departamentos: [] } };
+    return (await jwt({ token: { sub: 'u1' }, trigger: 'signIn', user })) as JWT;
+  };
+
+  beforeEach(() => jest.mocked(apiClient.post).mockReset().mockResolvedValue(undefined));
+
+  it('should end the session at the API, with the visitor IP', async () => {
+    await signOut({ token: await abrir() });
+
+    expect(apiClient.post).toHaveBeenCalledWith(
+      '/auth/logout',
+      { refreshToken: 'r1' },
+      { headers: { 'X-Forwarded-For': '203.0.113.10' }, signal: expect.any(AbortSignal) },
+    );
+  });
+
+  it.each([
+    ['the API answers', () => Promise.resolve()],
+    ['the API is down', () => Promise.reject(new TypeError('fetch failed'))],
+    ['the API had already ended it', () => Promise.reject(new ApiError('Refresh token inválido ou expirado', 401, 'X'))],
+  ])('should not take back the session it left, when %s', async (_caso, resposta) => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const token = await abrir();
+    await expect(jwt({ token })).resolves.toMatchObject({ accessToken: 'a1' });
+    jest.mocked(apiClient.post).mockImplementation(resposta);
+
+    await signOut({ token });
+
+    await expect(jwt({ token })).resolves.toBeNull();
+    await expect(jwt({ token: { ...token, accessToken: 'a2', refreshToken: 'r2' }, trigger: 'update' })).resolves.toBeNull();
+    log.mockRestore();
+  });
+
+  it('should open the next session, of anyone, and still not take back the one before', async () => {
+    const anterior = await abrir();
+    await signOut({ token: anterior });
+
+    const nova = await abrir();
+
+    await expect(jwt({ token: nova })).resolves.toMatchObject({ accessToken: 'a1' });
+    await expect(jwt({ token: anterior })).resolves.toBeNull();
   });
 });

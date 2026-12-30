@@ -7,7 +7,7 @@ import type { HttpRequest } from '../../../common/interfaces/http-request.interf
 import { ContaAtualService } from '../../acesso/conta-atual.service';
 
 /** Conteúdo de um token com assinatura e validade já conferidas, mas de finalidade desconhecida. */
-type TokenClaims = Readonly<Partial<Record<'sub' | 'email' | 'role' | 'scope' | 'aud', unknown>>>;
+type TokenClaims = Readonly<Partial<Record<'sub' | 'email' | 'role' | 'sid' | 'scope' | 'aud', unknown>>>;
 
 function isFilledString(value: unknown): value is string {
   return typeof value === 'string' && value !== '';
@@ -30,7 +30,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   // Só o token de login autentica: ele diz de quem é, com o e-mail, e não tem `scope` nem `aud`, que
   // marcam os tokens emitidos para outra finalidade. O que a pessoa pode fazer é lido do banco.
   // Token com papel é de antes dos perfis: quem o tem entra de novo.
-  async validate(req: HttpRequest, { sub, email, role, scope, aud }: TokenClaims): Promise<JwtPayload> {
+  async validate(req: HttpRequest, { sub, email, role, sid, scope, aud }: TokenClaims): Promise<JwtPayload> {
     if (
       role !== undefined ||
       scope !== undefined ||
@@ -41,6 +41,6 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('Token de acesso inválido');
     }
     const departamentoAtivoId = req.headers[CABECALHO_DEPARTAMENTO_ATIVO.toLowerCase()];
-    return this.contaAtual.resolver({ sub, email, departamentoAtivoId });
+    return this.contaAtual.resolver({ sub, email, departamentoAtivoId }, sid);
   }
 }

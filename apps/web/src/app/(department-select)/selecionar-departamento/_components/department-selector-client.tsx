@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
@@ -8,9 +8,11 @@ import { toast } from 'sonner';
 import { CircleAlert, FolderX, LogOut, Settings } from 'lucide-react';
 import { Logo } from '@/components/branding/logo';
 import { FalhaNoPerfil } from '@/components/layout/falha-no-perfil';
+import { usePendencias } from '@/hooks/use-pendencias';
 import type { SessionDepartment } from '@/lib/active-department';
 import { cn } from '@/lib/utils';
 import { DepartmentCards, MAX_WITHOUT_SEARCH, type SelectableDepartment } from './department-cards';
+import type { PendenciasDoCartao } from './resumo-do-cartao';
 
 const FOOTER_ACTION =
   'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -45,6 +47,32 @@ interface DepartmentSelectorClientProps {
   readonly name: string;
 }
 
+/**
+ * O que cada cartão diz das pendências. Os cartões não esperam por elas; se a contagem trouxer outros
+ * departamentos, o alcance da pessoa mudou com a tela aberta, e a lista é pedida de novo.
+ */
+function usePendenciasDosCartoes(
+  departamentos: readonly SelectableDepartment[] | null,
+  atualizar: () => void,
+): (departamentoId: string) => PendenciasDoCartao {
+  const { data, isError, isFetchedAfterMount } = usePendencias((departamentos?.length ?? 0) > 0);
+  // O que ficou de uma visita anterior, ou de antes de uma falha, já não vale.
+  const linhas = isError || !isFetchedAfterMount ? undefined : data;
+
+  const ids = (lista: readonly string[]) => [...lista].sort().join();
+  const contados = linhas && ids(linhas.map(({ departamentoId }) => departamentoId));
+  const mostrados = ids(departamentos?.map(({ id }) => id) ?? []);
+  const mudou = contados !== undefined && contados !== mostrados;
+  useEffect(() => {
+    if (mudou) atualizar();
+    // Uma vez a cada mudança, e não a cada desenho da tela.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mudou, contados]);
+
+  return (departamentoId) =>
+    linhas?.find((linha) => linha.departamentoId === departamentoId) ?? (isError || linhas ? 'indisponivel' : 'contando');
+}
+
 export function DepartmentSelectorClient({
   departamentos,
   semDepartamento,
@@ -54,6 +82,8 @@ export function DepartmentSelectorClient({
   const router = useRouter();
   const { update } = useSession();
   const [pendingId, setPendingId] = useState<string | null>(null);
+
+  const pendencias = usePendenciasDosCartoes(departamentos, () => router.refresh());
 
   const { texto, configuracoes } = SEM_DEPARTAMENTO[semDepartamento];
   const firstName = name?.trim().split(' ')[0] || 'usuário';
@@ -141,6 +171,7 @@ export function DepartmentSelectorClient({
             <DepartmentCards
               departamentos={departamentos}
               pendingId={pendingId}
+              pendenciasDe={pendencias}
               onSelect={(departamento) => void handleSelectDepartment(departamento)}
             />
           )}

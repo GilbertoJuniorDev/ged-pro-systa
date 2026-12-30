@@ -129,7 +129,7 @@ describe('Dar perfis às pessoas (integration)', () => {
   const pedir = (autor: User, metodo: 'get' | 'post' | 'patch' | 'delete', caminho: string, corpo?: object) =>
     request(app.getHttpServer())
       [metodo](caminho)
-      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email })}`)
+      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email, sid: banco.sessaoDe(autor.id) })}`)
       .send(corpo);
 
   const editar = (autor: User, alvo: User, corpo: object) => pedir(autor, 'patch', `/users/${alvo.id}`, corpo);
@@ -273,8 +273,8 @@ describe('Dar perfis às pessoas (integration)', () => {
     });
 
     it('should deactivate a person and end the sessions, and activate again', async () => {
-      banco.inserir(RefreshToken, { userId: ana.id });
-      banco.inserir(RefreshToken, { userId: ada.id });
+      banco.sessaoDe(ana.id);
+      banco.sessaoDe(ada.id);
 
       const { body } = await pedir(ada, 'patch', `/users/${ana.id}/status`, { isActive: false }).expect(200);
       expect(body.data.isActive).toBe(false);

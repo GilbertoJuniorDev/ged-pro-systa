@@ -77,6 +77,9 @@ const DA_INSTALACAO = [
   'GET /arquivos/departamentos',
   // Configurações › Endereçamento.
   'GET /arquivos/no-local/:enderecamentoId',
+  // A seleção de departamento, antes de haver um escolhido: percorre os departamentos ativos da própria
+  // pessoa, e não recebe departamento no pedido.
+  'GET /dashboard/pendencias',
 ];
 
 /** Os demais controllers não leem nem criam itens do Acervo para as telas de trabalho. */
@@ -232,6 +235,42 @@ describe('O departamento das telas de trabalho, exigido pela API (integration)',
         for (const { departamentoId } of pedidos) expect(departamentoId).toBe(DONO);
       },
     );
+
+    describe('GET /dashboard/pendencias', () => {
+      const pendencias = (quem: NomeDaPessoa, extra = '') => app.pedir('get', `/dashboard/pendencias${extra}`, quem);
+      const linha = (departamentoId: string, paraClassificar: number | null = 0) => ({
+        departamentoId,
+        vencidos: 0,
+        paraClassificar,
+      });
+
+      it('should bring the departamentos of the person, whatever departamento the request names', async () => {
+        for (const extra of ['', `?departamentoId=${OUTRO}`]) {
+          const { body } = await pendencias('gestor no dono', extra).expect(200);
+          expect(body).toEqual([linha(DONO)]);
+        }
+      });
+
+      it('should bring every active departamento to who accesses all', async () => {
+        inativar(ADICIONAL);
+        const { body } = await pendencias('todos os departamentos').expect(200);
+
+        expect(body.map((d: { departamentoId: string }) => d.departamentoId).sort()).toEqual([DONO, OUTRO].sort());
+      });
+
+      it('should not count the queue for who cannot open it, nor in RED', async () => {
+        expect((await pendencias('consulta no dono').expect(200)).body).toEqual([linha(DONO, null)]);
+
+        app.modoUso = 'RED';
+        expect((await pendencias('gestor no dono').expect(200)).body).toEqual([linha(DONO, null)]);
+      });
+
+      it('should answer 401 without a session', async () => {
+        const { status, body } = await app.semSessao('get', '/dashboard/pendencias');
+
+        expect({ status, message: body.error?.message }).toEqual({ status: 401, message: 'Sua sessão expirou. Entre novamente para continuar.' });
+      });
+    });
 
     it('should not take the departamento of two', async () => {
       await app.pedir('get', `/documents?departamentoId=${DONO}&departamentoId=${OUTRO}`, 'Super Admin').expect(400);

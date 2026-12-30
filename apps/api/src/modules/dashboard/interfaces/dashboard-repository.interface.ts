@@ -54,6 +54,13 @@ export interface IDashboardRepository {
   countArquivos(filtro: DashboardFiltro): Promise<number>;
   // Itens da fila Classificar documentos: Dossiês sem Classe + Documentos avulsos sem Classe.
   countPendentesClassificacao(filtro: DashboardFiltro): Promise<number>;
+  // Para a seleção de departamento: countVencidos e countPendentesClassificacao de vários de uma vez,
+  // numa só consulta por lista. Cada departamento pedido vem no mapa.
+  countVencidosPorDepartamento(acesso: Acesso, departamentoIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  countPendentesClassificacaoPorDepartamento(
+    acesso: Acesso,
+    departamentoIds: readonly string[],
+  ): Promise<ReadonlyMap<string, number>>;
   // Ver `../documents/ciclo-de-vida-sql.ts`.
   countAptosTransferencia(filtro: DashboardFiltro): Promise<number>;
   countAguardandoDestinacao(filtro: DashboardFiltro): Promise<number>;

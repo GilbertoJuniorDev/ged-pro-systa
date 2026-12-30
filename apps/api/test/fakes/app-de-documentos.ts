@@ -397,7 +397,8 @@ export class AppDeDocumentos {
     { ativo = idDoAtivo(quem), noToken = {} }: { readonly ativo?: string | null; readonly noToken?: object } = {},
   ): request.Test {
     if (!this.app) throw new Error('App não iniciada');
-    const token = this.app.get(JwtService).sign({ sub: idDaPessoa(quem), email: 'x@ged.local', ...noToken });
+    const sub = idDaPessoa(quem);
+    const token = this.app.get(JwtService).sign({ sub, email: 'x@ged.local', sid: this.banco.sessaoDe(sub), ...noToken });
     const pedido = this.semSessao(metodo, caminho).set('Authorization', `Bearer ${token}`);
     return ativo ? pedido.set(CABECALHO_DEPARTAMENTO_ATIVO, ativo) : pedido;
   }

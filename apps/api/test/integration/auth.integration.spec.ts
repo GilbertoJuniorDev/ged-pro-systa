@@ -266,31 +266,43 @@ describe('AuthController (integration)', () => {
   });
 
   describe('POST /auth/logout', () => {
-    it('should return 401 when no bearer token is provided', async () => {
-      const refreshToken = jwtService.sign(
-        { sub: 'user-uuid-1' },
-        { secret: 'test-refresh-secret-key-32-chars!', expiresIn: 900 },
+    const sair = (refreshToken: unknown) => request(app.getHttpServer()).post('/auth/logout').send({ refreshToken });
+
+    async function entrar(): Promise<{ readonly accessToken: string; readonly refreshToken: string }> {
+      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
+      mockUsersService.findByEmail.mockResolvedValue(banco.inserir(User, makeUser()));
+      const { body } = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'admin@ged.local', password: 'Admin@12345' })
+        .expect(200);
+      return body.data;
+    }
+
+    // Quem volta de uma pausa já não tem o token de acesso em dia, e ainda assim sai.
+    it('should end the session with its refresh token alone, and record it once', async () => {
+      const { refreshToken } = await entrar();
+      mockAuditLogsService.log.mockClear();
+
+      await sair(refreshToken).expect(204);
+      await sair(refreshToken).expect(204);
+
+      expect(mockAuditLogsService.log).toHaveBeenCalledTimes(1);
+      expect(mockAuditLogsService.log).toHaveBeenCalledWith(
+        expect.objectContaining({ usuarioId: 'user-uuid-1', acao: 'LOGOUT' }),
       );
-      await request(app.getHttpServer())
-        .post('/auth/logout')
-        .send({ refreshToken })
-        .expect(401);
+      await request(app.getHttpServer()).post('/auth/refresh').send({ refreshToken }).expect(401);
     });
 
-    it('should return 204 when logout is successful', async () => {
-      const accessToken = jwtService.sign(
-        { sub: 'user-uuid-1', email: 'admin@ged.local' },
-        { secret: JWT_SECRET },
-      );
-      const refreshToken = jwtService.sign(
-        { sub: 'user-uuid-1' },
-        { secret: 'test-refresh-secret-key-32-chars!', expiresIn: 900 },
-      );
-      await request(app.getHttpServer())
-        .post('/auth/logout')
-        .set('Authorization', `Bearer ${accessToken}`)
-        .send({ refreshToken })
-        .expect(204);
+    it('should refuse anything but a refresh token of this API, and record nothing', async () => {
+      const { accessToken } = await entrar();
+      mockAuditLogsService.log.mockClear();
+      const deOutro = jwtService.sign({ sub: 'user-uuid-1', sid: 's1' }, { secret: 'z'.repeat(32), expiresIn: 900 });
+
+      await sair(accessToken).expect(401);
+      await sair(deOutro).expect(401);
+      await sair(undefined).expect(400);
+
+      expect(mockAuditLogsService.log).not.toHaveBeenCalled();
     });
   });
 

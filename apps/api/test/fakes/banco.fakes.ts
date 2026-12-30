@@ -9,6 +9,7 @@ import {
   DocumentAccessDepartment,
   Dossie,
   Perfil,
+  RefreshToken,
   Temporalidade,
   TipoDocumental,
   User,
@@ -115,6 +116,12 @@ export class BancoFalso {
     };
     this.tabela(entidade).push(linha);
     return linha as T;
+  }
+
+  /** Uma sessão aberta da pessoa, para o `sid` de um token de teste. */
+  sessaoDe(userId: string): string {
+    const aberta = this.linhas(RefreshToken).find((linha) => linha.userId === userId);
+    return (aberta ?? this.inserir(RefreshToken, { userId, sessaoId: randomUUID() })).sessaoId;
   }
 
   limpar(): void {

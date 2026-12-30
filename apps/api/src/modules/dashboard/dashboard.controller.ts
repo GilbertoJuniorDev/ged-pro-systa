@@ -1,6 +1,6 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import type { JwtPayload } from '@ged/types';
+import type { JwtPayload, PendenciasDoDepartamentoDto } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ExigeDepartamento } from '../acesso/exige-departamento';
@@ -26,5 +26,13 @@ export class DashboardController {
     @CurrentUser() user: JwtPayload,
   ): Promise<DashboardSummaryResponseDto> {
     return this.dashboardService.getSummary(user, departamentoId);
+  }
+
+  // Antes de haver Departamento ativo: percorre os da própria pessoa, e não recebe departamento.
+  @Get('pendencias')
+  @ApiOperation({ summary: 'Get the pending items of each departamento of the user, for the department selection' })
+  @ApiResponse({ status: 200, description: 'One line per active departamento the user can access' })
+  async pendencias(@CurrentUser() user: JwtPayload): Promise<PendenciasDoDepartamentoDto[]> {
+    return this.dashboardService.getPendencias(user);
   }
 }

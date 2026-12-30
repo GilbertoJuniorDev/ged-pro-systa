@@ -139,11 +139,20 @@ describe('AuthService', () => {
       pessoa();
       const refreshToken = await entrar();
 
-      await service.logout(ID, 'outro-token');
+      await expect(service.logout('outro-token')).rejects.toThrow(UnauthorizedException);
       expect(sessoes()).toHaveLength(1);
 
-      await service.logout(ID, refreshToken);
+      await expect(service.logout(refreshToken)).resolves.toBe(ID);
       expect(sessoes()).toEqual([]);
+    });
+
+    it('should refuse a token that does not say its session, and end nothing', async () => {
+      pessoa();
+      await entrar();
+      const semSessao = new JwtService({}).sign({ sub: ID, rememberMe: false }, { secret: ENV.JWT_REFRESH_SECRET });
+
+      await expect(service.logout(semSessao)).rejects.toThrow(UnauthorizedException);
+      expect(sessoes()).toHaveLength(1);
     });
   });
 

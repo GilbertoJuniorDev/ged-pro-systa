@@ -1328,6 +1328,18 @@ export interface DashboardSummaryGedDto extends DashboardSummaryBaseDto {
 /** Resumo do Dashboard: o conjunto de KPIs depende do Modo de uso (`modoUso`). */
 export type DashboardSummaryDto = DashboardSummaryRedDto | DashboardSummaryGedDto;
 
+/**
+ * As pendências de um departamento na seleção. Cada número é o total da lista que a pessoa abre nele;
+ * nulo: ela não abre essa lista, ou a lista não existe no Modo de uso.
+ */
+export interface PendenciasDoDepartamentoDto {
+  readonly departamentoId: string;
+  /** Documentos com a Validade expirada, da lista de Documentos. */
+  readonly vencidos: number | null;
+  /** Só no GED: Dossiês e Documentos avulsos da fila Classificar documentos. */
+  readonly paraClassificar: number | null;
+}
+
 // ── Appearance — customização visual do sistema e do portal público ────
 // (ambas singleton, single-tenant — mesma lógica de Company/Subscription)
 

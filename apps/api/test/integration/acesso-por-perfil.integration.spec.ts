@@ -83,7 +83,7 @@ describe('Quem é a pessoa e o que ela pode se lê do banco a cada pedido (integ
       .get(caminho)
       .set(
         'Authorization',
-        `Bearer ${app.get(JwtService).sign({ sub: ana.id, email: ana.email, ...noToken })}`,
+        `Bearer ${app.get(JwtService).sign({ sub: ana.id, email: ana.email, sid: banco.sessaoDe(ana.id), ...noToken })}`,
       );
 
   const naEmpresa = (id: string | undefined, permissoes: CodigoPermissao[]) => {

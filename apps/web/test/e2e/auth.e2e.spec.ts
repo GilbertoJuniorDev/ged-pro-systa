@@ -10,7 +10,7 @@ import {
 
 /**
  * Entrada e saída do sistema, com o administrador do seed. A aparência destas telas fica em
- * `login.e2e.spec.ts`. Faz 3 logins (a API aceita 5 por minuto).
+ * `login.e2e.spec.ts`. Faz 4 logins (a API aceita 5 por minuto).
  *
  * `data-testid` da página /login, usados por todos os e2e: `email`, `password` e `submit`.
  */
@@ -47,6 +47,37 @@ test('entra, continua dentro ao recarregar e, ao sair, volta a exigir login', as
   await expect(page).toHaveURL('/login');
   await page.goto('/');
   await expect(page).toHaveURL('/login');
+});
+
+test('uma resposta que só chega depois do "Sair" não traz a sessão de volta', async ({ page, context }) => {
+  test.skip(!hasAdminCredentials, MISSING_CREDENTIALS_REASON);
+  await loginAsAdmin(page);
+  const outraAba = await context.newPage();
+  await outraAba.goto('/documents');
+  await outraAba.waitForLoadState('networkidle');
+
+  // O servidor responde antes da saída; o navegador só recebe depois.
+  const respondida = Promise.withResolvers<void>();
+  const saiu = Promise.withResolvers<void>();
+  await outraAba.route('**/api/auth/session', async (rota) => {
+    const response = await rota.fetch();
+    respondida.resolve();
+    await saiu.promise;
+    await rota.fulfill({ response });
+  }, { times: 1 });
+  const chegou = outraAba.evaluate(() => fetch('/api/auth/session').then((resposta) => resposta.json()));
+  await respondida.promise;
+
+  await page.locator('aside:visible').getByRole('button', { name: ADMIN_EMAIL }).click();
+  await page.getByRole('menuitem', { name: 'Sair' }).click();
+  await expect(page).toHaveURL('/login');
+  saiu.resolve();
+  expect(await chegou).toHaveProperty('user.email', ADMIN_EMAIL);
+
+  await page.goto('/');
+  await expect(page).toHaveURL('/login');
+  await outraAba.reload();
+  await expect(outraAba).toHaveURL('/login');
 });
 
 test('recusa com a mesma mensagem a senha errada e a conta que não existe', async ({ page }) => {
