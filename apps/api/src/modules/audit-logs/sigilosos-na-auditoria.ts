@@ -9,7 +9,7 @@ import {
   NIVEL_ACESSO,
 } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
-import { podeNoDocumento, type DocumentoNoAcesso } from '../acesso/acesso-ao-documento';
+import { documentoNoAcesso, podeNoDocumento, type DocumentoNoAcesso } from '../acesso/acesso-ao-documento';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import { formasDoId, idComoNoBanco } from './id-no-registro';
 
@@ -62,16 +62,12 @@ async function lerDocumentos(
     manager.find(DocumentAccessUser, { where: { documentId: In([...ids]) } }),
   ]);
   return new Map(
-    documentos.map(({ id, nivelAcesso, departamentoId, criadoPor, exclusaoSolicitadaPor }) => [
-      id,
-      {
-        nivelAcesso,
-        departamentoId,
-        criadoPor,
-        departamentosAdicionais: adicionais.filter(({ documentId }) => documentId === id),
-        pessoasLiberadas: liberadas.flatMap((l) => (l.documentId === id ? [l.usuarioId] : [])),
-        exclusaoPedidaPor: exclusaoSolicitadaPor,
-      },
+    documentos.map((documento) => [
+      documento.id,
+      documentoNoAcesso(documento, {
+        departamentosAdicionais: adicionais.filter(({ documentId }) => documentId === documento.id),
+        pessoasLiberadas: liberadas.flatMap((l) => (l.documentId === documento.id ? [l.usuarioId] : [])),
+      }),
     ]),
   );
 }

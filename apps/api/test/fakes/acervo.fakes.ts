@@ -1,7 +1,7 @@
 import { Arquivo, ArquivoDepartment, Document, DocumentAccessDepartment, DocumentAccessUser, Dossie, User } from '@ged/database';
 import type { Acesso } from '@/modules/acesso/acesso';
 import { podeNoArquivo, podeNoDossie } from '@/modules/acesso/acesso-ao-arquivo-e-dossie';
-import { podeNoDocumento } from '@/modules/acesso/acesso-ao-documento';
+import { documentoNoAcesso, podeNoDocumento } from '@/modules/acesso/acesso-ao-documento';
 import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
 import type {
   ConsultaDeArquivos,
@@ -24,14 +24,14 @@ import type { BancoFalso } from './banco.fakes';
 
 function ve(banco: BancoFalso, acesso: Acesso, documento: Document): boolean {
   const doDocumento = ({ documentId }: { readonly documentId: string }) => documentId === documento.id;
-  return podeNoDocumento(acesso, 'VISUALIZAR', {
-    nivelAcesso: documento.nivelAcesso,
-    departamentoId: documento.departamentoId,
-    criadoPor: documento.criadoPor,
-    departamentosAdicionais: banco.linhas(DocumentAccessDepartment).filter(doDocumento),
-    pessoasLiberadas: banco.linhas(DocumentAccessUser).filter(doDocumento).map((l) => l.usuarioId),
-    exclusaoPedidaPor: documento.exclusaoSolicitadaPor,
-  });
+  return podeNoDocumento(
+    acesso,
+    'VISUALIZAR',
+    documentoNoAcesso(documento, {
+      departamentosAdicionais: banco.linhas(DocumentAccessDepartment).filter(doDocumento),
+      pessoasLiberadas: banco.linhas(DocumentAccessUser).filter(doDocumento).map((l) => l.usuarioId),
+    }),
+  );
 }
 
 export class DossiesEmMemoria extends DossiesRepository {

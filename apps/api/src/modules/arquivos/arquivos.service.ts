@@ -22,10 +22,10 @@ import {
   departamentosQueVe,
   estaInativo,
   RECUSA_DE_ITEM_NOVO,
-  RECUSA_SO_LEITURA,
   temEmAlgumDepartamento,
   type Acesso,
 } from '../acesso/acesso';
+import { acoesDoPedido, exigirAcoes, mudaDeNivel, trazDados } from '../acesso/acoes-do-pedido';
 import { acoesNoArquivo, podeNoArquivo, type ArquivoNoAcesso } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import {
@@ -237,7 +237,13 @@ export class ArquivosService {
     };
     const acesso = await this.contaAtual.acesso(user);
     exigir(
-      ['GERENCIAR_ARQUIVOS', ...nivelEscolhido(data.nivelAcesso, NIVEL_ACESSO.RESTRITO)],
+      acoesDoPedido(
+        [
+          [true, 'GERENCIAR_ARQUIVOS'],
+          [mudaDeNivel(data.nivelAcesso, NIVEL_ACESSO.RESTRITO), 'GERENCIAR_NIVEL_ACESSO'],
+        ],
+        'GERENCIAR_ARQUIVOS',
+      ),
       { departamentoId, departamentosAdicionais: [] },
       acesso,
     );
@@ -279,15 +285,14 @@ export class ArquivosService {
       departamentosAdicionais === undefined
         ? atuais
         : adicionaisPedidos(departamentosAdicionais ?? [], current.departamentoId, atuais);
-    const nivelAlvo = nivelAcesso ?? current.nivelAcesso;
-    const mudaDeNivel = nivelAlvo !== current.nivelAcesso;
+    const subiuOuDesceu = mudaDeNivel(nivelAcesso, current.nivelAcesso);
 
     const { arquivo, alteracoesEmCascata } = await this.atualizarArquivoUseCase.execute(current.id, {
-      dados: Object.values(scalar).some((value) => value !== undefined) ? scalar : undefined,
+      dados: trazDados(scalar) ? scalar : undefined,
       departamentosAdicionais: mesmosAdicionais(pedidos, atuais) ? undefined : pedidos,
-      nivelAcesso: mudaDeNivel ? nivelAlvo : undefined,
+      nivelAcesso: subiuOuDesceu ? nivelAcesso : undefined,
     });
-    return { arquivo: arquivo && !mudaDeNivel ? arquivo : await this.carregar(current.id), alteracoesEmCascata };
+    return { arquivo: arquivo && !subiuOuDesceu ? arquivo : await this.carregar(current.id), alteracoesEmCascata };
   }
 
   // Encerrar o Arquivo vale como encerramento dos seus Dossiês ainda abertos: inicia a
@@ -347,9 +352,11 @@ export class ArquivosService {
 }
 
 function exigir(acoes: readonly AcaoNoArquivo[], arquivo: ArquivoNoAcesso, acesso: Acesso): void {
-  const falta = acoes.find((acao) => !podeNoArquivo(acesso, acao, arquivo));
-  if (falta === undefined) return;
-  throw new ForbiddenException(estaInativo(acesso, arquivo.departamentoId) ? RECUSA_SO_LEITURA : RECUSA[falta]);
+  exigirAcoes(acoes, {
+    pode: (acao) => podeNoArquivo(acesso, acao, arquivo),
+    mensagens: RECUSA,
+    inativo: estaInativo(acesso, arquivo.departamentoId),
+  });
 }
 
 function assertNadaEntraEmInativo(
@@ -360,10 +367,6 @@ function assertNadaEntraEmInativo(
   if (entraEmInativo(acesso, pedidos, atuais)) throw new BadRequestException(RECUSA_DE_ITEM_NOVO);
 }
 
-function nivelEscolhido(nivel: NivelAcesso | null | undefined, atual: NivelAcesso): readonly AcaoNoArquivo[] {
-  return (nivel ?? atual) === atual ? [] : ['GERENCIAR_NIVEL_ACESSO'];
-}
-
 // Cada parte do pedido, a sua permissão. O nível e os departamentos (com o tipo de cada um) enviados como
 // já estão não exigem nada.
 function acoesExigidas(
@@ -371,14 +374,15 @@ function acoesExigidas(
   atual: Arquivo,
   adicionais: readonly AdicionalNoAcesso[],
 ): readonly AcaoNoArquivo[] {
-  const edita = Object.values(dados).some((valor) => valor !== undefined);
   const mudaDepartamentos =
     departamentosAdicionais !== undefined &&
     !mesmosAdicionais(adicionaisPedidos(departamentosAdicionais ?? [], atual.departamentoId, adicionais), adicionais);
-  const exigidas: readonly AcaoNoArquivo[] = [
-    ...(edita ? (['GERENCIAR_ARQUIVOS'] as const) : []),
-    ...(mudaDepartamentos ? (['MUDAR_DEPARTAMENTOS'] as const) : []),
-    ...nivelEscolhido(nivelAcesso, atual.nivelAcesso),
-  ];
-  return exigidas.length > 0 ? exigidas : ['GERENCIAR_ARQUIVOS'];
+  return acoesDoPedido(
+    [
+      [trazDados(dados), 'GERENCIAR_ARQUIVOS'],
+      [mudaDepartamentos, 'MUDAR_DEPARTAMENTOS'],
+      [mudaDeNivel(nivelAcesso, atual.nivelAcesso), 'GERENCIAR_NIVEL_ACESSO'],
+    ],
+    'GERENCIAR_ARQUIVOS',
+  );
 }

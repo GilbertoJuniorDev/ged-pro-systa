@@ -1,5 +1,5 @@
 import type { ObjectLiteral } from 'typeorm';
-import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
+import { NIVEL_ACESSO, type Document, type NivelAcesso } from '@ged/database';
 import { ACOES_NO_DOCUMENTO, type AcaoNoDocumento } from '@ged/types';
 import {
   departamentosEmQueTem,
@@ -30,6 +30,21 @@ export interface DocumentoNoAcesso {
   /** Quem fez o pedido de exclusão pendente. Nulo: não há pedido, ou quem pediu foi removido. */
   readonly exclusaoPedidaPor: string | null;
 }
+
+type DoDocumento = Pick<Document, 'nivelAcesso' | 'departamentoId' | 'criadoPor' | 'exclusaoSolicitadaPor'>;
+
+/** Um Documento gravado, com as liberações dele, como a decisão o lê. */
+export const documentoNoAcesso = (
+  { nivelAcesso, departamentoId, criadoPor, exclusaoSolicitadaPor }: DoDocumento,
+  liberacoes: Pick<DocumentoNoAcesso, 'departamentosAdicionais' | 'pessoasLiberadas'>,
+): DocumentoNoAcesso => ({
+  nivelAcesso,
+  departamentoId,
+  criadoPor,
+  departamentosAdicionais: liberacoes.departamentosAdicionais,
+  pessoasLiberadas: liberacoes.pessoasLiberadas,
+  exclusaoPedidaPor: exclusaoSolicitadaPor,
+});
 
 export function podeNoDocumento(
   acesso: Acesso,

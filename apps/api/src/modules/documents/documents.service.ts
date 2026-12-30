@@ -31,9 +31,16 @@ import type {
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { exigirStorage } from '../storage/storage-indisponivel';
-import { type Acesso, estaInativo, RECUSA_DE_ITEM_NOVO, RECUSA_SO_LEITURA } from '../acesso/acesso';
+import { type Acesso, estaInativo, RECUSA_DE_ITEM_NOVO } from '../acesso/acesso';
 import { podeNoDossie } from '../acesso/acesso-ao-arquivo-e-dossie';
-import { abreFila, acoesNoDocumento, podeNoDestino, podeNoDocumento } from '../acesso/acesso-ao-documento';
+import {
+  abreFila,
+  acoesNoDocumento,
+  documentoNoAcesso,
+  podeNoDestino,
+  podeNoDocumento,
+} from '../acesso/acesso-ao-documento';
+import { acoesDoPedido, exigirAcoes } from '../acesso/acoes-do-pedido';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import { exigirDestinos } from '../acesso/departamento-de-destino';
 import { adicionaisPorNome, entraEmInativo } from '../acesso/departamentos-adicionais';
@@ -219,15 +226,11 @@ export class DocumentsService {
     ]);
     return (document) => {
       const doDocumento = liberacoes(document.id);
-      const { nivelAcesso, departamentoId, criadoPor, dossie } = document;
-      const noAcesso = {
-        nivelAcesso,
-        departamentoId,
-        criadoPor,
+      const { departamentoId, dossie } = document;
+      const noAcesso = documentoNoAcesso(document, {
         departamentosAdicionais: doDocumento.departamentosAdicionais,
         pessoasLiberadas: doDocumento.acessoUsuarioIds,
-        exclusaoPedidaPor: document.exclusaoSolicitadaPor,
-      };
+      });
       return {
         departamentoInativo: estaInativo(acesso, departamentoId),
         ve: podeNoDocumento(acesso, 'VISUALIZAR', noAcesso),
@@ -927,11 +930,11 @@ export class DocumentsService {
 
 // Para quem já vê o Documento: sem uma destas permissões nele, 403.
 function exigir(acoes: readonly AcaoNoDocumento[], alcance: AlcanceDoDocumento): void {
-  const falta = acoes.find((acao) => !alcance.acoes.includes(acao));
-  if (falta !== undefined) {
-    // Baixar não muda nada: a recusa dele é sempre a da permissão.
-    throw new ForbiddenException(alcance.departamentoInativo && falta !== 'BAIXAR' ? RECUSA_SO_LEITURA : RECUSA[falta]);
-  }
+  exigirAcoes(acoes, {
+    pode: (acao) => alcance.acoes.includes(acao),
+    mensagens: RECUSA,
+    inativo: alcance.departamentoInativo,
+  });
 }
 
 // Classe e versão de Temporalidade a gravar no Documento, e a Classe que passa a valer
@@ -970,12 +973,14 @@ function acoesExigidas(data: UpdateDocumentInputData, atual: Document): readonly
   const campos = Object.entries(data).flatMap(([campo, valor]) => (valor === undefined ? [] : [campo]));
   const edita = campos.some((campo) => campo !== 'classeId' && !DO_NIVEL_DE_ACESSO.has(campo));
   const mudaDepartamento = data.departamentoId !== undefined && data.departamentoId !== atual.departamentoId;
-  const exigidas = [
-    ...(edita || campos.length === 0 ? (['EDITAR_DOCUMENTOS'] as const) : []),
-    ...(mudaDepartamento ? (['MUDAR_DEPARTAMENTO'] as const) : []),
-    ...(campos.some((campo) => DO_NIVEL_DE_ACESSO.has(campo)) ? (['GERENCIAR_NIVEL_ACESSO'] as const) : []),
-  ];
-  return exigidas.length > 0 ? exigidas : ['CLASSIFICAR'];
+  return acoesDoPedido(
+    [
+      [edita || campos.length === 0, 'EDITAR_DOCUMENTOS'],
+      [mudaDepartamento, 'MUDAR_DEPARTAMENTO'],
+      [campos.some((campo) => DO_NIVEL_DE_ACESSO.has(campo)), 'GERENCIAR_NIVEL_ACESSO'],
+    ],
+    'CLASSIFICAR',
+  );
 }
 
 const mudaDeDossie = (data: UpdateDocumentInputData, atual: Document): boolean =>
