@@ -160,8 +160,6 @@ describe('Acesso aos Arquivos e Dossiês: a decisão e o espelho em SQL (Postgre
         const dossiesDele = pastas.data.filter((d) => d.departamentoId === departamentoId);
         expect(nomes((await dossies.findAll({ ...filtro, limit: 100 }, token(nome))).data)).toEqual(nomes(dossiesDele));
       }
-      // Sem departamento, todos os que a pessoa vê, dentro e fora do gabarito.
-      expect(await dashboard.countArquivos({ acesso })).toBe((await arquivos.indicadores({}, token(nome))).total);
     });
   });
 

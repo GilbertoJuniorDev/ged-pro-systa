@@ -24,9 +24,10 @@ import { ClassificarDocumentosController } from '@/modules/classificar-documento
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
 import { DossiesService } from '@/modules/dossies/dossies.service';
 import { DocumentsService } from '@/modules/documents/documents.service';
-import { bancoComPermissoes, contaDoToken } from '../fakes/acesso.fakes';
+import { bancoComPermissoes, contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
+const DEPT = '55555555-5555-4555-8555-555555555555';
 const USUARIO = '11111111-1111-4111-8111-111111111111';
 const SUPER_ADMIN = 'super-admin';
 const LEITORA = 'leitora';
@@ -139,7 +140,7 @@ describe('Troca de Modo de uso (integration)', () => {
         },
         { provide: DocumentsService, useValue: {} },
         JwtStrategy,
-        contaDoToken,
+        contaDoTokenEm(() => [DEPT]),
         Reflector,
         RolesGuard,
         {
@@ -182,14 +183,14 @@ describe('Troca de Modo de uso (integration)', () => {
     it('should open the Classificar documentos queue with the items sem Classe after the switch', async () => {
       companies.company = company(MODO_USO.RED);
       await request(app.getHttpServer())
-        .get('/classificar-documentos/dossies')
+        .get(`/classificar-documentos/dossies?departamentoId=${DEPT}`)
         .set('Authorization', token(USUARIO))
         .expect(403);
 
       await trocar('GED', USUARIO).expect(200);
 
       const { body } = await request(app.getHttpServer())
-        .get('/classificar-documentos/dossies')
+        .get(`/classificar-documentos/dossies?departamentoId=${DEPT}`)
         .set('Authorization', token(USUARIO))
         .expect(200);
       expect(body.data.data).toEqual([

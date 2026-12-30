@@ -1,3 +1,4 @@
+import { RECUSA_DE_DEPARTAMENTO } from '@ged/types';
 import type { ApiError as ApiErrorType } from '@/types';
 import { activeDepartmentHeader } from './active-department-header';
 
@@ -52,10 +53,21 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
   unauthorizedHandler = handler;
 }
 
+let departmentRefusedHandler: (() => void) | null = null;
+
+/** Chamado quando a API recusa o departamento de uma lista ou de um cadastro. Só o `PerfilProvider` o registra. */
+export function setDepartmentRefusedHandler(handler: (() => void) | null): void {
+  departmentRefusedHandler = handler;
+}
+
+function isDepartmentRefused(details: unknown): boolean {
+  return typeof details === 'object' && details !== null && 'recusa' in details && details.recusa === RECUSA_DE_DEPARTAMENTO;
+}
+
 /** Em `/auth/*` um 401 é o resultado esperado (credencial inválida), não sessão expirada. */
 const AUTH_PATHS_PREFIX = '/auth/';
 
-/** O erro de uma resposta recusada. Avisa o guard da sessão quando for o caso. */
+/** O erro de uma resposta recusada. Avisa quem cuida da sessão e do perfil quando for o caso. */
 function failure(
   path: string,
   body: Partial<ErrorBody>,
@@ -70,6 +82,7 @@ function failure(
   if (statusCode === 401 && !path.startsWith(AUTH_PATHS_PREFIX)) {
     unauthorizedHandler?.();
   }
+  if (isDepartmentRefused(details.details)) departmentRefusedHandler?.();
 
   return new ApiError(
     details.message ?? response.statusText,

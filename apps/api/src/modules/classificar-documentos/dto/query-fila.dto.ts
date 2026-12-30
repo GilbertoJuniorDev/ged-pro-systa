@@ -1,12 +1,9 @@
-import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { NoDepartamentoDto } from '../../acesso/dto/no-departamento.dto';
 import { toBoolean } from '../../../common/transforms/to-boolean';
 
-export class QueryFilaDto {
-  @IsOptional()
-  @IsUUID()
-  readonly departamentoId?: string;
-
+export class QueryFilaDto extends NoDepartamentoDto {
   @IsOptional()
   @IsString()
   @MaxLength(200)
@@ -26,7 +23,7 @@ export class QueryFilaDto {
 }
 
 export class QueryFilaDocumentosDto extends QueryFilaDto {
-  // Com departamentoId: traz também os documentos sem departamento que o usuário pode ver.
+  // Traz também os documentos sem departamento que o usuário pode ver.
   // Só aqui: todo Dossiê tem departamento.
   @IsOptional()
   @Transform(toBoolean)

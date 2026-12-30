@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -19,13 +20,15 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { ArquivosIndicadoresDto, JwtPayload } from '@ged/types';
 import type { Arquivo } from '@ged/database';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { ExigeDepartamento } from '../acesso/exige-departamento';
+import { ExigePermissao } from '../acesso/exige-permissao';
 import { adicionaisNaAuditoria } from '../acesso/departamentos-adicionais';
 import { auditarCascataNivelAcesso } from '../nivel-acesso/auditar-cascata';
-import { ArquivosService } from './arquivos.service';
+import { ArquivosService, type ArquivoListFilter } from './arquivos.service';
 import { CreateArquivoDto } from './dto/create-arquivo.dto';
 import { UpdateArquivoDto } from './dto/update-arquivo.dto';
 import { ArquivoResponseDto } from './dto/arquivo-response.dto';
-import { QueryArquivoDto, QueryDetalheArquivoDto, QueryIndicadoresArquivoDto } from './dto/query-arquivo.dto';
+import { QueryArquivoDto, QueryArquivosNoLocalDto, QueryDetalheArquivoDto, QueryIndicadoresArquivoDto } from './dto/query-arquivo.dto';
 import { ReabrirDto } from '../../common/dto/reabrir.dto';
 import type { DepartamentoParaCompartilhar, ResponsavelArquivo } from './interfaces/arquivo-repository.interface';
 
@@ -65,17 +68,24 @@ export class ArquivosController {
   }
 
   @Get()
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'List all arquivos' })
   @ApiResponse({ status: 200, description: 'Arquivos listed successfully' })
+  @ApiResponse({ status: 400, description: 'Without the departamento, or an invalid filter' })
+  @ApiResponse({ status: 403, description: 'The departamento is not one the user may work in' })
   async findAll(
     @Query() query: QueryArquivoDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<PaginatedArquivoResponse> {
-    const result = await this.arquivosService.findAll(query, user);
+    return this.paginaDe(query, user);
+  }
+
+  private async paginaDe(filtro: ArquivoListFilter, user: JwtPayload): Promise<PaginatedArquivoResponse> {
+    const result = await this.arquivosService.findAll(filtro, user);
     const ids = result.data.map((arquivo) => arquivo.id);
     const [adicionaisByArquivo, dossiesByArquivo, acoesDe] = await Promise.all([
       this.arquivosService.findAdicionaisByArquivos(ids),
-      this.arquivosService.countDossiesByArquivo(ids, user, query.departamentoId),
+      this.arquivosService.countDossiesByArquivo(ids, user, filtro.departamentoId),
       this.arquivosService.acoesPara(user),
     ]);
     const data = result.data.map((arquivo) => {
@@ -92,8 +102,11 @@ export class ArquivosController {
 
   // Antes de ':id' para não ser capturada como id.
   @Get('indicadores')
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'Totais gerais dos filtros da lista de Arquivos, sem página' })
   @ApiResponse({ status: 200, description: 'Total, abertos, encerrados e confidenciais' })
+  @ApiResponse({ status: 400, description: 'Without the departamento, or an invalid filter' })
+  @ApiResponse({ status: 403, description: 'The departamento is not one the user may work in' })
   indicadores(
     @Query() query: QueryIndicadoresArquivoDto,
     @CurrentUser() user: JwtPayload,
@@ -120,6 +133,21 @@ export class ArquivosController {
     return this.arquivosService.findDepartamentosParaCompartilhar(user);
   }
 
+  // Configurações › Endereçamento: os locais são da instalação, e o que há neles, de qualquer departamento.
+  @Get('no-local/:enderecamentoId')
+  @ExigePermissao('GERENCIAR_ENDERECAMENTO_TIPOS')
+  @ApiOperation({ summary: 'Arquivos que a pessoa vê num local do Endereçamento e nos sublocais' })
+  @ApiResponse({ status: 200, description: 'Os Arquivos, de todos os departamentos que a pessoa alcança' })
+  @ApiResponse({ status: 403, description: 'Without the permission to manage the Endereçamento' })
+  @ApiResponse({ status: 404, description: 'Local not found' })
+  findNoLocal(
+    @Param('enderecamentoId', ParseUUIDPipe) enderecamentoId: string,
+    @Query() { page, limit }: QueryArquivosNoLocalDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<PaginatedArquivoResponse> {
+    return this.paginaDe({ enderecamentoId, page, limit }, user);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get arquivo by ID' })
   @ApiResponse({ status: 200, description: 'Arquivo found' })
@@ -134,11 +162,12 @@ export class ArquivosController {
   }
 
   @Post()
+  @ExigeDepartamento()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new arquivo' })
   @ApiResponse({ status: 403, description: 'Sem a permissão no departamento informado' })
   @ApiResponse({ status: 201, description: 'Arquivo created successfully' })
-  @ApiResponse({ status: 400, description: 'Departamento não encontrado' })
+  @ApiResponse({ status: 400, description: 'Sem o departamento' })
   async create(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,

@@ -77,7 +77,7 @@ export function UploadDocumentForm({ onRegistrado }: Props) {
 
   function onSubmit(data: UploadDocumentFormData) {
     if (!file) return onInvalid();
-    if (!trocado) envio.enviar(file, data, destino?.id);
+    if (!trocado && destino) envio.enviar(file, data, destino.id);
   }
 
   return (

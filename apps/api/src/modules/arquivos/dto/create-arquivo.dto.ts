@@ -13,9 +13,10 @@ import {
   type NivelAcesso,
   type SuporteArquivo,
 } from '@ged/database';
+import { NoDepartamentoDto } from '../../acesso/dto/no-departamento.dto';
 import { DepartamentosAdicionais, type DepartamentoAdicionalPedidoDto } from '../../acesso/dto/departamento-adicional.dto';
 
-export class CreateArquivoDto {
+export class CreateArquivoDto extends NoDepartamentoDto {
   @IsString()
   @MinLength(2)
   @MaxLength(150)
@@ -42,9 +43,6 @@ export class CreateArquivoDto {
   @IsOptional()
   @IsDateString({ strict: true })
   readonly dataAbertura?: string;
-
-  @IsUUID()
-  readonly departamentoId!: string;
 
   @DepartamentosAdicionais()
   readonly departamentosAdicionais?: DepartamentoAdicionalPedidoDto[];

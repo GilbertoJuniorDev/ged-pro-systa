@@ -6,6 +6,7 @@ import type { Document } from '@ged/database';
 import type { Response } from 'express';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
+import { ContaAtualService } from '../acesso/conta-atual.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DocumentsController } from './documents.controller';
 import { DocumentsService, type LiberacoesDeAcesso } from './documents.service';
@@ -149,6 +150,7 @@ describe('DocumentsController', () => {
       controllers: [DocumentsController],
       providers: [
         { provide: DocumentsService, useValue: mockDocumentsService },
+        { provide: ContaAtualService, useValue: {} },
         { provide: AuditLogsService, useValue: auditLogsService },
       ],
     }).compile();
@@ -163,10 +165,10 @@ describe('DocumentsController', () => {
       documentsService.findAll.mockResolvedValue({ data: documents, total: 1, page: 1, limit: 20 });
       documentsService.toResponseDto.mockReturnValue(makeResponseDto());
 
-      const result = await controller.findAll({}, makeJwtPayload());
+      const result = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
 
       expect(result).toEqual({ data: [{ ...makeResponseDto(), acoes: ['BAIXAR'], dossie: null, protocoladoPor: null }], total: 1, page: 1, limit: 20 });
-      expect(documentsService.findAll).toHaveBeenCalledWith({}, makeJwtPayload());
+      expect(documentsService.findAll).toHaveBeenCalledWith({ departamentoId: 'dept-1' }, makeJwtPayload());
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(documents[0], undefined, true);
     });
 
@@ -183,7 +185,7 @@ describe('DocumentsController', () => {
       });
       documentsService.toResponseDto.mockReturnValue(makeResponseDto({ dossieId: 'dossie-1' }));
 
-      const { data } = await controller.findAll({}, makeJwtPayload());
+      const { data } = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
 
       expect(data.map(({ acoes, dossie: resumo }) => [acoes, resumo])).toEqual([
         [['BAIXAR'], { id: 'dossie-1', nome: 'Fornecedores' }],
@@ -201,7 +203,7 @@ describe('DocumentsController', () => {
       });
       documentsService.toResponseDto.mockReturnValue(makeResponseDto());
 
-      const { data } = await controller.findAll({}, makeJwtPayload());
+      const { data } = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
 
       expect(data.map(({ protocoladoPor }) => protocoladoPor)).toEqual(['Ana Souza', null]);
       expect(JSON.stringify(data)).not.toMatch(/user-1|ana@ged\.local/);
@@ -210,10 +212,10 @@ describe('DocumentsController', () => {
     it('forwards search and semDossie query params to the service untouched', async () => {
       documentsService.findAll.mockResolvedValue({ data: [], total: 0, page: 1, limit: 20 });
 
-      await controller.findAll({ search: 'contrato', semDossie: true }, makeJwtPayload());
+      await controller.findAll({ departamentoId: 'dept-1', search: 'contrato', semDossie: true }, makeJwtPayload());
 
       expect(documentsService.findAll).toHaveBeenCalledWith(
-        { search: 'contrato', semDossie: true },
+        { departamentoId: 'dept-1', search: 'contrato', semDossie: true },
         makeJwtPayload(),
       );
     });
@@ -323,24 +325,24 @@ describe('DocumentsController', () => {
       expect(result.exigeCadastro).toBe(true);
     });
 
-    it('uploads without nome/classeId/departamentoId (upload só repositório) and logs null classification', async () => {
-      const created = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
+    it('uploads without nome/classeId and logs null classification', async () => {
+      const created = makeDocument({ classeId: null, temporalidadeId: null });
       documentsService.upload.mockResolvedValue({ document: created, jaRegistrado: false });
       documentsService.toResponseDto.mockReturnValue(
-        makeResponseDto({ departamentoId: null, classeId: null, classe: null, temporalidadeId: null }),
+        makeResponseDto({ classeId: null, classe: null, temporalidadeId: null }),
       );
-      const emptyDto = {} as CreateDocumentDto;
+      const semNome: CreateDocumentDto = { departamentoId: 'dept-1', origem: 'NATO_DIGITAL', tipoDocumentalId: 'tipo-1' };
 
-      const result = await controller.create(makeHttpRequest(), makeJwtPayload(), emptyDto, file);
+      const result = await controller.create(makeHttpRequest(), makeJwtPayload(), semNome, file);
 
       expect(result.id).toBe('doc-1');
       expect(documentsService.upload).toHaveBeenCalledWith(
-        { ...emptyDto, actingUser: makeJwtPayload() },
+        { ...semNome, actingUser: makeJwtPayload() },
         file,
       );
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
-          dadosNovos: expect.objectContaining({ departamentoId: null, classeId: null }),
+          dadosNovos: expect.objectContaining({ departamentoId: 'dept-1', classeId: null }),
         }),
       );
     });

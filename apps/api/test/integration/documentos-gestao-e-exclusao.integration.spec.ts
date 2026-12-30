@@ -314,9 +314,9 @@ describe('Gestão documental, exclusão e Lixeira (integration)', () => {
     ['/classificar-documentos/documentos', 'CLASSIFICAR'],
     ['/classificar-documentos/dossies', 'CLASSIFICAR'],
   ] as const)('should close %s to who has %s nowhere', async (fila, _permissao) => {
-    for (const quem of ['sem perfil', 'consulta no dono', 'só edita no dono', 'só exclui no dono'] as const) {
-      await pedir('get', fila, quem).expect(403);
-      await pedir('get', `${fila}?departamentoId=${DONO}`, quem).expect(403);
+    for (const quem of ['consulta no dono', 'só edita no dono', 'só exclui no dono'] as const) {
+      const { body } = await pedir('get', `${fila}?departamentoId=${DONO}`, quem).expect(403);
+      expect(body.error.message).toMatch(/^Você não tem permissão/);
     }
   });
 });

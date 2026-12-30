@@ -28,6 +28,7 @@ import { UploadComLimite } from '../../common/upload/upload-com-limite';
 import type { AcaoNoDocumento, DocumentosIndicadoresDto, JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 import type { Document } from '@ged/database';
+import { ExigeDepartamento } from '../acesso/exige-departamento';
 import { adicionaisNaAuditoria } from '../acesso/departamentos-adicionais';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DocumentsService, toIsoDate } from './documents.service';
@@ -109,8 +110,11 @@ export class DocumentsController {
   ) {}
 
   @Get()
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'List documents' })
   @ApiResponse({ status: 200, description: 'Documents listed successfully' })
+  @ApiResponse({ status: 400, description: 'Without the departamento, or an invalid filter' })
+  @ApiResponse({ status: 403, description: 'The departamento is not one the user may work in' })
   async findAll(
     @Query() query: QueryDocumentDto,
     @CurrentUser() user: JwtPayload,
@@ -137,9 +141,11 @@ export class DocumentsController {
 
   // Antes de `:id` para não ser capturada como id.
   @Get('indicadores')
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'Totais gerais dos filtros da lista de documentos, sem página' })
   @ApiResponse({ status: 200, description: 'Total, válidos, vencidos e confidenciais' })
-  @ApiResponse({ status: 400, description: 'Invalid filter, or Fase in modo RED' })
+  @ApiResponse({ status: 400, description: 'Without the departamento, invalid filter, or Fase in modo RED' })
+  @ApiResponse({ status: 403, description: 'The departamento is not one the user may work in' })
   indicadores(
     @Query() query: QueryIndicadoresDto,
     @CurrentUser() user: JwtPayload,
@@ -149,9 +155,11 @@ export class DocumentsController {
 
   // Antes de `:id` para não ser capturada como id.
   @Get('lixeira')
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'Listar documentos na Lixeira (restauráveis até a purga)' })
   @ApiResponse({ status: 200, description: 'Documentos na Lixeira que a pessoa vê; `acoes` diz se pode restaurar' })
-  @ApiResponse({ status: 403, description: 'Without "Gerenciar Lixeira" in any departamento' })
+  @ApiResponse({ status: 400, description: 'Without the departamento, or an invalid filter' })
+  @ApiResponse({ status: 403, description: 'The departamento is not one the user may work in, or without "Gerenciar Lixeira" in any' })
   async findAllNaLixeira(
     @Query() query: QueryLixeiraDto,
     @CurrentUser() user: JwtPayload,
@@ -168,9 +176,14 @@ export class DocumentsController {
 
   @Get('exclusoes-pendentes')
   @SomenteGed()
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'Listar pedidos de exclusão pendentes; `acoes` diz quais a pessoa pode decidir' })
   @ApiResponse({ status: 200, description: 'Documentos com Exclusão pendente' })
-  @ApiResponse({ status: 403, description: 'Modo RED, or without "Aprovar exclusão" in any departamento' })
+  @ApiResponse({ status: 400, description: 'Without the departamento, or an invalid filter' })
+  @ApiResponse({
+    status: 403,
+    description: 'Modo RED, the departamento is not one the user may work in, or without "Aprovar exclusão" in any',
+  })
   async findAllComExclusaoPendente(
     @Query() query: QueryLixeiraDto,
     @CurrentUser() user: JwtPayload,
@@ -228,11 +241,12 @@ export class DocumentsController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
+  @ExigeDepartamento()
   @UseInterceptors(ConteudoInterceptor)
   @ApiOperation({ summary: 'Upload a new document' })
   @ApiResponse({ status: 201, description: 'Document created successfully' })
   @ApiResponse({ status: 400, description: 'Invalid file, departamento, Classe or dossiê' })
-  @ApiResponse({ status: 403, description: 'No permission to protocolar, or to set the level, in the departamento' })
+  @ApiResponse({ status: 403, description: 'No access to the departamento, or no permission to protocolar or to set the level in it' })
   @ApiResponse({ status: 409, description: 'envioId already used by another document' })
   @ApiResponse({ status: 413, description: 'File above STORAGE_MAX_FILE_SIZE' })
   async create(

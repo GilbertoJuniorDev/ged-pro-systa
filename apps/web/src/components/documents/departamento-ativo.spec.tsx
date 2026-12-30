@@ -85,6 +85,7 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
     ['Acervo › Documentos', () => <DocumentsExplorer />, 'view=documentos', ['/documents']],
     ['Acervo › Avulsos', () => <DocumentsExplorer />, 'view=avulsos', ['/documents']],
     ['Acervo › Dossiês avulsos', () => <DocumentsExplorer />, 'view=avulsos&avulsos=dossies', ['/dossies']],
+    ['Acervo › Documentos do Dossiê', () => <DocumentsExplorer />, 'dossie=d1', ['/documents']],
     ['link antigo com ?depto=', () => <DocumentsExplorer />, 'view=documentos&depto=dept-rh', ['/documents']],
     ['Arquivos', () => <ArquivosPageClient />, '', ['/arquivos']],
     ['Transferências', () => <TransferenciaList />, '', ['/documents']],
@@ -97,6 +98,7 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
       ['/classificar-documentos/dossies', '/classificar-documentos/documentos'],
     ],
   ])('%s: lista só o departamento, sem filtro para outros', async (_tela, tela, search, recursos) => {
+    respostas['/dossies/d1'] = { ...ARQUIVO, id: 'd1', departamentoId: FIN.id, departamentoNome: FIN.nome };
     abrir(tela(), search);
 
     for (const recurso of recursos) {
@@ -110,12 +112,14 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
 
   it.each<[string, () => ReactElement, string, string, string | null]>([
     ['Acervo › Avulsos', () => <DocumentsExplorer />, 'view=avulsos', '/documents', 'true'],
+    ['Acervo › Documentos do Dossiê', () => <DocumentsExplorer />, 'dossie=d1', '/documents', 'true'],
     ['Lixeira', () => <LixeiraPageClient />, '', '/documents/lixeira', 'true'],
     ['Exclusões pendentes', () => <ExclusoesPendentesPageClient />, '', '/documents/exclusoes-pendentes', 'true'],
     ['Classificar documentos', () => <FilaClassificarDocumentos />, '', '/classificar-documentos/documentos', 'true'],
     ['Classificar documentos, Dossiês', () => <FilaClassificarDocumentos />, '', '/classificar-documentos/dossies', null],
     ['Acervo › Documentos', () => <DocumentsExplorer />, 'view=documentos', '/documents', null],
   ])('%s: pede os Documentos sem departamento só onde eles aparecem', async (_tela, tela, search, recurso, esperado) => {
+    respostas['/dossies/d1'] = { ...ARQUIVO, id: 'd1', departamentoId: FIN.id, departamentoNome: FIN.nome };
     abrir(tela(), search);
 
     await waitFor(() => expect(consultas(recurso)).toHaveLength(1));

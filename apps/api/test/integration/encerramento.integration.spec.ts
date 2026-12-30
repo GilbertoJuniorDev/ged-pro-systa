@@ -864,7 +864,7 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
       dossie({ arquivoId: ARQUIVO_ID });
       documento();
 
-      const { body } = await http().get(`/documents?page=1`).set('Authorization', token()).expect(200);
+      const { body } = await http().get(`/documents?departamentoId=${DEPT}`).set('Authorization', token()).expect(200);
 
       expect(body.data.data[0].situacao).toBe('ARQUIVADO');
     });

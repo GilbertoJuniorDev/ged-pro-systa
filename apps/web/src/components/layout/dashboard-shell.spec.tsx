@@ -16,7 +16,10 @@ import { DashboardShell } from './dashboard-shell';
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('next/navigation', () => ({ usePathname: jest.fn(), useRouter: jest.fn() }));
 jest.mock('sonner', () => ({ toast: { error: jest.fn(), info: jest.fn() } }));
-jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() } }));
+jest.mock('@/lib/api-client', () => ({
+  apiClient: { get: jest.fn() },
+  setDepartmentRefusedHandler: jest.fn(),
+}));
 jest.mock('./sidebar', () => ({ Sidebar: () => null }));
 
 const FIN = { id: 'dept-fin', nome: 'Financeiro' };

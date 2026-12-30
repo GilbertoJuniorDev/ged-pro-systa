@@ -25,7 +25,6 @@ import { acessoDoToken, contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
-const OUTRO_DEPT = '22222222-2222-4222-8222-222222222222';
 
 /**
  * O que a API aceita do Departamento ativo e quem ela diz ao repositório que consulta. Quais
@@ -105,7 +104,6 @@ describe('Documentos por Departamento ativo (integration)', () => {
       ['SUPER_ADMIN', 'super'],
       ['ADMIN', 'admin'],
       ['VIEWER', 'vinculado'],
-      ['VIEWER', 'sem-vinculo'],
     ] as const)('should keep the access of %s (%s)', async (role, sub) => {
       await get(AVULSOS, role, sub).expect(200);
 
@@ -118,7 +116,7 @@ describe('Documentos por Departamento ativo (integration)', () => {
     });
 
     it('should refuse a value that is not a boolean', async () => {
-      await get('/documents?incluirSemDepartamento=talvez', 'ADMIN', 'admin').expect(400);
+      await get(`/documents?departamentoId=${DEPT}&incluirSemDepartamento=talvez`, 'ADMIN', 'admin').expect(400);
     });
 
     it('should require a session', async () => {
@@ -134,20 +132,20 @@ describe('Documentos por Departamento ativo (integration)', () => {
     const CLASSE = '22222222-2222-4222-8222-222222222222';
 
     it('should accept Validade and one or more Níveis de acesso in the list', async () => {
-      await get('/documents?validade=VENCIDOS&nivelAcesso=RESTRITO,SIGILOSO', 'ADMIN', 'admin').expect(200);
-      await get('/documents?nivelAcesso=PUBLICO', 'ADMIN', 'admin').expect(200);
+      await get(`/documents?departamentoId=${DEPT}&validade=VENCIDOS&nivelAcesso=RESTRITO,SIGILOSO`, 'ADMIN', 'admin').expect(200);
+      await get(`/documents?departamentoId=${DEPT}&nivelAcesso=PUBLICO`, 'ADMIN', 'admin').expect(200);
 
       expect(findAll.mock.calls.map(([filtro]) => filtro)).toEqual([
-        { validade: 'VENCIDOS', nivelAcesso: ['RESTRITO', 'SIGILOSO'], acesso: acessoDe('ADMIN', 'admin') },
-        { nivelAcesso: ['PUBLICO'], acesso: acessoDe('ADMIN', 'admin') },
+        { departamentoId: DEPT, validade: 'VENCIDOS', nivelAcesso: ['RESTRITO', 'SIGILOSO'], acesso: acessoDe('ADMIN', 'admin') },
+        { departamentoId: DEPT, nivelAcesso: ['PUBLICO'], acesso: acessoDe('ADMIN', 'admin') },
       ]);
     });
 
     it.each(['validade=TALVEZ', 'nivelAcesso=SECRETO', 'nivelAcesso=RESTRITO,SECRETO', 'nivelAcesso=', 'classeId=x'])(
       'should refuse ?%s in the list and in the indicators',
       async (query) => {
-        await get(`/documents?${query}`, 'ADMIN', 'admin').expect(400);
-        await get(`/documents/indicadores?${query}`, 'ADMIN', 'admin').expect(400);
+        await get(`/documents?departamentoId=${DEPT}&${query}`, 'ADMIN', 'admin').expect(400);
+        await get(`/documents/indicadores?departamentoId=${DEPT}&${query}`, 'ADMIN', 'admin').expect(400);
       },
     );
 
@@ -178,12 +176,12 @@ describe('Documentos por Departamento ativo (integration)', () => {
     });
 
     it('should refuse a page, which the indicators do not have', async () => {
-      await get('/documents/indicadores?page=2', 'ADMIN', 'admin').expect(400);
+      await get(`/documents/indicadores?departamentoId=${DEPT}&page=2`, 'ADMIN', 'admin').expect(400);
     });
 
     it('should refuse Fase in modo RED, like the list', async () => {
       isGed = false;
-      await get('/documents/indicadores?fase=CORRENTE', 'ADMIN', 'admin').expect(400);
+      await get(`/documents/indicadores?departamentoId=${DEPT}&fase=CORRENTE`, 'ADMIN', 'admin').expect(400);
       expect(count).not.toHaveBeenCalled();
     });
 
@@ -195,25 +193,6 @@ describe('Documentos por Departamento ativo (integration)', () => {
   describe.each(['/documents/lixeira', '/documents/exclusoes-pendentes'])(
     'GET %s?departamentoId',
     (path) => {
-      it('should refuse who has the permission nowhere, whatever the department', async () => {
-        await get(path, 'VIEWER', 'sem-vinculo').expect(403);
-        await get(`${path}?departamentoId=${DEPT}`, 'VIEWER', 'sem-vinculo').expect(403);
-
-        expect(findAll).not.toHaveBeenCalled();
-      });
-
-      it('should only narrow the list when the permission is in another department', async () => {
-        await get(`${path}?departamentoId=${OUTRO_DEPT}`, 'VIEWER', 'vinculado').expect(200);
-
-        expect(findAll).toHaveBeenCalledWith(
-          expect.objectContaining({ departamentoId: OUTRO_DEPT, acesso: acessoDe('VIEWER', 'vinculado') }),
-        );
-      });
-
-      it('should refuse a department that is not a UUID', async () => {
-        await get(`${path}?departamentoId=financeiro`, 'ADMIN', 'admin').expect(400);
-      });
-
       it.each([
         ['SUPER_ADMIN', 'super'],
         ['ADMIN', 'admin'],
@@ -245,7 +224,7 @@ describe('Documentos por Departamento ativo (integration)', () => {
       });
 
       it('should refuse an incluirSemDepartamento that is not a boolean', async () => {
-        await get(`${path}?incluirSemDepartamento=talvez`, 'ADMIN', 'admin').expect(400);
+        await get(`${path}?departamentoId=${DEPT}&incluirSemDepartamento=talvez`, 'ADMIN', 'admin').expect(400);
       });
     },
   );

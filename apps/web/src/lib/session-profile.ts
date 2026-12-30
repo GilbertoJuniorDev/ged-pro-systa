@@ -36,18 +36,24 @@ function withoutOldFields(token: JWT): JWT {
 
 /**
  * Grava no token o perfil que a API acabou de devolver. O departamento é o pedido ou o atual, se a
- * pessoa ainda o tem. Login, releitura e troca passam todos por aqui.
+ * pessoa ainda o tem. Quem deixou de o ter escolhe outro, mesmo que reste um só: até lá a sessão guarda
+ * qual era, para a tela de seleção dizer o que houve. Login, releitura e troca passam todos por aqui.
  */
 export function applyProfile(token: JWT, perfil: MeResponseDto, requestedId?: unknown): JWT {
   const current = withoutOldFields(token);
   const { role, permissoesDaEmpresa, modoUso, departamentos } = perfil;
   const active = current.departamentoAtivo as SessionDepartment | null | undefined;
+  const anterior = active ?? (current.departamentoPerdido as SessionDepartment | null | undefined);
+  const perdido = anterior && !departamentos.some(({ id }) => id === anterior.id) ? anterior : null;
+  const pedido = departamentos.some(({ id }) => id === requestedId);
+  const departamentoAtivo = perdido && !pedido ? null : chooseDepartment(departamentos, requestedId, active?.id);
   return {
     ...current,
     role,
     permissoesDaEmpresa,
     modoUso,
-    departamentoAtivo: chooseDepartment(departamentos, requestedId, active?.id),
+    departamentoAtivo,
+    departamentoPerdido: departamentoAtivo ? null : perdido,
     temDepartamentos: departamentos.length > 0,
     profileCheckedAt: Date.now(),
   };
@@ -83,14 +89,21 @@ export function sessionUserOf(token: JWT) {
     permissoesDaEmpresa: (token.permissoesDaEmpresa ?? []) as PermissaoDaEmpresa[],
     modoUso: token.modoUso as ModoUso | undefined,
     departamentoAtivo: (token.departamentoAtivo ?? null) as SessionDepartment | null,
+    departamentoPerdido: (token.departamentoPerdido ?? null) as SessionDepartment | null,
     temDepartamentos: token.temDepartamentos === true,
   };
 }
 
 /** O perfil já mudou, no que a sessão guarda dele, e ela ainda não sabe? */
 export function isSessionBehind(user: Session['user'], perfil: MeResponseDto): boolean {
-  const expected = sessionUserOf(applyProfile({ departamentoAtivo: user.departamentoAtivo ?? null }, perfil));
-  const guardado = ({ role, permissoesDaEmpresa, modoUso, departamentoAtivo, temDepartamentos }: Session['user']) =>
-    JSON.stringify([role, permissoesDaEmpresa, modoUso, departamentoAtivo?.id, departamentoAtivo?.nome, temDepartamentos]);
+  const { departamentoAtivo, departamentoPerdido } = user;
+  const expected = sessionUserOf(applyProfile({ departamentoAtivo, departamentoPerdido }, perfil));
+  const guardado = ({
+    role, permissoesDaEmpresa, modoUso, departamentoAtivo, departamentoPerdido, temDepartamentos,
+  }: Session['user']) =>
+    JSON.stringify([
+      role, permissoesDaEmpresa, modoUso, departamentoAtivo?.id, departamentoAtivo?.nome, departamentoPerdido?.id,
+      temDepartamentos,
+    ]);
   return guardado(user) !== guardado(expected);
 }

@@ -20,6 +20,7 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
   let usuario: User;
   let outra: User;
   let tipo: TipoDocumental;
+  let departamento: Department;
   let useCase: UploadDocumentUseCase;
   const apagados: string[] = [];
 
@@ -35,6 +36,10 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
     usuario = await novoUsuario();
     outra = await novoUsuario();
     tipo = await manager.save(TipoDocumental, { nome: `Tipo ${randomUUID()}` });
+    departamento = await manager.save(Department, {
+      nome: `Departamento ${randomUUID()}`,
+      sigla: `P${randomUUID().slice(0, 6)}`,
+    });
     let gravados = 0;
     useCase = new UploadDocumentUseCase(
       new DocumentsRepository(manager.getRepository(Document)),
@@ -60,6 +65,7 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
     const pessoas = [usuario, outra].flatMap((pessoa) => (pessoa ? [pessoa.id] : []));
     if (pessoas.length > 0) await dataSource.manager.delete(Document, { criadoPor: In(pessoas) });
     if (tipo) await dataSource.manager.delete(TipoDocumental, tipo.id);
+    if (departamento) await dataSource.manager.delete(Department, departamento.id);
     if (pessoas.length > 0) await dataSource.manager.delete(User, pessoas);
     await dataSource.destroy();
   });
@@ -71,6 +77,7 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
         nome: 'Clique duplo',
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         tipoDocumentalId: tipo.id,
+        departamentoId: departamento.id,
         actingUser: { sub: quem.id, email: quem.email, role: ROLE.ADMIN },
       },
       {

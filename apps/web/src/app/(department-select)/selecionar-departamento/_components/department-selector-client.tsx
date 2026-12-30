@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
 import { toast } from 'sonner';
-import { FolderX, LogOut, Settings } from 'lucide-react';
+import { CircleAlert, FolderX, LogOut, Settings } from 'lucide-react';
 import { Logo } from '@/components/branding/logo';
 import { FalhaNoPerfil } from '@/components/layout/falha-no-perfil';
 import type { SessionDepartment } from '@/lib/active-department';
@@ -40,12 +40,15 @@ interface DepartmentSelectorClientProps {
   readonly departamentos: readonly SelectableDepartment[] | null;
   /** Vale quando a lista está vazia. */
   readonly semDepartamento: SemDepartamento;
+  /** O nome do departamento em que a pessoa trabalhava e já não pode trabalhar. */
+  readonly perdido?: string;
   readonly name: string;
 }
 
 export function DepartmentSelectorClient({
   departamentos,
   semDepartamento,
+  perdido,
   name,
 }: DepartmentSelectorClientProps) {
   const router = useRouter();
@@ -103,6 +106,19 @@ export function DepartmentSelectorClient({
               </p>
             )}
           </div>
+
+          {perdido && (
+            <div
+              role="alert"
+              className="mx-auto mb-8 flex max-w-2xl items-start gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm text-foreground"
+            >
+              <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+              <p>
+                Você não pode mais trabalhar em <strong>{perdido}</strong>: o departamento foi desativado ou o seu
+                acesso a ele mudou.{departamentos && departamentos.length > 0 && ' Escolha outro para continuar.'}
+              </p>
+            </div>
+          )}
 
           {/* Cartões, ou por que não há nenhum */}
           {departamentos === null ? (

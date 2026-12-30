@@ -4,6 +4,8 @@ import { ARQUIVO_STATUS, ROLE } from '@ged/database';
 import type { Arquivo, Department } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
+import { getDataSourceToken } from '@nestjs/typeorm';
+import { ContaAtualService } from '../acesso/conta-atual.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { ArquivosController } from './arquivos.controller';
 import { ArquivosService } from './arquivos.service';
@@ -89,6 +91,8 @@ describe('ArquivosController', () => {
       controllers: [ArquivosController],
       providers: [
         { provide: ArquivosService, useValue: arquivosService },
+        { provide: ContaAtualService, useValue: {} },
+        { provide: getDataSourceToken(), useValue: {} },
         { provide: AuditLogsService, useValue: auditLogsService },
       ],
     }).compile();
@@ -105,7 +109,7 @@ describe('ArquivosController', () => {
         limit: 20,
       });
 
-      const result = await controller.findAll({}, makeJwtPayload());
+      const result = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
 
       expect(result.total).toBe(1);
       expect(result.data[0]).toEqual(expect.objectContaining({ id: 'arquivo-1', codigo: '2026-001', acoes: ['GERENCIAR_ARQUIVOS'] }));
@@ -123,7 +127,7 @@ describe('ArquivosController', () => {
       );
       arquivosService.countDossiesByArquivo.mockResolvedValue(new Map([['arquivo-2', { visiveis: 0, temDossies: true }]]));
 
-      const result = await controller.findAll({}, makeJwtPayload());
+      const result = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
 
       expect(arquivosService.findAdicionais).not.toHaveBeenCalled();
       expect(arquivosService.findAdicionaisByArquivos).toHaveBeenCalledTimes(1);

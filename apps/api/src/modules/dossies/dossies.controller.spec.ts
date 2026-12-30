@@ -112,7 +112,7 @@ describe('DossiesController', () => {
       mockRepository.findAll.mockResolvedValue({ data: dossies, total: 2, page: 1, limit: 20 });
       mockRepository.countDocumentsByDossie.mockResolvedValue(new Map([['dossie-2', 4]]));
 
-      const result = await controller.findAll({}, makeJwtPayload());
+      const result = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
 
       expect(result.total).toBe(2);
       expect(result.data).toHaveLength(2);

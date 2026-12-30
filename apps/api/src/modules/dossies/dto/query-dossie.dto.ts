@@ -2,13 +2,10 @@ import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } 
 import { Transform, Type } from 'class-transformer';
 import { OmitType } from '@nestjs/swagger';
 import { DOSSIE_STATUS, type DossieStatus } from '@ged/database';
+import { NoDepartamentoDto } from '../../acesso/dto/no-departamento.dto';
 import { toBoolean } from '../../../common/transforms/to-boolean';
 
-export class QueryDossieDto {
-  @IsOptional()
-  @IsUUID()
-  readonly departamentoId?: string;
-
+export class QueryDossieDto extends NoDepartamentoDto {
   @IsOptional()
   @IsUUID()
   readonly arquivoId?: string;

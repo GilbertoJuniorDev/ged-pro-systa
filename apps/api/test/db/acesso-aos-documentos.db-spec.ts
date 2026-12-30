@@ -14,7 +14,7 @@ import { ACOES_NO_DOCUMENTO, type AcaoNoDocumento, type CodigoPermissao } from '
 import { lerAcesso } from '@/modules/acesso/acesso';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
-import { ClassificarDocumentosService, type FiltroFila, type ItemNaFila } from '@/modules/classificar-documentos/classificar-documentos.service';
+import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
 import { DashboardRepository } from '@/modules/dashboard/dashboard.repository';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { DocumentsService } from '@/modules/documents/documents.service';
@@ -29,6 +29,7 @@ import {
   permissoesPorDepartamento,
   pessoa,
   quemPode,
+  type Caso,
   type NomeDaPessoa,
 } from '../fixtures/acesso-aos-documentos';
 import { gravarPessoasDoGabarito, tokenDaPessoa as token } from './pessoas-do-gabarito';
@@ -127,10 +128,13 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
       .map(({ documento }) => documento)
       .sort();
 
-  const temEmAlgum = (quem: NomeDaPessoa, codigo: CodigoPermissao): boolean =>
+  const temEm = (quem: NomeDaPessoa, codigo: CodigoPermissao, departamentoId?: string): boolean =>
     pessoa(quem).superAdmin === true ||
     (pessoa(quem).empresa ?? []).includes('ACESSAR_TODOS_DEPARTAMENTOS') ||
-    permissoesPorDepartamento(quem).some(([, permissoes]) => permissoes.includes(codigo));
+    permissoesPorDepartamento(quem).some(
+      ([id, permissoes]) => (!departamentoId || id === departamentoId) && permissoes.includes(codigo),
+    );
+  const temEmAlgum = (quem: NomeDaPessoa, codigo: CodigoPermissao): boolean => temEm(quem, codigo);
 
   /** Com todos os Documentos neste estado, desfeito ao fim. */
   async function comTodos(campos: string, trabalho: () => Promise<void>): Promise<void> {
@@ -214,41 +218,46 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
       });
     });
 
-    it('should list in Classificar what this person sees, and as many as the Dashboard says', async () => {
+    it('should list in Classificar, in each departamento, what this person sees, with the reason of what they cannot classify, and as many as the Dashboard says', async () => {
       await comTodos('dossie_id = NULL', async () => {
-        if (!temEmAlgum(nome, 'CLASSIFICAR')) {
-          await expect(fila.listarDocumentos({}, token(nome))).rejects.toThrow(ForbiddenException);
-          await expect(fila.listarDossies({}, token(nome))).rejects.toThrow(ForbiddenException);
-          return;
-        }
-        const avulsos = await fila.listarDocumentos({ limit: 100 }, token(nome));
-        const pastas = await fila.listarDossies({ limit: 100 }, token(nome));
-
-        expect(avulsos.data.map(({ item }) => item.nome).sort()).toEqual(documentosQue(nome, 'VISUALIZAR'));
-        expect(avulsos.total).toBe(avulsos.data.length);
-        // Sem departamento de destino escolhido, todo item que a pessoa classifica e edita está livre.
-        const livres = avulsos.data.filter(({ impedimento }) => impedimento === null).map(({ item }) => item.nome);
-        expect(livres.sort()).toEqual(
-          documentosQue(nome, 'CLASSIFICAR').filter(
-            (documento) =>
-              CASOS.find((caso) => caso.documento === documento)?.departamento !== null ||
-              documentosQue(nome, 'MUDAR_DEPARTAMENTO').includes(documento),
-          ),
-        );
-        const pendentes = await dashboard.countPendentesClassificacao({ acesso: await conta.acesso(token(nome)) });
-        expect(pendentes).toBe(avulsos.total + pastas.total);
-
-        for (const departamentoId of Object.values(DEPARTAMENTOS)) {
-          for (const [listar, { data }] of [
-            [(f: FiltroFila) => fila.listarDocumentos(f, token(nome)), avulsos],
-            [(f: FiltroFila) => fila.listarDossies(f, token(nome)), pastas],
-          ] as const) {
-            const situacao = (itens: readonly ItemNaFila<Document | Dossie>[]) =>
-              itens.map(({ item, impedimento }) => [item.nome, impedimento]).sort();
-            const filtrada = await listar({ limit: 100, departamentoId });
-            const doDepartamento = (data as readonly ItemNaFila<Document | Dossie>[]).filter(({ item }) => item.departamentoId === departamentoId);
-            expect(situacao(filtrada.data)).toEqual(situacao(doDepartamento));
+        for (const [departamento, departamentoId] of Object.entries(DEPARTAMENTOS)) {
+          const filtro = { departamentoId, limit: 100 };
+          if (!temEmAlgum(nome, 'CLASSIFICAR')) {
+            await expect(fila.listarDocumentos(filtro, token(nome))).rejects.toThrow(ForbiddenException);
+            await expect(fila.listarDossies(filtro, token(nome))).rejects.toThrow(ForbiddenException);
+            continue;
           }
+          const avulsos = await fila.listarDocumentos({ ...filtro, incluirSemDepartamento: true }, token(nome));
+          const pastas = await fila.listarDossies(filtro, token(nome));
+
+          // Classificar o Documento sem departamento também o põe no departamento da fila.
+          const livre = ({ documento, departamento: dono }: Caso): boolean =>
+            documentosQue(nome, 'CLASSIFICAR').includes(documento) &&
+            (dono !== null ||
+              (documentosQue(nome, 'MUDAR_DEPARTAMENTO').includes(documento) &&
+                temEm(nome, 'PROTOCOLAR', departamentoId)));
+          const esperados = CASOS.filter(
+            (caso) =>
+              documentosQue(nome, 'VISUALIZAR').includes(caso.documento) &&
+              (caso.departamento === departamento || caso.departamento === null),
+          );
+          const situacao = Object.fromEntries(avulsos.data.map(({ item, impedimento }) => [item.nome, impedimento]));
+          expect({ departamento, situacao }).toEqual({
+            departamento,
+            situacao: Object.fromEntries(
+              esperados.map((caso) => [
+                caso.documento,
+                livre(caso) ? null : caso.departamento === null ? 'SEM_ALCANCE' : 'SEM_PERMISSAO',
+              ]),
+            ),
+          });
+          expect(avulsos.total).toBe(esperados.length);
+
+          const pendentes = await dashboard.countPendentesClassificacao({
+            acesso: await conta.acesso(token(nome)),
+            departamentoId,
+          });
+          expect(pendentes).toBe(avulsos.total + pastas.total);
         }
       });
     });

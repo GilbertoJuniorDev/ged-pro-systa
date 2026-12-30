@@ -225,6 +225,8 @@ declare module 'next-auth' {
       permissoesDaEmpresa?: PermissaoDaEmpresa[];
       modoUso?: ModoUso;
       departamentoAtivo?: SessionDepartment | null;
+      /** Em que a pessoa trabalhava e já não pode, até escolher outro. */
+      departamentoPerdido?: SessionDepartment | null;
       temDepartamentos?: boolean;
     };
   }

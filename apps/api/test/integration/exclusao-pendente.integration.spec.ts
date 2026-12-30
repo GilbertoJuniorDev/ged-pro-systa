@@ -43,7 +43,6 @@ const DEPT = '11111111-1111-4111-8111-111111111111';
 const DOC_ID = '33333333-3333-4333-8333-333333333333';
 const OUTRO_DOC_ID = '33333333-3333-4333-8333-000000000002';
 const PROPRIO_DOC_ID = '33333333-3333-4333-8333-000000000003';
-const OUTRO_DEPT = '22222222-2222-4222-8222-222222222222';
 
 type DocumentRow = Omit<
   Document,
@@ -690,7 +689,7 @@ describe('Exclusão pendente (integration)', () => {
       documento({ id: OUTRO_DOC_ID, numeroProtocolo: '2020/000002' });
 
       const { body } = await http()
-        .get('/documents/exclusoes-pendentes')
+        .get(`/documents/exclusoes-pendentes?departamentoId=${DEPT}&incluirSemDepartamento=true`)
         .set('Authorization', tokenAprovador())
         .expect(200);
 
@@ -710,10 +709,10 @@ describe('Exclusão pendente (integration)', () => {
     it('should list what the person sees, saying which ones they cannot decide', async () => {
       comExclusaoPendente();
       comExclusaoPendente({ id: PROPRIO_DOC_ID, exclusaoSolicitadaPor: 'aprovador-do-dept' });
-      comExclusaoPendente({ id: OUTRO_DOC_ID, departamentoId: OUTRO_DEPT, nivelAcesso: NIVEL_ACESSO.PUBLICO });
+      comExclusaoPendente({ id: OUTRO_DOC_ID, departamentoId: null, nivelAcesso: NIVEL_ACESSO.PUBLICO });
 
       const { body } = await http()
-        .get('/documents/exclusoes-pendentes')
+        .get(`/documents/exclusoes-pendentes?departamentoId=${DEPT}&incluirSemDepartamento=true`)
         .set('Authorization', tokenAprovadorDoDept())
         .expect(200);
 
@@ -728,13 +727,13 @@ describe('Exclusão pendente (integration)', () => {
     it('should require the aprovar exclusão permission and modo GED', async () => {
       permissoesDe.set('aprovador-do-dept', ['VISUALIZAR', 'EXCLUIR']);
       await http()
-        .get('/documents/exclusoes-pendentes')
+        .get(`/documents/exclusoes-pendentes?departamentoId=${DEPT}&incluirSemDepartamento=true`)
         .set('Authorization', tokenAprovadorDoDept())
         .expect(403);
 
       modoAtual = MODO_USO.RED;
       await http()
-        .get('/documents/exclusoes-pendentes')
+        .get(`/documents/exclusoes-pendentes?departamentoId=${DEPT}&incluirSemDepartamento=true`)
         .set('Authorization', tokenAprovador())
         .expect(403);
     });

@@ -149,7 +149,7 @@ describe('Dossiês conforme o perfil (integration)', () => {
         'Super Admin': ['GERENCIAR_DOSSIES', 'CLASSIFICAR', 'GERENCIAR_NIVEL_ACESSO'],
       } as const;
       for (const [nome, acoes] of Object.entries(esperadas) as [keyof typeof esperadas, readonly string[]][]) {
-        const { body: lista } = await pedir('get', '/dossies', nome).expect(200);
+        const { body: lista } = await pedir('get', `/dossies?departamentoId=${DONO}`, nome).expect(200);
         const { body: detalhe } = await pedir('get', `/dossies/${RESTRITO}`, nome).expect(200);
         expect(lista.data.map((d: { acoes: string[] }) => d.acoes)).toEqual(CASOS_DE_DOSSIE.map(() => acoes));
         expect(detalhe.acoes).toEqual(acoes);

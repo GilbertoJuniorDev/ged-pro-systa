@@ -8,6 +8,8 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { QueryDossieDto } from './query-dossie.dto';
 
+const DEPARTAMENTO_ID = '11111111-1111-4111-8111-111111111111';
+
 describe('QueryDossieDto', () => {
   it.each(['semArquivo', 'comClasse'] as const)(
     'coerces the query string "true"/"false" for %s without validation errors',
@@ -30,7 +32,7 @@ describe('QueryDossieDto', () => {
   });
 
   it('coerces page/limit query strings to numbers', async () => {
-    const instance = plainToInstance(QueryDossieDto, { page: '2', limit: '50' });
+    const instance = plainToInstance(QueryDossieDto, { departamentoId: DEPARTAMENTO_ID, page: '2', limit: '50' });
 
     expect(instance.page).toBe(2);
     expect(instance.limit).toBe(50);

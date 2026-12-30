@@ -150,8 +150,10 @@ const ABERTAS: readonly Rota[] = [
   ['GET', '/enderecamentos'],
   ['GET', '/tipos-documentais'],
   ['GET', '/modo-uso'],
-  ['GET', '/dashboard/summary'],
 ];
+
+// Não depende da empresa, mas do departamento pedido: `departamento-exigido.integration.spec.ts`.
+const NO_DEPARTAMENTO: readonly Rota[] = [['GET', '/dashboard/summary']];
 
 // Enviam um ficheiro: a recusa é conferida como nas outras; o aceite, em logos-aparencia.
 const COM_FICHEIRO: readonly Rota[] = [
@@ -270,7 +272,7 @@ describe('Permissões da empresa em cada rota (integration)', () => {
   };
 
   it('should have every route of these controllers in the table', () => {
-    const naTabela = [...CASOS.map(([, rota]) => rota), ...ABERTAS, ...COM_FICHEIRO].map(
+    const naTabela = [...CASOS.map(([, rota]) => rota), ...ABERTAS, ...NO_DEPARTAMENTO, ...COM_FICHEIRO].map(
       ([metodo, caminho]) => `${metodo} ${caminho}`,
     );
 

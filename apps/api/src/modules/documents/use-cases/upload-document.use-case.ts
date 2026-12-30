@@ -59,9 +59,7 @@ export interface UploadDocumentData {
   // Optional here (mirrors CreateDocumentDto, see Task 4) — resolved by
   // ApplyDocumentConfidentialityUseCase below (defaults to RESTRITO when omitted).
   readonly nivelAcesso?: Document['nivelAcesso'];
-  // Optional: sem departamento/Classe o documento fica "não classificado" até um
-  // PATCH posterior (ver DocumentsService.update, que adota o departamento informado).
-  readonly departamentoId?: string;
+  readonly departamentoId: string;
   // Classe própria — só documento avulso; em Dossiê vale a Classe do Dossiê.
   readonly classeId?: string;
   readonly dossieId?: string | null;
@@ -126,15 +124,8 @@ export class UploadDocumentUseCase {
 
     assertConteudoDoTipoDeclarado(file.mimetype, file.buffer);
 
-    const departamentoId = data.departamentoId ?? null;
+    const { departamentoId } = data;
     const classeId = data.classeId ?? null;
-
-    // Uma Classe sem departamento fecharia o buraco do guard de escopo em
-    // DocumentsService.upload() (que só valida departamentoId quando presente), e sem
-    // departamento não há como checar a restrição de departamentos da Classe.
-    if (classeId !== null && departamentoId === null) {
-      throw new BadRequestException('Informe o departamento ao classificar o documento');
-    }
 
     if (classeId !== null && data.dossieId) {
       throw new BadRequestException('Documento em Dossiê usa a Classe do Dossiê');
@@ -146,17 +137,11 @@ export class UploadDocumentUseCase {
       throw new BadRequestException('No modo GED, o Documento avulso precisa de uma Classe');
     }
 
-    if (data.dossieId && departamentoId === null) {
-      throw new BadRequestException('Informe o departamento ao vincular o documento a um dossiê');
-    }
-
     await this.tiposDocumentaisService.assertSelecionavel(data.tipoDocumentalId);
 
-    if (departamentoId !== null) {
-      const departamento = await this.departmentRepo.findOne({ where: { id: departamentoId } });
-      if (!departamento) {
-        throw new BadRequestException('Departamento não encontrado');
-      }
+    const departamento = await this.departmentRepo.findOne({ where: { id: departamentoId } });
+    if (!departamento) {
+      throw new BadRequestException('Departamento não encontrado');
     }
 
     // Classe própria (avulso) ou a do Dossiê; em ambos os casos a versão da Temporalidade
@@ -165,7 +150,7 @@ export class UploadDocumentUseCase {
       classeId: null,
       temporalidadeId: null,
     };
-    if (classeId !== null && departamentoId !== null) {
+    if (classeId !== null) {
       classificacao = await this.classesService.resolverClassificacao(classeId, departamentoId);
     }
 

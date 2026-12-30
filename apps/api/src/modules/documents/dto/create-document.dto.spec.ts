@@ -3,6 +3,7 @@ import { validate } from 'class-validator';
 import { NIVEL_ACESSO } from '@ged/database';
 import { CreateDocumentDto } from './create-document.dto';
 
+const DEPARTAMENTO_ID = '11111111-1111-4111-8111-111111111111';
 const TIPO_DOCUMENTAL_ID = '44444444-4444-4444-8444-000000000001';
 
 // POST /documents (documents.controller.ts) is a multipart/form-data endpoint
@@ -10,8 +11,7 @@ const TIPO_DOCUMENTAL_ID = '44444444-4444-4444-8444-000000000001';
 // ("true"/"false") from a form/checkbox, not real booleans. This exercises the
 // @Transform coercion added to the DTO so @IsBoolean() doesn't reject them.
 describe('CreateDocumentDto', () => {
-  // Nenhum destes é mais obrigatório (upload "só repositório") — usados só como
-  // payload-base válido nos testes de coerção de boolean abaixo.
+  // Payload-base válido nos testes de coerção de boolean abaixo.
   const requiredFields = {
     nome: 'Contrato',
     nivelAcesso: NIVEL_ACESSO.RESTRITO,
@@ -61,8 +61,9 @@ describe('CreateDocumentDto', () => {
     expect(flagErrors[0]?.constraints).toHaveProperty('isBoolean');
   });
 
-  it('validates a body with only the origem and Tipo documental when only the file is sent (upload só repositório)', async () => {
+  it('validates a body with only the departamento, the origem and the Tipo documental', async () => {
     const instance = plainToInstance(CreateDocumentDto, {
+      departamentoId: DEPARTAMENTO_ID,
       origem: 'NATO_DIGITAL',
       tipoDocumentalId: TIPO_DOCUMENTAL_ID,
     });
@@ -74,14 +75,13 @@ describe('CreateDocumentDto', () => {
   it('coerces empty multipart strings to undefined instead of failing @IsUUID', async () => {
     const instance = plainToInstance(CreateDocumentDto, {
       nome: '',
-      departamentoId: '',
+      departamentoId: DEPARTAMENTO_ID,
       classeId: '',
       origem: 'DIGITALIZADO',
       tipoDocumentalId: TIPO_DOCUMENTAL_ID,
     });
 
     expect(instance.nome).toBeUndefined();
-    expect(instance.departamentoId).toBeUndefined();
     expect(instance.classeId).toBeUndefined();
 
     const errors = await validate(instance);

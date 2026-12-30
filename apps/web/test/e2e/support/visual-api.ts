@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 
-import type { AuthTokensResponse, ModoUsoDto } from '@ged/types';
+import type { AuthTokensResponse, MeResponseDto, ModoUsoDto } from '@ged/types';
 
 import { ADMIN_EMAIL, ADMIN_PASSWORD } from './login';
 import type { ModeApi } from './visual-mode';
@@ -108,7 +108,9 @@ export async function connectApi(web: APIRequestContext): Promise<VisualApi> {
     },
     findItems: async () => {
       // Só itens do Departamento ativo: os de outro abririam um aviso no lugar da lista.
-      const lista = `limit=100${departmentId ? `&departamentoId=${departmentId}` : ''}`;
+      const departamentoId =
+        departmentId ?? (await request<MeResponseDto>('GET', '/auth/me', { token })).departamentos[0]?.id;
+      const lista = `limit=100&departamentoId=${departamentoId ?? ''}`;
       const [documentos, arquivos, dossies, usuarios] = await Promise.all([
         request<Page<Item & { dossieId?: string | null }>>('GET', `/documents?${lista}`, { token }),
         request<Page<Item & { dossiesCount?: number }>>('GET', `/arquivos?${lista}`, { token }),

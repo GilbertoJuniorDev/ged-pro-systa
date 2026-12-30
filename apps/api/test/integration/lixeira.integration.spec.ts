@@ -39,7 +39,6 @@ import { alcancadoPela, contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
-const OUTRO_DEPT = '22222222-2222-4222-8222-222222222222';
 const DOC_ID = '33333333-3333-4333-8333-333333333333';
 const OUTRO_DOC_ID = '33333333-3333-4333-8333-000000000002';
 
@@ -260,7 +259,7 @@ describe('Lixeira (integration)', () => {
         .expect(204);
 
       await http().get(`/documents/${DOC_ID}`).set('Authorization', token()).expect(404);
-      const { body } = await http().get('/documents/lixeira').set('Authorization', token()).expect(200);
+      const { body } = await http().get(`/documents/lixeira?departamentoId=${DEPT}&incluirSemDepartamento=true`).set('Authorization', token()).expect(200);
       expect(body.data.data).toEqual([
         expect.objectContaining({
           id: DOC_ID,
@@ -358,7 +357,7 @@ describe('Lixeira (integration)', () => {
       naLixeira();
       documento({ id: OUTRO_DOC_ID, numeroProtocolo: '2020/000002' });
 
-      const { body } = await http().get('/documents').set('Authorization', token()).expect(200);
+      const { body } = await http().get(`/documents?departamentoId=${DEPT}`).set('Authorization', token()).expect(200);
       expect(body.data.data.map((d: { id: string }) => d.id)).toEqual([OUTRO_DOC_ID]);
 
       await http().get(`/documents/${DOC_ID}/download`).set('Authorization', token()).expect(404);
@@ -433,7 +432,7 @@ describe('Lixeira (integration)', () => {
       naLixeira();
       documento({ id: OUTRO_DOC_ID, numeroProtocolo: '2020/000002' });
 
-      const { body } = await http().get('/documents/lixeira').set('Authorization', token()).expect(200);
+      const { body } = await http().get(`/documents/lixeira?departamentoId=${DEPT}&incluirSemDepartamento=true`).set('Authorization', token()).expect(200);
 
       expect(body.data.data).toEqual([
         {
@@ -456,10 +455,10 @@ describe('Lixeira (integration)', () => {
   describe('GET /documents/lixeira, por pessoa', () => {
     it('should list what the person sees, saying what cannot be restored', async () => {
       naLixeira();
-      naLixeira({ id: OUTRO_DOC_ID, departamentoId: OUTRO_DEPT, nivelAcesso: NIVEL_ACESSO.PUBLICO });
+      naLixeira({ id: OUTRO_DOC_ID, departamentoId: null, nivelAcesso: NIVEL_ACESSO.PUBLICO });
 
       const { body } = await http()
-        .get('/documents/lixeira')
+        .get(`/documents/lixeira?departamentoId=${DEPT}&incluirSemDepartamento=true`)
         .set('Authorization', tokenViewerDoDept())
         .expect(200);
 
@@ -470,8 +469,7 @@ describe('Lixeira (integration)', () => {
       ]);
     });
 
-    it('should be closed to who has the permission nowhere, even filtering by departamento', async () => {
-      await http().get('/documents/lixeira').set('Authorization', tokenViewerSemAcesso()).expect(403);
+    it('should be closed to who has the permission nowhere', async () => {
       await http()
         .get(`/documents/lixeira?departamentoId=${DEPT}`)
         .set('Authorization', tokenViewerSemAcesso())
@@ -490,7 +488,7 @@ describe('Lixeira (integration)', () => {
 
       expect(body.data).toEqual(expect.objectContaining({ id: DOC_ID, nome: 'Contrato' }));
       await http().get(`/documents/${DOC_ID}`).set('Authorization', token()).expect(200);
-      const lixeira = await http().get('/documents/lixeira').set('Authorization', token()).expect(200);
+      const lixeira = await http().get(`/documents/lixeira?departamentoId=${DEPT}&incluirSemDepartamento=true`).set('Authorization', token()).expect(200);
       expect(lixeira.body.data.data).toEqual([]);
       expect(auditLog).toHaveBeenCalledWith(
         expect.objectContaining({

@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { Perfil, User, type Document } from '@ged/database';
 import {
@@ -6,7 +7,7 @@ import {
   type PermissaoDaEmpresa,
   type PermissaoDoDepartamento,
 } from '@ged/types';
-import type { Acesso } from '@/modules/acesso/acesso';
+import { temNoDepartamento, type Acesso } from '@/modules/acesso/acesso';
 import { podeNoDocumento } from '@/modules/acesso/acesso-ao-documento';
 import type { ConsultaDeDocumentos } from '@/modules/documents/interfaces/document-repository.interface';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
@@ -47,15 +48,24 @@ export function acessoDoToken(
 export const contaDoTokenEm = (
   departamentosDe: (sub: string) => readonly string[] | Promise<readonly string[]>,
   permissoes: (sub: string) => readonly PermissaoDoDepartamento[] | undefined = () => undefined,
-) => ({
-  provide: ContaAtualService,
-  useValue: {
-    resolver: (token: JwtPayload): Promise<JwtPayload> => Promise.resolve(token),
-    acesso: async (token: JwtPayload): Promise<Acesso> =>
-      acessoDoToken(token, token.role === 'VIEWER' ? await departamentosDe(token.sub) : [], permissoes(token.sub)),
-    perfil: () => Promise.resolve({ permissoesDaEmpresa: [], departamentos: [] }),
-  },
-});
+) => {
+  const acesso = async (token: JwtPayload): Promise<Acesso> =>
+    acessoDoToken(token, token.role === 'VIEWER' ? await departamentosDe(token.sub) : [], permissoes(token.sub));
+  return {
+    provide: ContaAtualService,
+    useValue: {
+      resolver: (token: JwtPayload): Promise<JwtPayload> => Promise.resolve(token),
+      acesso,
+      // Aqui todo departamento está ativo.
+      exigirDepartamento: async (departamentoId: string, token: JwtPayload): Promise<void> => {
+        if (!temNoDepartamento(await acesso(token), 'VISUALIZAR', departamentoId)) {
+          throw new ForbiddenException('Você não tem acesso a este departamento');
+        }
+      },
+      perfil: () => Promise.resolve({ permissoesDaEmpresa: [], departamentos: [] }),
+    },
+  };
+};
 
 export const contaDoToken = contaDoTokenEm(() => []);
 
