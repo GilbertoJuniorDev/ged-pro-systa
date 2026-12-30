@@ -24,6 +24,8 @@ async function irPara(width: number, path = '/sobre'): Promise<void> {
   await page.setViewportSize({ width, height: 800 });
   await page.goto(path);
   await expect(page.getByRole('main')).toBeVisible();
+  // O <main> já vem do servidor: um clique antes de a tela estar pronta se perde.
+  await page.waitForLoadState('networkidle');
 }
 
 /** Mede os alvos visíveis de uma área e devolve os menores que 44 px. */
