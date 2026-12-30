@@ -79,6 +79,8 @@ type DocumentoListadoResponse = DocumentResponseDto & {
   readonly acoes: readonly AcaoNoDocumento[];
   readonly dossie: { readonly id: string; readonly nome: string } | null;
   readonly protocoladoPor: string | null;
+  /** O nome do departamento dono, se o Documento está na lista de outro por ter sido compartilhado com ele. */
+  readonly compartilhadoPor: string | null;
 };
 
 // Um Documento, com o que a pessoa pode fazer nele: as telas não repetem a regra.
@@ -122,7 +124,7 @@ export class DocumentsController {
     @Query() query: QueryDocumentDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<PaginatedDocumentResponse<DocumentoListadoResponse>> {
-    return this.paginaListada(await this.documentsService.findAll(query, user), user);
+    return this.paginaListada(await this.documentsService.findAll(query, user), user, query.departamentoId);
   }
 
   // Sem exigir o departamento, e antes de `:id/...`: o que um Dossiê guarda abre mesmo com o dele inativo.
@@ -141,18 +143,21 @@ export class DocumentsController {
   private async paginaListada(
     { data, total, page, limit }: PaginatedDocuments,
     user: JwtPayload,
+    departamentoId?: string,
   ): Promise<PaginatedDocumentResponse<DocumentoListadoResponse>> {
     const exibirCicloDeVida = await this.documentsService.exibeCicloDeVida();
     const alcanceDe = await this.documentsService.alcanceDe(data, user);
     return {
       data: data.map((document) => {
-        const { dossie } = document;
+        const { dossie, departamento } = document;
+        const compartilhado = departamentoId !== undefined && document.departamentoId !== departamentoId;
         const { veODossie, acoes } = alcanceDe(document);
         return {
           ...this.documentsService.toResponseDto(document, undefined, exibirCicloDeVida),
           acoes,
           dossie: veODossie && dossie ? { id: dossie.id, nome: dossie.nome } : null,
           protocoladoPor: document.autor?.name ?? null,
+          compartilhadoPor: compartilhado ? (departamento?.nome ?? null) : null,
         };
       }),
       total,

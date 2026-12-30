@@ -52,6 +52,7 @@ export function TransferenciaList() {
   const filtros = {
     fase: 'CORRENTE',
     departamentoId: departmentId,
+    soDoDono: true,
     classeId: params.classe || undefined,
   } as const;
   const { data, isError } = useDocuments({

@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { FileStack } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { NivelAcesso, DocumentDto, DocumentFase } from '@/types';
+import { CompartilhadoBadge } from '@/components/documents/compartilhado-badge';
 import { FASE_LABEL } from '@/lib/fases';
 import { cn } from '@/lib/utils';
 
 type RecentDocument = Pick<
   DocumentDto,
-  'id' | 'nome' | 'createdAt' | 'nivelAcesso' | 'fase' | 'protocoladoPor'
+  'id' | 'nome' | 'createdAt' | 'nivelAcesso' | 'fase' | 'protocoladoPor' | 'compartilhadoPor'
 >;
 
 interface RecentDocumentsListProps {
@@ -112,6 +113,11 @@ function Conteudo({ doc }: { readonly doc: RecentDocument }) {
           {doc.nome}
         </p>
         <p className="text-xs break-words text-muted-foreground">{autoria(doc)}</p>
+        {doc.compartilhadoPor && (
+          <p className="mt-1">
+            <CompartilhadoBadge por={doc.compartilhadoPor} />
+          </p>
+        )}
       </div>
       <div className="flex shrink-0 gap-2">
         {/* Fase só vem da API no modo GED. */}

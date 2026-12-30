@@ -5,6 +5,20 @@ import { aptoTransferenciaSqlFragment, cicloDeVidaSqlParams } from './ciclo-de-v
 import { validadeSqlFragment, validadeSqlParams } from './validade';
 import type { ConsultaDeDocumentos } from './interfaces/document-repository.interface';
 
+/**
+ * Em que departamentos cada Documento é listado: o dono e aqueles com que foi compartilhado, uma vez em cada.
+ * Diz só onde ele aparece; quem o vê ali é `documentosVisiveisSql`.
+ */
+export const DEPARTAMENTOS_DO_DOCUMENTO_SQL = `(
+  SELECT id AS document_id, departamento_id FROM documents WHERE departamento_id IS NOT NULL
+  UNION
+  SELECT document_id, departamento_id FROM document_access_departments
+)`;
+
+// O que está pendente numa fila da Gestão documental é só do departamento dono, para não ficar pendente em dois.
+const soDoDono = (filter: ConsultaDeDocumentos): boolean =>
+  !!(filter.soDoDono || filter.lixeira || filter.exclusaoPendente || filter.semClasse || filter.aptoTransferencia);
+
 // Único predicado da lista, do total, dos indicadores e do Dashboard: filtro novo entra aqui e
 // vale em todos. Requer os alias `document` e `dossie`.
 export function aplicarFiltroDeDocumentos(
@@ -18,10 +32,15 @@ export function aplicarFiltroDeDocumentos(
     qb.andWhere('document.exclusao_solicitada_em IS NOT NULL');
   }
   if (filter.departamentoId) {
+    const doDepartamento = soDoDono(filter)
+      ? 'document.departamento_id = :departamentoId'
+      : `document.id IN (
+          SELECT onde.document_id FROM ${DEPARTAMENTOS_DO_DOCUMENTO_SQL} onde WHERE onde.departamento_id = :departamentoId
+        )`;
     qb.andWhere(
       filter.incluirSemDepartamento
-        ? '(document.departamento_id = :departamentoId OR document.departamento_id IS NULL)'
-        : 'document.departamento_id = :departamentoId',
+        ? `(${doDepartamento} OR document.departamento_id IS NULL)`
+        : doDepartamento,
       { departamentoId: filter.departamentoId },
     );
   }

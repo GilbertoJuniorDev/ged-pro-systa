@@ -143,6 +143,31 @@ describe('Ver e baixar Documentos (integration)', () => {
     });
   });
 
+  describe.each(['RED', 'GED'] as const)('na lista de um departamento, em %s', (modo) => {
+    const listar = async (departamentoId: string) => {
+      app.modoUso = modo;
+      const relations = { departamento: true, dossie: true, temporalidade: true, classe: true };
+      app.listados = await Promise.all(
+        [caso('Restrito, com Leitura no adicional'), caso('Restrito sem departamento, com Leitura no adicional')].map((id) =>
+          banco.manager.findOneOrFail(Document, { where: { id }, relations }),
+        ),
+      );
+      const { body } = await pedir('get', `?departamentoId=${departamentoId}`, 'vê no dono e consulta no adicional').expect(200);
+      return new Map<string, unknown>(
+        body.data.map((d: { id: string; compartilhadoPor: unknown }) => [d.id, d.compartilhadoPor]),
+      );
+    };
+
+    it('should name who shared it only in the departamento it was shared with', async () => {
+      await banco.manager.update(Department, DEPARTAMENTOS.dono, { nome: 'Financeiro' });
+
+      const noAdicional = await listar(DEPARTAMENTOS.adicional);
+      expect(noAdicional.get(caso('Restrito, com Leitura no adicional'))).toBe('Financeiro');
+      expect(noAdicional.get(caso('Restrito sem departamento, com Leitura no adicional'))).toBeNull();
+      expect((await listar(DEPARTAMENTOS.dono)).get(caso('Restrito, com Leitura no adicional'))).toBeNull();
+    });
+  });
+
   it('should not trust the papel written in the token', async () => {
     await pedir('get', caso('Restrito'), 'sem perfil', { role: 'SUPER_ADMIN' }).expect(404);
     await pedir('get', caso('Sigiloso'), 'sem perfil', { role: 'ADMIN' }).expect(404);

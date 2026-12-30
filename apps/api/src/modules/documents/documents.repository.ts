@@ -38,6 +38,9 @@ export class DocumentsRepository implements IDocumentRepository {
       // Do autor, só o nome: nunca o e-mail nem o papel.
       .leftJoin('document.autor', 'autor')
       .addSelect(['autor.id', 'autor.name'])
+      // E do departamento dono, quem compartilhou.
+      .leftJoin('document.departamento', 'departamento')
+      .addSelect(['departamento.id', 'departamento.nome'])
       .orderBy('document.createdAt', 'DESC')
       .addOrderBy('document.id', 'DESC')
       .skip(skip)

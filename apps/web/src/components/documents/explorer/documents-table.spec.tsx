@@ -106,6 +106,16 @@ describe('DocumentsTable — colunas', () => {
     expect(screen.getByText('Sem categoria')).toBeInTheDocument();
   });
 
+  it.each([true, false])('diz por escrito quem compartilhou o Documento, e nada no que é do departamento (RED: %s)', (red) => {
+    mockIsRed = red;
+    const { unmount } = renderTable(documento({ compartilhadoPor: 'Recursos Humanos' }));
+    expect(screen.getByRole('row', { name: /Contrato.*Compartilhado por Recursos Humanos/ })).toBeInTheDocument();
+    unmount();
+
+    renderTable(documento({ compartilhadoPor: null }));
+    expect(screen.queryByText(/Compartilhado/)).not.toBeInTheDocument();
+  });
+
   it('mostra a Validade no dia gravado, e o selo Vencido só quando a API diz', () => {
     const { unmount } = renderTable(documento({ validade: '2026-03-01', vencido: true }));
     expect(screen.getByText('01/03/2026')).toBeInTheDocument();

@@ -101,6 +101,8 @@ export class AppDeDocumentos {
   readonly descartar = jest.fn(() => Promise.resolve());
   /** O que as listas e os totais de Documentos pediram ao repositório. */
   readonly consultas = jest.fn<undefined, [ConsultaDeDocumentos]>();
+  /** O que o repositório devolve nas listas de Documentos: quais são, só o Postgres prova. */
+  listados: readonly Document[] = [];
   readonly dashboard = new DashboardVazio();
   modoUso: 'RED' | 'GED' = MODO_USO.GED;
   private app: INestApplication | undefined;
@@ -162,7 +164,7 @@ export class AppDeDocumentos {
           useValue: {
             findAll: (consulta: ConsultaDeDocumentos) => {
               this.consultas(consulta);
-              return Promise.resolve({ data: [], total: 0, page: 1, limit: 20 });
+              return Promise.resolve({ data: this.listados, total: this.listados.length, page: 1, limit: 20 });
             },
             count: (consulta: ConsultaDeDocumentos) => {
               this.consultas(consulta);

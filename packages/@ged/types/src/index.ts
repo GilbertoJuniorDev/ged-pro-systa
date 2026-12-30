@@ -1109,6 +1109,8 @@ export interface DocumentDto {
   readonly dossie?: { readonly id: string; readonly nome: string } | null;
   // Só no detalhe: nome do departamento, mesmo inativo ou um a que o usuário não pertence.
   readonly departamentoNome?: string | null;
+  // Só na listagem de um departamento: o nome do dono, se o Documento foi compartilhado com ele.
+  readonly compartilhadoPor?: string | null;
   // Na listagem e no detalhe: nome de quem protocolou. Nulo se o usuário foi removido ou não há registro.
   readonly protocoladoPor?: string | null;
   // Só no detalhe: o id de quem protocolou, para não ficar de fora por engano ao torná-lo Sigiloso.

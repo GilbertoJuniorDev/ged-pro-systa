@@ -124,6 +124,25 @@ describe('Documentos por Departamento ativo (integration)', () => {
     });
   });
 
+  describe('?soDoDono, a lista sem os compartilhados com o departamento', () => {
+    it.each([true, false])('should ask for it in the list and in every total, in GED or not (%s)', async (ged) => {
+      isGed = ged;
+      await get(`/documents?departamentoId=${DEPT}&soDoDono=true`, 'ADMIN', 'admin').expect(200);
+      await get(`/documents/indicadores?departamentoId=${DEPT}&soDoDono=true`, 'ADMIN', 'admin').expect(200);
+
+      const filtros = [...findAll.mock.calls, ...count.mock.calls].map(([filtro]) => filtro.soDoDono);
+      expect(filtros).toEqual([true, true, true, true, true]);
+    });
+
+    it.each(['', '/indicadores'])('should refuse a value that is not a boolean (GET /documents%s)', async (rota) => {
+      const { body } = await get(`/documents${rota}?departamentoId=${DEPT}&soDoDono=talvez`, 'ADMIN', 'admin').expect(400);
+
+      expect(body.error.message).toEqual(['soDoDono must be a boolean value']);
+      expect(findAll).not.toHaveBeenCalled();
+      expect(count).not.toHaveBeenCalled();
+    });
+  });
+
   it('should refuse an id that is not a UUID, instead of failing in the database', async () => {
     await get('/documents/nao-e-um-id', 'ADMIN', 'admin').expect(400);
   });
