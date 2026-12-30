@@ -18,6 +18,7 @@ import { PERFIL_PRONTO, TIPO_DE_ACESSO, type UsoDoDepartamento } from '@ged/type
 import { CreateArquivoUseCase } from '@/modules/arquivos/use-cases/create-arquivo.use-case';
 import { AtualizarDepartamentoUseCase } from '@/modules/departments/use-cases/atualizar-departamento.use-case';
 import { RemoverDepartamentoUseCase } from '@/modules/departments/use-cases/remover-departamento.use-case';
+import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 
 // Remover um departamento e mudar a sigla (spec #79, ticket #92), contra Postgres real, num banco próprio,
@@ -158,6 +159,22 @@ describe('Regras do departamento (Postgres)', () => {
     const depois = await retrato();
     expect(depois).toEqual({ ...antes, departments: (antes.departments ?? []).filter((linha) => !linha.includes(id)) });
     expect(depois.departments).toHaveLength((antes.departments ?? []).length - 1);
+  });
+
+  it('should keep in the Lixeira what an inactive departamento holds, however old', async () => {
+    const [{ id: inativo }, { id: ativo }] = [await novoDepartamento(), await novoDepartamento()];
+    const antigo = { excluidoEm: new Date('2020-01-01'), motivoExclusao: 'Teste' };
+    const guardado = await documento({ departamentoId: inativo, ...antigo });
+    const comum = await documento({ departamentoId: ativo, ...antigo });
+    const avulso = await documento({ departamentoId: null, ...antigo });
+    await dataSource.manager.update(Department, inativo, { isActive: false });
+    const lixeira = new DocumentsRepository(dataSource.getRepository(Document));
+
+    const ids = (await lixeira.findExpiradosNaLixeira(new Date('2021-01-01'))).map(({ id }) => id);
+
+    expect(ids.sort()).toEqual([comum.id, avulso.id].sort());
+    expect(ids).not.toContain(guardado.id);
+    await dataSource.manager.delete(Document, [guardado.id, comum.id, avulso.id]);
   });
 
   describe('com pedidos simultâneos', () => {

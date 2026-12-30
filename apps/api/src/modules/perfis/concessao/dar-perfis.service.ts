@@ -62,6 +62,9 @@ export class DarPerfisService {
         throw new BadRequestException('Perfil não encontrado');
       }
       const anterior = anteriorId === null ? null : (perfis.get(anteriorId) ?? null);
+      if (novo && departamento?.isActive === false) {
+        throw new BadRequestException(`O departamento ${departamento.nome} está inativo e não recebe perfis novos`);
+      }
       for (const perfil of [anterior, novo]) {
         if (perfil) this.exigirPoderConceder(autor, perfil, departamento, modoUso);
       }

@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { ROLE, User, UserDepartment } from '@ged/database';
+import { Department, ROLE, User, UserDepartment } from '@ged/database';
 import type { CodigoPermissao } from '@ged/types';
 
 /** Um perfil que a pessoa tem, com o que ele permite. */
@@ -18,6 +18,8 @@ export interface Acesso {
   readonly empresa: PerfilRecebido | null;
   /** Por id do departamento. */
   readonly departamentos: ReadonlyMap<string, PerfilRecebido>;
+  /** Por id. O que eles guardam se vê como antes, e ninguém o altera nem manda nada para eles. */
+  readonly departamentosInativos: ReadonlySet<string>;
   /**
    * O Departamento ativo, informado pela tela e já conferido. Só o Documento sem departamento o usa: o
    * autor age nele com o perfil que tem aqui.
@@ -38,14 +40,22 @@ export async function lerAcesso(manager: EntityManager, usuarioId: string): Prom
     where: { usuarioId },
     relations: { perfil: true },
   });
+  const inativos = await manager.find(Department, { where: { isActive: false }, select: { id: true } });
   return {
     usuarioId,
     ativo: usuario.isActive,
     superAdmin: usuario.role === ROLE.SUPER_ADMIN,
     empresa: usuario.perfilEmpresa && paraRecebido(usuario.perfilEmpresa),
     departamentos: new Map(vinculos.map((v) => [v.departamentoId, paraRecebido(v.perfil)])),
+    departamentosInativos: new Set(inativos.map(({ id }) => id)),
   };
 }
+
+export const RECUSA_SO_LEITURA = 'O departamento está inativo: o que ele guarda é só para leitura';
+export const RECUSA_DE_ITEM_NOVO = 'Este departamento está inativo e não recebe itens';
+
+export const estaInativo = (acesso: Acesso, departamentoId: string | null): boolean =>
+  !!departamentoId && acesso.departamentosInativos.has(departamentoId.toLowerCase());
 
 // "Acessar todos os departamentos" equivale a ter todas as permissões do departamento em todos
 // eles, menos "Acessar sigilosos". O Super Admin também.

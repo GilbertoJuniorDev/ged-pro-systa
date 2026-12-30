@@ -19,7 +19,7 @@ import {
 } from '@ged/database';
 import { IMPEDIMENTO_CLASSIFICACAO } from '@ged/types';
 import type { AcaoNoDossie, DossiesIndicadoresDto, ImpedimentoClassificacao, JwtPayload } from '@ged/types';
-import type { Acesso } from '../acesso/acesso';
+import { estaInativo, RECUSA_SO_LEITURA, type Acesso } from '../acesso/acesso';
 import { acoesNoDossie, podeNoArquivo, podeNoDossie } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
@@ -128,6 +128,10 @@ export class DossiesService {
   async acoesPara(user: JwtPayload): Promise<(dossie: Dossie) => readonly AcaoNoDossie[]> {
     const acesso = await this.contaAtual.acesso(user);
     return (dossie) => acoesNoDossie(acesso, dossie);
+  }
+
+  async estaEmInativo({ departamentoId }: Dossie, user: JwtPayload): Promise<boolean> {
+    return estaInativo(await this.contaAtual.acesso(user), departamentoId);
   }
 
   private async carregar(id: string): Promise<Dossie> {
@@ -357,7 +361,8 @@ export class DossiesService {
 
 function exigir(acoes: readonly AcaoNoDossie[], departamentoId: string, acesso: Acesso): void {
   const falta = acoes.find((acao) => !podeNoDossie(acesso, acao, { departamentoId }));
-  if (falta !== undefined) throw new ForbiddenException(RECUSA[falta]);
+  if (falta === undefined) return;
+  throw new ForbiddenException(estaInativo(acesso, departamentoId) ? RECUSA_SO_LEITURA : RECUSA[falta]);
 }
 
 function nivelEscolhido(nivel: NivelAcesso | null | undefined, atual: NivelAcesso): readonly AcaoNoDossie[] {

@@ -128,7 +128,15 @@ export class DocumentsRepository implements IDocumentRepository {
   }
 
   findExpiradosNaLixeira(limite: Date): Promise<Document[]> {
-    return this.repo.find({ where: { excluidoEm: LessThan(limite) }, order: { excluidoEm: 'ASC' } });
+    const excluidoEm = LessThan(limite);
+    return this.repo.find({
+      // O que um departamento inativo guarda não se altera: fica na Lixeira até ele voltar.
+      where: [
+        { excluidoEm, departamentoId: IsNull() },
+        { excluidoEm, departamento: { isActive: true } },
+      ],
+      order: { excluidoEm: 'ASC' },
+    });
   }
 
   async apagarSeExpirado(id: string, limite: Date): Promise<boolean> {

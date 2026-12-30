@@ -18,10 +18,22 @@ import type {
   DepartamentoAdicionalInput,
   JwtPayload,
 } from '@ged/types';
-import { departamentosQueVe, temEmAlgumDepartamento, type Acesso } from '../acesso/acesso';
+import {
+  departamentosQueVe,
+  estaInativo,
+  RECUSA_DE_ITEM_NOVO,
+  RECUSA_SO_LEITURA,
+  temEmAlgumDepartamento,
+  type Acesso,
+} from '../acesso/acesso';
 import { acoesNoArquivo, podeNoArquivo, type ArquivoNoAcesso } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { ContaAtualService } from '../acesso/conta-atual.service';
-import { adicionaisPedidos, mesmosAdicionais, type AdicionalNoAcesso } from '../acesso/departamentos-adicionais';
+import {
+  adicionaisPedidos,
+  entraEmInativo,
+  mesmosAdicionais,
+  type AdicionalNoAcesso,
+} from '../acesso/departamentos-adicionais';
 import { NIVEIS_CONFIDENCIAIS } from '../nivel-acesso/nivel-acesso';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '../classes/classes.service';
@@ -229,6 +241,7 @@ export class ArquivosService {
       acesso,
     );
     const responsavelId = data.responsavelId === undefined ? user.sub : data.responsavelId;
+    assertNadaEntraEmInativo(acesso, data.departamentosAdicionais, []);
     await this.assertLocalEResponsavel(
       { enderecamentoId: data.enderecamentoId, responsavelId },
       acesso,
@@ -258,9 +271,10 @@ export class ArquivosService {
     await this.assertLocalEResponsavel(data, acesso);
 
     const { departamentosAdicionais, nivelAcesso, ...scalar } = data;
+    const atuais = await this.arquivoRepository.findAdicionais(current.id);
+    assertNadaEntraEmInativo(acesso, departamentosAdicionais ?? [], atuais);
 
     if (departamentosAdicionais !== undefined) {
-      const atuais = await this.arquivoRepository.findAdicionais(current.id);
       const pedidos = adicionaisPedidos(departamentosAdicionais ?? [], current.departamentoId, atuais);
       if (!mesmosAdicionais(pedidos, atuais)) await this.gravarAdicionais(current.id, pedidos);
     }
@@ -347,7 +361,16 @@ export class ArquivosService {
 
 function exigir(acoes: readonly AcaoNoArquivo[], arquivo: ArquivoNoAcesso, acesso: Acesso): void {
   const falta = acoes.find((acao) => !podeNoArquivo(acesso, acao, arquivo));
-  if (falta !== undefined) throw new ForbiddenException(RECUSA[falta]);
+  if (falta === undefined) return;
+  throw new ForbiddenException(estaInativo(acesso, arquivo.departamentoId) ? RECUSA_SO_LEITURA : RECUSA[falta]);
+}
+
+function assertNadaEntraEmInativo(
+  acesso: Acesso,
+  pedidos: readonly DepartamentoAdicionalInput[],
+  atuais: readonly AdicionalNoAcesso[],
+): void {
+  if (entraEmInativo(acesso, pedidos, atuais)) throw new BadRequestException(RECUSA_DE_ITEM_NOVO);
 }
 
 function nivelEscolhido(nivel: NivelAcesso | null | undefined, atual: NivelAcesso): readonly AcaoNoArquivo[] {

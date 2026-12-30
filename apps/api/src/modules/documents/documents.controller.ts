@@ -81,6 +81,7 @@ type DocumentoListadoResponse = DocumentResponseDto & {
 
 // Um Documento, com o que a pessoa pode fazer nele: as telas não repetem a regra.
 type DocumentoComAcoesResponse = DocumentResponseDto & {
+  readonly departamentoInativo?: boolean;
   readonly acoes: readonly AcaoNoDocumento[];
 };
 
@@ -413,8 +414,9 @@ export class DocumentsController {
       this.documentsService.alcanceDe([document], user),
       this.documentsService.exibeCicloDeVida(),
     ]);
-    const { acoes, liberacoes } = alcanceDe(document);
+    const { acoes, liberacoes, departamentoInativo } = alcanceDe(document);
     return {
+      departamentoInativo,
       ...this.documentsService.toResponseDto(document, liberacoes, exibirCicloDeVida),
       acoes,
     };

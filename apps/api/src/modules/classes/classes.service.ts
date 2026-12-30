@@ -10,6 +10,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { Department } from '@ged/database';
 import { RECUSA_DE_CLASSE } from '@ged/types';
+import { RECUSA_DE_ITEM_NOVO } from '../acesso/acesso';
 import type { JwtPayload, RecusaDeClasse, RecusaDeClasseDetails } from '@ged/types';
 import { lerAcesso, temNaEmpresa } from '../acesso/acesso';
 import type {
@@ -116,7 +117,7 @@ export class ClassesService {
     if (data.classeMaeId) {
       await this.assertMaeValida(data.classeMaeId);
     }
-    await this.assertDepartamentosExistem(data.departamentoIds);
+    await this.assertDepartamentosValidos(data.departamentoIds);
     return this.toView(await this.classeRepository.create(data));
   }
 
@@ -129,7 +130,7 @@ export class ClassesService {
       await this.assertMaeValida(data.classeMaeId);
       await this.assertSemCiclo(id, data.classeMaeId);
     }
-    await this.assertDepartamentosExistem(data.departamentoIds);
+    await this.assertDepartamentosValidos(data.departamentoIds, current.departamentoIds);
     return this.toView(await this.classeRepository.update(id, data));
   }
 
@@ -230,13 +231,21 @@ export class ClassesService {
     }
   }
 
-  private async assertDepartamentosExistem(ids: readonly string[] | undefined): Promise<void> {
+  // Um departamento inativo continua nas Classes que já o tinham, e não entra em mais nenhuma.
+  private async assertDepartamentosValidos(
+    ids: readonly string[] | undefined,
+    jaTinha: readonly string[] = [],
+  ): Promise<void> {
     if (!ids || ids.length === 0) {
       return;
     }
     const encontrados = await this.departmentRepo.count({ where: { id: In([...ids]) } });
     if (encontrados !== ids.length) {
       throw new BadRequestException('Departamento não encontrado');
+    }
+    const novos = ids.filter((id) => !jaTinha.includes(id));
+    if (novos.length > 0 && (await this.departmentRepo.existsBy({ id: In(novos), isActive: false }))) {
+      throw new BadRequestException(RECUSA_DE_ITEM_NOVO);
     }
   }
 }

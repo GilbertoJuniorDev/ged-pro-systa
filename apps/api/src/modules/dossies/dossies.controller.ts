@@ -54,13 +54,14 @@ export class DossiesController {
   }
 
   private async toResponse(dossie: Dossie, user: JwtPayload): Promise<DossieResponseDto> {
-    const [counts, acoesDe, exibirCicloDeVida] = await Promise.all([
+    const [counts, acoesDe, departamentoInativo, exibirCicloDeVida] = await Promise.all([
       this.dossiesService.countDocumentsByDossie([dossie.id], user),
       this.dossiesService.acoesPara(user),
+      this.dossiesService.estaEmInativo(dossie, user),
       this.exibeCicloDeVida(),
     ]);
     return new DossieResponseDto(
-      { ...dossie, documentsCount: counts.get(dossie.id) ?? 0, acoes: acoesDe(dossie) },
+      { ...dossie, documentsCount: counts.get(dossie.id) ?? 0, acoes: acoesDe(dossie), departamentoInativo },
       exibirCicloDeVida,
     );
   }

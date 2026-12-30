@@ -736,6 +736,8 @@ export interface DossieDto {
   readonly documentsCount: number;
   // O que a pessoa conectada pode fazer nele.
   readonly acoes: readonly AcaoNoDossie[];
+  /** O departamento dele está inativo: só leitura. Vem ao menos no item aberto sozinho. */
+  readonly departamentoInativo?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -931,6 +933,8 @@ export interface ArquivoDto {
   readonly temDossies: boolean;
   // O que a pessoa conectada pode fazer nele.
   readonly acoes: readonly AcaoNoArquivo[];
+  /** O departamento dele está inativo: só leitura. Vem ao menos no item aberto sozinho. */
+  readonly departamentoInativo?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -1057,6 +1061,8 @@ export interface DocumentDto {
   readonly vencido: boolean;
   // Nas listas e no detalhe: o que a pessoa pode fazer neste Documento, já decidido pela API.
   readonly acoes?: readonly AcaoNoDocumento[];
+  /** O departamento dele está inativo: só leitura. Vem ao menos no item aberto sozinho. */
+  readonly departamentoInativo?: boolean;
   // Só na listagem: o Dossiê, se o usuário pode abri-lo.
   readonly dossie?: { readonly id: string; readonly nome: string } | null;
   // Só no detalhe: nome do departamento, mesmo inativo ou um a que o usuário não pertence.

@@ -34,6 +34,7 @@ export function acessoDoToken(
       role === 'ADMIN'
         ? { id: 'administrador', nome: 'Administrador', permissoes: ['ACESSAR_TODOS_DEPARTAMENTOS'] }
         : null,
+    departamentosInativos: new Set(),
     departamentos: new Map(
       departamentoIds.map((id) => [id, { id: 'gestor', nome: 'Gestor documental', permissoes }]),
     ),

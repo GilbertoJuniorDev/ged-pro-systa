@@ -7,7 +7,7 @@ import {
   type DepartamentoAdicionalInput,
   type TipoDeAcesso,
 } from '@ged/types';
-import { temNoDepartamento, type Acesso } from './acesso';
+import { estaInativo, temNoDepartamento, type Acesso } from './acesso';
 
 /** Um departamento com que o dono compartilhou o item, e o que ele pode ali. */
 export interface AdicionalNoAcesso {
@@ -19,6 +19,21 @@ export interface AdicionalNoAcesso {
 export interface Exigencia {
   readonly permissao: CodigoPermissao;
   readonly noAdicional: 'SEMPRE' | 'COM_EDICAO' | 'NUNCA';
+}
+
+/**
+ * Os adicionais que contam para esta ação. O que só vê e baixa vale como sempre; o resto não vale no que um
+ * departamento inativo guarda (nulo), e um adicional inativo não dá nada além de ver e baixar.
+ */
+export function adicionaisQueValem(
+  acesso: Acesso,
+  { noAdicional }: Exigencia,
+  dono: string | null,
+  adicionais: readonly AdicionalNoAcesso[],
+): readonly AdicionalNoAcesso[] | null {
+  if (noAdicional === 'SEMPRE') return adicionais;
+  if (estaInativo(acesso, dono)) return null;
+  return adicionais.filter(({ departamentoId }) => !estaInativo(acesso, departamentoId));
 }
 
 /** A permissão no departamento dono ou em um adicional: quem chega por mais de um soma as de todos. */
@@ -64,6 +79,21 @@ export function adicionaisPedidos(
     if (id !== dono?.toLowerCase()) tipos.set(id, tipo ?? atual ?? TIPO_DE_ACESSO.LEITURA);
   }
   return [...tipos].map(([departamentoId, tipo]) => ({ departamentoId, tipo }));
+}
+
+/** Algum departamento inativo passaria a ver o item, ou a editá-lo, sem que antes pudesse. */
+export function entraEmInativo(
+  acesso: Acesso,
+  pedidos: readonly DepartamentoAdicionalInput[],
+  atuais: readonly AdicionalNoAcesso[],
+): boolean {
+  return adicionaisPedidos(pedidos, null, atuais).some(
+    ({ departamentoId, tipo }) =>
+      estaInativo(acesso, departamentoId) &&
+      !atuais.some(
+        (atual) => atual.departamentoId === departamentoId && (atual.tipo === tipo || atual.tipo === TIPO_DE_ACESSO.EDICAO),
+      ),
+  );
 }
 
 /** Os mesmos departamentos, cada um com o mesmo tipo. */

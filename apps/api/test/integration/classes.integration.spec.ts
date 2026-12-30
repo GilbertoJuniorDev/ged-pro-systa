@@ -78,7 +78,9 @@ describe('ClassesController (integration)', () => {
       .expect(201);
   }
 
+  const inativos: string[] = [];
   beforeEach(async () => {
+    inativos.length = 0;
     classes = new InMemoryClasseRepository();
     temporalidades = new InMemoryTemporalidadeRepository();
     modoAtual = 'GED';
@@ -104,6 +106,10 @@ describe('ClassesController (integration)', () => {
         {
           provide: getRepositoryToken(Department),
           useValue: {
+            // DEPT_B pode ser inativado num teste.
+            existsBy: jest.fn(({ id }: { id: { value: string[] } }) =>
+              Promise.resolve(id.value.some((um) => inativos.includes(um))),
+            ),
             count: jest.fn(({ where }: { where: { id: { value: string[] } } }) =>
               Promise.resolve(where.id.value.filter((id) => [DEPT_A, DEPT_B].includes(id)).length),
             ),
@@ -229,6 +235,22 @@ describe('ClassesController (integration)', () => {
         .get('/classes/99999999-9999-4999-8999-999999999999')
         .set('Authorization', token())
         .expect(404);
+    });
+
+    it('should not restrict a Classe to an inactive departamento, but keep the one it already has', async () => {
+      const classe = await criarClasse({ codigo: '010', nome: 'Geral', departamentoIds: [DEPT_B] });
+      inativos.push(DEPT_B);
+
+      await http()
+        .post('/classes')
+        .set('Authorization', token())
+        .send({ codigo: '020', nome: 'Nova', departamentoIds: [DEPT_B] })
+        .expect(400);
+      await http()
+        .patch(`/classes/${classe.id}`)
+        .set('Authorization', token())
+        .send({ nome: 'Outra', departamentoIds: [DEPT_A, DEPT_B] })
+        .expect(200);
     });
 
     it('should update nome and replace the department restriction', async () => {
