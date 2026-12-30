@@ -39,7 +39,14 @@ export default async function SelecionarDepartamentoPage() {
   return (
     <DepartmentSelectorClient
       departamentos={
-        perfil?.departamentos.map(({ id, nome, sigla, icone, cor }) => ({ id, nome, sigla, icone, cor })) ?? null
+        perfil?.departamentos.map(({ id, nome, sigla, icone, cor, perfil: doDepartamento }) => ({
+          id,
+          nome,
+          sigla,
+          icone,
+          cor,
+          perfil: doDepartamento?.nome ?? null,
+        })) ?? null
       }
       semDepartamento={perfil ? semDepartamentoDe(perfil) : 'PEDIR_ACESSO'}
       perdido={voltou ? undefined : departamentoPerdido?.nome}

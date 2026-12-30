@@ -7,19 +7,24 @@ import { SearchInput } from '@/components/ui/search-input';
 import { Spinner } from '@/components/ui/spinner';
 import type { SessionDepartment } from '@/lib/active-department';
 import { cn, normalizeText } from '@/lib/utils';
+import { PendenciasNoCartao, PerfilNoCartao, type PendenciasDoCartao } from './resumo-do-cartao';
 
 /** Acima disso, achar um cartão com os olhos fica lento: aparece a busca. */
 export const MAX_WITHOUT_SEARCH = 8;
 
-export type SelectableDepartment = Pick<DepartamentoDoUsuarioDto, 'id' | 'nome' | 'sigla' | 'icone' | 'cor'>;
+export type SelectableDepartment = Pick<DepartamentoDoUsuarioDto, 'id' | 'nome' | 'sigla' | 'icone' | 'cor'> & {
+  /** O nome do perfil da pessoa nele. Nulo: ela o acessa por acessar todos os departamentos. */
+  readonly perfil: string | null;
+};
 
 interface DepartmentCardsProps {
   readonly departamentos: readonly SelectableDepartment[];
   readonly pendingId: string | null;
+  readonly pendenciasDe: (departamentoId: string) => PendenciasDoCartao;
   readonly onSelect: (departamento: SessionDepartment) => void;
 }
 
-export function DepartmentCards({ departamentos, pendingId, onSelect }: DepartmentCardsProps) {
+export function DepartmentCards({ departamentos, pendingId, pendenciasDe, onSelect }: DepartmentCardsProps) {
   const [busca, setBusca] = useState('');
   const temBusca = departamentos.length > MAX_WITHOUT_SEARCH;
   const termo = temBusca ? normalizeText(busca) : '';
@@ -45,6 +50,7 @@ export function DepartmentCards({ departamentos, pendingId, onSelect }: Departme
           <li key={departamento.id}>
             <DepartmentCard
               departamento={departamento}
+              pendencias={pendenciasDe(departamento.id)}
               isPending={pendingId === departamento.id}
               isDisabled={pendingId !== null}
               onSelect={() => onSelect(departamento)}
@@ -58,12 +64,13 @@ export function DepartmentCards({ departamentos, pendingId, onSelect }: Departme
 
 interface DepartmentCardProps {
   readonly departamento: SelectableDepartment;
+  readonly pendencias: PendenciasDoCartao;
   readonly isPending: boolean;
   readonly isDisabled: boolean;
   readonly onSelect: () => void;
 }
 
-function DepartmentCard({ departamento, isPending, isDisabled, onSelect }: DepartmentCardProps) {
+function DepartmentCard({ departamento, pendencias, isPending, isDisabled, onSelect }: DepartmentCardProps) {
   const id = useId();
 
   return (
@@ -73,7 +80,7 @@ function DepartmentCard({ departamento, isPending, isDisabled, onSelect }: Depar
       disabled={isDisabled}
       aria-busy={isPending}
       aria-labelledby={`${id}-nome`}
-      aria-describedby={`${id}-sigla`}
+      aria-describedby={`${id}-sigla ${id}-perfil ${id}-pendencias`}
       className={cn(
         'flex size-full cursor-pointer items-center gap-4 rounded-card border border-border bg-surface p-4 text-left transition duration-(--motion-base) sm:flex-col sm:justify-center sm:px-6 sm:py-8 sm:text-center',
         'hover:-translate-y-0.5 hover:border-primary hover:shadow-lg',
@@ -96,6 +103,8 @@ function DepartmentCard({ departamento, isPending, isDisabled, onSelect }: Depar
         <span id={`${id}-sigla`} className="mt-1 block font-mono text-xs text-muted-foreground">
           {departamento.sigla}
         </span>
+        <PerfilNoCartao id={`${id}-perfil`} perfil={departamento.perfil} />
+        <PendenciasNoCartao id={`${id}-pendencias`} pendencias={pendencias} />
       </span>
     </button>
   );

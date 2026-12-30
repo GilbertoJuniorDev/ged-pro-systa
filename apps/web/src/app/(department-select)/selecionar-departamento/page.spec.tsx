@@ -1,3 +1,5 @@
+import type { ReactElement } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { redirect } from 'next/navigation';
 import type { MeResponseDto } from '@ged/types';
@@ -18,6 +20,7 @@ jest.mock('@/components/branding/logo', () => ({ Logo: () => null }));
 const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
 const get = jest.mocked(apiClient.get);
+const desenhar = (tela: ReactElement) => render(<QueryClientProvider client={new QueryClient()}>{tela}</QueryClientProvider>);
 
 beforeEach(() => {
   jest.resetAllMocks();
@@ -28,11 +31,18 @@ beforeEach(() => {
 
 describe('SelecionarDepartamentoPage', () => {
   it('should arrive with the icon, colour and sigla, all from the perfil of the person', async () => {
-    get.mockResolvedValue(perfilCom([{ ...FIN, sigla: 'FIN', icone: 'moedas', cor: 'verde' }, RH]));
-    render(await SelecionarDepartamentoPage());
+    get.mockResolvedValue(
+      perfilCom([
+        { ...FIN, sigla: 'FIN', icone: 'moedas', cor: 'verde', perfil: { id: 'p1', nome: 'Gestor' } },
+        { ...RH, perfil: null },
+      ]),
+    );
+    desenhar(await SelecionarDepartamentoPage());
 
     const fin = screen.getByRole('button', { name: 'Financeiro' });
-    expect(fin).toHaveAccessibleDescription('FIN');
+    // O perfil também é o que o perfil da pessoa diz; sem um no departamento, ela acessa todos.
+    expect(fin).toHaveAccessibleDescription(/^FIN Perfil: Gestor/);
+    expect(screen.getByRole('button', { name: 'Recursos Humanos' })).toHaveTextContent('Todos os departamentos');
     expect(fin.querySelector('[data-icone="moedas"][data-cor="verde"]')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Recursos Humanos' })).toBeInTheDocument();
     expect(get).toHaveBeenCalledWith('/auth/me', expect.objectContaining({ token: 't' }));
@@ -44,14 +54,14 @@ describe('SelecionarDepartamentoPage', () => {
     ['the Super Admin of an instance without departamentos', { role: 'SUPER_ADMIN' }, '/admin/departamentos'],
   ])('should offer the way to the Configurações to %s', async (_caso, perfil, href) => {
     get.mockResolvedValue(perfilCom([], perfil));
-    render(await SelecionarDepartamentoPage());
+    desenhar(await SelecionarDepartamentoPage());
 
     expect(screen.getByRole('link', { name: 'Abrir Configurações' })).toHaveAttribute('href', href);
   });
 
   it('should say that the departamentos could not be read when the API does not answer', async () => {
     get.mockRejectedValue(new Error('fora do ar'));
-    render(await SelecionarDepartamentoPage());
+    desenhar(await SelecionarDepartamentoPage());
 
     expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível carregar os seus departamentos.');
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
@@ -66,7 +76,7 @@ describe('SelecionarDepartamentoPage', () => {
       user: { name: 'Maria', accessToken: 't', departamentoAtivo: null, departamentoPerdido: RH, temDepartamentos: true },
     });
     get.mockResolvedValue(perfilCom(restantes));
-    render(await SelecionarDepartamentoPage());
+    desenhar(await SelecionarDepartamentoPage());
 
     expect(redirect).not.toHaveBeenCalled();
     expect(screen.queryAllByRole('alert').map((aviso) => aviso.textContent)).toEqual(
@@ -78,7 +88,7 @@ describe('SelecionarDepartamentoPage', () => {
   it('should not ask to choose when the session is already in the only departamento', async () => {
     (auth as jest.Mock).mockResolvedValue({ user: { accessToken: 't', departamentoAtivo: FIN, temDepartamentos: true } });
     get.mockResolvedValue(perfilCom([FIN]));
-    render(await SelecionarDepartamentoPage());
+    desenhar(await SelecionarDepartamentoPage());
 
     expect(redirect).toHaveBeenCalledWith('/');
   });
