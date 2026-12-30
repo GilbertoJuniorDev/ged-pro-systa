@@ -3,11 +3,12 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { PERFIL_PRONTO, type CodigoPermissao, type CriarPerfilInput, type UserDto } from '@ged/types';
+import { PERFIL_PRONTO, type CodigoPermissao, type CriarPerfilInput, type PerfisDoUsuarioInput } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
 import { chamarApi, pedirPelaSessao, tokenDaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { pessoaCom } from './support/convite';
 import { criarPerfil, removerPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
 import { measureOverflow } from './support/visual-layout';
@@ -22,8 +23,8 @@ import { VISUAL_OUT_DIR } from './support/visual-state';
 
 test.describe.configure({ mode: 'serial' });
 
-const DORA = { email: 'e2e-departamentos@ged.local', password: 'Departamentos-e2e-2026!' };
-const TITO = { email: 'e2e-sigilosos@ged.local', password: 'Sigilosos-e2e-2026!' };
+const DORA = { nome: 'Dora', email: 'e2e-departamentos@ged.local', password: 'Departamentos-e2e-2026!' };
+const TITO = { nome: 'Tito', email: 'e2e-sigilosos@ged.local', password: 'Sigilosos-e2e-2026!' };
 const SETOR = 'Teste e2e Zeladoria';
 const PREFIXO = 'Teste e2e só';
 const LARGURAS = [375, 768, 1024, 1440] as const;
@@ -42,22 +43,9 @@ async function removerSetor(): Promise<void> {
   for (const { id } of setores.filter(({ nome }) => nome.startsWith(SETOR))) await comoAdmin('DELETE', `/departments/${id}`);
 }
 
-interface Perfis {
-  readonly perfilEmpresaId: string | null;
-  readonly departamentos: readonly { departamentoId: string; perfilId: string }[];
-}
-
 /** Cadastra a pessoa, ou reativa a que ficou de outra execução, com estes perfis. */
-async function pessoaCom(quem: typeof DORA, nome: string, seus: Perfis): Promise<void> {
-  const existente = (await comoAdmin<readonly UserDto[]>('GET', '/users')).find(({ email }) => email === quem.email);
-  if (existente) {
-    await comoAdmin('PATCH', `/users/${existente.id}`, seus);
-    await comoAdmin('PATCH', `/users/${existente.id}/status`, { isActive: true });
-    criados.push(existente.id);
-    return;
-  }
-  const pessoaFisica = { nome, sobrenome: 'e2e' };
-  criados.push((await comoAdmin<UserDto>('POST', '/users', { ...quem, ...seus, name: `${nome} e2e`, pessoaFisica })).id);
+async function deixarCom(quem: typeof DORA, seus: PerfisDoUsuarioInput): Promise<void> {
+  criados.push(await pessoaCom(admin.request, apiUrl, comoAdmin, quem, seus));
 }
 
 /** Um perfil só com esta permissão; no departamento, Visualizar vem sempre junto. */
@@ -67,7 +55,7 @@ async function perfilSoCom(permissao: CodigoPermissao, escopo: CriarPerfilInput[
 
 /** Uma sessão nova da Dora, com o perfil da empresa pedido e nenhum departamento. */
 async function entrarCom(perfilEmpresaId: string): Promise<void> {
-  await pessoaCom(DORA, 'Dora', { perfilEmpresaId, departamentos: [] });
+  await deixarCom(DORA, { perfilEmpresaId, departamentos: [] });
   await dela?.close();
   dela = await admin.browser()?.newContext({ viewport: { width: 1280, height: 800 } });
   if (!dela) throw new Error('O navegador fechou.');
@@ -208,7 +196,7 @@ test('o Administrador desativa quem acessa sigilosos, mas não reativa nem exclu
   const perfilId = await perfilSoCom('ACESSAR_SIGILOSOS', 'DEPARTAMENTO');
   const [setor] = await comoAdmin<readonly { id: string }[]>('GET', '/departments');
   if (!setor) throw new Error('Cadastre um departamento antes de rodar este teste.');
-  await pessoaCom(TITO, 'Tito', { perfilEmpresaId: null, departamentos: [{ departamentoId: setor.id, perfilId }] });
+  await deixarCom(TITO, { perfilEmpresaId: null, departamentos: [{ departamentoId: setor.id, perfilId }] });
   await entrarCom(PERFIL_PRONTO.ADMINISTRADOR);
   await loginAs(page, DORA.email, DORA.password);
 

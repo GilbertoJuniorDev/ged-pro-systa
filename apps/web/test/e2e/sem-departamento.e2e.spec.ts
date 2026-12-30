@@ -3,6 +3,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { MODO_USO, PERFIL_PRONTO } from '@ged/types';
 
 import { pedirApi, type CorpoDoPedido } from './support/api';
+import { pessoaCom } from './support/convite';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
@@ -18,7 +19,7 @@ import { ORIGINAL_MODE_FILE } from './support/visual-state';
 
 test.describe.configure({ mode: 'serial' });
 
-const SOLICITANTE = { email: 'e2e-solicitante@ged.local', password: 'Solicitante-e2e-2026!' };
+const SOLICITANTE = { nome: 'Solicitante', email: 'e2e-solicitante@ged.local', password: 'Solicitante-e2e-2026!', cpf: '39053344705' };
 const MOTIVO = 'Teste e2e: documento sem departamento';
 
 interface Documento {
@@ -61,22 +62,15 @@ async function documentoSemDepartamento(): Promise<Documento> {
 
 /** Token de um administrador que não é o da tela. Reaproveita o usuário de execuções anteriores. */
 async function entrarComoSolicitante(): Promise<string> {
-  const usuarios = await api<readonly { id: string; email: string }[]>('GET', '/users');
-  solicitanteId = usuarios.find((u) => u.email === SOLICITANTE.email)?.id;
-  if (solicitanteId) {
-    await api('PATCH', `/users/${solicitanteId}/status`, { data: { isActive: true } });
-  } else {
-    const criado = await api<{ id: string }>('POST', '/users', {
-      data: {
-        ...SOLICITANTE,
-        name: 'Solicitante e2e',
-        perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR,
-        pessoaFisica: { nome: 'Solicitante', sobrenome: 'e2e', cpf: '39053344705' },
-      },
-    });
-    solicitanteId = criado.id;
-  }
-  const { accessToken } = await api<{ accessToken: string }>('POST', '/auth/login', { data: SOLICITANTE });
+  solicitanteId = await pessoaCom(
+    context.request,
+    apiUrl,
+    (method, rota, data) => api(method, rota, { data }),
+    SOLICITANTE,
+    { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR },
+  );
+  const { email, password } = SOLICITANTE;
+  const { accessToken } = await api<{ accessToken: string }>('POST', '/auth/login', { data: { email, password } });
   return accessToken;
 }
 
