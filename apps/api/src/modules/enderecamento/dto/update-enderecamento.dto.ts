@@ -1,8 +1,8 @@
-import { IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateIf } from 'class-validator';
 
 // O nível não muda: um nó de outro nível é outro local.
 export class UpdateEnderecamentoDto {
-  @IsOptional()
+  @ValidateIf((_dto, valor) => valor !== undefined)
   @IsString()
   @Matches(/\S/, { message: 'Informe o nome do local' })
   @MaxLength(150)

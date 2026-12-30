@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { Error as MongooseError } from 'mongoose';
 import { QueryFailedError } from 'typeorm';
 import * as request from 'supertest';
 import { AllExceptionsFilter } from '@/common/filters/all-exceptions.filter';
@@ -12,7 +13,10 @@ import { ErrorLogsService } from '@/modules/error-logs/error-logs.service';
 
 const ID = 'abcdefab-1111-4111-8111-abcdefabcdef';
 const Arquivo = UploadComLimite({ campo: 'file', variavel: 'STORAGE_MAX_FILE_SIZE', oQue: 'O Conteúdo', multer: { defParamCharset: 'utf8' } });
-let recusaDoBanco: { readonly sql: string; readonly code: string };
+let erroDoBanco: Error;
+const recusar = (sql: string, code: string) => {
+  erroDoBanco = new QueryFailedError(sql, [], Object.assign(new Error('detalhe do banco'), { code }));
+};
 
 @Controller('teste')
 class TesteController {
@@ -29,8 +33,7 @@ class TesteController {
 
   @Get('banco')
   banco(): never {
-    const { sql, code } = recusaDoBanco;
-    throw new QueryFailedError(sql, [], Object.assign(new Error('detalhe do banco'), { code }));
+    throw erroDoBanco;
   }
 
   @Get('chave/:key')
@@ -141,7 +144,7 @@ describe('Entrada malformada (integration)', () => {
     ['a null where it is not accepted', 'UPDATE', '23502'],
     ['an item that does not exist', 'INSERT', '23503'],
   ])('should answer 400 when the database refuses %s', async (_caso, sql, code) => {
-    recusaDoBanco = { sql, code };
+    recusar(sql, code);
     errorLog.log.mockClear();
 
     const { body } = await get('banco').expect(400);
@@ -152,11 +155,17 @@ describe('Entrada malformada (integration)', () => {
     );
   });
 
+  it('should answer 400 when the error log database refuses a date', async () => {
+    erroDoBanco = new MongooseError.CastError('date', 'Invalid Date', 'createdAt');
+    const { body } = await get('banco').expect(400);
+    expect(JSON.stringify(body)).not.toContain('createdAt');
+  });
+
   it.each([
     ['the query is wrong', 'SELECT', '42601'],
     ['the item to remove is in use', 'DELETE', '23503'],
   ])('should keep answering 500 when %s', async (_caso, sql, code) => {
-    recusaDoBanco = { sql, code };
+    recusar(sql, code);
     await get('banco').expect(500);
   });
 });

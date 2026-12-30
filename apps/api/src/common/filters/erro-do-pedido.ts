@@ -1,4 +1,5 @@
 import { BadRequestException, HttpException } from '@nestjs/common';
+import { Error as MongooseError } from 'mongoose';
 import { QueryFailedError } from 'typeorm';
 
 /** Recusas do Postgres ao valor recebido, e não à consulta: a validação da rota o deixou passar. */
@@ -13,6 +14,7 @@ const VALORES_RECUSADOS: ReadonlySet<unknown> = new Set([
   '23502', // nulo onde não se aceita
 ]);
 const REFERENCIA_QUE_NAO_EXISTE = '23503';
+const VALOR_RECUSADO = 'Um dos valores enviados não é aceito. Confira os dados e tente de novo.';
 
 /**
  * O que o pedido errou, mas chega como erro de outra camada, vira a exceção HTTP equivalente;
@@ -22,7 +24,7 @@ const REFERENCIA_QUE_NAO_EXISTE = '23503';
  */
 export function comoExcecaoHttp(lancado: unknown): unknown {
   if (ehErroDoPedido(lancado)) return new HttpException(lancado.message, lancado.status, { cause: lancado });
-  const recusa = lancado instanceof QueryFailedError ? recusaDoBanco(lancado) : undefined;
+  const recusa = recusaDoBanco(lancado);
   return recusa === undefined ? lancado : new BadRequestException(recusa, { cause: lancado });
 }
 
@@ -32,9 +34,12 @@ function ehErroDoPedido(erro: unknown): erro is Error & { readonly status: numbe
   return 'status' in erro && typeof erro.status === 'number' && erro.status >= 400 && erro.status < 500;
 }
 
-function recusaDoBanco({ driverError, query }: QueryFailedError): string | undefined {
+function recusaDoBanco(erro: unknown): string | undefined {
+  if (erro instanceof MongooseError.CastError) return VALOR_RECUSADO;
+  if (!(erro instanceof QueryFailedError)) return undefined;
+  const { driverError, query } = erro;
   const code: unknown = 'code' in driverError ? driverError.code : undefined;
-  if (VALORES_RECUSADOS.has(code)) return 'Um dos valores enviados não é aceito. Confira os dados e tente de novo.';
+  if (VALORES_RECUSADOS.has(code)) return VALOR_RECUSADO;
   // Num DELETE, o mesmo código diz que o item removido está em uso.
   if (code === REFERENCIA_QUE_NAO_EXISTE && !query.startsWith('DELETE')) {
     return 'Um dos itens escolhidos não existe mais. Atualize a página e tente de novo.';

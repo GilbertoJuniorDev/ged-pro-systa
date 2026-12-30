@@ -183,7 +183,7 @@ describe('EnderecamentoController (integration)', () => {
         .expect(400);
     });
 
-    it('should not accept changing the nível of a node', async () => {
+    it('should not accept changing the nível of a node, or leaving it without a name', async () => {
       const sede = await criar({ nivel: 'PREDIO', nome: 'Sede' });
 
       await http()
@@ -191,6 +191,7 @@ describe('EnderecamentoController (integration)', () => {
         .set('Authorization', token())
         .send({ nivel: 'SALA' })
         .expect(400);
+      await http().patch(`/enderecamentos/${sede.id}`).set('Authorization', token()).send({ nome: null }).expect(400);
     });
 
     it('should remove a leaf node with nothing stored', async () => {
