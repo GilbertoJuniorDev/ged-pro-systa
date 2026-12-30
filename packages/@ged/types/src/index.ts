@@ -203,30 +203,6 @@ export interface PessoaFisicaDto {
 
 export type PhysicalPersonDto = PessoaFisicaDto;
 
-export interface EnderecoDto {
-  readonly id: string;
-  readonly pessoaFisicaId: string;
-  readonly tipo: 'RESIDENCIAL' | 'COMERCIAL' | 'OUTRO';
-  readonly logradouro: string;
-  readonly numero: string;
-  readonly complemento: string | null;
-  readonly bairro: string;
-  readonly cidade: string;
-  readonly estado: string;
-  readonly cep: string;
-}
-
-export type AddressDto = EnderecoDto;
-
-export interface TelefoneDto {
-  readonly id: string;
-  readonly pessoaFisicaId: string;
-  readonly tipo: 'CELULAR' | 'RESIDENCIAL' | 'COMERCIAL';
-  readonly numero: string;
-}
-
-export type PhoneDto = TelefoneDto;
-
 /**
  * Tudo o que o sistema grava na Auditoria. A lista é fechada de propósito: uma ação ou um tipo de
  * item novo entra aqui, e a web só compila depois de lhe dar um nome em português. Registros
@@ -1069,6 +1045,8 @@ export interface DocumentDto {
   readonly dossie?: { readonly id: string; readonly nome: string } | null;
   // Só no detalhe: nome do departamento, mesmo inativo ou um a que o usuário não pertence.
   readonly departamentoNome?: string | null;
+  // Só na listagem de um departamento: o nome do dono, se o Documento foi compartilhado com ele.
+  readonly compartilhadoPor?: string | null;
   // Na listagem e no detalhe: nome de quem protocolou. Nulo se o usuário foi removido ou não há registro.
   readonly protocoladoPor?: string | null;
   // Só no detalhe: o id de quem protocolou, para não ficar de fora por engano ao torná-lo Sigiloso.

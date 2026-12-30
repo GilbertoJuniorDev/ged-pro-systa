@@ -278,7 +278,7 @@ export class DocumentsService {
     user: JwtPayload,
   ): Promise<DocumentosIndicadoresDto> {
     const filtro = await this.filtroComAcesso(filter, user);
-    const { departamentoId, incluirSemDepartamento, semDossie, acesso } = filtro;
+    const { departamentoId, incluirSemDepartamento, soDoDono, semDossie, acesso } = filtro;
     const [validos, vencidos, confidenciais, comClasse] = await Promise.all([
       this.documentRepository.count({ ...filtro, validade: FILTRO_VALIDADE.VALIDOS }),
       this.documentRepository.count({ ...filtro, validade: FILTRO_VALIDADE.VENCIDOS }),
@@ -286,6 +286,7 @@ export class DocumentsService {
       this.documentRepository.count({
         departamentoId,
         incluirSemDepartamento,
+        soDoDono,
         semDossie,
         acesso,
         comClasse: true,

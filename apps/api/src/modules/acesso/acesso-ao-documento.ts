@@ -38,8 +38,9 @@ export function podeNoDocumento(
 ): boolean {
   if (!acesso.ativo || !abre(acesso, documento)) return false;
   if (acao === 'VISUALIZAR') return true;
-  // Público é aberto a todos para ver e baixar; o resto exige a permissão, como nos demais níveis.
-  if (acao === 'BAIXAR' && documento.nivelAcesso === NIVEL_ACESSO.PUBLICO) return true;
+  // Público é aberto a todos para ver e baixar, e a liberação de um Sigiloso também inclui os dois; o resto
+  // exige a permissão, como nos demais casos.
+  if (acao === 'BAIXAR' && (documento.nivelAcesso === NIVEL_ACESSO.PUBLICO || liberado(acesso, documento))) return true;
   // Ninguém decide o próprio pedido, seja qual for o perfil, nem o Super Admin.
   if (acao === 'APROVAR_EXCLUSAO' && documento.exclusaoPedidaPor === acesso.usuarioId) return false;
   return temPara(acesso, acao, documento);
@@ -52,9 +53,13 @@ function abre(acesso: Acesso, documento: DocumentoNoAcesso): boolean {
     case NIVEL_ACESSO.RESTRITO:
       return temPara(acesso, 'VISUALIZAR', documento);
     case NIVEL_ACESSO.SIGILOSO:
-      return documento.pessoasLiberadas.includes(acesso.usuarioId) || temPara(acesso, 'ACESSAR_SIGILOSOS', documento);
+      return liberado(acesso, documento) || temPara(acesso, 'ACESSAR_SIGILOSOS', documento);
   }
 }
+
+/** A liberação individual só existe no Sigiloso: o que sobrar dela em outro nível não vale. */
+const liberado = (acesso: Acesso, { nivelAcesso, pessoasLiberadas }: DocumentoNoAcesso): boolean =>
+  nivelAcesso === NIVEL_ACESSO.SIGILOSO && pessoasLiberadas.includes(acesso.usuarioId);
 
 /** Este perfil abre os Sigilosos do departamento em que foi dado, sem a pessoa ser liberada. */
 export const abreSigilososPeloPerfil = ({ permissoes }: Pick<PerfilRecebido, 'permissoes'>): boolean =>

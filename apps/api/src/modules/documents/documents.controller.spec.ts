@@ -169,7 +169,7 @@ describe('DocumentsController', () => {
 
       const result = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
 
-      expect(result).toEqual({ data: [{ ...makeResponseDto(), acoes: ['BAIXAR'], dossie: null, protocoladoPor: null }], total: 1, page: 1, limit: 20 });
+      expect(result).toEqual({ data: [{ ...makeResponseDto(), acoes: ['BAIXAR'], dossie: null, protocoladoPor: null, compartilhadoPor: null }], total: 1, page: 1, limit: 20 });
       expect(documentsService.findAll).toHaveBeenCalledWith({ departamentoId: 'dept-1' }, makeJwtPayload());
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(documents[0], undefined, true);
     });

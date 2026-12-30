@@ -1236,17 +1236,17 @@ describe('DocumentsService', () => {
       expect(result).toEqual({ document, stream });
     });
 
-    it('refuses with 403, without streaming, a SIGILOSO document the common user opens but has no "Baixar" for', async () => {
-      documentRepository.findById.mockResolvedValue(
-        makeDocument({ departamentoId: 'dept-2', nivelAcesso: NIVEL_ACESSO.SIGILOSO }),
-      );
+    it('streams a SIGILOSO document for a common user with a liberação, even without "Baixar" in its departamento', async () => {
+      const document = makeDocument({ departamentoId: 'dept-2', nivelAcesso: NIVEL_ACESSO.SIGILOSO });
+      const stream = {} as NodeJS.ReadableStream;
+      documentRepository.findById.mockResolvedValue(document);
+      storageService.getStream.mockResolvedValue(stream);
       departamentos = ['dept-1'];
       documentAccessUserRepo.find.mockResolvedValue([liberacao('viewer-1')]);
 
-      await expect(
-        service.getDownload('doc-1', makeJwtPayload({ sub: 'viewer-1' })),
-      ).rejects.toThrow(new ForbiddenException('Você não tem permissão para baixar este documento'));
-      expect(storageService.getStream).not.toHaveBeenCalled();
+      const result = await service.getDownload('doc-1', makeJwtPayload({ sub: 'viewer-1' }));
+
+      expect(result).toEqual({ document, stream });
     });
 
     it('throws NotFoundException and never streams a SIGILOSO document without a document_access_users grant', async () => {

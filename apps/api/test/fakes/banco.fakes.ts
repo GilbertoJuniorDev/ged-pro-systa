@@ -49,6 +49,7 @@ const RELACOES = new Map<Entidade, Record<string, { readonly de: Entidade; reado
   [
     Document,
     {
+      departamento: { de: Department, chave: 'departamentoId' },
       classe: { de: Classe, chave: 'classeId' },
       temporalidade: { de: Temporalidade, chave: 'temporalidadeId' },
       dossie: { de: Dossie, chave: 'dossieId' },

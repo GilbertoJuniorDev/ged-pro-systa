@@ -9,6 +9,7 @@ import {
   MODO_USO,
   NIVEL_ACESSO,
   ORIGEM_DOCUMENTO,
+  Temporalidade,
   TipoDocumental,
   User,
 } from '@ged/database';
@@ -159,6 +160,7 @@ describe('DocumentsRepository (Postgres)', () => {
           | 'motivoExclusao'
           | 'exclusaoSolicitadaEm'
           | 'motivoExclusaoSolicitada'
+          | 'createdAt'
         >
       >,
     ): Promise<string> {
@@ -270,6 +272,98 @@ describe('DocumentsRepository (Postgres)', () => {
       expect(await nomes({ lixeira: true, departamentoId: fin, ...ADMINISTRADOR })).toEqual([
         'excluído do FIN',
       ]);
+    });
+
+    describe('compartilhados com o departamento', () => {
+      const compartilhar = (documentId: string, departamentoId: string, tipo: 'LEITURA' | 'EDICAO' = 'LEITURA') =>
+        queryRunner.manager.insert(DocumentAccessDepartment, { documentId, departamentoId, tipo });
+
+      it.each(['LEITURA', 'EDICAO'] as const)('should list one shared in %s in both, and only once', async (tipo) => {
+        await compartilhar(await documento('do RH, compartilhado', { departamentoId: rh }), fin, tipo);
+        const dosDois = vendo(leitor, [fin, rh]);
+
+        expect(await nomes({ departamentoId: fin, ...dosDois })).toEqual(['do FIN', 'do RH, compartilhado']);
+        expect(await nomes({ departamentoId: rh, ...dosDois })).toEqual(['do RH', 'do RH, compartilhado']);
+        expect(await nomes({ departamentoId: fin, ...vendo(leitor, [fin]) })).toEqual(['do FIN', 'do RH, compartilhado']);
+      });
+
+      it('should list once one that also has its own departamento among the adicionais', async () => {
+        await compartilhar(await documento('do FIN, com o FIN', { departamentoId: fin }), fin);
+
+        expect(await nomes({ departamentoId: fin, ...vendo(leitor, [fin]) })).toEqual(['do FIN', 'do FIN, com o FIN']);
+      });
+
+      it('should list a Sigiloso only to who can open it', async () => {
+        const id = await documento('sigiloso do RH', { departamentoId: rh, nivelAcesso: NIVEL_ACESSO.SIGILOSO });
+        await compartilhar(id, fin);
+        const filtro = { departamentoId: fin, search: 'sigiloso' };
+
+        for (const quem of [vendo(leitor, [fin, rh]), ADMINISTRADOR]) {
+          expect((await repository.findAll({ ...filtro, ...quem })).data).toEqual([]);
+          expect(await repository.count({ ...filtro, ...quem })).toBe(0);
+        }
+        await queryRunner.manager.insert(DocumentAccessUser, { documentId: id, usuarioId: leitor });
+        expect((await repository.findAll({ ...filtro, ...vendo(leitor, [fin]) })).data).toHaveLength(1);
+      });
+
+      it('should bring it with the filters, the order and the pages of the others', async () => {
+        const criado = (dia: number) => ({ createdAt: new Date(Date.UTC(2090, 0, dia)) });
+        for (const dia of [1, 2, 3, 4, 5]) {
+          const dono = dia % 2 === 0 ? rh : fin;
+          const id = await documento(`página ${dia}`, { departamentoId: dono, ...criado(dia) });
+          if (dono === rh) await compartilhar(id, fin);
+        }
+        const quem = vendo(leitor, [fin]);
+        const pagina = async (page: number) => {
+          const { data, total } = await repository.findAll({ departamentoId: fin, search: 'página', limit: 2, page, ...quem });
+          expect(total).toBe(5);
+          return data.map((d) => d.nome);
+        };
+
+        expect([await pagina(1), await pagina(2), await pagina(3)]).toEqual([
+          ['página 5', 'página 4'], ['página 3', 'página 2'], ['página 1'],
+        ]);
+        const publicos = { departamentoId: fin, search: 'página', nivelAcesso: [NIVEL_ACESSO.PUBLICO], ...quem };
+        expect(await repository.count(publicos)).toBe(0);
+        expect((await repository.findAll({ departamentoId: fin, search: 'página 4', ...quem })).total).toBe(1);
+      });
+
+      it('should tell the name of the owner, and nothing else of it', async () => {
+        await compartilhar(await documento('do RH, compartilhado', { departamentoId: rh }), fin);
+
+        const { data } = await repository.findAll({ departamentoId: fin, search: 'compartilhado', ...ADMINISTRADOR });
+
+        expect(data.map((d) => ({ ...d.departamento }))).toEqual([{ id: rh, nome: 'RH de teste' }]);
+      });
+
+      it.each<[string, DocumentQueryFilter, Parameters<typeof documento>[1]]>([
+        ['Lixeira', { lixeira: true }, { excluidoEm: new Date(), motivoExclusao: 'Duplicado' }],
+        ['Exclusões pendentes', { exclusaoPendente: true }, {
+          exclusaoSolicitadaEm: new Date(), motivoExclusaoSolicitada: 'Duplicado',
+        }],
+        ['Classificar documentos', { semDossie: true, semClasse: true }, {}],
+        ['Transferências', { fase: 'CORRENTE', soDoDono: true }, {}],
+        ['Transferências, só os aptos', { fase: 'CORRENTE', aptoTransferencia: true }, {}],
+      ])('should leave it in the queue of the owner only: %s', async (_fila, fila, estado) => {
+        const id = await documento('compartilhado', { departamentoId: rh, ...estado });
+        await compartilhar(id, fin, 'EDICAO');
+        if (fila.aptoTransferencia) await tornarApto(id);
+        const consulta = { ...fila, search: 'compartilhado', ...vendo(leitor, [fin, rh]) };
+
+        expect((await repository.findAll({ ...consulta, departamentoId: rh })).total).toBe(1);
+        expect((await repository.findAll({ ...consulta, departamentoId: fin })).total).toBe(0);
+        expect(await repository.count({ ...consulta, departamentoId: fin })).toBe(0);
+      });
+
+      async function tornarApto(id: string): Promise<void> {
+        const { manager } = queryRunner;
+        const classe = await manager.save(Classe, { codigo: '998.1', nome: 'Classe do apto' });
+        const { id: temporalidadeId } = await manager.save(Temporalidade, {
+          classeId: classe.id, versao: 1, prazoCorrente: 1, prazoIntermediario: 1, unidade: 'MESES',
+          eventoInicio: 'DATA_DOCUMENTO', destinacao: 'ELIMINACAO', vigenteDesde: '2020-01-01',
+        });
+        await manager.update(Document, id, { classeId: classe.id, temporalidadeId, dataDocumento: new Date('2020-01-01') });
+      }
     });
 
     // As três listam tudo o que a pessoa vê.

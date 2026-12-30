@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ArrowLeftRight, Check } from 'lucide-react';
+import { BuscaDeDepartamento, useBuscaDeDepartamento } from '@/components/departments/busca-de-departamento';
 import { DepartmentIcon } from '@/components/departments/department-icon';
 import { Dialog } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
@@ -9,6 +10,7 @@ import { usePopover } from '@/components/ui/use-popover';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useDepartmentDetails } from '@/hooks/use-departments';
 import { useModoUso } from '@/hooks/use-modo-uso';
+import type { SessionDepartment } from '@/lib/active-department';
 import { cn } from '@/lib/utils';
 import type { DepartmentSwitch } from './use-department-switch';
 
@@ -64,8 +66,6 @@ export function Tarja({ departmentSwitch }: TarjaProps) {
 }
 
 function DepartmentPicker({ pendingId, request }: DepartmentSwitch) {
-  const { department: active, departments } = useActiveDepartment();
-  const detailsOf = useDepartmentDetails();
   const [isOpen, setIsOpen] = useState(false);
   const { containerRef, popoverRef, closeAndRefocus } = usePopover(isOpen, () => setIsOpen(false));
   const isPending = pendingId !== null;
@@ -105,34 +105,49 @@ function DepartmentPicker({ pendingId, request }: DepartmentSwitch) {
           popover="manual"
           className="absolute right-0 z-50 w-80 animate-fade-in rounded-card border border-border bg-surface-elevated p-1.5 text-foreground shadow-lg"
         >
-          <ul aria-label="Departamentos" className="max-h-80 overflow-y-auto">
-            {departments.map((department) => {
-              const isActive = department.id === active?.id;
-              return (
-                <li key={department.id}>
-                  <button
-                    type="button"
-                    aria-current={isActive || undefined}
-                    onClick={() => {
-                      closeAndRefocus();
-                      request(department);
-                    }}
-                    className={cn(
-                      'flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-control px-3 py-2 text-left text-sm transition-colors focus-visible:ring-inset',
-                      FOCUS,
-                      isActive ? 'bg-primary-soft font-semibold text-primary' : 'hover:bg-foreground/5',
-                    )}
-                  >
-                    <DepartmentIcon department={detailsOf(department.id)} size="sm" />
-                    <span className="min-w-0 flex-1 break-words">{department.nome}</span>
-                    {isActive && <Check className="size-4 shrink-0" aria-hidden="true" />}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <DepartmentOptions
+            onSelect={(department) => {
+              closeAndRefocus();
+              request(department);
+            }}
+          />
         </div>
       )}
     </div>
+  );
+}
+
+/** Montada a cada abertura: a busca começa vazia. */
+function DepartmentOptions({ onSelect }: { readonly onSelect: (department: SessionDepartment) => void }) {
+  const { department: active, departments } = useActiveDepartment();
+  const { encontrados, campo } = useBuscaDeDepartamento(departments);
+
+  return (
+    <>
+      <BuscaDeDepartamento campo={campo} className="mb-1.5" avisoClassName="px-3 py-4 text-sm" />
+      <ul aria-label="Departamentos" className="max-h-80 overflow-y-auto">
+        {encontrados.map((department) => {
+          const isActive = department.id === active?.id;
+          return (
+            <li key={department.id}>
+              <button
+                type="button"
+                aria-current={isActive || undefined}
+                onClick={() => onSelect(department)}
+                className={cn(
+                  'flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-control px-3 py-2 text-left text-sm transition-colors focus-visible:ring-inset',
+                  FOCUS,
+                  isActive ? 'bg-primary-soft font-semibold text-primary' : 'hover:bg-foreground/5',
+                )}
+              >
+                <DepartmentIcon department={department} size="sm" />
+                <span className="min-w-0 flex-1 break-words">{department.nome}</span>
+                {isActive && <Check className="size-4 shrink-0" aria-hidden="true" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }

@@ -199,6 +199,34 @@ describe('Pendências da seleção de departamento (Postgres)', () => {
     expect(dono?.paraClassificar).toBeGreaterThan(0);
   });
 
+  it('should count one shared as vencido in both departamentos, and for classificar only in the owner', async () => {
+    modoUso = MODO_USO.GED;
+    await manager.query('SAVEPOINT compartilhado');
+    try {
+      const quem = token('todos os departamentos');
+      const de = async () =>
+        Object.fromEntries((await dashboard.getPendencias(quem)).map((linha) => [linha.departamentoId, linha]));
+      const antes = await de();
+      const { id } = await manager.save(Document, {
+        nome: 'Compartilhado', nivelAcesso: 'RESTRITO', departamentoId: DEPARTAMENTOS.dono, validade: VENCIDA,
+        dataDocumento: new Date(), faseDesde: new Date(), numeroProtocolo: '2095/900000',
+        arquivoNome: 'd.pdf', arquivoChave: 'documentos/compartilhado.pdf', arquivoMimeType: 'application/pdf', arquivoTamanho: 1,
+      });
+      await manager.insert(DocumentAccessDepartment, { documentId: id, departamentoId: DEPARTAMENTOS.adicional, tipo: 'EDICAO' });
+      const depois = await de();
+
+      const aumento = (departamentoId: string) => ({
+        vencidos: (depois[departamentoId]?.vencidos ?? 0) - (antes[departamentoId]?.vencidos ?? 0),
+        paraClassificar: (depois[departamentoId]?.paraClassificar ?? 0) - (antes[departamentoId]?.paraClassificar ?? 0),
+      });
+      expect(aumento(DEPARTAMENTOS.dono)).toEqual({ vencidos: 1, paraClassificar: 1 });
+      expect(aumento(DEPARTAMENTOS.adicional)).toEqual({ vencidos: 1, paraClassificar: 0 });
+      expect(aumento(DEPARTAMENTOS.outro)).toEqual({ vencidos: 0, paraClassificar: 0 });
+    } finally {
+      await manager.query('ROLLBACK TO SAVEPOINT compartilhado');
+    }
+  });
+
   it('should leave out an inactive departamento', async () => {
     modoUso = MODO_USO.GED;
     await manager.query('SAVEPOINT inativo');

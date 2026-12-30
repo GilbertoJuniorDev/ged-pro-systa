@@ -19,7 +19,7 @@ import {
   aguardandoDestinacaoSqlFragment,
   cicloDeVidaSqlParams,
 } from '../documents/ciclo-de-vida-sql';
-import { aplicarFiltroDeDocumentos } from '../documents/filtro-documentos';
+import { aplicarFiltroDeDocumentos, DEPARTAMENTOS_DO_DOCUMENTO_SQL } from '../documents/filtro-documentos';
 import type { ConsultaDeDocumentos } from '../documents/interfaces/document-repository.interface';
 import { aplicarFiltroDeDossies } from '../dossies/filtro-dossies';
 import type {
@@ -66,7 +66,7 @@ interface CriadosPorMesRow {
   readonly total: string;
 }
 
-/** O total de cada departamento. A chave nula são os itens sem departamento. */
+/** O total de cada departamento, pela coluna `departamento_id` do alias. A chave nula são os itens sem departamento. */
 async function porDepartamento<T extends ObjectLiteral>(
   qb: SelectQueryBuilder<T>,
   alias: string,
@@ -245,17 +245,20 @@ export class DashboardRepository implements IDashboardRepository {
     return avulsos + semClasse;
   }
 
-  // As mesmas condições de countVencidos, agrupadas: uma consulta para todos os departamentos.
+  // As mesmas condições de countVencidos, agrupadas: uma consulta para todos os departamentos. O compartilhado
+  // conta em cada um em que é listado.
   countVencidosPorDepartamento(
     acesso: Acesso,
     departamentoIds: readonly string[],
   ): Promise<ReadonlyMap<string, number>> {
     return porDepartamento(
-      this.documentos({ acesso, validade: FILTRO_VALIDADE.VENCIDOS }).andWhere(
-        'document.departamento_id = ANY(:pendenciasDeptos)',
+      this.documentos({ acesso, validade: FILTRO_VALIDADE.VENCIDOS }).innerJoin(
+        DEPARTAMENTOS_DO_DOCUMENTO_SQL,
+        'onde',
+        'onde.document_id = document.id AND onde.departamento_id = ANY(:pendenciasDeptos)',
         { pendenciasDeptos: departamentoIds },
       ),
-      'document',
+      'onde',
     ).then((totais) => new Map(departamentoIds.map((id) => [id, totais.get(id) ?? 0])));
   }
 
@@ -286,8 +289,9 @@ export class DashboardRepository implements IDashboardRepository {
     return this.documentos({ ...filtro, aptoTransferencia: true }).getCount();
   }
 
+  // Pendência da Gestão documental, como as filas: só no departamento dono.
   countAguardandoDestinacao(filtro: DashboardFiltro): Promise<number> {
-    return this.documentos(filtro)
+    return this.documentos({ ...filtro, soDoDono: true })
       .andWhere(aguardandoDestinacaoSqlFragment(), cicloDeVidaSqlParams())
       .getCount();
   }

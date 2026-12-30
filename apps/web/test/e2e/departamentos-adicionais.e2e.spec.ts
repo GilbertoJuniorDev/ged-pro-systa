@@ -9,12 +9,14 @@ import {
   type DepartmentListItemDto,
   type DocumentDto,
   type DossieDto,
+  type PaginatedResult,
   type TipoDocumentalDto,
 } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
 import { departamentoDaSessao, deTodosOsDepartamentos, pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { medir as medirPagina } from './support/medir';
 import { criarPerfil, darPerfis, removerPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
@@ -61,6 +63,13 @@ const tipoDe = (onde: Locator, departamento: string, tipo: string): Locator =>
   onde.getByRole('group', { name: `Tipo de acesso de ${departamento}` }).getByRole('radio', { name: tipo });
 const adicionaisNoDetalhe = (onde: Page): Locator =>
   onde.locator('dt', { hasText: /^Departamentos adicionais$/ }).locator('xpath=following-sibling::dd[1]');
+
+async function trocarDepartamento(onde: Page, nome: string): Promise<void> {
+  const tarja = onde.getByRole('region', { name: 'Departamento ativo' });
+  await tarja.getByRole('button', { name: 'Trocar departamento' }).click();
+  await tarja.getByRole('button', { name: nome, exact: true }).click();
+  await expect(tarja.getByText(nome, { exact: true })).toBeVisible();
+}
 
 async function salvar(onde: Page): Promise<void> {
   await onde.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click();
@@ -275,6 +284,49 @@ test('Arquivo: com Leitura só se vê; com Edição se gerencia, menos o que é 
   await salvar(page);
   await expect(page.getByRole('region', { name: 'Dados do arquivo' })).toContainText('Mudado pelo departamento adicional');
   await expect(adicionaisNoDetalhe(page)).toHaveText(`${ativo.nome}Edição`);
+});
+
+test('Documentos: o compartilhado está uma vez na lista de cada departamento, com o selo só no adicional', async () => {
+  test.setTimeout(240_000);
+  const busca = `/documents?view=documentos&q=${encodeURIComponent(documento.nome)}`;
+  const linha = (onde: Page): Locator => onde.getByRole('main').locator('tbody').getByRole('row');
+  const selo = `Compartilhado por ${outro.nome}`;
+  const total = (onde: Page): Locator =>
+    onde.getByRole('region', { name: 'Indicadores dos documentos' }).getByRole('link', { name: /^Total/ });
+
+  for (const modoUso of [MODO_USO.RED, MODO_USO.GED]) {
+    if (modo) await passarAoModo(admin, modo, modoUso);
+    // A pessoa só tem perfil no adicional.
+    await page.goto(busca);
+    await expect(linha(page)).toHaveCount(1);
+    await expect(linha(page)).toContainText(documento.nome);
+    await expect(linha(page)).toContainText(selo);
+    await expect(total(page)).toContainText('1');
+    await medirPagina(page, 'main', `compartilhado-${modoUso.toLowerCase()}`, page.getByText(selo));
+    await page.goto('/');
+    await expect(page.getByRole('main').getByRole('link').filter({ hasText: documento.nome })).toContainText(selo);
+    await medirPagina(page, 'main', `compartilhado-dashboard-${modoUso.toLowerCase()}`, page.getByText(selo).first());
+
+    // Quem acessa os dois o vê uma vez em cada, e sem o selo no do dono.
+    await dono.goto(busca);
+    await expect(linha(dono)).toHaveCount(1);
+    await expect(linha(dono)).toContainText(selo);
+    await trocarDepartamento(dono, outro.nome);
+    await dono.goto(busca);
+    await expect(linha(dono)).toHaveCount(1);
+    await expect(linha(dono)).toContainText(documento.nome);
+    await expect(linha(dono)).not.toContainText('Compartilhado');
+    if (modoUso === MODO_USO.GED) {
+      // O que está pendente é do dono.
+      const naTransferencia = (id: string) =>
+        comoAdmin<PaginatedResult<DocumentDto>>(
+          'GET', `/documents?departamentoId=${id}&fase=CORRENTE&soDoDono=true&search=${encodeURIComponent(documento.nome)}`,
+        ).then(({ total: quantos }) => quantos);
+      expect([await naTransferencia(outro.id), await naTransferencia(ativo.id)]).toEqual([1, 0]);
+    }
+    await trocarDepartamento(dono, ativo.nome);
+  }
+  if (modo) await passarAoModo(admin, modo, MODO_USO.RED);
 });
 
 test('Documento: com Leitura se vê e baixa; com Edição se edita, menos o que é do dono', async () => {

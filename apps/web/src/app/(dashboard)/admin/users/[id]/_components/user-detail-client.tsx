@@ -8,8 +8,6 @@ import { useRouter } from 'next/navigation';
 import type { UserDto } from '@/types';
 import { useUpdateUser } from '@/hooks/use-users';
 import { PessoaFisicaForm } from '@/components/admin/pessoa-fisica/pessoa-fisica-form';
-import { EnderecoList } from '@/components/admin/pessoa-fisica/endereco-list';
-import { TelefoneList } from '@/components/admin/pessoa-fisica/telefone-list';
 import { StatusDaConta } from '@/components/admin/status-da-conta';
 import { usePhysicalPerson } from '@/hooks/use-physical-person';
 import { PerfisTab } from './perfis-tab';
@@ -108,28 +106,9 @@ function PessoaFisicaTab({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h4 className="text-sm font-medium text-foreground mb-4">Dados Pessoais</h4>
-        <PessoaFisicaForm userId={userId} existingData={pessoaFisica} />
-      </div>
-
-      {pessoaFisica && (
-        <>
-          <div className="border-t border-border pt-6">
-            <EnderecoList userId={userId} />
-          </div>
-          <div className="border-t border-border pt-6">
-            <TelefoneList userId={userId} />
-          </div>
-        </>
-      )}
-
-      {!pessoaFisica && (
-        <p className="text-muted-foreground text-sm">
-          Preencha os dados pessoais acima para habilitar o cadastro de endereços e telefones.
-        </p>
-      )}
+    <div>
+      <h4 className="text-sm font-medium text-foreground mb-4">Dados Pessoais</h4>
+      <PessoaFisicaForm userId={userId} existingData={pessoaFisica} />
     </div>
   );
 }
