@@ -781,7 +781,8 @@ export interface SituacaoNaFila {
 }
 
 export type DossieNaFilaDto = DossieDto & SituacaoNaFila;
-export type DocumentoNaFilaDto = DocumentDto & SituacaoNaFila;
+// Sem `acoes`: na fila, quem diz se a pessoa pode classificar é o `impedimento`.
+export type DocumentoNaFilaDto = Omit<DocumentDto, 'acoes'> & SituacaoNaFila;
 
 export interface ItemNaoClassificado {
   readonly tipo: 'dossie' | 'documento';
@@ -1053,8 +1054,8 @@ export interface DocumentDto {
   readonly validade: string | null;
   // Validade anterior a hoje, pela regra do servidor. Não a recalcule na tela.
   readonly vencido: boolean;
-  // Nas listas e no detalhe: o que a pessoa pode fazer neste Documento, já decidido pela API.
-  readonly acoes?: readonly AcaoNoDocumento[];
+  // O que a pessoa pode fazer neste Documento, já decidido pela API.
+  readonly acoes: readonly AcaoNoDocumento[];
   /** O departamento dele está inativo: só leitura. Vem ao menos no item aberto sozinho. */
   readonly departamentoInativo?: boolean;
   // Só na listagem: o Dossiê, se o usuário pode abri-lo.

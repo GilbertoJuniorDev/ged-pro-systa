@@ -24,7 +24,7 @@ export function ExclusoesPendentesTable({
   onAprovar,
   onRecusar,
 }: Props) {
-  const podeDecidir = (doc: DocumentDto): boolean => doc.acoes?.includes('APROVAR_EXCLUSAO') === true;
+  const podeDecidir = (doc: DocumentDto): boolean => doc.acoes.includes('APROVAR_EXCLUSAO');
 
   return (
     <ListTable

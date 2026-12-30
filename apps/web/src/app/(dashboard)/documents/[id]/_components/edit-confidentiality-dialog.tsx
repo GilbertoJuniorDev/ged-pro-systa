@@ -75,7 +75,7 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
           <ConfidentialitySection
             value={field.value}
             onChange={field.onChange}
-            canManage={document.acoes?.includes('GERENCIAR_NIVEL_ACESSO') === true}
+            canManage={document.acoes.includes('GERENCIAR_NIVEL_ACESSO')}
             departamentoId={document.departamentoId}
             autor={
               document.protocoladoPorId && document.protocoladoPor

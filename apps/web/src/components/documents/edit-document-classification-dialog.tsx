@@ -36,11 +36,11 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   const { isGed } = useModoUso();
   const rotulo = isGed ? 'Classe' : 'Categoria';
   const nomeDepartamento = useDepartmentName();
-  const podeClassificar = document.acoes?.includes('CLASSIFICAR') === true;
+  const podeClassificar = document.acoes.includes('CLASSIFICAR');
   // Quem só classifica muda a Classe, e nem o departamento nem o Dossiê.
-  const podeEditar = document.acoes?.includes('EDITAR_DOCUMENTOS') === true;
+  const podeEditar = document.acoes.includes('EDITAR_DOCUMENTOS');
   // Quem o edita por um departamento adicional não muda o dono.
-  const podeMudarDepartamento = document.acoes?.includes('MUDAR_DEPARTAMENTO') === true;
+  const podeMudarDepartamento = document.acoes.includes('MUDAR_DEPARTAMENTO');
 
   // Documento ainda sem departamento: sugere o Departamento ativo, se a pessoa pode protocolar nele.
   const vaiReceberDepartamento = document.departamentoId === null && podeMudarDepartamento;

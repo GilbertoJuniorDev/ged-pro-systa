@@ -47,7 +47,7 @@ function Vago({ children = 'Não informado' }: { readonly children?: string }) {
 
 // Os nomes são de quem pode mudar as liberações; aos demais, nada aparece.
 function UsuariosLiberados({ document: { departamentoId, acoes, acessoUsuarioIds } }: { readonly document: DocumentDto }) {
-  const { data } = useOpcoesDeAcesso(departamentoId, acoes?.includes('GERENCIAR_NIVEL_ACESSO') === true);
+  const { data } = useOpcoesDeAcesso(departamentoId, acoes.includes('GERENCIAR_NIVEL_ACESSO'));
   const nomes = (data?.pessoas ?? []).filter(({ id }) => acessoUsuarioIds.includes(id)).map(({ nome }) => nome);
   if (nomes.length === 0) return null;
   return (

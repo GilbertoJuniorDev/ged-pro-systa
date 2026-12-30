@@ -128,7 +128,7 @@ export function CicloDeVida({ document, dossie, onAct }: Props) {
   const item =
     situacao === 'SEM_CLASSE' && podeDarClasse(document, temNoDepartamento('PROTOCOLAR')) ? itemAClassificar(document, dossie) : null;
   // As mesmas condições da lista de Transferências.
-  const podeTransferir = (situacao === 'APTO' || situacao === 'AGUARDANDO') && document.acoes?.includes('TRANSFERIR_RECOLHER');
+  const podeTransferir = (situacao === 'APTO' || situacao === 'AGUARDANDO') && document.acoes.includes('TRANSFERIR_RECOLHER');
   const botao =
     'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill border border-primary/40 px-4 text-sm font-medium text-primary transition-colors hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
