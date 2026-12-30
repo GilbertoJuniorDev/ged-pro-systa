@@ -55,7 +55,7 @@ const CASOS: readonly Caso[] = [
     completar: () => preencher(/^Sigla/, 'RH'),
     metodo: 'post',
     caminho: '/departments',
-    payload: { nome: 'Valor novo', sigla: 'RH', descricao: '', icone: null, cor: null },
+    payload: { nome: 'Valor novo', sigla: 'RH', descricao: '', icone: null, cor: null, responsavelId: null },
   },
   {
     nome: 'editar departamento',
@@ -64,7 +64,7 @@ const CASOS: readonly Caso[] = [
     enviar: 'Salvar',
     metodo: 'patch',
     caminho: `/departments/${FIN.id}`,
-    payload: { nome: 'Valor novo', sigla: 'FIN', descricao: '', icone: null, cor: null, isActive: true },
+    payload: { nome: 'Valor novo', sigla: 'FIN', descricao: '', icone: null, cor: null, responsavelId: null, isActive: true },
   },
   {
     nome: 'editar usuário',

@@ -36,6 +36,7 @@ export function EditDepartamentoDialog({ departamento, onClose }: Props) {
       descricao: departamento.descricao ?? '',
       icone: departamento.icone,
       cor: departamento.cor,
+      responsavelId: departamento.responsavel?.id ?? null,
     },
   });
 
@@ -60,7 +61,13 @@ export function EditDepartamentoDialog({ departamento, onClose }: Props) {
           register={register}
           control={control}
           errors={errors}
-          siglaHelp="Vale para Arquivos novos; os já criados mantêm o código atual."
+          siglaHelp={
+            departamento.siglaBloqueada
+              ? 'Não muda: o departamento já tem Arquivos, e o código deles usa esta sigla.'
+              : 'Muda até o primeiro Arquivo do departamento.'
+          }
+          siglaBloqueada={departamento.siglaBloqueada}
+          responsavel={departamento.responsavel}
         />
         <div className="flex items-center gap-3">
           <Checkbox
@@ -104,7 +111,7 @@ interface InativarDescricaoProps {
   readonly hasOther: boolean;
 }
 
-function InativarDescricao({ departamento, isActiveDepartment, hasOther }: InativarDescricaoProps) {
+export function InativarDescricao({ departamento, isActiveDepartment, hasOther }: InativarDescricaoProps) {
   const { nome, documentosCount } = departamento;
   const documentos =
     documentosCount === 0

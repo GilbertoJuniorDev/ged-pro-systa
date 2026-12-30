@@ -3,12 +3,18 @@
 import { useState } from 'react';
 import { Building2, Pencil, Trash2 } from 'lucide-react';
 import type { DepartmentListItemDto } from '@/types';
-import { useDepartments, useDeleteDepartment } from '@/hooks/use-departments';
+import { useActiveDepartment } from '@/hooks/use-active-department';
+import {
+  departamentoEmUso,
+  useDeleteDepartment,
+  useDepartments,
+  useUpdateDepartment,
+} from '@/hooks/use-departments';
 import { DepartmentIcon } from '@/components/departments/department-icon';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ListTable } from '@/components/ui/list-table';
 import { AtivoBadge } from '../ativo-badge';
-import { EditDepartamentoDialog } from './edit-departamento-dialog';
+import { EditDepartamentoDialog, InativarDescricao } from './edit-departamento-dialog';
 
 interface StatTileProps {
   label: string;
@@ -27,7 +33,6 @@ function StatTile({ label, value, accent }: StatTileProps) {
 
 export function DepartamentoList() {
   const { data: departamentos, isError } = useDepartments();
-  const deleteDepartamento = useDeleteDepartment();
   const [editTarget, setEditTarget] = useState<DepartmentListItemDto | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DepartmentListItemDto | null>(null);
 
@@ -58,6 +63,11 @@ export function DepartamentoList() {
             ),
           },
           { header: 'Sigla', cell: (d) => d.sigla, className: 'font-mono' },
+          {
+            header: 'Responsável',
+            cell: ({ responsavel }) =>
+              responsavel ? `${responsavel.nome}${responsavel.ativo ? '' : ' (inativo)'}` : '—',
+          },
           {
             header: 'Usuários',
             cell: (d) => d.usuariosCount.toLocaleString('pt-BR'),
@@ -93,22 +103,69 @@ export function DepartamentoList() {
       )}
 
       {deleteTarget && (
-        <ConfirmDialog
-          title="Remover departamento?"
-          description={
-            <>
-              O departamento <span className="font-medium text-foreground">&quot;{deleteTarget.nome}&quot;</span> será removido.
-              Usuários vinculados perderão o vínculo com este departamento.
-            </>
-          }
-          confirmLabel="Remover"
-          pendingLabel="Removendo…"
-          tone="danger"
-          isPending={deleteDepartamento.isPending}
-          onConfirm={() => deleteDepartamento.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(null) })}
-          onCancel={() => setDeleteTarget(null)}
-        />
+        <RemoverDepartamento departamento={deleteTarget} onClose={() => setDeleteTarget(null)} />
       )}
     </>
+  );
+}
+
+interface RemoverProps {
+  readonly departamento: DepartmentListItemDto;
+  readonly onClose: () => void;
+}
+
+/** Pergunta se remove. Se o departamento está em uso, diz o que há nele e oferece inativar. */
+function RemoverDepartamento({ departamento, onClose }: RemoverProps) {
+  const remove = useDeleteDepartment();
+  const update = useUpdateDepartment();
+  const { departmentId: activeId, departments } = useActiveDepartment();
+  const nome = <span className="font-medium text-foreground">&quot;{departamento.nome}&quot;</span>;
+
+  if (!departamentoEmUso(remove.error)) {
+    return (
+      <ConfirmDialog
+        title="Remover departamento?"
+        description={<>O departamento {nome} será removido.</>}
+        confirmLabel="Remover"
+        pendingLabel="Removendo…"
+        tone="danger"
+        isPending={remove.isPending}
+        onConfirm={() => remove.mutate(departamento.id, { onSuccess: onClose })}
+        onCancel={onClose}
+      />
+    );
+  }
+
+  const recusa = <p className="mb-2">{remove.error.message}</p>;
+  return departamento.isActive ? (
+    <ConfirmDialog
+      title="Inativar em vez de remover?"
+      description={
+        <>
+          {recusa}
+          <InativarDescricao
+            departamento={departamento}
+            isActiveDepartment={departamento.id === activeId}
+            hasOther={departments.some(({ id }) => id !== departamento.id)}
+          />
+        </>
+      }
+      confirmLabel="Inativar"
+      pendingLabel="Inativando…"
+      tone="danger"
+      isPending={update.isPending}
+      onConfirm={() => update.mutate({ id: departamento.id, payload: { isActive: false } }, { onSuccess: onClose })}
+      onCancel={onClose}
+    />
+  ) : (
+    <ConfirmDialog
+      title="Não é possível remover"
+      description={<>{recusa}<p>Ele já está inativo.</p></>}
+      confirmLabel="Entendi"
+      pendingLabel="Entendi"
+      isPending={false}
+      onConfirm={onClose}
+      onCancel={onClose}
+    />
   );
 }

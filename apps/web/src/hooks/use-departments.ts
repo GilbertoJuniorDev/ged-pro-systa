@@ -3,8 +3,13 @@
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '../lib/api-client';
-import type { DepartamentoDoUsuarioDto, PermissaoDaEmpresa } from '@ged/types';
+import { apiClient, type ApiError } from '../lib/api-client';
+import type {
+  DepartamentoDoUsuarioDto,
+  DepartamentoEmUsoDetails,
+  PermissaoDaEmpresa,
+  ResponsavelDoDepartamentoDto,
+} from '@ged/types';
 import { usePerfil } from './use-perfil';
 import { usePermissions } from './use-permissions';
 import type { DepartmentDto, DepartmentListItemDto, UpsertDepartmentInput } from '../types';
@@ -38,6 +43,26 @@ export function useDepartments(enabled: boolean = true) {
       }),
     enabled: enabled && !!session?.user?.accessToken,
   });
+}
+
+/** As pessoas que podem ser Responsável por um departamento: só as ativas. */
+export function useResponsaveisDeDepartamento() {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['departments', 'responsaveis'],
+    queryFn: () =>
+      apiClient.get<Pick<ResponsavelDoDepartamentoDto, 'id' | 'nome'>[]>('/departments/responsaveis', {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
+  });
+}
+
+/** Verdadeiro se a remoção foi recusada porque o departamento está em uso. */
+export function departamentoEmUso(error: unknown): error is ApiError {
+  const { statusCode, details } = (error ?? {}) as Partial<ApiError>;
+  return statusCode === 409 && Array.isArray((details as Partial<DepartamentoEmUsoDetails> | undefined)?.usos);
 }
 
 /** As que abrem `GET /departments` na API: basta uma. */
@@ -117,6 +142,8 @@ export function useDeleteDepartment() {
       toast.success('Departamento removido com sucesso!');
     },
     onError: (err) => {
+      // Em uso, a tela explica e oferece inativar.
+      if (departamentoEmUso(err)) return;
       const message = err instanceof Error ? err.message : 'Erro ao remover departamento';
       toast.error(message);
     },
