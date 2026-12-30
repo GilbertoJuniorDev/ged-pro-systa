@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { quantos } from '@/lib/quantos';
 import { usePopover } from './use-popover';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -184,7 +185,7 @@ export function MultiCombobox({
           {values.length > 0 && (
             <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2 text-xs">
               <span className="text-muted-foreground">
-                {values.length} {values.length === 1 ? 'selecionado' : 'selecionados'}
+                {quantos(values.length, 'selecionado', 'selecionados')}
               </span>
               <button
                 type="button"

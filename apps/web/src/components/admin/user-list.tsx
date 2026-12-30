@@ -22,6 +22,7 @@ import { useUsers, useToggleUserActive, useDeleteUser, useReenviarConvite } from
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { MenuAction } from '@/components/ui/action-menu';
 import { ListTable } from '@/components/ui/list-table';
+import { quantos } from '@/lib/quantos';
 import { DepartamentosDoUsuario } from './departamentos-do-usuario';
 import { EditUserDialog } from './edit-user-dialog';
 import { motivoParaNaoAgirNaConta, motivoParaNaoReenviar } from './perfis-do-usuario/perfis-escolhidos';
@@ -117,7 +118,7 @@ export function UserList() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-foreground">Usuários do sistema</h3>
-          {users && <p className="mt-0.5 text-xs text-muted-foreground">{users.length} {users.length === 1 ? 'usuário cadastrado' : 'usuários cadastrados'}</p>}
+          {users && <p className="mt-0.5 text-xs text-muted-foreground">{quantos(users.length, 'usuário cadastrado', 'usuários cadastrados')}</p>}
         </div>
         <Link
           href="/admin/users/new"

@@ -3,6 +3,7 @@
 import type { PaginatedResult } from '@/types';
 import { ListTable, type ListColumn } from '@/components/ui/list-table';
 import { Pagination } from '@/components/ui/pagination';
+import { quantos } from '@/lib/quantos';
 import { MOTIVO_DO_IMPEDIMENTO } from './impedimentos';
 import type { ItemDaFila } from './use-selecao-da-fila';
 
@@ -22,8 +23,7 @@ interface Props<T extends ItemDaFila> {
 }
 
 function tempoSemClasse(dias: number): string {
-  if (dias === 0) return 'desde hoje';
-  return dias === 1 ? 'há 1 dia' : `há ${dias} dias`;
+  return dias === 0 ? 'desde hoje' : `há ${quantos(dias, 'dia', 'dias')}`;
 }
 
 /** Uma lista da fila Classificar documentos, com seleção para o lote e ação por item. */

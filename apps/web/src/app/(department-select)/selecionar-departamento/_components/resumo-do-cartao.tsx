@@ -1,11 +1,9 @@
 import type { PendenciasDoDepartamentoDto } from '@ged/types';
 import { cn } from '@/lib/utils';
+import { quantos } from '@/lib/quantos';
 
 /** As pendências de um cartão. `contando` e `indisponivel`: ainda, ou afinal, não se sabe quantas são. */
 export type PendenciasDoCartao = PendenciasDoDepartamentoDto | 'contando' | 'indisponivel';
-
-const quantos = (total: number, um: string, varios: string): string =>
-  `${total.toLocaleString('pt-BR')} ${total === 1 ? um : varios}`;
 
 /** Nulo: a pessoa não abre nenhuma das listas, e não há o que dizer. */
 function textoDasPendencias(pendencias: PendenciasDoCartao): { texto: string; haPendencias: boolean } | null {

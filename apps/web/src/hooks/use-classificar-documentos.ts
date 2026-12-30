@@ -3,6 +3,7 @@
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { quantos } from '@/lib/quantos';
 import { apiClient, ApiError } from '../lib/api-client';
 import type {
   ClassificacaoEmLoteResult,
@@ -68,8 +69,8 @@ export function useFilaDocumentos(filtro: FiltroFilaDocumentos) {
 /** "1 dossiê e 2 documentos"; o que for zero não aparece. */
 export function contarItens(dossies: number, documentos: number): string {
   return [
-    dossies > 0 && `${dossies} ${dossies === 1 ? 'dossiê' : 'dossiês'}`,
-    documentos > 0 && `${documentos} ${documentos === 1 ? 'documento' : 'documentos'}`,
+    dossies > 0 && quantos(dossies, 'dossiê', 'dossiês'),
+    documentos > 0 && quantos(documentos, 'documento', 'documentos'),
   ]
     .filter(Boolean)
     .join(' e ');

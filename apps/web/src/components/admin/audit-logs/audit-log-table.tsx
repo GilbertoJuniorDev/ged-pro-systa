@@ -7,6 +7,7 @@ import type { AuditLogFilters as Filters } from '@/hooks/use-audit-logs';
 import { useAuditLogs } from '@/hooks/use-audit-logs';
 import { ListTable } from '@/components/ui/list-table';
 import { Pagination } from '@/components/ui/pagination';
+import { quantos } from '@/lib/quantos';
 import { separarAlteracoes } from './audit-changes';
 import { AuditLogDialog, ITEM_SIGILOSO } from './audit-log-dialog';
 import { AuditLogFilters } from './audit-log-filters';
@@ -18,7 +19,7 @@ function resumoDasAlteracoes(log: AuditLogDto): string {
   if (log.itemSigiloso) return 'Ocultas';
   if (log.dadosAnteriores === null && log.dadosNovos === null) return '—';
   const total = separarAlteracoes(log).alterados.length;
-  return total === 0 ? 'Nenhuma' : `${total} ${total === 1 ? 'campo' : 'campos'}`;
+  return total === 0 ? 'Nenhuma' : quantos(total, 'campo', 'campos');
 }
 
 /** De um usuário, o nome; dos demais, o ID. */

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { DepartmentListItemDto, UserDto } from '@/types';
+import { quantos } from '@/lib/quantos';
 
 const VISIVEIS = 3;
 
@@ -20,7 +21,7 @@ export function DepartamentosDoUsuario({ user, acessaTodos, departamentos }: Pro
 
   if (acessaTodos) return 'Todos';
   if (total === 0) return 'Nenhum';
-  if (!departamentos) return `${total} ${total === 1 ? 'departamento' : 'departamentos'}`;
+  if (!departamentos) return quantos(total, 'departamento', 'departamentos');
 
   const nomes = departamentos
     .flatMap(({ id, nome, isActive }) => {
@@ -46,7 +47,7 @@ export function DepartamentosDoUsuario({ user, acessaTodos, departamentos }: Pro
           aria-label={
             isOpen
               ? `Mostrar menos departamentos de ${user.name}`
-              : `Mais ${ocultos} ${ocultos === 1 ? 'departamento' : 'departamentos'} de ${user.name}`
+              : `Mais ${quantos(ocultos, 'departamento', 'departamentos')} de ${user.name}`
           }
           onClick={() => setIsOpen((prev) => !prev)}
           className="-ml-3 inline-flex min-h-11 cursor-pointer items-center rounded-pill px-3 text-xs font-medium text-primary transition-colors hover:bg-foreground/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"

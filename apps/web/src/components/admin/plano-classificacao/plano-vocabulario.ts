@@ -1,4 +1,5 @@
 import { useModoUso } from '@/hooks/use-modo-uso';
+import { quantos } from '@/lib/quantos';
 
 const GED = {
   titulo: 'Plano de Classificação',
@@ -12,7 +13,7 @@ const GED = {
   nadaEncontrado: 'Nenhuma Classe encontrada.',
   erro: 'Não foi possível carregar o Plano de Classificação.',
   selecione: 'Selecione uma Classe para ver os dados dela.',
-  encontradas: (n: number) => (n === 1 ? '1 Classe encontrada' : `${n} Classes encontradas`),
+  encontradas: (n: number) => quantos(n, 'Classe encontrada', 'Classes encontradas'),
   soRemove: 'Só é possível remover Classe sem filhas, sem Temporalidade e sem itens classificados.',
 } as const;
 
@@ -29,7 +30,7 @@ const RED: { readonly [K in keyof typeof GED]: (typeof GED)[K] extends string ? 
   nadaEncontrado: 'Nenhuma categoria encontrada.',
   erro: 'Não foi possível carregar as categorias.',
   selecione: 'Selecione uma categoria para ver os dados dela.',
-  encontradas: (n) => (n === 1 ? '1 categoria encontrada' : `${n} categorias encontradas`),
+  encontradas: (n) => quantos(n, 'categoria encontrada', 'categorias encontradas'),
   soRemove: 'Só é possível remover categoria sem subcategorias e sem itens.',
 };
 
