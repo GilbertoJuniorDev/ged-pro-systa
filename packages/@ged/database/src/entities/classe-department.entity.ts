@@ -26,7 +26,7 @@ export class ClasseDepartment {
   @Column({ name: 'departamento_id', type: 'uuid' })
   departamentoId!: string;
 
-  @ManyToOne(() => Department, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Department, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'departamento_id' })
   departamento!: Department;
 
