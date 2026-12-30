@@ -13,7 +13,6 @@ import {
 import type { NivelAcesso, DestinacaoFinal, DocumentFase } from '@ged/database';
 import { FILTRO_VALIDADE } from '@ged/types';
 import { FUSO_DA_INSTANCIA } from '@ged/utils';
-import type { Acesso } from '../acesso/acesso';
 import { aplicarFiltroDeArquivos } from '../arquivos/filtro-arquivos';
 import {
   aguardandoDestinacaoSqlFragment,

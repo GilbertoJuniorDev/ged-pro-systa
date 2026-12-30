@@ -76,7 +76,7 @@ function relacoesPedidas(relations: NonNullable<Busca['relations']>): ReadonlyMa
 
 /** O que as colunas de `users` valem quando não se informa nada. */
 const PADRAO_DO_USUARIO: Linha = {
-  convitePendente: false, conviteExpiraEm: null, conviteEnviadoEm: null, ultimoAcessoEm: null,
+  superAdmin: false, convitePendente: false, conviteExpiraEm: null, conviteEnviadoEm: null, ultimoAcessoEm: null,
 };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

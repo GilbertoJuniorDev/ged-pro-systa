@@ -12,7 +12,6 @@ import {
   NIVEL_ACESSO,
   Temporalidade,
   UNIDADE_PRAZO,
-  User,
 } from '@ged/database';
 import type { DocumentFase, EventoInicio, NivelAcesso, UnidadePrazo } from '@ged/database';
 import { DashboardRepository } from '@/modules/dashboard/dashboard.repository';

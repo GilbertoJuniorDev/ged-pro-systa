@@ -10,6 +10,12 @@ const BASE_ENV: Record<string, unknown> = {
 };
 
 describe('validate (env)', () => {
+  it('should take the empty initial Super Admin of the Docker Compose files as not given', () => {
+    const lidas = validate({ ...BASE_ENV, SEED_ADMIN_EMAIL: '', SEED_ADMIN_PASSWORD: '' });
+    expect([lidas.SEED_ADMIN_EMAIL, lidas.SEED_ADMIN_PASSWORD]).toEqual([undefined, undefined]);
+    expect(() => validate({ ...BASE_ENV, SEED_ADMIN_PASSWORD: 'curta' })).toThrow('SEED_ADMIN_PASSWORD');
+  });
+
   describe('S3_FORCE_PATH_STYLE', () => {
     it('should default to false when the variable is absent', () => {
       expect(validate(BASE_ENV).S3_FORCE_PATH_STYLE).toBe(false);

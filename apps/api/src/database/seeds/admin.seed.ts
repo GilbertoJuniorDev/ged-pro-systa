@@ -9,7 +9,8 @@ export async function seedAdmin(dataSource: DataSource): Promise<void> {
   const logger = new Logger('SeedAdmin');
   const userRepo = dataSource.getRepository(User);
 
-  const email = (process.env.SEED_ADMIN_EMAIL ?? DEFAULT_ADMIN_EMAIL).trim();
+  const informado = process.env.SEED_ADMIN_EMAIL?.trim() ?? '';
+  const email = informado.length > 0 ? informado : DEFAULT_ADMIN_EMAIL;
   const password = process.env.SEED_ADMIN_PASSWORD ?? '';
 
   const existing = await userRepo.findOne({ where: { email: Raw((coluna) => `LOWER(${coluna}) = LOWER(:email)`, { email }) } });

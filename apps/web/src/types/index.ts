@@ -1,4 +1,4 @@
-import type { AuthTokensResponse, JwtPayload, MeResponseDto, ModoUso, PermissaoDaEmpresa } from '@ged/types';
+import type { AuthTokensResponse, MeResponseDto, ModoUso, PermissaoDaEmpresa } from '@ged/types';
 import type { SessionDepartment } from '@/lib/active-department';
 import type { SessionError } from '@/lib/session-expiry';
 

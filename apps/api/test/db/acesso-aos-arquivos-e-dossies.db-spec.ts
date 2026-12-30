@@ -3,7 +3,6 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   Arquivo,
   ArquivoDepartment,
-  Department,
   Document,
   DocumentAccessUser,
   Dossie,

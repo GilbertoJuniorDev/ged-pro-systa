@@ -61,6 +61,8 @@ services:
     environment:
       NODE_ENV: production
       SEED_ADMIN: ${SEED_ADMIN:-false}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       PORT: 3333
       # A API é publicada direto na rede, sem proxy: o IP do visitante é o da conexão
       TRUST_PROXY: '0'
