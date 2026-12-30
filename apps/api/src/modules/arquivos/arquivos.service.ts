@@ -230,10 +230,9 @@ export class ArquivosService {
   }
 
   async create(dados: CreateArquivoInput, user: JwtPayload): Promise<Arquivo> {
-    const departamentoId = dados.departamentoId.toLowerCase();
+    const { departamentoId } = dados;
     const data = {
       ...dados,
-      departamentoId,
       departamentosAdicionais: adicionaisPedidos(dados.departamentosAdicionais ?? [], departamentoId, []),
     };
     const acesso = await this.contaAtual.acesso(user);

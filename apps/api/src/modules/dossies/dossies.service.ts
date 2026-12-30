@@ -173,8 +173,7 @@ export class DossiesService {
     return this.carregarPara(() => [], id, await this.contaAtual.acesso(user));
   }
 
-  async create(dados: CreateDossieData, user: JwtPayload): Promise<Dossie> {
-    const data = { ...dados, departamentoId: dados.departamentoId.toLowerCase() };
+  async create(data: CreateDossieData, user: JwtPayload): Promise<Dossie> {
     const acesso = await this.contaAtual.acesso(user);
     exigir(
       acoesDoPedido(

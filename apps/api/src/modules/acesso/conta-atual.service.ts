@@ -55,6 +55,7 @@ export class ContaAtualService {
    * recusa, também a quem acessa todos. Nas rotas, use por `@ExigeDepartamento`.
    */
   async exigirDepartamento(departamentoId: string, user: JwtPayload): Promise<void> {
+    // Chega antes do `EntradaPipe`, que deixa os ids em minúsculas.
     const id = departamentoId.toLowerCase();
     const alcanca = temNoDepartamento(await this.acesso(user), 'VISUALIZAR', id);
     if (!alcanca || !(await this.dataSource.manager.existsBy(Department, { id, isActive: true }))) {
