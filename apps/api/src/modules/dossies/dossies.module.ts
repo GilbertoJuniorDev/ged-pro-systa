@@ -2,6 +2,7 @@ import { Module as NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Dossie, Department, Document } from '@ged/database';
 import { DossiesRepository } from './dossies.repository';
+import { AtualizarDossieUseCase } from './use-cases/atualizar-dossie.use-case';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import { DossiesController } from './dossies.controller';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
@@ -23,6 +24,7 @@ import { NivelAcessoModule } from '../nivel-acesso/nivel-acesso.module';
   providers: [
     { provide: DOSSIE_REPOSITORY, useClass: DossiesRepository },
     DossiesService,
+    AtualizarDossieUseCase,
   ],
   exports: [DossiesService],
 })

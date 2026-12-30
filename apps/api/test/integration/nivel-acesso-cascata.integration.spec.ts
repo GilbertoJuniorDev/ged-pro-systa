@@ -19,6 +19,8 @@ import { ArquivosService, ARQUIVO_REPOSITORY } from '@/modules/arquivos/arquivos
 import { CreateArquivoUseCase } from '@/modules/arquivos/use-cases/create-arquivo.use-case';
 import { DossiesController } from '@/modules/dossies/dossies.controller';
 import { DossiesService, DOSSIE_REPOSITORY } from '@/modules/dossies/dossies.service';
+import { AtualizarArquivoUseCase } from '@/modules/arquivos/use-cases/atualizar-arquivo.use-case';
+import { AtualizarDossieUseCase } from '@/modules/dossies/use-cases/atualizar-dossie.use-case';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ClassesService } from '@/modules/classes/classes.service';
@@ -183,9 +185,11 @@ describe('Nível de acesso em cascata (integration)', () => {
         return Promise.resolve(Array.isArray(dados) ? salvas : salvas[0]);
       }),
     };
+    // Uma transação dentro da outra é a mesma.
+    Object.assign(manager, { transaction: (trabalho: (m: object) => Promise<unknown>) => trabalho(manager) });
     const dataSource = {
       manager,
-      transaction: jest.fn((trabalho: (m: typeof manager) => Promise<unknown>) => trabalho(manager)),
+      transaction: jest.fn((trabalho: (m: object) => Promise<unknown>) => trabalho(manager)),
     };
 
     const arquivoRepository = {
@@ -225,6 +229,8 @@ describe('Nível de acesso em cascata (integration)', () => {
       providers: [
         ArquivosService,
         DossiesService,
+        AtualizarArquivoUseCase,
+        AtualizarDossieUseCase,
         NivelAcessoCascataService,
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         // Classe fora do escopo deste teste (coberta em classificacao-documentos-dossies).

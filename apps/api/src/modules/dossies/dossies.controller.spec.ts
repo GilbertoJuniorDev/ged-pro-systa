@@ -1,5 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Department } from '@ged/database';
 import type { Dossie } from '@ged/database';
@@ -7,6 +7,7 @@ import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { ClassesService } from '../classes/classes.service';
+import { AtualizarDossieUseCase } from './use-cases/atualizar-dossie.use-case';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { DossiesController } from './dossies.controller';
@@ -96,6 +97,8 @@ describe('DossiesController', () => {
         { provide: AuditLogsService, useValue: auditLogsService },
         contaDoToken,
         { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
+        AtualizarDossieUseCase,
+        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({}) } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
       ],

@@ -41,8 +41,13 @@ export class NivelAcessoCascataService {
   ) {}
 
   // O contêiner é relido na transação, com trava, para a cascata não correr com outra escrita.
-  async aplicarAoArquivo(arquivoId: string, nivel: NivelAcesso): Promise<AlteracaoNivelAcesso[]> {
-    return this.dataSource.transaction(async (manager) => {
+  // Com `nesta`, tudo acontece na transação dela.
+  async aplicarAoArquivo(
+    arquivoId: string,
+    nivel: NivelAcesso,
+    nesta: Pick<EntityManager, 'transaction'> = this.dataSource,
+  ): Promise<AlteracaoNivelAcesso[]> {
+    return nesta.transaction(async (manager) => {
       const arquivo = await manager.findOne(Arquivo, {
         where: { id: arquivoId },
         lock: { mode: 'pessimistic_write' },
@@ -60,8 +65,12 @@ export class NivelAcessoCascataService {
     });
   }
 
-  async aplicarAoDossie(dossieId: string, nivel: NivelAcesso): Promise<AlteracaoNivelAcesso[]> {
-    return this.dataSource.transaction(async (manager) => {
+  async aplicarAoDossie(
+    dossieId: string,
+    nivel: NivelAcesso,
+    nesta: Pick<EntityManager, 'transaction'> = this.dataSource,
+  ): Promise<AlteracaoNivelAcesso[]> {
+    return nesta.transaction(async (manager) => {
       const dossie = await manager.findOne(Dossie, {
         where: { id: dossieId },
         lock: { mode: 'pessimistic_write' },

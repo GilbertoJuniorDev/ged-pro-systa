@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, type EntityManager } from 'typeorm';
 import { Document, DOCUMENT_FASE, DOSSIE_STATUS, Dossie } from '@ged/database';
 import type { Acesso } from '../acesso/acesso';
 import { arquivosVisiveisSql } from '../acesso/acesso-ao-arquivo-e-dossie';
@@ -62,9 +62,9 @@ export class DossiesRepository implements IDossieRepository {
     });
   }
 
-  async update(id: string, data: UpdateDossieData): Promise<Dossie> {
-    await this.repo.update(id, data);
-    return this.repo.findOneOrFail({ where: { id } });
+  async update(id: string, data: UpdateDossieData, manager: EntityManager = this.repo.manager): Promise<Dossie> {
+    await manager.update(Dossie, id, data);
+    return manager.findOneOrFail(Dossie, { where: { id } });
   }
 
   async delete(id: string, semClasseDesde: Date | null): Promise<void> {
@@ -83,8 +83,9 @@ export class DossiesRepository implements IDossieRepository {
     id: string,
     classeId: string,
     temporalidadeId: string | null,
+    nesta: EntityManager = this.repo.manager,
   ): Promise<void> {
-    await this.repo.manager.transaction(async (manager) => {
+    await nesta.transaction(async (manager) => {
       await manager.update(Dossie, id, { classeId, temporalidadeId: null });
       // Documento em Dossiê não tem Classe própria; só a versão aplicada muda.
       await manager.update(Document, { dossieId: id }, { classeId: null, temporalidadeId });

@@ -29,6 +29,8 @@ import { TransformInterceptor } from '@/common/interceptors/transform.intercepto
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
+import { AtualizarArquivoUseCase } from '@/modules/arquivos/use-cases/atualizar-arquivo.use-case';
+import { AtualizarDossieUseCase } from '@/modules/dossies/use-cases/atualizar-dossie.use-case';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
@@ -503,6 +505,8 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
         { provide: UploadDocumentUseCase, useValue: { execute: jest.fn() } },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: { execute: jest.fn() } },
         { provide: AuditLogsService, useValue: { log: auditLog } },
+        AtualizarArquivoUseCase,
+        AtualizarDossieUseCase,
         { provide: NivelAcessoCascataService, useValue: {} },
         {
           provide: ModoUsoService,

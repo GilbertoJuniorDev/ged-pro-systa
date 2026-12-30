@@ -65,6 +65,8 @@ import { DOSSIE_REPOSITORY, DossiesService } from '@/modules/dossies/dossies.ser
 import { EnderecamentoService } from '@/modules/enderecamento/enderecamento.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
+import { AtualizarArquivoUseCase } from '@/modules/arquivos/use-cases/atualizar-arquivo.use-case';
+import { AtualizarDossieUseCase } from '@/modules/dossies/use-cases/atualizar-dossie.use-case';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { SubscriptionService } from '@/modules/subscription/subscription.service';
@@ -156,6 +158,8 @@ export class AppDeDocumentos {
         ClassificarEmLoteUseCase,
         DossiesService,
         ArquivosService,
+        AtualizarArquivoUseCase,
+        AtualizarDossieUseCase,
         NivelAcessoCascataService,
         JwtStrategy,
         { provide: APP_GUARD, useClass: JwtAuthGuard },

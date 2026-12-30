@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Repository, type EntityManager } from 'typeorm';
 import {
   ARQUIVO_STATUS,
   Arquivo,
@@ -86,9 +86,9 @@ export class ArquivosRepository implements IArquivoRepository {
     return rows.map(({ id }) => id);
   }
 
-  async update(id: string, data: UpdateArquivoData): Promise<Arquivo> {
-    await this.repo.update(id, data);
-    return this.repo.findOneOrFail({ where: { id }, relations: RELACOES });
+  async update(id: string, data: UpdateArquivoData, manager: EntityManager = this.repo.manager): Promise<Arquivo> {
+    await manager.update(Arquivo, id, data);
+    return manager.findOneOrFail(Arquivo, { where: { id }, relations: RELACOES });
   }
 
   async delete(id: string): Promise<void> {
@@ -224,8 +224,12 @@ export class ArquivosRepository implements IArquivoRepository {
     return users.map((user) => ({ id: user.id, nome: user.name }));
   }
 
-  async syncAdicionais(arquivoId: string, adicionais: readonly AdicionalNoAcesso[]): Promise<void> {
-    await this.arquivoDepartmentRepo.manager.transaction(async (manager) => {
+  async syncAdicionais(
+    arquivoId: string,
+    adicionais: readonly AdicionalNoAcesso[],
+    nesta: EntityManager = this.repo.manager,
+  ): Promise<void> {
+    await nesta.transaction(async (manager) => {
       await exigirDestinos(manager, queEntram(adicionais, await manager.findBy(ArquivoDepartment, { arquivoId })));
       await manager.delete(ArquivoDepartment, { arquivoId });
       if (adicionais.length === 0) return;

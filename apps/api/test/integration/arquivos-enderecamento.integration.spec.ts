@@ -2,7 +2,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import * as request from 'supertest';
 import { ConfigModule } from '@nestjs/config';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
+import { AtualizarArquivoUseCase } from '@/modules/arquivos/use-cases/atualizar-arquivo.use-case';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '@/modules/classes/classes.service';
 import { podeNoArquivo } from '@/modules/acesso/acesso-ao-arquivo-e-dossie';
@@ -267,6 +268,8 @@ describe('Arquivo no Endereçamento (integration)', () => {
         { provide: ENDERECAMENTO_REPOSITORY, useValue: enderecamentos },
         { provide: CreateArquivoUseCase, useValue: createArquivoUseCase },
         { provide: getRepositoryToken(Department), useValue: { find: jest.fn().mockResolvedValue([]) } },
+        AtualizarArquivoUseCase,
+        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({}) } },
         {
           provide: NivelAcessoCascataService,
           useValue: { aplicarAoArquivo: jest.fn() },

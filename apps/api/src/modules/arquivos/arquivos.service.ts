@@ -35,11 +35,12 @@ import {
   type AdicionalNoAcesso,
 } from '../acesso/departamentos-adicionais';
 import { NIVEIS_CONFIDENCIAIS } from '../nivel-acesso/nivel-acesso';
-import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '../classes/classes.service';
 import { EnderecamentoService } from '../enderecamento/enderecamento.service';
 import type { AlteracaoNivelAcesso } from '../nivel-acesso/nivel-acesso-cascata.service';
+import { AtualizarArquivoUseCase } from './use-cases/atualizar-arquivo.use-case';
 import { CreateArquivoUseCase } from './use-cases/create-arquivo.use-case';
+import { ARQUIVO_REPOSITORY } from './interfaces/arquivo-repository.interface';
 import type {
   FixacaoTemporalidade,
   IArquivoRepository,
@@ -51,7 +52,7 @@ import type {
   ResponsavelArquivo,
 } from './interfaces/arquivo-repository.interface';
 
-export const ARQUIVO_REPOSITORY = 'ARQUIVO_REPOSITORY';
+export { ARQUIVO_REPOSITORY };
 
 export interface CreateArquivoInput {
   readonly nome: string;
@@ -104,7 +105,7 @@ export class ArquivosService {
     @InjectRepository(Department)
     private readonly departmentRepository: Repository<Department>,
     private readonly createArquivoUseCase: CreateArquivoUseCase,
-    private readonly nivelAcessoCascata: NivelAcessoCascataService,
+    private readonly atualizarArquivoUseCase: AtualizarArquivoUseCase,
     private readonly classesService: ClassesService,
     private readonly enderecamentoService: EnderecamentoService,
     private readonly contaAtual: ContaAtualService,
@@ -274,24 +275,19 @@ export class ArquivosService {
     const atuais = await this.arquivoRepository.findAdicionais(current.id);
     assertNadaEntraEmInativo(acesso, departamentosAdicionais ?? [], atuais);
 
-    if (departamentosAdicionais !== undefined) {
-      const pedidos = adicionaisPedidos(departamentosAdicionais ?? [], current.departamentoId, atuais);
-      if (!mesmosAdicionais(pedidos, atuais)) {
-        await this.arquivoRepository.syncAdicionais(current.id, pedidos);
-      }
-    }
-
-    const hasScalarChanges = Object.values(scalar).some((value) => value !== undefined);
-    const arquivo = hasScalarChanges
-      ? await this.arquivoRepository.update(current.id, scalar)
-      : await this.carregar(current.id);
-
+    const pedidos =
+      departamentosAdicionais === undefined
+        ? atuais
+        : adicionaisPedidos(departamentosAdicionais ?? [], current.departamentoId, atuais);
     const nivelAlvo = nivelAcesso ?? current.nivelAcesso;
-    if (nivelAlvo === current.nivelAcesso) {
-      return { arquivo, alteracoesEmCascata: [] };
-    }
-    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoArquivo(current.id, nivelAlvo);
-    return { arquivo: await this.carregar(current.id), alteracoesEmCascata };
+    const mudaDeNivel = nivelAlvo !== current.nivelAcesso;
+
+    const { arquivo, alteracoesEmCascata } = await this.atualizarArquivoUseCase.execute(current.id, {
+      dados: Object.values(scalar).some((value) => value !== undefined) ? scalar : undefined,
+      departamentosAdicionais: mesmosAdicionais(pedidos, atuais) ? undefined : pedidos,
+      nivelAcesso: mudaDeNivel ? nivelAlvo : undefined,
+    });
+    return { arquivo: arquivo && !mudaDeNivel ? arquivo : await this.carregar(current.id), alteracoesEmCascata };
   }
 
   // Encerrar o Arquivo vale como encerramento dos seus Dossiês ainda abertos: inicia a

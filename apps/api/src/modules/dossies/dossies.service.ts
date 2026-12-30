@@ -32,8 +32,9 @@ import {
   assertNaoMenosRestritoQueOPai,
   maisRestrito,
 } from '../nivel-acesso/nivel-acesso';
-import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import type { AlteracaoNivelAcesso } from '../nivel-acesso/nivel-acesso-cascata.service';
+import { AtualizarDossieUseCase } from './use-cases/atualizar-dossie.use-case';
+import { DOSSIE_REPOSITORY } from './interfaces/dossie-repository.interface';
 import type {
   IDossieRepository,
   DossieQueryFilter,
@@ -42,7 +43,7 @@ import type {
   UpdateDossieData,
 } from './interfaces/dossie-repository.interface';
 
-export const DOSSIE_REPOSITORY = 'DOSSIE_REPOSITORY';
+export { DOSSIE_REPOSITORY };
 
 // Classe é tratada à parte do update simples: trocar a Classe reclassifica os documentos.
 export interface UpdateDossieInput extends UpdateDossieData {
@@ -72,7 +73,7 @@ export class DossiesService {
     @Inject(ARQUIVO_REPOSITORY)
     private readonly arquivoRepository: IArquivoRepository,
     private readonly classesService: ClassesService,
-    private readonly nivelAcessoCascata: NivelAcessoCascataService,
+    private readonly atualizarDossieUseCase: AtualizarDossieUseCase,
     private readonly modoUsoService: ModoUsoService,
     private readonly contaAtual: ContaAtualService,
   ) {}
@@ -238,27 +239,17 @@ export class DossiesService {
     }
     const classificacao = reclassificar
       ? await this.classesService.resolverClassificacao(classeId, current.departamentoId)
-      : null;
+      : undefined;
+    const mudaDeNivel = nivelAlvo !== current.nivelAcesso;
 
-    let dossie = current;
-    if (classificacao) {
-      await this.dossieRepository.reclassificar(
-        current.id,
-        classificacao.classeId,
-        classificacao.temporalidadeId,
-      );
-    }
-    if (Object.values(dados).some((value) => value !== undefined)) {
-      dossie = await this.dossieRepository.update(current.id, dados);
-    } else if (classificacao) {
-      dossie = await this.carregar(current.id);
-    }
-
-    if (nivelAlvo === current.nivelAcesso) {
-      return { dossie, alteracoesEmCascata: [] };
-    }
-    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoDossie(current.id, nivelAlvo);
-    return { dossie: await this.carregar(current.id), alteracoesEmCascata };
+    const { dossie, alteracoesEmCascata } = await this.atualizarDossieUseCase.execute(current.id, {
+      dados: Object.values(dados).some((value) => value !== undefined) ? dados : undefined,
+      classificacao,
+      nivelAcesso: mudaDeNivel ? nivelAlvo : undefined,
+    });
+    if (dossie && !mudaDeNivel) return { dossie, alteracoesEmCascata };
+    const mudou = mudaDeNivel || classificacao !== undefined;
+    return { dossie: mudou ? await this.carregar(current.id) : current, alteracoesEmCascata };
   }
 
   // Encerrar inicia a contagem por ENCERRAMENTO_DOSSIE e fixa a versão vigente da

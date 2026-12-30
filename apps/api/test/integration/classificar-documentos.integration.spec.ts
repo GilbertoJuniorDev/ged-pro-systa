@@ -26,6 +26,7 @@ import { TransformInterceptor } from '@/common/interceptors/transform.intercepto
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
+import { AtualizarDossieUseCase } from '@/modules/dossies/use-cases/atualizar-dossie.use-case';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
@@ -478,6 +479,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
           },
         },
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
+        AtualizarDossieUseCase,
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         {
           provide: ModoUsoService,
