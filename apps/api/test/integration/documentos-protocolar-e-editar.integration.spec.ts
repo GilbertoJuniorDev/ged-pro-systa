@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { Logger } from '@nestjs/common';
-import { Classe, Department, Dossie, Temporalidade } from '@ged/database';
+import { Classe, Department, DocumentAccessUser, Dossie, Temporalidade } from '@ged/database';
 import { ACOES_NO_DOCUMENTO, type CodigoPermissao } from '@ged/types';
 import { AppDeDocumentos, TIPO_DOCUMENTAL_ID, idDoCaso as caso } from '../fakes/app-de-documentos';
 import { TIPO, pdf } from '../fixtures/conteudos';
@@ -175,6 +175,54 @@ describe('Protocolar e editar Documentos (integration)', () => {
       await pedir('get', id, 'gestor no dono').expect(200);
       await pedir('get', id, 'sem perfil').expect(200);
       await pedir('get', id, 'só edita no dono').expect(404);
+    });
+
+    describe('for who already opens the Sigilosos of the departamento by perfil', () => {
+      const QUEM = 'gestor com sigilosos no dono';
+      const eu = idDaPessoa(QUEM);
+      const outra = idDaPessoa('sem perfil');
+
+      it.each([
+        ['choosing someone else', { accessUserIds: [outra] }, [outra]],
+        ['sending themselves too', { accessUserIds: [outra, eu] }, [outra]],
+        ['choosing nobody', { accessUserIds: [] }, []],
+        ['not saying who', {}, []],
+      ])('should not release them on raising the level, %s', async (_caso, dados, pessoas) => {
+        const id = caso('Restrito');
+
+        await alterar(id, QUEM, { nivelAcesso: 'SIGILOSO', ...dados }).expect(200);
+
+        expect(app.liberacoes(id).pessoas).toEqual(pessoas);
+        await pedir('get', id, QUEM).expect(200);
+      });
+
+      it('should keep the release they already had, and give none on another change', async () => {
+        const id = caso('Sigiloso');
+        await alterar(id, QUEM, { accessUserIds: [outra] }).expect(200);
+        expect(app.liberacoes(id).pessoas).toEqual([outra]);
+
+        banco.inserir(DocumentAccessUser, { documentId: id, usuarioId: eu });
+        await alterar(id, QUEM, { accessUserIds: [outra] }).expect(200);
+        expect(app.liberacoes(id).pessoas.sort()).toEqual([outra, eu].sort());
+      });
+
+      it('should release them when the Documento goes, in the same pedido, where the perfil does not open it', async () => {
+        app.darPerfil(QUEM, OUTRO, ['VISUALIZAR', 'PROTOCOLAR']);
+        const id = caso('Restrito');
+
+        await alterar(id, QUEM, { departamentoId: OUTRO, nivelAcesso: 'SIGILOSO', accessUserIds: [outra] }).expect(200);
+
+        expect(app.liberacoes(id).pessoas.sort()).toEqual([outra, eu].sort());
+        await pedir('get', id, QUEM).expect(200);
+      });
+    });
+
+    it('should still ask for someone when the perfil of who raises it does not open it', async () => {
+      const id = caso('Restrito');
+
+      await alterar(id, 'gestor no dono', { nivelAcesso: 'SIGILOSO', accessUserIds: [] }).expect(400);
+
+      expect(app.gravado(id).nivelAcesso).toBe('RESTRITO');
     });
   });
 

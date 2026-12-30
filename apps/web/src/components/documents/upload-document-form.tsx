@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { nomeDoDocumentoPeloFicheiro } from '@ged/utils';
 import type { DocumentoProtocoladoDto } from '@/types';
 import { useActiveDepartment } from '@/hooks/use-active-department';
+import { useAuth } from '@/hooks/use-auth';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { usePermissions } from '@/hooks/use-permissions';
 import { FormSection } from '@/components/ui/form-section';
@@ -29,6 +30,7 @@ interface Props {
 
 export function UploadDocumentForm({ onRegistrado }: Props) {
   const envio = useEnvioDoProtocolo(onRegistrado);
+  const { user } = useAuth();
   const { department: ativo } = useActiveDepartment();
   // O departamento em que o formulário foi aberto. Trocado em outra aba, a tela fica com o que foi
   // digitado (ver `useDepartmentSwitch`), e o envio espera a pessoa dizer para onde vai.
@@ -68,6 +70,11 @@ export function UploadDocumentForm({ onRegistrado }: Props) {
     setDestino(ativo);
     // Eram do outro departamento.
     for (const campo of ['arquivoId', 'dossieId', 'classeId'] as const) setValue(campo, '', { shouldDirty: true });
+    // No outro, o perfil talvez não abra os Sigilosos: a API tira a liberação se não for preciso.
+    const acesso = getValues('confidentiality');
+    if (acesso.nivelAcesso === 'SIGILOSO' && user?.id) {
+      setValue('confidentiality', { ...acesso, accessUserIds: [...new Set([user.id, ...acesso.accessUserIds])] });
+    }
   }
 
   // Com outros campos inválidos o onSubmit não roda: avisa da falta do documento também.

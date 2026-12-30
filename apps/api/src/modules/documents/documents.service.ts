@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, Repository, type EntityManager } from 'typeorm';
 import {
   DESTINACAO_FINAL,
   Document,
@@ -609,6 +609,7 @@ export class DocumentsService {
 
       let nivelAcesso = current.nivelAcesso;
       if (managesConfidentiality) {
+        await travarComoLido(manager, current);
         const result = await this.applyConfidentiality.execute(
           {
             documentId: id,
@@ -939,6 +940,18 @@ interface Classificacao {
   readonly classeId: string | null;
   readonly temporalidadeId: string | null;
   readonly classeEfetivaId: string | null;
+}
+
+/**
+ * Trava o Documento até o fim da transação: duas pessoas mudando quem o abre esperam uma pela outra, e as
+ * escolhas das duas não se misturam. Com outro nível ou departamento, o que foi conferido já não vale.
+ */
+async function travarComoLido(manager: EntityManager, lido: Document): Promise<void> {
+  const atual = await manager.findOne(Document, { where: { id: lido.id }, lock: { mode: 'pessimistic_write' } });
+  if (!atual) throw new NotFoundException('Documento não encontrado');
+  if (atual.nivelAcesso !== lido.nivelAcesso || atual.departamentoId !== lido.departamentoId) {
+    throw new ConflictException('Outra pessoa alterou este documento agora. Abra-o de novo antes de salvar.');
+  }
 }
 
 // Quem abre o Documento, aqui e no portal: mudar qualquer um exige gerenciar o Nível de acesso.

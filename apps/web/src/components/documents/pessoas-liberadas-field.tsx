@@ -27,18 +27,35 @@ function listar(nomes: readonly string[]): string {
   return emLista.format([...nomes.slice(0, MAXIMO_DE_NOMES), `mais ${mais} pessoas`]);
 }
 
+function fraseDasLiberadas(nomes: readonly string[], comigo: boolean, soEstas: boolean): string {
+  if (nomes.length > 1) return `Vão poder abrir este documento: ${listar(nomes)}.`;
+  if (comigo) return `${soEstas ? 'Só você' : 'Você'} vai poder abrir este documento.`;
+  return `Vai poder abrir este documento: ${listar(nomes)}.`;
+}
+
+function fraseDosPerfis(nomes: readonly string[], soEstes: boolean): string {
+  const abrem = nomes.length === 1 ? 'abre' : 'abrem';
+  const inicio = soEstes ? `Só ${abrem} este documento` : `Também ${abrem}`;
+  return `${inicio}, porque o perfil no departamento acessa os sigilosos: ${listar(nomes)}.`;
+}
+
 /** Quem é liberado para abrir e baixar um Documento Sigiloso, e quem vai poder abri-lo assim. */
 export function PessoasLiberadasField({ opcoes, autor, values, onChange, error }: Props) {
   const { user } = useAuth();
   const euId = user?.id ?? '';
   const pessoas = opcoes?.pessoas ?? [];
   const outras = values.filter((id) => id !== euId);
+  // Quem já abre os Sigilosos pelo perfil não precisa de liberação; a que já tem continua. A API segue a mesma regra.
+  const euAbroPeloPerfil = opcoes?.abremSigilosos.some(({ id }) => id === euId) ?? false;
+  const euNaLista = values.includes(euId) || !euAbroPeloPerfil;
   // Conta desativada não é oferecida, mas a já liberada continua.
   const ocultas = opcoes ? outras.filter((id) => !pessoas.some((p) => p.id === id)) : [];
   const escolhidas = outras.filter((id) => !ocultas.includes(id));
 
   const nomesDasLiberadas = pessoas.filter(({ id }) => escolhidas.includes(id)).map(({ nome }) => nome);
+  const vaoAbrir = [...(euNaLista ? ['você'] : []), ...nomesDasLiberadas];
   const pelosPerfis = (opcoes?.abremSigilosos ?? []).filter(({ id }) => id !== euId && !values.includes(id));
+  const abremPeloPerfil = [...(euNaLista ? [] : ['você']), ...pelosPerfis.map(({ nome }) => nome)];
   const autorFicaDeFora =
     autor !== undefined &&
     autor.id !== euId &&
@@ -52,19 +69,21 @@ export function PessoasLiberadasField({ opcoes, autor, values, onChange, error }
         <label htmlFor="acesso-pessoas" className="mb-1 block text-sm text-muted-foreground">
           Usuários com acesso
         </label>
-        <div className="mb-2 flex flex-wrap items-center gap-1.5">
-          <span
-            title="Quem escolhe o acesso de um documento Sigiloso fica sempre na lista"
-            className="inline-flex items-center gap-1 rounded-md bg-foreground/10 px-2 py-1 text-xs font-medium text-foreground"
-          >
-            <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
-            Você{user?.name ? ` (${user.name})` : ''}
-          </span>
-        </div>
+        {euNaLista && (
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <span
+              title="Quem escolhe o acesso não pode ficar sem abrir o documento"
+              className="inline-flex items-center gap-1 rounded-md bg-foreground/10 px-2 py-1 text-xs font-medium text-foreground"
+            >
+              <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+              Você{user?.name ? ` (${user.name})` : ''}
+            </span>
+          </div>
+        )}
         <MultiCombobox
           id="acesso-pessoas"
           values={escolhidas}
-          onValuesChange={(ids) => onChange([...(euId ? [euId] : []), ...ids, ...ocultas])}
+          onValuesChange={(ids) => onChange([...(euNaLista && euId ? [euId] : []), ...ids, ...ocultas])}
           options={pessoas
             .filter(({ id }) => id !== euId)
             .map(({ id, nome, email }) => ({ value: id, label: `${nome} (${email})` }))}
@@ -89,16 +108,8 @@ export function PessoasLiberadasField({ opcoes, autor, values, onChange, error }
       {opcoes && (
         <div aria-live="polite">
           <InfoNote>
-            <p>
-              {nomesDasLiberadas.length > 0
-                ? `Vão poder abrir este documento: ${listar(['você', ...nomesDasLiberadas])}.`
-                : `${pelosPerfis.length === 0 ? 'Só você' : 'Você'} vai poder abrir este documento.`}
-            </p>
-            {pelosPerfis.length > 0 && (
-              <p>
-                {`Também ${pelosPerfis.length === 1 ? 'abre' : 'abrem'}, porque o perfil no departamento acessa os sigilosos: ${listar(pelosPerfis.map(({ nome }) => nome))}.`}
-              </p>
-            )}
+            {vaoAbrir.length > 0 && <p>{fraseDasLiberadas(vaoAbrir, euNaLista, abremPeloPerfil.length === 0)}</p>}
+            {abremPeloPerfil.length > 0 && <p>{fraseDosPerfis(abremPeloPerfil, vaoAbrir.length === 0)}</p>}
             {autorFicaDeFora && (
               <p className="font-medium">{`${autor.nome}, que protocolou este documento, não vai mais poder abri-lo.`}</p>
             )}
