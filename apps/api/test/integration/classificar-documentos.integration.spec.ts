@@ -730,16 +730,19 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
       const pasta = dossie({ classeId });
       const noDossie = documento({ dossieId: pasta.id });
 
-      await http()
+      // A mensagem vai também para os Logs de erro: diz o que houve, e não o nome do item.
+      const { body: recusaDoDossie } = await http()
         .post('/classificar-documentos')
         .set('Authorization', token())
         .send({ classeId, dossieIds: [classificado.id] })
         .expect(409);
-      await http()
+      expect(recusaDoDossie.error.message).toBe('O Dossiê já está classificado');
+      const { body: recusaDoDocumento } = await http()
         .post('/classificar-documentos')
         .set('Authorization', token())
         .send({ classeId, documentIds: [noDossie.id] })
         .expect(409);
+      expect(recusaDoDocumento.error.message).toBe('O documento não está na fila Classificar documentos');
 
       expect(banco.dossies.get(classificado.id)?.classeId).toBe(outraClasse);
     });
@@ -812,7 +815,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
       expect(body.error.details).toEqual({
         itensNaoClassificados: [
           { tipo: 'dossie', id: encerrado.id, motivo: expect.stringContaining('Dossiê encerrado') },
-          { tipo: 'documento', id: classificado.id, motivo: expect.stringContaining('"Já tem"') },
+          { tipo: 'documento', id: classificado.id, motivo: 'O documento não está na fila Classificar documentos' },
           { tipo: 'documento', id: inexistente, motivo: 'Documento não encontrado' },
         ],
       });
