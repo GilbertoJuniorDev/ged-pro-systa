@@ -1,8 +1,8 @@
-import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { Agent } from 'http';
@@ -26,8 +26,9 @@ import {
   UserDepartment,
 } from '@ged/database';
 import { CABECALHO_DEPARTAMENTO_ATIVO, type CodigoPermissao, type Escopo, type TipoDeAcesso } from '@ged/types';
-import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
+import { AllExceptionsFilter } from '@/common/filters/all-exceptions.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
+import { configurarHttp } from '@/config/configurar-http';
 import { AcessoModule } from '@/modules/acesso/acesso.module';
 import { AuditLogsController } from '@/modules/audit-logs/audit-logs.controller';
 import { AuditLogsRepository, type AuditLogFilter } from '@/modules/audit-logs/audit-logs.repository';
@@ -62,6 +63,7 @@ import { DashboardService } from '@/modules/dashboard/dashboard.service';
 import { DASHBOARD_REPOSITORY } from '@/modules/dashboard/interfaces/dashboard-repository.interface';
 import { DossiesController } from '@/modules/dossies/dossies.controller';
 import { DOSSIE_REPOSITORY, DossiesService } from '@/modules/dossies/dossies.service';
+import { ErrorLogsService } from '@/modules/error-logs/error-logs.service';
 import { EnderecamentoService } from '@/modules/enderecamento/enderecamento.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
@@ -108,7 +110,7 @@ export class AppDeDocumentos {
   listados: readonly Document[] = [];
   readonly dashboard = new DashboardVazio();
   modoUso: 'RED' | 'GED' = MODO_USO.GED;
-  private app: INestApplication | undefined;
+  private app: NestExpressApplication | undefined;
   private endereco = '';
   // As mesmas conexões servem a todos os pedidos: as matrizes fazem milhares, e cada uma nova gasta uma porta.
   private readonly conexoes = new Agent({ keepAlive: true });
@@ -124,7 +126,7 @@ export class AppDeDocumentos {
     };
     const moduleRef = await Test.createTestingModule({
       imports: [
-        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({ JWT_SECRET })] }),
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => ({ JWT_SECRET, TRUST_PROXY: false })] }),
         PassportModule,
         JwtModule.register({ secret: JWT_SECRET }),
         {
@@ -164,6 +166,8 @@ export class AppDeDocumentos {
         JwtStrategy,
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: ModoUsoGuard },
+        { provide: APP_FILTER, useClass: AllExceptionsFilter },
+        { provide: ErrorLogsService, useValue: { log: () => Promise.resolve() } },
         {
           provide: DOCUMENT_REPOSITORY,
           useValue: {
@@ -235,9 +239,8 @@ export class AppDeDocumentos {
         },
       ],
     }).compile();
-    this.app = moduleRef.createNestApplication();
-    this.app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    this.app.useGlobalFilters(new HttpExceptionFilter());
+    this.app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
+    configurarHttp(this.app);
     await this.app.listen(0, '127.0.0.1');
     this.endereco = await this.app.getUrl();
   }
@@ -413,9 +416,14 @@ export class AppDeDocumentos {
 
   semSessao(metodo: 'get' | 'post' | 'patch' | 'delete', caminho: string): request.Test {
     if (!this.app) throw new Error('App não iniciada');
-    return request(this.endereco)
+    const pedido = request(this.endereco)
       [metodo](caminho.startsWith('/') ? caminho : `/documents${caminho && `/${caminho}`}`)
       .agent(this.conexoes);
+    // O corpo chega como a web o lê: o que deu certo sai do envelope, como em `apiClient`.
+    pedido.on('response', (resposta: request.Response) => {
+      if (resposta.body?.success === true) resposta.body = resposta.body.data;
+    });
+    return pedido;
   }
 }
 
