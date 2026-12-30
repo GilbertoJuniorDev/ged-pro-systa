@@ -644,4 +644,28 @@ describe('Dar perfis às pessoas (integration)', () => {
       expect(registros()).toEqual([]);
     });
   });
+
+  describe('departamento inativo', () => {
+    it('should give no new perfil there, neither a first one nor another', async () => {
+      vincular(ana, rh, consulta);
+      rh.isActive = false;
+      fin.isActive = false;
+
+      const primeiro = await editar(ada, ana, { departamentos: [em(rh, consulta), em(fin, consulta)] }).expect(400);
+      await editar(ada, ana, { departamentos: [em(rh, gestor)] }).expect(400);
+
+      expect(primeiro.body.error.message).toBe('O departamento Financeiro está inativo e não recebe perfis novos');
+      expect(perfisDe(ana).departamentos).toEqual({ [rh.id]: consulta.id });
+    });
+
+    it('should keep what was already there, and let it be removed', async () => {
+      vincular(ana, rh, consulta);
+      rh.isActive = false;
+
+      await editar(ada, ana, { departamentos: [em(rh, consulta), em(fin, consulta)] }).expect(200);
+      await editar(ada, ana, { departamentos: [em(fin, consulta)] }).expect(200);
+
+      expect(perfisDe(ana).departamentos).toEqual({ [fin.id]: consulta.id });
+    });
+  });
 });

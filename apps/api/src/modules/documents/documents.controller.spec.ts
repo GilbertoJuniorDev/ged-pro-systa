@@ -112,6 +112,7 @@ const alcanceCom = (liberacoes: LiberacoesDeAcesso) => () => ({
   veODossie: true,
   acoes: ['EDITAR_DOCUMENTOS'] as const,
   liberacoes,
+  departamentoInativo: false,
 });
 
 describe('DocumentsController', () => {
@@ -127,6 +128,7 @@ describe('DocumentsController', () => {
         veODossie: departamentoId === 'dept-1',
         acoes: departamentoId === 'dept-1' ? ['BAIXAR'] : [],
         liberacoes: SEM_LIBERACOES,
+        departamentoInativo: false,
       })),
       findOne: jest.fn(),
       upload: jest.fn(),

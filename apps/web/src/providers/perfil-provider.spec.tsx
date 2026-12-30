@@ -54,7 +54,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   user = {
     id: 'u1', accessToken: 't', role: 'VIEWER', permissoesDaEmpresa: [], modoUso: 'GED',
-    departamentoAtivo: FIN, temDepartamentos: true,
+    departamentoAtivo: FIN, temDepartamentos: true, veDepartamentoInativo: false,
   };
   jest.mocked(useSession as jest.Mock).mockImplementation(() => ({ data: { user }, status: 'authenticated', update }));
 });

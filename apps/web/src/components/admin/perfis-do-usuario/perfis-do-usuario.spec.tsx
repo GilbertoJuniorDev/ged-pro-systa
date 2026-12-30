@@ -112,6 +112,10 @@ it('should keep an inactive departamento in sight while the person has a perfil 
   await abrir({ atual: { perfilEmpresaId: null, departamentos: [{ departamentoId: 'velho', perfilId: CONSULTA }] } });
   expect(campo('Extinto (inativo)')).toHaveAccessibleDescription('Consulta');
   expect(screen.queryByRole('button', { name: /Arquivo morto/ })).not.toBeInTheDocument();
+
+  fireEvent.click(campo('Extinto (inativo)'));
+  expect(opcao('Sem acesso')).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'Gestor' })).not.toBeInTheDocument();
 });
 
 it('should offer disabled, with the reason, a perfil that cannot be granted in that place', async () => {

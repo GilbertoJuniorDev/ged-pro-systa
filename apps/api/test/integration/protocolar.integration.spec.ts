@@ -132,6 +132,7 @@ function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
       const current = banco.documents.get(id);
       if (current) banco.documents.set(id, { ...current, ...data });
     },
+    find: async () => [{ id: DEPT, isActive: true }],
     findOne: async (_entity: unknown, { where }: { where: { id: string } }) =>
       banco.carregarDocumento(where.id),
     findOneOrFail: async (_entity: unknown, { where }: { where: { id: string } }) =>

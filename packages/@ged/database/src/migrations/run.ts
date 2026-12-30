@@ -56,6 +56,7 @@ import { CorrigirNomesComAcento1782950525000 } from './1782950525000-CorrigirNom
 import { CreatePerfis1782951080000 } from './1782951080000-CreatePerfis';
 import { CpfOpcional1782951081000 } from './1782951081000-CpfOpcional';
 import { LeituraOuEdicao1782951090000 } from './1782951090000-LeituraOuEdicao';
+import { RegrasDoDepartamento1782951092000 } from './1782951092000-RegrasDoDepartamento';
 import { ConviteEUltimoAcesso1782951094000 } from './1782951094000-ConviteEUltimoAcesso';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
@@ -124,6 +125,7 @@ const dataSource = new DataSource({
     CreatePerfis1782951080000,
     CpfOpcional1782951081000,
     LeituraOuEdicao1782951090000,
+    RegrasDoDepartamento1782951092000,
     ConviteEUltimoAcesso1782951094000,
   ],
   migrationsTableName: 'migrations',

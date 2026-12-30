@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/hooks/use-auth';
 import { usePerfil } from '@/hooks/use-perfil';
@@ -28,12 +28,13 @@ export function DashboardShell({ user, children }: DashboardShellProps) {
   const { user: sessionUser } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { contentVersion, isResetting, ...departmentSwitch } = useDepartmentSwitch();
   const { perfil, falhou, tentarDeNovo } = usePerfil();
   // Sem o perfil não se sabe o que a pessoa pode: a tela de trabalho espera por ele.
   const needsPerfil = perfil === null && !isSettingsPath(pathname);
   // O middleware cobre as navegações; aqui, a aba parada cujo departamento perdeu o acesso.
-  const needsSelection = sessionUser != null && needsDepartmentSelection(sessionUser, pathname);
+  const needsSelection = sessionUser != null && needsDepartmentSelection(sessionUser, pathname, searchParams);
 
   useEffect(() => {
     if (needsSelection) router.replace(DEPARTMENT_SELECTION_ROUTE);

@@ -8,16 +8,13 @@ function makeDataSource(options: { sigla: string; maxSequencia: number | null })
     getRawOne: jest.fn().mockResolvedValue({ max: options.maxSequencia }),
   };
   const manager = {
+    find: jest.fn().mockResolvedValue([{ id: 'dep-1', nome: 'Financeiro', sigla: options.sigla, isActive: true }]),
     query: jest.fn().mockResolvedValue(undefined),
     createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
     create: jest.fn((_entity: unknown, data: object) => data),
     save: jest.fn((_entity: unknown, data: object) => Promise.resolve({ id: 'arq-1', ...data })),
   };
   return {
-    manager: {
-      findOne: jest.fn().mockResolvedValue({ id: 'dep-1', nome: 'Financeiro', sigla: options.sigla }),
-      findBy: jest.fn().mockResolvedValue([]),
-    },
     transaction: jest.fn((cb: (m: typeof manager) => Promise<unknown>) => cb(manager)),
   };
 }

@@ -281,6 +281,7 @@ function fakeDataSource(banco: Banco) {
         if (casa) tabela.set(id, { ...row, ...data });
       }
     },
+    find: async () => [{ id: DEPT, isActive: true }],
     findOne: async (entity: unknown, { where }: { where: { id: string } }) =>
       entity === Dossie
         ? (banco.dossies.get(where.id) ?? null)

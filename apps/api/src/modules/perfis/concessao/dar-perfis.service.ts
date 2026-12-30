@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { In, type EntityManager } from 'typeorm';
-import { Department, Perfil, ROLE, User, UserDepartment } from '@ged/database';
+import { type Department, Perfil, ROLE, User, UserDepartment } from '@ged/database';
 import {
   ESCOPO,
   type ConcessaoDto,
@@ -11,6 +11,7 @@ import {
   type PerfisDoUsuarioInput,
 } from '@ged/types';
 import { lerAcesso, type Acesso } from '../../acesso/acesso';
+import { travarDepartamentos } from '../../acesso/departamento-de-destino';
 import { papelAntigo } from '../../acesso/ponte-modelo-antigo';
 import { lerModoUso } from '../../modo-uso/ler-modo-uso';
 import { nomesDasPermissoes, permissoesQueFaltam, type Alcance } from './regras-de-concessao';
@@ -49,8 +50,8 @@ export class DarPerfisService {
       throw new BadRequestException('O Super Admin não recebe perfis');
     }
 
-    const perfis = await this.carregar(manager, Perfil, trocas.flatMap((t) => [t.anteriorId, t.novoId]));
-    const departamentos = await this.carregar(manager, Department, trocas.map((t) => t.departamentoId));
+    const perfis = await this.perfis(manager, trocas.flatMap((t) => [t.anteriorId, t.novoId]));
+    const departamentos = await travarDepartamentos(manager, trocas.flatMap((t) => t.departamentoId ?? []));
 
     const modoUso = await lerModoUso(manager);
     const mudancas = trocas.map(({ departamentoId, anteriorId, novoId }): MudancaDePerfil => {
@@ -62,6 +63,9 @@ export class DarPerfisService {
         throw new BadRequestException('Perfil não encontrado');
       }
       const anterior = anteriorId === null ? null : (perfis.get(anteriorId) ?? null);
+      if (novo && departamento?.isActive === false) {
+        throw new BadRequestException(`O departamento ${departamento.nome} está inativo e não recebe perfis novos`);
+      }
       for (const perfil of [anterior, novo]) {
         if (perfil) this.exigirPoderConceder(autor, perfil, departamento, modoUso);
       }
@@ -136,15 +140,9 @@ export class DarPerfisService {
     ];
   }
 
-  private async carregar<T extends Perfil | Department>(
-    manager: EntityManager,
-    entidade: new () => T,
-    ids: readonly (string | null)[],
-  ): Promise<ReadonlyMap<string, T>> {
-    const itens = await manager.find<Perfil | Department>(entidade, {
-      where: { id: In([...new Set(ids.filter((id) => id !== null))]) },
-    });
-    return new Map(itens.map((item) => [item.id, item as T]));
+  private async perfis(manager: EntityManager, ids: readonly (string | null)[]): Promise<ReadonlyMap<string, Perfil>> {
+    const perfis = await manager.findBy(Perfil, { id: In([...new Set(ids.filter((id) => id !== null))]) });
+    return new Map(perfis.map((perfil) => [perfil.id, perfil]));
   }
 
   private async gravar(manager: EntityManager, alvo: User, trocas: readonly Troca[]): Promise<void> {

@@ -175,8 +175,34 @@ export interface DepartmentDto {
   /** `null` = cor neutra. */
   readonly cor: DepartmentColor | null;
   readonly isActive: boolean;
+  /** A quem recorrer; nulo quando não há. Não dá permissão nenhuma. */
+  readonly responsavel: ResponsavelDoDepartamentoDto | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+export interface ResponsavelDoDepartamentoDto {
+  readonly id: string;
+  readonly nome: string;
+  /** Falso: foi desativado depois de indicado. */
+  readonly ativo: boolean;
+}
+
+/** O que ainda usa um departamento e impede a remoção dele: só o tipo de coisa, nunca quais. */
+export const USOS_DO_DEPARTAMENTO = {
+  PESSOAS: 'pessoas com perfil nele',
+  ARQUIVOS: 'Arquivos',
+  DOSSIES: 'Dossiês',
+  DOCUMENTOS: 'Documentos, inclusive na Lixeira',
+  COMPARTILHAMENTOS: 'itens compartilhados com ele',
+  CLASSES: 'Classes restritas a ele',
+} as const;
+
+export type UsoDoDepartamento = keyof typeof USOS_DO_DEPARTAMENTO;
+
+/** `details` da recusa 409 ao remover um departamento em uso. */
+export interface DepartamentoEmUsoDetails {
+  readonly usos: readonly UsoDoDepartamento[];
 }
 
 /** Item de `GET /departments`. */
@@ -185,6 +211,8 @@ export interface DepartmentListItemDto extends DepartmentDto {
   readonly usuariosCount: number;
   /** Documentos do departamento fora da Lixeira. */
   readonly documentosCount: number;
+  /** Já há Arquivo: a sigla não muda mais. */
+  readonly siglaBloqueada: boolean;
 }
 
 export interface UpsertDepartmentInput {
@@ -193,6 +221,7 @@ export interface UpsertDepartmentInput {
   readonly descricao?: string | null;
   readonly icone?: DepartmentIcon | null;
   readonly cor?: DepartmentColor | null;
+  readonly responsavelId?: string | null;
   readonly isActive?: boolean;
 }
 
@@ -382,6 +411,8 @@ export interface MeResponseDto extends JwtPayload {
   readonly permissoesDaEmpresa: PermissaoDaEmpresa[];
   /** Só os não inativos, por nome. */
   readonly departamentos: readonly DepartamentoDoUsuarioDto[];
+  /** Há departamento inativo cujos itens a pessoa vê: abre por link o que ele guarda, só para leitura. */
+  readonly veDepartamentoInativo: boolean;
   readonly modoUso: ModoUso;
 }
 
@@ -742,6 +773,8 @@ export interface DossieDto {
   readonly documentsCount: number;
   // O que a pessoa conectada pode fazer nele.
   readonly acoes: readonly AcaoNoDossie[];
+  /** O departamento dele está inativo: só leitura. Vem ao menos no item aberto sozinho. */
+  readonly departamentoInativo?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -937,6 +970,8 @@ export interface ArquivoDto {
   readonly temDossies: boolean;
   // O que a pessoa conectada pode fazer nele.
   readonly acoes: readonly AcaoNoArquivo[];
+  /** O departamento dele está inativo: só leitura. Vem ao menos no item aberto sozinho. */
+  readonly departamentoInativo?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -1063,6 +1098,8 @@ export interface DocumentDto {
   readonly vencido: boolean;
   // Nas listas e no detalhe: o que a pessoa pode fazer neste Documento, já decidido pela API.
   readonly acoes?: readonly AcaoNoDocumento[];
+  /** O departamento dele está inativo: só leitura. Vem ao menos no item aberto sozinho. */
+  readonly departamentoInativo?: boolean;
   // Só na listagem: o Dossiê, se o usuário pode abri-lo.
   readonly dossie?: { readonly id: string; readonly nome: string } | null;
   // Só no detalhe: nome do departamento, mesmo inativo ou um a que o usuário não pertence.

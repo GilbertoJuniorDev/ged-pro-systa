@@ -17,7 +17,7 @@ export const uuid = (grupo: number, numero: number): string =>
   `${String(grupo).padStart(8, '0')}-0000-4000-8000-${String(numero).padStart(12, '0')}`;
 
 export const DEPARTAMENTOS = { dono: uuid(1, 1), adicional: uuid(1, 2), outro: uuid(1, 3) } as const;
-type Departamento = keyof typeof DEPARTAMENTOS;
+export type Departamento = keyof typeof DEPARTAMENTOS;
 
 interface Pessoa {
   readonly superAdmin?: boolean;
@@ -524,3 +524,23 @@ export function quemPode(caso: Caso, acao: 'VISUALIZAR' | AcaoNoDocumento): read
 }
 
 export const idDoDocumento = (caso: Caso): string => uuid(3, CASOS.indexOf(caso) + 1);
+
+/*
+ * Departamento inativo (spec #79, "Departamentos"): o que ele guarda continua a ser visto e baixado pelas mesmas
+ * pessoas, e ninguém altera, nem quem acessa todos. Como adicional, deixa de dar o que a Edição daria.
+ */
+export const INATIVOS = ['dono', 'adicional'] as const;
+
+/** Os casos em que o departamento inativo faz diferença. */
+export const casosComInativo = (inativo: (typeof INATIVOS)[number]): readonly Caso[] =>
+  CASOS.filter((caso) => caso.departamento === 'dono' && (inativo === 'dono' || caso.adicional !== undefined));
+
+export function quemPodeComInativo(
+  caso: Caso,
+  inativo: (typeof INATIVOS)[number],
+  acao: 'VISUALIZAR' | AcaoNoDocumento,
+): readonly NomeDaPessoa[] {
+  if (acao === 'VISUALIZAR' || acao === 'BAIXAR') return quemPode(caso, acao);
+  if (inativo === 'dono') return [];
+  return quemPode({ ...caso, editamPeloAdicional: undefined }, acao);
+}

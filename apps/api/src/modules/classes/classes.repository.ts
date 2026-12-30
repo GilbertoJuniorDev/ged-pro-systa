@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, type EntityManager } from 'typeorm';
 import { Classe, ClasseDepartment } from '@ged/database';
+import { exigirDestinos } from '../acesso/departamento-de-destino';
 import type {
   ClasseQueryFilter,
   ClasseRecord,
@@ -110,6 +111,9 @@ export class ClassesRepository implements IClasseRepository {
     classeId: string,
     departamentoIds: readonly string[],
   ): Promise<void> {
+    const jaTinha = await manager.findBy(ClasseDepartment, { classeId });
+    // Um inativo fica na Classe que já o tinha.
+    await exigirDestinos(manager, departamentoIds.filter((id) => !jaTinha.some((atual) => atual.departamentoId === id)));
     await manager.delete(ClasseDepartment, { classeId });
     if (departamentoIds.length > 0) {
       await manager.insert(

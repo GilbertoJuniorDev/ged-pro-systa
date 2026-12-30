@@ -23,7 +23,10 @@ import { DossiesService } from '@/modules/dossies/dossies.service';
 import {
   CASOS,
   DEPARTAMENTOS,
+  INATIVOS,
   NOMES_DAS_PESSOAS,
+  casosComInativo,
+  quemPodeComInativo,
   idDaPessoa,
   idDoDocumento,
   permissoesPorDepartamento,
@@ -146,6 +149,33 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
       await manager.query('ROLLBACK TO SAVEPOINT estado');
     }
   }
+
+  describe.each(INATIVOS)('with the departamento %s inactive', (inativo) => {
+    it('should list what each person saw before, with no changing action there', async () => {
+      await manager.query('SAVEPOINT inativo');
+      try {
+        await manager.update(Department, DEPARTAMENTOS[inativo], { isActive: false });
+        for (const nome of ATIVAS) {
+          const { data } = await documents.findAll({ dossieId, limit: 100 }, token(nome));
+          const alcanceDe = await documents.alcanceDe(data, token(nome));
+
+          expect({ nome, veem: data.map((d) => d.nome).sort() }).toEqual({ nome, veem: documentosQue(nome, 'VISUALIZAR') });
+          for (const acao of ACOES_NO_DOCUMENTO) {
+            const casos = casosComInativo(inativo);
+            const podem = data
+              .filter((d) => casos.some((caso) => caso.documento === d.nome) && alcanceDe(d).acoes.includes(acao))
+              .map((d) => d.nome);
+            const esperados = casos
+              .filter((caso) => quemPodeComInativo(caso, inativo, acao).includes(nome))
+              .map((caso) => caso.documento);
+            expect({ nome, acao, podem: podem.sort() }).toEqual({ nome, acao, podem: esperados.sort() });
+          }
+        }
+      } finally {
+        await manager.query('ROLLBACK TO SAVEPOINT inativo');
+      }
+    });
+  });
 
   describe.each(ATIVAS)('%s', (nome) => {
     it('should list and count exactly the documents this person sees', async () => {

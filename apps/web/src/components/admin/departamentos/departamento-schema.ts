@@ -17,6 +17,8 @@ export const departamentoSchema = z.object({
   // `null` = neutro.
   icone: z.enum(DEPARTMENT_ICONS).nullable(),
   cor: z.enum(DEPARTMENT_COLORS).nullable(),
+  // `null` = sem Responsável.
+  responsavelId: z.string().nullable(),
 });
 
 export type DepartamentoFormData = z.infer<typeof departamentoSchema>;

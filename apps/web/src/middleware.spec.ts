@@ -76,6 +76,20 @@ describe('middleware: Departamento ativo', () => {
     ).toBeNull();
   });
 
+  it('should open only the links to items to who has a perfil only in an inactive departamento', () => {
+    const user = {
+      role: 'VIEWER', permissoesDaEmpresa: [], departamentoAtivo: null, temDepartamentos: false, veDepartamentoInativo: true,
+    };
+    const documento = '/documents/3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+
+    for (const path of [documento, '/documents?dossie=d1', '/documents?arquivo=a1']) expect(destino(path, user)).toBeNull();
+    // O endereço antigo do Arquivo leva ao novo.
+    expect(destino('/documents/arquivos/a1', user)).toBe('/documents');
+    for (const path of ['/', '/documents', '/documents/upload', '/documents/lixeira', '/admin/users', '/configuracoes']) {
+      expect([path, destino(path, user)]).toEqual([path, '/selecionar-departamento']);
+    }
+  });
+
   it('should leave Configurações open to an admin of an instance without departments', () => {
     const user = {
       role: 'ADMIN', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], departamentoAtivo: null, temDepartamentos: false,

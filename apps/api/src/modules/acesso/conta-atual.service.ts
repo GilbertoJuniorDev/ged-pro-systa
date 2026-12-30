@@ -70,10 +70,10 @@ export class ContaAtualService {
   }
 
   /** O que a pessoa pode agora, na empresa e em cada departamento não inativo que alcança. */
-  async perfil(usuarioId: string): Promise<Pick<MeResponseDto, 'permissoesDaEmpresa' | 'departamentos'>> {
+  async perfil(usuarioId: string): Promise<Omit<MeResponseDto, keyof JwtPayload | 'modoUso'>> {
     const { manager } = this.dataSource;
     const acesso = await lerAcesso(manager, usuarioId);
-    if (!acesso) return { permissoesDaEmpresa: [], departamentos: [] };
+    if (!acesso) return { permissoesDaEmpresa: [], departamentos: [], veDepartamentoInativo: false };
 
     const departamentos = await manager.find(Department, {
       where: {
@@ -96,6 +96,7 @@ export class ContaAtualService {
           permissoes: PERMISSOES_DO_DEPARTAMENTO.filter((codigo) => temNoDepartamento(acesso, codigo, id)),
         };
       }),
+      veDepartamentoInativo: [...acesso.departamentosInativos].some((id) => temNoDepartamento(acesso, 'VISUALIZAR', id)),
     };
   }
 }

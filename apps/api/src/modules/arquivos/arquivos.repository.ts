@@ -15,7 +15,8 @@ import type { DepartamentoAdicionalDto } from '@ged/types';
 import type { Acesso } from '../acesso/acesso';
 import { dossiesVisiveisSql } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { documentosVisiveisSql } from '../acesso/acesso-ao-documento';
-import { adicionaisPorNome, type AdicionalNoAcesso } from '../acesso/departamentos-adicionais';
+import { exigirDestinos } from '../acesso/departamento-de-destino';
+import { adicionaisPorNome, queEntram, type AdicionalNoAcesso } from '../acesso/departamentos-adicionais';
 import { aplicarFiltroDeArquivos } from './filtro-arquivos';
 import type {
   IArquivoRepository,
@@ -225,6 +226,7 @@ export class ArquivosRepository implements IArquivoRepository {
 
   async syncAdicionais(arquivoId: string, adicionais: readonly AdicionalNoAcesso[]): Promise<void> {
     await this.arquivoDepartmentRepo.manager.transaction(async (manager) => {
+      await exigirDestinos(manager, queEntram(adicionais, await manager.findBy(ArquivoDepartment, { arquivoId })));
       await manager.delete(ArquivoDepartment, { arquivoId });
       if (adicionais.length === 0) return;
       const rows = adicionais.map(({ departamentoId, tipo }) =>

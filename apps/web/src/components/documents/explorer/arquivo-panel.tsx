@@ -14,7 +14,9 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArquivoDados } from '../arquivos/arquivo-dados';
+import { AvisoDepartamentoInativo } from '../aviso-departamento-inativo';
 import { CreateDossieDialog } from '../create-dossie-dialog';
+import { DossiesGuardados } from './conteudo-de-inativo';
 import { DossiesTable } from './dossies-table';
 import { OutroDepartamentoNotice } from './outro-departamento-notice';
 
@@ -29,7 +31,12 @@ export function ArquivoPanel({ arquivoId }: { readonly arquivoId: string }) {
     return (
       <>
         <ArquivoDados arquivo={arquivo} />
-        {arquivoEhDoDepartamento(arquivo, departmentId) ? (
+        {arquivo.departamentoInativo ? (
+          <>
+            <AvisoDepartamentoInativo item="Este arquivo" departamento={arquivo.departamentoNome} />
+            <DossiesGuardados arquivoId={arquivo.id} />
+          </>
+        ) : arquivoEhDoDepartamento(arquivo, departmentId) ? (
           <DossiesDoArquivo arquivo={arquivo} />
         ) : (
           <OutroDepartamentoNotice item="Este arquivo" departamentoId={arquivo.departamentoId} />

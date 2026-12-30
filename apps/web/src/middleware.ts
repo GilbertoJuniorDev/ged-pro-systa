@@ -1,6 +1,6 @@
 import { auth } from '@/lib/auth';
 import { NextResponse, type NextRequest } from 'next/server';
-import { DEPARTMENT_SELECTION_ROUTE, needsDepartmentSelection } from '@/lib/active-department';
+import { abreLinkDeInativo, DEPARTMENT_SELECTION_ROUTE, needsDepartmentSelection } from '@/lib/active-department';
 import { podeAbrirRota } from '@/lib/route-access';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
 
@@ -83,13 +83,18 @@ export default auth((req) => {
     return NextResponse.next();
   }
 
+  const target = movedTarget(nextUrl);
+  const { pathname, searchParams } = target ?? nextUrl;
   // Sem Departamento ativo válido (nunca escolhido, inativado ou desvinculado), escolhe-se antes.
-  if (session && needsDepartmentSelection(session.user, nextUrl.pathname)) {
+  if (session && needsDepartmentSelection(session.user, pathname, searchParams)) {
     return NextResponse.redirect(new URL(DEPARTMENT_SELECTION_ROUTE, nextUrl));
   }
 
-  const target = movedTarget(nextUrl);
-  if (session && !podeAbrirRota((target ?? nextUrl).pathname, session.user ?? {})) {
+  if (
+    session &&
+    !abreLinkDeInativo(session.user, pathname, searchParams) &&
+    !podeAbrirRota(pathname, session.user ?? {})
+  ) {
     return NextResponse.redirect(new URL('/', nextUrl));
   }
   if (target) return NextResponse.redirect(target);

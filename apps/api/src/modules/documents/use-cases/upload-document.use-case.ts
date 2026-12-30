@@ -31,6 +31,7 @@ import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidenti
 import { ClassesService } from '../../classes/classes.service';
 import { ModoUsoService } from '../../modo-uso/modo-uso.service';
 import { TiposDocumentaisService } from '../../tipos-documentais/tipos-documentais.service';
+import { exigirDestinos } from '../../acesso/departamento-de-destino';
 import { ContaAtualService } from '../../acesso/conta-atual.service';
 import { dossieDeDestino } from '../dossie-de-destino';
 import { temporalidadeDoDossie } from '../temporalidade-do-dossie';
@@ -178,6 +179,7 @@ export class UploadDocumentUseCase {
 
     try {
       const document = await this.dataSource.transaction(async (manager) => {
+        await exigirDestinos(manager, [departamentoId]);
         const protocoladoEm = new Date();
         const ano = anoDoProtocolo(protocoladoEm);
         const sequencia = await this.protocoloRepository.proximaSequencia(ano, manager);

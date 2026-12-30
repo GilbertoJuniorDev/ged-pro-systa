@@ -73,7 +73,7 @@ export interface UploadDocumentPayload {
   interessadoDocumento?: string;
 }
 
-function buildQueryString(filters: DocumentFilters): string {
+function buildQueryString(filters: Partial<DocumentFilters>): string {
   const params = new URLSearchParams();
   if (filters.departamentoId) params.set('departamentoId', filters.departamentoId);
   if (filters.dossieId) params.set('dossieId', filters.dossieId);
@@ -101,6 +101,22 @@ export function useDocuments(filters: DocumentFilters) {
         token: session?.user?.accessToken,
       }),
     enabled: !!session?.user?.accessToken && !!filters.departamentoId,
+  });
+}
+
+type FiltroDeConteudo = Pick<DocumentFilters, 'search' | 'page' | 'limit'>;
+
+/** Os Documentos de um Dossiê, seja qual for o departamento dele: não é a lista do Departamento ativo. */
+export function useDocumentosDoDossie(dossieId: string, filtro: FiltroDeConteudo) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['documents', 'do-dossie', dossieId, filtro],
+    queryFn: () =>
+      apiClient.get<PaginatedDocuments>(`/documents/do-dossie/${dossieId}${buildQueryString(filtro)}`, {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
   });
 }
 

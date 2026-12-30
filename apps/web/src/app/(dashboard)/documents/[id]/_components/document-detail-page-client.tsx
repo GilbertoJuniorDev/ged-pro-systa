@@ -13,6 +13,7 @@ import { useModoUso } from '@/hooks/use-modo-uso';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AvisoDepartamentoInativo } from '@/components/documents/aviso-departamento-inativo';
 import { CicloDeVida, type AtoDoCiclo } from '@/components/documents/ciclo-de-vida';
 import { ClassificarDialog } from '@/components/documents/classificar-dialog';
 import { EditDocumentClassificationDialog } from '@/components/documents/edit-document-classification-dialog';
@@ -95,6 +96,9 @@ function Detalhe({ document, onExcluido }: { readonly document: DocumentDto; rea
       <div className="mb-4">
         <DocumentTrilha nome={document.nome} localizacao={localizacao} />
       </div>
+      {document.departamentoInativo && (
+        <AvisoDepartamentoInativo item="Este documento" departamento={document.departamentoNome} />
+      )}
       <DocumentCabecalho document={document} onOpen={(tipo) => setJanela({ tipo })} />
       <CicloDeVida document={document} dossie={localizacao.dossie.item} onAct={setJanela} />
       <DocumentMetadados document={document} localizacao={localizacao} />

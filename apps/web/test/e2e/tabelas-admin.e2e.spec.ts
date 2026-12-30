@@ -27,7 +27,7 @@ interface Tabela {
 }
 
 const TABELAS: readonly Tabela[] = [
-  { rota: '/admin/departamentos', nome: 'Departamentos', campos: ['Nome', 'Sigla', 'Usuários', 'Documentos', 'Descrição', 'Status'], acoes: true },
+  { rota: '/admin/departamentos', nome: 'Departamentos', campos: ['Nome', 'Sigla', 'Responsável', 'Usuários', 'Documentos', 'Descrição', 'Status'], acoes: true },
   { rota: '/admin/perfis', nome: 'Perfis da empresa', campos: ['Perfil', 'Quem tem'], acoes: true },
   { rota: '/admin/perfis', nome: 'Permissões dos perfis da empresa', campos: ['Permissão'], perfis: ESCOPO.EMPRESA, acoes: false },
   { rota: '/admin/perfis', nome: 'Permissões dos perfis do departamento', campos: ['Permissão'], perfis: ESCOPO.DEPARTAMENTO, acoes: false },

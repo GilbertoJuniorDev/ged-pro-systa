@@ -5,8 +5,8 @@ import {
   type AcaoNoArquivo,
   type AcaoNoDossie,
 } from '@ged/types';
-import { departamentosEmQueTem, temEmTodosOsDepartamentos, temNoDepartamento, type Acesso } from './acesso';
-import { temNoDonoOuAdicional, type AdicionalNoAcesso, type Exigencia } from './departamentos-adicionais';
+import { departamentosEmQueTem, estaInativo, temEmTodosOsDepartamentos, temNoDepartamento, type Acesso } from './acesso';
+import { adicionaisQueValem, temNoDonoOuAdicional, type AdicionalNoAcesso, type Exigencia } from './departamentos-adicionais';
 
 /*
  * A decisão de acesso ao Arquivo e ao Dossiê (spec #79): `podeNoArquivo` e `podeNoDossie` para um, e os
@@ -34,6 +34,7 @@ export function podeNoDossie(
   return (
     acesso.ativo &&
     temNoDepartamento(acesso, 'VISUALIZAR', departamentoId) &&
+    (acao === 'VISUALIZAR' || !estaInativo(acesso, departamentoId)) &&
     temNoDepartamento(acesso, acao, departamentoId)
   );
 }
@@ -57,8 +58,11 @@ export function podeNoArquivo(
   arquivo: ArquivoNoAcesso,
 ): boolean {
   const { departamentoId, departamentosAdicionais } = arquivo;
-  const tem = (exigida: 'VISUALIZAR' | AcaoNoArquivo): boolean =>
-    temNoDonoOuAdicional(acesso, EXIGE_NO_ARQUIVO[exigida], departamentoId, departamentosAdicionais);
+  const tem = (exigida: 'VISUALIZAR' | AcaoNoArquivo): boolean => {
+    const exigencia = EXIGE_NO_ARQUIVO[exigida];
+    const adicionais = adicionaisQueValem(acesso, exigencia, departamentoId, departamentosAdicionais);
+    return adicionais !== null && temNoDonoOuAdicional(acesso, exigencia, departamentoId, adicionais);
+  };
   return acesso.ativo && tem('VISUALIZAR') && tem(acao);
 }
 

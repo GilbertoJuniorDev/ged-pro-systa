@@ -29,7 +29,7 @@ export interface UpdateDossiePayload {
   interessadoDocumento?: string | null;
 }
 
-function buildQueryString(query: NoDepartamento<DossieQuery>): string {
+function buildQueryString(query: Partial<NoDepartamento<DossieQuery>>): string {
   const params = new URLSearchParams();
   if (query.departamentoId) params.set('departamentoId', query.departamentoId);
   if (query.arquivoId) params.set('arquivoId', query.arquivoId);
@@ -54,6 +54,20 @@ export function useDossies(query: NoDepartamento<DossieQuery>, { enabled = true 
         token: session?.user?.accessToken,
       }),
     enabled: enabled && !!session?.user?.accessToken && !!query.departamentoId,
+  });
+}
+
+/** Os Dossiês de um Arquivo, seja qual for o departamento dele: não é a lista do Departamento ativo. */
+export function useDossiesDoArquivo(arquivoId: string, filtro: Pick<DossieQuery, 'search' | 'page' | 'limit'>) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['dossies', 'do-arquivo', arquivoId, filtro],
+    queryFn: () =>
+      apiClient.get<PaginatedResult<DossieDto>>(`/dossies/do-arquivo/${arquivoId}${buildQueryString(filtro)}`, {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
   });
 }
 

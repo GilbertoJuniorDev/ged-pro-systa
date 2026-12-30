@@ -5,8 +5,11 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   OneToMany,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
 import type { DepartmentColor, DepartmentIcon } from '@ged/types';
+import { User } from './user.entity';
 
 @Entity('departments')
 export class Department {
@@ -29,6 +32,14 @@ export class Department {
 
   @Column({ name: 'cor', type: 'varchar', length: 20, nullable: true })
   cor!: DepartmentColor | null;
+
+  // A quem recorrer. Não dá permissão nenhuma.
+  @Column({ name: 'responsavel_id', type: 'uuid', nullable: true })
+  responsavelId!: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'responsavel_id' })
+  responsavel?: User | null;
 
   @Column({ name: 'is_active', default: true })
   isActive!: boolean;
