@@ -1,7 +1,17 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import type { ArquivoDto, ClasseDto, DepartmentListItemDto, DocumentDto, DossieDto, TipoDocumentalDto } from '@ged/types';
+import {
+  PERFIL_PRONTO,
+  type ArquivoDto,
+  type ClasseDto,
+  type DepartmentListItemDto,
+  type DocumentDto,
+  type DossieDto,
+  type TipoDocumentalDto,
+  type UserDto,
+} from '@ged/types';
 
 import { pedirPelaSessao } from './support/api';
+import { pessoaCom } from './support/convite';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { medir } from './support/medir';
 import { connectApi } from './support/visual-api';
@@ -9,13 +19,15 @@ import { connectApi } from './support/visual-api';
 /**
  * As regras do departamento na tela: Responsável, sigla travada, remoção recusada com oferta de inativar e o que
  * ele guarda aberto por link, só para leitura. Cria um departamento com o prefixo abaixo e o apaga no fim, com o
- * Arquivo e o Dossiê; o Documento passa ao Financeiro. Faz 1 login.
+ * Arquivo e o Dossiê; o Documento passa ao Financeiro. Cria também uma pessoa com perfil só nele, que fica
+ * desativada. Faz 2 logins.
  */
 
 test.describe.configure({ mode: 'serial' });
 
 const PREFIXO = 'Teste regras';
 const NOME = `${PREFIXO} Arquivo morto`;
+const PESSOA = { nome: 'Regina', email: 'e2e-regras@ged.local', password: 'Regras-e2e-2026!' };
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
 
 let context: BrowserContext;
@@ -39,6 +51,11 @@ async function acao(nome: string): Promise<void> {
 
 async function limpar(): Promise<void> {
   const todos = await api<readonly DepartmentListItemDto[]>('GET', '/departments');
+  const pessoa = (await api<readonly UserDto[]>('GET', '/users')).find(({ email }) => email === PESSOA.email);
+  if (pessoa) {
+    await api('PATCH', `/users/${pessoa.id}`, { departamentos: [] });
+    if (pessoa.isActive) await api('PATCH', `/users/${pessoa.id}/status`, { isActive: false });
+  }
   const fin = todos.find(({ nome }) => nome === 'Financeiro');
   for (const { id } of todos.filter(({ nome }) => nome.startsWith(PREFIXO))) {
     await api('PATCH', `/departments/${id}`, { isActive: true });
@@ -82,6 +99,10 @@ test.beforeAll(async ({ browser }) => {
     },
   });
   await api('PATCH', `/documents/${documento.id}`, { dossieId: dossie.id });
+  await pessoaCom(context.request, apiUrl, api, PESSOA, {
+    perfilEmpresaId: null,
+    departamentos: [{ departamentoId, perfilId: PERFIL_PRONTO.GESTOR_DOCUMENTAL }],
+  });
 });
 
 test.afterAll(async () => {
@@ -111,7 +132,7 @@ test('remover é recusado dizendo o que há, e a tela oferece inativar', async (
   await acao('Remover');
   await page.getByRole('dialog', { name: 'Remover departamento?' }).getByRole('button', { name: 'Remover' }).click();
   const recusa = page.getByRole('dialog', { name: 'Inativar em vez de remover?' });
-  await expect(recusa).toContainText('Há: Arquivos; Dossiês; Documentos, inclusive na Lixeira.');
+  await expect(recusa).toContainText('Há: pessoas com perfil nele; Arquivos; Dossiês; Documentos, inclusive na Lixeira.');
   await medir(page, '[data-dialog-panel]', 'regras-recusa');
   await recusa.getByRole('button', { name: 'Inativar' }).click();
   await expect(recusa).toHaveCount(0);
@@ -141,6 +162,52 @@ test('o que ele guarda abre por link, só para leitura', async () => {
   await acoes.getByRole('button', { name: 'Baixar' }).click();
   await download;
   await medir(page, 'main', 'regras-documento');
+});
+
+test('quem só tem perfil nele abre os itens por link, e nada mais', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const dela = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  try {
+    const tela = await dela.newPage();
+    const recusas: string[] = [];
+    tela.on('response', (resposta) => {
+      if (resposta.url().startsWith(apiUrl) && resposta.status() >= 400) recusas.push(`${resposta.status()} ${resposta.url()}`);
+    });
+    await tela.goto('/login');
+    await tela.fill('[data-testid="email"]', PESSOA.email);
+    await tela.fill('[data-testid="password"]', PESSOA.password);
+    await tela.click('[data-testid="submit"]');
+    await expect(tela).toHaveURL(/\/selecionar-departamento$/, { timeout: 60_000 });
+
+    const aviso = tela.getByText(/é de um departamento inativo/);
+    await tela.goto(`/documents/arquivos/${arquivo.id}`);
+    await expect(tela).toHaveURL(new RegExp(`/documents\\?arquivo=${arquivo.id}$`));
+    await expect(aviso).toBeVisible();
+    await expect(tela.getByRole('tablist')).toHaveCount(0);
+    await expect(tela.getByRole('main').getByRole('button', { name: /^(Novo|Vincular)/ })).toHaveCount(0);
+    await medir(tela, 'main', 'regras-so-inativo');
+
+    // Pelos cliques, do Arquivo ao Dossiê e ao Documento.
+    await tela.getByRole('link', { name: `${PREFIXO} pasta`, exact: true }).click();
+    await expect(tela.getByRole('table', { name: 'Documentos do dossiê' })).toBeVisible();
+    await expect(aviso).toBeVisible();
+    await tela.getByRole('link', { name: `${PREFIXO} contrato`, exact: true }).click();
+    await expect(tela).toHaveURL(new RegExp(`/documents/${documento.id}$`));
+    await expect(aviso).toBeVisible();
+    const acoes = tela.getByRole('group', { name: 'Ações do documento' });
+    await expect(acoes.getByRole('button')).toHaveCount(1);
+    const download = tela.waitForEvent('download');
+    await acoes.getByRole('button', { name: 'Baixar' }).click();
+    await download;
+    expect(recusas).toEqual([]);
+
+    for (const rota of ['/', '/documents', '/documents?view=dossies', '/documents/upload', '/documents/lixeira', '/configuracoes']) {
+      await tela.goto(rota);
+      await expect(tela, rota).toHaveURL(/\/selecionar-departamento$/);
+    }
+  } finally {
+    await dela.close();
+  }
 });
 
 test('reativar devolve os atos', async () => {
