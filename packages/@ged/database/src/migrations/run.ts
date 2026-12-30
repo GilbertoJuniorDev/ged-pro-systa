@@ -141,6 +141,15 @@ async function runMigrations(): Promise<void> {
   console.log('Connecting to database...');
   await dataSource.initialize();
 
+  // `db:migrate:revert`: desfaz só a última, na própria transação.
+  if (process.argv[2] === 'revert') {
+    console.log('Reverting the last migration...');
+    await dataSource.undoLastMigration({ transaction: 'each' });
+    await dataSource.destroy();
+    console.log('Done.');
+    return;
+  }
+
   console.log('Running pending migrations...');
   const ran = await runMigrationsWithLock(dataSource);
 
