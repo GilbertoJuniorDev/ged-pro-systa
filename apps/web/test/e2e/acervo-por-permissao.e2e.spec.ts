@@ -101,7 +101,10 @@ const linha = (nome: string): Locator => page.getByRole('row').filter({ hasText:
 const campo = (onde: Locator, nome: string): Locator => onde.getByRole('button', { name: nome, exact: true });
 
 async function buscar(rota: string, nome: string): Promise<void> {
+  // Antes de a lista vir, o campo pode ser só o HTML do servidor, e o que se escreve nele se perde.
+  const carregada = page.waitForResponse((r) => /\/(arquivos|dossies|documents)\?/.test(r.url()));
   await page.goto(rota);
+  await carregada;
   // A linha já pode estar na lista sem a busca: quando esta chega, a tabela recarrega e fecha o menu que
   // estiver aberto. Só se segue com a resposta da busca.
   const buscada = page.waitForResponse((r) => /\/(arquivos|dossies|documents)\?.*search=/.test(r.url()));
