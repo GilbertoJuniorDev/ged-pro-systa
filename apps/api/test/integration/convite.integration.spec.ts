@@ -237,7 +237,7 @@ describe('Convite (integration)', () => {
       await cadastrar();
       const { acesso, renovacao } = tokensDe(conta());
       banco.inserir(RefreshToken, {
-        userId: conta().id, token: await bcrypt.hash(renovacao, 4), expiresAt: new Date(Date.now() + DIA_MS),
+        userId: conta().id, token: createHash('sha256').update(renovacao).digest('hex'), expiresAt: new Date(Date.now() + DIA_MS),
       });
 
       await request(app.getHttpServer()).get('/auth/me').set('Authorization', `Bearer ${acesso}`).expect(401);

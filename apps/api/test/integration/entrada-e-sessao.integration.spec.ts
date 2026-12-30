@@ -8,7 +8,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { PasswordResetToken, RefreshToken, type User } from '@ged/database';
+import { PasswordResetToken, RefreshToken, User } from '@ged/database';
 import { configurarHttp } from '@/config/configurar-http';
 import { validate } from '@/config/env.validation';
 import { limitesDeRequisicao } from '@/config/limites-de-requisicao';
@@ -21,6 +21,7 @@ import { MailService } from '@/modules/mail/mail.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { UsersService } from '@/modules/users/users.service';
 import { contaDoToken } from '../fakes/acesso.fakes';
+import { BancoFalso } from '../fakes/banco.fakes';
 
 const JWT_SECRET = 'x'.repeat(32);
 const JWT_REFRESH_SECRET = 'y'.repeat(32);
@@ -39,12 +40,11 @@ const ENV: Record<string, unknown> = {
   S3_REGION: 'us-east-1',
 };
 
-type Sessao = Pick<RefreshToken, 'id' | 'token' | 'userId' | 'expiresAt'>;
-
 describe('Entrada e sessão (integration)', () => {
   let app: NestExpressApplication;
   let usuarios: User[];
-  let sessoes: Sessao[];
+  let banco: BancoFalso;
+  const sessoes = () => banco.linhas(RefreshToken);
 
   beforeAll(async () => {
     const passwordHash = await bcrypt.hash(SENHA, 4);
@@ -62,7 +62,8 @@ describe('Entrada e sessão (integration)', () => {
   });
 
   async function iniciar(env: Record<string, unknown> = {}): Promise<void> {
-    sessoes = [];
+    banco = new BancoFalso();
+    for (const usuario of usuarios) banco.inserir(User, usuario);
     const moduleRef = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({
@@ -90,19 +91,7 @@ describe('Entrada e sessão (integration)', () => {
         },
         {
           provide: getRepositoryToken(RefreshToken),
-          useValue: {
-            find: ({ where }: { where: { userId: string } }) =>
-              Promise.resolve(sessoes.filter((s) => s.userId === where.userId)),
-            create: (dados: Omit<Sessao, 'id'>) => ({ id: `sessao-${sessoes.length}`, ...dados }),
-            save: (sessao: Sessao) => {
-              sessoes.push(sessao);
-              return Promise.resolve(sessao);
-            },
-            delete: ({ id }: { id: string }) => {
-              sessoes = sessoes.filter((s) => s.id !== id);
-              return Promise.resolve({});
-            },
-          },
+          useValue: banco.repositorio(RefreshToken),
         },
         { provide: getRepositoryToken(PasswordResetToken), useValue: {} },
         { provide: MailService, useValue: {} },
@@ -158,17 +147,18 @@ describe('Entrada e sessão (integration)', () => {
       const { body } = await renovar(token).expect(401);
 
       expect(body.data).toBeUndefined();
-      expect(sessoes).toHaveLength(1);
+      expect(sessoes()).toHaveLength(1);
     });
 
     it('should renew the open session when an older one has already expired', async () => {
       await sessaoDe(ANA);
-      sessoes[0]!.expiresAt = new Date(Date.now() - 1000);
+      const [vencida] = sessoes();
+      vencida!.expiresAt = new Date(Date.now() - 1000);
       const atual = await sessaoDe(ANA);
 
       await renovar(atual).expect(200);
 
-      expect(sessoes).toHaveLength(1);
+      expect(sessoes()).not.toContain(vencida);
     });
   });
 

@@ -40,6 +40,7 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - O token só diz quem é: `ContaAtualService` (`modules/acesso/`) relê a conta no banco a cada pedido. Quem foi desativado ou excluído recebe 401, e perfil dado ou retirado vale no pedido seguinte.
 - **Senha**: só a própria pessoa cria a dela, pelo Convite (`modules/convites/`) ou pela recuperação. Nenhuma rota recebe a senha de outra. O cadastro e `POST /users/:id/convite` geram o Convite (`novoConvite`): o código vai só no link do e-mail, depois do `#`, e o banco guarda o resumo; não o ponha em resposta, log nem Auditoria. Quem tem Convite pendente (`users.convite_pendente`, sem `password_hash`) não entra, não renova sessão, não recupera senha e não conta como Administrador ativo.
 - **E-mail que falha não é erro**: o que foi gravado fica, e a resposta diz se saiu (`convite.enviado`). No log, só `codigoDaFalha(error)`: a mensagem do servidor pode repetir o link.
+- **Sessão**: `refresh_tokens` guarda o resumo de cada refresh token (`resumoDaSessao`). Renovar abre outra e deixa a anterior valer por um minuto, para os pedidos que já tinham saído com ela; sair, trocar a senha e desativar encerram na hora. Prova: `test/db/sessoes.db-spec.ts`.
 - O 401 dado antes da rota traz `details.recusa = RECUSA_DO_TOKEN`, e só esse a web repete, com a sessão renovada. Não o use num 401 decidido pela rota.
 
 ## Perfis (ADR 0006, em implantação)

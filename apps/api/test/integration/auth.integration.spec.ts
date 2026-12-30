@@ -21,6 +21,7 @@ import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { APP_GUARD } from '@nestjs/core';
 import type { User } from '@ged/database';
 import { contaDoToken } from '../fakes/acesso.fakes';
+import { BancoFalso } from '../fakes/banco.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
@@ -43,12 +44,6 @@ function makeUser(overrides: Partial<User> = {}): User {
 describe('AuthController (integration)', () => {
   let app: INestApplication;
   let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'registrarAcesso' | 'updatePassword'>>;
-  let mockRefreshTokenRepo: {
-    find: jest.Mock;
-    create: jest.Mock;
-    save: jest.Mock;
-    delete: jest.Mock;
-  };
   let mockPasswordResetTokenRepo: {
     findOne: jest.Mock;
     create: jest.Mock;
@@ -66,13 +61,6 @@ describe('AuthController (integration)', () => {
       findById: jest.fn(),
       registrarAcesso: jest.fn(),
       updatePassword: jest.fn(),
-    };
-
-    mockRefreshTokenRepo = {
-      find: jest.fn(),
-      create: jest.fn().mockImplementation((data) => data),
-      save: jest.fn().mockResolvedValue({}),
-      delete: jest.fn().mockResolvedValue({}),
     };
 
     mockPasswordResetTokenRepo = {
@@ -118,7 +106,7 @@ describe('AuthController (integration)', () => {
         contaDoToken,
         { provide: UsersService, useValue: mockUsersService },
         { provide: USER_REPOSITORY, useValue: {} },
-        { provide: getRepositoryToken(RefreshToken), useValue: mockRefreshTokenRepo },
+        { provide: getRepositoryToken(RefreshToken), useValue: new BancoFalso().repositorio(RefreshToken) },
         { provide: getRepositoryToken(PasswordResetToken), useValue: mockPasswordResetTokenRepo },
         { provide: MailService, useValue: mockMailService },
         { provide: AuditLogsService, useValue: mockAuditLogsService },
@@ -154,7 +142,6 @@ describe('AuthController (integration)', () => {
     it('should return 200 with tokens when credentials are valid', async () => {
       const user = makeUser();
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      jest.spyOn(bcrypt, 'hash').mockResolvedValue('rt-hash' as never);
       mockUsersService.findByEmail.mockResolvedValue(user);
 
       const { body } = await request(app.getHttpServer())
@@ -205,7 +192,6 @@ describe('AuthController (integration)', () => {
         { sub: 'user-uuid-1' },
         { secret: 'test-refresh-secret-key-32-chars!', expiresIn: 900 },
       );
-      mockRefreshTokenRepo.find.mockResolvedValue([]);
 
       const { body } = await request(app.getHttpServer())
         .post('/auth/refresh')
@@ -239,7 +225,6 @@ describe('AuthController (integration)', () => {
 
     it('should accept the access token issued by the login', async () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      jest.spyOn(bcrypt, 'hash').mockResolvedValue('rt-hash' as never);
       mockUsersService.findByEmail.mockResolvedValue(makeUser());
       const { body: login } = await request(app.getHttpServer())
         .post('/auth/login')
@@ -312,16 +297,6 @@ describe('AuthController (integration)', () => {
         { sub: 'user-uuid-1' },
         { secret: 'test-refresh-secret-key-32-chars!', expiresIn: 900 },
       );
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      mockRefreshTokenRepo.find.mockResolvedValue([
-        {
-          id: 'rt-1',
-          token: 'hash',
-          userId: 'user-uuid-1',
-          expiresAt: new Date(Date.now() + 86400000),
-        },
-      ]);
-
       await request(app.getHttpServer())
         .post('/auth/logout')
         .set('Authorization', `Bearer ${accessToken}`)

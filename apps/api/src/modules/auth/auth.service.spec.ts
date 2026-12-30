@@ -3,17 +3,16 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import {
-  NotFoundException,
   UnauthorizedException,
   BadRequestException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { RefreshToken, PasswordResetToken } from '@ged/database';
+import { PasswordResetToken, RefreshToken, User } from '@ged/database';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { USER_REPOSITORY } from '../users/users.service';
 import { MailService } from '../mail/mail.service';
-import type { User } from '@ged/database';
+import { BancoFalso } from '../../../test/fakes/banco.fakes';
 
 // Fábrica para criar um User de teste sem passwordHash
 function makeUser(overrides: Partial<User> = {}): User {
@@ -32,18 +31,6 @@ function makeUser(overrides: Partial<User> = {}): User {
   } as User;
 }
 
-function makeRefreshToken(overrides: Partial<RefreshToken> = {}): RefreshToken {
-  return {
-    id: 'rt-uuid-1',
-    token: 'hashed-rt',
-    userId: 'user-uuid-1',
-    expiresAt: new Date(Date.now() + 86400 * 7 * 1000),
-    createdAt: new Date('2026-01-01'),
-    user: {} as User,
-    ...overrides,
-  } as RefreshToken;
-}
-
 /** A recuperação não faz quem pediu esperar: deixa o que ela começou terminar. */
 const terminarOsEnvios = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -52,12 +39,7 @@ describe('AuthService', () => {
   let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'updatePassword' | 'registrarAcesso'>>;
   let mockJwtService: jest.Mocked<Pick<JwtService, 'sign' | 'verify'>>;
   let mockConfigService: jest.Mocked<Pick<ConfigService, 'get' | 'getOrThrow'>>;
-  let mockRefreshTokenRepo: {
-    find: jest.Mock;
-    create: jest.Mock;
-    save: jest.Mock;
-    delete: jest.Mock;
-  };
+  let banco: BancoFalso;
   let mockPasswordResetTokenRepo: {
     findOne: jest.Mock;
     create: jest.Mock;
@@ -96,12 +78,7 @@ describe('AuthService', () => {
       }),
     };
 
-    mockRefreshTokenRepo = {
-      find: jest.fn(),
-      create: jest.fn(),
-      save: jest.fn(),
-      delete: jest.fn(),
-    };
+    banco = new BancoFalso();
 
     mockPasswordResetTokenRepo = {
       findOne: jest.fn(),
@@ -131,7 +108,7 @@ describe('AuthService', () => {
         },
         {
           provide: getRepositoryToken(RefreshToken),
-          useValue: mockRefreshTokenRepo,
+          useValue: banco.repositorio(RefreshToken),
         },
         {
           provide: getRepositoryToken(PasswordResetToken),
@@ -210,8 +187,6 @@ describe('AuthService', () => {
     it('should return access and refresh tokens with expiresIn', async () => {
       const user = makeUser();
       jest.spyOn(bcrypt, 'hash').mockResolvedValue('hashed-rt' as never);
-      mockRefreshTokenRepo.create.mockReturnValue({});
-      mockRefreshTokenRepo.save.mockResolvedValue({});
 
       const result = await service.login(user);
 
@@ -219,110 +194,77 @@ describe('AuthService', () => {
       expect(result).toHaveProperty('refreshToken');
       expect(result).toHaveProperty('expiresIn');
       expect(typeof result.expiresIn).toBe('number');
-      expect(mockRefreshTokenRepo.save).toHaveBeenCalledTimes(1);
+      expect(banco.linhas(RefreshToken)).toHaveLength(1);
     });
 
-    it('should save a hashed refresh token in the database', async () => {
-      const user = makeUser();
-      jest.spyOn(bcrypt, 'hash').mockResolvedValue('bcrypt-hash' as never);
-      mockRefreshTokenRepo.create.mockReturnValue({ token: 'bcrypt-hash' });
-      mockRefreshTokenRepo.save.mockResolvedValue({});
+    it('should save only the digest of the refresh token', async () => {
+      const { refreshToken } = await service.login(makeUser());
 
-      await service.login(user);
-
-      expect(bcrypt.hash).toHaveBeenCalledWith(expect.any(String), 12);
-      expect(mockRefreshTokenRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ token: 'bcrypt-hash', userId: user.id }),
-      );
+      const [sessao] = banco.linhas(RefreshToken);
+      expect(sessao).toMatchObject({ userId: 'user-uuid-1', token: expect.stringMatching(/^[0-9a-f]{64}$/) });
+      expect(JSON.stringify(sessao)).not.toContain(refreshToken);
     });
   });
 
-  describe('refreshTokens', () => {
+  // Com pedidos simultâneos e contra Postgres: test/db/sessoes.db-spec.ts.
+  describe('refreshTokens e logout', () => {
+    beforeEach(() => {
+      let assinados = 0;
+      mockJwtService.sign.mockImplementation(() => `token-${(assinados += 1)}`);
+    });
+
+    const entrar = async (conta: Partial<User> = {}): Promise<string> => {
+      const user = banco.inserir(User, makeUser(conta));
+      return (await service.login(user)).refreshToken;
+    };
+
     it('should issue new tokens when refresh token is valid', async () => {
-      const stored = makeRefreshToken();
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-hash' as never);
-      mockRefreshTokenRepo.find.mockResolvedValue([stored]);
-      mockRefreshTokenRepo.delete.mockResolvedValue({});
-      mockRefreshTokenRepo.create.mockReturnValue({});
-      mockRefreshTokenRepo.save.mockResolvedValue({});
-      mockUsersService.findById.mockResolvedValue(makeUser());
+      const refreshToken = await entrar();
 
-      const result = await service.refreshTokens('raw-refresh-token');
+      const novos = await service.refreshTokens(refreshToken);
 
-      expect(result).toHaveProperty('accessToken');
-      expect(result).toHaveProperty('refreshToken');
-      expect(mockRefreshTokenRepo.delete).toHaveBeenCalledWith({ id: stored.id });
+      expect(novos.refreshToken).not.toBe(refreshToken);
+      await expect(service.refreshTokens(novos.refreshToken)).resolves.toHaveProperty('accessToken');
     });
 
     it('should throw UnauthorizedException when no matching token is found', async () => {
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
-      mockRefreshTokenRepo.find.mockResolvedValue([makeRefreshToken()]);
+      await entrar();
 
-      await expect(
-        service.refreshTokens('invalid-token'),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(service.refreshTokens('outro-token')).rejects.toThrow(UnauthorizedException);
     });
 
     it('should throw UnauthorizedException when token is expired', async () => {
-      const expiredToken = makeRefreshToken({
-        expiresAt: new Date(Date.now() - 1000),
-      });
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      mockRefreshTokenRepo.find.mockResolvedValue([expiredToken]);
-      mockRefreshTokenRepo.delete.mockResolvedValue({});
+      const refreshToken = await entrar();
+      banco.linhas(RefreshToken)[0]!.expiresAt = new Date(Date.now() - 1000);
 
-      await expect(
-        service.refreshTokens('expired-token'),
-      ).rejects.toThrow(UnauthorizedException);
-
-      expect(mockRefreshTokenRepo.delete).toHaveBeenCalledWith({ id: expiredToken.id });
+      await expect(service.refreshTokens(refreshToken)).rejects.toThrow(UnauthorizedException);
     });
 
-    it('should throw NotFoundException when user no longer exists', async () => {
-      const stored = makeRefreshToken();
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      mockRefreshTokenRepo.find.mockResolvedValue([stored]);
-      mockRefreshTokenRepo.delete.mockResolvedValue({});
-      mockUsersService.findById.mockResolvedValue(null);
+    it.each<[string, Partial<User>]>([
+      ['is inactive', { isActive: false }],
+      ['has not accepted the Convite', { convitePendente: true }],
+    ])('should throw UnauthorizedException when user %s', async (_caso, conta) => {
+      const refreshToken = await entrar(conta);
 
-      await expect(
-        service.refreshTokens('raw-token'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.refreshTokens(refreshToken)).rejects.toThrow('Usuário inativo');
+      expect(banco.linhas(RefreshToken)).toHaveLength(1);
     });
 
-    it('should throw UnauthorizedException when user is inactive', async () => {
-      const stored = makeRefreshToken();
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      mockRefreshTokenRepo.find.mockResolvedValue([stored]);
-      mockRefreshTokenRepo.delete.mockResolvedValue({});
-      mockUsersService.findById.mockResolvedValue(makeUser({ isActive: false }));
+    it('should throw UnauthorizedException when user no longer exists', async () => {
+      const refreshToken = await entrar();
+      await banco.manager.delete(User, { id: 'user-uuid-1' });
 
-      await expect(
-        service.refreshTokens('raw-token'),
-      ).rejects.toThrow(UnauthorizedException);
-    });
-  });
-
-  describe('logout', () => {
-    it('should delete the matching refresh token', async () => {
-      const stored = makeRefreshToken();
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      mockRefreshTokenRepo.find.mockResolvedValue([stored]);
-      mockRefreshTokenRepo.delete.mockResolvedValue({});
-
-      await service.logout('user-uuid-1', 'raw-token');
-
-      expect(mockRefreshTokenRepo.delete).toHaveBeenCalledWith({ id: stored.id });
+      await expect(service.refreshTokens(refreshToken)).rejects.toThrow(UnauthorizedException);
     });
 
-    it('should do nothing when no matching token is found', async () => {
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
-      mockRefreshTokenRepo.find.mockResolvedValue([makeRefreshToken()]);
+    it('should end only the session that logs out', async () => {
+      const refreshToken = await entrar();
 
-      await service.logout('user-uuid-1', 'unknown-token');
+      await service.logout('user-uuid-1', 'outro-token');
+      expect(banco.linhas(RefreshToken)).toHaveLength(1);
 
-      expect(mockRefreshTokenRepo.delete).not.toHaveBeenCalled();
+      await service.logout('user-uuid-1', refreshToken);
+      expect(banco.linhas(RefreshToken)).toEqual([]);
     });
   });
 
@@ -435,14 +377,12 @@ describe('AuthService', () => {
       mockPasswordResetTokenRepo.findOne.mockResolvedValue(validPrt);
       mockUsersService.findById.mockResolvedValue(user);
       jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-hashed-password' as never);
-      mockRefreshTokenRepo.delete.mockResolvedValue({});
+      await service.login(user);
       mockPasswordResetTokenRepo.delete.mockResolvedValue({});
 
       await service.resetPassword('a'.repeat(64), 'NewP@ssw0rd');
 
-      expect(mockRefreshTokenRepo.delete).toHaveBeenCalledWith({
-        userId: user.id,
-      });
+      expect(banco.linhas(RefreshToken)).toEqual([]);
     });
 
     it('should throw BadRequestException when user no longer exists', async () => {
