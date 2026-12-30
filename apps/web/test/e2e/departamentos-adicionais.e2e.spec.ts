@@ -194,6 +194,8 @@ test('Novo Arquivo: escolhe o departamento e o tipo dele só com o teclado', asy
   const novo = janela(dono, 'Novo Arquivo');
   await novo.getByLabel(/^Nome/).fill(nome);
 
+  // Só recebe o foco quando os departamentos chegam; antes disso, o Enter seria do campo Nome.
+  await expect(novo.getByRole('button', { name: ADICIONAIS })).toBeEnabled();
   await novo.getByRole('button', { name: ADICIONAIS }).focus();
   await dono.keyboard.press('Enter');
   await expect(dono.getByPlaceholder('Buscar departamento…')).toBeFocused();
