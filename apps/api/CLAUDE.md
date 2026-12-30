@@ -115,6 +115,12 @@ Em ações de escrita, disparar (fire-and-forget):
 void this.auditLogsService.log({ usuarioId, acao, entidade, entidadeId, dadosAnteriores, dadosNovos, ipCliente, userAgent });
 ```
 
+- `entidade: 'Document'` exige `nivelAcesso`, o que o Documento tem depois do ato (na purga, o que tinha ao ser apagado: `apagarSeExpirado` o devolve). Sem ele não compila. Um registro por Documento, nunca um com vários.
+- `GET /audit-logs` pede `CONSULTAR_AUDITORIA`. De um Documento que é ou foi Sigiloso e a pessoa não pode abrir, a resposta traz só quem, o quê e quando, com `itemSigiloso: true`, sem o `entidadeId` e sem os dados. Vale para o Administrador e o Super Admin.
+- Quem decide é `SigilososNaAuditoria` (`audit-logs/sigilosos-na-auditoria.ts`), com `podeNoDocumento` e o Documento como está hoje. Se ele não existe mais, vale o nível guardado: basta um registro dele dizer Sigiloso, ou o próprio não dizer nível nenhum, para ocultar. São leituras fixas por página, não por linha.
+- Tela ou rota nova que leia `audit_logs` passa por ele. Filtro novo só pode olhar o que a pessoa recebe: buscar por um valor oculto responde como buscar pelo que não existe.
+- Mensagem de exceção vai para os Logs de erro: não cita nome de Documento, Dossiê ou arquivo, protocolo nem Chave. Id pode.
+
 ## Checklist — adicionar um módulo
 
 1. `modules/<feature>/` com `*.module.ts`, `*.controller.ts`, `*.service.ts`, `*.repository.ts`, `interfaces/<feature>-repository.interface.ts`, `dto/`.

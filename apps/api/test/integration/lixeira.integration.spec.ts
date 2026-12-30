@@ -95,7 +95,7 @@ function fakeDocumentRepository(
       return carregar(rows, id);
     },
     findExpiradosNaLixeira: async () => [],
-    apagarSeExpirado: async () => false,
+    apagarSeExpirado: async () => null,
     findNomes: async () => ({ departamentoNome: null, protocoladoPor: null }),
     atualizarSePedidoPendente: jest.fn(),
   };

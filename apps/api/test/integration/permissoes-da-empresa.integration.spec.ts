@@ -17,7 +17,9 @@ import { PortalAppearanceController } from '@/modules/appearance/portal-appearan
 import { PortalAppearanceService } from '@/modules/appearance/portal-appearance.service';
 import { SystemAppearanceController } from '@/modules/appearance/system-appearance.controller';
 import { SystemAppearanceService } from '@/modules/appearance/system-appearance.service';
+import { AuditLogsController } from '@/modules/audit-logs/audit-logs.controller';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
+import { SigilososNaAuditoria } from '@/modules/audit-logs/sigilosos-na-auditoria';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { ClassesController } from '@/modules/classes/classes.controller';
 import { ClassesService } from '@/modules/classes/classes.service';
@@ -140,6 +142,7 @@ const EXIGE: readonly (readonly [readonly PermissaoDaEmpresa[], readonly Rota[]]
     ['PATCH', '/tipos-documentais/:id', { nome: 'Contratos' }],
     ['DELETE', '/tipos-documentais/:id'],
   ]],
+  [['CONSULTAR_AUDITORIA'], [['GET', '/audit-logs']]],
   // Conta os documentos de todos os departamentos.
   [['ACESSAR_TODOS_DEPARTAMENTOS'], [['GET', '/dashboard/admin-summary']]],
 ];
@@ -174,7 +177,7 @@ const ITEM = {
 const LISTAS = ['findAll', 'findVigentes', 'findHistorico'];
 const VAZIOS = new Map<string, unknown>([
   ['findByUserId', []], ['findByUserIds', new Map()], ['pessoas', new Map()], ['alterar', { antes: ITEM, depois: ITEM }],
-  ['renovarConvite', { user: ITEM, codigo: '' }],
+  ['renovarConvite', { user: ITEM, codigo: '' }], ['ocultos', () => false],
 ]);
 
 /** Um serviço que aceita tudo: aqui só importa quem chega até ele. */
@@ -192,14 +195,14 @@ const CONTROLLERS: Type[] = [
   UsersController, PerfisController, DepartmentsController, CompanyController, CompanyAddressesController,
   CompanyPhonesController, CompanyEmailsController, CompanyCnaesController, SystemSettingsController,
   SystemAppearanceController, PortalAppearanceController, ModoUsoController, ClassesController,
-  EnderecamentoController, TiposDocumentaisController, DashboardController,
+  EnderecamentoController, TiposDocumentaisController, DashboardController, AuditLogsController,
 ];
 const SERVICOS: Type[] = [
   UsersService, CreateUserWithProfileUseCase, UserDepartmentsService, PerfisService,
   DepartmentsService, CompanyService, CompanyAddressesService, CompanyPhonesService, CompanyEmailsService,
   CompanyCnaesService, SystemSettingsService, SystemAppearanceService, PortalAppearanceService, ModoUsoService,
   ClassesService, TemporalidadesService, EnderecamentoService, TiposDocumentaisService, DashboardService,
-  AuditLogsService, ConvitesService,
+  SigilososNaAuditoria, ConvitesService,
 ];
 
 /** Todas as rotas que os controllers declaram, como "GET /users/:id". */
@@ -234,6 +237,10 @@ describe('Permissões da empresa em cada rota (integration)', () => {
       controllers: CONTROLLERS,
       providers: [
         ...SERVICOS.map((servico) => ({ provide: servico, useValue: queAceitaTudo(servico) })),
+        {
+          provide: AuditLogsService,
+          useValue: { log: () => Promise.resolve(), findAll: () => Promise.resolve({ data: [], total: 0 }) },
+        },
         { provide: UpdateUserUseCase, useValue: { execute: () => Promise.resolve([]) } },
         { provide: getDataSourceToken(), useValue: banco.dataSource },
         ContaAtualService,

@@ -94,7 +94,7 @@ export class S3StorageService implements IStorageService {
     // Em Node o SDK entrega o Body como Readable; o tipo é uma união que também
     // cobre Blob/ReadableStream do browser, por isso a checagem explícita
     if (!(body instanceof Readable)) {
-      throw new Error(`Storage não retornou um stream legível para a Chave ${chave}`);
+      throw new Error('Storage não retornou um stream legível');
     }
     // Quem lê recebe o erro pelo próprio stream; o callback é só exigência do `pipeline`
     return pipeline(body, new EsperaLimitada(this.limites.semRespostaMs), () => undefined);

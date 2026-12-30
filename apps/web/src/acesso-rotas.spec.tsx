@@ -59,12 +59,12 @@ const ROTAS: ReadonlyArray<readonly [readonly Regra[], readonly string[]]> = [
   [['GERENCIAR_ENDERECAMENTO_TIPOS'], ['/admin/enderecamento', '/admin/tipos-documentais']],
   [['EDITAR_CONFIGURACOES'], ['/admin/aparencia', '/admin/aparencia-portal', '/admin/aparencia-sistema']],
   [['EDITAR_CONFIGURACOES', 'TROCAR_MODO_USO'], ['/admin/empresa']],
+  [['CONSULTAR_AUDITORIA'], ['/admin/audit-logs']],
   [
     ['SUPER_ADMIN'],
     [
       '/admin',
       '/admin/assinatura',
-      '/admin/audit-logs',
       '/admin/logs',
       '/admin/tela-ainda-sem-regra',
       '/configuracoes/assinatura',
@@ -228,6 +228,15 @@ it('quem só gerencia departamentos, sem perfil em nenhum, chega à sua parte', 
   expect(destino('/', user)).toBe('/selecionar-departamento');
   expect(destino('/documents', user)).toBe('/selecionar-departamento');
   expect(destino('/documents/classificacao', user)).toBe('/');
+});
+
+it('quem só consulta a Auditoria, sem perfil em nenhum departamento, chega a ela', () => {
+  const user = { role: 'VIEWER', permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'], modoUso: 'GED', ...EM_NENHUM };
+
+  expect(itensDoMenu(user)).toEqual(['/', '/portal', '/configuracoes', '/admin/audit-logs', '/sobre']);
+  expect(destino('/admin/audit-logs', user)).toBeNull();
+  expect(destino('/admin/logs', user)).toBe('/');
+  expect(destino('/documents', user)).toBe('/selecionar-departamento');
 });
 
 it('quem não tem perfil nenhum só chega à seleção, que diz o que fazer, e ao Portal', () => {

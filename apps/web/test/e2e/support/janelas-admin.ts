@@ -73,7 +73,7 @@ const AUDITORIA_DE_EXEMPLO = {
   entidade: 'user', entidadeId: 'b7f1a1de-0000-4000-8000-000000000003', ipCliente: '10.0.0.1', userAgent: 'Mozilla/5.0',
   dadosAnteriores: { igual: VALOR_LONGO, removido: VALOR_LONGO, alterado: 'antes' },
   dadosNovos: { igual: VALOR_LONGO, adicionado: VALOR_LONGO, alterado: VALOR_LONGO },
-  createdAt: '2026-06-15T12:00:00Z',
+  itemSigiloso: false, createdAt: '2026-06-15T12:00:00Z',
 };
 
 /**

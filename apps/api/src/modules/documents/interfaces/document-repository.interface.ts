@@ -142,6 +142,7 @@ export interface IDocumentRepository {
   // Na Lixeira desde antes de `limite` — candidatos à purga definitiva.
   findExpiradosNaLixeira(limite: Date): Promise<Document[]>;
   // Exclusão definitiva: só apaga se, neste instante, o documento continua na Lixeira desde
-  // antes de `limite`. `false` = não apagou (restaurado, excluído de novo ou já apagado).
-  apagarSeExpirado(id: string, limite: Date): Promise<boolean>;
+  // antes de `limite`. Devolve o Nível de acesso que ele tinha ao ser apagado; `null` = não apagou
+  // (restaurado, excluído de novo ou já apagado).
+  apagarSeExpirado(id: string, limite: Date): Promise<NivelAcesso | null>;
 }

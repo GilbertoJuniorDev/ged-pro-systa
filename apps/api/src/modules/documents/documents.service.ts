@@ -522,9 +522,7 @@ export class DocumentsService {
         throw new NotFoundException('Documento não encontrado');
       }
       if (document.excluidoEm) {
-        throw new ConflictException(
-          `Este documento já foi protocolado (${document.numeroProtocolo}) e está na Lixeira`,
-        );
+        throw new ConflictException('Este documento já foi protocolado e está na Lixeira');
       }
     }
     return protocolado;

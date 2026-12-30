@@ -6,6 +6,7 @@ import {
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
+import type { NivelAcesso } from './nivel-acesso';
 import { User } from './user.entity';
 
 @Entity('audit_logs')
@@ -40,6 +41,11 @@ export class AuditLog {
 
   @Column({ name: 'dados_novos', type: 'jsonb', nullable: true })
   dadosNovos!: Record<string, unknown> | null;
+
+  // Só em registro de Documento: o Nível de acesso que ele tinha depois do ato. Decide se os dados
+  // aparecem quando o Documento não existe mais. Nulo nos registros anteriores à coluna.
+  @Column({ name: 'nivel_acesso', type: 'varchar', length: 20, nullable: true })
+  nivelAcesso!: NivelAcesso | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

@@ -8,6 +8,7 @@ import { SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
 import { ExigeDepartamento } from '../acesso/exige-departamento';
 import { adicionaisNaAuditoria } from '../acesso/departamentos-adicionais';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import type { ItemAuditado } from '../audit-logs/dto/create-audit-log.dto';
 import { DossiesService } from '../dossies/dossies.service';
 import { DossieResponseDto } from '../dossies/dto/dossie-response.dto';
 import { DocumentsService } from '../documents/documents.service';
@@ -116,11 +117,11 @@ export class ClassificarDocumentosController {
       dto,
       currentUser,
     );
-    const auditar = (entidade: 'Dossie' | 'Document', acao: AuditAction) => (item: ItemClassificado) =>
+    const auditar = (acao: AuditAction, item: ItemClassificado, auditado: ItemAuditado) =>
       void this.auditLogsService.log({
         usuarioId: currentUser.sub,
         acao,
-        entidade,
+        ...auditado,
         entidadeId: item.depois.id,
         dadosAnteriores: {
           classeId: item.antes.classeId,
@@ -137,8 +138,10 @@ export class ClassificarDocumentosController {
         ipCliente: req.ip ?? null,
         userAgent: req.headers['user-agent'] ?? null,
       });
-    dossies.forEach(auditar('Dossie', 'CLASSIFICAR_DOSSIE'));
-    documentos.forEach(auditar('Document', 'CLASSIFICAR_DOCUMENTO'));
+    dossies.forEach((item) => auditar('CLASSIFICAR_DOSSIE', item, { entidade: 'Dossie' }));
+    documentos.forEach((item) =>
+      auditar('CLASSIFICAR_DOCUMENTO', item, { entidade: 'Document', nivelAcesso: item.depois.nivelAcesso }),
+    );
     return new ClassificacaoEmLoteResponseDto({
       dossiesClassificados: dossies.length,
       documentosClassificados: documentos.length,

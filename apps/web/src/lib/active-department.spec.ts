@@ -36,7 +36,8 @@ describe('needsDepartmentSelection', () => {
     ['ADMIN without departments, in Configurações', { role: 'ADMIN', permissoesDaEmpresa, ...none }, '/admin/departamentos', false],
     ['who only manages departamentos, in Configurações', { role: 'VIEWER', permissoesDaEmpresa, ...none }, '/admin/departamentos', false],
     ['who only manages departamentos, in a work screen', { role: 'VIEWER', permissoesDaEmpresa, ...none }, '/', true],
-    ['who has a perfil da empresa that opens no screen', { role: 'VIEWER', permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'], ...none }, '/configuracoes', true],
+    ['who has a perfil da empresa that opens no screen', { role: 'VIEWER', permissoesDaEmpresa: ['ACESSAR_TODOS_DEPARTAMENTOS'], ...none }, '/configuracoes', true],
+    ['who only reads the Auditoria', { role: 'VIEWER', permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'], ...none }, '/admin/audit-logs', false],
     ['SUPER_ADMIN without departments, in Sobre', { role: 'SUPER_ADMIN', ...none }, '/sobre', false],
     ['a path that only looks like Configurações', { role: 'ADMIN', permissoesDaEmpresa, ...none }, '/administrar', true],
   ])('%s', (_case, session, pathname, expected) => {

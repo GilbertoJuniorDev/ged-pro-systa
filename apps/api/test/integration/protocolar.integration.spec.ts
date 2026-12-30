@@ -488,7 +488,7 @@ describe('Protocolar (integration)', () => {
       banco.documents.set(id, { ...banco.documents.get(id), excluidoEm: new Date() });
 
       const { body } = await protocolar({ envioId: ENVIO }).expect(409);
-      expect(JSON.stringify(body)).toContain('Lixeira');
+      expect(body.error.message).toBe('Este documento já foi protocolado e está na Lixeira');
     });
 
     it.each([
