@@ -23,6 +23,7 @@ const ROTAS: ReadonlyArray<readonly [readonly Regra[], readonly string[]]> = [
     ['TODOS'],
     [
       '/',
+      '/convite',
       '/portal',
       '/sobre',
       '/configuracoes', // mostra a cada um só o que pode abrir
@@ -233,7 +234,7 @@ it('quem não tem perfil nenhum só chega à seleção, que diz o que fazer, e a
   const user = { role: 'VIEWER', permissoesDaEmpresa: [], modoUso: 'GED', ...EM_NENHUM };
 
   for (const rota of ROTAS.flatMap(([, rotas]) => rotas)) {
-    const esperado = ['/portal', '/selecionar-departamento'].includes(rota) ? null : '/selecionar-departamento';
+    const esperado = ['/convite', '/portal', '/selecionar-departamento'].includes(rota) ? null : '/selecionar-departamento';
     expect([rota, destino(rota, user)]).toEqual([rota, esperado]);
   }
 });
@@ -259,8 +260,8 @@ it('um endereço antigo mantém os parâmetros ao levar ao novo', () => {
   }
 });
 
-it('sem sessão, só o Portal abre; o resto leva ao login', () => {
+it('sem sessão, só o Portal e o Convite abrem; o resto leva ao login', () => {
   for (const rota of ROTAS.flatMap(([, rotas]) => rotas)) {
-    expect([rota, destino(rota, null)]).toEqual([rota, rota === '/portal' ? null : '/login']);
+    expect([rota, destino(rota, null)]).toEqual([rota, ['/portal', '/convite'].includes(rota) ? null : '/login']);
   }
 });
