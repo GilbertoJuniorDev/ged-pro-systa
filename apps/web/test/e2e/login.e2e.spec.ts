@@ -7,6 +7,7 @@ import { COPYRIGHT_NOTICE, DEFAULT_PALETTE } from '@ged/types';
 import { deriveSemanticTokens, THEME_MODES, type Palette, type SemanticTokenName, type ThemeMode } from '@ged/utils';
 
 import { pedirApi, type CorpoDoPedido } from './support/api';
+import { semCacheDaWeb } from './support/cache-da-web';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, hasAdminCredentials, MISSING_CREDENTIALS_REASON } from './support/login';
 import { API_URL } from './support/visual-api';
 import { measureOverflow, waitForSettledLayout } from './support/visual-layout';
@@ -56,11 +57,7 @@ async function salvar({ primaryColor, secondaryColor, backgroundColor }: Palette
 /** Abre a tela com a Aparência de agora, sem o cache da web. */
 async function abrir(page: Page, rota: string, tema: ThemeMode = 'light'): Promise<void> {
   await page.addInitScript((valor) => window.localStorage.setItem('theme', valor), tema);
-  // Em desenvolvimento, `no-cache` no pedido da página ignora o Data Cache do Next.
-  await page.route(
-    (url) => url.pathname === rota.split('?')[0],
-    (route) => route.continue({ headers: { ...route.request().headers(), 'cache-control': 'no-cache' } }),
-  );
+  await semCacheDaWeb(page, rota);
   await page.goto(rota);
   await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${tema}\\b`));
   await waitForSettledLayout(page);
