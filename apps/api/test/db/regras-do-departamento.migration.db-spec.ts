@@ -5,6 +5,8 @@ import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 // apagar o que está ligado a um departamento, e o departamento ganha um Responsável.
 
 const MIGRATION = 'RegrasDoDepartamento1782951092000';
+/** A seguinte: parar antes dela deixa a deste teste por último, para o revert. */
+const SEGUINTE = 'ConviteEUltimoAcesso1782951094000';
 const VINCULOS = ['arquivo_departments', 'classe_departments', 'document_access_departments', 'user_departments'];
 
 /** O que o banco faz com cada vínculo de um departamento quando ele é removido. */
@@ -55,7 +57,7 @@ describe('Migration das regras do departamento (Postgres)', () => {
     ]);
     const restrita = () => dataSource.query('SELECT departamento_id FROM classe_departments WHERE classe_id = $1', [classe]);
 
-    await banco.migrar();
+    await banco.migrar(SEGUINTE);
 
     await expect(dataSource.query('DELETE FROM departments WHERE id = $1', [departamento])).rejects.toMatchObject({
       code: '23503',
