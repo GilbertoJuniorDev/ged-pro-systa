@@ -102,7 +102,11 @@ const campo = (onde: Locator, nome: string): Locator => onde.getByRole('button',
 
 async function buscar(rota: string, nome: string): Promise<void> {
   await page.goto(rota);
+  // A linha já pode estar na lista sem a busca: quando esta chega, a tabela recarrega e fecha o menu que
+  // estiver aberto. Só se segue com a resposta da busca.
+  const buscada = page.waitForResponse((r) => /\/(arquivos|dossies|documents)\?.*search=/.test(r.url()));
   await page.getByPlaceholder(/^Buscar/).fill(nome);
+  await buscada;
   await expect(linha(nome)).toHaveCount(1);
 }
 
