@@ -59,7 +59,7 @@ Cada bloco deve virar uma spec própria.
 
 | ID | O que fazer | Hoje |
 |---|---|---|
-| AU-01 | Registrar visualização, download, login sem sucesso, troca de departamento, alteração de permissão e exportação | Registra login, logout e a maior parte das alterações de cadastro; ativar ou desativar usuário não gera registro |
+| AU-01 | Registrar visualização, download, login sem sucesso, troca de departamento, alteração de permissão e exportação | Registra login, logout e a maior parte das alterações de cadastro |
 | AU-02 | Gravar o endereço IP de origem do usuário | Depende da configuração de proxy da instalação |
 | AU-03 | Registros só de inclusão, garantidos no banco | A API só lê |
 | AU-04 | Mostrar nome do usuário e nome do item, com link | O registro guarda identificadores |

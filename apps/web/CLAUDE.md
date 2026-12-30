@@ -154,7 +154,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - A tela não usa `overflow-y-auto` no `<main>`: quem rola é a casca, e só assim o painel `sticky` fica à vista.
 - **Prazos e Destinação só na Tabela de Temporalidade.** O Plano leva a ela por `?classe=<id>`. Uma versão publicada nunca muda: "Editar prazos" parte da vigente e publica outra. A tabela lê `GET /classes/temporalidades-vigentes`, uma consulta para o plano inteiro; não peça o histórico Classe a Classe.
 - **No RED** a tela se chama Categorias: textos em `usePlanoVocabulario`, recusas da API em `lib/recusas-de-classe.ts` (pelo código `RECUSA_DE_CLASSE` de `@ged/types`, que vem em `error.details.recusa`; recusa nova ganha um código e entra lá) e o nome no menu em `noRed`.
-- Criar, editar, remover e publicar pedem `DOCUMENT_SERIES_MANAGE`, como na API; sem ela a tela é de leitura.
+- Criar, editar, remover e publicar pedem `GERENCIAR_CLASSIFICACAO`, como na API; sem ela a tela é de leitura.
 - Clique real, com administrador e usuário comum: `test/e2e/plano-temporalidade.e2e.spec.ts`.
 
 **Dashboard**: os indicadores ficam em `components/dashboard/dashboard-indicadores.tsx`, um por linha, com o atalho para a lista que o número conta (e a permissão que a tela exige, em `permissao`). O número vem do resumo do Departamento ativo, contado na API com o filtro dessa lista: mude os dois juntos. O armazenamento é da empresa inteira. Clique real: `test/e2e/dashboard.e2e.spec.ts`.
@@ -237,7 +237,7 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 - **Último departamento usado**: guardado no dispositivo, por usuário (`lib/last-department.ts`, só ids). O login o envia e `lib/auth.ts` só o aceita se estiver entre os departamentos que a API devolveu. Quem muda um departamento atualiza também a sessão (`update({})`, em `use-departments.ts`), de onde vem o nome do ativo.
 - **Tarja** (`components/layout/tarja.tsx`): com mais de 8 departamentos, a lista tem a mesma busca da seleção, por nome e sigla (`components/departments/busca-de-departamento.tsx`: mude lá). a troca remonta a tela de trabalho e limpa filtros, página e item aberto; Configurações não mudam. Formulário fora de `Dialog` avisa que tem dados digitados com `useUnsavedChanges(isDirty)`, e a Tarja pergunta antes de descartar (`Dialog` já faz isso). Para perguntar também ao seguir um link, voltar ou recarregar, monte `<LeavePageGuard active={isDirty} />`, que já inclui o anterior. Clique real: `test/e2e/tarja.e2e.spec.ts`.
 - Barra lateral (`components/layout/sidebar.tsx`), escura nos dois Temas: gaveta abaixo de 1024 px (`SidebarDrawer`), só ícones até 1279 px (`SidebarRail`) e completa a partir de 1280 px (`SidebarPanel`, também dentro da gaveta). As duas fixas vão sempre no HTML e o CSS mostra uma: não escolha a forma em JavaScript, senão a página salta ao abrir. Em teste de componente as duas existem, então procure dentro de uma delas. Clique real: `test/e2e/barra-lateral.e2e.spec.ts`.
-- Vocabulário PT/EN: combinar com o módulo vizinho (existe `use-permissoes` e `use-permissions`; `empresa` e `company`).
+- Vocabulário PT/EN: combinar com o módulo vizinho (`use-perfis` e `use-permissions`; `empresa` e `company`).
 
 ## Testes
 
