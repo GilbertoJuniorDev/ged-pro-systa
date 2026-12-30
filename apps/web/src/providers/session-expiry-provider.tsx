@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { Session } from 'next-auth';
-import { getSession, useSession } from 'next-auth/react';
+import { getCsrfToken, getSession, useSession } from 'next-auth/react';
 import { setUnauthorizedHandler } from '@/lib/api-client';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
 
@@ -33,19 +33,44 @@ function donoDoToken(token: string): string | undefined {
   }
 }
 
-let renovacao: Promise<Session | null> | null = null;
+interface Renovacao {
+  readonly recusado: string | undefined;
+  readonly sessao: Promise<Session | null>;
+}
+
+let renovacao: Renovacao | null = null;
+
+/** Conta ao servidor da web que a API recusou este token: ele o renova mesmo que, no relógio dele, ainda valha. */
+async function avisarRecusa(tokenRecusado: string): Promise<void> {
+  await fetch('/api/auth/session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ csrfToken: await getCsrfToken(), data: { tokenRecusado } }),
+  });
+}
 
 /**
- * Força GET /api/auth/session → roda o callback `jwt` → tenta o refresh. Várias queries falhando
- * juntas partilham uma única revalidação.
+ * Relê a sessão: GET /api/auth/session → callback `jwt` → refresh, se o token venceu. Se a API recusou
+ * o token, avisa antes. Várias queries recusadas juntas partilham uma única renovação, e duas nunca
+ * correm ao mesmo tempo: usariam o mesmo refresh token.
  * Refresh OK: era só o access token vencido, e o broadcast atualiza os hooks.
  * Refresh falhou: `session.error` chega e o provider redireciona.
  */
-function revalidar(): Promise<Session | null> {
-  renovacao ??= getSession().finally(() => {
-    renovacao = null;
-  });
-  return renovacao;
+function revalidar(recusado: string | undefined): Promise<Session | null> {
+  if (renovacao && (recusado === undefined || recusado === renovacao.recusado)) return renovacao.sessao;
+
+  const reler = async (): Promise<Session | null> => {
+    if (recusado) await avisarRecusa(recusado);
+    return getSession();
+  };
+  const atual: Renovacao = {
+    recusado,
+    sessao: (renovacao ? renovacao.sessao.then(reler, reler) : reler()).finally(() => {
+      if (renovacao === atual) renovacao = null;
+    }),
+  };
+  renovacao = atual;
+  return atual.sessao;
 }
 
 /**
@@ -53,7 +78,7 @@ function revalidar(): Promise<Session | null> {
  * noutra aba, e o pedido não é dela.
  */
 async function tokenRenovado(recusado: string | undefined): Promise<string | undefined> {
-  const session = await revalidar().catch(() => null);
+  const session = await revalidar(recusado).catch(() => null);
   const novo = session?.error ? undefined : session?.user?.accessToken;
   if (!recusado || !novo || novo === recusado) return undefined;
   const dono = donoDoToken(recusado);

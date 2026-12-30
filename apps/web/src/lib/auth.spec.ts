@@ -114,4 +114,29 @@ describe('sessão com o acesso à API vencido', () => {
     await expect(trocarPara(valida, FIN.id)).resolves.toMatchObject({ departamentoAtivo: FIN });
     expect(apiClient.post).not.toHaveBeenCalled();
   });
+
+  describe('token que a API recusou, ainda no prazo pelo relógio daqui', () => {
+    const noPrazo = (): JWT => ({ ...sessaoVencida(), accessToken: 'recusado', expiresAt: Date.now() + 60_000 });
+    const avisar = (token: JWT, tokenRecusado: string) => jwt({ token, trigger: 'update', session: { tokenRecusado } });
+
+    it('should renew it, keeping the departamento', async () => {
+      await expect(avisar(noPrazo(), 'recusado')).resolves.toMatchObject({
+        accessToken: 'novo', refreshToken: 'r2', departamentoAtivo: RH,
+      });
+      expect(apiClient.post).toHaveBeenCalledWith('/auth/refresh', { refreshToken: 'r1' });
+    });
+
+    it('should not renew again when the session already has another token', async () => {
+      const renovada = { ...noPrazo(), accessToken: 'novo' };
+
+      await expect(avisar(renovada, 'recusado')).resolves.toMatchObject({ accessToken: 'novo', refreshToken: 'r1' });
+      expect(apiClient.post).not.toHaveBeenCalled();
+    });
+
+    it('should end the session when it can no longer be renewed', async () => {
+      jest.mocked(apiClient.post).mockRejectedValue(new Error('401'));
+
+      await expect(avisar(noPrazo(), 'recusado')).resolves.toMatchObject({ error: 'RefreshTokenError' });
+    });
+  });
 });

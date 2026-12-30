@@ -26,7 +26,7 @@ export function useAlgo() {
 ```
 
 - `apiClient` (`lib/api-client.ts`): `get/post/put/patch/delete`, injeta `Authorization: Bearer` via `{ token }`, **desembrulha `.data`** do envelope, lança `ApiError` (`statusCode`, `code`). Uma consulta recusada com 400, 403 ou 404 não é repetida (`lib/query-retry.ts`).
-- **Token vencido**: `apiClient`, `upload` e `downloadFile` renovam a sessão e repetem o pedido uma vez, só quando a API recusou o token antes da rota (`RECUSA_DO_TOKEN`). Nada mais se repete: uma escrita pode já ter valido. Um caminho novo até a API passa por `comSessaoRenovada`.
+- **Token vencido**: `apiClient`, `upload` e `downloadFile` renovam a sessão e repetem o pedido uma vez, só quando a API recusou o token antes da rota (`RECUSA_DO_TOKEN`). A recusa vale mais que o relógio da web: o navegador diz qual token foi recusado e o servidor da web o renova. Nada mais se repete: uma escrita pode já ter valido. Um caminho novo até a API passa por `comSessaoRenovada`.
 - Mutações: `useMutation` → `queryClient.invalidateQueries({ queryKey: [...] })` no `onSuccess` + toast `sonner` (`toast.success`/`toast.error`).
 - Ato sobre Arquivo, Dossiê ou Documento: `invalidarAcervo(queryClient)` (`hooks/invalidar-acervo.ts`), que alcança toda lista e contagem que o mostra. Ao excluir, passe também o id: o detalhe dele não é buscado de novo.
 - `Combobox` de Arquivo ou Dossiê: `useOpcoesDeArquivo`/`useOpcoesDeDossie` (`hooks/use-opcoes-do-acervo.ts`). Buscam no servidor e mantêm a opção escolhida mesmo fora do resultado.

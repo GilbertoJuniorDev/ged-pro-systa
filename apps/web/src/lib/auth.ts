@@ -40,6 +40,10 @@ function recusaDoLogin(error: unknown): null {
 /** Renova um pouco antes de vencer: a API conta o prazo desde antes de a resposta chegar aqui. */
 const venceEm = (expiresIn: number): number => Date.now() + expiresIn * 900;
 
+/** O token que o navegador diz ter sido recusado pela API (`SessionExpiryProvider`). */
+const tokenRecusadoEm = (pedido: unknown): unknown =>
+  (pedido as { readonly tokenRecusado?: unknown } | null | undefined)?.tokenRecusado;
+
 const config: NextAuthConfig = {
   trustHost: true,
   providers: [
@@ -96,7 +100,9 @@ const config: NextAuthConfig = {
       const reread = () => (trigger === 'update' ? updateSession(token, session) : refreshProfile(token));
 
       const expiresAt = token.expiresAt as number | undefined;
-      if (expiresAt && Date.now() < expiresAt) {
+      // Quem sabe se o token vale é a API: se ela o recusou, renova, diga o que disser o relógio daqui.
+      const recusado = trigger === 'update' && tokenRecusadoEm(session) === token.accessToken;
+      if (!recusado && expiresAt && Date.now() < expiresAt) {
         return trigger === 'update' || isProfileStale(token) ? reread() : token;
       }
 

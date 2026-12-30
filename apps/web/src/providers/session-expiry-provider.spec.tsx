@@ -1,13 +1,13 @@
 import { render } from '@testing-library/react';
 import type { Session } from 'next-auth';
 import type { SessionContextValue } from 'next-auth/react';
-import { getSession, useSession } from 'next-auth/react';
+import { getCsrfToken, getSession, useSession } from 'next-auth/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { setUnauthorizedHandler } from '@/lib/api-client';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
 import { SessionExpiryProvider } from './session-expiry-provider';
 
-jest.mock('next-auth/react', () => ({ useSession: jest.fn(), getSession: jest.fn() }));
+jest.mock('next-auth/react', () => ({ useSession: jest.fn(), getSession: jest.fn(), getCsrfToken: jest.fn() }));
 jest.mock('next/navigation', () => ({ useRouter: jest.fn(), usePathname: jest.fn() }));
 jest.mock('@/lib/api-client', () => ({ setUnauthorizedHandler: jest.fn() }));
 
@@ -28,6 +28,9 @@ const routerMock = {
   replace: jest.fn(),
   prefetch: jest.fn(),
 } satisfies ReturnType<typeof useRouter>;
+
+/** O aviso ao servidor da web, com o token recusado. */
+const pedir = jest.fn();
 
 const updateSession: SessionContextValue['update'] = async () => null;
 
@@ -65,6 +68,9 @@ describe('SessionExpiryProvider', () => {
     jest.clearAllMocks();
     mockUseRouter.mockReturnValue(routerMock);
     mockGetSession.mockResolvedValue(null);
+    jest.mocked(getCsrfToken).mockResolvedValue('csrf');
+    global.fetch = pedir;
+    pedir.mockResolvedValue({ ok: true });
   });
 
   it('should redirect to the session-expired route when the session carries a RefreshTokenError', () => {
@@ -126,6 +132,43 @@ describe('SessionExpiryProvider', () => {
       renderProvider(PROTECTED_ROUTE, VALID_SESSION);
 
       await expect(registeredHandler()(VENCIDO)).resolves.toBe(novo);
+    });
+
+    it('should first tell the web server which token was refused, whatever its clock says', async () => {
+      const ordem: string[] = [];
+      pedir.mockImplementation(async () => ordem.push('aviso'));
+      mockGetSession.mockImplementation(async () => {
+        ordem.push('sessão');
+        return sessaoCom(tokenDe('user-1', 2));
+      });
+      renderProvider(PROTECTED_ROUTE, VALID_SESSION);
+
+      await registeredHandler()(VENCIDO);
+
+      expect(ordem).toEqual(['aviso', 'sessão']);
+      const [url, { method, body }] = pedir.mock.calls[0];
+      expect([url, method]).toEqual(['/api/auth/session', 'POST']);
+      expect(JSON.parse(body)).toEqual({ csrfToken: 'csrf', data: { tokenRecusado: VENCIDO } });
+    });
+
+    it('should only read the session again when it was not the token', async () => {
+      renderProvider(PROTECTED_ROUTE, VALID_SESSION);
+
+      await expect(registeredHandler()(undefined)).resolves.toBeUndefined();
+      expect(mockGetSession).toHaveBeenCalledTimes(1);
+      expect(pedir).not.toHaveBeenCalled();
+    });
+
+    it('should still renew for a refused token that arrives while the session is only being read', async () => {
+      const novo = tokenDe('user-1', 2);
+      mockGetSession.mockResolvedValueOnce(sessaoCom(VENCIDO)).mockResolvedValue(sessaoCom(novo));
+      renderProvider(PROTECTED_ROUTE, VALID_SESSION);
+      const handleUnauthorized = registeredHandler();
+
+      const lendo = handleUnauthorized(undefined);
+      await expect(handleUnauthorized(VENCIDO)).resolves.toBe(novo);
+      await lendo;
+      expect(pedir).toHaveBeenCalledTimes(1);
     });
 
     it.each([

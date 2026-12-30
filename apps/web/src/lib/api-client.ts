@@ -38,7 +38,7 @@ interface ErrorBody {
 // Client (browser): API_INTERNAL_URL is undefined (no NEXT_PUBLIC_ prefix), falls back to NEXT_PUBLIC_API_URL
 const BASE_URL = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? '';
 
-/** Revalida a sessão. Devolve o token novo da mesma pessoa, se houver um. */
+/** Revalida a sessão, renovando o token se ele foi recusado. Devolve o novo, da mesma pessoa, se houver. */
 type UnauthorizedHandler = (tokenRecusado: string | undefined) => Promise<string | undefined>;
 
 /**
@@ -77,8 +77,9 @@ export async function comSessaoRenovada<T>(
     // 401 = access token ausente/inválido/expirado (permissão negada é 403 na API). O access token
     // vive 15min, então um 401 sozinho não significa que a sessão morreu: o guard revalida.
     if (!(error instanceof ApiError) || error.statusCode !== 401 || path.startsWith(AUTH_PATHS_PREFIX)) throw error;
-    const renovacao = unauthorizedHandler?.(token);
-    if (!token || !recusouOToken(error)) throw error;
+    const recusado = recusouOToken(error) ? token : undefined;
+    const renovacao = unauthorizedHandler?.(recusado);
+    if (!recusado) throw error;
     const novo = await renovacao;
     if (!novo) throw error;
     return enviar(novo);

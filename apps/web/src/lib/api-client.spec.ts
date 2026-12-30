@@ -235,6 +235,17 @@ describe('apiClient', () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
+    it('should tell which token was refused, and none when it was not the token', async () => {
+      const handleUnauthorized = jest.fn().mockResolvedValue(undefined);
+      setUnauthorizedHandler(handleUnauthorized);
+      mockFetch.mockImplementationOnce(async () => recusa());
+      mockFetch.mockImplementationOnce(async () => errorResponse(401, 'Unauthorized', { message: 'Senha errada', statusCode: 401 }));
+
+      await expect(apiClient.get('/documents', { token: 'velho' })).rejects.toThrow();
+      await expect(apiClient.get('/documents', { token: 'velho' })).rejects.toThrow();
+      expect(handleUnauthorized.mock.calls).toEqual([['velho'], [undefined]]);
+    });
+
     it('should do the same for a download, and say why when it cannot', async () => {
       setUnauthorizedHandler(jest.fn().mockResolvedValue('novo'));
       mockFetch.mockImplementation(async () => recusa());
