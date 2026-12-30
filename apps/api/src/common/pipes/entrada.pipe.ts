@@ -34,17 +34,21 @@ export function exigirTextoQueSeGrava(texto: string): void {
   }
 }
 
-function preparar(valor: unknown, nome?: string): unknown {
+/** Muito mais do que qualquer rota recebe: uma lista dentro da outra. */
+const NIVEIS = 32;
+
+function preparar(valor: unknown, nome?: string, nivel = 0): unknown {
+  if (nivel > NIVEIS) throw new BadRequestException('O pedido tem dados demais uns dentro dos outros');
   if (typeof valor === 'string') {
     exigirTextoQueSeGrava(valor);
     return nome !== undefined && NOME_DE_ID.test(nome) && UUID.test(valor) ? valor.toLowerCase() : valor;
   }
-  if (Array.isArray(valor)) return valor.map((item: unknown) => preparar(item, nome));
+  if (Array.isArray(valor)) return valor.map((item: unknown) => preparar(item, nome, nivel + 1));
   if (typeof valor !== 'object' || valor === null) return valor;
   return Object.fromEntries(
     Object.entries(valor).map(([chave, item]) => {
       exigirTextoQueSeGrava(chave);
-      return [chave, preparar(item, chave)];
+      return [chave, preparar(item, chave, nivel + 1)];
     }),
   );
 }

@@ -106,6 +106,20 @@ describe('Entrada malformada (integration)', () => {
     await post([{ nome: 'x' }]).expect(400);
   });
 
+  it.each([
+    ['lists', '[', ']'],
+    ['objects', '{"a":', '}'],
+  ])('should answer 400 when the body has %s inside one another without end', async (_caso, abre, fecha) => {
+    const enviar = (niveis: number) =>
+      request(app.getHttpServer())
+        .post('/teste')
+        .set('Content-Type', 'application/json')
+        .send(`{"nome":${abre.repeat(niveis)}1${fecha.repeat(niveis)}}`);
+
+    await enviar(15_000).expect(400);
+    await enviar(10).expect(201);
+  });
+
   it('should answer 400 when a filter or a file name has a null character', async () => {
     await get(`${ID}?search=a%00b`).expect(400);
     await get(`${ID}?lista=a&lista=%00`).expect(400);
