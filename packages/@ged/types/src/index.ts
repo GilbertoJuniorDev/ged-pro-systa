@@ -116,31 +116,6 @@ export interface UpdateUserPayload extends PerfisDoUsuarioInput {
   readonly name?: string;
 }
 
-export interface PermissaoDto {
-  readonly id: string;
-  readonly nome: string;
-  readonly descricao: string | null;
-  readonly moduloId: string | null;
-  readonly modulo: { readonly id: string; readonly nome: string; readonly slug: string } | null;
-  readonly createdAt: string;
-}
-
-export type PermissionDto = PermissaoDto;
-
-export interface ModuloDto {
-  readonly id: string;
-  readonly nome: string;
-  readonly slug: string;
-  readonly descricao: string | null;
-  readonly icone: string | null;
-  readonly ordem: number;
-  readonly isActive: boolean;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-export type ModuleDto = ModuloDto;
-
 /**
  * Ícones e cores de destaque do departamento: listas fechadas, validadas pela API. O valor é
  * gravado no banco: acrescente à vontade, mas não renomeie nem retire um existente.
