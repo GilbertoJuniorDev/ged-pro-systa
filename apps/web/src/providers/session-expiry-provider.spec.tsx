@@ -1,15 +1,17 @@
-import { render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import type { Session } from 'next-auth';
 import type { SessionContextValue } from 'next-auth/react';
 import { getCsrfToken, getSession, useSession } from 'next-auth/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { setUnauthorizedHandler } from '@/lib/api-client';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
+import { recarregarEm } from '@/lib/recarregar';
 import { SessionExpiryProvider } from './session-expiry-provider';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn(), getSession: jest.fn(), getCsrfToken: jest.fn() }));
 jest.mock('next/navigation', () => ({ useRouter: jest.fn(), usePathname: jest.fn() }));
 jest.mock('@/lib/api-client', () => ({ setUnauthorizedHandler: jest.fn() }));
+jest.mock('@/lib/recarregar', () => ({ recarregarEm: jest.fn() }));
 
 const mockUseSession = jest.mocked(useSession);
 const mockGetSession = jest.mocked(getSession);
@@ -204,5 +206,62 @@ describe('SessionExpiryProvider', () => {
     unmount();
 
     expect(mockSetUnauthorizedHandler).toHaveBeenLastCalledWith(null);
+  });
+});
+
+// Outra aba saiu, ou entrou com outra conta: esta não pode seguir mostrando o que era da pessoa.
+describe('SessionExpiryProvider, com a sessão mudada em outra aba', () => {
+  const resposta = (corpo: unknown) => ({ ok: true, json: () => Promise.resolve(corpo) });
+
+  function mudarPara(tela: ReturnType<typeof renderProvider>, session: Session | null): void {
+    mockUseSession.mockReturnValue(sessionContext(session));
+    tela.rerender(<SessionExpiryProvider />);
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockUseRouter.mockReturnValue(routerMock);
+    global.fetch = pedir;
+  });
+
+  it('should load the login page when the session is gone', async () => {
+    pedir.mockResolvedValue(resposta(null));
+    const tela = renderProvider(PROTECTED_ROUTE, VALID_SESSION);
+
+    mudarPara(tela, null);
+
+    await waitFor(() => expect(recarregarEm).toHaveBeenCalledWith('/login'));
+  });
+
+  it.each([
+    ['the server cannot be reached', () => Promise.reject(new Error('rede'))],
+    ['the session is still there', () => Promise.resolve(resposta(VALID_SESSION))],
+  ])('should stay when %s', async (_caso, responder) => {
+    pedir.mockImplementation(responder);
+    const tela = renderProvider(PROTECTED_ROUTE, VALID_SESSION);
+
+    mudarPara(tela, null);
+    await act(() => new Promise((segue) => setTimeout(segue, 0)));
+
+    expect(pedir).toHaveBeenCalledWith('/api/auth/session', { cache: 'no-store' });
+    expect(recarregarEm).not.toHaveBeenCalled();
+  });
+
+  it('should start over when another person signed in', () => {
+    const tela = renderProvider(PROTECTED_ROUTE, VALID_SESSION);
+
+    mudarPara(tela, { ...VALID_SESSION, user: { ...VALID_SESSION.user, id: 'user-2' } });
+
+    expect(recarregarEm).toHaveBeenCalledWith('/');
+  });
+
+  it('should leave the public pages alone', async () => {
+    pedir.mockResolvedValue(resposta(null));
+    const tela = renderProvider('/portal', VALID_SESSION);
+
+    mudarPara(tela, null);
+    await act(() => new Promise((segue) => setTimeout(segue, 0)));
+
+    expect(recarregarEm).not.toHaveBeenCalled();
   });
 });
