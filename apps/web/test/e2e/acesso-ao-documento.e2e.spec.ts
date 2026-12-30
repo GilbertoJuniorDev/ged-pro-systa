@@ -10,6 +10,7 @@ import {
   type MeResponseDto,
   type PermissaoDoDepartamento,
   type TipoDocumentalDto,
+  type UserDto,
 } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
@@ -183,6 +184,9 @@ test('torna Sigiloso dizendo antes quem vai poder abrir', async () => {
   await acao('Alterar nível de acesso').click();
   await escolher('Restrito', 'Sigiloso');
   await expect(janela('Alterar nível de acesso')).toContainText('Só você vai poder abrir este documento.');
+  await expect(janela('Alterar nível de acesso')).toContainText(
+    'A liberação inclui baixar o documento, mesmo sem a permissão “Baixar”.',
+  );
   await escolher('Usuários com acesso', new RegExp(eu.email));
   await page.keyboard.press('Escape');
   await expect(janela('Alterar nível de acesso')).toContainText('Vão poder abrir este documento: você e ');
@@ -194,6 +198,30 @@ test('torna Sigiloso dizendo antes quem vai poder abrir', async () => {
   await expect(page.getByRole('main')).toContainText('Sigiloso');
   await expect(page.getByRole('main')).toContainText('Também visível para');
   await expect(acao('Alterar nível de acesso')).toBeVisible();
+});
+
+test('a liberação de um Sigiloso inclui baixar, e só ele: a pessoa não tem "Baixar" no departamento', async () => {
+  test.setTimeout(180_000);
+  const pessoa = (await comoAdmin<UserDto[]>('GET', '/users')).find(({ email }) => email === USUARIO.email);
+  if (!pessoa) throw new Error(`Usuário ${USUARIO.email} não encontrado.`);
+  const nome = `${NOME} liberado`;
+  const documento = await pedirPelaSessao<DocumentDto>(admin, `${apiUrl}/documents`, {
+    method: 'POST',
+    multipart: {
+      nome, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: outro.id,
+      nivelAcesso: 'SIGILOSO', 'accessUserIds[0]': pessoa.id,
+      arquivo: { name: 'liberado.pdf', mimeType: 'application/pdf', buffer: PDF },
+    },
+  });
+  criados.push(documento.id);
+  await abrir(documento);
+  await expect(page.getByRole('group', { name: 'Ações do documento' }).getByRole('button')).toHaveText(['Baixar']);
+  const [download] = await Promise.all([page.waitForEvent('download'), acao('Baixar').click()]);
+  expect(download.suggestedFilename()).toBe('liberado.pdf');
+
+  await comoAdmin('PATCH', `/documents/${documento.id}`, { accessUserIds: [] });
+  await page.reload();
+  await expect(page.getByText('Documento não encontrado')).toBeVisible();
 });
 
 test('num documento sem departamento, o autor age com o perfil no Departamento ativo', async () => {
