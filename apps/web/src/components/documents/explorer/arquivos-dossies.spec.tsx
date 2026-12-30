@@ -317,6 +317,23 @@ describe('Dentro de um Arquivo, no Acervo', () => {
     expect(screen.queryByRole('button', { name: /^Ações de|Vincular/ })).not.toBeInTheDocument();
   });
 
+  it('compartilhado, diz que os Dossiês ficam com o dono, sem dizer quantos nem se há', async () => {
+    const doRh = {
+      ...ARQUIVO, departamentoId: RH.id, departamentoNome: RH.nome, acoes: [],
+      departamentosAdicionais: [{ departamentoId: FIN.id, nome: FIN.nome, tipo: 'LEITURA' }],
+    };
+    for (const [temDossies, busca] of [[true, ''], [false, ''], [true, '&qArquivo=proc']] as const) {
+      respostas['/arquivos/a1'] = { ...doRh, temDossies };
+      respostas['/dossies'] = pagina();
+      const { unmount } = abrir('acervo', `arquivo=a1${busca}`);
+      const secao = (await screen.findByRole('heading', { name: 'Dossiês deste arquivo' })).closest('section');
+      expect(await screen.findByText('Os dossiês deste arquivo ficam com Recursos Humanos, o departamento dono.')).toBeInTheDocument();
+      expect(secao).not.toHaveTextContent(/Nenhum|\d/);
+      expect(within(screen.getByRole('region', { name: 'Dados do arquivo' })).queryByText('Dossiês')).toBeNull();
+      unmount();
+    }
+  });
+
   it('de outro departamento, mostra os dados, os atos e os Dossiês dele, com o aviso acima', async () => {
     respostas['/arquivos/a1'] = {
       ...ARQUIVO, departamentoId: RH.id, departamentoNome: RH.nome, departamentosAdicionais: [],

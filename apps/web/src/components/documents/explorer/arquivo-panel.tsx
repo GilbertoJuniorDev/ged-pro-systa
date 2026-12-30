@@ -83,6 +83,7 @@ function DossiesDoArquivo({ arquivo }: { readonly arquivo: ArquivoDto }) {
   });
   const indicadores = useDossiesIndicadores({ departamentoId: departmentId });
   const impedimento = motivoParaNaoVincular(arquivo, departmentId);
+  const compartilhado = arquivo.departamentoId !== departmentId;
 
   return (
     <section aria-labelledby="dossies-do-arquivo">
@@ -111,9 +112,12 @@ function DossiesDoArquivo({ arquivo }: { readonly arquivo: ArquivoDto }) {
         error={isError && 'Erro ao carregar dossiês.'}
         usaClasse={indicadores.data?.usaClasse}
         emptyTitle={
-          params.q
-            ? 'Nenhum dossiê encontrado com os filtros atuais.'
-            : 'Nenhum dossiê vinculado a este arquivo.'
+          // Não se diz se há algum: quem só recebeu o Arquivo não vê os Dossiês do dono.
+          compartilhado
+            ? `Os dossiês deste arquivo ficam com ${arquivo.departamentoNome}, o departamento dono.`
+            : params.q
+              ? 'Nenhum dossiê encontrado com os filtros atuais.'
+              : 'Nenhum dossiê vinculado a este arquivo.'
         }
         emptySuggestions={params.q || impedimento ? undefined : ['Vincule um dossiê já existente ou crie um novo.']}
       />
