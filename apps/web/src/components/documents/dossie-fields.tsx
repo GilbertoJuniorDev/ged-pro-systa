@@ -26,10 +26,14 @@ interface Props {
   readonly departamentoId: string | undefined;
   readonly pode: PodeNoDossie;
   readonly isEdicao?: boolean;
+  /** Dossiê encerrado: a Classe e o Arquivo ficam só para leitura, com o nome do Arquivo. */
+  readonly encerrado?: { readonly arquivo: string };
 }
 
+const MOTIVO_ENCERRADO = 'Dossiê encerrado: reabra o Dossiê para mudar.';
+
 /** As seções do Dossiê, iguais em criar e editar. */
-export function DossieFields({ form, departamentoId, pode, isEdicao = false }: Props) {
+export function DossieFields({ form, departamentoId, pode, isEdicao = false, encerrado }: Props) {
   const {
     control,
     register,
@@ -76,7 +80,8 @@ export function DossieFields({ form, departamentoId, pode, isEdicao = false }: P
       </FormSection>
 
       <FormSection title={tituloDaClasse}>
-        {pode.dados && (
+        {pode.dados && encerrado && <ReadOnlyField label="Arquivo" value={encerrado.arquivo} hint={MOTIVO_ENCERRADO} />}
+        {pode.dados && !encerrado && (
           <Controller
             name="arquivoId"
             control={control}
@@ -106,7 +111,7 @@ export function DossieFields({ form, departamentoId, pode, isEdicao = false }: P
           <ReadOnlyField
             label={nomeDaClasse}
             value={classeId || isGed ? rotuloClassePorId(classes, classeId) : 'Sem categoria'}
-            hint="Só quem pode classificar no departamento do dossiê pode mudá-la."
+            hint={encerrado ? MOTIVO_ENCERRADO : 'Só quem pode classificar no departamento do dossiê pode mudá-la.'}
           />
         )}
         {isGed && <TemporalidadeDaClasse classeId={classeId} isEdicao={isEdicao} />}

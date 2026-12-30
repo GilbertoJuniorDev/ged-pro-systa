@@ -2,7 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { DossieDto } from '@/types';
+import { DOSSIE_STATUS, type DossieDto } from '@/types';
 import { useUpdateDossie } from '@/hooks/use-dossies';
 import { useDepartmentName } from '@/hooks/use-active-department';
 import { Dialog } from '@/components/ui/dialog';
@@ -14,6 +14,11 @@ import { interessadoDoDto, somenteDigitos } from './interessado-fields';
 interface Props {
   readonly dossie: DossieDto;
   readonly onClose: () => void;
+}
+
+function nomeDoArquivo({ arquivo, arquivoId }: DossieDto): string {
+  if (arquivo) return `${arquivo.codigo} — ${arquivo.nome}`;
+  return arquivoId ? 'Arquivo atual' : 'Nenhum (dossiê avulso)';
 }
 
 export function EditDossieDialog({ dossie, onClose }: Props) {
@@ -31,9 +36,11 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
     },
   });
 
+  // A API não muda a Classe nem o Arquivo de um Dossiê encerrado.
+  const encerrado = dossie.status === DOSSIE_STATUS.ENCERRADO;
   const pode: PodeNoDossie = {
     dados: dossie.acoes.includes('GERENCIAR_DOSSIES'),
-    classe: dossie.acoes.includes('CLASSIFICAR'),
+    classe: !encerrado && dossie.acoes.includes('CLASSIFICAR'),
     nivelAcesso: dossie.acoes.includes('GERENCIAR_NIVEL_ACESSO'),
   };
 
@@ -74,7 +81,7 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
       isDirty={form.formState.isDirty}
     >
       <DepartamentoField nome={nomeDepartamento(dossie.departamentoId) ?? '—'} />
-      <DossieFields form={form} departamentoId={dossie.departamentoId} pode={pode} isEdicao />
+      <DossieFields form={form} departamentoId={dossie.departamentoId} pode={pode} encerrado={encerrado ? { arquivo: nomeDoArquivo(dossie) } : undefined} isEdicao />
     </Dialog>
   );
 }
