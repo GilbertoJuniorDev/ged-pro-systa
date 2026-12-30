@@ -151,6 +151,8 @@ const EXIGE: readonly (readonly [readonly PermissaoDaEmpresa[], readonly Rota[]]
 const ABERTAS: readonly Rota[] = [
   ['GET', '/classes'],
   ['GET', '/classes/temporalidades-vigentes'],
+  // A seleção de departamento: cada um recebe só os departamentos que alcança.
+  ['GET', '/dashboard/pendencias'],
   ['GET', '/classes/:id'],
   ['GET', '/classes/:id/temporalidades'],
   ['GET', '/enderecamentos'],
