@@ -12,7 +12,7 @@ import {
   User,
 } from '@ged/database';
 import type { DepartamentoAdicionalDto } from '@ged/types';
-import type { Acesso } from '../acesso/acesso';
+import { alcancaUmDosDepartamentosSql, type Acesso } from '../acesso/acesso';
 import { dossiesVisiveisSql } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { documentosVisiveisSql } from '../acesso/acesso-ao-documento';
 import { exigirDestinos } from '../acesso/departamento-de-destino';
@@ -181,26 +181,13 @@ export class ArquivosRepository implements IArquivoRepository {
       .getExists();
   }
 
-  // Quem tem perfil em um dos departamentos e quem acessa todos eles.
   private responsaveisQuery(departamentoIds: readonly string[] | null) {
     const qb = this.userRepo
       .createQueryBuilder('usuario')
       .select(['usuario.id', 'usuario.name'])
       .where('usuario.isActive = true');
     if (departamentoIds !== null) {
-      qb.andWhere(
-        `(
-          EXISTS (
-            SELECT 1 FROM user_departments ud
-            WHERE ud.usuario_id = usuario.id AND ud.departamento_id = ANY(:departamentoIds)
-          )
-          OR EXISTS (
-            SELECT 1 FROM perfis p
-            WHERE p.id = usuario.perfil_empresa_id AND 'ACESSAR_TODOS_DEPARTAMENTOS' = ANY(p.permissoes)
-          )
-        )`,
-        { departamentoIds: [...departamentoIds] },
-      );
+      qb.andWhere(alcancaUmDosDepartamentosSql('usuario', 'departamentoIds'), { departamentoIds: [...departamentoIds] });
     }
     return qb;
   }

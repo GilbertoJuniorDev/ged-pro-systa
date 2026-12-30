@@ -101,6 +101,21 @@ export function departamentosEmQueTem(acesso: Acesso, codigo: CodigoPermissao): 
   return [...acesso.departamentos].flatMap(([id, perfil]) => (perfil.permissoes.includes(codigo) ? [id] : []));
 }
 
+/**
+ * Em SQL, quem alcança um dos departamentos do parâmetro: tem perfil em um deles ou, pelo perfil da empresa,
+ * acessa todos. `usuario` é o alias da tabela de usuários.
+ */
+export const alcancaUmDosDepartamentosSql = (usuario: string, parametro: string): string => `(
+  EXISTS (
+    SELECT 1 FROM user_departments ud
+    WHERE ud.usuario_id = ${usuario}.id AND ud.departamento_id = ANY(:${parametro})
+  )
+  OR EXISTS (
+    SELECT 1 FROM perfis p
+    WHERE p.id = ${usuario}.perfil_empresa_id AND 'ACESSAR_TODOS_DEPARTAMENTOS' = ANY(p.permissoes)
+  )
+)`;
+
 /** Os departamentos em que a pessoa vê o que há. Nulo: todos. */
 export function departamentosQueVe(acesso: Acesso): readonly string[] | null {
   return temEmTodosOsDepartamentos(acesso, 'VISUALIZAR') ? null : departamentosEmQueTem(acesso, 'VISUALIZAR');
