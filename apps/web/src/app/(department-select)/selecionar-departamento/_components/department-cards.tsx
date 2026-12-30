@@ -96,7 +96,7 @@ function DepartmentCard({ departamento, pendencias, isPending, isDisabled, onSel
       ) : (
         <DepartmentIcon department={departamento} size="lg" />
       )}
-      <span className="min-w-0">
+      <span className="min-w-0 max-w-full">
         <span id={`${id}-nome`} className="block break-words font-heading font-semibold text-foreground">
           {departamento.nome}
         </span>
