@@ -162,3 +162,48 @@ describe('Departamento inativo (integration)', () => {
     }
   });
 });
+
+// Fora das listas de trabalho, o que um Dossiê ou Arquivo guarda se lista pelo próprio item.
+describe('Conteúdo de um item (integration)', () => {
+  const app = new AppDeDocumentos();
+
+  beforeAll(() => app.iniciar());
+  afterAll(() => app.encerrar());
+  beforeEach(() => {
+    app.reporAcervo();
+    app.banco.linhas(Department).find((d) => d.id === DONO)!.isActive = false;
+    Object.assign(app.banco.linhas(Dossie).find((d) => d.id === DOSSIE.id)!, { arquivoId: ARQUIVO.id });
+  });
+
+  it('should list the Documentos of a Dossiê, only for who sees it, asking only for what the person sees', async () => {
+    const caminho = `/documents/do-dossie/${DOSSIE.id}`;
+
+    const { body } = await app.pedir('get', `${caminho}?page=2&limit=5&search=x`, 'só vê no dono').expect(200);
+
+    expect(body).toMatchObject({ data: [], total: 0 });
+    expect(app.consultas).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dossieId: DOSSIE.id, page: 2, limit: 5, search: 'x', acesso: expect.anything() }),
+    );
+    await app.pedir('get', caminho, 'consulta no adicional').expect(404);
+    await app.pedir('get', '/documents/do-dossie/99999999-0000-4000-8000-000000000001', 'Super Admin').expect(404);
+    await app.pedir('get', '/documents/do-dossie/abc', 'Super Admin').expect(400);
+  });
+
+  it('should list the Dossiês of an Arquivo, only those the person sees, with no changing action', async () => {
+    const caminho = `/dossies/do-arquivo/${ARQUIVO.id}`;
+
+    const { body } = await app.pedir('get', caminho, 'Super Admin').expect(200);
+
+    expect(body.data.map((d: { id: string; acoes: string[] }) => [d.id, d.acoes])).toEqual([[DOSSIE.id, []]]);
+    await app.pedir('get', caminho, 'consulta no adicional').expect(404);
+  });
+
+  it('should show nothing of the Dossiês to who only sees the Arquivo by sharing', async () => {
+    const compartilhado = CASOS_DE_ARQUIVO.find((caso) => caso.adicional === 'LEITURA')!;
+    Object.assign(app.banco.linhas(Dossie).find((d) => d.id === DOSSIE.id)!, { arquivoId: compartilhado.id });
+
+    const { body } = await app.pedir('get', `/dossies/do-arquivo/${compartilhado.id}`, 'consulta no adicional').expect(200);
+
+    expect(body.data).toEqual([]);
+  });
+});

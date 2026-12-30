@@ -42,6 +42,9 @@ const NO_DEPARTAMENTO: readonly Trabalho[] = [
 /** Um item, ou itens escolhidos um a um: basta o acesso a ele. */
 const DE_ITEM = [
   'GET /documents/:id',
+  // O que um item guarda, inclusive o de um departamento inativo.
+  'GET /documents/do-dossie/:dossieId',
+  'GET /dossies/do-arquivo/:arquivoId',
   'GET /documents/:id/download',
   'PATCH /documents/:id',
   'PATCH /documents/:id/transferir',

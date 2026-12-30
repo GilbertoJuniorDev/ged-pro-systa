@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -24,6 +25,8 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { auditarCascataNivelAcesso } from '../nivel-acesso/auditar-cascata';
 import { DossiesService } from './dossies.service';
+import type { PaginatedDossies } from './interfaces/dossie-repository.interface';
+import { QueryConteudoDto } from '../../common/dto/query-conteudo.dto';
 import { CreateDossieDto } from './dto/create-dossie.dto';
 import { UpdateDossieDto } from './dto/update-dossie.dto';
 import { DossieResponseDto } from './dto/dossie-response.dto';
@@ -76,7 +79,23 @@ export class DossiesController {
     @Query() query: QueryDossieDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<PaginatedDossieResponse> {
-    const result = await this.dossiesService.findAll(query, user);
+    return this.paginaDe(await this.dossiesService.findAll(query, user), user);
+  }
+
+  // Antes de ':id'. Sem exigir o departamento: o que um Arquivo guarda abre mesmo com o dele inativo.
+  @Get('do-arquivo/:arquivoId')
+  @ApiOperation({ summary: 'Listar os Dossiês de um Arquivo que a pessoa vê, seja qual for o departamento dele' })
+  @ApiResponse({ status: 200, description: 'Dossiês do Arquivo que a pessoa vê' })
+  @ApiResponse({ status: 404, description: 'Arquivo não encontrado' })
+  async doArquivo(
+    @Param('arquivoId', ParseUUIDPipe) arquivoId: string,
+    @Query() query: QueryConteudoDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<PaginatedDossieResponse> {
+    return this.paginaDe(await this.dossiesService.findDoArquivo(arquivoId, query, user), user);
+  }
+
+  private async paginaDe(result: PaginatedDossies, user: JwtPayload): Promise<PaginatedDossieResponse> {
     const [counts, acoesDe, exibirCicloDeVida] = await Promise.all([
       this.dossiesService.countDocumentsByDossie(
         result.data.map((d) => d.id),

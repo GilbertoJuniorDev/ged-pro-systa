@@ -104,6 +104,22 @@ export class DossiesService {
     return this.dossieRepository.findAll({ ...filter, acesso: await this.contaAtual.acesso(user) });
   }
 
+  // O que um Arquivo guarda, para quem o vê: não é lista de trabalho, e não pede o departamento.
+  async findDoArquivo(
+    arquivoId: string,
+    filter: Pick<DossieQueryFilter, 'search' | 'page' | 'limit'>,
+    user: JwtPayload,
+  ): Promise<PaginatedDossies> {
+    const acesso = await this.contaAtual.acesso(user);
+    const arquivo = await this.arquivoRepository.findById(arquivoId);
+    const departamentosAdicionais = arquivo ? await this.arquivoRepository.findAdicionais(arquivo.id) : [];
+    const ve =
+      !!arquivo &&
+      podeNoArquivo(acesso, 'VISUALIZAR', { departamentoId: arquivo.departamentoId, departamentosAdicionais });
+    if (!ve) throw new NotFoundException('Arquivo não encontrado');
+    return this.dossieRepository.findAll({ ...filter, arquivoId, acesso });
+  }
+
   // Totais gerais dos filtros da lista (ver DossiesIndicadoresDto): cada um é a contagem do
   // filtro que a lista recebe quando o usuário o escolhe, então um nunca diverge da outra.
   async indicadores(filter: DossieQueryFilter, user: JwtPayload): Promise<DossiesIndicadoresDto> {

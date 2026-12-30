@@ -252,6 +252,20 @@ export class DocumentsService {
     return this.documentRepository.findAll(await this.filtroComAcesso(filter, user));
   }
 
+  // O que um Dossiê guarda, para quem o vê: não é lista de trabalho, e não pede o departamento.
+  async findDoDossie(
+    dossieId: string,
+    filter: Pick<DocumentQueryFilter, 'search' | 'page' | 'limit'>,
+    user: JwtPayload,
+  ): Promise<PaginatedDocuments> {
+    const acesso = await this.contaAtual.acesso(user);
+    const dossie = await this.dataSource.manager.findOne(Dossie, { where: { id: dossieId } });
+    if (!dossie || !podeNoDossie(acesso, 'VISUALIZAR', dossie)) {
+      throw new NotFoundException('Dossiê não encontrado');
+    }
+    return this.documentRepository.findAll({ ...filter, dossieId: dossie.id, acesso });
+  }
+
   // Totais gerais dos filtros da lista (ver DocumentosIndicadoresDto): cada um é a contagem do
   // filtro que a lista recebe quando o usuário o escolhe, então um nunca diverge da outra.
   async indicadores(
