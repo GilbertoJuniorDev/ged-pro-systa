@@ -11,6 +11,9 @@ import { DepartmentsService, DEPARTMENT_REPOSITORY } from './departments.service
 import type { CreateDepartmentDto } from './dto/create-department.dto';
 import type { UpdateDepartmentDto } from './dto/update-department.dto';
 import { contaDoToken } from '../../../test/fakes/acesso.fakes';
+import { getDataSourceToken } from '@nestjs/typeorm';
+import { AtualizarDepartamentoUseCase } from './use-cases/atualizar-departamento.use-case';
+import { RemoverDepartamentoUseCase } from './use-cases/remover-departamento.use-case';
 
 const makeDepartment = (overrides: Partial<Department> = {}): Department =>
   ({
@@ -51,8 +54,6 @@ describe('DepartmentsController', () => {
       findById: jest.fn(),
       findByName: jest.fn(),
       create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
     };
 
     auditLogsService = {
@@ -66,6 +67,9 @@ describe('DepartmentsController', () => {
         { provide: DEPARTMENT_REPOSITORY, useValue: mockRepository },
         { provide: AuditLogsService, useValue: auditLogsService },
         contaDoToken,
+        { provide: AtualizarDepartamentoUseCase, useValue: { execute: jest.fn() } },
+        { provide: RemoverDepartamentoUseCase, useValue: { execute: jest.fn() } },
+        { provide: getDataSourceToken(), useValue: {} },
       ],
     })
       .overrideGuard(PermissaoDaEmpresaGuard)
@@ -78,7 +82,7 @@ describe('DepartmentsController', () => {
 
   describe('findAll', () => {
     it('should return list of departments as DepartmentResponseDto', async () => {
-      const contagens = { usuariosCount: 2, documentosCount: 5 };
+      const contagens = { usuariosCount: 2, documentosCount: 5, siglaBloqueada: false };
       const departments = [
         { ...makeDepartment(), ...contagens },
         { ...makeDepartment({ id: 'dept-2', nome: 'RH' }), ...contagens },

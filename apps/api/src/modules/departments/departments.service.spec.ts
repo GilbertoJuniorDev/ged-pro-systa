@@ -3,7 +3,10 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { DepartmentsService, DEPARTMENT_REPOSITORY } from './departments.service';
 import type { IDepartmentRepository } from './interfaces/department-repository.interface';
 import type { Department } from '@ged/database';
+import { getDataSourceToken } from '@nestjs/typeorm';
 import { acessoDoToken, contaDoToken } from '../../../test/fakes/acesso.fakes';
+import { AtualizarDepartamentoUseCase } from './use-cases/atualizar-departamento.use-case';
+import { RemoverDepartamentoUseCase } from './use-cases/remover-departamento.use-case';
 
 const mockDepartment = (overrides: Partial<Department> = {}): Department =>
   ({
@@ -25,6 +28,8 @@ const ADMIN = { sub: 'admin-1', email: 'admin@ged.local', role: 'ADMIN' } as con
 describe('DepartmentsService', () => {
   let service: DepartmentsService;
   let mockRepository: jest.Mocked<IDepartmentRepository>;
+  const atualizar = { execute: jest.fn() };
+  const remover = { execute: jest.fn() };
 
   beforeEach(async () => {
     mockRepository = {
@@ -33,15 +38,17 @@ describe('DepartmentsService', () => {
       findByName: jest.fn(),
       findBySigla: jest.fn(),
       create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
     };
+    jest.resetAllMocks();
 
     const testModule: TestingModule = await Test.createTestingModule({
       providers: [
         DepartmentsService,
         { provide: DEPARTMENT_REPOSITORY, useValue: mockRepository },
         contaDoToken,
+        { provide: AtualizarDepartamentoUseCase, useValue: atualizar },
+        { provide: RemoverDepartamentoUseCase, useValue: remover },
+        { provide: getDataSourceToken(), useValue: {} },
       ],
     }).compile();
 
@@ -50,7 +57,7 @@ describe('DepartmentsService', () => {
 
   describe('findAll', () => {
     it('should return all departments, with the Documentos counted for who asks', async () => {
-      const departments = [{ ...mockDepartment(), usuariosCount: 2, documentosCount: 5 }];
+      const departments = [{ ...mockDepartment(), usuariosCount: 2, documentosCount: 5, siglaBloqueada: false }];
       mockRepository.findAllComContagens.mockResolvedValue(departments);
 
       const result = await service.findAll(ADMIN);
@@ -84,6 +91,7 @@ describe('DepartmentsService', () => {
       mockRepository.create.mockResolvedValue(department);
 
       mockRepository.findBySigla.mockResolvedValue(null);
+      mockRepository.findById.mockResolvedValue(department);
 
       const result = await service.create({ nome: 'Financeiro', sigla: 'FIN' });
 
@@ -118,7 +126,7 @@ describe('DepartmentsService', () => {
       const updated = mockDepartment({ nome: 'Financeiro v2' });
       mockRepository.findById.mockResolvedValue(department);
       mockRepository.findByName.mockResolvedValue(null);
-      mockRepository.update.mockResolvedValue(updated);
+      atualizar.execute.mockResolvedValue(updated);
 
       const result = await service.update('dept-1', { nome: 'Financeiro v2' });
 
@@ -147,7 +155,7 @@ describe('DepartmentsService', () => {
       const updated = mockDepartment({ id: 'dept-1', nome: 'Financeiro Corp' });
       mockRepository.findById.mockResolvedValue(department);
       mockRepository.findByName.mockResolvedValue(department); // same id
-      mockRepository.update.mockResolvedValue(updated);
+      atualizar.execute.mockResolvedValue(updated);
 
       const result = await service.update('dept-1', { nome: 'Financeiro Corp' });
 
@@ -161,26 +169,26 @@ describe('DepartmentsService', () => {
       await expect(service.update('dept-1', { sigla: 'RH' })).rejects.toThrow(
         new ConflictException('Já existe um departamento com esta sigla'),
       );
-      expect(mockRepository.update).not.toHaveBeenCalled();
+      expect(atualizar.execute).not.toHaveBeenCalled();
     });
 
     it('should allow editing the sigla when no other departamento uses it', async () => {
       const updated = mockDepartment({ id: 'dept-1', sigla: 'FINC' });
       mockRepository.findById.mockResolvedValue(mockDepartment({ id: 'dept-1', sigla: 'FIN' }));
       mockRepository.findBySigla.mockResolvedValue(null);
-      mockRepository.update.mockResolvedValue(updated);
+      atualizar.execute.mockResolvedValue(updated);
 
       const result = await service.update('dept-1', { sigla: 'FINC' });
 
       expect(result).toEqual(updated);
-      expect(mockRepository.update).toHaveBeenCalledWith('dept-1', { sigla: 'FINC' });
+      expect(atualizar.execute).toHaveBeenCalledWith('dept-1', { sigla: 'FINC' });
     });
 
     it('should allow updating isActive without touching nome uniqueness', async () => {
       const department = mockDepartment();
       const updated = mockDepartment({ isActive: false });
       mockRepository.findById.mockResolvedValue(department);
-      mockRepository.update.mockResolvedValue(updated);
+      atualizar.execute.mockResolvedValue(updated);
 
       const result = await service.update('dept-1', { isActive: false });
 
@@ -190,19 +198,11 @@ describe('DepartmentsService', () => {
   });
 
   describe('remove', () => {
-    it('should remove a department when it exists', async () => {
-      mockRepository.findById.mockResolvedValue(mockDepartment());
-      mockRepository.delete.mockResolvedValue(undefined);
+    it('should remove by the saved id, what the removal allows', async () => {
+      remover.execute.mockResolvedValue(undefined);
 
       await expect(service.remove('dept-1')).resolves.toBeUndefined();
-      expect(mockRepository.delete).toHaveBeenCalledWith('dept-1');
-    });
-
-    it('should throw NotFoundException when department does not exist', async () => {
-      mockRepository.findById.mockResolvedValue(null);
-
-      await expect(service.remove('non-existent')).rejects.toThrow(NotFoundException);
-      expect(mockRepository.delete).not.toHaveBeenCalled();
+      expect(remover.execute).toHaveBeenCalledWith('dept-1');
     });
   });
 });

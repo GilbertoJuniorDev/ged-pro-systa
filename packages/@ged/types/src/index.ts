@@ -142,8 +142,34 @@ export interface DepartmentDto {
   /** `null` = cor neutra. */
   readonly cor: DepartmentColor | null;
   readonly isActive: boolean;
+  /** A quem recorrer; nulo quando não há. Não dá permissão nenhuma. */
+  readonly responsavel: ResponsavelDoDepartamentoDto | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+export interface ResponsavelDoDepartamentoDto {
+  readonly id: string;
+  readonly nome: string;
+  /** Falso: foi desativado depois de indicado. */
+  readonly ativo: boolean;
+}
+
+/** O que ainda usa um departamento e impede a remoção dele: só o tipo de coisa, nunca quais. */
+export const USOS_DO_DEPARTAMENTO = {
+  PESSOAS: 'pessoas com perfil nele',
+  ARQUIVOS: 'Arquivos',
+  DOSSIES: 'Dossiês',
+  DOCUMENTOS: 'Documentos, inclusive na Lixeira',
+  COMPARTILHAMENTOS: 'itens compartilhados com ele',
+  CLASSES: 'Classes restritas a ele',
+} as const;
+
+export type UsoDoDepartamento = keyof typeof USOS_DO_DEPARTAMENTO;
+
+/** `details` da recusa 409 ao remover um departamento em uso. */
+export interface DepartamentoEmUsoDetails {
+  readonly usos: readonly UsoDoDepartamento[];
 }
 
 /** Item de `GET /departments`. */
@@ -152,6 +178,8 @@ export interface DepartmentListItemDto extends DepartmentDto {
   readonly usuariosCount: number;
   /** Documentos do departamento fora da Lixeira. */
   readonly documentosCount: number;
+  /** Já há Arquivo: a sigla não muda mais. */
+  readonly siglaBloqueada: boolean;
 }
 
 export interface UpsertDepartmentInput {
@@ -160,6 +188,7 @@ export interface UpsertDepartmentInput {
   readonly descricao?: string | null;
   readonly icone?: DepartmentIcon | null;
   readonly cor?: DepartmentColor | null;
+  readonly responsavelId?: string | null;
   readonly isActive?: boolean;
 }
 

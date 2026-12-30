@@ -9,6 +9,8 @@ import { TransformInterceptor } from '@/common/interceptors/transform.intercepto
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { DepartmentsController } from '@/modules/departments/departments.controller';
 import { DepartmentsService, DEPARTMENT_REPOSITORY } from '@/modules/departments/departments.service';
+import { AtualizarDepartamentoUseCase } from '@/modules/departments/use-cases/atualizar-departamento.use-case';
+import { RemoverDepartamentoUseCase } from '@/modules/departments/use-cases/remover-departamento.use-case';
 import type {
   CreateDepartmentData,
   IDepartmentRepository,
@@ -24,14 +26,15 @@ class InMemoryDepartmentRepository implements IDepartmentRepository {
   private itens: Department[] = [];
   contagens = { usuariosCount: 0, documentosCount: 0 };
 
-  findAllComContagens = () => Promise.resolve(this.itens.map((d) => ({ ...d, ...this.contagens })));
+  findAllComContagens = () =>
+    Promise.resolve(this.itens.map((d) => ({ ...d, ...this.contagens, siglaBloqueada: false })));
   findById = (id: string) => Promise.resolve(this.itens.find((d) => d.id === id) ?? null);
   findByName = (nome: string) => Promise.resolve(this.itens.find((d) => d.nome === nome) ?? null);
   findBySigla = (sigla: string) => Promise.resolve(this.itens.find((d) => d.sigla === sigla) ?? null);
 
   create(data: CreateDepartmentData): Promise<Department> {
     const novo = {
-      descricao: null, icone: null, cor: null, isActive: true,
+      descricao: null, icone: null, cor: null, isActive: true, responsavelId: null,
       createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01'),
       nome: data.nome, sigla: data.sigla, ...definidos(data),
       id: `dept-${this.itens.length + 1}`, usuarioDepartamentos: [],
@@ -68,6 +71,8 @@ describe('Ícone e cor do departamento (integration)', () => {
       providers: [
         DepartmentsService,
         { provide: DEPARTMENT_REPOSITORY, useValue: repo },
+        { provide: AtualizarDepartamentoUseCase, useValue: { execute: (id: string, data: UpdateDepartmentData) => repo.update(id, data) } },
+        { provide: RemoverDepartamentoUseCase, useValue: { execute: (id: string) => repo.delete(id) } },
         { provide: AuditLogsService, useValue: auditoria },
         contaDoToken,
         bancoComPermissoes({}),

@@ -1,4 +1,4 @@
-import type { DepartmentColor, DepartmentIcon } from '@ged/types';
+import type { DepartmentColor, DepartmentIcon, ResponsavelDoDepartamentoDto } from '@ged/types';
 
 export class DepartmentResponseDto {
   readonly id!: string;
@@ -8,6 +8,7 @@ export class DepartmentResponseDto {
   readonly icone!: DepartmentIcon | null;
   readonly cor!: DepartmentColor | null;
   readonly isActive!: boolean;
+  readonly responsavel!: ResponsavelDoDepartamentoDto | null;
   readonly createdAt!: Date;
   readonly updatedAt!: Date;
 
@@ -20,6 +21,7 @@ export class DepartmentResponseDto {
 export class DepartmentListItemResponseDto extends DepartmentResponseDto {
   readonly usuariosCount!: number;
   readonly documentosCount!: number;
+  readonly siglaBloqueada!: boolean;
 
   constructor(partial: DepartmentListItemResponseDto) {
     super(partial);

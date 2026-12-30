@@ -23,7 +23,7 @@ const update = jest.fn();
 
 const FIN: DepartmentListItemDto = {
   id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', descricao: null, icone: 'moedas', cor: 'verde', isActive: true,
-  createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', usuariosCount: 3, documentosCount: 1250,
+  createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', usuariosCount: 3, documentosCount: 1250, siglaBloqueada: false, responsavel: null,
 };
 
 const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };

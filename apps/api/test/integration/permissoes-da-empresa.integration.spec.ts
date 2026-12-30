@@ -96,6 +96,7 @@ const EXIGE: readonly (readonly [readonly PermissaoDaEmpresa[], readonly Rota[]]
     ['POST', '/departments', { nome: 'Financeiro', sigla: 'FIN' }],
     ['PATCH', '/departments/:id', { nome: 'Finanças' }],
     ['DELETE', '/departments/:id'],
+    ['GET', '/departments/responsaveis'],
   ]],
   // A lista também alimenta os cadastros de pessoas e de Classes.
   [['GERENCIAR_DEPARTAMENTOS', 'GERENCIAR_USUARIOS_PERFIS', 'GERENCIAR_CLASSIFICACAO', 'ACESSAR_TODOS_DEPARTAMENTOS'], [

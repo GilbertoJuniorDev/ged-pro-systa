@@ -1,5 +1,5 @@
 import { anoNoFusoDaInstancia } from '@ged/utils';
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
 import { Arquivo, ArquivoDepartment, Department, NIVEL_ACESSO } from '@ged/database';
@@ -33,13 +33,6 @@ export class CreateArquivoUseCase {
   ) {}
 
   async execute(data: CreateArquivoData): Promise<Arquivo> {
-    const departamento = await this.dataSource.manager.findOne(Department, {
-      where: { id: data.departamentoId },
-    });
-    if (!departamento) {
-      throw new BadRequestException('Departamento não encontrado');
-    }
-
     const departamentoIds = data.departamentosAdicionais.map((adicional) => adicional.departamentoId);
     if (departamentoIds.length > 0) {
       const found = await this.dataSource.manager.findBy(Department, { id: In(departamentoIds) });
@@ -55,6 +48,19 @@ export class CreateArquivoUseCase {
     for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
       try {
         return await this.dataSource.transaction(async (manager) => {
+          // Lido com trava até gravar: a sigla do código não muda no meio, nem o departamento é removido
+          // ou inativado (`AtualizarDepartamentoUseCase`, `RemoverDepartamentoUseCase`).
+          const departamento = await manager.findOne(Department, {
+            where: { id: data.departamentoId },
+            lock: { mode: 'pessimistic_read' },
+          });
+          if (!departamento) {
+            throw new BadRequestException('Departamento não encontrado');
+          }
+          if (!departamento.isActive) {
+            throw new ForbiddenException('Este departamento está inativo e não recebe itens');
+          }
+
           await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
             `arquivos:${data.departamentoId}:${ano}`,
           ]);

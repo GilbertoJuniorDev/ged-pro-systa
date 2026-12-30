@@ -22,7 +22,7 @@ const api = jest.mocked(apiClient);
 const onClose = jest.fn();
 
 const DATAS = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
-const FIN = { id: 'b7f1a1de-0000-4000-8000-000000000001', nome: 'Financeiro', sigla: 'FIN', descricao: null, icone: null, cor: null, usuariosCount: 2, documentosCount: 5, isActive: true, ...DATAS };
+const FIN = { id: 'b7f1a1de-0000-4000-8000-000000000001', nome: 'Financeiro', sigla: 'FIN', descricao: null, icone: null, cor: null, usuariosCount: 2, documentosCount: 5, siglaBloqueada: false, responsavel: null, isActive: true, ...DATAS };
 const PERFIL = { id: 'pf1', nome: 'Cadastro', escopo: 'EMPRESA' as const, descricao: null, permissoes: ['GERENCIAR_DEPARTAMENTOS' as const], pessoas: 2 };
 const CLASSE = { id: 'c1', codigo: '010', nome: 'Pessoal', descricao: null, isActive: true, classeMaeId: null, departamentoIds: [FIN.id], folha: true, ...DATAS };
 const LOCAL = { id: 'l1', nivel: 'SALA' as const, nome: 'Sala 1', paiId: null, ...DATAS };
