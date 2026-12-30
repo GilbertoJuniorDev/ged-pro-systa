@@ -219,7 +219,9 @@ test('a liberação de um Sigiloso inclui baixar, e só ele: a pessoa não tem "
   const [download] = await Promise.all([page.waitForEvent('download'), acao('Baixar').click()]);
   expect(download.suggestedFilename()).toBe('liberado.pdf');
 
-  await comoAdmin('PATCH', `/documents/${documento.id}`, { accessUserIds: [] });
+  // A liberação passa a outra pessoa.
+  const eu = await comoAdmin<MeResponseDto>('GET', '/auth/me');
+  await comoAdmin('PATCH', `/documents/${documento.id}`, { accessUserIds: [eu.sub] });
   await page.reload();
   await expect(page.getByText('Documento não encontrado')).toBeVisible();
 });
