@@ -239,7 +239,8 @@ describe.each(CASOS)('janela de administração: $nome', (caso) => {
 });
 
 it('should save the perfis of who already has a longer name, without sending the name', async () => {
-  const caso = CASOS.find(({ nome }) => nome === 'editar usuário')!;
+  const caso = CASOS.find(({ nome }) => nome === 'editar usuário');
+  if (!caso) throw new Error('Falta o caso de editar usuário.');
   const user = { ...(caso.janela.props as { user: UserDto }).user, name: 'a'.repeat(200) };
   api.patch.mockResolvedValue({});
   await abrir({ ...caso, janela: <EditUserDialog user={user} onClose={onClose} /> });
