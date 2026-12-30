@@ -169,7 +169,7 @@ const COM_FICHEIRO: readonly Rota[] = [
 const CASOS = EXIGE.flatMap(([permissoes, rotas]) => rotas.map((rota) => [permissoes, rota] as const));
 
 const ITEM = {
-  id: ID, nome: 'Item', name: 'Item', role: 'VIEWER', isActive: true, perfilEmpresa: null, perfil: { id: ID, nome: 'Perfil' }, permissoes: [],
+  id: ID, nome: 'Item', name: 'Item', isActive: true, perfilEmpresa: null, perfil: { id: ID, nome: 'Perfil' }, permissoes: [],
   mudancas: [],
   departamentoIds: [], createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01'),
 };
@@ -262,7 +262,7 @@ describe('Permissões da empresa em cada rota (integration)', () => {
     banco.limpar();
     perfil = banco.inserir(Perfil, { nome: 'Da empresa', escopo: 'EMPRESA', permissoes: [] });
     ana = banco.inserir(User, {
-      name: 'Ana', email: 'ana@ged.local', role: 'VIEWER', isActive: true, perfilEmpresaId: perfil.id,
+      name: 'Ana', email: 'ana@ged.local', isActive: true, perfilEmpresaId: perfil.id,
     });
   });
 
@@ -306,7 +306,7 @@ describe('Permissões da empresa em cada rota (integration)', () => {
     perfil.permissoes = [...PERMISSOES_DA_EMPRESA];
     await pedir(rota).expect(403);
 
-    ana.role = 'SUPER_ADMIN';
+    ana.superAdmin = true;
     await aceito(rota);
   });
 
@@ -335,7 +335,7 @@ describe('Permissões da empresa em cada rota (integration)', () => {
   });
 
   it.each(CASOS)('should open to the Super Admin, who has no perfil: %j %j', async (_permissoes, rota) => {
-    ana.role = 'SUPER_ADMIN';
+    ana.superAdmin = true;
     ana.perfilEmpresaId = null;
 
     await aceito(rota);

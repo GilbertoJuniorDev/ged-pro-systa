@@ -257,7 +257,7 @@ export class AppDeDocumentos {
         id: idDaPessoa(nome),
         name: nome,
         email: `${idDaPessoa(nome)}@ged.local`,
-        role: superAdmin ? 'SUPER_ADMIN' : 'VIEWER',
+        superAdmin: superAdmin === true,
         isActive: !desativada,
         perfilEmpresaId: empresa ? this.perfil('EMPRESA', empresa) : null,
       });

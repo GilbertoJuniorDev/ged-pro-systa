@@ -10,14 +10,6 @@ import type {
 
 export * from './perfis';
 
-export const ROLE = {
-  ADMIN: 'ADMIN',
-  SUPER_ADMIN: 'SUPER_ADMIN',
-  VIEWER: 'VIEWER',
-} as const;
-
-export type Role = (typeof ROLE)[keyof typeof ROLE];
-
 export interface JwtPayload {
   sub: string;
   email: string;

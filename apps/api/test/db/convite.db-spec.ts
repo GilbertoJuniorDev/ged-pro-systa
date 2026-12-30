@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import type { DataSource } from 'typeorm';
-import { Department, ROLE, User, UserDepartment } from '@ged/database';
+import { Department, User, UserDepartment } from '@ged/database';
 import { PERFIL_PRONTO, SITUACAO_DO_CONVITE } from '@ged/types';
 import { seedAdmin } from '@/database/seeds/admin.seed';
 import type { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -16,6 +16,7 @@ import { CreateUserWithProfileUseCase } from '@/modules/users/use-cases/create-u
 import { UpdateUserUseCase } from '@/modules/users/use-cases/update-user.use-case';
 import { UsersRepository } from '@/modules/users/users.repository';
 import { UsersService } from '@/modules/users/users.service';
+import { tornarSuperAdmin } from './super-admin';
 import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 
 // O Convite contra Postgres real, com pedidos simultâneos de verdade: cada um na sua conexão.
@@ -58,13 +59,14 @@ describe('Convite (Postgres)', () => {
   beforeEach(async () => {
     enviar.mockReset().mockResolvedValue(undefined);
     await dataSource.query('TRUNCATE "users", "departments" CASCADE');
-    systa = await pessoa('systa', { role: ROLE.SUPER_ADMIN });
+    systa = await pessoa('systa');
+    await tornarSuperAdmin(dataSource, systa);
     ({ id: fin } = await dataSource.manager.save(Department, { nome: 'Financeiro', sigla: 'FIN' }));
   });
 
   async function pessoa(nome: string, dados: Partial<User> = {}): Promise<string> {
     const { id } = await dataSource.manager.save(User, {
-      name: nome, email: `${nome}@teste.local`, passwordHash: 'x', role: ROLE.VIEWER, ...dados,
+      name: nome, email: `${nome}@teste.local`, passwordHash: 'x', ...dados,
     });
     return id;
   }
@@ -220,7 +222,7 @@ describe('Convite (Postgres)', () => {
     }
 
     const primeiro = await contas.findByEmail('primeiro@teste.local');
-    expect(primeiro).toMatchObject({ role: ROLE.SUPER_ADMIN, convitePendente: false, isActive: true });
+    expect(primeiro).toMatchObject({ superAdmin: true, convitePendente: false, isActive: true });
     expect(await bcrypt.compare('Primeira-Senha-1', primeiro?.passwordHash ?? '')).toBe(true);
   });
 });

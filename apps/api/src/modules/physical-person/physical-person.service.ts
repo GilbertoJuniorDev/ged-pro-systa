@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { ROLE, User, type Address, type PhysicalPerson, type Phone } from '@ged/database';
+import { User, type Address, type PhysicalPerson, type Phone } from '@ged/database';
 import { comDuplicidadeTraduzida } from '../../common/database/duplicidade';
 import { lerAcesso, temNaEmpresa } from '../acesso/acesso';
 import type {
@@ -200,7 +200,7 @@ export class PhysicalPersonService {
     const gerencia = acesso !== null && acesso.ativo && temNaEmpresa(acesso, 'GERENCIAR_USUARIOS_PERFIS');
     if (acesso?.ativo && alvo?.id === acesso.usuarioId) return { alvoId: alvo.id, gerencia };
     if (!gerencia) throw new ForbiddenException('Acesso negado');
-    if (!alvo || (alvo.role === ROLE.SUPER_ADMIN && !acesso.superAdmin)) {
+    if (!alvo || (alvo.superAdmin && !acesso.superAdmin)) {
       throw new NotFoundException('Usuário não encontrado');
     }
     return { alvoId: alvo.id, gerencia };

@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { ROLE, User } from '@ged/database';
+import { User } from '@ged/database';
 import type { UpdateUserPayload } from '@ged/types';
 import { DarPerfisService, type MudancaDePerfil } from '../../perfis/concessao/dar-perfis.service';
 import { MudancaDeContasService } from '../../perfis/concessao/mudanca-de-contas.service';
@@ -16,7 +16,7 @@ export class UpdateUserUseCase {
     return this.mudancaDeContas.executar(autorId, async (manager, autor) => {
       const user = await manager.findOne(User, { where: { id } });
       // A conta de um Super Admin só existe para outro.
-      if (!user || (user.role === ROLE.SUPER_ADMIN && !autor.superAdmin)) {
+      if (!user || (user.superAdmin && !autor.superAdmin)) {
         throw new NotFoundException('Usuário não encontrado');
       }
       if (name !== undefined) await manager.update(User, { id }, { name });

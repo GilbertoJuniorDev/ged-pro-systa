@@ -108,7 +108,7 @@ describe('Convite (integration)', () => {
     administrador = perfil('Administrador', 'EMPRESA', ['GERENCIAR_USUARIOS_PERFIS'], PERFIL_PRONTO.ADMINISTRADOR);
     fin = banco.inserir(Department, { nome: 'Financeiro', sigla: 'FIN', isActive: true });
     ada = banco.inserir(User, {
-      name: 'Ada', email: 'ada@ged.local', role: 'VIEWER', isActive: true, perfilEmpresaId: administrador.id,
+      name: 'Ada', email: 'ada@ged.local', isActive: true, perfilEmpresaId: administrador.id,
       passwordHash: await bcrypt.hash(SENHA, 4),
     });
   });
@@ -283,7 +283,7 @@ describe('Convite (integration)', () => {
 
   describe('departamento inativo', () => {
     const comoSystem = () =>
-      banco.inserir(User, { name: 'Systa', email: 'systa@ged.local', role: 'SUPER_ADMIN', isActive: true, perfilEmpresaId: null });
+      banco.inserir(User, { name: 'Systa', email: 'systa@ged.local', superAdmin: true, isActive: true, perfilEmpresaId: null });
 
     it.each([
       ['quem cuida dos usuários', () => ada],
@@ -441,7 +441,7 @@ describe('Convite (integration)', () => {
     });
 
     it('should not exist for a Super Admin seen by someone else', async () => {
-      const systa = banco.inserir(User, { name: 'Systa', email: 'systa@ged.local', role: 'SUPER_ADMIN', isActive: true, perfilEmpresaId: null });
+      const systa = banco.inserir(User, { name: 'Systa', email: 'systa@ged.local', superAdmin: true, isActive: true, perfilEmpresaId: null });
 
       await reenviar(systa.id).expect(404);
       await reenviar('b7f3c1de-2f5e-4c55-9a51-0d6a2f8f4b11').expect(404);

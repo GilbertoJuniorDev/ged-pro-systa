@@ -117,8 +117,8 @@ describe('Dados pessoais (integration)', () => {
     });
     const auditor = banco.inserir(Perfil, { nome: 'Auditor', escopo: 'EMPRESA', permissoes: ['CONSULTAR_AUDITORIA'] });
     const conta = (id: string, dados: Partial<User>) =>
-      banco.inserir(User, { id, role: 'VIEWER', isActive: true, perfilEmpresaId: null, ...dados });
-    conta(SYSTA, { role: 'SUPER_ADMIN' });
+      banco.inserir(User, { id, isActive: true, perfilEmpresaId: null, ...dados });
+    conta(SYSTA, { superAdmin: true });
     conta(GERENTE, { perfilEmpresaId: gerente.id });
     conta(ANA, { perfilEmpresaId: auditor.id });
     conta(BIA, {});

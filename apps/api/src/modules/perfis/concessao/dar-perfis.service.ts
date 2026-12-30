@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { In, type EntityManager } from 'typeorm';
-import { type Department, Perfil, ROLE, User, UserDepartment } from '@ged/database';
+import { type Department, Perfil, User, UserDepartment } from '@ged/database';
 import {
   ESCOPO,
   type ConcessaoDto,
@@ -45,7 +45,7 @@ export class DarPerfisService {
     if (alvo.id === autor.usuarioId) {
       throw new ForbiddenException('Ninguém altera os próprios perfis. Peça a outro Administrador.');
     }
-    if (alvo.role === ROLE.SUPER_ADMIN) {
+    if (alvo.superAdmin) {
       throw new BadRequestException('O Super Admin não recebe perfis');
     }
 

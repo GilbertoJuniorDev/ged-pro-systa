@@ -1,4 +1,4 @@
-import { ROLE, type User, type UserDepartment } from '@ged/database';
+import { type User, type UserDepartment } from '@ged/database';
 import type { ConvitePendenteDto, PerfilResumoDto, UserDto } from '@ged/types';
 import { convitePendenteDe } from '../../convites/codigo-do-convite';
 
@@ -21,7 +21,7 @@ export class UserResponseDto implements Omit<UserDto, 'createdAt' | 'ultimoAcess
     this.id = user.id;
     this.name = user.name;
     this.email = user.email;
-    this.superAdmin = user.role === ROLE.SUPER_ADMIN;
+    this.superAdmin = user.superAdmin;
     this.isActive = user.isActive;
     this.createdAt = user.createdAt;
     this.perfilEmpresa = user.perfilEmpresa && resumo(user.perfilEmpresa);

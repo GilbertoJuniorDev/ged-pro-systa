@@ -54,7 +54,6 @@ describe('Entrada e sessão (integration)', () => {
           id: `0000000${indice}-0000-4000-8000-000000000000`,
           email,
           name: email,
-          role: 'ADMIN',
           isActive: true,
           passwordHash,
         }) as User,

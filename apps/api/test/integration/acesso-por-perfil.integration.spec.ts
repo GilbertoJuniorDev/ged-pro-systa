@@ -74,7 +74,7 @@ describe('Quem é a pessoa e o que ela pode se lê do banco a cada pedido (integ
     });
     rh = banco.inserir(Department, { nome: 'RH', sigla: 'RH', icone: null, cor: null, isActive: true });
     ana = banco.inserir(User, {
-      name: 'Ana', email: 'ana@ged.local', role: 'VIEWER', isActive: true, perfilEmpresaId: null,
+      name: 'Ana', email: 'ana@ged.local', isActive: true, perfilEmpresaId: null,
     });
   });
 
@@ -102,7 +102,7 @@ describe('Quem é a pessoa e o que ela pode se lê do banco a cada pedido (integ
     naEmpresa(PERFIL_PRONTO.ADMINISTRADOR, [...PERMISSOES_DA_EMPRESA]);
     await abrir('/so-da-systa').expect(403);
 
-    ana.role = 'SUPER_ADMIN';
+    ana.superAdmin = true;
     await abrir('/so-da-systa').expect(200);
   });
 
@@ -111,14 +111,14 @@ describe('Quem é a pessoa e o que ela pode se lê do banco a cada pedido (integ
   });
 
   it.each(['VIEWER', 'ADMIN', 'SUPER_ADMIN'])('should ask for a new login when the token still has the papel %s', async (role) => {
-    ana.role = 'SUPER_ADMIN';
+    ana.superAdmin = true;
 
     await abrir('/so-da-systa', { role }).expect(401);
     await abrir('/auth/me', { role }).expect(401);
   });
 
   it('should stop answering a person who was deactivated or removed, even with a valid token', async () => {
-    ana.role = 'SUPER_ADMIN';
+    ana.superAdmin = true;
     ana.isActive = false;
     await abrir('/so-da-systa').expect(401);
 
@@ -176,7 +176,7 @@ describe('Quem é a pessoa e o que ela pode se lê do banco a cada pedido (integ
 
     it.each<[string, () => void]>([
       ['a perfil da empresa with "Acessar todos os departamentos"', () => naEmpresa(undefined, ['ACESSAR_TODOS_DEPARTAMENTOS'])],
-      ['the Super Admin', () => { ana.role = 'SUPER_ADMIN'; }],
+      ['the Super Admin', () => { ana.superAdmin = true; }],
     ])('should give %s every active departamento, without "Acessar sigilosos"', async (_quem, preparar) => {
       preparar();
       banco.inserir(Department, { nome: 'Antigo', sigla: 'ANT', isActive: false });
@@ -222,7 +222,7 @@ describe('Quem é a pessoa e o que ela pode se lê do banco a cada pedido (integ
     });
 
     it('should tell the Super Admin every permission of the empresa', async () => {
-      ana.role = 'SUPER_ADMIN';
+      ana.superAdmin = true;
 
       expect(await eu()).toMatchObject({ superAdmin: true, permissoesDaEmpresa: [...PERMISSOES_DA_EMPRESA] });
     });

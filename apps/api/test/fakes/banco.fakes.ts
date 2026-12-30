@@ -228,7 +228,7 @@ export class BancoFalso {
   private gravar(entidade: Entidade, dados: Linha): Linha {
     const existente = this.tabela(entidade).find((linha) => linha.id === dados.id);
     if (existente) return { ...Object.assign(existente, dados) };
-    const padrao: Linha = entidade === User ? { role: 'VIEWER', isActive: true, perfilEmpresaId: null } : {};
+    const padrao: Linha = entidade === User ? { isActive: true, perfilEmpresaId: null } : {};
     return { ...(this.inserir(entidade as new () => object, { ...padrao, ...dados }) as Linha) };
   }
 }

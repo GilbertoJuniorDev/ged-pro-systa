@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
-import { Department, ROLE, User } from '@ged/database';
+import { Department, User } from '@ged/database';
 import {
   PERMISSOES_DA_EMPRESA,
   PERMISSOES_DO_DEPARTAMENTO,
@@ -30,8 +30,7 @@ export class ContaAtualService {
     if (!usuario?.isActive || usuario.convitePendente) {
       throw new UnauthorizedException('Token de acesso inválido');
     }
-    const superAdmin = usuario.role === ROLE.SUPER_ADMIN;
-    return { sub, email, superAdmin, ...(departamentoAtivoId !== undefined && { departamentoAtivoId }) };
+    return { sub, email, superAdmin: usuario.superAdmin, ...(departamentoAtivoId !== undefined && { departamentoAtivoId }) };
   }
 
   /** Os perfis da pessoa agora, para decidir o que ela pode. */

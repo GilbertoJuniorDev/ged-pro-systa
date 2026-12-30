@@ -67,7 +67,7 @@ describe('Dar perfis às pessoas (integration)', () => {
 
   const pessoa = (name: string, dados: Partial<User> = {}) =>
     banco.inserir(User, {
-      name, email: `${name.toLowerCase()}@ged.local`, role: 'VIEWER', isActive: true, perfilEmpresaId: null, ...dados,
+      name, email: `${name.toLowerCase()}@ged.local`, isActive: true, perfilEmpresaId: null, ...dados,
     });
 
   const vincular = (usuario: User, departamento: Department, dado: Perfil) =>
@@ -121,7 +121,7 @@ describe('Dar perfis às pessoas (integration)', () => {
     gestor = perfil('Gestor documental', 'DEPARTAMENTO', [...GESTOR], PERFIL_PRONTO.GESTOR_DOCUMENTAL);
     consulta = perfil('Consulta', 'DEPARTAMENTO', ['VISUALIZAR', 'BAIXAR'], PERFIL_PRONTO.CONSULTA);
     comSigilosos = perfil('Consulta de sigilosos', 'DEPARTAMENTO', ['VISUALIZAR', 'ACESSAR_SIGILOSOS']);
-    systa = pessoa('Systa', { role: 'SUPER_ADMIN' });
+    systa = pessoa('Systa', { superAdmin: true });
     ada = pessoa('Ada', { perfilEmpresaId: administrador.id });
     ana = pessoa('Ana');
   });
@@ -293,7 +293,7 @@ describe('Dar perfis às pessoas (integration)', () => {
     });
 
     it('should let nobody deactivate or remove a Super Admin, who does not exist for the others', async () => {
-      const outra = pessoa('Outra', { role: 'SUPER_ADMIN' });
+      const outra = pessoa('Outra', { superAdmin: true });
 
       for (const isActive of [false, true]) {
         const { body } = await pedir(ada, 'patch', `/users/${systa.id}/status`, { isActive }).expect(404);
@@ -307,7 +307,7 @@ describe('Dar perfis às pessoas (integration)', () => {
     });
 
     it('should let only a Super Admin read or change the account of one', async () => {
-      const outra = pessoa('Outra', { role: 'SUPER_ADMIN' });
+      const outra = pessoa('Outra', { superAdmin: true });
 
       await pedir(ada, 'get', `/users/${systa.id}`).expect(404);
       for (const corpo of [{}, { name: 'Outro nome' }, { departamentos: [] }, { perfilEmpresaId: auditor.id }]) {
@@ -497,7 +497,7 @@ describe('Dar perfis às pessoas (integration)', () => {
     it('should never turn anyone into Super Admin, nor give perfis to one', async () => {
       await editar(systa, ana, { superAdmin: true }).expect(400);
       await editar(systa, ana, { role: 'SUPER_ADMIN' }).expect(400);
-      const outra = pessoa('Outra', { role: 'SUPER_ADMIN' });
+      const outra = pessoa('Outra', { superAdmin: true });
 
       await editar(systa, outra, { perfilEmpresaId: auditor.id }).expect(400);
       await editar(systa, outra, { departamentos: [em(fin, consulta)] }).expect(400);

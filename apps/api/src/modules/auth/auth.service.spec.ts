@@ -21,7 +21,6 @@ function makeUser(overrides: Partial<User> = {}): User {
     name: 'Test User',
     email: 'test@ged.local',
     passwordHash: 'hashed-password',
-    role: 'VIEWER',
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),

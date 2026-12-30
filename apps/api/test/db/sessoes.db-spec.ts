@@ -2,13 +2,14 @@ import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import type { DataSource } from 'typeorm';
-import { PasswordResetToken, RefreshToken, ROLE, User } from '@ged/database';
+import { PasswordResetToken, RefreshToken, User } from '@ged/database';
 import type { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { AuthService } from '@/modules/auth/auth.service';
 import type { MailService } from '@/modules/mail/mail.service';
 import { MudancaDeContasService } from '@/modules/perfis/concessao/mudanca-de-contas.service';
 import { UsersRepository } from '@/modules/users/users.repository';
 import { UsersService } from '@/modules/users/users.service';
+import { tornarSuperAdmin } from './super-admin';
 import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 
 const SENHA = 'Senha-Antiga-1';
@@ -54,10 +55,11 @@ describe('Sessões (Postgres)', () => {
     recuperacao.mockReset().mockResolvedValue(undefined);
     await dataSource.query('TRUNCATE "users" CASCADE');
     const passwordHash = await bcrypt.hash(SENHA, 4);
-    const salvar = (name: string, role: User['role']) =>
-      dataSource.manager.save(User, { name, email: `${name}@teste.local`, passwordHash, role });
-    ({ id: systa } = await salvar('systa', ROLE.SUPER_ADMIN));
-    ana = await salvar('ana', ROLE.VIEWER);
+    const salvar = (name: string) =>
+      dataSource.manager.save(User, { name, email: `${name}@teste.local`, passwordHash });
+    ({ id: systa } = await salvar('systa'));
+    await tornarSuperAdmin(dataSource, systa);
+    ana = await salvar('ana');
   });
 
   const entrar = async () => (await auth.login(ana)).refreshToken;

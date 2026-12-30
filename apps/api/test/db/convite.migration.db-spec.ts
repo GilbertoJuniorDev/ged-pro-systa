@@ -4,6 +4,8 @@ import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 // O Convite e o último acesso (spec #79, ticket #94), contra Postgres real e em bancos próprios.
 
 const MIGRATION = 'ConviteEUltimoAcesso1782951094000';
+// Estes testes leem e gravam o papel, que esta migration tira.
+const SAIDA_DO_PAPEL = 'RemoverModeloAntigo1782951096000';
 const COLUNAS = ['convite_codigo_hash', 'convite_enviado_em', 'convite_expira_em', 'convite_pendente', 'ultimo_acesso_em'];
 
 type Linha = Record<string, unknown>;
@@ -39,7 +41,7 @@ describe('ConviteEUltimoAcesso em uma instalação nova', () => {
 
   beforeAll(async () => {
     banco = await createEmptyDatabase('convite_novo');
-    await banco.migrar();
+    await banco.migrar(SAIDA_DO_PAPEL);
   });
   afterAll(async () => {
     await banco?.destroy();
@@ -73,7 +75,7 @@ describe('ConviteEUltimoAcesso em uma instalação com pessoas', () => {
     await naAuditoria(dataSource, ana.id, 'LOGOUT', '2026-06-03T09:00:00Z');
     await naAuditoria(dataSource, caio.id, 'LOGOUT', '2026-06-03T09:00:00Z');
     antes = await contas(dataSource);
-    await banco.migrar();
+    await banco.migrar(SAIDA_DO_PAPEL);
   });
   afterAll(async () => {
     await banco?.destroy();

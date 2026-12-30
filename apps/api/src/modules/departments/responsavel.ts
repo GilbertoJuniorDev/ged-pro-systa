@@ -1,9 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { ROLE, User } from '@ged/database';
+import { User } from '@ged/database';
 
 /** O Responsável é uma pessoa ativa. A conta da Systa não aparece para a empresa. */
-const podeSer = ({ isActive, role }: User): boolean => isActive && role !== ROLE.SUPER_ADMIN;
+const podeSer = ({ isActive, superAdmin }: User): boolean => isActive && !superAdmin;
 
 export async function assertResponsavel(manager: EntityManager, usuarioId: string): Promise<void> {
   const usuario = await manager.findOneBy(User, { id: usuarioId });

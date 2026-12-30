@@ -89,11 +89,11 @@ export function bancoComPermissoes(
   const banco = new BancoFalso();
   for (const [id, permissoes] of Object.entries(pessoas)) {
     if (permissoes === 'SUPER_ADMIN') {
-      banco.inserir(User, { id, role: 'SUPER_ADMIN', isActive: true, perfilEmpresaId: null });
+      banco.inserir(User, { id, superAdmin: true, isActive: true, perfilEmpresaId: null });
       continue;
     }
     const perfil = banco.inserir(Perfil, { nome: 'Da empresa', escopo: 'EMPRESA', permissoes: [...permissoes] });
-    banco.inserir(User, { id, role: 'VIEWER', isActive: true, perfilEmpresaId: perfil.id });
+    banco.inserir(User, { id, isActive: true, perfilEmpresaId: perfil.id });
   }
   return { provide: getDataSourceToken(), useValue: banco.dataSource };
 }

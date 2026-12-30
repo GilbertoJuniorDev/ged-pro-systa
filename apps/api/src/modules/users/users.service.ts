@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Inject, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { ROLE, RefreshToken, User } from '@ged/database';
+import { RefreshToken, User } from '@ged/database';
 import type { AcaoNaConta, JwtPayload } from '@ged/types';
 import { lerAcesso, type Acesso } from '../acesso/acesso';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
@@ -102,8 +102,8 @@ export class UsersService {
   }
 
   /** A conta da Systa só aparece para ela. */
-  private podeVer(quemVe: QuemVe, { role }: User): boolean {
-    return quemVe.superAdmin || role !== ROLE.SUPER_ADMIN;
+  private podeVer(quemVe: QuemVe, { superAdmin }: User): boolean {
+    return quemVe.superAdmin || !superAdmin;
   }
 
   private async exigirPoderAgirNaConta(
@@ -123,8 +123,8 @@ export class UsersService {
   /** Compare quem age com o `id` devolvido, e não com o do pedido, que pode vir em maiúsculas. */
   private async exigirAlvo(manager: EntityManager, autor: Acesso, id: string): Promise<User> {
     const user = await manager.findOne(User, { where: { id }, relations: { perfilEmpresa: true } });
-    if (!user || (user.role === ROLE.SUPER_ADMIN && !autor.superAdmin)) throw new NotFoundException('Usuário não encontrado');
-    if (user.role === ROLE.SUPER_ADMIN) {
+    if (!user || (user.superAdmin && !autor.superAdmin)) throw new NotFoundException('Usuário não encontrado');
+    if (user.superAdmin) {
       throw new BadRequestException('Não é possível remover/desativar o Super Admin');
     }
     return user;

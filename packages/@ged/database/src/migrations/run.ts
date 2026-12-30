@@ -59,6 +59,7 @@ import { LeituraOuEdicao1782951090000 } from './1782951090000-LeituraOuEdicao';
 import { RegrasDoDepartamento1782951092000 } from './1782951092000-RegrasDoDepartamento';
 import { ConviteEUltimoAcesso1782951094000 } from './1782951094000-ConviteEUltimoAcesso';
 import { NivelAcessoNaAuditoria1782951095000 } from './1782951095000-NivelAcessoNaAuditoria';
+import { RemoverModeloAntigo1782951096000 } from './1782951096000-RemoverModeloAntigo';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -129,6 +130,7 @@ const dataSource = new DataSource({
     RegrasDoDepartamento1782951092000,
     ConviteEUltimoAcesso1782951094000,
     NivelAcessoNaAuditoria1782951095000,
+    RemoverModeloAntigo1782951096000,
   ],
   migrationsTableName: 'migrations',
 });

@@ -30,6 +30,7 @@ import { DossiesRepository } from '@/modules/dossies/dossies.repository';
 import { DarPerfisService } from '@/modules/perfis/concessao/dar-perfis.service';
 import { lerAcesso } from '@/modules/acesso/acesso';
 import { exigirDestinos } from '@/modules/acesso/departamento-de-destino';
+import { tornarSuperAdmin } from './super-admin';
 import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 
 // Remover um departamento e mudar a sigla (spec #79, ticket #92), contra Postgres real, num banco próprio,
@@ -323,7 +324,7 @@ describe('Regras do departamento (Postgres)', () => {
       }],
       ['um perfil', async (departamentoId) => {
         const [alvo, { id: autorId }] = [await pessoa(true), await pessoa(true)];
-        await dataSource.manager.update(User, autorId, { role: 'SUPER_ADMIN' });
+        await tornarSuperAdmin(dataSource, autorId);
         return () => dataSource.transaction(async (manager) => {
           const autor = await lerAcesso(manager, autorId);
           if (!autor) throw new Error('sem autor');

@@ -1,5 +1,4 @@
 import { Test } from '@nestjs/testing';
-import { ROLE } from '@ged/database';
 import { UsersService, USER_REPOSITORY } from './users.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { MudancaDeContasService } from '../perfis/concessao/mudanca-de-contas.service';
@@ -12,7 +11,6 @@ function makeUser(overrides: Partial<User> = {}): User {
     name: 'Test User',
     email: 'test@ged.local',
     passwordHash: 'hashed',
-    role: 'VIEWER',
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -92,7 +90,7 @@ describe('UsersService', () => {
       const users = [
         makeUser(),
         makeUser({ id: 'user-uuid-2', email: 'other@ged.local' }),
-        makeUser({ id: 'user-uuid-3', email: 'super@ged.local', role: ROLE.SUPER_ADMIN }),
+        makeUser({ id: 'user-uuid-3', email: 'super@ged.local', superAdmin: true }),
       ];
       mockRepository.findAll.mockResolvedValue(users);
 
@@ -106,14 +104,14 @@ describe('UsersService', () => {
       const users = [
         makeUser(),
         makeUser({ id: 'user-uuid-2', email: 'other@ged.local' }),
-        makeUser({ id: 'user-uuid-3', email: 'super@ged.local', role: ROLE.SUPER_ADMIN }),
+        makeUser({ id: 'user-uuid-3', email: 'super@ged.local', superAdmin: true }),
       ];
       mockRepository.findAll.mockResolvedValue(users);
 
       const result = await service.findAll({ superAdmin: false });
 
       expect(result).toHaveLength(2);
-      expect(result.some((user) => user.role === ROLE.SUPER_ADMIN)).toBe(false);
+      expect(result.some((user) => user.superAdmin)).toBe(false);
     });
   });
 });

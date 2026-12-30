@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
-import { Department, Perfil, PhysicalPerson, ROLE, User, UserDepartment } from '@ged/database';
+import { Department, Perfil, PhysicalPerson, User, UserDepartment } from '@ged/database';
 import { PERFIL_PRONTO } from '@ged/types';
 import type { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { DarPerfisService } from '@/modules/perfis/concessao/dar-perfis.service';
@@ -13,6 +13,7 @@ import { CreateUserWithProfileUseCase } from '@/modules/users/use-cases/create-u
 import { UpdateUserUseCase } from '@/modules/users/use-cases/update-user.use-case';
 import { UsersRepository } from '@/modules/users/users.repository';
 import { UsersService } from '@/modules/users/users.service';
+import { tornarSuperAdmin } from './super-admin';
 import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 
 // Dar perfis contra Postgres real, com pedidos simultâneos de verdade: cada um na sua conexão e na
@@ -54,14 +55,15 @@ describe('Dar perfis (Postgres)', () => {
 
   beforeEach(async () => {
     await dataSource.query('TRUNCATE "users", "departments" CASCADE');
-    systa = await pessoa('systa', { role: ROLE.SUPER_ADMIN });
+    systa = await pessoa('systa');
+    await tornarSuperAdmin(dataSource, systa);
     ({ id: fin } = await dataSource.manager.save(Department, { nome: 'Financeiro', sigla: 'FIN' }));
     ({ id: rh } = await dataSource.manager.save(Department, { nome: 'RH', sigla: 'RH' }));
   });
 
   async function pessoa(nome: string, dados: Partial<User> = {}): Promise<string> {
     const { id } = await dataSource.manager.save(User, {
-      name: nome, email: `${nome}@teste.local`, passwordHash: 'x', role: ROLE.VIEWER, ...dados,
+      name: nome, email: `${nome}@teste.local`, passwordHash: 'x', ...dados,
     });
     return id;
   }

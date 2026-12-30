@@ -88,8 +88,8 @@ describe('ClassesController (integration)', () => {
     perfilDaGestora = banco.inserir(Perfil, {
       nome: 'Gestora do plano', escopo: 'EMPRESA', permissoes: ['GERENCIAR_CLASSIFICACAO'],
     });
-    banco.inserir(User, { id: 'gestora', role: 'VIEWER', isActive: true, perfilEmpresaId: perfilDaGestora.id });
-    banco.inserir(User, { id: 'leitora', role: 'VIEWER', isActive: true, perfilEmpresaId: null });
+    banco.inserir(User, { id: 'gestora', isActive: true, perfilEmpresaId: perfilDaGestora.id });
+    banco.inserir(User, { id: 'leitora', isActive: true, perfilEmpresaId: null });
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [

@@ -9,10 +9,7 @@ import {
   OneToMany,
   OneToOne,
 } from 'typeorm';
-import { ROLE, type Role } from '@ged/types';
 import { Perfil } from './perfil.entity';
-
-export { ROLE, type Role } from '@ged/types';
 
 @Entity('users')
 export class User {
@@ -47,13 +44,10 @@ export class User {
   @Column({ name: 'ultimo_acesso_em', type: 'timestamptz', nullable: true })
   ultimoAcessoEm!: Date | null;
 
-  @Column({
-    name: 'role',
-    type: 'enum',
-    enum: ['ADMIN', 'VIEWER', 'SUPER_ADMIN'],
-    default: ROLE.VIEWER,
-  })
-  role!: Role;
+  // A conta da Systa. Gravar um usuário não mexe nesta coluna, nem na criação nem na alteração: só a carga
+  // inicial a liga, por SQL, para nenhuma tela ou importação fazer um Super Admin por engano.
+  @Column({ name: 'super_admin', type: 'boolean', default: false, insert: false, update: false })
+  superAdmin!: boolean;
 
   // Perfil da empresa: no máximo um. Super Admin (Systa) não tem perfil.
   @Column({ name: 'perfil_empresa_id', type: 'uuid', nullable: true })
@@ -77,9 +71,6 @@ export class User {
 
   @OneToOne('PhysicalPerson', 'usuario')
   pessoaFisica!: unknown;
-
-  @OneToMany('UserPermission', 'usuario')
-  usuarioPermissoes!: unknown[];
 
   @OneToMany('UserDepartment', 'usuario')
   usuarioDepartamentos!: unknown[];
