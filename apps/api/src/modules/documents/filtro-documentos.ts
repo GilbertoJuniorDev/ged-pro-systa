@@ -7,7 +7,8 @@ import type { ConsultaDeDocumentos } from './interfaces/document-repository.inte
 
 /**
  * Em que departamentos cada Documento é listado: o dono e aqueles com que foi compartilhado, uma vez em cada.
- * Diz só onde ele aparece; quem o vê ali é `documentosVisiveisSql`.
+ * Diz só onde ele aparece; quem o vê ali é `documentosVisiveisSql`. Serve para agrupar por departamento; o
+ * filtro de um só, em `aplicarFiltroDeDocumentos`, diz o mesmo sem ler `documents` outra vez.
  */
 export const DEPARTAMENTOS_DO_DOCUMENTO_SQL = `(
   SELECT id AS document_id, departamento_id FROM documents WHERE departamento_id IS NOT NULL
@@ -34,9 +35,9 @@ export function aplicarFiltroDeDocumentos(
   if (filter.departamentoId) {
     const doDepartamento = soDoDono(filter)
       ? 'document.departamento_id = :departamentoId'
-      : `document.id IN (
-          SELECT onde.document_id FROM ${DEPARTAMENTOS_DO_DOCUMENTO_SQL} onde WHERE onde.departamento_id = :departamentoId
-        )`;
+      : `(document.departamento_id = :departamentoId OR document.id IN (
+          SELECT onde.document_id FROM document_access_departments onde WHERE onde.departamento_id = :departamentoId
+        ))`;
     qb.andWhere(
       filter.incluirSemDepartamento
         ? `(${doDepartamento} OR document.departamento_id IS NULL)`
