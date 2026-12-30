@@ -142,7 +142,7 @@ describe('Entrada e sessão (integration)', () => {
       await sessaoDe(ANA);
       const token = app
         .get(JwtService)
-        .sign({ sub: usuarios[0]!.id, rememberMe: false }, assinatura);
+        .sign({ sub: usuarios[0]!.id, sid: sessoes()[0]!.sessaoId, rememberMe: false }, assinatura);
 
       const { body } = await renovar(token).expect(401);
 

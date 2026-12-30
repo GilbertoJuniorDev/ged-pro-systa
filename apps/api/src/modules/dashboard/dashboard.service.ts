@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ArmazenamentoEmpresa, DashboardDocumentosPorMes } from '@ged/types';
+import type { ArmazenamentoEmpresa, DashboardDocumentosPorMes, PendenciasDoDepartamentoDto } from '@ged/types';
 import type { JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
+import { temNoDepartamento } from '../acesso/acesso';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import { DASHBOARD_REPOSITORY } from './interfaces/dashboard-repository.interface';
 import type {
@@ -109,6 +110,30 @@ export class DashboardService {
       documentosPorClasse: classes,
       documentosSemClasse: semClasse,
     });
+  }
+
+  // Para a seleção de departamento, de todos de uma vez: cada número é o total da lista que a pessoa abre
+  // no departamento. Nulo: ela não abre a lista.
+  async getPendencias(user: JwtPayload): Promise<PendenciasDoDepartamentoDto[]> {
+    const [acesso, { modoUso }] = await Promise.all([
+      this.contaAtual.acesso(user),
+      this.modoUsoService.obterModoAtual(),
+    ]);
+    const departamentos = (await this.contaAtual.departamentosDe(acesso)).map(({ id }) => id);
+    const comDocumentos = departamentos.filter((id) => temNoDepartamento(acesso, 'VISUALIZAR', id));
+    const comFila =
+      modoUso === MODO_USO.RED
+        ? []
+        : comDocumentos.filter((id) => temNoDepartamento(acesso, 'CLASSIFICAR', id));
+    const [vencidos, paraClassificar] = await Promise.all([
+      this.dashboardRepository.countVencidosPorDepartamento(acesso, comDocumentos),
+      this.dashboardRepository.countPendentesClassificacaoPorDepartamento(acesso, comFila),
+    ]);
+    return departamentos.map((departamentoId) => ({
+      departamentoId,
+      vencidos: vencidos.get(departamentoId) ?? null,
+      paraClassificar: paraClassificar.get(departamentoId) ?? null,
+    }));
   }
 
   async getAdminSummary(user: JwtPayload): Promise<DashboardAdminSummaryResponseDto> {

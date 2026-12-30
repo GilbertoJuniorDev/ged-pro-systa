@@ -118,6 +118,15 @@ class InMemoryDashboardRepository implements IDashboardRepository {
     return Promise.resolve(this.documentos.length);
   }
 
+  // As pendências da seleção não passam por aqui: provam-se em test/db.
+  countVencidosPorDepartamento(): Promise<ReadonlyMap<string, number>> {
+    return Promise.resolve(new Map());
+  }
+
+  countPendentesClassificacaoPorDepartamento(): Promise<ReadonlyMap<string, number>> {
+    return Promise.resolve(new Map());
+  }
+
   countArquivos(_filtro: DashboardFiltro): Promise<number> {
     return Promise.resolve(this.arquivos);
   }

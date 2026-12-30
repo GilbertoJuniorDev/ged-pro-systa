@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository, SelectQueryBuilder } from 'typeorm';
+import type { ObjectLiteral, Repository, SelectQueryBuilder } from 'typeorm';
 import {
   NIVEL_ACESSO,
   Arquivo,
@@ -73,6 +73,19 @@ interface PorDepartamentoRow {
   readonly departamentoId: string;
   readonly departamentoNome: string;
   readonly totalDocumentos: string;
+}
+
+/** O total de cada departamento. A chave nula são os itens sem departamento. */
+async function porDepartamento<T extends ObjectLiteral>(
+  qb: SelectQueryBuilder<T>,
+  alias: string,
+): Promise<ReadonlyMap<string | null, number>> {
+  const rows = await qb
+    .select(`${alias}.departamento_id`, 'departamentoId')
+    .addSelect('COUNT(*)', 'total')
+    .groupBy(`${alias}.departamento_id`)
+    .getRawMany<{ readonly departamentoId: string | null; readonly total: string }>();
+  return new Map(rows.map(({ departamentoId, total }) => [departamentoId, Number(total)]));
 }
 
 @Injectable()
@@ -243,6 +256,43 @@ export class DashboardRepository implements IDashboardRepository {
       dossies.getCount(),
     ]);
     return avulsos + semClasse;
+  }
+
+  // As mesmas condições de countVencidos, agrupadas: uma consulta para todos os departamentos.
+  countVencidosPorDepartamento(
+    acesso: Acesso,
+    departamentoIds: readonly string[],
+  ): Promise<ReadonlyMap<string, number>> {
+    return porDepartamento(
+      this.documentos({ acesso, validade: FILTRO_VALIDADE.VENCIDOS }).andWhere(
+        'document.departamento_id = ANY(:pendenciasDeptos)',
+        { pendenciasDeptos: departamentoIds },
+      ),
+      'document',
+    ).then((totais) => new Map(departamentoIds.map((id) => [id, totais.get(id) ?? 0])));
+  }
+
+  // As mesmas condições de countPendentesClassificacao, agrupadas. O Documento sem departamento está na
+  // fila de todos, e soma em cada um.
+  async countPendentesClassificacaoPorDepartamento(
+    acesso: Acesso,
+    departamentoIds: readonly string[],
+  ): Promise<ReadonlyMap<string, number>> {
+    const dossies = this.dossieRepo.createQueryBuilder('dossie');
+    aplicarFiltroDeDossies(dossies, { acesso, semClasse: true });
+    dossies.andWhere('dossie.departamento_id = ANY(:pendenciasDeptos)', { pendenciasDeptos: departamentoIds });
+    const avulsos = this.documentos({ acesso, semDossie: true, semClasse: true }).andWhere(
+      '(document.departamento_id = ANY(:pendenciasDeptos) OR document.departamento_id IS NULL)',
+      { pendenciasDeptos: departamentoIds },
+    );
+    const [deDossies, deAvulsos] = await Promise.all([
+      porDepartamento(dossies, 'dossie'),
+      porDepartamento(avulsos, 'document'),
+    ]);
+    const semDepartamento = deAvulsos.get(null) ?? 0;
+    return new Map(
+      departamentoIds.map((id) => [id, (deDossies.get(id) ?? 0) + (deAvulsos.get(id) ?? 0) + semDepartamento]),
+    );
   }
 
   countAptosTransferencia(filtro: DashboardFiltro): Promise<number> {

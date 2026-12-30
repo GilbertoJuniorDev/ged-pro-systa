@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
-import { Department, User } from '@ged/database';
+import { Department, RefreshToken, User } from '@ged/database';
 import {
   PERMISSOES_DA_EMPRESA,
   PERMISSOES_DO_DEPARTAMENTO,
@@ -19,16 +19,21 @@ import {
 import { papelAntigo } from './ponte-modelo-antigo';
 
 /**
- * A pessoa do token como ela está no banco agora, a cada requisição. Quem foi desativado ou
+ * A pessoa do token como ela está no banco agora, a cada requisição. Quem saiu, foi desativado ou
  * excluído deixa de entrar na hora, e o papel é o que o perfil atual dá, não o do token.
  */
 @Injectable()
 export class ContaAtualService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
-  async resolver({ sub, email, departamentoAtivoId }: JwtPayload): Promise<JwtPayload> {
-    const usuario = await this.dataSource.manager.findOne(User, { where: { id: sub } });
-    if (!usuario?.isActive || usuario.convitePendente) {
+  /** `sessaoId`: a sessão que o token diz ser a dele. */
+  async resolver({ sub, email, departamentoAtivoId }: JwtPayload, sessaoId: unknown): Promise<JwtPayload> {
+    const { manager } = this.dataSource;
+    const [usuario, aberta] = await Promise.all([
+      manager.findOne(User, { where: { id: sub } }),
+      typeof sessaoId === 'string' && manager.existsBy(RefreshToken, { userId: sub, sessaoId }),
+    ]);
+    if (!aberta || !usuario?.isActive || usuario.convitePendente) {
       throw new UnauthorizedException('Token de acesso inválido');
     }
     return { sub, email, role: papelAntigo(usuario), ...(departamentoAtivoId !== undefined && { departamentoAtivoId }) };
@@ -69,19 +74,24 @@ export class ContaAtualService {
     );
   }
 
-  /** O que a pessoa pode agora, na empresa e em cada departamento não inativo que alcança. */
-  async perfil(usuarioId: string): Promise<Omit<MeResponseDto, keyof JwtPayload | 'modoUso'>> {
-    const { manager } = this.dataSource;
-    const acesso = await lerAcesso(manager, usuarioId);
-    if (!acesso) return { permissoesDaEmpresa: [], departamentos: [], veDepartamentoInativo: false };
-
-    const departamentos = await manager.find(Department, {
+  /** Os departamentos ativos que a pessoa alcança: os da seleção de departamento. */
+  departamentosDe(acesso: Acesso): Promise<Department[]> {
+    return this.dataSource.manager.find(Department, {
       where: {
         isActive: true,
         ...(!temEmTodosOsDepartamentos(acesso, 'VISUALIZAR') && { id: In([...acesso.departamentos.keys()]) }),
       },
       order: { nome: 'ASC' },
     });
+  }
+
+  /** O que a pessoa pode agora, na empresa e em cada departamento não inativo que alcança. */
+  async perfil(usuarioId: string): Promise<Omit<MeResponseDto, keyof JwtPayload | 'modoUso'>> {
+    const { manager } = this.dataSource;
+    const acesso = await lerAcesso(manager, usuarioId);
+    if (!acesso) return { permissoesDaEmpresa: [], departamentos: [], veDepartamentoInativo: false };
+
+    const departamentos = await this.departamentosDe(acesso);
     return {
       permissoesDaEmpresa: PERMISSOES_DA_EMPRESA.filter((codigo) => temNaEmpresa(acesso, codigo)),
       departamentos: departamentos.map(({ id, nome, sigla, icone, cor }) => {
