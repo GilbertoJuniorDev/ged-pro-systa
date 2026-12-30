@@ -16,6 +16,9 @@ import {
 } from '@ged/database';
 import { PERFIL_PRONTO, TIPO_DE_ACESSO, type UsoDoDepartamento } from '@ged/types';
 import { CreateArquivoUseCase } from '@/modules/arquivos/use-cases/create-arquivo.use-case';
+import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
+import { DepartmentsRepository } from '@/modules/departments/departments.repository';
+import { DepartmentsService } from '@/modules/departments/departments.service';
 import { AtualizarDepartamentoUseCase } from '@/modules/departments/use-cases/atualizar-departamento.use-case';
 import { RemoverDepartamentoUseCase } from '@/modules/departments/use-cases/remover-departamento.use-case';
 import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
@@ -221,6 +224,33 @@ describe('Regras do departamento (Postgres)', () => {
 
       await expect(remocao).rejects.toMatchObject({ response: { details: { usos: ['DOSSIES'] } } });
       expect(await dataSource.manager.existsBy(Department, { id })).toBe(true);
+    });
+
+    it.each([
+      ['nome', 'Já existe um departamento com este nome'],
+      ['sigla', 'Já existe um departamento com esta sigla'],
+    ] as const)('should refuse the same %s, on creating and on changing, as when one comes after the other', async (campo, mensagem) => {
+      const departamentos = new DepartmentsService(
+        new DepartmentsRepository(dataSource.getRepository(Department)),
+        new ContaAtualService(dataSource),
+        atualizar,
+        remover,
+        dataSource,
+      );
+      const alterado = await novoDepartamento();
+      for (const gravar of [
+        (dados: { nome: string; sigla: string }) => departamentos.create(dados),
+        (dados: { nome: string; sigla: string }) => departamentos.update(alterado.id, dados),
+      ]) {
+        sequencia += 2;
+        const outro = { nome: `Outro ${sequencia}`, sigla: `X${sequencia}` };
+        const pedido = { nome: `Pedido ${sequencia}`, sigla: `Y${sequencia}`, [campo]: outro[campo] };
+
+        await expect(durante((manager) => manager.save(Department, outro), () => gravar(pedido))).rejects.toMatchObject({
+          status: 409,
+          message: mensagem,
+        });
+      }
     });
 
     it('should never leave an orphan, whoever comes first', async () => {

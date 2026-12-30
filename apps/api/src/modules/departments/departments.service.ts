@@ -8,6 +8,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { Department } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
+import { comDuplicidadeTraduzida } from '../../common/database/duplicidade';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import type {
   IDepartmentRepository,
@@ -20,6 +21,11 @@ import { AtualizarDepartamentoUseCase } from './use-cases/atualizar-departamento
 import { RemoverDepartamentoUseCase } from './use-cases/remover-departamento.use-case';
 
 export const DEPARTMENT_REPOSITORY = 'DEPARTMENT_REPOSITORY';
+
+const JA_EXISTE = {
+  nome: 'Já existe um departamento com este nome',
+  sigla: 'Já existe um departamento com esta sigla',
+} as const;
 
 @Injectable()
 export class DepartmentsService {
@@ -46,12 +52,12 @@ export class DepartmentsService {
   async create(data: CreateDepartmentData): Promise<Department> {
     const existing = await this.departmentRepository.findByName(data.nome);
     if (existing) {
-      throw new ConflictException('Já existe um departamento com este nome');
+      throw new ConflictException(JA_EXISTE.nome);
     }
     await this.assertSiglaDisponivel(data.sigla);
     if (data.responsavelId) await assertResponsavel(this.dataSource.manager, data.responsavelId);
 
-    const { id } = await this.departmentRepository.create(data);
+    const { id } = await comDuplicidadeTraduzida(JA_EXISTE, () => this.departmentRepository.create(data));
     return this.findOne(id);
   }
 
@@ -62,21 +68,21 @@ export class DepartmentsService {
     if (data.nome) {
       const existing = await this.departmentRepository.findByName(data.nome);
       if (existing && existing.id !== atual.id) {
-        throw new ConflictException('Já existe um departamento com este nome');
+        throw new ConflictException(JA_EXISTE.nome);
       }
     }
     if (data.sigla) {
       await this.assertSiglaDisponivel(data.sigla, atual.id);
     }
 
-    return this.atualizar.execute(atual.id, data);
+    return comDuplicidadeTraduzida(JA_EXISTE, () => this.atualizar.execute(atual.id, data));
   }
 
   // A sigla entra no código dos Arquivos: depois do primeiro, não muda (`AtualizarDepartamentoUseCase`).
   private async assertSiglaDisponivel(sigla: string, departamentoId?: string): Promise<void> {
     const existing = await this.departmentRepository.findBySigla(sigla);
     if (existing && existing.id !== departamentoId) {
-      throw new ConflictException('Já existe um departamento com esta sigla');
+      throw new ConflictException(JA_EXISTE.sigla);
     }
   }
 
