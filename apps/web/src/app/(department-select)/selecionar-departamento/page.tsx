@@ -4,7 +4,8 @@ import type { MeResponseDto } from '@ged/types';
 import { auth } from '@/lib/auth';
 import { perfilAoAbrir } from '@/lib/perfil-ao-abrir';
 import { abreConfiguracoes, temPermissaoDaEmpresa } from '@/lib/route-access';
-import { DepartmentSelectorClient, type SemDepartamento } from './_components/department-selector-client';
+import { DepartmentSelectorClient } from './_components/department-selector-client';
+import type { SemDepartamento } from './_components/sem-departamento';
 
 export const metadata: Metadata = {
   title: 'Selecionar Departamento',
