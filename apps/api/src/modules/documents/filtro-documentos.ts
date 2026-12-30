@@ -17,7 +17,7 @@ export const DEPARTAMENTOS_DO_DOCUMENTO_SQL = `(
 
 // O que está pendente numa fila da Gestão documental é só do departamento dono, para não ficar pendente em dois.
 const soDoDono = (filter: ConsultaDeDocumentos): boolean =>
-  !!(filter.soDoDono || filter.lixeira || filter.exclusaoPendente || filter.semClasse || filter.aptoTransferencia);
+  [filter.soDoDono, filter.lixeira, filter.exclusaoPendente, filter.semClasse, filter.aptoTransferencia].some(Boolean);
 
 // Único predicado da lista, do total, dos indicadores e do Dashboard: filtro novo entra aqui e
 // vale em todos. Requer os alias `document` e `dossie`.
