@@ -45,6 +45,8 @@ describe('Fila Classificar documentos (Postgres)', () => {
   let classeId: string;
   let sequencia: number;
   let permissoesDoLeitor: readonly PermissaoDoDepartamento[] | undefined;
+  /** O que outra pessoa grava depois de o lote ser conferido e antes de ele ser gravado. */
+  let nesseMeioTempo: () => Promise<unknown>;
 
   const quem = (sub: string): JwtPayload => ({
     sub,
@@ -102,6 +104,7 @@ describe('Fila Classificar documentos (Postgres)', () => {
     ({ manager } = queryRunner);
     sequencia = 0;
     permissoesDoLeitor = undefined;
+    nesseMeioTempo = () => Promise.resolve();
     fin = (await manager.save(Department, { nome: 'Financeiro da fila', sigla: 'TSTFILA' })).id;
     const usuario = async (email: string): Promise<string> =>
       (await manager.save(User, { name: email, email, passwordHash: 'x' })).id;
@@ -142,7 +145,12 @@ describe('Fila Classificar documentos (Postgres)', () => {
       repo(Department), arquivos, classes, naoUsado, modo, conta,
     );
     fila = new ClassificarDocumentosService(
-      dossies, documents, classes, new ClassificarEmLoteUseCase(manager as never), conta,
+      dossies, documents, classes, new ClassificarEmLoteUseCase({
+        transaction: async (trabalho: (m: EntityManager) => Promise<unknown>) => {
+          await nesseMeioTempo();
+          return manager.transaction(trabalho);
+        },
+      } as never), conta,
     );
   });
 
@@ -231,6 +239,52 @@ describe('Fila Classificar documentos (Postgres)', () => {
     const { data } = await dossies.findAll({ departamentoId: fin }, quem(leitor));
     expect(data).toHaveLength(4);
     for (const { id } of data) expect(await aceito({ dossieIds: [id] }, quem(leitor))).toBe(false);
+  });
+
+  it('should leave out of the lote what left the fila while it was being checked', async () => {
+    const outra = (await manager.save(Classe, { codigo: '996.2', nome: 'Outra Classe' })).id;
+    const destino = (await manager.save(Department, { nome: 'Destino da fila', sigla: 'TSTDEST' })).id;
+    const receptor = await dossie('receptor', { classeId: outra });
+    const mudancas: Readonly<Record<string, Partial<Pick<Document, 'classeId' | 'dossieId' | 'excluidoEm' | 'departamentoId' | 'fase'>>>> = {
+      'recebeu Classe': { classeId: outra },
+      'entrou num Dossiê': { dossieId: receptor },
+      'foi à Lixeira': { excluidoEm: new Date() },
+      'mudou de departamento': { departamentoId: destino },
+      'mudou de Fase': { fase: 'INTERMEDIARIA' },
+    };
+    const ids = new Map<string, string>();
+    for (const nome of [...Object.keys(mudancas), 'continua']) ids.set(nome, await documento(nome));
+    const semDepartamento = await documento('recebeu departamento', { departamento_id: null });
+    const aberto = await dossie('continua aberto');
+    const encerrado = await dossie('encerrado agora');
+    nesseMeioTempo = async () => {
+      for (const [nome, mudanca] of Object.entries(mudancas)) await manager.update(Document, ids.get(nome) ?? '', mudanca);
+      await manager.update(Document, semDepartamento, { departamentoId: destino });
+      await manager.update(Dossie, encerrado, { status: DOSSIE_STATUS.ENCERRADO, dataEncerramento: new Date() });
+    };
+
+    const { dossies: gravados, documentos, itensNaoClassificados } = await fila.classificar(
+      { classeId, departamentoId: fin, dossieIds: [aberto, encerrado], documentIds: [...ids.values(), semDepartamento] },
+      quem(ADMIN),
+    );
+
+    expect(gravados.map(({ depois }) => depois)).toEqual([expect.objectContaining({ id: aberto, classeId })]);
+    expect(documentos.map(({ depois }) => depois)).toEqual([expect.objectContaining({ id: ids.get('continua'), classeId })]);
+    const deFora = [...ids].flatMap(([nome, id]) => (nome === 'continua' ? [] : [id]));
+    expect(itensNaoClassificados.map(({ id }) => id).sort()).toEqual([...deFora, semDepartamento, encerrado].sort());
+    for (const { motivo } of itensNaoClassificados) expect(motivo).toMatch(/não está mais na fila/);
+    for (const [nome, mudanca] of Object.entries(mudancas)) {
+      const { classeId: gravada } = await manager.findOneByOrFail(Document, { id: ids.get(nome) });
+      expect([nome, gravada]).toEqual([nome, mudanca.classeId ?? null]);
+    }
+
+    // Nenhum restou: o lote é recusado, com cada um deles.
+    const ultimo = await documento('último');
+    nesseMeioTempo = () => manager.update(Document, ultimo, { classeId: outra });
+    await expect(fila.classificar({ classeId, departamentoId: fin, documentIds: [ultimo] }, quem(ADMIN))).rejects.toMatchObject({
+      status: 409,
+      response: { details: { itensNaoClassificados: [expect.objectContaining({ id: ultimo, tipo: 'documento' })] } },
+    });
   });
 
   it('should count the days without Classe since the item was created', async () => {

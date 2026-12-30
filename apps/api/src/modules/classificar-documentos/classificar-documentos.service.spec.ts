@@ -61,6 +61,7 @@ describe('ClassificarDocumentosService', () => {
       execute: jest.fn(async (plano: { dossies: { id: string }[]; documentos: { id: string }[] }) => ({
         dossies: plano.dossies.map(({ id }) => makeDossie({ id, classeId: 'classe-1' })),
         documentos: plano.documentos.map(({ id }) => makeDocument({ id, classeId: 'classe-1' })),
+        sairamDaFila: new Set(),
       })),
     };
     service = new ClassificarDocumentosService(
@@ -107,9 +108,9 @@ describe('ClassificarDocumentosService', () => {
 
       expect(classificarEmLote.execute).toHaveBeenCalledTimes(1);
       expect(classificarEmLote.execute).toHaveBeenCalledWith({
-        dossies: [{ id: 'dossie-1', classeId: 'classe-1', temporalidadeId: 't-dept-1' }],
+        dossies: [{ id: 'dossie-1', departamentoId: 'dept-1', classeId: 'classe-1', temporalidadeId: 't-dept-1' }],
         documentos: [
-          { id: 'doc-1', classeId: 'classe-1', temporalidadeId: 't-dept-2', departamentoId: undefined },
+          { id: 'doc-1', departamentoId: 'dept-2', classeId: 'classe-1', temporalidadeId: 't-dept-2', recebeDepartamentoId: undefined },
         ],
       });
       expect(resultado.dossies).toEqual([
@@ -173,7 +174,7 @@ describe('ClassificarDocumentosService', () => {
       expect(classificarEmLote.execute).toHaveBeenCalledWith(
         expect.objectContaining({
           documentos: [
-            { id: 'doc-1', classeId: 'classe-1', temporalidadeId: 't-dept-1', departamentoId: 'dept-1' },
+            { id: 'doc-1', departamentoId: null, classeId: 'classe-1', temporalidadeId: 't-dept-1', recebeDepartamentoId: 'dept-1' },
           ],
         }),
       );
