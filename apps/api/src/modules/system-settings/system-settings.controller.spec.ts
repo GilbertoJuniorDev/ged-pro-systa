@@ -53,6 +53,15 @@ describe('SystemSettingsController', () => {
     });
   });
 
+  it('should know no other setting, to read or to save', async () => {
+    for (const outra of ['portal.introText', 'ERROR_ALERT_EMAIL', '', 'constructor']) {
+      await expect(controller.findOne(outra, SUPER_ADMIN)).rejects.toThrow('Configuração não encontrada');
+      await expect(controller.update(outra, { value: 'x' }, SUPER_ADMIN)).rejects.toThrow('Configuração não encontrada');
+    }
+    expect(service.get).not.toHaveBeenCalled();
+    expect(service.set).not.toHaveBeenCalled();
+  });
+
   describe('PUT /system-settings/:key', () => {
     it('should call service.set and return updated setting', async () => {
       service.set.mockResolvedValue(undefined);
