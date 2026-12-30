@@ -100,11 +100,14 @@ function DepartmentCard({ departamento, pendencias, isPending, isDisabled, onSel
         <span id={`${id}-nome`} className="block break-words font-heading font-semibold text-foreground">
           {departamento.nome}
         </span>
-        <span id={`${id}-sigla`} className="mt-1 block font-mono text-xs text-muted-foreground">
-          {departamento.sigla}
+        {/* Descrição do cartão, fora do nome: o nome do botão é o do departamento. */}
+        <span aria-hidden="true" className="contents">
+          <span id={`${id}-sigla`} className="mt-1 block font-mono text-xs text-muted-foreground">
+            {departamento.sigla}
+          </span>
+          <PerfilNoCartao id={`${id}-perfil`} perfil={departamento.perfil} />
+          <PendenciasNoCartao id={`${id}-pendencias`} pendencias={pendencias} />
         </span>
-        <PerfilNoCartao id={`${id}-perfil`} perfil={departamento.perfil} />
-        <PendenciasNoCartao id={`${id}-pendencias`} pendencias={pendencias} />
       </span>
     </button>
   );

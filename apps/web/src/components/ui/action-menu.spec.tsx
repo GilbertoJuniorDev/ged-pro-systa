@@ -130,3 +130,13 @@ describe('ActionMenu', () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+it('o que aparece num item desabilitado cabe no nome dele, e o motivo fica na descrição', () => {
+  render(<ActionMenu target="Ana" alwaysMenu actions={[{ label: 'Excluir', disabledReason: 'É você.', onSelect: jest.fn() }]} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
+
+  const item = screen.getByRole('menuitem', { name: 'Excluir' });
+  expect(item).toHaveAccessibleDescription('É você.');
+  // Fora da árvore do nome: senão o texto visível não caberia no nome.
+  expect(screen.getByText('É você.')).toHaveAttribute('aria-hidden', 'true');
+});

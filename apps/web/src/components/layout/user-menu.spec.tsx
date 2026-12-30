@@ -86,6 +86,8 @@ describe('UserMenu', () => {
     openMenu({ compact: true });
 
     expect(screen.getByRole('button', { name: 'Menu de João Silva' })).toBeInTheDocument();
+    // As iniciais são enfeite: lidas como texto, não caberiam no nome do botão.
+    expect(screen.getByText('JS')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('should display user initials in avatar', () => {

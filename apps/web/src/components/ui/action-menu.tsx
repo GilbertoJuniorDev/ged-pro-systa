@@ -48,8 +48,9 @@ function MenuItem({ action, onDone }: { readonly action: MenuAction; readonly on
       {Icon && <Icon className="size-4 shrink-0" aria-hidden="true" />}
       <span className="min-w-0">
         {label}
+        {/* O motivo fica fora do nome do item: é a descrição dele. */}
         {isDisabled && (
-          <span id={reasonId} className="block text-xs">
+          <span id={reasonId} aria-hidden="true" className="block text-xs">
             {disabledReason}
           </span>
         )}
