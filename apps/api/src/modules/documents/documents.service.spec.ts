@@ -645,6 +645,8 @@ describe('DocumentsService', () => {
         makeJwtPayload({ sub: 'viewer-1' }),
       );
 
+      expect(manager.update).toHaveBeenCalledWith(Document, 'doc-1', { nome: 'Outro' });
+      expect(classesService.resolverClassificacao).not.toHaveBeenCalled();
     });
 
     it('should refuse with 409 when moving the document into an encerrado Dossiê', async () => {
