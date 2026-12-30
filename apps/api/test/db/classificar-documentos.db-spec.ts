@@ -245,10 +245,10 @@ describe('Fila Classificar documentos (Postgres)', () => {
     const outra = (await manager.save(Classe, { codigo: '996.2', nome: 'Outra Classe' })).id;
     const destino = (await manager.save(Department, { nome: 'Destino da fila', sigla: 'TSTDEST' })).id;
     const receptor = await dossie('receptor', { classeId: outra });
-    const mudancas: Readonly<Record<string, Partial<Pick<Document, 'classeId' | 'dossieId' | 'excluidoEm' | 'departamentoId' | 'fase'>>>> = {
+    const mudancas: Readonly<Record<string, Partial<Pick<Document, 'classeId' | 'dossieId' | 'excluidoEm' | 'motivoExclusao' | 'departamentoId' | 'fase'>>>> = {
       'recebeu Classe': { classeId: outra },
       'entrou num Dossiê': { dossieId: receptor },
-      'foi à Lixeira': { excluidoEm: new Date() },
+      'foi à Lixeira': { excluidoEm: new Date(), motivoExclusao: 'duplicado' },
       'mudou de departamento': { departamentoId: destino },
       'mudou de Fase': { fase: 'INTERMEDIARIA' },
     };

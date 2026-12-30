@@ -309,7 +309,7 @@ describe('Regras do departamento (Postgres)', () => {
       ['um Documento que recebe Classe e departamento', async (departamentoId) => {
         const [{ id }, { id: classeId }] = [await documento({ departamentoId: null }), await classe()];
         return () => new ClassificarEmLoteUseCase(dataSource).execute({
-          dossies: [], documentos: [{ id, classeId, temporalidadeId: null, departamentoId }],
+          dossies: [], documentos: [{ id, departamentoId: null, classeId, temporalidadeId: null, recebeDepartamentoId: departamentoId }],
         });
       }],
       ['uma Classe nova, restrita a ele', async (departamentoId) => () => {

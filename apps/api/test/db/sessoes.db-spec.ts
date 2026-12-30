@@ -101,7 +101,7 @@ describe('Sessões (Postgres)', () => {
   });
 
   it.each<[string, () => Promise<unknown>]>([
-    ['the password is changed', () => trocarSenha('Senha-Nova-2')],
+    ['the password is changed', () => trocarSenha(SENHA)],
     [
       'the account is deactivated and activated again',
       async () => {
@@ -189,8 +189,9 @@ describe('Sessões (Postgres)', () => {
 
     await expect(auth.resetPassword(codigo, 'Senha-Nova-1')).rejects.toThrow('Token inválido ou expirado');
 
-    await dataSource.manager.update(User, { id: ana.id }, { convitePendente: false });
-    await expect(auth.login(ana.email, 'Senha-Nova-1')).resolves.toBeNull();
+    const select = { convitePendente: true, passwordHash: true } as const;
+    const depois = await dataSource.manager.findOneOrFail(User, { where: { id: ana.id }, select });
+    expect(depois).toMatchObject({ convitePendente: true, passwordHash: null });
   });
 
   it('should find the person whatever the case of the e-mail, at the login and at the recovery', async () => {
