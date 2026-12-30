@@ -1,22 +1,32 @@
 import {
   Injectable,
+  Logger,
   UnauthorizedException,
-  NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, type EntityManager } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { User, RefreshToken, PasswordResetToken } from '@ged/database';
 import type { AuthTokensResponse } from '@ged/types';
 import { UsersService } from '../users/users.service';
+import { enderecoDaWeb } from '../../config/endereco-da-web';
+import { codigoDaFalha } from '../mail/codigo-da-falha';
 import { MailService } from '../mail/mail.service';
 
 /** Custo (rounds) do bcrypt para hashes gerados pela aplicação */
 const BCRYPT_ROUNDS = 12;
+/** Resumo de uma senha que ninguém tem: o login confere sempre uma, e demora o mesmo com qualquer e-mail. */
+const SENHA_DE_NINGUEM = '$2b$12$VOyvw48YnkoD1kNU7NsfPeIzLCeYdvEKVKwpy9xyYEyKgy2t2CUDW';
+
+/** Quanto a sessão renovada ainda vale, para os pedidos que já tinham saído com ela: outra aba, a mesma página. */
+const SOBRA_DA_RENOVADA_MS = 60_000;
+
+/** O banco guarda só isto de cada sessão. O token é longo e aleatório: um resumo simples basta. */
+const resumoDaSessao = (refreshToken: string): string => crypto.createHash('sha256').update(refreshToken).digest('hex');
 
 /** Conteúdo do refresh token, como `login` o assina. */
 interface RefreshTokenClaims {
@@ -42,6 +52,8 @@ function parseDurationToSeconds(duration: string): number {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
@@ -58,10 +70,9 @@ export class AuthService {
     password: string,
   ): Promise<Omit<User, 'passwordHash'> | null> {
     const user = await this.usersService.findByEmail(email);
-    if (!user) return null;
-
-    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
-    if (!passwordMatches) return null;
+    const passwordMatches = await bcrypt.compare(password, user?.passwordHash ?? SENHA_DE_NINGUEM);
+    // Sem `passwordHash`, o Convite ainda não foi aceito.
+    if (!user?.passwordHash || !passwordMatches) return null;
 
     if (!user.isActive) return null;
 
@@ -72,6 +83,17 @@ export class AuthService {
   async login(
     user: Omit<User, 'passwordHash'>,
     rememberMe = false,
+  ): Promise<AuthTokensResponse> {
+    const tokens = await this.abrirSessao(user, rememberMe);
+    await this.usersService.registrarAcesso(user.id);
+    return tokens;
+  }
+
+  /** Renovar passa por aqui e não conta como acesso: a aba esquecida aberta renova sozinha. */
+  private async abrirSessao(
+    user: Omit<User, 'passwordHash'>,
+    rememberMe: boolean,
+    manager: EntityManager = this.refreshTokenRepo.manager,
   ): Promise<AuthTokensResponse> {
     const payload = { sub: user.id, email: user.email, role: user.role };
 
@@ -92,19 +114,16 @@ export class AuthService {
     });
 
     const refreshToken = this.jwtService.sign(
-      { sub: user.id, rememberMe },
+      // Duas sessões abertas no mesmo segundo são duas.
+      { sub: user.id, rememberMe, jti: crypto.randomUUID() },
       { secret: jwtRefreshSecret, expiresIn: refreshExpiresIn },
     );
 
-    const tokenHash = await bcrypt.hash(refreshToken, BCRYPT_ROUNDS);
-    const expiresAt = new Date(Date.now() + refreshExpiresIn * 1000);
-
-    const rt = this.refreshTokenRepo.create({
-      token: tokenHash,
+    await manager.save(RefreshToken, {
+      token: resumoDaSessao(refreshToken),
       userId: user.id,
-      expiresAt,
+      expiresAt: new Date(Date.now() + refreshExpiresIn * 1000),
     });
-    await this.refreshTokenRepo.save(rt);
 
     return { accessToken, refreshToken, expiresIn: accessExpiresIn, user: { id: user.id, email: user.email, name: user.name, role: user.role } };
   }
@@ -112,41 +131,23 @@ export class AuthService {
   async refreshTokens(refreshToken: string): Promise<AuthTokensResponse> {
     const { sub: userId, rememberMe } = this.verifyRefreshToken(refreshToken);
 
-    const storedTokens = await this.refreshTokenRepo.find({
-      where: { userId },
+    return this.refreshTokenRepo.manager.transaction(async (manager) => {
+      // Desativar a conta e trocar a senha mudam a pessoa antes de encerrar as sessões dela: com a pessoa
+      // travada, esperam por esta renovação e encerram também a sessão que nasce aqui.
+      const user = await manager.findOne(User, { where: { id: userId }, lock: { mode: 'pessimistic_read' } });
+      const agora = new Date();
+      const sessoes = await manager.find(RefreshToken, { where: { userId } });
+      const atual = sessoes.find(({ token, expiresAt }) => token === resumoDaSessao(refreshToken) && expiresAt > agora);
+      if (!user || !atual) throw new UnauthorizedException('Refresh token inválido ou expirado');
+      if (!user.isActive || user.convitePendente) throw new UnauthorizedException('Usuário inativo');
+
+      for (const { id, expiresAt } of sessoes) {
+        if (expiresAt <= agora) await manager.delete(RefreshToken, { id });
+      }
+      const sobra = new Date(agora.getTime() + SOBRA_DA_RENOVADA_MS);
+      if (atual.expiresAt > sobra) await manager.update(RefreshToken, { id: atual.id }, { expiresAt: sobra });
+      return this.abrirSessao(user, rememberMe ?? false, manager);
     });
-
-    let matchedToken: RefreshToken | null = null;
-    for (const stored of storedTokens) {
-      // Uma sessão vencida nunca é a atual: sai do banco sem ser comparada.
-      if (stored.expiresAt < new Date()) {
-        await this.refreshTokenRepo.delete({ id: stored.id });
-        continue;
-      }
-      if (await bcrypt.compare(refreshToken, stored.token)) {
-        matchedToken = stored;
-        break;
-      }
-    }
-
-    if (!matchedToken) {
-      throw new UnauthorizedException('Refresh token inválido ou expirado');
-    }
-
-    await this.refreshTokenRepo.delete({ id: matchedToken.id });
-
-    const user = await this.usersService.findById(userId);
-    if (!user) {
-      throw new NotFoundException('Usuário não encontrado');
-    }
-
-    if (!user.isActive) {
-      throw new UnauthorizedException('Usuário inativo');
-    }
-
-    // findById usa select:false para passwordHash — ele não é carregado
-    const { passwordHash: _omit, ...safeUser } = user;
-    return this.login(safeUser, rememberMe ?? false);
   }
 
   /** Só segue com um token assinado por esta API e ainda válido; o conteúdo dele não basta. */
@@ -161,23 +162,23 @@ export class AuthService {
   }
 
   async logout(userId: string, refreshToken: string): Promise<void> {
-    const storedTokens = await this.refreshTokenRepo.find({
-      where: { userId },
-    });
-
-    for (const stored of storedTokens) {
-      const matches = await bcrypt.compare(refreshToken, stored.token);
-      if (matches) {
-        await this.refreshTokenRepo.delete({ id: stored.id });
-        return;
-      }
-    }
+    await this.refreshTokenRepo.delete({ userId, token: resumoDaSessao(refreshToken) });
   }
 
-  async forgotPassword(email: string): Promise<void> {
+  /**
+   * Não espera nem conta o que aconteceu: a resposta é a mesma, no mesmo tempo, para qualquer
+   * endereço. A falha fica no log.
+   */
+  forgotPassword(email: string): void {
+    this.enviarRecuperacao(email).catch((error: unknown) => {
+      this.logger.error(`A recuperação de senha não foi enviada: ${codigoDaFalha(error)}`);
+    });
+  }
+
+  private async enviarRecuperacao(email: string): Promise<void> {
     const user = await this.usersService.findByEmail(email);
-    // Silent fail — never reveal whether the address exists (OWASP A01)
-    if (!user) return;
+    // Quem tem Convite pendente cria a senha por ele.
+    if (!user || user.convitePendente) return;
 
     // Remove any outstanding reset tokens for this user before issuing a new one
     await this.passwordResetTokenRepo.delete({ userId: user.id });
@@ -196,8 +197,7 @@ export class AuthService {
     });
     await this.passwordResetTokenRepo.save(prt);
 
-    const appUrl = this.config.get<string>('APP_URL') ?? 'http://localhost:3000';
-    const resetUrl = `${appUrl}/reset-password?token=${rawToken}`;
+    const resetUrl = `${enderecoDaWeb(this.config)}/reset-password?token=${rawToken}`;
 
     await this.mailService.sendPasswordReset(user.email, resetUrl, user.name);
   }
@@ -222,7 +222,9 @@ export class AuthService {
     }
 
     const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-    await this.usersService.updatePassword(user.id, passwordHash);
+    if (!(await this.usersService.updatePassword(user.id, passwordHash))) {
+      throw new BadRequestException('Token inválido ou expirado');
+    }
 
     // Revoga todas as sessões ativas ao trocar a senha
     await this.refreshTokenRepo.delete({ userId: user.id });

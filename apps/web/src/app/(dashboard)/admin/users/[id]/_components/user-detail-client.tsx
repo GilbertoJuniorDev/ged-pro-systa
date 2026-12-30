@@ -5,15 +5,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
 import type { UserDto } from '@/types';
-import { useUpdateUser, useToggleUserActive } from '@/hooks/use-users';
+import { useUpdateUser } from '@/hooks/use-users';
 import { PessoaFisicaForm } from '@/components/admin/pessoa-fisica/pessoa-fisica-form';
 import { EnderecoList } from '@/components/admin/pessoa-fisica/endereco-list';
 import { TelefoneList } from '@/components/admin/pessoa-fisica/telefone-list';
-import { motivoParaNaoAgirNaConta } from '@/components/admin/perfis-do-usuario/perfis-escolhidos';
-import { useModoUso } from '@/hooks/use-modo-uso';
-import { useConcessao } from '@/hooks/use-perfis';
+import { StatusDaConta } from '@/components/admin/status-da-conta';
 import { usePhysicalPerson } from '@/hooks/use-physical-person';
 import { PerfisTab } from './perfis-tab';
 
@@ -49,16 +46,8 @@ function TabButton({ id, label, active, onClick }: TabButtonProps) {
 }
 
 function DadosTab({ user }: { user: UserDto }) {
-  const { data: session } = useSession();
   const router = useRouter();
   const updateUser = useUpdateUser();
-  const toggleActive = useToggleUserActive();
-  const { data: concessao } = useConcessao();
-  const { modoUso } = useModoUso();
-  const impedimento =
-    session?.user?.id === user.id
-      ? 'Você não pode desativar o próprio usuário.'
-      : motivoParaNaoAgirNaConta(user.isActive ? 'desativar' : 'ativar', user, concessao, modoUso);
 
   const {
     register,
@@ -106,33 +95,7 @@ function DadosTab({ user }: { user: UserDto }) {
         </button>
       </form>
 
-      <div className="border-t border-border pt-6">
-        <h4 className="text-sm font-medium text-foreground mb-3">Status da conta</h4>
-        <div className="flex items-center gap-4">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-              user.isActive
-                ? 'text-success ring-1 ring-success/40'
-                : 'bg-foreground/10 text-muted-foreground ring-1 ring-border'
-            }`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${user.isActive ? 'bg-success' : 'bg-foreground/10'}`} />
-            {user.isActive ? 'Ativo' : 'Inativo'}
-          </span>
-          <button
-            onClick={() => toggleActive.mutate({ id: user.id, isActive: !user.isActive })}
-            disabled={impedimento !== undefined || toggleActive.isPending}
-            className={`text-sm px-4 py-1.5 rounded-pill border transition-colors disabled:opacity-40 ${
-              user.isActive
-                ? 'border-warning/30 text-warning hover:bg-warning/20'
-                : 'border-success/30 text-success hover:bg-success/20'
-            }`}
-          >
-            {user.isActive ? 'Desativar' : 'Ativar'}
-          </button>
-        </div>
-        {impedimento && <p className="mt-2 text-xs text-muted-foreground">{impedimento}</p>}
-      </div>
+      <StatusDaConta user={user} />
     </div>
   );
 }

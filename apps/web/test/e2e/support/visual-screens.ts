@@ -38,6 +38,7 @@ const ROUTES = [
   '/login',
   '/reset-password',
   '/reset-password?token=visual',
+  '/convite',
   '/sessao-expirada',
   '/portal',
   '/selecionar-departamento',
@@ -79,7 +80,7 @@ const ROUTES = [
   '/sobre',
 ] as const;
 
-const PUBLIC_PATH = /^\/(login|reset-password|sessao-expirada|portal)(?=$|[/?])/;
+const PUBLIC_PATH = /^\/(login|reset-password|convite|sessao-expirada|portal)(?=$|[/?])/;
 
 function toScreen(path: string): VisualScreen {
   const slug = path

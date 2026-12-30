@@ -47,6 +47,7 @@ import { SystemSettingsService } from '@/modules/system-settings/system-settings
 import { TiposDocumentaisController } from '@/modules/tipos-documentais/tipos-documentais.controller';
 import { TiposDocumentaisService } from '@/modules/tipos-documentais/tipos-documentais.service';
 import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
+import { ConvitesService } from '@/modules/convites/convites.service';
 import { CreateUserWithProfileUseCase } from '@/modules/users/use-cases/create-user-with-profile.use-case';
 import { UpdateUserUseCase } from '@/modules/users/use-cases/update-user.use-case';
 import { UsersController } from '@/modules/users/users.controller';
@@ -57,7 +58,7 @@ const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const ID = 'b7f3c1de-2f5e-4c55-9a51-0d6a2f8f4b11';
 
 const PESSOA = {
-  name: 'Bia Lima', email: 'bia@ged.local', password: 'Senha-Teste-1', pessoaFisica: { nome: 'Bia', sobrenome: 'Lima' },
+  name: 'Bia Lima', email: 'bia@ged.local', pessoaFisica: { nome: 'Bia', sobrenome: 'Lima' },
 };
 const ENDERECO = {
   tipo: 'COMERCIAL', logradouro: 'Rua A', numero: '10', bairro: 'Centro', cidade: 'São Paulo', estado: 'SP', cep: '01310100',
@@ -80,6 +81,7 @@ const EXIGE: readonly (readonly [readonly PermissaoDaEmpresa[], readonly Rota[]]
   [['GERENCIAR_USUARIOS_PERFIS'], [
     ['GET', '/users'],
     ['POST', '/users', PESSOA],
+    ['POST', '/users/:id/convite'],
     ['GET', '/users/:id'],
     ['PATCH', '/users/:id', { name: 'Bia Souza' }],
     ['PATCH', '/users/:id/status', { isActive: false }],
@@ -171,6 +173,7 @@ const ITEM = {
 const LISTAS = ['findAll', 'findVigentes', 'findHistorico'];
 const VAZIOS = new Map<string, unknown>([
   ['findByUserId', []], ['findByUserIds', new Map()], ['pessoas', new Map()], ['alterar', { antes: ITEM, depois: ITEM }],
+  ['renovarConvite', { user: ITEM, codigo: '' }],
 ]);
 
 /** Um serviço que aceita tudo: aqui só importa quem chega até ele. */
@@ -195,7 +198,7 @@ const SERVICOS: Type[] = [
   DepartmentsService, CompanyService, CompanyAddressesService, CompanyPhonesService, CompanyEmailsService,
   CompanyCnaesService, SystemSettingsService, SystemAppearanceService, PortalAppearanceService, ModoUsoService,
   ClassesService, TemporalidadesService, EnderecamentoService, TiposDocumentaisService, DashboardService,
-  AuditLogsService,
+  AuditLogsService, ConvitesService,
 ];
 
 /** Todas as rotas que os controllers declaram, como "GET /users/:id". */

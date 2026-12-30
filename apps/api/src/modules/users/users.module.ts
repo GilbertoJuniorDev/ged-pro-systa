@@ -7,6 +7,7 @@ import { UsersController } from './users.controller';
 import { CreateUserWithProfileUseCase } from './use-cases/create-user-with-profile.use-case';
 import { UpdateUserUseCase } from './use-cases/update-user.use-case';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
+import { ConvitesModule } from '../convites/convites.module';
 import { PerfisModule } from '../perfis/perfis.module';
 import { UserDepartmentsModule } from '../user-departments/user-departments.module';
 
@@ -14,6 +15,7 @@ import { UserDepartmentsModule } from '../user-departments/user-departments.modu
   imports: [
     TypeOrmModule.forFeature([User]),
     AuditLogsModule,
+    ConvitesModule,
     PerfisModule,
     UserDepartmentsModule,
   ],

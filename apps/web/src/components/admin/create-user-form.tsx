@@ -39,7 +39,6 @@ export function CreateUserForm() {
       await mutateAsync({
         name: `${data.pessoaFisica.nome} ${data.pessoaFisica.sobrenome}`,
         email: data.email,
-        password: data.password,
         pessoaFisica: { ...data.pessoaFisica, cpf: data.pessoaFisica.cpf === '' ? null : data.pessoaFisica.cpf },
         ...data.perfis,
       });

@@ -19,6 +19,7 @@ import type { AuditAction, JwtPayload } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ExigePermissao } from '../acesso/exige-permissao';
+import { ConvitesService } from '../convites/convites.service';
 import { UsersService } from './users.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import type { CreateAuditLogData } from '../audit-logs/dto/create-audit-log.dto';
@@ -59,6 +60,7 @@ export class UsersController {
     private readonly updateUserUseCase: UpdateUserUseCase,
     private readonly userDepartmentsService: UserDepartmentsService,
     private readonly auditLogsService: AuditLogsService,
+    private readonly convitesService: ConvitesService,
   ) {}
 
   @Get()
@@ -77,7 +79,7 @@ export class UsersController {
     @Body() dto: CreateUserDto,
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<UserResponseDto> {
-    const { id, mudancas } = await this.createUserWithProfileUseCase.execute(currentUser.sub, dto);
+    const { id, mudancas, codigoDoConvite } = await this.createUserWithProfileUseCase.execute(currentUser.sub, dto);
     const user = await this.buscar(id);
     this.registrar(req, currentUser, id, {
       acao: 'CRIAR_USUARIO',
@@ -85,7 +87,19 @@ export class UsersController {
       dadosNovos: dadosAuditados(user),
     });
     this.registrarPerfis(req, currentUser, id, mudancas);
-    return this.responder(user);
+    return this.convidar(user, codigoDoConvite);
+  }
+
+  @Post(':id/convite')
+  @HttpCode(HttpStatus.OK)
+  async reenviarConvite(
+    @Req() req: HttpRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() currentUser: JwtPayload,
+  ): Promise<UserResponseDto> {
+    const { user, codigo } = await this.usersService.renovarConvite(id, currentUser.sub);
+    this.registrar(req, currentUser, user.id, { acao: 'REENVIAR_CONVITE', dadosAnteriores: null, dadosNovos: null });
+    return this.convidar(user, codigo);
   }
 
   @Get(':id')
@@ -141,6 +155,12 @@ export class UsersController {
       dadosAnteriores: userBefore && { ...dadosAuditados(userBefore), ...perfisAuditados(userBefore, perfisAntes) },
       dadosNovos: null,
     });
+  }
+
+  /** A conta já está gravada: se o e-mail falha, a resposta diz em `convite.enviado`. */
+  private async convidar(user: User, codigo: string): Promise<UserResponseDto> {
+    await this.convitesService.enviar(user, codigo);
+    return this.responder(await this.buscar(user.id));
   }
 
   private async buscar(id: string): Promise<User> {

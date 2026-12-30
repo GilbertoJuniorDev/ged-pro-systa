@@ -80,7 +80,7 @@ const DA_INSTALACAO = [
 /** Os demais controllers não leem nem criam itens do Acervo para as telas de trabalho. */
 const FORA_DO_ACERVO = [
   'admin/appearance/portal', 'admin/appearance/system', 'audit-logs', 'auth', 'classes', 'company',
-  'company/addresses', 'company/cnaes', 'company/emails', 'company/phones', 'departments', 'enderecamentos',
+  'company/addresses', 'company/cnaes', 'company/emails', 'company/phones', 'convites', 'departments', 'enderecamentos',
   'error-logs', 'modo-uso', 'modules', 'perfis', 'permissions', 'public/appearance', 'public/documents',
   'public/modo-uso', 'subscription', 'system', 'system-settings', 'tipos-documentais', 'users',
   'users/:userId/physical-person',

@@ -3,10 +3,11 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { PERFIL_PRONTO, type DepartmentDto, type UserDto } from '@ged/types';
+import { PERFIL_PRONTO, type DepartmentDto } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
 import { FOLGA_DA_SESSAO_MS, pedirPelaSessao, tokenDaSessao, validadeDoToken } from './support/api';
+import { pessoaCom } from './support/convite';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { measureOverflow, waitForSettledLayout } from './support/visual-layout';
@@ -22,7 +23,7 @@ import { VISUAL_OUT_DIR } from './support/visual-state';
 
 test.describe.configure({ mode: 'serial' });
 
-const PESSOA = { email: 'e2e-perdido@ged.local', password: 'Perdido-e2e-2026!' };
+const PESSOA = { nome: 'Petra', email: 'e2e-perdido@ged.local', password: 'Perdido-e2e-2026!' };
 const PREFIXO = 'Teste e2e Perdido';
 const NOMES = ['Compras', 'Obras', 'Frota'] as const;
 const LARGURAS = [375, 768, 1024, 1440] as const;
@@ -48,7 +49,7 @@ async function removerSetores(): Promise<void> {
 
 const perfisEm = (setores: readonly Setor[]) => ({
   perfilEmpresaId: null,
-  departamentos: setores.map((nome) => ({ departamentoId: ids.get(nome), perfilId: PERFIL_PRONTO.GESTOR_DOCUMENTAL })),
+  departamentos: setores.map((nome) => ({ departamentoId: ids.get(nome) ?? '', perfilId: PERFIL_PRONTO.GESTOR_DOCUMENTAL })),
 });
 const darPerfilEm = (...setores: readonly Setor[]) => comoAdmin('PATCH', `/users/${pessoaId}`, perfisEm(setores));
 const ativar = (nome: Setor, isActive: boolean) => comoAdmin('PATCH', `/departments/${ids.get(nome)}`, { isActive });
@@ -129,15 +130,7 @@ test.beforeAll(async ({ browser }) => {
     });
     ids.set(nome, id);
   }
-  const existente = (await comoAdmin<readonly UserDto[]>('GET', '/users')).find(({ email }) => email === PESSOA.email);
-  if (existente) {
-    pessoaId = existente.id;
-    await darPerfilEm(...NOMES);
-    await comoAdmin('PATCH', `/users/${pessoaId}/status`, { isActive: true });
-  } else {
-    const nova = { ...PESSOA, ...perfisEm(NOMES), name: 'Petra e2e', pessoaFisica: { nome: 'Petra', sobrenome: 'e2e' } };
-    pessoaId = (await comoAdmin<UserDto>('POST', '/users', nova)).id;
-  }
+  pessoaId = await pessoaCom(admin.request, apiUrl, comoAdmin, PESSOA, perfisEm(NOMES));
 
   dela = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   dela.setDefaultNavigationTimeout(120_000);

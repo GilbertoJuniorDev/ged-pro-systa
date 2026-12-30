@@ -3,7 +3,7 @@ import { ROLE } from '@ged/database';
 import { UsersService, USER_REPOSITORY } from './users.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { MudancaDeContasService } from '../perfis/concessao/mudanca-de-contas.service';
-import type { IUserRepository, CreateUserData } from './interfaces/user-repository.interface';
+import type { IUserRepository } from './interfaces/user-repository.interface';
 import type { User } from '@ged/database';
 
 function makeUser(overrides: Partial<User> = {}): User {
@@ -31,8 +31,8 @@ describe('UsersService', () => {
       findByEmail: jest.fn(),
       findById: jest.fn(),
       findAll: jest.fn(),
-      create: jest.fn(),
       updatePassword: jest.fn(),
+      registrarAcesso: jest.fn(),
     };
 
     const module = await Test.createTestingModule({
@@ -114,24 +114,6 @@ describe('UsersService', () => {
 
       expect(result).toHaveLength(2);
       expect(result.some((user) => user.role === ROLE.SUPER_ADMIN)).toBe(false);
-    });
-  });
-
-  describe('create', () => {
-    it('should create and return a new user', async () => {
-      const data: CreateUserData = {
-        name: 'New User',
-        email: 'new@ged.local',
-        passwordHash: 'hashed-password',
-        role: 'VIEWER',
-      };
-      const created = makeUser({ ...data });
-      mockRepository.create.mockResolvedValue(created);
-
-      const result = await service.create(data);
-
-      expect(result).toEqual(created);
-      expect(mockRepository.create).toHaveBeenCalledWith(data);
     });
   });
 });

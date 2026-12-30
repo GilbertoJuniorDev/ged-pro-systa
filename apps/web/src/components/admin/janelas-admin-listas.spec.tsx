@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
+import { toast } from 'sonner';
 import { apiClient } from '@/lib/api-client';
 import { AuditLogTable } from './audit-logs/audit-log-table';
 import { DepartamentoList } from './departamentos/departamento-list';
@@ -11,14 +12,15 @@ import { UserList } from './user-list';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), warning: jest.fn(), error: jest.fn() } }));
 jest.mock('@/lib/api-client', () => ({
-  apiClient: { get: jest.fn(), delete: jest.fn() },
+  apiClient: { get: jest.fn(), post: jest.fn(), delete: jest.fn() },
 }));
 
 const api = jest.mocked(apiClient);
 const DATAS = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
 
-const USUARIO = { id: 'x1', name: 'Alvo', email: 'alvo@ged.local', role: 'VIEWER', isActive: true, perfilEmpresa: null, departamentos: [], ...DATAS };
+const USUARIO = { id: 'x1', name: 'Alvo', email: 'alvo@ged.local', role: 'VIEWER', isActive: true, convite: null, ultimoAcessoEm: null, perfilEmpresa: null, departamentos: [], ...DATAS };
 const AUDITORIA = {
   id: 'a1', usuarioId: 'u1', acao: 'UPDATE_PERMISSION', entidade: 'Permissao', entidadeId: 'p1', ipCliente: '10.0.0.1',
   userAgent: 'Firefox', dadosAnteriores: { nome: 'antigo' }, dadosNovos: { nome: 'novo' }, createdAt: DATAS.createdAt,
@@ -100,6 +102,60 @@ it('should let the signed-in person edit themselves, but not deactivate or delet
   expect(screen.getByRole('menuitem', { name: 'Ver detalhes' })).toHaveAttribute('href', '/admin/users/admin');
   fireEvent.click(screen.getByRole('menuitem', { name: 'Editar usuário' }));
   expect(screen.getByRole('dialog', { name: 'Editar Usuário' })).toBeInTheDocument();
+});
+
+describe('Convite na lista de usuários', () => {
+  const comConvite = (convite: object, extra: object = {}) => [
+    { ...USUARIO, convite: { enviado: true, vencido: false, expiraEm: '2027-01-05T12:00:00Z', ...convite }, ...extra },
+  ];
+  const abrirMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Ações de Alvo' }));
+
+  it.each<[convite: object, andamento: string, extra?: object]>([
+    [{}, 'Vence em 05/01/2027'],
+    [{ vencido: true }, 'Venceu em 05/01/2027: reenvie o Convite'],
+    [{ enviado: false }, 'E-mail não enviado: reenvie o Convite'],
+    [{}, 'O link não vale com o usuário inativo', { isActive: false }],
+  ])('should show who has not accepted, and what is missing: %j', async (convite, andamento, extra = {}) => {
+    await abrir(<UserList />, comConvite(convite, extra));
+
+    expect(screen.getByText('Convite pendente')).toBeInTheDocument();
+    expect(screen.queryByText('Ativo')).not.toBeInTheDocument();
+    expect(screen.getByText(andamento)).toBeInTheDocument();
+    expect(screen.getByText('Ainda não entrou')).toBeInTheDocument();
+  });
+
+  it.each([
+    [true, 'success', /O link anterior deixou de valer\. O Convite foi enviado para alvo@ged\.local\./],
+    [false, 'warning', /O e-mail com o Convite não foi enviado/],
+  ] as const)('should send it again and say whether the e-mail left (%s)', async (enviado, tipo, mensagem) => {
+    api.post.mockResolvedValue(comConvite({ enviado })[0]);
+    await abrir(<UserList />, comConvite({ vencido: true }));
+
+    escolher('Alvo', 'Reenviar Convite');
+
+    await waitFor(() => expect(toast[tipo]).toHaveBeenCalledWith(expect.stringMatching(mensagem), ...(enviado ? [] : [expect.anything()])));
+    expect(api.post).toHaveBeenCalledWith('/users/x1/convite', undefined, { token: 'token' });
+  });
+
+  it('should ask to activate an inactive person first', async () => {
+    await abrir(<UserList />, comConvite({}, { isActive: false }));
+    expect(screen.getByText('Inativo')).toBeInTheDocument();
+    abrirMenu();
+
+    const reenviar = screen.getByRole('menuitem', { name: 'Reenviar Convite' });
+    expect(reenviar).toHaveAttribute('aria-disabled', 'true');
+    expect(reenviar).toHaveAccessibleDescription('Ative o usuário antes de reenviar o Convite.');
+  });
+
+  it('should show the last login of who has a password, and offer no Convite', async () => {
+    const ultimoAcessoEm = '2026-12-20T15:30:00Z';
+    await abrir(<UserList />, [{ ...USUARIO, ultimoAcessoEm }]);
+    abrirMenu();
+
+    const texto = new Date(ultimoAcessoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    expect(screen.getByText(texto)).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Reenviar Convite' })).not.toBeInTheDocument();
+  });
 });
 
 it('should return focus to the audit row after its window closes', async () => {

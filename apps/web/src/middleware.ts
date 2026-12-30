@@ -9,6 +9,8 @@ const PUBLIC_ROUTES = ['/login', '/reset-password'];
 // PUBLIC_ROUTES), e tratado à parte porque, ao contrário de /login e /reset-password,
 // usuários já logados NÃO devem ser redirecionados para fora dele.
 const PORTAL_ROUTE_PREFIX = '/portal';
+// O link de um Convite: abre para qualquer um, também com outra pessoa logada neste navegador.
+const CONVITE_ROUTE = '/convite';
 
 /**
  * Endereços que mudaram de lugar. Abre o antigo quem abre o novo. Nenhum destino é, ele mesmo, um
@@ -50,11 +52,12 @@ export default auth((req) => {
   // da contagem regressiva. Por isso é isenta, e não entra em PUBLIC_ROUTES: o bounce
   // `session && isPublicRoute -> /` criaria loop com o redirect logo abaixo.
   const isSessionExpiredRoute = nextUrl.pathname === SESSION_EXPIRED_ROUTE;
-  const isProtectedRoute = !isPublicRoute && !isPortalRoute && !isSessionExpiredRoute;
+  const isConviteRoute = nextUrl.pathname === CONVITE_ROUTE;
+  const isProtectedRoute = !isPublicRoute && !isPortalRoute && !isSessionExpiredRoute && !isConviteRoute;
   // Cookie ainda decodifica, mas o refresh token morreu (ver lib/auth.ts).
   const hasDeadSession = session?.error === SESSION_ERROR.REFRESH_TOKEN;
 
-  if (isSessionExpiredRoute) {
+  if (isSessionExpiredRoute || isConviteRoute) {
     return NextResponse.next();
   }
 

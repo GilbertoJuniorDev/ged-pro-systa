@@ -195,6 +195,10 @@ describe('E-mails com a marca', () => {
       (service) => service.sendPasswordReset('a@b.c', 'http://localhost/reset?token=1', 'Ana'),
     ],
     [
+      'Convite',
+      (service) => service.sendConvite('a@b.c', 'http://localhost/convite#codigo=1', 'Ana'),
+    ],
+    [
       'alerta de erro crítico',
       (service) =>
         service.sendCriticalErrorAlert('a@b.c', {
@@ -217,5 +221,18 @@ describe('E-mails com a marca', () => {
     expect(html).toMatch(/<h1>Systa GED Pro/);
     expect(html).toContain('© 2026 Systa Marketing e Tecnologia');
     expect(html.replaceAll('Systa GED Pro', '')).not.toContain('GED Pro');
+  });
+
+  it('should bring the link of the Convite whole, and how long it lasts', async () => {
+    const link = `https://ged.exemplo.com/convite#codigo=${'a1'.repeat(32)}`;
+
+    const { subject, html } = await renderLastEmail((service) => service.sendConvite('a@b.c', link, 'Ana & Bia'));
+
+    expect(subject).toBe('Seu acesso ao Systa GED Pro');
+    const [, href = ''] = /class="btn" href="([^"]+)"/.exec(html) ?? [];
+    // O navegador e o leitor de e-mail desfazem o escape do HTML.
+    expect(href.replaceAll('&#x3D;', '=')).toBe(link);
+    expect(html).toContain('Ana &amp; Bia');
+    expect(html).toContain('7 dias');
   });
 });

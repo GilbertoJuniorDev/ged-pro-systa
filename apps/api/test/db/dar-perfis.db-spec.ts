@@ -82,7 +82,7 @@ describe('Dar perfis (Postgres)', () => {
     resultados.flatMap((r) => (r.status === 'rejected' ? [r.reason as Error] : []));
 
   describe('cadastro e edição', () => {
-    const ana = { name: 'Ana Souza', email: 'ana@teste.local', password: 'Senha-Teste-1' };
+    const ana = { name: 'Ana Souza', email: 'ana@teste.local' };
 
     it('should store the perfis of a new person and every change made later', async () => {
       const { id } = await criar.execute(systa, {
@@ -226,7 +226,7 @@ describe('Dar perfis (Postgres)', () => {
           [1, 2, 3, 4].map((i) => {
             const { email, cpf } = dados(i);
             return criar.execute(systa, {
-              name: `Pessoa ${i}`, email, password: 'Senha-Teste-1',
+              name: `Pessoa ${i}`, email,
               pessoaFisica: { nome: 'Pessoa', sobrenome: `${i}`, cpf },
             });
           }),
