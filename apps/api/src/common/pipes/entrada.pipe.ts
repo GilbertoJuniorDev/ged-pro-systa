@@ -6,14 +6,17 @@ const NOME_DE_ID = /^id$|Ids?$/;
 
 /**
  * Prepara o que chega no caminho, na busca e no corpo, antes da validação de cada rota. Recusa o
- * texto que o banco não grava e o id malformado no caminho, e deixa os ids em minúsculas, como o
- * banco os devolve: o código os compara como texto.
+ * texto que o banco não grava, o id malformado no caminho e o corpo que é uma lista. Deixa os ids em
+ * minúsculas, como o banco os devolve: o código os compara como texto.
  */
 @Injectable()
 export class EntradaPipe implements PipeTransform<unknown, unknown> {
   transform(valor: unknown, { type, data }: ArgumentMetadata): unknown {
     // `custom`: o que os decorators da própria API entregam, como o usuário da sessão.
     if (type === 'custom') return valor;
+    if (type === 'body' && Array.isArray(valor)) {
+      throw new BadRequestException('O corpo do pedido não pode ser uma lista');
+    }
     const pronto = preparar(valor, data);
     if (type === 'param' && data !== undefined && NOME_DE_ID.test(data) && !(typeof pronto === 'string' && UUID.test(pronto))) {
       throw new BadRequestException('O endereço tem um identificador que não é válido');

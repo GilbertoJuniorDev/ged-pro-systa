@@ -98,6 +98,11 @@ describe('Entrada malformada (integration)', () => {
     expect(body.data.corpo).toEqual({ nome: texto, vazio: null, numero: 1, sim: true });
   });
 
+  it('should answer 400 when the body is a list, which no route takes', async () => {
+    await post([]).expect(400);
+    await post([{ nome: 'x' }]).expect(400);
+  });
+
   it('should answer 400 when a filter or a file name has a null character', async () => {
     await get(`${ID}?search=a%00b`).expect(400);
     await get(`${ID}?lista=a&lista=%00`).expect(400);

@@ -267,6 +267,19 @@ describe('ClassesController (integration)', () => {
       );
     });
 
+    it('should answer 400 when the list of departamentos is null, and keep the restriction', async () => {
+      const classe = await criarClasse({ codigo: '010', nome: 'Geral', departamentoIds: [DEPT_A] });
+
+      await http()
+        .patch(`/classes/${classe.id}`)
+        .set('Authorization', token())
+        .send({ departamentoIds: null })
+        .expect(400);
+
+      const { body } = await http().get(`/classes/${classe.id}`).set('Authorization', token()).expect(200);
+      expect(body.data.departamentoIds).toEqual([DEPT_A]);
+    });
+
     it('should reject moving a Classe under one of its descendants', async () => {
       const raiz = await criarClasse({ codigo: '010', nome: 'Geral' });
       const filha = await criarClasse({ codigo: '010.1', nome: 'Filha', classeMaeId: raiz.id });

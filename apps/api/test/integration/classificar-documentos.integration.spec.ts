@@ -836,6 +836,17 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         .expect(400);
     });
 
+    it.each(['dossieIds', 'documentIds'])('should answer 400 when %s is null', async (lista) => {
+      const classeId = await classeFolha('010');
+
+      const { body } = await http()
+        .post('/classificar-documentos')
+        .set('Authorization', token())
+        .send({ classeId, [lista]: null })
+        .expect(400);
+      expect(JSON.stringify(body)).toContain(lista);
+    });
+
     describe('permissão "classificar" fora da fila', () => {
       // Usuário que edita documentos e gerencia dossiês, mas não classifica.
       beforeEach(() => {
