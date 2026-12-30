@@ -7,6 +7,7 @@ import { TransferenciaList } from './transferencia-list';
 import { comPerfil, perfilCom } from '../../../test/perfil';
 
 const replace = jest.fn();
+const replaceState = jest.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ replace }),
@@ -112,10 +113,10 @@ describe('TransferenciaList', () => {
     await linha('Nota 2');
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Mostrar apenas aptos' }));
-    expect(replace).toHaveBeenLastCalledWith('/documents/transferencias?aptos=1', { scroll: false });
+    expect(replaceState).toHaveBeenLastCalledWith(null, '', '/documents/transferencias?aptos=1');
     fireEvent.click(screen.getByRole('button', { name: 'Classe' }));
     fireEvent.click(await screen.findByRole('option', { name: '010 — Pessoal' }));
-    expect(replace).toHaveBeenLastCalledWith(`/documents/transferencias?classe=${CLASSE.id}`, { scroll: false });
+    expect(replaceState).toHaveBeenLastCalledWith(null, '', `/documents/transferencias?classe=${CLASSE.id}`);
   });
 
   it('a Classe do endereço vale para a lista e para os totais', async () => {
