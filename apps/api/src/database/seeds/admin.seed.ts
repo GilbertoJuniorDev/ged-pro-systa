@@ -1,7 +1,8 @@
-import { Raw, type DataSource } from 'typeorm';
+import type { DataSource } from 'typeorm';
 import { Logger } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { User } from '@ged/database';
+import { mesmoEmail } from '../../modules/users/mesmo-email';
 
 const DEFAULT_ADMIN_EMAIL = 'admin@ged.local';
 
@@ -13,8 +14,7 @@ export async function seedAdmin(dataSource: DataSource): Promise<void> {
   const email = informado.length > 0 ? informado : DEFAULT_ADMIN_EMAIL;
   const password = process.env.SEED_ADMIN_PASSWORD ?? '';
 
-  const existing = await userRepo.findOne({ where: { email: Raw((coluna) => `LOWER(${coluna}) = LOWER(:email)`, { email }) } });
-  if (existing) return;
+  if (await userRepo.existsBy({ email: mesmoEmail(email) })) return;
 
   if (password.length === 0) {
     logger.warn(

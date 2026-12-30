@@ -184,12 +184,16 @@ describe('Convite (Postgres)', () => {
     });
   });
 
-  it('should not write a recovered password over a pending Convite', async () => {
-    const { id } = await convidar('ana');
+  it('should save the e-mail in lowercase, and refuse one that already exists with another case', async () => {
+    await pessoa('Bia');
+    const { id } = await convidar('Ana.Maria');
+    expect((await conta(id)).email).toBe('ana.maria@teste.local');
 
-    expect(await contas.updatePassword(id, 'x')).toBe(false);
-    expect((await conta(id)).passwordHash).toBeNull();
-    expect(await contas.updatePassword(systa, 'novo')).toBe(true);
+    for (const repetido of ['ANA.maria', 'bia']) {
+      await expect(convidar(repetido)).rejects.toThrow('E-mail já cadastrado');
+    }
+    const juntos = await Promise.allSettled(['carlos', 'Carlos', 'CARLOS'].map((nome) => convidar(nome)));
+    expect(recusas(juntos).map(({ message }) => message)).toEqual(Array(2).fill('E-mail já cadastrado'));
   });
 
   it('should list everyone with the departamentos and perfis in the same number of queries', async () => {

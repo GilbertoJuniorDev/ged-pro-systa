@@ -6,8 +6,9 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
+import { createHash } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
-import { RefreshToken, PasswordResetToken } from '@ged/database';
+import { RefreshToken, PasswordResetToken, User } from '@ged/database';
 import { AuthService } from '@/modules/auth/auth.service';
 import { AuthController } from '@/modules/auth/auth.controller';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
@@ -19,11 +20,12 @@ import { TransformInterceptor } from '@/common/interceptors/transform.intercepto
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { APP_GUARD } from '@nestjs/core';
-import type { User } from '@ged/database';
 import { contaDoToken } from '../fakes/acesso.fakes';
 import { BancoFalso } from '../fakes/banco.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
+/** Do token 'a' × 64, que os testes enviam. */
+const RESUMO = createHash('sha256').update('a'.repeat(64)).digest('hex');
 
 function makeUser(overrides: Partial<User> = {}): User {
   return {
@@ -42,13 +44,8 @@ function makeUser(overrides: Partial<User> = {}): User {
 
 describe('AuthController (integration)', () => {
   let app: INestApplication;
-  let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'registrarAcesso' | 'updatePassword'>>;
-  let mockPasswordResetTokenRepo: {
-    findOne: jest.Mock;
-    create: jest.Mock;
-    save: jest.Mock;
-    delete: jest.Mock;
-  };
+  let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'registrarAcesso'>>;
+  const banco = new BancoFalso();
   let mockMailService: jest.Mocked<Pick<MailService, 'sendPasswordReset'>>;
   let mockAuditLogsService: jest.Mocked<Pick<AuditLogsService, 'log'>>;
   let mockModoUsoService: jest.Mocked<Pick<ModoUsoService, 'obterModoAtual'>>;
@@ -59,14 +56,6 @@ describe('AuthController (integration)', () => {
       findByEmail: jest.fn(),
       findById: jest.fn(),
       registrarAcesso: jest.fn(),
-      updatePassword: jest.fn(),
-    };
-
-    mockPasswordResetTokenRepo = {
-      findOne: jest.fn(),
-      create: jest.fn().mockImplementation((data) => data),
-      save: jest.fn().mockResolvedValue({}),
-      delete: jest.fn().mockResolvedValue({}),
     };
 
     mockMailService = {
@@ -105,8 +94,8 @@ describe('AuthController (integration)', () => {
         contaDoToken,
         { provide: UsersService, useValue: mockUsersService },
         { provide: USER_REPOSITORY, useValue: {} },
-        { provide: getRepositoryToken(RefreshToken), useValue: new BancoFalso().repositorio(RefreshToken) },
-        { provide: getRepositoryToken(PasswordResetToken), useValue: mockPasswordResetTokenRepo },
+        { provide: getRepositoryToken(RefreshToken), useValue: banco.repositorio(RefreshToken) },
+        { provide: getRepositoryToken(PasswordResetToken), useValue: banco.repositorio(PasswordResetToken) },
         { provide: MailService, useValue: mockMailService },
         { provide: AuditLogsService, useValue: mockAuditLogsService },
         { provide: ModoUsoService, useValue: mockModoUsoService },
@@ -133,15 +122,17 @@ describe('AuthController (integration)', () => {
     await app.close();
   });
 
+  beforeEach(() => {
+    banco.limpar();
+  });
   afterEach(() => {
     jest.clearAllMocks();
   });
 
   describe('POST /auth/login', () => {
     it('should return 200 with tokens when credentials are valid', async () => {
-      const user = makeUser();
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      mockUsersService.findByEmail.mockResolvedValue(user);
+      mockUsersService.findByEmail.mockResolvedValue(banco.inserir(User, makeUser()));
 
       const { body } = await request(app.getHttpServer())
         .post('/auth/login')
@@ -224,7 +215,7 @@ describe('AuthController (integration)', () => {
 
     it('should accept the access token issued by the login', async () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      mockUsersService.findByEmail.mockResolvedValue(makeUser());
+      mockUsersService.findByEmail.mockResolvedValue(banco.inserir(User, makeUser()));
       const { body: login } = await request(app.getHttpServer())
         .post('/auth/login')
         .send({ email: 'admin@ged.local', password: 'Admin@12345' })
@@ -329,7 +320,7 @@ describe('AuthController (integration)', () => {
       expect(body.success).toBe(true);
       expect(mockMailService.sendPasswordReset).toHaveBeenCalledWith(
         user.email,
-        expect.stringContaining('/reset-password?token='),
+        expect.stringContaining('/reset-password#token='),
         user.name,
       );
     });
@@ -346,8 +337,6 @@ describe('AuthController (integration)', () => {
 
   describe('POST /auth/reset-password', () => {
     it('should return 400 when token is invalid (not found)', async () => {
-      mockPasswordResetTokenRepo.findOne.mockResolvedValue(null);
-
       const { body } = await request(app.getHttpServer())
         .post('/auth/reset-password')
         .send({ token: 'a'.repeat(64), newPassword: 'NewP@ssw0rd' })
@@ -358,12 +347,8 @@ describe('AuthController (integration)', () => {
     });
 
     it('should return 400 when token is expired', async () => {
-      mockPasswordResetTokenRepo.findOne.mockResolvedValue({
-        id: 'prt-1',
-        tokenHash: 'hash',
-        userId: 'user-uuid-1',
-        expiresAt: new Date(Date.now() - 1000),
-      });
+      banco.inserir(User, makeUser());
+      banco.inserir(PasswordResetToken, { tokenHash: RESUMO, userId: 'user-uuid-1', expiresAt: new Date(Date.now() - 1000) });
 
       const { body } = await request(app.getHttpServer())
         .post('/auth/reset-password')
@@ -392,16 +377,9 @@ describe('AuthController (integration)', () => {
     });
 
     it('should return 200 and update password when token is valid', async () => {
-      const user = makeUser();
-      mockPasswordResetTokenRepo.findOne.mockResolvedValue({
-        id: 'prt-1',
-        tokenHash: 'hash',
-        userId: user.id,
-        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
-      });
-      mockUsersService.findById.mockResolvedValue(user);
+      banco.inserir(User, makeUser());
+      banco.inserir(PasswordResetToken, { tokenHash: RESUMO, userId: 'user-uuid-1', expiresAt: new Date(Date.now() + 60_000) });
       jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-hash' as never);
-      mockUsersService.updatePassword.mockResolvedValue(true);
 
       const { body } = await request(app.getHttpServer())
         .post('/auth/reset-password')
@@ -410,7 +388,7 @@ describe('AuthController (integration)', () => {
 
       expect(body.success).toBe(true);
       expect(body.data.message).toContain('sucesso');
-      expect(mockUsersService.updatePassword).toHaveBeenCalledWith(user.id, 'new-hash');
+      expect(banco.linhas(User)).toEqual([expect.objectContaining({ passwordHash: 'new-hash' })]);
     });
   });
 });

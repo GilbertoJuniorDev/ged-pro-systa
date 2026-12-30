@@ -42,10 +42,6 @@ export class UsersService {
     return user && this.podeVer(quemVe, user) ? user : null;
   }
 
-  updatePassword(id: string, passwordHash: string): Promise<boolean> {
-    return this.userRepository.updatePassword(id, passwordHash);
-  }
-
   registrarAcesso(id: string): Promise<void> {
     return this.userRepository.registrarAcesso(id);
   }

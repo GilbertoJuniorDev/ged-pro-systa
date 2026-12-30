@@ -86,6 +86,10 @@ function confere(valor: unknown, esperado: unknown): boolean {
   // Como a coluna uuid: não distingue maiúsculas.
   if (typeof esperado === 'string' && UUID.test(esperado)) return valor === esperado.toLowerCase();
   if (!(esperado instanceof FindOperator)) return valor === esperado;
+  // O único SQL cru das buscas: `mesmoEmail`.
+  if (esperado.type === 'raw') {
+    return String(valor).toLowerCase() === String(esperado.objectLiteralParameters?.email).toLowerCase();
+  }
   if (esperado.type === 'in') return (esperado.value as readonly unknown[]).includes(valor);
   throw new Error(`Operador não simulado: ${esperado.type}`);
 }
@@ -147,7 +151,7 @@ export class BancoFalso {
     delete: (entidade: Entidade, criterio: string | Onde) => {
       const saem = new Set(this.filtrar(entidade, typeof criterio === 'string' ? { id: criterio } : criterio));
       this.tabelas.set(entidade, this.tabela(entidade).filter((linha) => !saem.has(linha)));
-      return Promise.resolve();
+      return Promise.resolve({ affected: saem.size });
     },
     // Só passam por aqui a trava da transação e esta contagem, provada no Postgres.
     query: (sql: string) => Promise.resolve(sql === PESSOAS_POR_PERFIL ? this.pessoasPorPerfil() : []),

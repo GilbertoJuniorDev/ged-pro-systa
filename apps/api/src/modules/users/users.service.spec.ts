@@ -29,7 +29,6 @@ describe('UsersService', () => {
       findByEmail: jest.fn(),
       findById: jest.fn(),
       findAll: jest.fn(),
-      updatePassword: jest.fn(),
       registrarAcesso: jest.fn(),
     };
 
