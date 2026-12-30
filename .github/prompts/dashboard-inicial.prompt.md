@@ -3,6 +3,8 @@ agent: agent
 description: Implementa o esqueleto inicial do dashboard (layout com sidebar, user menu com logout e página principal) no GED Pro
 ---
 
+> **Histórico.** Papéis (`role`), `@Roles`, módulos e permissões por pessoa não existem mais: o acesso vem dos perfis ([ADR 0006](../../docs/adr/0006-permissoes-por-perfil-e-departamento.md)).
+
 Implemente o esqueleto inicial do dashboard no frontend do GED Pro.
 Siga estritamente as regras de:
 - #file:.github/instructions/frontend.instructions.md

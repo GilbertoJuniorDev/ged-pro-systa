@@ -10,18 +10,11 @@ import type {
 
 export * from './perfis';
 
-export const ROLE = {
-  ADMIN: 'ADMIN',
-  SUPER_ADMIN: 'SUPER_ADMIN',
-  VIEWER: 'VIEWER',
-} as const;
-
-export type Role = (typeof ROLE)[keyof typeof ROLE];
-
 export interface JwtPayload {
   sub: string;
   email: string;
-  role: Role;
+  /** Lido do banco a cada pedido, nunca do token. O que os demais podem fazer vem dos perfis. */
+  superAdmin: boolean;
   /**
    * O Departamento ativo que a tela informou no pedido (`CABECALHO_DEPARTAMENTO_ATIVO`), sem conferir.
    * Nunca vem do token. Serve só ao Documento sem departamento.
@@ -53,7 +46,6 @@ export interface AuthTokensResponse {
     id: string;
     email: string;
     name: string;
-    role: string;
   };
 }
 
@@ -66,8 +58,8 @@ export interface UserDto {
   readonly id: string;
   readonly name: string;
   readonly email: string;
-  /** Distingue a Systa (Super Admin) dos demais. O que a pessoa pode fazer vem dos perfis. */
-  readonly role: Role;
+  /** A conta da Systa: tem acesso a tudo e não recebe perfis. */
+  readonly superAdmin: boolean;
   readonly isActive: boolean;
   readonly createdAt: string;
   readonly perfilEmpresa: PerfilResumoDto | null;
@@ -115,31 +107,6 @@ export interface PerfisDoUsuarioInput {
 export interface UpdateUserPayload extends PerfisDoUsuarioInput {
   readonly name?: string;
 }
-
-export interface PermissaoDto {
-  readonly id: string;
-  readonly nome: string;
-  readonly descricao: string | null;
-  readonly moduloId: string | null;
-  readonly modulo: { readonly id: string; readonly nome: string; readonly slug: string } | null;
-  readonly createdAt: string;
-}
-
-export type PermissionDto = PermissaoDto;
-
-export interface ModuloDto {
-  readonly id: string;
-  readonly nome: string;
-  readonly slug: string;
-  readonly descricao: string | null;
-  readonly icone: string | null;
-  readonly ordem: number;
-  readonly isActive: boolean;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-export type ModuleDto = ModuloDto;
 
 /**
  * Ícones e cores de destaque do departamento: listas fechadas, validadas pela API. O valor é
@@ -255,11 +222,6 @@ export const AUDIT_ACTIONS = [
   'CRIAR_PERFIL',
   'ATUALIZAR_PERFIL',
   'REMOVER_PERFIL',
-  'ASSIGN_PERMISSION',
-  'REVOKE_PERMISSION',
-  'CREATE_PERMISSION',
-  'UPDATE_PERMISSION',
-  'DELETE_PERMISSION',
   'CRIAR_DEPARTAMENTO',
   'ATUALIZAR_DEPARTAMENTO',
   'DELETAR_DEPARTAMENTO',
@@ -330,8 +292,6 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export const AUDIT_ENTITIES = [
   'User',
   'Perfil',
-  'UserPermission',
-  'Permission',
   'Department',
   'Document',
   'Dossie',
@@ -1346,12 +1306,6 @@ export interface DashboardSummaryGedDto extends DashboardSummaryBaseDto {
 /** Resumo do Dashboard: o conjunto de KPIs depende do Modo de uso (`modoUso`). */
 export type DashboardSummaryDto = DashboardSummaryRedDto | DashboardSummaryGedDto;
 
-export interface DashboardDepartamentoCount {
-  readonly departamentoId: string;
-  readonly departamentoNome: string;
-  readonly totalDocumentos: number;
-}
-
 /**
  * As pendências de um departamento na seleção. Cada número é o total da lista que a pessoa abre nele;
  * nulo: ela não abre essa lista, ou a lista não existe no Modo de uso.
@@ -1362,12 +1316,6 @@ export interface PendenciasDoDepartamentoDto {
   readonly vencidos: number | null;
   /** Só no GED: Dossiês e Documentos avulsos da fila Classificar documentos. */
   readonly paraClassificar: number | null;
-}
-
-export interface DashboardAdminSummaryDto {
-  readonly documentosPorDepartamento: readonly DashboardDepartamentoCount[];
-  readonly totalUsuariosAtivos: number;
-  readonly totalDepartamentos: number;
 }
 
 // ── Appearance — customização visual do sistema e do portal público ────

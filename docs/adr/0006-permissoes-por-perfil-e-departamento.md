@@ -16,5 +16,6 @@ Alternativas descartadas:
 - **Ninguém passa por cima da checagem.** Administrador é um perfil com permissões; ver todos os departamentos é uma delas, e acessar Sigilosos é outra, que nenhum perfil pronto tem.
 - **Ninguém altera os próprios perfis nem concede o que não tem.** Por isso, só o Super Admin (Systa) altera o perfil Administrador e concede "Acessar sigilosos" pela primeira vez.
 - O Super Admin continua fora dos perfis, reservado à Systa, e também não abre Sigilosos sem liberação.
+- **Do modelo antigo ficou só a marca de Super Admin** (`users.super_admin`), ligada pela carga inicial de uma instalação nova. O papel, os módulos e as permissões cadastradas saíram do banco; a Auditoria guarda os nomes deles nos registros daquele tempo.
 - Uma permissão nova exige versão nova do sistema; a empresa decide apenas quais perfis a têm.
 - Um acesso ao banco que não passe pela API não é protegido por estas regras.

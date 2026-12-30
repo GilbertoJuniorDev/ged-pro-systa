@@ -25,7 +25,7 @@ import {
   User,
   UserDepartment,
 } from '@ged/database';
-import { CABECALHO_DEPARTAMENTO_ATIVO, type CodigoPermissao, type Escopo, type Role, type TipoDeAcesso } from '@ged/types';
+import { CABECALHO_DEPARTAMENTO_ATIVO, type CodigoPermissao, type Escopo, type TipoDeAcesso } from '@ged/types';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { AcessoModule } from '@/modules/acesso/acesso.module';
@@ -220,9 +220,9 @@ export class AppDeDocumentos {
         {
           provide: AuditLogsRepository,
           useValue: {
-            create: (dados: CreateAuditLogData) => {
-              this.auditoria(dados);
-              return Promise.resolve(this.registro(dados));
+            create: async (dados: CreateAuditLogData) => {
+              await this.auditoria(dados);
+              return this.registro(dados);
             },
             findAll: (filtro: AuditLogFilter) => Promise.resolve(this.registros(filtro)),
           },
@@ -259,7 +259,7 @@ export class AppDeDocumentos {
         id: idDaPessoa(nome),
         name: nome,
         email: `${idDaPessoa(nome)}@ged.local`,
-        role: superAdmin ? 'SUPER_ADMIN' : 'VIEWER',
+        superAdmin: superAdmin === true,
         isActive: !desativada,
         perfilEmpresaId: empresa ? this.perfil('EMPRESA', empresa) : null,
       });
@@ -391,16 +391,16 @@ export class AppDeDocumentos {
     };
   }
 
-  /** Em `/documents`, ou no caminho inteiro se começar com barra. Com o Departamento ativo que a tela da pessoa informa, ou outro. O papel do token não decide nada. */
+  /** Em `/documents`, ou no caminho inteiro se começar com barra. Com o Departamento ativo que a tela da pessoa informa, ou outro. */
   pedir(
     metodo: 'get' | 'post' | 'patch' | 'delete',
     caminho: string,
     quem: NomeDaPessoa,
-    { role = 'VIEWER', ativo = idDoAtivo(quem) }: { readonly role?: Role; readonly ativo?: string | null } = {},
+    { ativo = idDoAtivo(quem), noToken = {} }: { readonly ativo?: string | null; readonly noToken?: object } = {},
   ): request.Test {
     if (!this.app) throw new Error('App não iniciada');
     const sub = idDaPessoa(quem);
-    const token = this.app.get(JwtService).sign({ sub, email: 'x@ged.local', role, sid: this.banco.sessaoDe(sub) });
+    const token = this.app.get(JwtService).sign({ sub, email: 'x@ged.local', sid: this.banco.sessaoDe(sub), ...noToken });
     const pedido = this.semSessao(metodo, caminho).set('Authorization', `Bearer ${token}`);
     return ativo ? pedido.set(CABECALHO_DEPARTAMENTO_ATIVO, ativo) : pedido;
   }

@@ -37,7 +37,7 @@ export interface ViolationSummary {
 const ROUTES = [
   '/login',
   '/reset-password',
-  '/reset-password?token=visual',
+  '/reset-password#token=visual',
   '/convite',
   '/sessao-expirada',
   '/portal',

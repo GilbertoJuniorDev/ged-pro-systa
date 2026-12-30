@@ -17,7 +17,6 @@ import {
   Dossie,
   EVENTO_INICIO,
   ORIGEM_DOCUMENTO,
-  ROLE,
   UNIDADE_PRAZO,
 } from '@ged/database';
 import type { Temporalidade } from '@ged/database';
@@ -35,7 +34,7 @@ import { acessoDoToken, contaDoTokenEm } from '../../../test/fakes/acesso.fakes'
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
   email: 'user@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 
@@ -127,7 +126,7 @@ describe('DocumentsService', () => {
     Pick<ClassesService, 'resolverClassificacao' | 'temporalidadeVigente'>
   >;
   let dossieRepo: jest.Mocked<Repository<Dossie>>;
-  // Onde o VIEWER tem perfil, e o que ele permite; sem dizer, tudo menos "Acessar sigilosos".
+  // Onde o usuário comum tem perfil, e o que ele permite; sem dizer, tudo menos "Acessar sigilosos".
   let departamentos: readonly string[];
   let permissoes: readonly PermissaoDoDepartamento[] | undefined;
   let applyConfidentiality: jest.Mocked<Pick<ApplyDocumentConfidentialityUseCase, 'execute'>>;
@@ -200,7 +199,7 @@ describe('DocumentsService', () => {
           useValue: documentAccessDepartmentRepo,
         },
         { provide: getRepositoryToken(DocumentAccessUser), useValue: documentAccessUserRepo },
-        contaDoTokenEm(() => departamentos, () => permissoes),
+        contaDoTokenEm((sub) => (sub === 'user-1' ? 'TODOS' : departamentos), () => permissoes),
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
         { provide: ModoUsoService, useValue: modoUso },
@@ -231,47 +230,47 @@ describe('DocumentsService', () => {
     it('returns the document for an ADMIN regardless of departamento', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument({ departamentoId: 'dept-9' }));
 
-      const result = await service.findOne('doc-1', makeJwtPayload({ role: ROLE.ADMIN }));
+      const result = await service.findOne('doc-1', makeJwtPayload());
 
       expect(result.departamentoId).toBe('dept-9');
     });
 
-    it('returns the document for a VIEWER of the same departamento', async () => {
+    it('returns the document for a common user of the same departamento', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument({ departamentoId: 'dept-1' }));
       departamentos = ['dept-1'];
 
       const result = await service.findOne(
         'doc-1',
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
       expect(result.departamentoId).toBe('dept-1');
     });
 
-    it('throws NotFoundException when a VIEWER accesses a RESTRITO document outside their departamentos and without a grant', async () => {
+    it('throws NotFoundException when a common user accesses a RESTRITO document outside their departamentos and without a grant', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument({ departamentoId: 'dept-2' }));
       departamentos = ['dept-1'];
       documentAccessDepartmentRepo.find.mockResolvedValue([adicional('dept-9')]);
 
       await expect(
-        service.findOne('doc-1', makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER })),
+        service.findOne('doc-1', makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(new NotFoundException('Documento não encontrado'));
     });
 
-    it('returns a RESTRITO document to a VIEWER outside their own departamento when granted via document_access_departments', async () => {
+    it('returns a RESTRITO document to a common user outside their own departamento when granted via document_access_departments', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument({ departamentoId: 'dept-2' }));
       departamentos = ['dept-1'];
       documentAccessDepartmentRepo.find.mockResolvedValue([adicional('dept-1')]);
 
       const result = await service.findOne(
         'doc-1',
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
       expect(result.departamentoId).toBe('dept-2');
     });
 
-    it('returns a PUBLICO document to any authenticated VIEWER, even with zero departamentos', async () => {
+    it('returns a PUBLICO document to any authenticated common user, even with zero departamentos', async () => {
       documentRepository.findById.mockResolvedValue(
         makeDocument({ departamentoId: 'dept-2', nivelAcesso: NIVEL_ACESSO.PUBLICO }),
       );
@@ -279,13 +278,13 @@ describe('DocumentsService', () => {
 
       const result = await service.findOne(
         'doc-1',
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
       expect(result.nivelAcesso).toBe(NIVEL_ACESSO.PUBLICO);
     });
 
-    it('returns a SIGILOSO document to a VIEWER with a matching document_access_users grant', async () => {
+    it('returns a SIGILOSO document to a common user with a matching document_access_users grant', async () => {
       documentRepository.findById.mockResolvedValue(
         makeDocument({
           departamentoId: 'dept-2',
@@ -297,13 +296,13 @@ describe('DocumentsService', () => {
 
       const result = await service.findOne(
         'doc-1',
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
       expect(result.nivelAcesso).toBe(NIVEL_ACESSO.SIGILOSO);
     });
 
-    it('throws NotFoundException when a VIEWER lacks a document_access_users grant for a SIGILOSO document', async () => {
+    it('throws NotFoundException when a common user lacks a document_access_users grant for a SIGILOSO document', async () => {
       documentRepository.findById.mockResolvedValue(
         makeDocument({
           departamentoId: 'dept-2',
@@ -314,7 +313,7 @@ describe('DocumentsService', () => {
       documentAccessUserRepo.find.mockResolvedValue([liberacao('viewer-9')]);
 
       await expect(
-        service.findOne('doc-1', makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER })),
+        service.findOne('doc-1', makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(new NotFoundException('Documento não encontrado'));
     });
 
@@ -326,7 +325,7 @@ describe('DocumentsService', () => {
 
       const result = await service.findOne(
         'doc-1',
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
       expect(result.departamentoId).toBeNull();
@@ -340,7 +339,7 @@ describe('DocumentsService', () => {
       documentAccessDepartmentRepo.find.mockResolvedValue([adicional('dept-9')]);
 
       await expect(
-        service.findOne('doc-1', makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER })),
+        service.findOne('doc-1', makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(new NotFoundException('Documento não encontrado'));
     });
   });
@@ -373,38 +372,38 @@ describe('DocumentsService', () => {
     it('asks the repository only for what an ADMIN sees', async () => {
       documentRepository.findAll.mockResolvedValue(emptyPage);
 
-      await service.findAll({}, makeJwtPayload({ role: ROLE.ADMIN }));
+      await service.findAll({}, makeJwtPayload());
 
       expect(documentRepository.findAll).toHaveBeenCalledWith({
-        acesso: acessoDoToken(makeJwtPayload({ role: ROLE.ADMIN })),
+        acesso: acessoDoToken(makeJwtPayload()),
       });
     });
 
-    it('asks the repository only for what a VIEWER sees through their departamentos', async () => {
+    it('asks the repository only for what a common user sees through their departamentos', async () => {
       documentRepository.findAll.mockResolvedValue(emptyPage);
       departamentos = ['dept-1', 'dept-3'];
 
-      await service.findAll({}, makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }));
+      await service.findAll({}, makeJwtPayload({ sub: 'viewer-1' }));
 
       expect(documentRepository.findAll).toHaveBeenCalledWith(
         expect.objectContaining({
-          acesso: acessoDoToken(makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }), ['dept-1', 'dept-3']),
+          acesso: acessoDoToken(makeJwtPayload({ sub: 'viewer-1' }), ['dept-1', 'dept-3']),
         }),
       );
     });
 
-    it('still queries the repository (no more empty-page short-circuit) for a VIEWER with zero departamentos', async () => {
+    it('still queries the repository (no more empty-page short-circuit) for a common user with zero departamentos', async () => {
       documentRepository.findAll.mockResolvedValue({ data: [], total: 0, page: 2, limit: 10 });
       departamentos = [];
 
       const result = await service.findAll(
         { page: 2, limit: 10 },
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
       expect(documentRepository.findAll).toHaveBeenCalledWith(
         expect.objectContaining({
-          acesso: acessoDoToken(makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER })),
+          acesso: acessoDoToken(makeJwtPayload({ sub: 'viewer-1' }), []),
         }),
       );
       expect(result).toEqual({ data: [], total: 0, page: 2, limit: 10 });
@@ -414,7 +413,7 @@ describe('DocumentsService', () => {
       await expect(
         service.findAll(
           { dossieId: 'dossie-1', semDossie: true },
-          makeJwtPayload({ role: ROLE.ADMIN }),
+          makeJwtPayload(),
         ),
       ).rejects.toThrow(BadRequestException);
       expect(documentRepository.findAll).not.toHaveBeenCalled();
@@ -423,7 +422,7 @@ describe('DocumentsService', () => {
     it('forwards semDossie to the repository', async () => {
       documentRepository.findAll.mockResolvedValue(emptyPage);
 
-      await service.findAll({ semDossie: true }, makeJwtPayload({ role: ROLE.ADMIN }));
+      await service.findAll({ semDossie: true }, makeJwtPayload());
 
       expect(documentRepository.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ semDossie: true }),
@@ -433,7 +432,7 @@ describe('DocumentsService', () => {
     it('forwards search to the repository', async () => {
       documentRepository.findAll.mockResolvedValue(emptyPage);
 
-      await service.findAll({ search: 'contrato' }, makeJwtPayload({ role: ROLE.ADMIN }));
+      await service.findAll({ search: 'contrato' }, makeJwtPayload());
 
       expect(documentRepository.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ search: 'contrato' }),
@@ -494,7 +493,7 @@ describe('DocumentsService', () => {
         classeId: 'classe-1',
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         tipoDocumentalId: 'tipo-1',
-        actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
+        actingUser: makeJwtPayload({ sub: 'viewer-1' }),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
 
@@ -513,7 +512,7 @@ describe('DocumentsService', () => {
         classeId: 'classe-1',
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         tipoDocumentalId: 'tipo-1',
-        actingUser: makeJwtPayload({ role: ROLE.VIEWER }),
+        actingUser: makeJwtPayload({ sub: 'viewer-1' }),
       };
       const file = { originalname: 'x.pdf' } as Express.Multer.File;
 
@@ -529,7 +528,7 @@ describe('DocumentsService', () => {
       documentRepository.findById.mockResolvedValue(makeDocument());
       manager.findOneOrFail.mockResolvedValue(makeDocument());
 
-      await service.update('doc-1', { validade: '2030-01-01' }, makeJwtPayload({ role: ROLE.ADMIN }));
+      await service.update('doc-1', { validade: '2030-01-01' }, makeJwtPayload());
 
       expect(manager.update).toHaveBeenCalledWith(Document, 'doc-1', {
         validade: new Date(2030, 0, 1),
@@ -542,7 +541,7 @@ describe('DocumentsService', () => {
       );
       manager.findOneOrFail.mockResolvedValue(makeDocument());
 
-      await service.update('doc-1', { nome: 'Outro nome' }, makeJwtPayload({ role: ROLE.ADMIN }));
+      await service.update('doc-1', { nome: 'Outro nome' }, makeJwtPayload());
 
       expect(manager.update).toHaveBeenCalledWith(Document, 'doc-1', { nome: 'Outro nome' });
     });
@@ -557,7 +556,7 @@ describe('DocumentsService', () => {
       });
 
       await expect(
-        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.VIEWER })),
+        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar este documento'));
       expect(manager.update).not.toHaveBeenCalled();
     });
@@ -572,7 +571,7 @@ describe('DocumentsService', () => {
       });
       manager.findOneOrFail.mockResolvedValue(makeDocument({ classeId: 'classe-2' }));
 
-      await service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.VIEWER }));
+      await service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ sub: 'viewer-1' }));
 
       expect(manager.update).toHaveBeenCalledWith(
         Document,
@@ -595,7 +594,7 @@ describe('DocumentsService', () => {
       } as Dossie);
 
       await expect(
-        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.VIEWER })),
+        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar este documento'));
       expect(manager.update).not.toHaveBeenCalled();
     });
@@ -608,7 +607,7 @@ describe('DocumentsService', () => {
       departamentos = ['dept-1'];
 
       await expect(
-        service.update('doc-1', { dossieId: null }, makeJwtPayload({ role: ROLE.VIEWER })),
+        service.update('doc-1', { dossieId: null }, makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar este documento'));
       expect(manager.update).not.toHaveBeenCalled();
     });
@@ -627,7 +626,7 @@ describe('DocumentsService', () => {
       } as Dossie);
       manager.findOneOrFail.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
 
-      await service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.VIEWER }));
+      await service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ sub: 'viewer-1' }));
 
       expect(manager.update).toHaveBeenCalled();
     });
@@ -641,7 +640,7 @@ describe('DocumentsService', () => {
       await service.update(
         'doc-1',
         { classeId: 'classe-1', nome: 'Outro' },
-        makeJwtPayload({ role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
     });
@@ -656,7 +655,7 @@ describe('DocumentsService', () => {
       } as Dossie);
 
       await expect(
-        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.ADMIN })),
+        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload()),
       ).rejects.toThrow(
         new ConflictException('Dossiê encerrado não recebe documentos: reabra o Dossiê antes'),
       );
@@ -674,7 +673,7 @@ describe('DocumentsService', () => {
         service.update(
           'doc-1',
           { nivelAcesso: NIVEL_ACESSO.RESTRITO },
-          makeJwtPayload({ role: ROLE.ADMIN }),
+          makeJwtPayload(),
         ),
       ).rejects.toThrow(BadRequestException);
       expect(manager.update).not.toHaveBeenCalled();
@@ -684,7 +683,7 @@ describe('DocumentsService', () => {
       documentRepository.findById.mockResolvedValue(null);
 
       await expect(
-        service.update('missing', { nome: 'Novo nome' }, makeJwtPayload({ role: ROLE.ADMIN })),
+        service.update('missing', { nome: 'Novo nome' }, makeJwtPayload()),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -695,7 +694,7 @@ describe('DocumentsService', () => {
       );
 
       await expect(
-        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
+        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload()),
       ).rejects.toThrow(new BadRequestException('Só Classe folha recebe Dossiês e Documentos'));
       expect(classesService.resolverClassificacao).toHaveBeenCalledWith('classe-2', 'dept-1');
       expect(manager.update).not.toHaveBeenCalled();
@@ -709,7 +708,7 @@ describe('DocumentsService', () => {
       });
       manager.findOneOrFail.mockResolvedValue(makeDocument({ classeId: 'classe-2' }));
 
-      await service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.ADMIN }));
+      await service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload());
 
       expect(manager.update).toHaveBeenCalledWith(
         Document,
@@ -722,7 +721,7 @@ describe('DocumentsService', () => {
       documentRepository.findById.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
 
       await expect(
-        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
+        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload()),
       ).rejects.toThrow(
         new BadRequestException('Documento em Dossiê usa a Classe do Dossiê'),
       );
@@ -735,7 +734,7 @@ describe('DocumentsService', () => {
       );
 
       await expect(
-        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
+        service.update('doc-1', { classeId: 'classe-2' }, makeJwtPayload()),
       ).rejects.toThrow(new BadRequestException('Informe o departamento ao classificar o documento'));
       expect(manager.update).not.toHaveBeenCalled();
     });
@@ -743,14 +742,14 @@ describe('DocumentsService', () => {
     it('forbids a non-privileged user from adopting a departamento outside their scope', async () => {
       departamentos = ['dept-1'];
       documentRepository.findById.mockResolvedValue(
-        makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null, criadoPor: 'user-1' }),
+        makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null, criadoPor: 'viewer-1' }),
       );
 
       await expect(
         service.update(
           'doc-1',
           { departamentoId: 'dept-9', classeId: 'classe-9' },
-          makeJwtPayload({ role: ROLE.VIEWER, departamentoAtivoId: 'dept-1' }),
+          makeJwtPayload({ sub: 'viewer-1', departamentoAtivoId: 'dept-1' }),
         ),
       ).rejects.toThrow('Você não tem permissão para protocolar no departamento de destino');
       expect(manager.update).not.toHaveBeenCalled();
@@ -761,7 +760,7 @@ describe('DocumentsService', () => {
       dossieRepo.findOne.mockResolvedValue(null);
 
       await expect(
-        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.ADMIN })),
+        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload()),
       ).rejects.toThrow(new BadRequestException('Dossiê não encontrado'));
       expect(manager.update).not.toHaveBeenCalled();
     });
@@ -771,7 +770,7 @@ describe('DocumentsService', () => {
       dossieRepo.findOne.mockResolvedValue({ id: 'dossie-1', departamentoId: 'dept-2' } as Dossie);
 
       await expect(
-        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.ADMIN })),
+        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload()),
       ).rejects.toThrow(
         new BadRequestException('O dossiê deve pertencer ao mesmo departamento do documento'),
       );
@@ -790,7 +789,7 @@ describe('DocumentsService', () => {
         service.update(
           'doc-1',
           { nivelAcesso: NIVEL_ACESSO.PUBLICO },
-          makeJwtPayload({ role: ROLE.ADMIN }),
+          makeJwtPayload(),
         ),
       ).rejects.toThrow(
         new BadRequestException(
@@ -812,7 +811,7 @@ describe('DocumentsService', () => {
         service.update(
           'doc-1',
           { dossieId: 'dossie-1', nivelAcesso: NIVEL_ACESSO.PUBLICO },
-          makeJwtPayload({ role: ROLE.ADMIN }),
+          makeJwtPayload(),
         ),
       ).rejects.toThrow(
         new BadRequestException(
@@ -831,7 +830,7 @@ describe('DocumentsService', () => {
       } as Dossie);
 
       await expect(
-        service.update('doc-1', { dossieId: 'dossie-2' }, makeJwtPayload({ role: ROLE.ADMIN })),
+        service.update('doc-1', { dossieId: 'dossie-2' }, makeJwtPayload()),
       ).rejects.toThrow(
         new BadRequestException(
           'O nível de acesso do documento não pode ser menos restrito que o do dossiê que o contém (Sigiloso)',
@@ -853,7 +852,7 @@ describe('DocumentsService', () => {
       const result = await service.update(
         'doc-1',
         { departamentoId: 'dept-9', classeId: 'classe-9' },
-        makeJwtPayload({ role: ROLE.ADMIN }),
+        makeJwtPayload(),
       );
 
       expect(classesService.resolverClassificacao).toHaveBeenCalledWith('classe-9', 'dept-9');
@@ -874,7 +873,7 @@ describe('DocumentsService', () => {
       documentRepository.findById.mockResolvedValue(current);
 
       await expect(
-        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.ADMIN })),
+        service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload()),
       ).rejects.toThrow(
         new BadRequestException(
           'Informe o departamento do documento antes de vinculá-lo a um dossiê',
@@ -895,7 +894,7 @@ describe('DocumentsService', () => {
       classesService.temporalidadeVigente.mockResolvedValue('temporalidade-7-v2');
       manager.findOneOrFail.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
 
-      await service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.ADMIN }));
+      await service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload());
 
       expect(classesService.temporalidadeVigente).toHaveBeenCalledWith('classe-7');
       expect(manager.update).toHaveBeenCalledWith(
@@ -919,7 +918,7 @@ describe('DocumentsService', () => {
       } as Dossie);
       manager.findOneOrFail.mockResolvedValue(makeDocument({ dossieId: 'dossie-1' }));
 
-      await service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload({ role: ROLE.ADMIN }));
+      await service.update('doc-1', { dossieId: 'dossie-1' }, makeJwtPayload());
 
       expect(classesService.temporalidadeVigente).not.toHaveBeenCalled();
       expect(manager.update).toHaveBeenCalledWith(
@@ -938,7 +937,7 @@ describe('DocumentsService', () => {
       const result = await service.update(
         'doc-1',
         { nome: 'Novo nome' },
-        makeJwtPayload({ role: ROLE.ADMIN }),
+        makeJwtPayload(),
       );
 
       expect(result).toEqual(updated);
@@ -961,7 +960,7 @@ describe('DocumentsService', () => {
       const result = await service.update(
         'doc-1',
         { dossieId: null },
-        makeJwtPayload({ role: ROLE.ADMIN }),
+        makeJwtPayload(),
       );
 
       expect(result).toEqual(updated);
@@ -982,7 +981,7 @@ describe('DocumentsService', () => {
       const result = await service.update(
         'doc-1',
         { destaque: true, exigeCadastro: true },
-        makeJwtPayload({ role: ROLE.ADMIN }),
+        makeJwtPayload(),
       );
 
       expect(manager.update).toHaveBeenCalledWith(
@@ -999,7 +998,7 @@ describe('DocumentsService', () => {
       documentRepository.findById.mockResolvedValue(current);
       manager.findOneOrFail.mockResolvedValue(current);
 
-      await service.update('doc-1', { nome: 'Novo nome' }, makeJwtPayload({ role: ROLE.ADMIN }));
+      await service.update('doc-1', { nome: 'Novo nome' }, makeJwtPayload());
 
       expect(applyConfidentiality.execute).not.toHaveBeenCalled();
       expect(manager.update).toHaveBeenCalledWith(
@@ -1011,7 +1010,7 @@ describe('DocumentsService', () => {
 
     it('calls applyConfidentiality with the requested nivelAcesso when it is part of the request', async () => {
       const current = makeDocument({ nivelAcesso: NIVEL_ACESSO.RESTRITO });
-      const actingUser = makeJwtPayload({ role: ROLE.ADMIN });
+      const actingUser = makeJwtPayload();
       documentRepository.findById.mockResolvedValue(current);
       applyConfidentiality.execute.mockResolvedValue({
         nivelAcesso: NIVEL_ACESSO.PUBLICO,
@@ -1048,7 +1047,7 @@ describe('DocumentsService', () => {
 
     it('should say which level the document has when only grant fields are requested', async () => {
       const current = makeDocument({ nivelAcesso: NIVEL_ACESSO.SIGILOSO });
-      const actingUser = makeJwtPayload({ role: ROLE.ADMIN });
+      const actingUser = makeJwtPayload();
       documentRepository.findById.mockResolvedValue(current);
       documentAccessUserRepo.find.mockResolvedValue([liberacao(actingUser.sub)]);
       applyConfidentiality.execute.mockResolvedValue({
@@ -1081,7 +1080,7 @@ describe('DocumentsService', () => {
         service.update(
           'doc-1',
           { nivelAcesso: NIVEL_ACESSO.SIGILOSO },
-          makeJwtPayload({ role: ROLE.ADMIN }),
+          makeJwtPayload(),
         ),
       ).rejects.toThrow('denied');
       expect(manager.update).not.toHaveBeenCalled();
@@ -1152,13 +1151,13 @@ describe('DocumentsService', () => {
       documentRepository.findById.mockResolvedValue(document);
       storageService.getStream.mockResolvedValue(stream);
 
-      const result = await service.getDownload('doc-1', makeJwtPayload({ role: ROLE.ADMIN }));
+      const result = await service.getDownload('doc-1', makeJwtPayload());
 
       expect(storageService.getStream).toHaveBeenCalledWith('drive-file-id');
       expect(result).toEqual({ document, stream });
     });
 
-    it('returns the stream for a VIEWER of the same departamento', async () => {
+    it('returns the stream for a common user of the same departamento', async () => {
       const document = makeDocument({ departamentoId: 'dept-1' });
       const stream = {} as NodeJS.ReadableStream;
       documentRepository.findById.mockResolvedValue(document);
@@ -1167,24 +1166,24 @@ describe('DocumentsService', () => {
 
       const result = await service.getDownload(
         'doc-1',
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
       expect(result).toEqual({ document, stream });
     });
 
-    it('throws NotFoundException and never streams when a VIEWER is outside the departamento and has no grant', async () => {
+    it('throws NotFoundException and never streams when a common user is outside the departamento and has no grant', async () => {
       documentRepository.findById.mockResolvedValue(makeDocument({ departamentoId: 'dept-2' }));
       departamentos = ['dept-1'];
       documentAccessDepartmentRepo.find.mockResolvedValue([adicional('dept-9')]);
 
       await expect(
-        service.getDownload('doc-1', makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER })),
+        service.getDownload('doc-1', makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(new NotFoundException('Documento não encontrado'));
       expect(storageService.getStream).not.toHaveBeenCalled();
     });
 
-    it('streams a RESTRITO document for a VIEWER outside their departamento when granted via document_access_departments', async () => {
+    it('streams a RESTRITO document for a common user outside their departamento when granted via document_access_departments', async () => {
       const document = makeDocument({ departamentoId: 'dept-2' });
       const stream = {} as NodeJS.ReadableStream;
       documentRepository.findById.mockResolvedValue(document);
@@ -1194,13 +1193,13 @@ describe('DocumentsService', () => {
 
       const result = await service.getDownload(
         'doc-1',
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
       expect(result).toEqual({ document, stream });
     });
 
-    it('streams a PUBLICO document for any authenticated VIEWER, even with zero departamentos', async () => {
+    it('streams a PUBLICO document for any authenticated common user, even with zero departamentos', async () => {
       const document = makeDocument({
         departamentoId: 'dept-2',
         nivelAcesso: NIVEL_ACESSO.PUBLICO,
@@ -1212,13 +1211,13 @@ describe('DocumentsService', () => {
 
       const result = await service.getDownload(
         'doc-1',
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
       expect(result).toEqual({ document, stream });
     });
 
-    it('streams a SIGILOSO document for a VIEWER with a liberação and "Baixar" in its departamento', async () => {
+    it('streams a SIGILOSO document for a common user with a liberação and "Baixar" in its departamento', async () => {
       const document = makeDocument({
         departamentoId: 'dept-1',
         nivelAcesso: NIVEL_ACESSO.SIGILOSO,
@@ -1231,13 +1230,13 @@ describe('DocumentsService', () => {
 
       const result = await service.getDownload(
         'doc-1',
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
       expect(result).toEqual({ document, stream });
     });
 
-    it('streams a SIGILOSO document for a VIEWER with a liberação, even without "Baixar" in its departamento', async () => {
+    it('streams a SIGILOSO document for a common user with a liberação, even without "Baixar" in its departamento', async () => {
       const document = makeDocument({ departamentoId: 'dept-2', nivelAcesso: NIVEL_ACESSO.SIGILOSO });
       const stream = {} as NodeJS.ReadableStream;
       documentRepository.findById.mockResolvedValue(document);
@@ -1245,7 +1244,7 @@ describe('DocumentsService', () => {
       departamentos = ['dept-1'];
       documentAccessUserRepo.find.mockResolvedValue([liberacao('viewer-1')]);
 
-      const result = await service.getDownload('doc-1', makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }));
+      const result = await service.getDownload('doc-1', makeJwtPayload({ sub: 'viewer-1' }));
 
       expect(result).toEqual({ document, stream });
     });
@@ -1261,14 +1260,14 @@ describe('DocumentsService', () => {
       documentAccessUserRepo.find.mockResolvedValue([liberacao('viewer-9')]);
 
       await expect(
-        service.getDownload('doc-1', makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER })),
+        service.getDownload('doc-1', makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(new NotFoundException('Documento não encontrado'));
       expect(storageService.getStream).not.toHaveBeenCalled();
     });
   });
 
   describe('alcanceDe', () => {
-    const autor = makeJwtPayload({ sub: 'autor', role: ROLE.VIEWER });
+    const autor = makeJwtPayload({ sub: 'autor' });
     const noAtivo = { ...autor, departamentoAtivoId: 'dept-1' };
 
     const alcance = async (overrides: DocumentOverrides, user = autor) => {
@@ -1300,8 +1299,11 @@ describe('DocumentsService', () => {
       });
     });
 
-    it.each([ROLE.ADMIN, ROLE.SUPER_ADMIN])('should keep a Sigiloso closed to %s, for reading and altering', async (role) => {
-      expect(await alcance({ nivelAcesso: NIVEL_ACESSO.SIGILOSO }, makeJwtPayload({ role }))).toMatchObject({
+    it.each([
+      ['an Administrador', makeJwtPayload()],
+      ['the Super Admin', makeJwtPayload({ superAdmin: true })],
+    ])('should keep a Sigiloso closed to %s, for reading and altering', async (_quem, user) => {
+      expect(await alcance({ nivelAcesso: NIVEL_ACESSO.SIGILOSO }, user)).toMatchObject({
         ve: false,
         acoes: [],
       });

@@ -1,6 +1,6 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
-import { ARQUIVO_STATUS, ROLE } from '@ged/database';
+import { ARQUIVO_STATUS } from '@ged/database';
 import type { Arquivo, Department } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
@@ -38,7 +38,7 @@ const makeArquivo = (overrides: Partial<Arquivo> = {}): Arquivo =>
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'admin-uuid',
   email: 'admin@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 

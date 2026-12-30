@@ -120,7 +120,7 @@ beforeEach(() => {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        id: 'eu', role: 'SUPER_ADMIN', accessToken: 'token',
+        id: 'eu', superAdmin: true, accessToken: 'token',
         departamentoAtivo: DEPARTAMENTO,
       },
     },

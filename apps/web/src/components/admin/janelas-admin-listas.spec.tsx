@@ -20,7 +20,7 @@ jest.mock('@/lib/api-client', () => ({
 const api = jest.mocked(apiClient);
 const DATAS = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
 
-const USUARIO = { id: 'x1', name: 'Alvo', email: 'alvo@ged.local', role: 'VIEWER', isActive: true, convite: null, ultimoAcessoEm: null, perfilEmpresa: null, departamentos: [], ...DATAS };
+const USUARIO = { id: 'x1', name: 'Alvo', email: 'alvo@ged.local', superAdmin: false, isActive: true, convite: null, ultimoAcessoEm: null, perfilEmpresa: null, departamentos: [], ...DATAS };
 const AUDITORIA = {
   id: 'a1', usuarioId: 'u1', acao: 'UPDATE_PERMISSION', entidade: 'Permissao', entidadeId: 'p1', ipCliente: '10.0.0.1',
   userAgent: 'Firefox', dadosAnteriores: { nome: 'antigo' }, dadosNovos: { nome: 'novo' }, itemSigiloso: false, createdAt: DATAS.createdAt,
@@ -55,7 +55,7 @@ const esc = () => fireEvent.keyDown(document.body, { key: 'Escape' });
 beforeEach(() => {
   jest.resetAllMocks();
   (useSession as jest.Mock).mockReturnValue({
-    data: { user: { id: 'admin', role: 'SUPER_ADMIN', accessToken: 'token' } },
+    data: { user: { id: 'admin', superAdmin: true, accessToken: 'token' } },
     update: jest.fn(),
   });
 });
@@ -91,7 +91,7 @@ describe.each([
 });
 
 it('should let the signed-in person edit themselves, but not deactivate or delete', async () => {
-  await abrir(<UserList />, [{ ...USUARIO, id: 'admin', role: 'SUPER_ADMIN' }]);
+  await abrir(<UserList />, [{ ...USUARIO, id: 'admin', superAdmin: true }]);
   expect(screen.getByText('(você)')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Ações de Alvo' }));
   for (const [acao, verbo] of [['Desativar usuário', 'desativar'], ['Excluir usuário', 'excluir']]) {
@@ -241,7 +241,7 @@ describe('departamentos na lista de usuários', () => {
 
   it.each([
     ['the perfil of the company', { ...em('d1'), perfilEmpresa: { id: 'adm', nome: 'Direção' } }, 'Direção'],
-    ['the Super Admin', { role: 'SUPER_ADMIN' }, 'Super Admin'],
+    ['the Super Admin', { superAdmin: true }, 'Super Admin'],
   ])('should say that %s reaches every department', async (_quem, usuario, perfil) => {
     await abrirCom(usuario);
     expect(celula(1)).toHaveTextContent(perfil);

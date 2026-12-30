@@ -39,7 +39,6 @@ function abrir(permissoes: readonly PermissaoDoDepartamento[] = ['CLASSIFICAR'])
   jest.mocked(useSession).mockReturnValue({
     data: {
       user: {
-        role: 'VIEWER',
         accessToken: 't',
         modoUso: 'GED',
         departamentoAtivo: { id: DEPT, nome: 'Financeiro' },

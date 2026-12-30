@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import { DOSSIE_STATUS, Department, Document, Dossie, NIVEL_ACESSO, ROLE } from '@ged/database';
+import { DOSSIE_STATUS, Department, Document, Dossie, NIVEL_ACESSO } from '@ged/database';
 import { ClassesService } from '../../classes/classes.service';
 import { STORAGE_SERVICE, type IStorageService } from '../../storage/interfaces/storage.interface';
 import { DOCUMENT_REPOSITORY } from '../interfaces/document-repository.interface';
@@ -27,7 +27,7 @@ const modoRed = { permite: jest.fn(async (modos: readonly string[]) => modos.inc
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
   email: 'user@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 

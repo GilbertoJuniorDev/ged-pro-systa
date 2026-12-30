@@ -98,7 +98,7 @@ describe('sessão com o acesso à API vencido', () => {
     // A API só diz o perfil a quem chega com o acesso em dia.
     jest.mocked(apiClient.get).mockImplementation((_rota, opcoes) =>
       opcoes?.token === 'novo'
-        ? Promise.resolve({ role: 'VIEWER', permissoesDaEmpresa: [], modoUso: 'GED', departamentos: [FIN, RH] })
+        ? Promise.resolve({ permissoesDaEmpresa: [], modoUso: 'GED', departamentos: [FIN, RH] })
         : Promise.reject(new Error('401')),
     );
   });
@@ -117,6 +117,16 @@ describe('sessão com o acesso à API vencido', () => {
 
     await trocarPara(encerrada, FIN.id);
     expect(apiClient.post).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['VIEWER', 'SUPER_ADMIN'])('should end one from before the perfis (%s), without asking the API for anything', async (role) => {
+    jest.mocked(apiClient.get).mockClear();
+    const antiga = { ...sessaoVencida(), role, expiresAt: Date.now() + 60_000 };
+
+    await expect(jwt({ token: antiga })).resolves.toMatchObject({ error: 'RefreshTokenError' });
+    await expect(trocarPara(antiga, FIN.id)).resolves.toMatchObject({ error: 'RefreshTokenError' });
+    expect(apiClient.post).not.toHaveBeenCalled();
+    expect(apiClient.get).not.toHaveBeenCalled();
   });
 
   it('should not renew one still valid', async () => {

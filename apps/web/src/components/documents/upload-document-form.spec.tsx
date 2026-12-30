@@ -110,10 +110,7 @@ const onRegistrado = jest.fn();
 const mockMutate = jest.fn();
 
 // Padrão RED (Classe opcional); a obrigatoriedade da Classe no GED tem testes próprios.
-function setup({
-  role = 'VIEWER',
-  modoUso = 'RED',
-}: { role?: string; modoUso?: 'RED' | 'GED' } = {}) {
+function setup({ modoUso = 'RED' }: { modoUso?: 'RED' | 'GED' } = {}) {
   (useRouter as jest.Mock).mockReturnValue({ push: jest.fn() });
   (useUploadDocument as jest.Mock).mockReturnValue({
     mutate: mockMutate,
@@ -134,7 +131,7 @@ function setup({
     }),
   );
   (useDossie as jest.Mock).mockImplementation((id?: string) => ({ data: DOSSIES.find((d) => d.id === id) }));
-  entrarNoDepartamento('dept-1', { role, modoUso });
+  entrarNoDepartamento('dept-1', { modoUso });
 }
 
 const DEPARTAMENTOS = [
@@ -144,12 +141,11 @@ const DEPARTAMENTOS = [
 
 function entrarNoDepartamento(
   departamentoId: string,
-  { role = 'VIEWER', modoUso = 'RED' }: { role?: string; modoUso?: string } = {},
+  { modoUso = 'RED' }: { modoUso?: string } = {},
 ) {
   useSession.mockReturnValue({
     data: {
       user: {
-        role,
         accessToken: 'test-token',
         departamentoAtivo: DEPARTAMENTOS.find(({ id }) => id === departamentoId),
         modoUso,
@@ -402,7 +398,7 @@ describe('UploadDocumentForm', () => {
   });
 
   it('mostra o Departamento ativo sem oferecer outro, nem o Protocolo sem departamento', () => {
-    setup({ role: 'ADMIN' });
+    setup();
     renderForm();
 
     expect(screen.getByText('Financeiro')).toBeInTheDocument();

@@ -14,7 +14,7 @@ jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn(), patch: jest.
 const api = jest.mocked(apiClient);
 const update = jest.fn();
 const ANA: UserDto = {
-  id: 'ana', name: 'Ana', email: 'ana@ged.local', role: 'ADMIN', isActive: true, createdAt: '2026-01-01T00:00:00Z',
+  id: 'ana', name: 'Ana', email: 'ana@ged.local', superAdmin: false, isActive: true, createdAt: '2026-01-01T00:00:00Z',
   convite: null, ultimoAcessoEm: null, perfilEmpresa: null, departamentos: [{ departamentoId: 'rh', perfil: { id: 'consulta', nome: 'Consulta' } }],
 };
 
@@ -30,7 +30,7 @@ const RESPOSTAS: Readonly<Record<string, unknown>> = {
 
 function abrirAba(aba: string, quemEntrou: string, respostas = RESPOSTAS, user = ANA): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { id: quemEntrou, role: 'SUPER_ADMIN', accessToken: 't' } },
+    data: { user: { id: quemEntrou, superAdmin: true, accessToken: 't' } },
     update,
   });
   api.get.mockImplementation((caminho: string) => Promise.resolve(respostas[caminho] ?? null));

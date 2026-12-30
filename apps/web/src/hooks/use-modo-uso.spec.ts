@@ -10,7 +10,7 @@ const mockedUseSession = useSession as jest.Mock;
 
 function sessaoComModo(modoUso: 'RED' | 'GED' | undefined) {
   mockedUseSession.mockReturnValue({
-    data: { user: { role: 'VIEWER', modoUso } },
+    data: { user: { modoUso } },
     status: 'authenticated',
   });
 }

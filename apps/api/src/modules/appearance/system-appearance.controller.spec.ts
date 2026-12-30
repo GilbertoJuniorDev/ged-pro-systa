@@ -19,7 +19,7 @@ const mockSetting = (overrides: Partial<AppearanceSetting> = {}): AppearanceSett
     ...overrides,
   }) as unknown as AppearanceSetting;
 
-const user: JwtPayload = { sub: 'user-1', email: 'admin@ged.local', role: 'ADMIN' };
+const user: JwtPayload = { sub: 'user-1', email: 'admin@ged.local', superAdmin: false };
 
 describe('SystemAppearanceController', () => {
   let controller: SystemAppearanceController;

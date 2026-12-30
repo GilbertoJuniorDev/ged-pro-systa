@@ -12,7 +12,7 @@ export interface UserMenuProps {
   readonly user: {
     readonly name?: string | null;
     readonly email?: string | null;
-    readonly role?: string;
+    readonly superAdmin?: boolean;
   };
   /** Chamado ao seguir um link do menu. */
   readonly onLinkClick?: (href: string) => void;
@@ -35,7 +35,6 @@ export function UserMenu({ user, onLinkClick, compact = false }: UserMenuProps) 
   const { containerRef, popoverRef, closeAndRefocus } = usePopover(isOpen, () => setIsOpen(false), {
     side: compact ? 'right' : 'bottom',
   });
-  const isSuperAdmin = user.role === 'SUPER_ADMIN';
   const menuLabel = user.name ? `Menu de ${user.name}` : 'Menu do usuário';
 
   useEffect(() => {
@@ -94,7 +93,7 @@ export function UserMenu({ user, onLinkClick, compact = false }: UserMenuProps) 
           </div>
           <UserMenuItems
             label={menuLabel}
-            isSuperAdmin={isSuperAdmin}
+            isSuperAdmin={user.superAdmin === true}
             onDone={closeAndRefocus}
             onLinkClick={onLinkClick}
           />

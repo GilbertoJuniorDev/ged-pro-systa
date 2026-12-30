@@ -18,7 +18,7 @@ const REGISTRO: AuditLogDto = {
 
 async function listar(registro: Partial<AuditLogDto>, modoUso = 'GED'): Promise<void> {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { id: 'admin', role: 'SUPER_ADMIN', modoUso, accessToken: 't' } },
+    data: { user: { id: 'admin', superAdmin: true, modoUso, accessToken: 't' } },
   });
   api.get.mockResolvedValue({ data: [{ ...REGISTRO, ...registro }], total: 1, page: 1, limit: 20 });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -255,6 +255,23 @@ describe('alterações', () => {
     const dadosNovos = { permissaoNome: 'DOCUMENT_SERIES_MANAGE' };
     const janela = await abrir({ acao: 'ASSIGN_PERMISSION', dadosNovos }, 'RED');
     expect(alteracoes(janela)).toEqual([['Permissão', '—', 'Gerenciar categorias (DOCUMENT_SERIES_MANAGE)']]);
+  });
+
+  it('should still tell what the records from before the perfis say', async () => {
+    const papel = await abrir({ acao: 'ATUALIZAR_USUARIO', dadosAnteriores: { role: 'MANAGER' }, dadosNovos: { role: 'ADMIN' } });
+    expect(alteracoes(papel)).toEqual([['Função', 'Gerente', 'Admin']]);
+  });
+
+  it.each([
+    ['REVOKE_PERMISSION', 'UserPermission', 'Retirou permissão de usuário', { permissaoNome: 'DOCUMENTS_EDIT' },
+      ['Permissão', 'Editar documentos (DOCUMENTS_EDIT)', '—']],
+    ['DELETE_PERMISSION', 'Permission', 'Removeu permissão', { nome: 'LOGS_VIEW' }, ['Nome', 'Ver logs do sistema (LOGS_VIEW)', '—']],
+    ['DELETE_PERMISSION', 'Permission', 'Removeu permissão', { nome: 'RELATORIOS' }, ['Nome', 'RELATORIOS', '—']],
+    ['DELETE_PERMISSION', 'Permission', 'Removeu permissão', { moduloNome: 'Documentos' }, ['Módulo', 'Documentos', '—']],
+  ])('should name what %s of %s took away', async (acao, entidade, nome, dadosAnteriores, esperado) => {
+    const janela = await abrir({ acao, entidade, dadosAnteriores, dadosNovos: null });
+    expect(alteracoes(janela)).toEqual([esperado]);
+    expect(janela).toHaveAccessibleDescription(new RegExp(nome));
   });
 
   it('should tell what a perfil allowed before and after, in the words of the mode', async () => {

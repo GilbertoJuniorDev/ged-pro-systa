@@ -12,7 +12,6 @@ import {
   NIVEL_ACESSO,
   Temporalidade,
   UNIDADE_PRAZO,
-  User,
 } from '@ged/database';
 import type { DocumentFase, EventoInicio, NivelAcesso, UnidadePrazo } from '@ged/database';
 import { DashboardRepository } from '@/modules/dashboard/dashboard.repository';
@@ -25,11 +24,11 @@ import { createTestDataSource } from './test-database';
 
 // O departamento do Dashboard, para quem acessa todos e para quem tem perfil só num deles.
 const deTodos = (departamentoId: string): DashboardFiltro => ({
-  acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'admin@teste.local', role: 'ADMIN' }),
+  acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'admin@teste.local', superAdmin: false }),
   departamentoId,
 });
 const comPerfilEm = (perfilEm: string, departamentoId: string): DashboardFiltro => ({
-  acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'x@teste.local', role: 'VIEWER' }, [perfilEm]),
+  acesso: acessoDoToken({ sub: crypto.randomUUID(), email: 'x@teste.local', superAdmin: false }, [perfilEm]),
   departamentoId,
 });
 
@@ -163,8 +162,6 @@ describe('DashboardRepository (Postgres)', () => {
     repository = new DashboardRepository(
       manager.getRepository(Document),
       manager.getRepository(Arquivo),
-      manager.getRepository(Department),
-      manager.getRepository(User),
       manager.getRepository(Dossie),
     );
     seed = new Seed(manager);
@@ -315,9 +312,6 @@ describe('DashboardRepository (Postgres)', () => {
         () => repository.sumArmazenamentoBytes(filtro),
         () => repository.sumArmazenamentoEmpresaBytes(),
         () => repository.countCriadosPorMes(filtro, '2026-01'),
-        () => repository.countPorDepartamento(filtro.acesso),
-        () => repository.countUsuariosAtivos(),
-        () => repository.countDepartamentos(),
       ];
       for (const consulta of consultas) {
         await expect(consulta()).resolves.toBeDefined();

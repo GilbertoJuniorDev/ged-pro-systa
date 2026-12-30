@@ -4,11 +4,9 @@ import type { JwtPayload, PendenciasDoDepartamentoDto } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ExigeDepartamento } from '../acesso/exige-departamento';
-import { ExigePermissao } from '../acesso/exige-permissao';
 import { DashboardService } from './dashboard.service';
 import { QueryDashboardDto } from './dto/query-dashboard.dto';
 import type { DashboardSummaryResponseDto } from './dto/dashboard-summary-response.dto';
-import { DashboardAdminSummaryResponseDto } from './dto/dashboard-admin-summary-response.dto';
 
 @ApiTags('dashboard')
 @ApiBearerAuth()
@@ -36,14 +34,5 @@ export class DashboardController {
   @ApiResponse({ status: 200, description: 'One line per active departamento the user can access' })
   async pendencias(@CurrentUser() user: JwtPayload): Promise<PendenciasDoDepartamentoDto[]> {
     return this.dashboardService.getPendencias(user);
-  }
-
-  @Get('admin-summary')
-  // Conta, em todos os departamentos, os documentos que a pessoa vê.
-  @ExigePermissao('ACESSAR_TODOS_DEPARTAMENTOS')
-  @ApiOperation({ summary: 'Get admin-only dashboard summary (departments, users)' })
-  @ApiResponse({ status: 200, description: 'Admin dashboard summary retrieved successfully' })
-  async adminSummary(@CurrentUser() user: JwtPayload): Promise<DashboardAdminSummaryResponseDto> {
-    return this.dashboardService.getAdminSummary(user);
   }
 }

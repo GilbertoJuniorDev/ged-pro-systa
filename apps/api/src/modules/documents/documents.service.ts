@@ -136,6 +136,9 @@ const RECUSA: Readonly<Record<AcaoNoDocumento, string>> = {
   APROVAR_EXCLUSAO: 'Você não tem permissão para aprovar ou recusar a exclusão deste documento',
 };
 
+/** No RED não há Fase, e a exclusão é direta: não há pedido a decidir. */
+const SO_NO_GED: readonly AcaoNoDocumento[] = ['TRANSFERIR_RECOLHER', 'APROVAR_EXCLUSAO'];
+
 const RECUSA_DA_FILA = {
   GERENCIAR_LIXEIRA: 'Você não tem permissão para ver a Lixeira',
   APROVAR_EXCLUSAO: 'Você não tem permissão para ver os pedidos de exclusão',
@@ -209,9 +212,10 @@ export class DocumentsService {
     documents: readonly Document[],
     user: JwtPayload,
   ): Promise<(document: Document) => AlcanceDoDocumento> {
-    const [acesso, liberacoes] = await Promise.all([
+    const [acesso, liberacoes, noGed] = await Promise.all([
       this.contaAtual.acesso(user),
       this.liberacoesDe(documents.map(({ id }) => id)),
+      this.modoUsoService.permite([MODO_USO.GED]),
     ]);
     return (document) => {
       const doDocumento = liberacoes(document.id);
@@ -228,7 +232,7 @@ export class DocumentsService {
         departamentoInativo: estaInativo(acesso, departamentoId),
         ve: podeNoDocumento(acesso, 'VISUALIZAR', noAcesso),
         veODossie: !!dossie && podeNoDossie(acesso, 'VISUALIZAR', dossie),
-        acoes: acoesNoDocumento(acesso, noAcesso),
+        acoes: acoesNoDocumento(acesso, noAcesso).filter((acao) => noGed || !SO_NO_GED.includes(acao)),
         liberacoes: doDocumento,
       };
     };

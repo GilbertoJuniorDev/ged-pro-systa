@@ -43,7 +43,6 @@ function abrir(search = '') {
   (useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        role: 'VIEWER',
         accessToken: 't',
         modoUso: 'GED',
         departamentoAtivo: FIN,

@@ -67,7 +67,6 @@ beforeEach(() => {
     data: {
       user: {
         id: 'admin-1',
-        role: 'ADMIN',
         permissoesDaEmpresa: ['ACESSAR_TODOS_DEPARTAMENTOS'],
         accessToken: 't',
         modoUso: 'GED',
@@ -155,7 +154,6 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
       data: {
         user: {
           id: 'admin-1',
-          role: 'ADMIN',
           accessToken: 't',
           modoUso: 'RED',
           departamentoAtivo: RH,

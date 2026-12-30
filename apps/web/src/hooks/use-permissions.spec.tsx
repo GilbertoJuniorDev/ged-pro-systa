@@ -33,9 +33,9 @@ describe('temNoDepartamento', () => {
 
   it.each<[string, Record<string, unknown> | null, MeResponseDto | undefined]>([
     ['without a session', null, PERFIL],
-    ['without an active departamento', { role: 'ADMIN', departamentoAtivo: null }, PERFIL],
-    ['while the perfil is not known', { role: 'ADMIN', departamentoAtivo: FIN }, undefined],
-    ['in a departamento that the person no longer has', { role: 'ADMIN', departamentoAtivo: { id: 'x', nome: 'X' } }, PERFIL],
+    ['without an active departamento', { departamentoAtivo: null }, PERFIL],
+    ['while the perfil is not known', { departamentoAtivo: FIN }, undefined],
+    ['in a departamento that the person no longer has', { departamentoAtivo: { id: 'x', nome: 'X' } }, PERFIL],
   ])('should allow nothing %s, whatever the papel', (_caso, user, perfil) => {
     expect(permissoesDe(user, perfil).temNoDepartamento('VISUALIZAR')).toBe(false);
   });
@@ -44,8 +44,8 @@ describe('temNoDepartamento', () => {
 it('should follow the perfil da empresa, and not the papel, in temNaEmpresa', () => {
   const tem = (user: Record<string, unknown>) => permissoesDe(user).temNaEmpresa('GERENCIAR_DEPARTAMENTOS');
 
-  expect(tem({ role: 'VIEWER', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'] })).toBe(true);
-  expect(tem({ role: 'ADMIN', permissoesDaEmpresa: ['EDITAR_CONFIGURACOES'] })).toBe(false);
-  expect(tem({ role: 'ADMIN' })).toBe(false);
-  expect(tem({ role: 'SUPER_ADMIN' })).toBe(true);
+  expect(tem({ permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'] })).toBe(true);
+  expect(tem({ permissoesDaEmpresa: ['EDITAR_CONFIGURACOES'] })).toBe(false);
+  expect(tem({})).toBe(false);
+  expect(tem({ superAdmin: true })).toBe(true);
 });

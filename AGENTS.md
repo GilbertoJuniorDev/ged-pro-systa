@@ -55,7 +55,7 @@ Detalhes de scripts/pipeline: [`docs/SCRIPTS.md`](docs/SCRIPTS.md). Variáveis d
 
 - `strict: true` em todo tsconfig — nunca desabilitar flags individuais.
 - **Proibido** `any` (usar `unknown` + narrowing), `as T` sem prova, `!` non-null (usar `??`/`?.`), `enum` nativo, `Function`/`Object`/`{}`.
-- **`enum` nativo → `const object + as const + type`**: `const ROLE = { ADMIN: 'ADMIN' } as const; type Role = typeof ROLE[keyof typeof ROLE]` (ver `@ged/types`).
+- **`enum` nativo → `const object + as const + type`**: `const MODO_USO = { RED: 'RED', GED: 'GED' } as const; type ModoUso = (typeof MODO_USO)[keyof typeof MODO_USO]` (ver `@ged/types`).
 - `import type { X }` para imports só-de-tipo.
 - `??` no lugar de `||` para null/undefined (`||` pega `0`/`''`).
 - `interface` para shapes/contratos (DTOs, props); `type` para unions/aliases.

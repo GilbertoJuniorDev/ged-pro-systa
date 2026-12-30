@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { Department, ROLE, User, UserDepartment } from '@ged/database';
+import { Department, User, UserDepartment } from '@ged/database';
 import type { CodigoPermissao } from '@ged/types';
 
 /** Um perfil que a pessoa tem, com o que ele permite. */
@@ -45,7 +45,7 @@ export async function lerAcesso(manager: EntityManager, usuarioId: string): Prom
   return {
     usuarioId,
     ativo: usuario.isActive && !usuario.convitePendente,
-    superAdmin: usuario.role === ROLE.SUPER_ADMIN,
+    superAdmin: usuario.superAdmin,
     empresa: usuario.perfilEmpresa && paraRecebido(usuario.perfilEmpresa),
     departamentos: new Map(vinculos.map((v) => [v.departamentoId, paraRecebido(v.perfil)])),
     departamentosInativos: new Set(inativos.map(({ id }) => id)),

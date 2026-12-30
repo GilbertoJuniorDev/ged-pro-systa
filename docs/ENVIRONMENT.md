@@ -99,7 +99,9 @@ o que está explicitamente mapeado lá.
 e-mail um Convite, com o link em que cria a dela. Sem um servidor SMTP que entregue, quem for
 cadastrado fica com "Convite pendente" e não entra. A recuperação de senha também depende dele.
 
-- Só o primeiro Super Admin entra sem Convite, com `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD`.
+- Só o primeiro Super Admin entra sem Convite, com `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD`. Ele é tudo
+  o que a carga inicial cria (em produção, só com `SEED_ADMIN=true`). Para começar: entre com ele, cadastre
+  os departamentos e convide o primeiro usuário com o perfil Administrador, que cuida dos demais.
 - `APP_URL` tem de ser o endereço em que as pessoas abrem o sistema: é ele que vai nos links dos
   e-mails. Com várias origens separadas por vírgula, vale a primeira.
 - Um e-mail recusado pelo servidor não desfaz o cadastro: a tela avisa, e "Reenviar Convite", na

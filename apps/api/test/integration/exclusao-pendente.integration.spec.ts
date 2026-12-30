@@ -126,30 +126,30 @@ describe('Exclusão pendente (integration)', () => {
   let modoAtual: ModoUso;
   let auditLog: jest.Mock;
   let storageDelete: jest.Mock;
-  // O que o perfil de cada VIEWER permite no departamento; sem dizer, tudo menos "Acessar sigilosos".
+  // O que o perfil de cada usuário permite no departamento; sem dizer, tudo menos "Acessar sigilosos".
   let permissoesDe: Map<string, readonly PermissaoDoDepartamento[]>;
 
   function token(): string {
-    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local' })}`;
   }
 
   function tokenAprovador(): string {
-    return `Bearer ${jwtService.sign({ sub: 'aprovador-uuid', email: 'a@ged.local', role: 'ADMIN' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'aprovador-uuid', email: 'a@ged.local' })}`;
   }
 
-  // VIEWER do departamento do documento, aprovador.
+  // usuário do departamento do documento, aprovador.
   function tokenAprovadorDoDept(): string {
-    return `Bearer ${jwtService.sign({ sub: 'aprovador-do-dept', email: 'ad@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'aprovador-do-dept', email: 'ad@ged.local' })}`;
   }
 
-  // VIEWER sem departamento: não enxerga documento Restrito.
+  // usuário sem departamento: não enxerga documento Restrito.
   function tokenViewerSemAcesso(): string {
-    return `Bearer ${jwtService.sign({ sub: 'viewer-uuid', email: 'v@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'viewer-uuid', email: 'v@ged.local' })}`;
   }
 
-  // VIEWER com perfil no departamento do documento.
+  // usuário com perfil no departamento do documento.
   function tokenViewerDoDept(): string {
-    return `Bearer ${jwtService.sign({ sub: 'viewer-do-dept', email: 'd@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'viewer-do-dept', email: 'd@ged.local' })}`;
   }
 
   function http(): ReturnType<typeof request> {
@@ -253,7 +253,7 @@ describe('Exclusão pendente (integration)', () => {
         },
         JwtStrategy,
         contaDoTokenEm(
-          (sub) => (['viewer-do-dept', 'aprovador-do-dept'].includes(sub) ? [DEPT] : []),
+          (sub) => (sub.endsWith('-do-dept') ? [DEPT] : sub === 'viewer-uuid' ? [] : 'TODOS'),
           (sub) => permissoesDe.get(sub),
         ),
         Reflector,

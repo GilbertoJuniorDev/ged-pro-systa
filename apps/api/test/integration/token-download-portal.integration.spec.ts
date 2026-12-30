@@ -17,7 +17,6 @@ import {
 } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -105,8 +104,8 @@ describe('Token de download do portal (integration)', () => {
     return body.data.downloadToken;
   }
 
-  function tokenDeLogin(role: string, sub = 'user-uuid-1'): string {
-    return jwtService.sign({ sub, email: 'u@ged.local', role }, { expiresIn: 900 });
+  function tokenDeLogin(sub: string): string {
+    return jwtService.sign({ sub, email: 'u@ged.local' }, { expiresIn: 900 });
   }
 
   function baixarNoPortal(token: string, documentoId = DOC_ID): request.Test {
@@ -156,9 +155,8 @@ describe('Token de download do portal (integration)', () => {
         { provide: AuditLogsService, useValue: {} },
         { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(true) } },
         JwtStrategy,
-        contaDoTokenEm(() => [DEPT]),
+        contaDoTokenEm((sub) => (sub === 'usuario' ? [DEPT] : sub === 'systa' ? 'SUPER_ADMIN' : 'TODOS')),
         Reflector,
-        RolesGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -196,10 +194,10 @@ describe('Token de download do portal (integration)', () => {
       await http().get(rota).set('Authorization', `Bearer ${token}`).expect(401);
     });
 
-    it.each(['ADMIN', 'SUPER_ADMIN', 'VIEWER'])(
+    it.each(['administrador', 'systa', 'usuario'])(
       'should return 200 when the token is a login token of %s',
-      async (role) => {
-        await http().get(rota).set('Authorization', `Bearer ${tokenDeLogin(role)}`).expect(200);
+      async (quem) => {
+        await http().get(rota).set('Authorization', `Bearer ${tokenDeLogin(quem)}`).expect(200);
       },
     );
   });
@@ -216,7 +214,7 @@ describe('Token de download do portal (integration)', () => {
     });
 
     it('should return 403 when the token is a login token', async () => {
-      await baixarNoPortal(tokenDeLogin('ADMIN', DOC_ID)).expect(403);
+      await baixarNoPortal(tokenDeLogin(DOC_ID)).expect(403);
     });
 
     it.each([

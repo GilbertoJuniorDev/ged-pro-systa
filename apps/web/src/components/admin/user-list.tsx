@@ -13,13 +13,12 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { ROLE, type AcaoNaConta } from '@ged/types';
+import type { AcaoNaConta } from '@ged/types';
 import type { UserDto } from '@/types';
 import { useDepartments } from '@/hooks/use-departments';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { useConcessao, usePerfis } from '@/hooks/use-perfis';
 import { useUsers, useToggleUserActive, useDeleteUser, useReenviarConvite } from '@/hooks/use-users';
-import { ROLE_LABELS } from '@/lib/role-labels';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { MenuAction } from '@/components/ui/action-menu';
 import { ListTable } from '@/components/ui/list-table';
@@ -60,8 +59,8 @@ export function UserList() {
 
   const currentUserId = session?.user?.id;
 
-  const acessaTodos = ({ role, perfilEmpresa }: UserDto) =>
-    role === ROLE.SUPER_ADMIN ||
+  const acessaTodos = ({ superAdmin, perfilEmpresa }: UserDto) =>
+    superAdmin ||
     perfis?.find(({ id }) => id === perfilEmpresa?.id)?.permissoes.includes('ACESSAR_TODOS_DEPARTAMENTOS') === true;
 
   const handleToggleActive = async (user: UserDto) => {
@@ -152,7 +151,7 @@ export function UserList() {
           {
             header: 'Perfil da empresa',
             cell: (user) =>
-              user.role === ROLE.SUPER_ADMIN ? ROLE_LABELS[ROLE.SUPER_ADMIN] : (user.perfilEmpresa?.nome ?? 'Nenhum'),
+              user.superAdmin ? 'Super Admin' : (user.perfilEmpresa?.nome ?? 'Nenhum'),
           },
           {
             header: 'Departamentos',

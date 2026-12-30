@@ -1,19 +1,21 @@
 'use client';
 
 import { useTransition } from 'react';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { AUTH_TEXT_ACTION, AuthHeading, BackToLoginLabel } from '../../_components/auth-actions';
 import { SenhaNovaForm } from '../../_components/senha-nova-form';
+import { useCodigoDoLink } from '../../_components/use-codigo-do-link';
 
 export function ResetPasswordForm() {
-  const searchParams = useSearchParams();
   const router = useRouter();
-  const token = searchParams.get('token');
+  const token = useCodigoDoLink('token');
 
   const [isPending, startTransition] = useTransition();
+
+  if (token === undefined) return <div className="h-64 animate-pulse rounded-control bg-foreground/5" />;
 
   if (!token) {
     return (

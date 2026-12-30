@@ -18,17 +18,30 @@ const texto = (corpo: string): string =>
     .replace(/=([0-9A-F]{2})/g, (_tudo, hex: string) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&#x3D;/gi, '=');
 
-/** Quantos e-mails esta pessoa recebeu, e o link do Convite mais recente. */
+/** Quantos e-mails com este link a pessoa recebeu, e o mais recente. */
+async function linkRecebido(
+  request: APIRequestContext,
+  email: string,
+  noLink: RegExp,
+): Promise<{ readonly total: number; readonly link: string | undefined }> {
+  const resposta = await request.get(`${MAILHOG_URL}/api/v2/search`, { params: { kind: 'to', query: email, limit: '50' } });
+  const { items } = (await resposta.json()) as { items: readonly Mensagem[] };
+  const links = items.flatMap(({ Content }) => noLink.exec(texto(Content.Body)) ?? []);
+  return { total: links.length, link: links[0] };
+}
+
 export async function conviteRecebido(
   request: APIRequestContext,
   email: string,
 ): Promise<{ readonly total: number; readonly link: string }> {
-  const resposta = await request.get(`${MAILHOG_URL}/api/v2/search`, { params: { kind: 'to', query: email, limit: '50' } });
-  const { items } = (await resposta.json()) as { items: readonly Mensagem[] };
-  const [link] = items.flatMap(({ Content }) => /https?:\/\/[^\s"<]+\/convite#codigo=[0-9a-f]+/.exec(texto(Content.Body)) ?? []);
+  const { total, link } = await linkRecebido(request, email, /https?:\/\/[^\s"<]+\/convite#codigo=[0-9a-f]+/);
   if (!link) throw new Error(`${email} não recebeu um Convite em ${MAILHOG_URL}.`);
-  return { total: items.length, link };
+  return { total, link };
 }
+
+/** O da recuperação de senha, que sai depois da resposta ao pedido. */
+export const recuperacaoRecebida = (request: APIRequestContext, email: string) =>
+  linkRecebido(request, email, /https?:\/\/[^\s"<]+\/reset-password#token=[0-9a-f]+/);
 
 /** Aceita pela API o último Convite que a pessoa recebeu. */
 export async function aceitarConvite(request: APIRequestContext, apiUrl: string, email: string, senha: string): Promise<void> {

@@ -8,7 +8,6 @@ import { PRODUCT_NAME } from '@ged/types';
 import { AppModule } from './app.module';
 import { configurarHttp } from './config/configurar-http';
 import { seedAdmin } from './database/seeds/admin.seed';
-import { seedPermissions } from './database/seeds/permissions.seed';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -34,9 +33,7 @@ async function bootstrap() {
   await app.listen(port);
 
   if (process.env.NODE_ENV !== 'production' || process.env.SEED_ADMIN === 'true') {
-    const dataSource = app.get(DataSource);
-    await seedAdmin(dataSource);
-    await seedPermissions(dataSource);
+    await seedAdmin(app.get(DataSource));
   }
 
   const logger = new Logger('Bootstrap');

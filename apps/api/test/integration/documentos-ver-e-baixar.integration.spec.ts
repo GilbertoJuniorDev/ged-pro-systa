@@ -169,8 +169,8 @@ describe('Ver e baixar Documentos (integration)', () => {
   });
 
   it('should not trust the papel written in the token', async () => {
-    await pedir('get', caso('Restrito'), 'sem perfil', { role: 'SUPER_ADMIN' }).expect(404);
-    await pedir('get', caso('Sigiloso'), 'sem perfil', { role: 'ADMIN' }).expect(404);
+    await pedir('get', caso('Restrito'), 'sem perfil', { noToken: { superAdmin: true } }).expect(404);
+    await pedir('get', caso('Sigiloso'), 'sem perfil', { noToken: { superAdmin: true } }).expect(404);
   });
 
   describe('sem departamento, com o Departamento ativo que a tela informa', () => {

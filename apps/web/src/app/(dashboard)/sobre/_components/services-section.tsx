@@ -12,7 +12,7 @@ import { ServiceVersionsCard } from './service-versions-card';
  */
 export function ServicesSection() {
   const { user } = useAuth();
-  if (user?.role !== 'SUPER_ADMIN') return null;
+  if (!user?.superAdmin) return null;
 
   return (
     <section aria-labelledby="sobre-servicos" className="mt-10">

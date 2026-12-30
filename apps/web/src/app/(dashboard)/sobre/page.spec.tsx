@@ -23,8 +23,8 @@ const RESPOSTAS: Readonly<Record<string, unknown>> = {
   },
 };
 
-function abrirComo(role: string): void {
-  jest.mocked(useSession as jest.Mock).mockReturnValue({ data: { user: { role, accessToken: 't' } }, status: 'authenticated' });
+function abrirComo(superAdmin: boolean): void {
+  jest.mocked(useSession as jest.Mock).mockReturnValue({ data: { user: { superAdmin, accessToken: 't' } }, status: 'authenticated' });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <SobrePage />
@@ -39,8 +39,8 @@ beforeEach(() => {
 });
 
 describe('Sobre', () => {
-  it.each(['VIEWER', 'ADMIN'])('should show %s the product, its version and nothing about services', async (role) => {
-    abrirComo(role);
+  it('should show anyone the product, its version and nothing about services', async () => {
+    abrirComo(false);
 
     expect(await screen.findByText('1.2.3')).toBeInTheDocument();
     expect(screen.getAllByText('Systa GED Pro').length).toBeGreaterThan(0);
@@ -51,7 +51,7 @@ describe('Sobre', () => {
   });
 
   it('should show the Super Admin everything the old Versão do Sistema screen had', async () => {
-    abrirComo('SUPER_ADMIN');
+    abrirComo(true);
 
     expect(await screen.findByRole('region', { name: 'Estado dos serviços' })).toBeInTheDocument();
     for (const cartao of ['Status dos Serviços', 'Versões dos Serviços', 'Dependências Principais', 'Monitores de Desempenho']) {
@@ -65,7 +65,7 @@ describe('Sobre', () => {
   });
 
   it('should show no support contact, old or made up', async () => {
-    abrirComo('VIEWER');
+    abrirComo(false);
     await waitFor(() => expect(get).toHaveBeenCalled());
 
     expect(document.body).not.toHaveTextContent(/gedpro\.com\.br|suporte|@|08h/i);
@@ -73,7 +73,7 @@ describe('Sobre', () => {
   });
 
   it('should date the release notes on their own day, from the newest to the oldest', () => {
-    abrirComo('VIEWER');
+    abrirComo(false);
 
     const notas = screen.getByRole('region', { name: 'Notas de versão' });
     const titulos = [...notas.querySelectorAll('h3')].map((h) => h.textContent);
@@ -85,7 +85,7 @@ describe('Sobre', () => {
 
   it('should not guess a version when the API does not answer', async () => {
     get.mockRejectedValue(new Error('fora do ar'));
-    abrirComo('VIEWER');
+    abrirComo(false);
 
     expect(await screen.findByText('Não foi possível consultar')).toBeInTheDocument();
   });

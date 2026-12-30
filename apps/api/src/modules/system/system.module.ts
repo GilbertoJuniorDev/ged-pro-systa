@@ -3,13 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { SystemController } from './system.controller';
 import { SystemService, REDIS_CLIENT } from './system.service';
 import { createRedisPinger, type RedisPinger } from './redis-ping';
-import { RolesGuard } from '../../common/guards/roles.guard';
 
 @Module({
   controllers: [SystemController],
   providers: [
     SystemService,
-    RolesGuard,
     {
       provide: REDIS_CLIENT,
       useFactory: (configService: ConfigService): RedisPinger =>

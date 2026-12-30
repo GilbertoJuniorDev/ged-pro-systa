@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { In, type DataSource } from 'typeorm';
-import { Department, Document, Dossie, ORIGEM_DOCUMENTO, ROLE, TipoDocumental, User } from '@ged/database';
+import { Department, Document, Dossie, ORIGEM_DOCUMENTO, TipoDocumental, User } from '@ged/database';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import type { ClassesService } from '@/modules/classes/classes.service';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
@@ -78,7 +78,7 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         tipoDocumentalId: tipo.id,
         departamentoId: departamento.id,
-        actingUser: { sub: quem.id, email: quem.email, role: ROLE.ADMIN },
+        actingUser: { sub: quem.id, email: quem.email, superAdmin: false },
       },
       {
         buffer: pdf(conteudo),

@@ -29,14 +29,14 @@ applyTo: "apps/api/**"
 apps/api/src/
 ├── modules/
 │   ├── auth/           # JWT + Refresh Token strategies
-│   ├── users/          # CRUD de usuários, RBAC (ADMIN/MANAGER/VIEWER)
+│   ├── users/          # Usuários (o acesso vem dos perfis: docs/adr/0006)
 │   ├── documents/      # CQRS: commands/ + queries/ + events/
 │   ├── categories/     # Categorização de documentos
 │   └── storage/        # Adapter Pattern: local | S3
 ├── common/
-│   ├── decorators/     # @CurrentUser(), @Public(), @Roles()
+│   ├── decorators/     # @CurrentUser(), @Public()
 │   ├── filters/        # HttpExceptionFilter (global)
-│   ├── guards/         # JwtAuthGuard, RolesGuard
+│   ├── guards/         # JwtAuthGuard
 │   ├── interceptors/   # LoggingInterceptor, TransformInterceptor
 │   └── pipes/          # ValidationPipe
 ├── database/           # TypeORM Module de configuração

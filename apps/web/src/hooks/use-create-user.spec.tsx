@@ -60,7 +60,7 @@ describe('useCreateUser', () => {
   it('should call apiClient.post with correct payload on mutation', async () => {
     const mockResponse = {
       success: true,
-      data: { id: 'uuid-1', name: 'Ana', email: 'ana@test.com', role: 'VIEWER', isActive: true, createdAt: '2026-01-01' },
+      data: { id: 'uuid-1', name: 'Ana', email: 'ana@test.com', superAdmin: false, isActive: true, createdAt: '2026-01-01' },
       message: 'Usuário criado',
       timestamp: new Date().toISOString(),
     };
@@ -82,7 +82,7 @@ describe('useCreateUser', () => {
   it('should include pessoaFisica in the request payload', async () => {
     const mockResponse = {
       success: true,
-      data: { id: 'uuid-1', name: 'Ana', email: 'ana@test.com', role: 'VIEWER', isActive: true, createdAt: '2026-01-01' },
+      data: { id: 'uuid-1', name: 'Ana', email: 'ana@test.com', superAdmin: false, isActive: true, createdAt: '2026-01-01' },
       message: 'Usuário criado',
       timestamp: new Date().toISOString(),
     };

@@ -89,7 +89,7 @@ describe.each(['system', 'portal'] as const)('Logos da Aparência: %s (integrati
       .overrideGuard(JwtAuthGuard)
       .useValue({
         canActivate: (contexto: { switchToHttp: () => { getRequest: () => { user?: unknown } } }) => {
-          contexto.switchToHttp().getRequest().user = { sub: 'admin', email: 'a@ged.local', role: 'ADMIN' };
+          contexto.switchToHttp().getRequest().user = { sub: 'admin', email: 'a@ged.local', superAdmin: false };
           return true;
         },
       })

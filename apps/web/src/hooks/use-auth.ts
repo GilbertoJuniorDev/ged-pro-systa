@@ -1,7 +1,6 @@
 'use client';
 
 import { useSession } from 'next-auth/react';
-import type { Role } from '@ged/types';
 import type { SessionDepartment } from '@/lib/active-department';
 
 interface AuthSessionUser {
@@ -11,7 +10,7 @@ interface AuthSessionUser {
   image?: string | null;
   sub?: string;
   accessToken?: string;
-  role?: Role;
+  superAdmin?: boolean;
   departamentoAtivo?: SessionDepartment | null;
   temDepartamentos?: boolean;
   veDepartamentoInativo?: boolean;

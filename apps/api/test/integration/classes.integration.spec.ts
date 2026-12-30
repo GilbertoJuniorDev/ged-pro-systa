@@ -42,7 +42,7 @@ describe('ClassesController (integration)', () => {
 
   /** `gestora` mantém o plano; `leitora` só tem os departamentos que o teste der. */
   function token(quem: 'gestora' | 'leitora' = 'gestora'): string {
-    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local' })}`;
   }
 
   function darALeitora(departamentoId: string): void {
@@ -88,8 +88,8 @@ describe('ClassesController (integration)', () => {
     perfilDaGestora = banco.inserir(Perfil, {
       nome: 'Gestora do plano', escopo: 'EMPRESA', permissoes: ['GERENCIAR_CLASSIFICACAO'],
     });
-    banco.inserir(User, { id: 'gestora', role: 'VIEWER', isActive: true, perfilEmpresaId: perfilDaGestora.id });
-    banco.inserir(User, { id: 'leitora', role: 'VIEWER', isActive: true, perfilEmpresaId: null });
+    banco.inserir(User, { id: 'gestora', isActive: true, perfilEmpresaId: perfilDaGestora.id });
+    banco.inserir(User, { id: 'leitora', isActive: true, perfilEmpresaId: null });
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [
@@ -265,6 +265,19 @@ describe('ClassesController (integration)', () => {
       expect(body.data).toEqual(
         expect.objectContaining({ codigo: '010', nome: 'Administração geral', departamentoIds: [] }),
       );
+    });
+
+    it('should answer 400 when the list of departamentos is null, and keep the restriction', async () => {
+      const classe = await criarClasse({ codigo: '010', nome: 'Geral', departamentoIds: [DEPT_A] });
+
+      await http()
+        .patch(`/classes/${classe.id}`)
+        .set('Authorization', token())
+        .send({ departamentoIds: null })
+        .expect(400);
+
+      const { body } = await http().get(`/classes/${classe.id}`).set('Authorization', token()).expect(200);
+      expect(body.data.departamentoIds).toEqual([DEPT_A]);
     });
 
     it('should reject moving a Classe under one of its descendants', async () => {

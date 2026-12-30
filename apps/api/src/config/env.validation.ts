@@ -64,8 +64,8 @@ const baseEnvSchema = z.object({
     .int()
     .positive()
     .default(LIMITES_PADRAO_DE_UPLOAD.BRANDING_LOGO_MAX_SIZE),
-  SEED_ADMIN_EMAIL: z.string().email().optional(),
-  SEED_ADMIN_PASSWORD: z.string().min(12).optional(),
+  SEED_ADMIN_EMAIL: optionalString(z.string().email()),
+  SEED_ADMIN_PASSWORD: optionalString(z.string().min(12)),
   THROTTLE_TTL: z.coerce.number().int().positive().default(60_000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
   // Quantos proxies confiáveis há na frente da API. Sem z.coerce, que leria ' ' ou '1e1'

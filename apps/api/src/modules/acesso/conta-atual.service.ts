@@ -16,18 +16,17 @@ import {
   temNoDepartamento,
   type Acesso,
 } from './acesso';
-import { papelAntigo } from './ponte-modelo-antigo';
 
 /**
  * A pessoa do token como ela está no banco agora, a cada requisição. Quem saiu, foi desativado ou
- * excluído deixa de entrar na hora, e o papel é o que o perfil atual dá, não o do token.
+ * excluído deixa de entrar na hora, e quem é Super Admin se lê aqui, não no token.
  */
 @Injectable()
 export class ContaAtualService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   /** `sessaoId`: a sessão que o token diz ser a dele. */
-  async resolver({ sub, email, departamentoAtivoId }: JwtPayload, sessaoId: unknown): Promise<JwtPayload> {
+  async resolver({ sub, email, departamentoAtivoId }: Omit<JwtPayload, 'superAdmin'>, sessaoId: unknown): Promise<JwtPayload> {
     const { manager } = this.dataSource;
     const [usuario, aberta] = await Promise.all([
       manager.findOne(User, { where: { id: sub } }),
@@ -36,7 +35,7 @@ export class ContaAtualService {
     if (!aberta || !usuario?.isActive || usuario.convitePendente) {
       throw new UnauthorizedException('Token de acesso inválido');
     }
-    return { sub, email, role: papelAntigo(usuario), ...(departamentoAtivoId !== undefined && { departamentoAtivoId }) };
+    return { sub, email, superAdmin: usuario.superAdmin, ...(departamentoAtivoId !== undefined && { departamentoAtivoId }) };
   }
 
   /** Os perfis da pessoa agora, para decidir o que ela pode. */

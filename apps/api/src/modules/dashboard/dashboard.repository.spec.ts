@@ -1,5 +1,5 @@
 import type { Repository } from 'typeorm';
-import type { Arquivo, Department, Document, Dossie, User } from '@ged/database';
+import type { Arquivo, Document, Dossie } from '@ged/database';
 import { acessoDoToken } from '../../../test/fakes/acesso.fakes';
 import { DashboardRepository } from './dashboard.repository';
 
@@ -27,8 +27,8 @@ function fakeQueryBuilder(total: number): FakeQueryBuilder {
   return qb;
 }
 
-const acesso = acessoDoToken({ sub: 'user-1', email: 'u@ged.local', role: 'VIEWER' }, ['dept-1']);
-const deTodos = acessoDoToken({ sub: 'admin-1', email: 'a@ged.local', role: 'ADMIN' });
+const acesso = acessoDoToken({ sub: 'user-1', email: 'u@ged.local', superAdmin: false }, ['dept-1']);
+const deTodos = acessoDoToken({ sub: 'admin-1', email: 'a@ged.local', superAdmin: false });
 
 describe('DashboardRepository.countPendentesClassificacao', () => {
   let documentos: FakeQueryBuilder;
@@ -43,8 +43,6 @@ describe('DashboardRepository.countPendentesClassificacao', () => {
     repository = new DashboardRepository(
       repo<Document>(documentos),
       repo<Arquivo>(fakeQueryBuilder(0)),
-      repo<Department>(fakeQueryBuilder(0)),
-      repo<User>(fakeQueryBuilder(0)),
       repo<Dossie>(dossies),
     );
   });

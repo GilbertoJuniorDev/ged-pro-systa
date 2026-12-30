@@ -8,7 +8,7 @@ const mockRouter = { push: jest.fn() };
 jest.mock('next/navigation', () => ({ useRouter: () => mockRouter }));
 jest.mock('next-auth/react', () => ({
   useSession: () => ({
-    data: { user: { accessToken: 't', role: 'VIEWER', permissoesDaEmpresa: mockPermissoes, modoUso: 'GED' } }, status: 'authenticated', update: jest.fn(),
+    data: { user: { accessToken: 't', permissoesDaEmpresa: mockPermissoes, modoUso: 'GED' } }, status: 'authenticated', update: jest.fn(),
   }),
 }));
 jest.mock('@/lib/api-client', () => ({

@@ -80,7 +80,7 @@ describe('PhysicalPersonService', () => {
       nome: 'Gerente de pessoas', escopo: 'EMPRESA', permissoes: ['GERENCIAR_USUARIOS_PERFIS'],
     });
     const conta = (id: string, perfilEmpresaId: string | null) =>
-      banco.inserir(User, { id, role: 'VIEWER', isActive: true, perfilEmpresaId });
+      banco.inserir(User, { id, isActive: true, perfilEmpresaId });
     conta('user-1', null);
     conta('other-user', null);
     conta('admin-id', gerente.id);

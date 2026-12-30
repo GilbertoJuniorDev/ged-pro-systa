@@ -72,15 +72,15 @@ describe('Respostas de erro (integration)', () => {
     );
   });
 
-  it('should refuse another origin with the generic message and log which one it was', async () => {
+  it('should refuse another origin and log which one it was', async () => {
     const { body } = await request(app.getHttpServer())
       .get('/teste/banco')
       .set('Origin', 'http://outra-origem.test')
-      .expect(500);
+      .expect(403);
 
-    expect(body).toEqual(erroGenerico());
+    expect(body.error).toEqual({ code: 'FORBIDDEN', message: 'Origem não permitida', statusCode: 403 });
     expect(errorLog.log).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringContaining('http://outra-origem.test') }),
+      expect.objectContaining({ stack: expect.stringContaining('http://outra-origem.test') }),
     );
   });
 

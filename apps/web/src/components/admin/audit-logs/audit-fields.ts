@@ -8,10 +8,9 @@ import {
 } from '@/components/admin/plano-classificacao/plano-classificacao-labels';
 import { NIVEL_ENDERECAMENTO_LABEL, SUPORTE_ARQUIVO_LABEL } from '@/lib/enderecamento';
 import { FASE_LABEL } from '@/lib/fases';
-import { permissionLabel } from '@/lib/permission-labels';
-import { ROLE_LABELS } from '@/lib/role-labels';
 import { formatarDataCivil } from '@/lib/utils';
 import { itemLabel } from './audit-vocabulary';
+import { PAPEIS_ANTIGOS, permissaoAntiga } from './modelo-antigo';
 
 type Escrever = (valor: string, modoUso: ModoUso) => string;
 
@@ -60,7 +59,8 @@ const TIPOS = {
 
 const CAMPOS: Readonly<Record<string, Campo>> = {
   id: { label: 'ID' },
-  nome: { label: 'Nome' },
+  // O nome de uma permissão do modelo antigo era o código dela.
+  nome: { label: 'Nome', escrever: permissaoAntiga },
   name: { label: 'Nome' },
   sobrenome: { label: 'Sobrenome' },
   cpf: { label: 'CPF' },
@@ -68,7 +68,7 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
   dataNascimento: { label: 'Data de nascimento', escrever: data },
   sexo: { label: 'Sexo', escrever: opcoes({ M: 'Masculino', F: 'Feminino', O: 'Outro' }) },
   email: { label: 'E-mail' },
-  role: { label: 'Função', escrever: opcoes(ROLE_LABELS) },
+  role: { label: 'Função', escrever: opcoes(PAPEIS_ANTIGOS) },
   isActive: { label: 'Ativo' },
   descricao: { label: 'Descrição' },
   observacao: { label: 'Observação' },
@@ -90,11 +90,9 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
   perfisPorDepartamento: { label: 'Perfis nos departamentos' },
   departamento: { label: 'Departamento' },
   permissaoId: { label: 'Permissão (ID)' },
-  permissaoNome: {
-    label: 'Permissão',
-    escrever: (nome, modoUso) => `${permissionLabel(nome, null, modoUso).label} (${nome})`,
-  },
+  permissaoNome: { label: 'Permissão', escrever: permissaoAntiga },
   moduloId: { label: 'Módulo (ID)' },
+  moduloNome: { label: 'Módulo' },
   departamentoId: { label: 'Departamento (ID)' },
   departamentoIds: { label: 'Departamentos (IDs)' },
   departamentosAdicionais: { label: 'Departamentos adicionais' },

@@ -17,7 +17,7 @@ function me(departamentos: readonly { id: string; nome: string }[], resto: Parti
   get.mockResolvedValue({
     sub: 'u1',
     email: 'ana@ged.local',
-    role: 'VIEWER',
+    superAdmin: false,
     permissoesDaEmpresa: ['EDITAR_CONFIGURACOES'],
     departamentos: departamentos.map((departamento) => ({
       ...departamento, sigla: 'SIG', icone: 'moedas', cor: 'verde',
@@ -31,7 +31,7 @@ function me(departamentos: readonly { id: string; nome: string }[], resto: Parti
 
 /** O token de uma sessão já aberta, trabalhando no RH. */
 const NO_RH = {
-  sub: 'u1', name: 'Ana', accessToken: 't', role: 'VIEWER', permissoesDaEmpresa: [], modoUso: 'GED',
+  sub: 'u1', name: 'Ana', accessToken: 't', superAdmin: false, permissoesDaEmpresa: [], modoUso: 'GED',
   departamentoAtivo: RH, temDepartamentos: true, profileCheckedAt: NOW - 60_000,
 };
 
@@ -72,10 +72,10 @@ describe('refreshProfile', () => {
   });
 
   it('should follow a perfil da empresa given or taken away since the login', async () => {
-    me([RH], { role: 'ADMIN', permissoesDaEmpresa: ['TROCAR_MODO_USO'] });
+    me([RH], { superAdmin: true, permissoesDaEmpresa: ['TROCAR_MODO_USO'] });
 
     expect(sessionUserOf(await refreshProfile(NO_RH))).toMatchObject({
-      role: 'ADMIN', permissoesDaEmpresa: ['TROCAR_MODO_USO'],
+      superAdmin: true, permissoesDaEmpresa: ['TROCAR_MODO_USO'],
     });
   });
 
@@ -184,51 +184,9 @@ describe('updateSession', () => {
   });
 });
 
-describe('sessão aberta antes de o cookie guardar só o departamento escolhido', () => {
-  const ANTIGA = {
-    sub: 'u1', name: 'Ana', accessToken: 't', role: 'VIEWER', permissoesDaEmpresa: [], modoUso: 'GED',
-    permissoes: ['DOCUMENTS_EDIT'], modulos: ['documentos'], departamentos: [FIN, RH], selectedDepartmentId: RH.id,
-    profileCheckedAt: NOW,
-  };
-  const CAMPOS_ANTIGOS = ['departamentos', 'selectedDepartmentId', 'permissoes', 'modulos', 'viewMode'];
-
-  it('should be read again at once, however recent', () => {
-    expect(isProfileStale(ANTIGA)).toBe(true);
-  });
-
-  it.each([
-    ['stay where the person was', [FIN, RH, JUR], RH],
-    ['ask for a new choice when that one was lost', [FIN, JUR], null],
-  ])('should %s', async (_caso, departamentos, esperado) => {
-    me(departamentos);
-
-    const token = await refreshProfile(ANTIGA);
-
-    expect(token).toMatchObject({ name: 'Ana', departamentoAtivo: esperado, temDepartamentos: true });
-    for (const campo of CAMPOS_ANTIGOS) expect(token).not.toHaveProperty(campo);
-    expect(isProfileStale(token)).toBe(false);
-  });
-
-  it('should keep working where the person was when the API does not answer', async () => {
-    get.mockRejectedValue(new Error('fora do ar'));
-
-    const token = await refreshProfile(ANTIGA);
-
-    expect(token).toMatchObject({ departamentoAtivo: RH, temDepartamentos: true });
-    for (const campo of CAMPOS_ANTIGOS) expect(token).not.toHaveProperty(campo);
-  });
-
-  it('should send the old admin view, without a departamento, to the selection', async () => {
-    me([FIN, RH]);
-    const token = await refreshProfile({ ...ANTIGA, selectedDepartmentId: null, viewMode: 'admin' });
-    expect(token).toMatchObject({ departamentoAtivo: null });
-    expect(token).not.toHaveProperty('viewMode');
-  });
-});
-
 it('should identify the signed-in person, so that the screens recognise them', () => {
-  expect(sessionUserOf({ sub: 'u1', role: 'ADMIN' })).toMatchObject({
-    id: 'u1', sub: 'u1', role: 'ADMIN', permissoesDaEmpresa: [], departamentoAtivo: null, temDepartamentos: false,
+  expect(sessionUserOf({ sub: 'u1', superAdmin: true })).toMatchObject({
+    id: 'u1', sub: 'u1', superAdmin: true, permissoesDaEmpresa: [], departamentoAtivo: null, temDepartamentos: false,
   });
 });
 

@@ -1,5 +1,5 @@
 import type { EntityManager } from 'typeorm';
-import { Department, Perfil, ROLE, User, UserDepartment } from '@ged/database';
+import { Department, Perfil, User, UserDepartment } from '@ged/database';
 import type { CodigoPermissao, Escopo, JwtPayload } from '@ged/types';
 import {
   DEPARTAMENTOS,
@@ -10,6 +10,7 @@ import {
   pessoa,
   type NomeDaPessoa,
 } from '../fixtures/acesso-aos-documentos';
+import { tornarSuperAdmin } from './super-admin';
 
 /** Os departamentos e as pessoas do gabarito, com os seus perfis, no Postgres. */
 export async function gravarPessoasDoGabarito(manager: EntityManager): Promise<void> {
@@ -27,9 +28,9 @@ export async function gravarPessoasDoGabarito(manager: EntityManager): Promise<v
       email: `${idDaPessoa(nome)}@teste.local`,
       passwordHash: 'x',
       isActive: !desativada,
-      role: superAdmin ? ROLE.SUPER_ADMIN : ROLE.VIEWER,
       perfilEmpresaId: empresa ? await criarPerfil('EMPRESA', empresa) : null,
     });
+    if (superAdmin) await tornarSuperAdmin(manager, idDaPessoa(nome));
     for (const [departamentoId, permissoes] of permissoesPorDepartamento(nome)) {
       await manager.insert(UserDepartment, {
         usuarioId: idDaPessoa(nome),
@@ -43,6 +44,6 @@ export async function gravarPessoasDoGabarito(manager: EntityManager): Promise<v
 export const tokenDaPessoa = (nome: NomeDaPessoa): JwtPayload => ({
   sub: idDaPessoa(nome),
   email: 'x@teste.local',
-  role: ROLE.VIEWER,
+  superAdmin: false,
   departamentoAtivoId: idDoAtivo(nome),
 });

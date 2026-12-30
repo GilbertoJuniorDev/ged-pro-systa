@@ -74,7 +74,7 @@ describe('Regras do departamento (integration)', () => {
       .overrideGuard(JwtAuthGuard)
       .useValue({
         canActivate: (context: ExecutionContext) => {
-          context.switchToHttp().getRequest().user = { sub: ADMIN, email: 'a@x', role: 'ADMIN' };
+          context.switchToHttp().getRequest().user = { sub: ADMIN, email: 'a@x', superAdmin: false };
           return true;
         },
       })
@@ -91,10 +91,10 @@ describe('Regras do departamento (integration)', () => {
     banco.limpar();
     auditoria.mockClear();
     const perfil = banco.inserir(Perfil, { nome: 'Administrador', escopo: 'EMPRESA', permissoes: ['GERENCIAR_DEPARTAMENTOS'] });
-    banco.inserir(User, { id: ADMIN, name: 'Ana', role: 'VIEWER', isActive: true, perfilEmpresaId: perfil.id });
-    banco.inserir(User, { id: PESSOA, name: 'Bruno', role: 'VIEWER', isActive: true, perfilEmpresaId: null });
-    banco.inserir(User, { id: INATIVA, name: 'Caio', role: 'VIEWER', isActive: false, perfilEmpresaId: null });
-    banco.inserir(User, { id: SUPER, name: 'Systa', role: 'SUPER_ADMIN', isActive: true, perfilEmpresaId: null });
+    banco.inserir(User, { id: ADMIN, name: 'Ana', isActive: true, perfilEmpresaId: perfil.id });
+    banco.inserir(User, { id: PESSOA, name: 'Bruno', isActive: true, perfilEmpresaId: null });
+    banco.inserir(User, { id: INATIVA, name: 'Caio', isActive: false, perfilEmpresaId: null });
+    banco.inserir(User, { id: SUPER, name: 'Systa', superAdmin: true, isActive: true, perfilEmpresaId: null });
     for (const [id, nome, sigla] of [[FIN, 'Financeiro', 'FIN'], [RH, 'RH', 'RH']] as const) {
       banco.inserir(Department, { id, nome, sigla, isActive: true, responsavelId: null, descricao: null, icone: null, cor: null });
     }

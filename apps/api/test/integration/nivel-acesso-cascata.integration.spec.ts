@@ -11,7 +11,6 @@ import { Department } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -111,12 +110,12 @@ describe('Nível de acesso em cascata (integration)', () => {
   const auditLogs = { log: jest.fn().mockResolvedValue({}) };
 
   function makeToken(): string {
-    return jwtService.sign({ sub: 'admin-1', email: 'admin@ged.local', role: 'ADMIN' });
+    return jwtService.sign({ sub: 'admin-1', email: 'admin@ged.local' });
   }
 
   /** Gestor de arquivos/dossiês sem a permissão de gerenciar nível de acesso. */
   function makeViewerToken(): string {
-    return jwtService.sign({ sub: 'viewer-1', email: 'viewer@ged.local', role: 'VIEWER' });
+    return jwtService.sign({ sub: 'viewer-1', email: 'viewer@ged.local' });
   }
 
   function criarArquivo(nivelAcesso: NivelAcesso, id = ARQUIVO_1): void {
@@ -240,9 +239,8 @@ describe('Nível de acesso em cascata (integration)', () => {
         },
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: AuditLogsService, useValue: auditLogs },
-        RolesGuard,
         JwtStrategy,
-        contaDoTokenEm(() => [DEPT_ID], () => ['VISUALIZAR', 'GERENCIAR_ARQUIVOS', 'GERENCIAR_DOSSIES']),
+        contaDoTokenEm((sub) => (sub === 'viewer-1' ? [DEPT_ID] : 'TODOS'), () => ['VISUALIZAR', 'GERENCIAR_ARQUIVOS', 'GERENCIAR_DOSSIES']),
         Reflector,
         { provide: APP_GUARD, useFactory: (r: Reflector) => new JwtAuthGuard(r), inject: [Reflector] },
       ],

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { nomeDaPermissao, permissoesQueImpedem, permissoesVisiveis, ROLE, type AcaoNaConta, type CodigoPermissao, type ConcessaoDto, type ModoUso, type PerfilDto, type UserDto } from '@ged/types';
+import { nomeDaPermissao, permissoesQueImpedem, permissoesVisiveis, type AcaoNaConta, type CodigoPermissao, type ConcessaoDto, type ModoUso, type PerfilDto, type UserDto } from '@ged/types';
 
 export const perfisEscolhidosSchema = z.object({
   perfilEmpresaId: z.string().nullable(),
@@ -47,7 +47,7 @@ export function mesmosPerfis(a: PerfisEscolhidos, b: PerfisEscolhidos): boolean 
 
 /** Por que quem está conectado não muda perfil nenhum desta pessoa. */
 export function motivoDoBloqueio(user: UserDto, conectadoId: string | undefined): string | undefined {
-  if (user.role === ROLE.SUPER_ADMIN) return 'O Super Admin é da Systa: tem acesso a tudo e não recebe perfis.';
+  if (user.superAdmin) return 'O Super Admin é da Systa: tem acesso a tudo e não recebe perfis.';
   if (user.id === conectadoId) return 'Ninguém altera os próprios perfis. Peça a outro Administrador.';
   return undefined;
 }

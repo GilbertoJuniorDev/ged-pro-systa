@@ -6,7 +6,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
-import { Department, ROLE } from '@ged/database';
+import { Department } from '@ged/database';
 import type { Dossie } from '@ged/database';
 import type { JwtPayload, PermissaoDoDepartamento } from '@ged/types';
 import { ClassesService } from '../classes/classes.service';
@@ -24,7 +24,7 @@ const modoRed = { permite: jest.fn(async (modos: readonly string[]) => modos.inc
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
   email: 'user@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 
@@ -64,7 +64,7 @@ describe('DossiesService', () => {
   let mockRepository: jest.Mocked<IDossieRepository>;
   let mockDepartmentRepository: { findOne: jest.Mock };
   let mockArquivoRepository: { findById: jest.Mock; findAdicionais: jest.Mock };
-  // Onde o VIEWER tem perfil, e o que ele permite; sem dizer, tudo menos "Acessar sigilosos".
+  // Onde o usuário comum tem perfil, e o que ele permite; sem dizer, tudo menos "Acessar sigilosos".
   let departamentos: readonly string[];
   let permissoes: readonly PermissaoDoDepartamento[] | undefined;
   let mockClassesService: jest.Mocked<Pick<ClassesService, 'resolverClassificacao'>>;
@@ -105,7 +105,7 @@ describe('DossiesService', () => {
         { provide: DOSSIE_REPOSITORY, useValue: mockRepository },
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         { provide: ARQUIVO_REPOSITORY, useValue: mockArquivoRepository },
-        contaDoTokenEm(() => departamentos, () => permissoes),
+        contaDoTokenEm((sub) => (sub === 'user-1' ? 'TODOS' : departamentos), () => permissoes),
         { provide: ClassesService, useValue: mockClassesService },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
       ],
@@ -116,8 +116,8 @@ describe('DossiesService', () => {
 
   describe('findAll', () => {
     it.each([
-      ['an ADMIN', makeJwtPayload({ role: ROLE.ADMIN }), []],
-      ['a VIEWER', makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }), ['dept-1']],
+      ['an Administrador', makeJwtPayload(), 'TODOS' as const],
+      ['a common user', makeJwtPayload({ sub: 'viewer-1' }), ['dept-1']],
     ])('should ask the repository for the filters as seen by %s', async (_quem, user, onde) => {
       const page = { data: [makeDossie()], total: 1, page: 1, limit: 20 };
       mockRepository.findAll.mockResolvedValue(page);
@@ -135,20 +135,20 @@ describe('DossiesService', () => {
 
       const result = await service.countDocumentsByDossie(
         ['dossie-1'],
-        makeJwtPayload({ role: ROLE.ADMIN }),
+        makeJwtPayload(),
       );
 
       expect(result.get('dossie-1')).toBe(5);
       expect(mockRepository.countDocumentsByDossie).toHaveBeenCalledWith(
         ['dossie-1'],
-        acessoDoToken(makeJwtPayload({ role: ROLE.ADMIN })),
+        acessoDoToken(makeJwtPayload()),
       );
     });
 
     it('should count what a non-privileged user sees through their departamentos', async () => {
       mockRepository.countDocumentsByDossie.mockResolvedValue(new Map());
 
-      const viewer = makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER });
+      const viewer = makeJwtPayload({ sub: 'viewer-1' });
       await service.countDocumentsByDossie(['dossie-1'], viewer);
 
       expect(mockRepository.countDocumentsByDossie).toHaveBeenCalledWith(
@@ -174,22 +174,22 @@ describe('DossiesService', () => {
       await expect(service.findOne('non-existent', makeJwtPayload())).rejects.toThrow(NotFoundException);
     });
 
-    it('should return the dossiê for a VIEWER of the same departamento', async () => {
+    it('should return the dossiê for a common user of the same departamento', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-1' }));
 
       const result = await service.findOne(
         'dossie-1',
-        makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER }),
+        makeJwtPayload({ sub: 'viewer-1' }),
       );
 
       expect(result.departamentoId).toBe('dept-1');
     });
 
-    it('should throw NotFoundException when a VIEWER accesses a dossiê outside their departamentos', async () => {
+    it('should throw NotFoundException when a common user accesses a dossiê outside their departamentos', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-2' }));
 
       await expect(
-        service.findOne('dossie-1', makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER })),
+        service.findOne('dossie-1', makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(NotFoundException);
     });
   });
@@ -326,11 +326,11 @@ describe('DossiesService', () => {
       expect(mockRepository.update).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException when a VIEWER updates a dossiê outside their departamentos', async () => {
+    it('should throw NotFoundException when a common user updates a dossiê outside their departamentos', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-2' }));
 
       await expect(
-        service.update('dossie-1', { nome: 'Outro' }, makeJwtPayload({ role: ROLE.VIEWER })),
+        service.update('dossie-1', { nome: 'Outro' }, makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(NotFoundException);
       expect(mockRepository.update).not.toHaveBeenCalled();
     });
@@ -410,7 +410,7 @@ describe('DossiesService', () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ classeId: 'classe-1' }));
 
       await expect(
-        service.update('dossie-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.VIEWER })),
+        service.update('dossie-1', { classeId: 'classe-2' }, makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(new ForbiddenException('Você não tem permissão para classificar este dossiê'));
       expect(mockRepository.reclassificar).not.toHaveBeenCalled();
     });
@@ -423,7 +423,7 @@ describe('DossiesService', () => {
         temporalidadeId: 't-2',
       });
 
-      await service.update('dossie-1', { classeId: 'classe-2' }, makeJwtPayload({ role: ROLE.VIEWER }));
+      await service.update('dossie-1', { classeId: 'classe-2' }, makeJwtPayload({ sub: 'viewer-1' }));
 
       expect(mockRepository.reclassificar).toHaveBeenCalledWith('dossie-1', 'classe-2', 't-2');
     });
@@ -458,11 +458,11 @@ describe('DossiesService', () => {
       expect(mockRepository.delete).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException when a VIEWER removes a dossiê outside their departamentos', async () => {
+    it('should throw NotFoundException when a common user removes a dossiê outside their departamentos', async () => {
       mockRepository.findById.mockResolvedValue(makeDossie({ departamentoId: 'dept-2' }));
 
       await expect(
-        service.remove('dossie-1', makeJwtPayload({ role: ROLE.VIEWER })),
+        service.remove('dossie-1', makeJwtPayload({ sub: 'viewer-1' })),
       ).rejects.toThrow(NotFoundException);
       expect(mockRepository.delete).not.toHaveBeenCalled();
     });

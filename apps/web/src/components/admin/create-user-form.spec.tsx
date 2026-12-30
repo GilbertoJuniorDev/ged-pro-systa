@@ -9,7 +9,7 @@ jest.mock('next/navigation', () => ({
 
 jest.mock('next-auth/react', () => ({
   useSession: jest.fn().mockReturnValue({
-    data: { user: { role: 'ADMIN', accessToken: 'test-token' } },
+    data: { user: { accessToken: 'test-token' } },
     status: 'authenticated',
   }),
 }));

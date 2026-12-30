@@ -25,7 +25,7 @@ const desenhar = (tela: ReactElement) => render(<QueryClientProvider client={new
 beforeEach(() => {
   jest.resetAllMocks();
   (auth as jest.Mock).mockResolvedValue({
-    user: { name: 'Maria', role: 'VIEWER', accessToken: 't', departamentoAtivo: null, temDepartamentos: true },
+    user: { name: 'Maria', accessToken: 't', departamentoAtivo: null, temDepartamentos: true },
   });
 });
 
@@ -50,8 +50,8 @@ describe('SelecionarDepartamentoPage', () => {
 
   it.each<[string, Partial<MeResponseDto>, string]>([
     ['who only manages departamentos', { permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'] }, '/configuracoes'],
-    ['an Administrador of an instance without departamentos', { role: 'ADMIN', permissoesDaEmpresa: ['ACESSAR_TODOS_DEPARTAMENTOS', 'GERENCIAR_DEPARTAMENTOS'] }, '/admin/departamentos'],
-    ['the Super Admin of an instance without departamentos', { role: 'SUPER_ADMIN' }, '/admin/departamentos'],
+    ['an Administrador of an instance without departamentos', { permissoesDaEmpresa: ['ACESSAR_TODOS_DEPARTAMENTOS', 'GERENCIAR_DEPARTAMENTOS'] }, '/admin/departamentos'],
+    ['the Super Admin of an instance without departamentos', { superAdmin: true }, '/admin/departamentos'],
   ])('should offer the way to the Configurações to %s', async (_caso, perfil, href) => {
     get.mockResolvedValue(perfilCom([], perfil));
     desenhar(await SelecionarDepartamentoPage());

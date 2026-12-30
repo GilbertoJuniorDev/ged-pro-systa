@@ -39,7 +39,7 @@ interface Caso {
 const CASOS: readonly Caso[] = [
   {
     nome: 'Super Admin no GED',
-    user: { role: 'SUPER_ADMIN', modoUso: 'GED' },
+    user: { superAdmin: true, modoUso: 'GED' },
     permissoes: TUDO_NO_DEPARTAMENTO,
     raiz: [...RAIZ, 'Gestão documental', PORTAL, 'Configurações'],
     gestao: GESTAO,
@@ -50,7 +50,7 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'Super Admin no RED',
-    user: { role: 'SUPER_ADMIN', modoUso: 'RED' },
+    user: { superAdmin: true, modoUso: 'RED' },
     permissoes: TUDO_NO_DEPARTAMENTO,
     raiz: [...RAIZ, PORTAL, 'Configurações'],
     gestao: [],
@@ -61,7 +61,7 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'administrador no GED',
-    user: { role: 'ADMIN', modoUso: 'GED', permissoesDaEmpresa: PERMISSOES_DA_EMPRESA },
+    user: { modoUso: 'GED', permissoesDaEmpresa: PERMISSOES_DA_EMPRESA },
     permissoes: TUDO_NO_DEPARTAMENTO,
     raiz: [...RAIZ, 'Gestão documental', PORTAL, 'Configurações'],
     gestao: GESTAO,
@@ -72,7 +72,7 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'usuário com as permissões, no GED',
-    user: { role: 'VIEWER', modoUso: 'GED' },
+    user: { modoUso: 'GED' },
     permissoes: PERMISSOES,
     raiz: [...RAIZ, 'Gestão documental', PORTAL, 'Configurações'],
     gestao: GESTAO,
@@ -80,7 +80,7 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'usuário sem as permissões, no GED',
-    user: { role: 'VIEWER', modoUso: 'GED' },
+    user: { modoUso: 'GED' },
     permissoes: ['VISUALIZAR'],
     raiz: ['Dashboard', 'Acervo', 'Arquivos', PORTAL, 'Configurações'],
     gestao: [],
@@ -88,7 +88,7 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'quem só transfere, no GED',
-    user: { role: 'VIEWER', modoUso: 'GED' },
+    user: { modoUso: 'GED' },
     permissoes: ['VISUALIZAR', 'TRANSFERIR_RECOLHER'],
     raiz: ['Dashboard', 'Acervo', 'Arquivos', 'Gestão documental', PORTAL, 'Configurações'],
     gestao: ['Transferências'],
@@ -96,7 +96,7 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'usuário com as permissões, no RED',
-    user: { role: 'VIEWER', modoUso: 'RED' },
+    user: { modoUso: 'RED' },
     permissoes: PERMISSOES,
     raiz: [...RAIZ, PORTAL, 'Configurações'],
     gestao: [],
@@ -104,35 +104,35 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'quem só gerencia departamentos',
-    user: { role: 'VIEWER', modoUso: 'GED', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'] },
+    user: { modoUso: 'GED', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'] },
     raiz: ['Dashboard', PORTAL, 'Configurações'],
     gestao: [],
     configuracoes: ['Departamentos', 'Sobre'],
   },
   {
     nome: 'quem só consulta a Auditoria',
-    user: { role: 'VIEWER', modoUso: 'RED', permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'] },
+    user: { modoUso: 'RED', permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'] },
     raiz: ['Dashboard', PORTAL, 'Configurações'],
     gestao: [],
     configuracoes: ['Auditoria', 'Sobre'],
   },
   {
     nome: 'quem só troca o Modo de uso',
-    user: { role: 'VIEWER', modoUso: 'GED', permissoesDaEmpresa: ['TROCAR_MODO_USO'] },
+    user: { modoUso: 'GED', permissoesDaEmpresa: ['TROCAR_MODO_USO'] },
     raiz: ['Dashboard', PORTAL, 'Configurações'],
     gestao: [],
     configuracoes: ['Empresa e modo de uso', 'Sobre'],
   },
   {
     nome: 'quem só mantém o plano, sem abrir o Acervo',
-    user: { role: 'VIEWER', modoUso: 'GED', permissoesDaEmpresa: ['GERENCIAR_CLASSIFICACAO'] },
+    user: { modoUso: 'GED', permissoesDaEmpresa: ['GERENCIAR_CLASSIFICACAO'] },
     raiz: ['Dashboard', PORTAL, 'Configurações'],
     gestao: [],
     configuracoes: ['Plano de Classificação', 'Tabela de Temporalidade', 'Sobre'],
   },
   {
     nome: 'usuário sem departamento',
-    user: { role: 'VIEWER', modoUso: 'GED' },
+    user: { modoUso: 'GED' },
     raiz: ['Dashboard', PORTAL, 'Configurações'],
     gestao: [],
     configuracoes: ['Sobre'],
@@ -148,7 +148,7 @@ function abrir(tela: ReactElement, { user, permissoes }: Caso, pathname = '/') {
   render(tela, comPerfil(perfilCom(permissoes ? [{ ...FIN, permissoes }] : [])));
 }
 
-const barra = ({ user }: Caso) => <Sidebar user={{ role: String(user['role']) }} isOpen onClose={jest.fn()} />;
+const barra = ({ user }: Caso) => <Sidebar user={{ superAdmin: user['superAdmin'] === true }} isOpen onClose={jest.fn()} />;
 
 const nome = (el: HTMLElement) => el.getAttribute('aria-label') ?? el.textContent ?? '';
 const nomes = (els: readonly HTMLElement[]) => els.map(nome);

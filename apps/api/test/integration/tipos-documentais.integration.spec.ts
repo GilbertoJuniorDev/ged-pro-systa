@@ -27,7 +27,7 @@ describe('Tipos documentais (integration)', () => {
   let tipos: InMemoryTipoDocumentalRepository;
 
   function token(quem: 'gestora' | 'leitora' = 'gestora'): string {
-    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local' })}`;
   }
 
   function http(): ReturnType<typeof request> {

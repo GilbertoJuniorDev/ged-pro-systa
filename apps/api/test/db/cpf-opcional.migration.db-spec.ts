@@ -8,6 +8,8 @@ import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 // e em bancos próprios. A retirada não tem volta: o resto de cada pessoa precisa sair intacto.
 
 const MIGRATION = 'CpfOpcional1782951081000';
+// Estes testes leem e gravam o papel, que esta migration tira.
+const SAIDA_DO_PAPEL = 'RemoverModeloAntigo1782951096000';
 
 interface Pessoa {
   readonly id: string;
@@ -49,7 +51,7 @@ describe('CpfOpcional em uma instalação nova', () => {
 
   beforeAll(async () => {
     banco = await createEmptyDatabase('cpf_novo');
-    await banco.migrar();
+    await banco.migrar(SAIDA_DO_PAPEL);
     repositorio = new PhysicalPersonRepository(banco.dataSource.getRepository(PhysicalPerson));
   });
 
@@ -105,7 +107,7 @@ describe('CpfOpcional em uma instalação com pessoas', () => {
       [JSON.stringify(DADOS_ANTIGOS)],
     );
     antes = await pessoas(banco.dataSource);
-    await banco.migrar();
+    await banco.migrar(SAIDA_DO_PAPEL);
   });
 
   afterAll(async () => {

@@ -62,7 +62,6 @@ const renderizar = (barra: React.ReactElement) => render(barra, comPerfil(perfil
 const defaultUser = {
   name: 'Test User',
   email: 'test@example.com',
-  role: 'VIEWER',
 };
 
 describe('Sidebar', () => {
@@ -188,7 +187,7 @@ describe('Sidebar', () => {
 
   it('should leave Minha assinatura to the user menu', () => {
     mockUsePathname.mockReturnValue('/');
-    renderizar(<Sidebar user={{ ...defaultUser, role: 'SUPER_ADMIN' }} isOpen={false} onClose={jest.fn()} />);
+    renderizar(<Sidebar user={{ ...defaultUser, superAdmin: true }} isOpen={false} onClose={jest.fn()} />);
 
     expect(screen.queryByText(/minha assinatura/i)).not.toBeInTheDocument();
   });
@@ -208,10 +207,10 @@ describe('Sidebar', () => {
     ['/sobre', 'Sobre'],
   ])('should mark a single item on %s: %s', (pathname, label) => {
     mockUser = {
-      ...mockUser, role: 'ADMIN', permissoesDaEmpresa: ['GERENCIAR_USUARIOS_PERFIS', 'EDITAR_CONFIGURACOES'],
+      ...mockUser, permissoesDaEmpresa: ['GERENCIAR_USUARIOS_PERFIS', 'EDITAR_CONFIGURACOES'],
     };
     mockUsePathname.mockReturnValue(pathname);
-    renderizar(<Sidebar user={{ ...defaultUser, role: 'ADMIN' }} isOpen onClose={jest.fn()} />);
+    renderizar(<Sidebar user={{ ...defaultUser }} isOpen onClose={jest.fn()} />);
 
     const gaveta = within(screen.getByRole('dialog', { name: 'Menu' }));
     const marcados = gaveta.getAllByRole('link', { current: 'page' });

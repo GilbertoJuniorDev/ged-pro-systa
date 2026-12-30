@@ -90,7 +90,7 @@ beforeEach(() => {
     id: 'maria',
     sub: 'maria',
     accessToken: 't',
-    role: 'VIEWER',
+    superAdmin: false,
     modoUso: 'RED',
     permissoesDaEmpresa: [],
     departamentoAtivo: FIN,

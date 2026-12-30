@@ -65,7 +65,7 @@ export class UsersController {
 
   @Get()
   async findAll(@CurrentUser() currentUser: JwtPayload): Promise<UserResponseDto[]> {
-    const users = await this.usersService.findAll(currentUser.role);
+    const users = await this.usersService.findAll(currentUser);
     const departmentsByUser = await this.userDepartmentsService.findByUserIds(
       users.map((user) => user.id),
     );
@@ -107,7 +107,7 @@ export class UsersController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<UserResponseDto> {
-    const user = await this.usersService.findVisivel(id, currentUser.role);
+    const user = await this.usersService.findVisivel(id, currentUser);
     if (!user) throw new NotFoundException('Usuário não encontrado');
     return this.responder(user);
   }

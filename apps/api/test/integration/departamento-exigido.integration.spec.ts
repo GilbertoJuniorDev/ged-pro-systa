@@ -77,7 +77,6 @@ const DA_INSTALACAO = [
   'GET /arquivos/departamentos',
   // Configurações › Endereçamento.
   'GET /arquivos/no-local/:enderecamentoId',
-  'GET /dashboard/admin-summary',
   // A seleção de departamento, antes de haver um escolhido: percorre os departamentos ativos da própria
   // pessoa, e não recebe departamento no pedido.
   'GET /dashboard/pendencias',
@@ -87,7 +86,7 @@ const DA_INSTALACAO = [
 const FORA_DO_ACERVO = [
   'admin/appearance/portal', 'admin/appearance/system', 'audit-logs', 'auth', 'classes', 'company',
   'company/addresses', 'company/cnaes', 'company/emails', 'company/phones', 'convites', 'departments', 'enderecamentos',
-  'error-logs', 'modo-uso', 'modules', 'perfis', 'permissions', 'public/appearance', 'public/documents',
+  'error-logs', 'modo-uso', 'perfis', 'public/appearance', 'public/documents',
   'public/modo-uso', 'subscription', 'system', 'system-settings', 'tipos-documentais', 'users',
   'users/:userId/physical-person',
 ];

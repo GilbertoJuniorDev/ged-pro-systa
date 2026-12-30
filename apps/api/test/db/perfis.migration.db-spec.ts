@@ -8,6 +8,8 @@ import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 // bancos próprios: uma instalação nova e uma com usuários do modelo antigo.
 
 const MIGRATION = 'CreatePerfis1782951080000';
+// Estes testes leem e gravam o papel, que esta migration tira.
+const SAIDA_DO_PAPEL = 'RemoverModeloAntigo1782951096000';
 
 /** As matrizes da spec, transcritas. */
 const PRONTOS = {
@@ -38,7 +40,7 @@ describe('CreatePerfis em uma instalação nova', () => {
 
   beforeAll(async () => {
     banco = await createEmptyDatabase('perfis_novo');
-    await banco.migrar();
+    await banco.migrar(SAIDA_DO_PAPEL);
   });
 
   afterAll(async () => {
@@ -160,7 +162,7 @@ describe('CreatePerfis em uma instalação com usuários', () => {
       usuarios['Comum'],
       permissao,
     ]);
-    await banco.migrar();
+    await banco.migrar(SAIDA_DO_PAPEL);
   });
 
   afterAll(async () => {
@@ -171,7 +173,7 @@ describe('CreatePerfis em uma instalação com usuários', () => {
     expect(await situacao()).toEqual(ESPERADO);
   });
 
-  it('should keep the permissões of the old model, which still decide the access', async () => {
+  it('should not touch the permissões of the old model', async () => {
     const antigas = await query(`SELECT "usuario_id" FROM "user_permissions"`);
 
     expect(antigas).toEqual([{ usuario_id: usuarios['Comum'] }]);
