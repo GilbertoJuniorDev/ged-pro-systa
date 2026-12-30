@@ -35,12 +35,6 @@ export interface DashboardDocumentosPorMesRow {
   readonly total: number;
 }
 
-export interface DashboardDepartamentoCountRow {
-  readonly departamentoId: string;
-  readonly departamentoNome: string;
-  readonly totalDocumentos: number;
-}
-
 export interface DashboardFiltro {
   // De quem é o Dashboard: conta só o que a pessoa vê.
   readonly acesso: Acesso;
@@ -73,7 +67,4 @@ export interface IDashboardRepository {
     filtro: DashboardFiltro,
     desdeMes: string,
   ): Promise<DashboardDocumentosPorMesRow[]>;
-  countPorDepartamento(acesso: Acesso): Promise<DashboardDepartamentoCountRow[]>;
-  countUsuariosAtivos(): Promise<number>;
-  countDepartamentos(): Promise<number>;
 }

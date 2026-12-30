@@ -17,7 +17,6 @@ import {
   DashboardSummaryRedResponseDto,
 } from './dto/dashboard-summary-response.dto';
 import type { DashboardSummaryResponseDto } from './dto/dashboard-summary-response.dto';
-import { DashboardAdminSummaryResponseDto } from './dto/dashboard-admin-summary-response.dto';
 
 // Janela do gráfico "documentos criados por mês" no summary: mês atual + 5 anteriores.
 const MESES_HISTORICO = 6;
@@ -108,22 +107,6 @@ export class DashboardService {
       documentosPorDestinacaoFinal,
       documentosPorClasse: classes,
       documentosSemClasse: semClasse,
-    });
-  }
-
-  async getAdminSummary(user: JwtPayload): Promise<DashboardAdminSummaryResponseDto> {
-    const acesso = await this.contaAtual.acesso(user);
-    const [documentosPorDepartamento, totalUsuariosAtivos, totalDepartamentos] =
-      await Promise.all([
-        this.dashboardRepository.countPorDepartamento(acesso),
-        this.dashboardRepository.countUsuariosAtivos(),
-        this.dashboardRepository.countDepartamentos(),
-      ]);
-
-    return new DashboardAdminSummaryResponseDto({
-      documentosPorDepartamento,
-      totalUsuariosAtivos,
-      totalDepartamentos,
     });
   }
 

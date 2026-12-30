@@ -32,7 +32,6 @@ import { DashboardService } from '@/modules/dashboard/dashboard.service';
 import {
   DASHBOARD_REPOSITORY,
   type DashboardClasseCounts,
-  type DashboardDepartamentoCountRow,
   type DashboardDestinacaoFinalCounts,
   type DashboardDocumentosPorMesRow,
   type DashboardFaseCounts,
@@ -201,18 +200,6 @@ class InMemoryDashboardRepository implements IDashboardRepository {
     _desdeMes: string,
   ): Promise<DashboardDocumentosPorMesRow[]> {
     return Promise.resolve([]);
-  }
-
-  countPorDepartamento(): Promise<DashboardDepartamentoCountRow[]> {
-    return Promise.resolve([]);
-  }
-
-  countUsuariosAtivos(): Promise<number> {
-    return Promise.resolve(0);
-  }
-
-  countDepartamentos(): Promise<number> {
-    return Promise.resolve(0);
   }
 }
 

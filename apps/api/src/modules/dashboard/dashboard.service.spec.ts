@@ -77,9 +77,6 @@ describe('DashboardService', () => {
       sumArmazenamentoBytes: jest.fn(),
       sumArmazenamentoEmpresaBytes: jest.fn(),
       countCriadosPorMes: jest.fn(),
-      countPorDepartamento: jest.fn(),
-      countUsuariosAtivos: jest.fn(),
-      countDepartamentos: jest.fn(),
     };
     subscriptionService = { findSingletonOrNull: jest.fn(async () => null) };
     modoUso = MODO_USO.GED;
@@ -280,29 +277,6 @@ describe('DashboardService', () => {
       await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }), 'dept-1');
 
       expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(NO_DEPT_1, desdeMes);
-    });
-  });
-
-  describe('getAdminSummary', () => {
-    it('assembles documentosPorDepartamento, totalUsuariosAtivos and totalDepartamentos counting the Documentos for who asks', async () => {
-      dashboardRepository.countPorDepartamento.mockResolvedValue([
-        { departamentoId: 'dept-1', departamentoNome: 'Financeiro', totalDocumentos: 12 },
-      ]);
-      dashboardRepository.countUsuariosAtivos.mockResolvedValue(8);
-      dashboardRepository.countDepartamentos.mockResolvedValue(3);
-
-      const result = await service.getAdminSummary(makeJwtPayload());
-
-      expect(dashboardRepository.countPorDepartamento).toHaveBeenCalledWith(NO_DEPT_1.acesso);
-      expect(dashboardRepository.countUsuariosAtivos).toHaveBeenCalledWith();
-      expect(dashboardRepository.countDepartamentos).toHaveBeenCalledWith();
-      expect(result).toEqual({
-        documentosPorDepartamento: [
-          { departamentoId: 'dept-1', departamentoNome: 'Financeiro', totalDocumentos: 12 },
-        ],
-        totalUsuariosAtivos: 8,
-        totalDepartamentos: 3,
-      });
     });
   });
 });

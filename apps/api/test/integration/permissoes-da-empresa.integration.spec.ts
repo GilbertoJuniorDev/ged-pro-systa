@@ -144,7 +144,6 @@ const EXIGE: readonly (readonly [readonly PermissaoDaEmpresa[], readonly Rota[]]
   ]],
   [['CONSULTAR_AUDITORIA'], [['GET', '/audit-logs']]],
   // Conta os documentos de todos os departamentos.
-  [['ACESSAR_TODOS_DEPARTAMENTOS'], [['GET', '/dashboard/admin-summary']]],
 ];
 
 /** Para preencher formulários e saber o modo, basta estar logado. */

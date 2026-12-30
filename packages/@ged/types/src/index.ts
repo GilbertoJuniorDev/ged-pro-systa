@@ -1368,18 +1368,6 @@ export interface DashboardSummaryGedDto extends DashboardSummaryBaseDto {
 /** Resumo do Dashboard: o conjunto de KPIs depende do Modo de uso (`modoUso`). */
 export type DashboardSummaryDto = DashboardSummaryRedDto | DashboardSummaryGedDto;
 
-export interface DashboardDepartamentoCount {
-  readonly departamentoId: string;
-  readonly departamentoNome: string;
-  readonly totalDocumentos: number;
-}
-
-export interface DashboardAdminSummaryDto {
-  readonly documentosPorDepartamento: readonly DashboardDepartamentoCount[];
-  readonly totalUsuariosAtivos: number;
-  readonly totalDepartamentos: number;
-}
-
 // ── Appearance — customização visual do sistema e do portal público ────
 // (ambas singleton, single-tenant — mesma lógica de Company/Subscription)
 

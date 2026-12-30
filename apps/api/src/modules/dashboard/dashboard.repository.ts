@@ -5,12 +5,10 @@ import {
   NIVEL_ACESSO,
   Arquivo,
   Classe,
-  Department,
   DESTINACAO_FINAL,
   Document,
   DOCUMENT_FASE,
   Dossie,
-  User,
 } from '@ged/database';
 import type { NivelAcesso, DestinacaoFinal, DocumentFase } from '@ged/database';
 import { FILTRO_VALIDADE } from '@ged/types';
@@ -27,7 +25,6 @@ import { aplicarFiltroDeDossies } from '../dossies/filtro-dossies';
 import type {
   DashboardClasseCounts,
   DashboardNivelAcessoCounts,
-  DashboardDepartamentoCountRow,
   DashboardDestinacaoFinalCounts,
   DashboardDocumentosPorMesRow,
   DashboardFaseCounts,
@@ -69,12 +66,6 @@ interface CriadosPorMesRow {
   readonly total: string;
 }
 
-interface PorDepartamentoRow {
-  readonly departamentoId: string;
-  readonly departamentoNome: string;
-  readonly totalDocumentos: string;
-}
-
 @Injectable()
 export class DashboardRepository implements IDashboardRepository {
   constructor(
@@ -82,10 +73,6 @@ export class DashboardRepository implements IDashboardRepository {
     private readonly documentRepo: Repository<Document>,
     @InjectRepository(Arquivo)
     private readonly arquivoRepo: Repository<Arquivo>,
-    @InjectRepository(Department)
-    private readonly departmentRepo: Repository<Department>,
-    @InjectRepository(User)
-    private readonly userRepo: Repository<User>,
     @InjectRepository(Dossie)
     private readonly dossieRepo: Repository<Dossie>,
   ) {}
@@ -290,30 +277,5 @@ export class DashboardRepository implements IDashboardRepository {
 
     const rows = await qb.getRawMany<CriadosPorMesRow>();
     return rows.map((row) => ({ mes: row.mes, total: Number(row.total) }));
-  }
-
-  async countPorDepartamento(acesso: Acesso): Promise<DashboardDepartamentoCountRow[]> {
-    const rows = await this.documentos({ acesso })
-      .innerJoin('document.departamento', 'department')
-      .select('department.id', 'departamentoId')
-      .addSelect('department.nome', 'departamentoNome')
-      .addSelect('COUNT(document.id)', 'totalDocumentos')
-      .groupBy('department.id')
-      .addGroupBy('department.nome')
-      .getRawMany<PorDepartamentoRow>();
-
-    return rows.map((row) => ({
-      departamentoId: row.departamentoId,
-      departamentoNome: row.departamentoNome,
-      totalDocumentos: Number(row.totalDocumentos),
-    }));
-  }
-
-  countUsuariosAtivos(): Promise<number> {
-    return this.userRepo.count({ where: { isActive: true } });
-  }
-
-  countDepartamentos(): Promise<number> {
-    return this.departmentRepo.count();
   }
 }

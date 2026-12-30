@@ -141,7 +141,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     const naoUsado = {} as never;
     const repo = <T extends object>(entidade: new () => T) => manager.getRepository(entidade);
     dashboard = new DashboardService(
-      new DashboardRepository(repo(Document), repo(Arquivo), repo(Department), repo(User), repo(Dossie)),
+      new DashboardRepository(repo(Document), repo(Arquivo), repo(Dossie)),
       modo,
       { findSingletonOrNull: () => Promise.resolve(null) } as never,
       conta,

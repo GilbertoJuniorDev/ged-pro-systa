@@ -77,7 +77,6 @@ const DA_INSTALACAO = [
   'GET /arquivos/departamentos',
   // Configurações › Endereçamento.
   'GET /arquivos/no-local/:enderecamentoId',
-  'GET /dashboard/admin-summary',
 ];
 
 /** Os demais controllers não leem nem criam itens do Acervo para as telas de trabalho. */

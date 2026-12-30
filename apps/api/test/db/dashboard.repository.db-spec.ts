@@ -163,8 +163,6 @@ describe('DashboardRepository (Postgres)', () => {
     repository = new DashboardRepository(
       manager.getRepository(Document),
       manager.getRepository(Arquivo),
-      manager.getRepository(Department),
-      manager.getRepository(User),
       manager.getRepository(Dossie),
     );
     seed = new Seed(manager);
@@ -315,9 +313,6 @@ describe('DashboardRepository (Postgres)', () => {
         () => repository.sumArmazenamentoBytes(filtro),
         () => repository.sumArmazenamentoEmpresaBytes(),
         () => repository.countCriadosPorMes(filtro, '2026-01'),
-        () => repository.countPorDepartamento(filtro.acesso),
-        () => repository.countUsuariosAtivos(),
-        () => repository.countDepartamentos(),
       ];
       for (const consulta of consultas) {
         await expect(consulta()).resolves.toBeDefined();

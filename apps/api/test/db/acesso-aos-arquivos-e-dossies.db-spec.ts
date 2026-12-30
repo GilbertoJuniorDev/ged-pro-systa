@@ -77,7 +77,7 @@ describe('Acesso aos Arquivos e Dossiês: a decisão e o espelho em SQL (Postgre
     dossies = new DossiesService(
       repositorioDeDossies, naoUsado, repositorioDeArquivos, naoUsado, naoUsado, naoUsado, conta,
     );
-    dashboard = new DashboardRepository(repo(Document), repo(Arquivo), repo(Department), repo(User), repo(Dossie));
+    dashboard = new DashboardRepository(repo(Document), repo(Arquivo), repo(Dossie));
   });
 
   afterAll(async () => {
