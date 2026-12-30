@@ -218,9 +218,9 @@ export class AppDeDocumentos {
         {
           provide: AuditLogsRepository,
           useValue: {
-            create: (dados: CreateAuditLogData) => {
-              this.auditoria(dados);
-              return Promise.resolve(this.registro(dados));
+            create: async (dados: CreateAuditLogData) => {
+              await this.auditoria(dados);
+              return this.registro(dados);
             },
             findAll: (filtro: AuditLogFilter) => Promise.resolve(this.registros(filtro)),
           },

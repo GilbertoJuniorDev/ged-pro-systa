@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { Logger } from '@nestjs/common';
 import { Classe, Department, Dossie, Temporalidade } from '@ged/database';
 import { ACOES_NO_DOCUMENTO, type CodigoPermissao } from '@ged/types';
 import { AppDeDocumentos, TIPO_DOCUMENTAL_ID, idDoCaso as caso } from '../fakes/app-de-documentos';
@@ -68,6 +69,17 @@ describe('Protocolar e editar Documentos (integration)', () => {
         if (em(c.veem, nome)) expect({ nome, acoes: body.acoes }).toEqual({ nome, acoes });
         if (editar.status === 200) expect({ nome, acoes: editar.body.acoes }).toEqual({ nome, acoes });
       }
+    });
+
+    it('should answer what was done, and log the failure, when the audit record cannot be written', async () => {
+      const erro = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      app.auditoria.mockRejectedValueOnce(new Error('banco fora do ar'));
+
+      await alterar(caso('Público'), 'gestor no dono', { nome: 'Novo' }).expect(200);
+
+      expect(erro.mock.calls).toEqual([[expect.stringContaining('banco fora do ar')]]);
+      expect(erro.mock.calls).toEqual([[expect.stringContaining('ATUALIZAR_DOCUMENTO')]]);
+      erro.mockRestore();
     });
 
     it('should answer for a hidden Documento exactly what it answers for none', async () => {
