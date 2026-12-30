@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+import { ForbiddenException, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CABECALHO_DEPARTAMENTO_ATIVO } from '@ged/types';
@@ -6,6 +6,7 @@ import { randomUUID } from 'crypto';
 import helmet from 'helmet';
 import type { NextFunction, Request, Response } from 'express';
 import { TransformInterceptor } from '../common/interceptors/transform.interceptor';
+import { EntradaPipe } from '../common/pipes/entrada.pipe';
 import type { Env } from './env.validation';
 
 // Configuração HTTP da aplicação, a mesma no bootstrap e nos testes. A ordem dos
@@ -27,7 +28,7 @@ export function configurarHttp(app: NestExpressApplication): void {
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error(`CORS: origin '${origin}' not allowed`));
+        callback(new ForbiddenException('Origem não permitida', { cause: new Error(`Origem recusada: ${origin}`) }));
       }
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -48,6 +49,7 @@ export function configurarHttp(app: NestExpressApplication): void {
   });
 
   app.useGlobalPipes(
+    new EntradaPipe(),
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,

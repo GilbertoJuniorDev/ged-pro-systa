@@ -1,18 +1,43 @@
-import { HttpException } from '@nestjs/common';
+import { BadRequestException, HttpException } from '@nestjs/common';
+import { QueryFailedError } from 'typeorm';
+
+/** Recusas do Postgres ao valor recebido, e não à consulta: a validação da rota o deixou passar. */
+const VALORES_RECUSADOS: ReadonlySet<unknown> = new Set([
+  '22001', // texto maior que a coluna
+  '22003', // número fora do intervalo
+  '22007', // data malformada
+  '22008', // data fora do intervalo
+  '22021', // texto que o banco não grava
+  '22P02', // id, número ou opção malformados
+  '22P05', // o mesmo, dentro de um JSON
+  '23502', // nulo onde não se aceita
+]);
+const REFERENCIA_QUE_NAO_EXISTE = '23503';
 
 /**
- * O Express recusa um pedido (corpo grande demais, charset desconhecido) com um erro que não
- * é do Nest, mas traz o status e diz com `expose` que a mensagem foi escrita para o cliente.
- * Vira a exceção HTTP equivalente; qualquer outro valor volta como veio.
+ * O que o pedido errou, mas chega como erro de outra camada, vira a exceção HTTP equivalente;
+ * qualquer outro valor volta como veio. São dois casos: o Express recusa um pedido (corpo grande
+ * demais, charset desconhecido) com um erro que traz o status e diz com `expose` que a mensagem foi
+ * escrita para o cliente; e o banco recusa um valor, com uma mensagem que fica só no log.
  */
 export function comoExcecaoHttp(lancado: unknown): unknown {
-  return ehErroDoPedido(lancado)
-    ? new HttpException(lancado.message, lancado.status, { cause: lancado })
-    : lancado;
+  if (ehErroDoPedido(lancado)) return new HttpException(lancado.message, lancado.status, { cause: lancado });
+  const recusa = lancado instanceof QueryFailedError ? recusaDoBanco(lancado) : undefined;
+  return recusa === undefined ? lancado : new BadRequestException(recusa, { cause: lancado });
 }
 
 function ehErroDoPedido(erro: unknown): erro is Error & { readonly status: number } {
   if (!(erro instanceof Error) || erro instanceof HttpException) return false;
   if (!('expose' in erro) || erro.expose !== true) return false;
   return 'status' in erro && typeof erro.status === 'number' && erro.status >= 400 && erro.status < 500;
+}
+
+function recusaDoBanco({ driverError, query }: QueryFailedError): string | undefined {
+  const code: unknown = 'code' in driverError ? driverError.code : undefined;
+  if (VALORES_RECUSADOS.has(code)) return 'Um dos valores enviados não é aceito. Confira os dados e tente de novo.';
+  // Num DELETE, o mesmo código diz que o item removido está em uso.
+  if (code === REFERENCIA_QUE_NAO_EXISTE && !query.startsWith('DELETE')) {
+    return 'Um dos itens escolhidos não existe mais. Atualize a página e tente de novo.';
+  }
+  return undefined;
 }

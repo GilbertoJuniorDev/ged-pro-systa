@@ -19,6 +19,7 @@ import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/m
 import { formatBytes } from '@ged/utils';
 import { memoryStorage } from 'multer';
 import type { Observable } from 'rxjs';
+import { exigirTextoQueSeGrava } from '../pipes/entrada.pipe';
 import { LIMITES_PADRAO_DE_UPLOAD, type VariavelDeLimite } from '../../config/env.validation';
 
 /** Para `MulterModule.registerAsync`: o limite de tamanho do módulo vem da configuração validada. */
@@ -70,7 +71,13 @@ export function UploadComLimite({ campo, variavel, oQue, multer }: OpcoesDeUploa
 
     override async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
       try {
-        return await super.intercept(context, next);
+        return await super.intercept(context, {
+          handle: () => {
+            const { file } = context.switchToHttp().getRequest<{ readonly file?: { readonly originalname: string } }>();
+            if (file) exigirTextoQueSeGrava(file.originalname);
+            return next.handle();
+          },
+        });
       } catch (error) {
         // O Nest responde em inglês ao limite do Multer.
         if (error instanceof PayloadTooLargeException) throw new PayloadTooLargeException(this.mensagem);
