@@ -133,11 +133,20 @@ export class UsersController {
 
   @Patch(':id/status')
   async setActive(
+    @Req() req: HttpRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ToggleUserStatusDto,
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<UserResponseDto> {
-    return this.responder(await this.usersService.setActive(id, dto.isActive, currentUser.sub));
+    const userBefore = await this.usersService.findById(id);
+    const dadosAnteriores = userBefore && dadosAuditados(userBefore);
+    const user = await this.usersService.setActive(id, dto.isActive, currentUser.sub);
+    this.registrar(req, currentUser, user.id, {
+      acao: 'ATUALIZAR_USUARIO',
+      dadosAnteriores,
+      dadosNovos: dadosAuditados(user),
+    });
+    return this.responder(user);
   }
 
   @Delete(':id')

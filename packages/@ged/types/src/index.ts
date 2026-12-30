@@ -285,6 +285,7 @@ export const AUDIT_ACTIONS = [
   'portal_appearance.updated',
   'portal_appearance.logo_updated',
   'portal_appearance.logo_removed',
+  'ATUALIZAR_CONFIGURACAO',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -308,6 +309,7 @@ export const AUDIT_ENTITIES = [
   'subscription',
   'appearance_settings',
   'portal_appearances',
+  'SystemSetting',
 ] as const;
 
 export type AuditEntity = (typeof AUDIT_ENTITIES)[number];

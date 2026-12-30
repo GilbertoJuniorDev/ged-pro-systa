@@ -8,11 +8,14 @@ import {
   NotFoundException,
   Param,
   Put,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import type { JwtPayload } from '@ged/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import type { HttpRequest } from '../../common/interfaces/http-request.interface';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { ExigePermissao } from '../acesso/exige-permissao';
 import { UpdateSystemSettingDto } from './dto/update-system-setting.dto';
 import { SYSTEM_SETTING_KEYS, SystemSettingsService, type SystemSettingKey } from './system-settings.service';
@@ -41,6 +44,7 @@ function chaveDe(pedida: string, user: JwtPayload): SystemSettingKey {
 export class SystemSettingsController {
   constructor(
     private readonly systemSettingsService: SystemSettingsService,
+    private readonly auditLogsService: AuditLogsService,
   ) {}
 
   @Get(':key')
@@ -53,13 +57,26 @@ export class SystemSettingsController {
   @Put(':key')
   @HttpCode(HttpStatus.OK)
   async update(
+    @Req() req: HttpRequest,
     @Param('key') pedida: string,
     @Body() body: UpdateSystemSettingDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<SystemSettingResponse> {
     const key = chaveDe(pedida, user);
     const value = body.value ?? null;
+    const anterior = await this.systemSettingsService.get(key);
     await this.systemSettingsService.set(key, value);
+    // Uma configuração que guarde segredo não pode ir para cá com o valor.
+    void this.auditLogsService.log({
+      usuarioId: user.sub,
+      acao: 'ATUALIZAR_CONFIGURACAO',
+      entidade: 'SystemSetting',
+      entidadeId: key,
+      dadosAnteriores: { [key]: anterior },
+      dadosNovos: { [key]: value },
+      ipCliente: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+    });
     return { key, value };
   }
 }

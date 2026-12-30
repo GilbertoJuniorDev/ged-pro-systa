@@ -78,6 +78,7 @@ const ACOES: Readonly<Record<AuditAction, string>> = {
   'portal_appearance.updated': 'Alterou cores e textos do Portal',
   'portal_appearance.logo_updated': 'Alterou Logo do Portal',
   'portal_appearance.logo_removed': 'Removeu Logo do Portal',
+  ATUALIZAR_CONFIGURACAO: 'Alterou configuração do sistema',
 };
 
 /** Nomes que versões antigas gravaram e que continuam nos registros delas. */
@@ -117,6 +118,7 @@ const ITENS: Readonly<Record<AuditEntity, string>> = {
   subscription: 'Assinatura',
   appearance_settings: 'Aparência do Sistema',
   portal_appearances: 'Aparência do Portal',
+  SystemSetting: 'Configuração do sistema',
 };
 
 const ITENS_ANTIGOS: Readonly<Record<string, string>> = {

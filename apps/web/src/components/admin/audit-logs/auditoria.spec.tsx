@@ -255,6 +255,14 @@ describe('alterações', () => {
     expect(exclusao?.[2]).toMatch(/^1[45]\/07\/2026.*\d{2}:30/);
   });
 
+  it('should tell what a system setting was and is', async () => {
+    const janela = await abrir({
+      acao: 'ATUALIZAR_CONFIGURACAO', entidade: 'SystemSetting', entidadeId: 'error_alert_email',
+      dadosAnteriores: { error_alert_email: null }, dadosNovos: { error_alert_email: 'ti@ged.local' },
+    });
+    expect(alteracoes(janela)).toEqual([['E-mail dos alertas de erro', 'Vazio', 'ti@ged.local']]);
+  });
+
   it('should never show secrets, at any depth, but say that they changed', async () => {
     const janela = await abrir({
       dadosAnteriores: { passwordHash: '$2b$10$antigo', conta: { refreshToken: 'abc123' }, senha: null },
