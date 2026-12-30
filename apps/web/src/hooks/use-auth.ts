@@ -14,6 +14,7 @@ interface AuthSessionUser {
   role?: Role;
   departamentoAtivo?: SessionDepartment | null;
   temDepartamentos?: boolean;
+  veDepartamentoInativo?: boolean;
 }
 
 export function useAuth() {

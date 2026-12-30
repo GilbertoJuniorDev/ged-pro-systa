@@ -63,7 +63,7 @@ export const contaDoTokenEm = (
           throw new ForbiddenException('Você não tem acesso a este departamento');
         }
       },
-      perfil: () => Promise.resolve({ permissoesDaEmpresa: [], departamentos: [] }),
+      perfil: () => Promise.resolve({ permissoesDaEmpresa: [], departamentos: [], veDepartamentoInativo: false }),
     },
   };
 };

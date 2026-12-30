@@ -19,6 +19,7 @@ export function perfilCom(
     email: 'ana@ged.local',
     role: 'VIEWER',
     permissoesDaEmpresa: [],
+    veDepartamentoInativo: false,
     modoUso: 'GED',
     ...resto,
     departamentos: departamentos.map((departamento) => ({

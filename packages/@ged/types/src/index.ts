@@ -411,6 +411,8 @@ export interface MeResponseDto extends JwtPayload {
   readonly permissoesDaEmpresa: PermissaoDaEmpresa[];
   /** Só os não inativos, por nome. */
   readonly departamentos: readonly DepartamentoDoUsuarioDto[];
+  /** Há departamento inativo cujos itens a pessoa vê: abre por link o que ele guarda, só para leitura. */
+  readonly veDepartamentoInativo: boolean;
   readonly modoUso: ModoUso;
 }
 

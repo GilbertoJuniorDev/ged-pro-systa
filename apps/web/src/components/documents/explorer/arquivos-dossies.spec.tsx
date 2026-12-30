@@ -46,6 +46,7 @@ const pagina = (...itens: unknown[]) => ({ data: itens, total: itens.length, pag
 interface Usuario {
   readonly modoUso?: 'RED' | 'GED';
   readonly permissoes?: readonly PermissaoDoDepartamento[];
+  readonly departamentoAtivo?: typeof FIN | null;
 }
 
 const TELAS = {
@@ -56,14 +57,14 @@ const TELAS = {
 function abrir(
   nome: keyof typeof TELAS,
   search = '',
-  { modoUso = 'GED', permissoes = ['GERENCIAR_ARQUIVOS', 'GERENCIAR_DOSSIES'] }: Usuario = {},
+  { modoUso = 'GED', permissoes = ['GERENCIAR_ARQUIVOS', 'GERENCIAR_DOSSIES'], departamentoAtivo = FIN }: Usuario = {},
 ) {
   jest.mocked(usePathname).mockReturnValue(TELAS[nome].path);
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
   (useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        id: 'u1', role: 'VIEWER', accessToken: 't', modoUso, departamentoAtivo: FIN,
+        id: 'u1', role: 'VIEWER', accessToken: 't', modoUso, departamentoAtivo,
       },
     },
     status: 'authenticated',
@@ -338,6 +339,20 @@ describe('Dentro de um Arquivo, no Acervo', () => {
     expect(await screen.findByText(/departamento inativo: Recursos Humanos/)).toBeInTheDocument();
     expect(await screen.findByText('Nenhum dossiê neste arquivo.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Vincular dossiê' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Dossiês' })).toBeInTheDocument();
+  });
+
+  it('de um departamento inativo, sem outro em que trabalhar, não oferece as listas', async () => {
+    respostas['/arquivos/a1'] = {
+      ...ARQUIVO, departamentoId: RH.id, departamentoNome: RH.nome, departamentosAdicionais: [],
+      departamentoInativo: true, acoes: [],
+    };
+    respostas['/dossies/do-arquivo/a1'] = pagina();
+    abrir('acervo', 'arquivo=a1', { departamentoAtivo: null });
+
+    expect(await screen.findByText('Nenhum dossiê neste arquivo.')).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Dossiês' })).not.toBeInTheDocument();
+    expect(api.get.mock.calls.map(([path]) => path).filter((path) => path.includes('departamentoId'))).toEqual([]);
   });
 
   it.each([

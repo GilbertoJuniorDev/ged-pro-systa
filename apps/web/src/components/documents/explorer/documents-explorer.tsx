@@ -18,14 +18,15 @@ import { OutroDepartamentoNotice } from './outro-departamento-notice';
 
 export function DocumentsExplorer() {
   const { params, mode } = useExplorerParams();
-  const { departmentId = '' } = useActiveDepartment();
+  const { departmentId } = useActiveDepartment();
   const nomeDoDepartamento = useDepartmentName();
   const { data: dossie, isLoading: carregandoDossie } = useDossie(params.dossie);
 
   return (
     <div>
       <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <ExplorerTabs active={params.view} />
+        {/* Sem departamento em que trabalhar, só o próprio item abre. */}
+        {departmentId && <ExplorerTabs active={params.view} />}
         <ExplorerSearch />
       </div>
 

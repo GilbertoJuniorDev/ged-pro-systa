@@ -41,7 +41,7 @@ function withoutOldFields(token: JWT): JWT {
  */
 export function applyProfile(token: JWT, perfil: MeResponseDto, requestedId?: unknown): JWT {
   const current = withoutOldFields(token);
-  const { role, permissoesDaEmpresa, modoUso, departamentos } = perfil;
+  const { role, permissoesDaEmpresa, modoUso, departamentos, veDepartamentoInativo } = perfil;
   const active = current.departamentoAtivo as SessionDepartment | null | undefined;
   const anterior = active ?? (current.departamentoPerdido as SessionDepartment | null | undefined);
   const perdido = anterior && !departamentos.some(({ id }) => id === anterior.id) ? anterior : null;
@@ -55,6 +55,7 @@ export function applyProfile(token: JWT, perfil: MeResponseDto, requestedId?: un
     departamentoAtivo,
     departamentoPerdido: departamentoAtivo ? null : perdido,
     temDepartamentos: departamentos.length > 0,
+    veDepartamentoInativo,
     profileCheckedAt: Date.now(),
   };
 }
@@ -91,6 +92,7 @@ export function sessionUserOf(token: JWT) {
     departamentoAtivo: (token.departamentoAtivo ?? null) as SessionDepartment | null,
     departamentoPerdido: (token.departamentoPerdido ?? null) as SessionDepartment | null,
     temDepartamentos: token.temDepartamentos === true,
+    veDepartamentoInativo: token.veDepartamentoInativo === true,
   };
 }
 
@@ -100,10 +102,11 @@ export function isSessionBehind(user: Session['user'], perfil: MeResponseDto): b
   const expected = sessionUserOf(applyProfile({ departamentoAtivo, departamentoPerdido }, perfil));
   const guardado = ({
     role, permissoesDaEmpresa, modoUso, departamentoAtivo, departamentoPerdido, temDepartamentos,
+    veDepartamentoInativo,
   }: Session['user']) =>
     JSON.stringify([
       role, permissoesDaEmpresa, modoUso, departamentoAtivo?.id, departamentoAtivo?.nome, departamentoPerdido?.id,
-      temDepartamentos,
+      temDepartamentos, veDepartamentoInativo,
     ]);
   return guardado(user) !== guardado(expected);
 }
