@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
   MODO_USO,
+  PERFIL_PRONTO,
   type ArquivoDto,
   type DepartmentListItemDto,
   type DocumentDto,
@@ -49,6 +50,7 @@ let ativo: DepartmentListItemDto;
 /** O dono do que é compartilhado. */
 let outro: DepartmentListItemDto;
 let tipoDocumentalId = '';
+let perfilId = '';
 let devolverPerfis: (() => Promise<unknown>) | undefined;
 let arquivo: ArquivoDto;
 let documento: DocumentDto;
@@ -155,6 +157,7 @@ test.beforeAll(async ({ browser }) => {
     escopo: 'DEPARTAMENTO',
     permissoes: ['VISUALIZAR', 'BAIXAR', 'EDITAR_DOCUMENTOS', 'EXCLUIR', 'GERENCIAR_NIVEL_ACESSO', 'GERENCIAR_ARQUIVOS'],
   });
+  perfilId = perfil.id;
   devolverPerfis = await darPerfis(comoAdmin, USUARIO.email, {
     perfilEmpresaId: null,
     departamentos: [{ departamentoId: ativo.id, perfilId: perfil.id }],
@@ -363,6 +366,62 @@ test('Documento: com Leitura se vê e baixa; com Edição se edita, menos o que 
   await expect(classificacao.getByRole('button', { name: 'Dossiê' })).toBeDisabled();
   await expect(classificacao).toContainText('Só quem vê este dossiê pode tirar o documento dele.');
   await expect(page.locator('body')).not.toContainText(dossie.nome);
+});
+
+test('um link abre o Arquivo e o Dossiê de outro departamento, com o que se pode em cada item', async () => {
+  test.setTimeout(240_000);
+  // Do Arquivo compartilhado, os Dossiês ficam com o dono.
+  await abrirArquivo(page);
+  const doDono = page.getByText(`Os dossiês deste arquivo ficam com ${outro.nome}, o departamento dono.`);
+  await expect(doDono).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText('Nenhum dossiê');
+  await medirPagina(page, 'main', 'link-arquivo-compartilhado', doDono);
+
+  const soDoOutro = await comoAdmin<ArquivoDto>('POST', '/arquivos', { nome: `${NOME} só do outro`, departamentoId: outro.id });
+  const dossie = await comoAdmin<DossieDto>('POST', '/dossies', {
+    nome: `${NOME} guardado`, departamentoId: outro.id, arquivoId: soDoOutro.id,
+  });
+  const ficha = await pedirPelaSessao<DocumentDto>(admin, `${apiUrl}/documents`, {
+    method: 'POST',
+    multipart: {
+      nome: `${NOME} ficha`, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: outro.id, dossieId: dossie.id,
+      arquivo: { name: 'e2e.pdf', mimeType: 'application/pdf', buffer: PDF },
+    },
+  });
+  const linha = (onde: Page, nome: string) => onde.getByRole('main').locator('tbody').getByRole('row').filter({ hasText: nome });
+
+  // Sem perfil no outro, é como se não existisse.
+  await page.goto(`/documents?arquivo=${soDoOutro.id}`);
+  await expect(page.getByText('Arquivo não encontrado.')).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(soDoOutro.nome);
+
+  await darPerfis(comoAdmin, USUARIO.email, {
+    perfilEmpresaId: null,
+    departamentos: [{ departamentoId: ativo.id, perfilId }, { departamentoId: outro.id, perfilId: PERFIL_PRONTO.CONSULTA }],
+  });
+  await page.goto(`/documents?arquivo=${soDoOutro.id}`);
+  await expect(page.getByText(`Este arquivo é de outro departamento: ${outro.nome}.`)).toBeVisible();
+  await expect(linha(page, dossie.nome)).toHaveCount(1);
+  await expect(linha(page, dossie.nome).getByRole('button', { name: /^Ações de/ })).toHaveCount(0);
+  await medirPagina(page, 'main', 'link-arquivo-de-outro', linha(page, dossie.nome));
+  await linha(page, dossie.nome).getByRole('link').first().click();
+  await expect(page.getByText(`Este dossiê é de outro departamento: ${outro.nome}.`)).toBeVisible();
+  await linha(page, ficha.nome).getByRole('button', { name: `Ações de ${ficha.nome}` }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Abrir', 'Baixar']);
+  await page.keyboard.press('Escape');
+  await medirPagina(page, 'main', 'link-dossie-de-outro', linha(page, ficha.nome));
+
+  // Quem o gerencia age nele dali mesmo, sem trocar de departamento.
+  await dono.goto(`/documents?arquivo=${soDoOutro.id}`);
+  await linha(dono, dossie.nome).getByRole('button', { name: `Ações de ${dossie.nome}` }).click();
+  await expect(dono.getByRole('menuitem')).toHaveText(['Abrir', 'Editar', 'Encerrar', 'Remover']);
+  await dono.getByRole('menuitem', { name: 'Editar' }).click();
+  await janela(dono, 'Editar Dossiê').getByLabel(/^Descrição/).fill('Mudado pelo link');
+  await salvar(dono);
+  await expect(linha(dono, dossie.nome)).toContainText('Mudado pelo link');
+  expect(await comoAdmin<DossieDto>('GET', `/dossies/${dossie.id}`)).toMatchObject({
+    descricao: 'Mudado pelo link', departamentoId: outro.id, arquivoId: soDoOutro.id,
+  });
 });
 
 test('a Auditoria diz o tipo de antes e o de depois', async () => {

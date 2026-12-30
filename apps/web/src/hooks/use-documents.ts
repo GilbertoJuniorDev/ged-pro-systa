@@ -112,9 +112,10 @@ type FiltroDeConteudo = Pick<DocumentFilters, 'search' | 'page' | 'limit'>;
 /** Os Documentos de um Dossiê, seja qual for o departamento dele: não é a lista do Departamento ativo. */
 export function useDocumentosDoDossie(dossieId: string, filtro: FiltroDeConteudo) {
   const { data: session } = useSession();
+  const { departmentId } = useActiveDepartment();
 
   return useQuery({
-    queryKey: ['documents', 'do-dossie', dossieId, filtro],
+    queryKey: ['documents', 'do-dossie', dossieId, filtro, departmentId],
     queryFn: () =>
       apiClient.get<PaginatedDocuments>(`/documents/do-dossie/${dossieId}${buildQueryString(filtro)}`, {
         token: session?.user?.accessToken,

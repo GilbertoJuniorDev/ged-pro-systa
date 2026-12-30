@@ -126,15 +126,17 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
   });
 
   it.each([
-    ['dossiê', 'dossie=d1', '/dossies/d1', '/documents'],
-    ['arquivo', 'arquivo=a1', '/arquivos/a1', '/dossies'],
-  ])('não lista um %s de outro departamento, e diz qual é', async (nome, search, item, lista) => {
-    respostas[item] = { ...ARQUIVO, nome: 'Admissões', departamentosAdicionais: [] };
+    ['dossiê', 'dossie=d1', '/dossies/d1', '/documents', '/documents/do-dossie/d1'],
+    ['arquivo', 'arquivo=a1', '/arquivos/a1', '/dossies', '/dossies/do-arquivo/a1'],
+  ])('abre um %s de outro departamento por ele mesmo, diz qual é, e não o procura no ativo', async (nome, search, item, lista, conteudo) => {
+    respostas[item] = { ...ARQUIVO, id: search.split('=')[1], nome: 'Admissões', departamentosAdicionais: [] };
     abrir(<DocumentsExplorer />, search);
 
     expect(
       await screen.findByText(`Este ${nome} é de outro departamento: Recursos Humanos.`),
     ).toBeInTheDocument();
+    await waitFor(() => expect(consultas(conteudo)).toHaveLength(1));
+    expect(consultas(conteudo)[0]?.has('departamentoId')).toBe(false);
     expect(consultas(lista)).toHaveLength(0);
   });
 

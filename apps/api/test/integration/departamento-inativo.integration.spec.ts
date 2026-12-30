@@ -233,6 +233,22 @@ describe('Conteúdo de um item (integration)', () => {
     await app.pedir('get', caminho, 'consulta no adicional').expect(404);
   });
 
+  it('should say for each Dossiê and Documento of an active departamento what the person can do, whatever the Departamento ativo', async () => {
+    app.banco.linhas(Department).find((d) => d.id === DONO)!.isActive = true;
+    app.listados = [app.gravado(DOCUMENTO)];
+    const acoes = async (caminho: string, quem: NomeDaPessoa) => {
+      const { body } = await app.pedir('get', caminho, quem, { ativo: OUTRO }).expect(200);
+      return body.data.map((item: { acoes: string[] }) => item.acoes);
+    };
+
+    expect(await acoes(`/dossies/do-arquivo/${ARQUIVO.id}`, 'só vê no dono')).toEqual([[]]);
+    expect(await acoes(`/documents/do-dossie/${DOSSIE.id}`, 'só vê no dono')).toEqual([[]]);
+    expect(await acoes(`/documents/do-dossie/${DOSSIE.id}`, 'consulta no dono')).toEqual([['BAIXAR']]);
+    const [doGestor] = await acoes(`/dossies/do-arquivo/${ARQUIVO.id}`, 'gestor no dono');
+    expect(doGestor).toEqual(expect.arrayContaining(['GERENCIAR_DOSSIES', 'CLASSIFICAR', 'GERENCIAR_NIVEL_ACESSO']));
+    await app.pedir('get', `/documents/do-dossie/${DOSSIE.id}`, 'gestor no adicional').expect(404);
+  });
+
   it('should show nothing of the Dossiês to who only sees the Arquivo by sharing', async () => {
     const compartilhado = CASOS_DE_ARQUIVO.find((caso) => caso.adicional === 'LEITURA')!;
     Object.assign(app.banco.linhas(Dossie).find((d) => d.id === DOSSIE.id)!, { arquivoId: compartilhado.id });

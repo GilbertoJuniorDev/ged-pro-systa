@@ -317,16 +317,43 @@ describe('Dentro de um Arquivo, no Acervo', () => {
     expect(screen.queryByRole('button', { name: /^Ações de|Vincular/ })).not.toBeInTheDocument();
   });
 
-  it('de outro departamento, mostra os dados e os atos, e avisa no lugar dos Dossiês', async () => {
+  it('de outro departamento, mostra os dados, os atos e os Dossiês dele, com o aviso acima', async () => {
     respostas['/arquivos/a1'] = {
       ...ARQUIVO, departamentoId: RH.id, departamentoNome: RH.nome, departamentosAdicionais: [],
     };
+    respostas['/dossies/do-arquivo/a1'] = pagina(
+      { ...DOSSIE, nome: 'Só para ver', departamentoId: RH.id, acoes: [] },
+      { ...DOSSIE, id: 'd2', nome: 'Admissão', departamentoId: RH.id, acoes: ['GERENCIAR_DOSSIES'] },
+    );
     abrir('acervo', 'arquivo=a1');
-    expect(await screen.findByText('Este arquivo é de outro departamento: Recursos Humanos.')).toBeInTheDocument();
+    const aviso = await screen.findByText('Este arquivo é de outro departamento: Recursos Humanos.');
+    const tabela = await screen.findByRole('table', { name: 'Dossiês do arquivo' });
+    expect(aviso.compareDocumentPosition(tabela)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(await screen.findByRole('link', { name: 'Abrir: Só para ver' })).toBeInTheDocument();
+    expect(await acoesDe('Admissão')).toEqual(['Abrir', 'Editar', 'Encerrar', 'Remover']);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     // O número seria o do Departamento ativo, e aqui não há lista dele.
     expect(within(screen.getByRole('region', { name: 'Dados do arquivo' })).queryByText('Dossiês')).toBeNull();
     expect(await acoesDe('Contratos')).toEqual(['Editar', 'Encerrar', 'Remover']);
     expect(screen.queryByRole('button', { name: 'Vincular dossiê' })).not.toBeInTheDocument();
+  });
+
+  it('de outro departamento, um Dossiê abre os Documentos dele, cada um com as suas ações', async () => {
+    const documento = {
+      id: 'x1', nome: 'Ficha', numeroProtocolo: '2026/000001', descricao: null, departamentoId: RH.id, dossieId: 'd1', dossie: null,
+      classeId: null, classe: null, nivelAcesso: 'RESTRITO', fase: 'CORRENTE', situacao: null, validade: null, vencido: false,
+      arquivoNome: 'ficha.pdf', arquivoTamanho: 8, exclusaoPendente: null, compartilhadoPor: null, acoes: [], ...DATAS,
+    };
+    respostas['/dossies/d1'] = { ...DOSSIE, departamentoId: RH.id, acoes: [] };
+    respostas['/documents/do-dossie/d1'] = pagina(documento, {
+      ...documento, id: 'x2', nome: 'Exame', acoes: ['BAIXAR', 'EXCLUIR'],
+    });
+    abrir('acervo', 'dossie=d1', { permissoes: ['PROTOCOLAR', 'EDITAR_DOCUMENTOS', 'CLASSIFICAR', 'EXCLUIR'] });
+
+    expect(await screen.findByText('Este dossiê é de outro departamento: Recursos Humanos.')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Abrir: Ficha' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ações de Ficha|Classificar/ })).not.toBeInTheDocument();
+    expect(await acoesDe('Exame')).toEqual(['Abrir', 'Baixar', 'Pedir exclusão']);
   });
 
   it('de um departamento inativo, avisa e lista o que ele guarda pelo próprio arquivo', async () => {
