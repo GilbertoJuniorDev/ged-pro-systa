@@ -327,6 +327,19 @@ describe('Dentro de um Arquivo, no Acervo', () => {
     expect(screen.queryByRole('button', { name: 'Vincular dossiê' })).not.toBeInTheDocument();
   });
 
+  it('de um departamento inativo, avisa e lista o que ele guarda pelo próprio arquivo', async () => {
+    respostas['/arquivos/a1'] = {
+      ...ARQUIVO, departamentoId: RH.id, departamentoNome: RH.nome, departamentosAdicionais: [],
+      departamentoInativo: true, acoes: [],
+    };
+    respostas['/dossies/do-arquivo/a1'] = pagina();
+    abrir('acervo', 'arquivo=a1');
+
+    expect(await screen.findByText(/departamento inativo: Recursos Humanos/)).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum dossiê neste arquivo.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Vincular dossiê' })).not.toBeInTheDocument();
+  });
+
   it.each([
     [404, 'Arquivo não encontrado.'],
     [500, 'Erro ao carregar o arquivo.'],
