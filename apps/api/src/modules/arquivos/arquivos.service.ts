@@ -8,7 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import type { Arquivo, NivelAcesso, SuporteArquivo } from '@ged/database';
 import { ARQUIVO_STATUS, Department, NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@ged/database';
 import type {
@@ -276,7 +276,9 @@ export class ArquivosService {
 
     if (departamentosAdicionais !== undefined) {
       const pedidos = adicionaisPedidos(departamentosAdicionais ?? [], current.departamentoId, atuais);
-      if (!mesmosAdicionais(pedidos, atuais)) await this.gravarAdicionais(current.id, pedidos);
+      if (!mesmosAdicionais(pedidos, atuais)) {
+        await this.arquivoRepository.syncAdicionais(current.id, pedidos);
+      }
     }
 
     const hasScalarChanges = Object.values(scalar).some((value) => value !== undefined);
@@ -290,17 +292,6 @@ export class ArquivosService {
     }
     const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoArquivo(current.id, nivelAlvo);
     return { arquivo: await this.carregar(current.id), alteracoesEmCascata };
-  }
-
-  private async gravarAdicionais(id: string, adicionais: readonly AdicionalNoAcesso[]): Promise<void> {
-    const ids = adicionais.map(({ departamentoId }) => departamentoId);
-    if (ids.length > 0) {
-      const found = await this.departmentRepository.find({ where: { id: In(ids) } });
-      if (found.length !== ids.length) {
-        throw new BadRequestException('Um ou mais departamentos vinculados não foram encontrados');
-      }
-    }
-    await this.arquivoRepository.syncAdicionais(id, adicionais);
   }
 
   // Encerrar o Arquivo vale como encerramento dos seus Dossiês ainda abertos: inicia a

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Document, DocumentAccessDepartment, Dossie } from '@ged/database';
+import { exigirDestinos } from '../../acesso/departamento-de-destino';
 
 export interface DossieAClassificar {
   readonly id: string;
@@ -38,6 +39,7 @@ export class ClassificarEmLoteUseCase {
 
   execute(plano: PlanoDeClassificacao): Promise<LoteClassificado> {
     return this.dataSource.transaction(async (manager) => {
+      await exigirDestinos(manager, plano.documentos.flatMap(({ departamentoId }) => departamentoId ?? []));
       for (const { id, classeId, temporalidadeId } of plano.dossies) {
         // A versão do próprio Dossiê só é fixada no encerramento.
         await manager.update(Dossie, id, { classeId, temporalidadeId: null });

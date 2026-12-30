@@ -18,7 +18,15 @@ import { PERFIL_PRONTO, TIPO_DE_ACESSO, type UsoDoDepartamento } from '@ged/type
 import { CreateArquivoUseCase } from '@/modules/arquivos/use-cases/create-arquivo.use-case';
 import { AtualizarDepartamentoUseCase } from '@/modules/departments/use-cases/atualizar-departamento.use-case';
 import { RemoverDepartamentoUseCase } from '@/modules/departments/use-cases/remover-departamento.use-case';
+import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
+import { ClassesRepository } from '@/modules/classes/classes.repository';
+import { ClassificarEmLoteUseCase } from '@/modules/classificar-documentos/use-cases/classificar-em-lote.use-case';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
+import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
+import { DossiesRepository } from '@/modules/dossies/dossies.repository';
+import { DarPerfisService } from '@/modules/perfis/concessao/dar-perfis.service';
+import { lerAcesso } from '@/modules/acesso/acesso';
+import { exigirDestinos } from '@/modules/acesso/departamento-de-destino';
 import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 
 // Remover um departamento e mudar a sigla (spec #79, ticket #92), contra Postgres real, num banco próprio,
@@ -234,6 +242,117 @@ describe('Regras do departamento (Postgres)', () => {
         expect([remocao.status, gravacao.status].sort()).toEqual(['fulfilled', 'rejected']);
         expect(await dataSource.manager.existsBy(Department, { id })).toBe(remocao.status === 'rejected');
       }
+    });
+
+    type Pedido = () => Promise<unknown>;
+    const adicional = (departamentoId: string) => [{ departamentoId, tipo: TIPO_DE_ACESSO.LEITURA }];
+
+    /** Tudo o que põe algo num departamento, pela gravação de produção; o que vem antes dela já foi conferido. */
+    const DESTINOS: ReadonlyArray<readonly [string, (departamentoId: string) => Promise<Pedido>]> = [
+      ['um Dossiê novo', async (departamentoId) => () =>
+        new DossiesRepository(dataSource.getRepository(Dossie), dataSource.getRepository(Document)).create({
+          nome: 'Pasta', departamentoId, nivelAcesso: NIVEL_ACESSO.RESTRITO,
+        })],
+      ['um Arquivo novo', async (departamentoId) => () => criarArquivo.execute(dadosDoArquivo(departamentoId))],
+      ['um Arquivo novo, compartilhado', async (departamentoId) => {
+        const { id: dono } = await novoDepartamento();
+        return () => criarArquivo.execute({ ...dadosDoArquivo(dono), departamentosAdicionais: adicional(departamentoId) });
+      }],
+      ['um Arquivo compartilhado', async (departamentoId) => {
+        const { id } = await criarArquivo.execute(dadosDoArquivo((await novoDepartamento()).id));
+        const arquivos = new ArquivosRepository(
+          dataSource.getRepository(Arquivo), dataSource.getRepository(ArquivoDepartment),
+          dataSource.getRepository(Dossie), dataSource.getRepository(Document), dataSource.getRepository(User),
+        );
+        return () => arquivos.syncAdicionais(id, adicional(departamentoId));
+      }],
+      ['um Documento compartilhado', async (departamentoId) => {
+        const { id: documentId } = await documento({ departamentoId: null });
+        return () => dataSource.transaction((manager) =>
+          new ApplyDocumentConfidentialityUseCase().execute({
+            documentId, departamentoId: null, nivelAtual: NIVEL_ACESSO.RESTRITO, requestedNivelAcesso: undefined,
+            requestedAdicionais: adicional(departamentoId), requestedAccessUserIds: undefined,
+            actingUser: { sub: 'u', email: 'u@teste.local', role: 'VIEWER' },
+          }, manager));
+      }],
+      ['um Documento que recebe Classe e departamento', async (departamentoId) => {
+        const [{ id }, { id: classeId }] = [await documento({ departamentoId: null }), await classe()];
+        return () => new ClassificarEmLoteUseCase(dataSource).execute({
+          dossies: [], documentos: [{ id, classeId, temporalidadeId: null, departamentoId }],
+        });
+      }],
+      ['uma Classe nova, restrita a ele', async (departamentoId) => () => {
+        sequencia += 1;
+        return new ClassesRepository(dataSource.getRepository(Classe)).create({
+          codigo: `8${sequencia}`, nome: 'Restrita', departamentoIds: [departamentoId],
+        });
+      }],
+      ['uma Classe que passa a ser restrita a ele', async (departamentoId) => {
+        const { id } = await classe();
+        return () => new ClassesRepository(dataSource.getRepository(Classe)).update(id, { departamentoIds: [departamentoId] });
+      }],
+      ['um perfil', async (departamentoId) => {
+        const [alvo, { id: autorId }] = [await pessoa(true), await pessoa(true)];
+        await dataSource.manager.update(User, autorId, { role: 'SUPER_ADMIN' });
+        return () => dataSource.transaction(async (manager) => {
+          const autor = await lerAcesso(manager, autorId);
+          if (!autor) throw new Error('sem autor');
+          return new DarPerfisService().aplicar(manager, autor, await manager.findOneByOrFail(User, { id: alvo.id }), {
+            departamentos: [{ departamentoId, perfilId: PERFIL_PRONTO.CONSULTA }],
+          });
+        });
+      }],
+    ];
+    const semODepartamento = async (id: string) => {
+      const { departments, ...resto } = await retrato();
+      return { ...resto, departments: departments?.filter((linha) => !linha.includes(id)) };
+    };
+
+    it.each(DESTINOS)('should refuse %s in a departamento being inactivated, writing nothing', async (_caso, preparar) => {
+      const { id } = await novoDepartamento();
+      const pedir = await preparar(id);
+      const antes = await semODepartamento(id);
+
+      await expect(durante((manager) => manager.update(Department, id, { isActive: false }), pedir)).rejects.toMatchObject({
+        status: 400, message: expect.stringContaining('está inativo'),
+      });
+
+      expect(await semODepartamento(id)).toEqual(antes);
+    });
+
+    it.each(DESTINOS)('should refuse %s in a departamento being removed, writing nothing', async (_caso, preparar) => {
+      const { id } = await novoDepartamento();
+      const pedir = await preparar(id);
+      const antes = await semODepartamento(id);
+
+      await expect(durante((manager) => manager.delete(Department, id), pedir)).rejects.toMatchObject({
+        status: 400, message: 'Departamento não encontrado',
+      });
+
+      expect(await semODepartamento(id)).toEqual(antes);
+    });
+
+    it('should not restore from the Lixeira into a departamento being inactivated', async () => {
+      const { id: departamentoId } = await novoDepartamento();
+      const { id } = await documento({ departamentoId, excluidoEm: new Date(), motivoExclusao: 'Teste' });
+      const lixeira = new DocumentsRepository(dataSource.getRepository(Document));
+
+      await expect(
+        durante((manager) => manager.update(Department, departamentoId, { isActive: false }), () => lixeira.restaurarDaLixeira(id)),
+      ).rejects.toMatchObject({ status: 400 });
+
+      expect((await dataSource.manager.findOneByOrFail(Document, { id })).excluidoEm).not.toBeNull();
+    });
+
+    it('should make the inactivation wait for what is entering', async () => {
+      const { id } = await novoDepartamento();
+
+      await durante(
+        (manager) => exigirDestinos(manager, [id]),
+        () => atualizar.execute(id, { isActive: false }),
+      );
+
+      expect((await dataSource.manager.findOneByOrFail(Department, { id })).isActive).toBe(false);
     });
 
     it('should wait for the first Arquivo being created, and then refuse the new sigla', async () => {

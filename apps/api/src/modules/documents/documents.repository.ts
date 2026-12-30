@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, LessThan, Not, Repository } from 'typeorm';
 import { Document } from '@ged/database';
+import { exigirDestinos } from '../acesso/departamento-de-destino';
 import { aplicarFiltroDeDocumentos } from './filtro-documentos';
 import { DOCUMENT_RELATIONS } from './interfaces/document-repository.interface';
 import type {
@@ -117,14 +118,19 @@ export class DocumentsRepository implements IDocumentRepository {
   }
 
   async restaurarDaLixeira(id: string): Promise<Document | null> {
-    const { affected } = await this.repo.update(
-      { id, excluidoEm: Not(IsNull()) },
-      { excluidoEm: null, motivoExclusao: null, excluidoPor: null },
-    );
-    if (affected !== 1) {
-      return null;
-    }
-    return this.repo.findOneOrFail({ where: { id }, relations: DOCUMENT_RELATIONS });
+    return this.repo.manager.transaction(async (manager) => {
+      const naLixeira = await manager.findOne(Document, { where: { id }, select: { id: true, departamentoId: true } });
+      if (naLixeira?.departamentoId) await exigirDestinos(manager, [naLixeira.departamentoId]);
+      const { affected } = await manager.update(
+        Document,
+        { id, excluidoEm: Not(IsNull()) },
+        { excluidoEm: null, motivoExclusao: null, excluidoPor: null },
+      );
+      if (affected !== 1) {
+        return null;
+      }
+      return manager.findOneOrFail(Document, { where: { id }, relations: DOCUMENT_RELATIONS });
+    });
   }
 
   findExpiradosNaLixeira(limite: Date): Promise<Document[]> {

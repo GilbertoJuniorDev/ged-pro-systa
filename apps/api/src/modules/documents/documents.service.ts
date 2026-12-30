@@ -35,6 +35,7 @@ import { type Acesso, estaInativo, RECUSA_DE_ITEM_NOVO, RECUSA_SO_LEITURA } from
 import { podeNoDossie } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { abreFila, acoesNoDocumento, podeNoDestino, podeNoDocumento } from '../acesso/acesso-ao-documento';
 import { ContaAtualService } from '../acesso/conta-atual.service';
+import { exigirDestinos } from '../acesso/departamento-de-destino';
 import { adicionaisPorNome, entraEmInativo } from '../acesso/departamentos-adicionais';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
@@ -580,6 +581,7 @@ export class DocumentsService {
       classificacao?.classeEfetivaId === null && classeEfetivaDe(current) !== null;
 
     return this.dataSource.transaction(async (manager) => {
+      if (novoDepartamentoId !== undefined) await exigirDestinos(manager, [novoDepartamentoId]);
       // Invariante filho ≥ pai: vale ao entrar num Dossiê e, no mesmo Dossiê, se o nível
       // mudar. Lido na transação da escrita, com trava, para não correr com a cascata.
       const dossieAlvoId = data.dossieId !== undefined ? data.dossieId : current.dossieId;

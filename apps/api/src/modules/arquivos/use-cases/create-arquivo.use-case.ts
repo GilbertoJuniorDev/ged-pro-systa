@@ -1,9 +1,10 @@
 import { anoNoFusoDaInstancia } from '@ged/utils';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, In } from 'typeorm';
-import { Arquivo, ArquivoDepartment, Department, NIVEL_ACESSO } from '@ged/database';
+import { DataSource } from 'typeorm';
+import { Arquivo, ArquivoDepartment, NIVEL_ACESSO } from '@ged/database';
 import type { NivelAcesso, SuporteArquivo } from '@ged/database';
+import { exigirDestino, exigirDestinos } from '../../acesso/departamento-de-destino';
 import type { AdicionalNoAcesso } from '../../acesso/departamentos-adicionais';
 import { formatArquivoCodigo } from '../arquivo-codigo';
 
@@ -34,32 +35,14 @@ export class CreateArquivoUseCase {
 
   async execute(data: CreateArquivoData): Promise<Arquivo> {
     const departamentoIds = data.departamentosAdicionais.map((adicional) => adicional.departamentoId);
-    if (departamentoIds.length > 0) {
-      const found = await this.dataSource.manager.findBy(Department, { id: In(departamentoIds) });
-      if (found.length !== departamentoIds.length) {
-        throw new BadRequestException(
-          'Um ou mais departamentos vinculados não foram encontrados',
-        );
-      }
-    }
-
     const ano = anoNoFusoDaInstancia();
 
     for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
       try {
         return await this.dataSource.transaction(async (manager) => {
-          // Lido com trava até gravar: a sigla do código não muda no meio, nem o departamento é removido
-          // ou inativado (`AtualizarDepartamentoUseCase`, `RemoverDepartamentoUseCase`).
-          const departamento = await manager.findOne(Department, {
-            where: { id: data.departamentoId },
-            lock: { mode: 'pessimistic_read' },
-          });
-          if (!departamento) {
-            throw new BadRequestException('Departamento não encontrado');
-          }
-          if (!departamento.isActive) {
-            throw new ForbiddenException('Este departamento está inativo e não recebe itens');
-          }
+          // Travados até gravar: a sigla do código também não muda no meio.
+          const { sigla } = await exigirDestino(manager, data.departamentoId);
+          await exigirDestinos(manager, departamentoIds);
 
           await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
             `arquivos:${data.departamentoId}:${ano}`,
@@ -74,7 +57,7 @@ export class CreateArquivoUseCase {
             .andWhere('arquivo.ano = :ano', { ano })
             .getRawOne<{ max: number | null }>();
           const sequencia = (raw?.max ?? 0) + 1;
-          const codigo = formatArquivoCodigo(departamento.sigla, ano, sequencia);
+          const codigo = formatArquivoCodigo(sigla, ano, sequencia);
 
           const arquivo = manager.create(Arquivo, {
             codigo,

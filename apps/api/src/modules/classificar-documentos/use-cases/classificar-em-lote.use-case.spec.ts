@@ -3,12 +3,13 @@ import { Document, DocumentAccessDepartment, Dossie } from '@ged/database';
 import { ClassificarEmLoteUseCase } from './classificar-em-lote.use-case';
 
 describe('ClassificarEmLoteUseCase', () => {
-  let manager: { update: jest.Mock; delete: jest.Mock; findOneOrFail: jest.Mock };
+  let manager: { find: jest.Mock; update: jest.Mock; delete: jest.Mock; findOneOrFail: jest.Mock };
   let transaction: jest.Mock;
   let useCase: ClassificarEmLoteUseCase;
 
   beforeEach(() => {
     manager = {
+      find: jest.fn().mockResolvedValue([{ id: 'dept-1', isActive: true }]),
       update: jest.fn().mockResolvedValue(undefined),
       delete: jest.fn().mockResolvedValue(undefined),
       findOneOrFail: jest.fn(async (entity: unknown, { where }: { where: { id: string } }) => ({

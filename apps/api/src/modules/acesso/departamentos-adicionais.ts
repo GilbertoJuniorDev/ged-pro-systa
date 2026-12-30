@@ -81,19 +81,25 @@ export function adicionaisPedidos(
   return [...tipos].map(([departamentoId, tipo]) => ({ departamentoId, tipo }));
 }
 
-/** Algum departamento inativo passaria a ver o item, ou a editá-lo, sem que antes pudesse. */
+/** Os departamentos que passam a ver o item, ou a editá-lo, sem que antes pudessem. */
+export function queEntram(pedidos: readonly AdicionalNoAcesso[], atuais: readonly AdicionalNoAcesso[]): string[] {
+  return pedidos
+    .filter(
+      ({ departamentoId, tipo }) =>
+        !atuais.some(
+          (atual) => atual.departamentoId === departamentoId && (atual.tipo === tipo || atual.tipo === TIPO_DE_ACESSO.EDICAO),
+        ),
+    )
+    .map(({ departamentoId }) => departamentoId);
+}
+
+/** Entre os que entram, há algum inativo? */
 export function entraEmInativo(
   acesso: Acesso,
   pedidos: readonly DepartamentoAdicionalInput[],
   atuais: readonly AdicionalNoAcesso[],
 ): boolean {
-  return adicionaisPedidos(pedidos, null, atuais).some(
-    ({ departamentoId, tipo }) =>
-      estaInativo(acesso, departamentoId) &&
-      !atuais.some(
-        (atual) => atual.departamentoId === departamentoId && (atual.tipo === tipo || atual.tipo === TIPO_DE_ACESSO.EDICAO),
-      ),
-  );
+  return queEntram(adicionaisPedidos(pedidos, null, atuais), atuais).some((id) => estaInativo(acesso, id));
 }
 
 /** Os mesmos departamentos, cada um com o mesmo tipo. */

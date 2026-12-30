@@ -28,6 +28,15 @@ describe('Departamento inativo (integration)', () => {
   const inativar = (id: string) => {
     app.banco.linhas(Department).find((d) => d.id === id)!.isActive = false;
   };
+  /** Inativado por outra pessoa depois que o pedido foi conferido e antes de gravar. */
+  const inativarAoGravar = (id: string) => {
+    const { dataSource } = app.banco;
+    const { transaction } = dataSource;
+    jest.spyOn(dataSource, 'transaction').mockImplementationOnce((...pedido: unknown[]) => {
+      inativar(id);
+      return Reflect.apply(transaction, dataSource, pedido) as Promise<unknown>;
+    });
+  };
   const retrato = () =>
     JSON.stringify(
       [Document, DocumentAccessDepartment, Dossie, Arquivo, ArquivoDepartment].map((entidade) =>
@@ -126,6 +135,32 @@ describe('Departamento inativo (integration)', () => {
       expect(resposta.body.error.message).toBe(NAO_RECEBE);
       expect(app.guardar).not.toHaveBeenCalled();
     });
+
+    it('should receive nothing when it is inactivated between the check and the write', async () => {
+      for (const corpo of [{ departamentoId: OUTRO }, { departamentosAdicionais: [{ departamentoId: OUTRO }] }]) {
+        inativarAoGravar(OUTRO);
+        const resposta = await app.pedir('patch', documento, 'Super Admin').send(corpo);
+        expect([corpo, resposta.status, resposta.body.error?.message]).toEqual([corpo, 400, NAO_RECEBE]);
+        expect(app.gravado(DOCUMENTO).departamentoId).toBe(DONO);
+        expect(app.auditoria).not.toHaveBeenCalled();
+        app.reporAcervo();
+      }
+    });
+  });
+
+  it('should keep no Conteúdo when it is inactivated during the Protocolar', async () => {
+    app.modoUso = 'RED';
+    inativarAoGravar(DONO);
+    const resposta = await app
+      .pedir('post', '', 'Super Admin', { ativo: DONO })
+      .field('origem', 'NATO_DIGITAL')
+      .field('tipoDocumentalId', TIPO_DOCUMENTAL_ID)
+      .field('departamentoId', DONO)
+      .attach('arquivo', Buffer.from('%PDF-1.4\n%%EOF'), { filename: 'a.pdf', contentType: 'application/pdf' });
+
+    expect([resposta.status, resposta.body.error?.message]).toEqual([400, NAO_RECEBE]);
+    expect(app.guardar).toHaveBeenCalledTimes(1);
+    expect(app.descartar).toHaveBeenCalledTimes(1);
   });
 
   it('should keep or take back what was already shared, and never widen it', async () => {
