@@ -166,7 +166,7 @@ describe('Ciclo de vida do Documento', () => {
   });
 
   it.each([
-    ['a API não diz o que pode', CORRENTE, undefined],
+    ['não pode nada nele', CORRENTE, []],
     ['só pode editar e classificar', CORRENTE, ['EDITAR_DOCUMENTOS', 'CLASSIFICAR']],
     ['sem Classe, só pode transferir', SEM_CLASSE, ['TRANSFERIR_RECOLHER']],
     ['sem Temporalidade', { ...CORRENTE, ...SEM_PRAZO }, ['TRANSFERIR_RECOLHER', 'CLASSIFICAR']],

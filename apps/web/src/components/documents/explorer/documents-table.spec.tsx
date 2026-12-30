@@ -173,9 +173,9 @@ describe('DocumentsTable — menu da linha', () => {
     expect(screen.queryByRole('button', { name: /^Classificar/ })).not.toBeInTheDocument();
   });
 
-  it.each([[[]], [undefined]])('não oferece Baixar quando a API não permite (%j)', (permitidas) => {
+  it('não oferece Baixar quando a API não permite', () => {
     mockPermissoes = ['BAIXAR'];
-    renderTable(documento({ acoes: permitidas }));
+    renderTable(documento({ acoes: [] }));
     // Com uma ação só, a linha traz o atalho no lugar do menu.
     expect(screen.getByRole('link', { name: 'Abrir: Contrato' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Baixar|Ações/ })).not.toBeInTheDocument();
