@@ -1,5 +1,6 @@
 'use client';
 
+import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useDocuments } from '@/hooks/use-documents';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -10,9 +11,12 @@ const PAGE_LIMIT = 20;
 
 export function DossieDocumentsPanel({ dossieId }: { dossieId: string }) {
   const { params, setParams } = useExplorerParams();
+  const { departmentId } = useActiveDepartment();
   const podeProtocolar = usePermissions().temNoDepartamento('PROTOCOLAR');
   const { data, isError } = useDocuments({
+    departamentoId: departmentId,
     dossieId,
+    incluirSemDepartamento: true,
     search: params.q || undefined,
     page: params.page,
     limit: PAGE_LIMIT,

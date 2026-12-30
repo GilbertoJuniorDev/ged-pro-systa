@@ -19,6 +19,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { DossiesIndicadoresDto, JwtPayload } from '@ged/types';
 import { DOSSIE_STATUS, MODO_USO } from '@ged/database';
 import type { Dossie } from '@ged/database';
+import { ExigeDepartamento } from '../acesso/exige-departamento';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { auditarCascataNivelAcesso } from '../nivel-acesso/auditar-cascata';
@@ -65,8 +66,11 @@ export class DossiesController {
   }
 
   @Get()
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'List all dossiês' })
   @ApiResponse({ status: 200, description: 'Dossiês listed successfully' })
+  @ApiResponse({ status: 400, description: 'Without the departamento, or an invalid filter' })
+  @ApiResponse({ status: 403, description: 'The departamento is not one the user may work in' })
   async findAll(
     @Query() query: QueryDossieDto,
     @CurrentUser() user: JwtPayload,
@@ -92,8 +96,11 @@ export class DossiesController {
 
   // Antes de ':id' para não ser capturada como id.
   @Get('indicadores')
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'Totais gerais dos filtros da lista de Dossiês, sem página' })
   @ApiResponse({ status: 200, description: 'Total, abertos, encerrados e uso de Classe' })
+  @ApiResponse({ status: 400, description: 'Without the departamento, or an invalid filter' })
+  @ApiResponse({ status: 403, description: 'The departamento is not one the user may work in' })
   indicadores(
     @Query() query: QueryIndicadoresDossieDto,
     @CurrentUser() user: JwtPayload,
@@ -114,11 +121,12 @@ export class DossiesController {
   }
 
   @Post()
+  @ExigeDepartamento()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new dossiê' })
   @ApiResponse({ status: 403, description: 'Sem a permissão no departamento informado' })
   @ApiResponse({ status: 201, description: 'Dossiê created successfully' })
-  @ApiResponse({ status: 400, description: 'Departamento não encontrado' })
+  @ApiResponse({ status: 400, description: 'Sem o departamento' })
   async create(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,

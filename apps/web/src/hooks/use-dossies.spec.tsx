@@ -80,13 +80,19 @@ describe('useDossies', () => {
     jest.clearAllMocks();
   });
 
-  it('should fetch dossies without filters', async () => {
+  it('should ask for nothing before there is a Departamento ativo', () => {
+    renderHook(() => useDossies({ departamentoId: undefined }), { wrapper: createWrapper() });
+
+    expect(mockedApiClient.get).not.toHaveBeenCalled();
+  });
+
+  it('should fetch the dossies of the departamento', async () => {
     mockedApiClient.get.mockResolvedValue(makePaginatedResult());
 
-    const { result } = renderHook(() => useDossies(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useDossies({ departamentoId: 'dept-1' }), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockedApiClient.get).toHaveBeenCalledWith('/dossies', { token: 'test-token' });
+    expect(mockedApiClient.get).toHaveBeenCalledWith('/dossies?departamentoId=dept-1', { token: 'test-token' });
   });
 
   it('should build the query string with arquivoId, semArquivo, search, page and limit', async () => {
@@ -115,12 +121,12 @@ describe('useDossies', () => {
   it('should omit semArquivo from the query string when false', async () => {
     mockedApiClient.get.mockResolvedValue(makePaginatedResult());
 
-    const { result } = renderHook(() => useDossies({ semArquivo: false }), {
+    const { result } = renderHook(() => useDossies({ departamentoId: 'dept-1', semArquivo: false }), {
       wrapper: createWrapper(),
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockedApiClient.get).toHaveBeenCalledWith('/dossies', { token: 'test-token' });
+    expect(mockedApiClient.get).toHaveBeenCalledWith('/dossies?departamentoId=dept-1', { token: 'test-token' });
   });
 });
 

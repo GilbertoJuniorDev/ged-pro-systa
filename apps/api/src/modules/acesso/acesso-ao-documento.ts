@@ -80,9 +80,9 @@ export function podeNoDestino(
 }
 
 /**
- * Quem abre uma fila da Gestão documental ou a Lixeira: a permissão dela em algum departamento. A fila
- * lista tudo o que a pessoa vê, e filtrar por um departamento só reduz a lista; o que ela pode em cada item
- * está em `acoes`.
+ * Quem abre uma fila da Gestão documental ou a Lixeira: a permissão dela em algum departamento. A fila é de um
+ * departamento, que `@ExigeDepartamento` confere, e lista tudo o que a pessoa vê nele; o que ela pode em cada
+ * item está em `acoes`.
  */
 export function abreFila(
   acesso: Acesso,

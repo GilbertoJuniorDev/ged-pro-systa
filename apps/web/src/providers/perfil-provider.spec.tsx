@@ -6,12 +6,12 @@ import { useActiveDepartment } from '@/hooks/use-active-department';
 import { usePerfil } from '@/hooks/use-perfil';
 import { usePermissions } from '@/hooks/use-permissions';
 import { activeDepartmentHeader } from '@/lib/active-department-header';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, setDepartmentRefusedHandler } from '@/lib/api-client';
 import { perfilCom } from '../../test/perfil';
 import { PerfilProvider } from './perfil-provider';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
-jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() } }));
+jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() }, setDepartmentRefusedHandler: jest.fn() }));
 
 const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
@@ -178,6 +178,21 @@ it('should keep the last perfil while the API does not answer', async () => {
   await passar(120_000);
 
   expect(screen.getByText('Pode protocolar')).toBeInTheDocument();
+});
+
+it('should read the perfil at once when the API refuses the departamento, without waiting for the next reading', async () => {
+  await abrir(GESTOR_NO_FIN);
+  const recusado = jest.mocked(setDepartmentRefusedHandler).mock.calls.flatMap(([handler]) => handler ?? []).at(-1);
+  get.mockResolvedValue(perfilCom([RH]));
+
+  // Várias consultas da mesma tela são recusadas juntas.
+  recusado?.();
+  recusado?.();
+  await passar(0);
+
+  expect(screen.getByText('Recursos Humanos')).toBeInTheDocument();
+  expect(update).toHaveBeenCalledTimes(1);
+  expect(update).toHaveBeenCalledWith({});
 });
 
 describe('o que a sessão também guarda', () => {

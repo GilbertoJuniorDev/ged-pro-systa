@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import {
   useArquivos,
+  useArquivosNoLocal,
   useArquivo,
   useCreateArquivo,
   useUpdateArquivo,
@@ -85,13 +86,19 @@ describe('useArquivos', () => {
     jest.clearAllMocks();
   });
 
-  it('should fetch arquivos without filters', async () => {
+  it('should ask for nothing before there is a Departamento ativo', () => {
+    renderHook(() => useArquivos({ departamentoId: undefined }), { wrapper: createWrapper() });
+
+    expect(mockedApiClient.get).not.toHaveBeenCalled();
+  });
+
+  it('should fetch the arquivos of the departamento', async () => {
     mockedApiClient.get.mockResolvedValue(makePaginatedResult());
 
-    const { result } = renderHook(() => useArquivos(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useArquivos({ departamentoId: 'dept-1' }), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockedApiClient.get).toHaveBeenCalledWith('/arquivos', { token: 'test-token' });
+    expect(mockedApiClient.get).toHaveBeenCalledWith('/arquivos?departamentoId=dept-1', { token: 'test-token' });
   });
 
   it('should build query string when filters are provided', async () => {
@@ -107,6 +114,18 @@ describe('useArquivos', () => {
       '/arquivos?departamentoId=dept-1&status=ABERTO&page=2&limit=10',
       { token: 'test-token' },
     );
+  });
+});
+
+describe('useArquivosNoLocal', () => {
+  it('should ask for the ones kept in the place, of every departamento', async () => {
+    jest.clearAllMocks();
+    mockedApiClient.get.mockResolvedValue(makePaginatedResult());
+
+    const { result } = renderHook(() => useArquivosNoLocal('sala-1'), { wrapper: createWrapper() });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockedApiClient.get).toHaveBeenCalledWith('/arquivos/no-local/sala-1?limit=100', { token: 'test-token' });
   });
 });
 

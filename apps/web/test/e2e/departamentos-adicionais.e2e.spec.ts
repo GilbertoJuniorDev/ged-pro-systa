@@ -9,12 +9,11 @@ import {
   type DepartmentListItemDto,
   type DocumentDto,
   type DossieDto,
-  type PaginatedResult,
   type TipoDocumentalDto,
 } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
-import { departamentoDaSessao, pedirPelaSessao } from './support/api';
+import { departamentoDaSessao, deTodosOsDepartamentos, pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { criarPerfil, darPerfis, removerPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
@@ -54,8 +53,8 @@ let documento: DocumentDto;
 
 const comoAdmin = <T>(method: string, rota: string, data?: unknown): Promise<T> =>
   pedirPelaSessao<T>(admin, apiUrl + rota, { method, data });
-const deTeste = async <T>(rota: string): Promise<readonly T[]> =>
-  (await comoAdmin<PaginatedResult<T>>('GET', `${rota}?limit=100&search=${encodeURIComponent(NOME)}`)).data;
+const deTeste = <T extends { readonly id: string }>(rota: string): Promise<readonly T[]> =>
+  deTodosOsDepartamentos<T>((caminho) => comoAdmin('GET', caminho), rota, `&search=${encodeURIComponent(NOME)}`);
 
 const janela = (onde: Page, nome: string | RegExp): Locator => onde.getByRole('dialog', { name: nome });
 const tipoDe = (onde: Locator, departamento: string, tipo: string): Locator =>
@@ -195,6 +194,8 @@ test('Novo Arquivo: escolhe o departamento e o tipo dele só com o teclado', asy
   const novo = janela(dono, 'Novo Arquivo');
   await novo.getByLabel(/^Nome/).fill(nome);
 
+  // Só recebe o foco quando os departamentos chegam; antes disso, o Enter seria do campo Nome.
+  await expect(novo.getByRole('button', { name: ADICIONAIS })).toBeEnabled();
   await novo.getByRole('button', { name: ADICIONAIS }).focus();
   await dono.keyboard.press('Enter');
   await expect(dono.getByPlaceholder('Buscar departamento…')).toBeFocused();

@@ -1,6 +1,7 @@
 import type { MeResponseDto } from '@ged/types';
+import { perfilCom } from '../../test/perfil';
 import { apiClient } from './api-client';
-import { isProfileStale, refreshProfile, sessionUserOf, updateSession } from './session-profile';
+import { isProfileStale, isSessionBehind, refreshProfile, sessionUserOf, updateSession } from './session-profile';
 
 jest.mock('./api-client', () => ({ apiClient: { get: jest.fn() } }));
 
@@ -43,7 +44,7 @@ describe('refreshProfile', () => {
     ['keep the departamento while the person has a perfil in it', [FIN, RH], RH],
     ['show its new name', [FIN, { ...RH, nome: 'Gestão de Pessoas' }], { id: RH.id, nome: 'Gestão de Pessoas' }],
     ['leave one that was inactivated or lost', [FIN, JUR], null],
-    ['move to the only one left', [FIN], FIN],
+    ['not enter by itself the only one left', [FIN], null],
     ['have none when there is none left', [], null],
   ])('should %s', async (_caso, departamentos, esperado) => {
     me(departamentos);
@@ -99,6 +100,47 @@ describe('refreshProfile', () => {
     expect(isProfileStale(token)).toBe(false);
     prazo.mockRestore();
   });
+});
+
+describe('ao deixar de poder trabalhar no departamento', () => {
+  const perdido = (token: Parameters<typeof sessionUserOf>[0]) => sessionUserOf(token).departamentoPerdido;
+
+  it.each([['with others left', [FIN, JUR]], ['with one left', [FIN]], ['with none left', []]])(
+    'should remember which one it was until the person chooses another, %s',
+    async (_caso, restantes) => {
+      me(restantes);
+      const token = await refreshProfile(NO_RH);
+      expect(perdido(token)).toEqual(RH);
+      expect(perdido(await refreshProfile(token))).toEqual(RH);
+
+      if (restantes.length === 0) return;
+      const escolhido = await updateSession(token, { selectedDepartmentId: FIN.id });
+      expect(sessionUserOf(escolhido)).toMatchObject({ departamentoAtivo: FIN, departamentoPerdido: null });
+    },
+  );
+
+  it('should forget it when the person may work there again', async () => {
+    me([FIN, JUR]);
+    const token = await refreshProfile(NO_RH);
+    me([FIN, JUR, RH]);
+    expect(sessionUserOf(await refreshProfile(token))).toMatchObject({ departamentoAtivo: null, departamentoPerdido: null });
+  });
+
+  it('should remember none while the person keeps the departamento, or has not chosen one yet', async () => {
+    me([FIN, JUR]);
+    expect(perdido(await refreshProfile({ ...NO_RH, departamentoAtivo: FIN }))).toBeNull();
+    expect(perdido(await refreshProfile({ sub: 'u1', accessToken: 't' }))).toBeNull();
+  });
+
+  it.each([['others', [FIN, JUR]], ['one', [FIN]], ['none', []]])(
+    'should ask the session to follow the change once, and no more, with %s left',
+    async (_caso, restantes) => {
+      me(restantes);
+      const perfil = perfilCom(restantes, { modoUso: 'RED', permissoesDaEmpresa: ['EDITAR_CONFIGURACOES'] });
+      expect(isSessionBehind(sessionUserOf(NO_RH), perfil)).toBe(true);
+      expect(isSessionBehind(sessionUserOf(await refreshProfile(NO_RH)), perfil)).toBe(false);
+    },
+  );
 });
 
 describe('updateSession', () => {

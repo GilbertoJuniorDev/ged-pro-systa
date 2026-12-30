@@ -27,14 +27,14 @@ import { diasSemClasse } from './dias-sem-classe';
 import { ClassificarEmLoteUseCase } from './use-cases/classificar-em-lote.use-case';
 
 export interface FiltroFila {
-  readonly departamentoId?: string;
+  readonly departamentoId: string;
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
 }
 
 export interface FiltroFilaDocumentos extends FiltroFila {
-  // Com departamentoId: traz também os Documentos sem departamento.
+  // Traz também os Documentos sem departamento.
   readonly incluirSemDepartamento?: boolean;
 }
 
@@ -89,7 +89,7 @@ export class ClassificarDocumentosService {
     private readonly contaAtual: ContaAtualService,
   ) {}
 
-  // A fila mostra tudo o que a pessoa vê, e cada item diz se `classificar` o aceitaria.
+  // A fila mostra tudo o que a pessoa vê no departamento, e cada item diz se `classificar` o aceitaria.
   async listarDossies(filtro: FiltroFila, user: JwtPayload): Promise<PaginaDaFila<Dossie>> {
     await this.acessoAFila(user);
     const pagina = await this.dossiesService.findAll({ ...filtro, semClasse: true }, user);
@@ -115,7 +115,7 @@ export class ClassificarDocumentosService {
     );
     const alcanceDe = await this.documentsService.alcanceDe(pagina.data, user);
     // Classificado, o Documento sem departamento entra no da fila.
-    const recebe = filtro.departamentoId === undefined || podeNoDestino(acesso, 'PROTOCOLAR', filtro.departamentoId);
+    const recebe = podeNoDestino(acesso, 'PROTOCOLAR', filtro.departamentoId);
     return {
       ...pagina,
       data: pagina.data.map((item) => ({

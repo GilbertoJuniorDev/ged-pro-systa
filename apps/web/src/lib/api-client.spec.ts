@@ -1,6 +1,7 @@
 import { RECUSA_DO_TOKEN } from '@ged/types';
 import { setActiveDepartmentId } from './active-department-header';
-import { apiClient, ApiError, setUnauthorizedHandler } from './api-client';
+import { RECUSA_DE_DEPARTAMENTO } from '@ged/types';
+import { apiClient, ApiError, setDepartmentRefusedHandler, setUnauthorizedHandler } from './api-client';
 import { downloadFile } from './download';
 
 const mockFetch = jest.fn();
@@ -113,6 +114,34 @@ describe('apiClient', () => {
         }),
       }),
     );
+  });
+
+  // --- o departamento pedido (setDepartmentRefusedHandler) ---
+
+  describe('quando a API recusa o departamento pedido', () => {
+    const recusar = (details: unknown, statusCode = 403) =>
+      (global.fetch as jest.Mock).mockResolvedValue(
+        errorResponse(statusCode, 'Forbidden', { message: 'Não', statusCode, code: 'FORBIDDEN', details }),
+      );
+    const handler = jest.fn();
+
+    beforeEach(() => {
+      handler.mockClear();
+      setDepartmentRefusedHandler(handler);
+    });
+    afterEach(() => setDepartmentRefusedHandler(null));
+
+    it('should say so to who keeps the perfil, and still throw', async () => {
+      recusar({ recusa: RECUSA_DE_DEPARTAMENTO });
+      await expect(apiClient.get('/documents?departamentoId=d1')).rejects.toMatchObject({ statusCode: 403 });
+      expect(handler).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([[undefined], [null], [{ recusa: 'OUTRA' }], ['texto']])('should not take another 403 for it: %j', async (details) => {
+      recusar(details);
+      await expect(apiClient.get('/documents/1')).rejects.toBeInstanceOf(ApiError);
+      expect(handler).not.toHaveBeenCalled();
+    });
   });
 
   // --- guard de sessão expirada (setUnauthorizedHandler) ---

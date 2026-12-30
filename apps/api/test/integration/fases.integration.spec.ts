@@ -664,7 +664,7 @@ describe('Fases do Documento (integration)', () => {
       documento({ classeId, temporalidadeId });
 
       const unico = await http().get(`/documents/${DOC_ID}`).set('Authorization', token()).expect(200);
-      const lista = await http().get('/documents').set('Authorization', token()).expect(200);
+      const lista = await http().get(`/documents?departamentoId=${DEPT}`).set('Authorization', token()).expect(200);
 
       for (const doc of [unico.body.data, lista.body.data.data[0]]) {
         expect(doc).toEqual(expect.objectContaining({ id: DOC_ID, classeId }));

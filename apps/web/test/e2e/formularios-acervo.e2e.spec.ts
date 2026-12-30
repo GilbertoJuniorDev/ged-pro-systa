@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from '@pla
 
 import { MODO_USO, type ArquivoDto, type DossieDto, type PaginatedResult } from '@ged/types';
 
-import { pedirPelaSessao } from './support/api';
+import { departamentoDaSessao, pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { refreshSession } from './support/visual-check';
@@ -37,7 +37,7 @@ const pedir = <T>(method: 'GET' | 'DELETE', caminho: string): Promise<T | undefi
 
 /** Os criados por esta execução. */
 async function criados(): Promise<{ arquivos: readonly ArquivoDto[]; dossies: readonly DossieDto[] }> {
-  const busca = `?search=${encodeURIComponent(MARCA)}`;
+  const busca = `?departamentoId=${await departamentoDaSessao(context)}&search=${encodeURIComponent(MARCA)}`;
   const [arquivos, dossies] = await Promise.all([
     pedir<PaginatedResult<ArquivoDto>>('GET', `/arquivos${busca}`),
     pedir<PaginatedResult<DossieDto>>('GET', `/dossies${busca}`),

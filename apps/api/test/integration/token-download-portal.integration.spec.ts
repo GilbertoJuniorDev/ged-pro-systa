@@ -32,9 +32,10 @@ import { PublicDocumentsController } from '@/modules/public/public-documents.con
 import { PublicDocumentsRepository } from '@/modules/public/public-documents.repository';
 import { PublicDocumentsService } from '@/modules/public/public-documents.service';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
-import { contaDoToken } from '../fakes/acesso.fakes';
+import { contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
+const DEPT = '11111111-1111-4111-8111-111111111111';
 const DOC_ID = '33333333-3333-4333-8333-333333333333';
 const OUTRO_DOC_ID = '33333333-3333-4333-8333-000000000002';
 const CONTEUDO = 'conteúdo do edital';
@@ -155,7 +156,7 @@ describe('Token de download do portal (integration)', () => {
         { provide: AuditLogsService, useValue: {} },
         { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(true) } },
         JwtStrategy,
-        contaDoToken,
+        contaDoTokenEm(() => [DEPT]),
         Reflector,
         RolesGuard,
         {
@@ -185,7 +186,7 @@ describe('Token de download do portal (integration)', () => {
   });
 
   describe.each([
-    ['listar', '/documents'],
+    ['listar', `/documents?departamentoId=${DEPT}`],
     ['detalhar', `/documents/${DOC_ID}`],
     ['baixar', `/documents/${DOC_ID}/download`],
   ])('rota autenticada de %s Documentos', (_acao, rota) => {

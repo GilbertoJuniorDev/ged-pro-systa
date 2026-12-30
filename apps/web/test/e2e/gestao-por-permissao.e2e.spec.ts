@@ -4,7 +4,6 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
-  CABECALHO_DEPARTAMENTO_ATIVO,
   MODO_USO,
   type DocumentDto,
   type ModoUso,
@@ -16,6 +15,7 @@ import { THEME_MODES } from '@ged/utils';
 import { departamentoDaSessao, pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { criarPerfil, darPerfis, removerPerfis } from './support/perfis';
+import { deixarSemDepartamento } from './support/sem-departamento';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
 import { measureOverflow, waitForSettledLayout } from './support/visual-layout';
@@ -49,17 +49,22 @@ const criados: string[] = [];
 const comoAdmin = <T>(method: string, rota: string, data?: unknown): Promise<T> =>
   pedirPelaSessao<T>(admin, apiUrl + rota, { method, data });
 
-/** Sem departamento, só sendo Público a pessoa comum vê o Documento de outra. */
-async function protocolar(quem: BrowserContext, nome: string, campos: Record<string, string>): Promise<DocumentDto> {
+async function protocolar(quem: BrowserContext, nome: string, campos: Record<string, string> = {}): Promise<DocumentDto> {
   const documento = await pedirPelaSessao<DocumentDto>(quem, `${apiUrl}/documents`, {
     method: 'POST',
-    headers: { [CABECALHO_DEPARTAMENTO_ATIVO]: ativoId },
     multipart: {
-      nome: `${NOME} ${nome}`, origem: 'NATO_DIGITAL', tipoDocumentalId, ...campos,
+      nome: `${NOME} ${nome}`, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: ativoId, ...campos,
       arquivo: { name: 'e2e.pdf', mimeType: 'application/pdf', buffer: PDF },
     },
   });
   criados.push(documento.id);
+  return documento;
+}
+
+/** Sem departamento, só sendo Público a pessoa comum vê o Documento de outra. */
+async function publicoSemDepartamento(nome: string): Promise<DocumentDto> {
+  const documento = await protocolar(admin, nome, { nivelAcesso: 'PUBLICO' });
+  await deixarSemDepartamento(documento.id);
   return documento;
 }
 
@@ -167,7 +172,7 @@ test.afterAll(async () => {
 
 test('RED: quem só classifica define a categoria, e mais nada', async () => {
   test.setTimeout(240_000);
-  const documento = await protocolar(admin, 'categoria', { departamentoId: ativoId });
+  const documento = await protocolar(admin, 'categoria');
   await poder(['CLASSIFICAR']);
   await abrir(documento);
   await expect(acoes().getByRole('button')).toHaveText(['Definir categoria']);
@@ -187,8 +192,8 @@ test('RED: quem só classifica define a categoria, e mais nada', async () => {
 
 test('RED: excluir é direto e não abre a Lixeira; gerenciar a Lixeira restaura só o que a pessoa pode', async () => {
   test.setTimeout(300_000);
-  const daqui = await protocolar(admin, 'lixeira', { departamentoId: ativoId });
-  const publico = await protocolar(admin, 'público', { nivelAcesso: 'PUBLICO' });
+  const daqui = await protocolar(admin, 'lixeira');
+  const publico = await publicoSemDepartamento('público');
   await comoAdmin('DELETE', `/documents/${publico.id}`, { motivo: 'Duplicado' });
 
   await poder(['EXCLUIR']);
@@ -214,9 +219,9 @@ test('RED: excluir é direto e não abre a Lixeira; gerenciar a Lixeira restaura
 test('GED: excluir é um pedido; ninguém decide o próprio, nem o que não está ao seu alcance', async () => {
   test.setTimeout(300_000);
   // Ainda no RED, que protocola sem Classe.
-  const meu = await protocolar(admin, 'pedido meu', { departamentoId: ativoId });
-  const deOutro = await protocolar(admin, 'pedido de outro', { departamentoId: ativoId });
-  const publico = await protocolar(admin, 'pedido público', { nivelAcesso: 'PUBLICO' });
+  const meu = await protocolar(admin, 'pedido meu');
+  const deOutro = await protocolar(admin, 'pedido de outro');
+  const publico = await publicoSemDepartamento('pedido público');
   await passarAo(MODO_USO.GED);
   for (const { id } of [deOutro, publico]) await comoAdmin('POST', `/documents/${id}/pedido-exclusao`, { motivo: 'Duplicado' });
 

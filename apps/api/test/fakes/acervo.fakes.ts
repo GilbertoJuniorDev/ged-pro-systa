@@ -64,6 +64,10 @@ export class DossiesEmMemoria extends DossiesRepository {
     return Promise.resolve({ data, total: data.length, page: 1, limit: 100 });
   }
 
+  override async count(consulta: ConsultaDeDossies): Promise<number> {
+    return (await this.findAll(consulta)).total;
+  }
+
   override temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
     return Promise.resolve(this.documentosDe(id).some(({ fase }) => fase !== 'CORRENTE'));
   }
@@ -111,6 +115,10 @@ export class ArquivosEmMemoria extends ArquivosRepository {
     const lidos = await Promise.all(visiveis.map(({ id }) => this.findById(id)));
     const data = lidos.flatMap((arquivo) => (arquivo ? [arquivo] : []));
     return { data, total: data.length, page: 1, limit: 100 };
+  }
+
+  override async count(consulta: ConsultaDeArquivos): Promise<number> {
+    return (await this.findAll(consulta)).total;
   }
 
   override countDossiesByArquivo(

@@ -17,7 +17,7 @@ import {
 } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
-import { departamentoDaSessao, pedirPelaSessao } from './support/api';
+import { chamarApi, departamentoDaSessao, pedirPelaSessao, tokenDaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { criarPerfil, darPerfis, removerPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
@@ -269,7 +269,7 @@ test('RED: gerenciar os Arquivos cria, encerra, reabre e remove, e não mexe nos
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await buscar('/documents/arquivos', nome);
-  const criado = (await comoAdmin<{ data: ArquivoDto[] }>('GET', `/arquivos?search=${encodeURIComponent(nome)}`)).data[0];
+  const criado = (await comoAdmin<{ data: ArquivoDto[] }>('GET', `/arquivos?departamentoId=${ativoId}&search=${encodeURIComponent(nome)}`)).data[0];
   expect(criado).toMatchObject({ departamentoId: ativoId, nivelAcesso: 'RESTRITO', departamentosAdicionais: [{ tipo: 'LEITURA' }] });
   if (criado) arquivos.push(criado.id);
 
@@ -291,8 +291,10 @@ test('RED: gerenciar os Arquivos cria, encerra, reabre e remove, e não mexe nos
 test('RED: de um departamento em que a pessoa não tem perfil, é como se não existisse', async () => {
   const doOutro = await criarDossie('de outro departamento', { departamentoId: outroId });
   await poder(['GERENCIAR_DOSSIES', 'GERENCIAR_ARQUIVOS', 'CLASSIFICAR', 'GERENCIAR_NIVEL_ACESSO']);
-  const lista = await pedirPelaSessao<{ data: DossieDto[] }>(comum, `${apiUrl}/dossies?limit=100`, { method: 'GET' });
-  expect(lista.data.map(({ id }) => id)).not.toContain(doOutro.id);
+  const lista = await chamarApi(comum.request, `${apiUrl}/dossies?departamentoId=${outroId}`, {
+    method: 'GET', token: await tokenDaSessao(comum),
+  });
+  expect(lista.status()).toBe(403);
 
   const respostas: string[] = [];
   for (const id of [doOutro.id, '00000000-0000-4000-8000-000000000000']) {

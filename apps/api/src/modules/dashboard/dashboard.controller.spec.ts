@@ -3,6 +3,7 @@ import { ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { PermissaoDaEmpresaGuard } from '../acesso/exige-permissao';
 import { DashboardController } from './dashboard.controller';
+import { ContaAtualService } from '../acesso/conta-atual.service';
 import { DashboardService } from './dashboard.service';
 import { DashboardSummaryGedResponseDto } from './dto/dashboard-summary-response.dto';
 import { DashboardAdminSummaryResponseDto } from './dto/dashboard-admin-summary-response.dto';
@@ -53,7 +54,10 @@ describe('DashboardController', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [DashboardController],
-      providers: [{ provide: DashboardService, useValue: dashboardService }],
+      providers: [
+        { provide: DashboardService, useValue: dashboardService },
+        { provide: ContaAtualService, useValue: {} },
+      ],
     })
       .overrideGuard(PermissaoDaEmpresaGuard)
       .useValue({ canActivate: () => true })

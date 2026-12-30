@@ -521,23 +521,6 @@ describe('DocumentsService', () => {
       expect(uploadDocumentUseCase.execute).toHaveBeenCalledWith(dto, file);
       expect(result).toEqual(created);
     });
-
-    it('lets who may protocolar in the active departamento upload without one (upload só repositório)', async () => {
-      departamentos = ['dept-2'];
-      const created = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
-      uploadDocumentUseCase.execute.mockResolvedValue({ document: created, jaRegistrado: false });
-      const dto = {
-        origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
-        tipoDocumentalId: 'tipo-1',
-        actingUser: makeJwtPayload({ role: ROLE.VIEWER, departamentoAtivoId: 'dept-2' }),
-      };
-      const file = { originalname: 'x.pdf' } as Express.Multer.File;
-
-      const { document: result } = await service.upload(dto, file);
-
-      expect(uploadDocumentUseCase.execute).toHaveBeenCalledWith(dto, file);
-      expect(result).toEqual(created);
-    });
   });
 
   describe('update', () => {

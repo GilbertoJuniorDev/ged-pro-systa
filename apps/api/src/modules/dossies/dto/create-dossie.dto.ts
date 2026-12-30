@@ -1,9 +1,10 @@
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
+import { NoDepartamentoDto } from '../../acesso/dto/no-departamento.dto';
 import { IsCpfOuCnpj, emptyToNull, somenteDigitos } from '../../../common/validators/cpf-cnpj';
 
-export class CreateDossieDto {
+export class CreateDossieDto extends NoDepartamentoDto {
   @IsString()
   @MinLength(2)
   @MaxLength(150)
@@ -13,9 +14,6 @@ export class CreateDossieDto {
   @IsString()
   @MaxLength(500)
   readonly descricao?: string | null;
-
-  @IsUUID()
-  readonly departamentoId!: string;
 
   @IsOptional()
   @IsUUID()

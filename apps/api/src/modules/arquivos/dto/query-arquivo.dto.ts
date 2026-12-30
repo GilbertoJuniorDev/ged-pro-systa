@@ -1,14 +1,11 @@
 import { ArrayNotEmpty, IsIn, IsInt, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { OmitType, PickType } from '@nestjs/swagger';
+import { OmitType, PartialType, PickType } from '@nestjs/swagger';
 import { ARQUIVO_STATUS, NIVEL_ACESSO, type ArquivoStatus, type NivelAcesso } from '@ged/database';
+import { NoDepartamentoDto } from '../../acesso/dto/no-departamento.dto';
 import { toList } from '../../../common/transforms/to-list';
 
-export class QueryArquivoDto {
-  @IsOptional()
-  @IsUUID()
-  readonly departamentoId?: string;
-
+export class QueryArquivoDto extends NoDepartamentoDto {
   // Arquivos guardados neste local do Endereçamento ou em qualquer sublocal.
   @IsOptional()
   @IsUUID()
@@ -51,4 +48,7 @@ export class QueryArquivoDto {
 export class QueryIndicadoresArquivoDto extends OmitType(QueryArquivoDto, ['page', 'limit'] as const) {}
 
 // Departamento em que `dossiesCount` é contado; não restringe quem abre o Arquivo.
-export class QueryDetalheArquivoDto extends PickType(QueryArquivoDto, ['departamentoId'] as const) {}
+export class QueryDetalheArquivoDto extends PartialType(NoDepartamentoDto) {}
+
+// Do local inteiro, sem departamento.
+export class QueryArquivosNoLocalDto extends PickType(QueryArquivoDto, ['page', 'limit'] as const) {}

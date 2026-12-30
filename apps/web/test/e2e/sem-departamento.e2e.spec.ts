@@ -2,9 +2,10 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import { MODO_USO, PERFIL_PRONTO } from '@ged/types';
 
-import { pedirApi, type CorpoDoPedido } from './support/api';
+import { departamentoDaSessao, pedirApi, type CorpoDoPedido } from './support/api';
 import { pessoaCom } from './support/convite';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { deixarSemDepartamento } from './support/sem-departamento';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
@@ -13,8 +14,9 @@ import { ORIGINAL_MODE_FILE } from './support/visual-state';
 /**
  * Um Documento sem departamento nunca fica inalcançável: é excluído, visto na Lixeira e
  * restaurado, e o pedido de exclusão dele é decidido no GED, em qualquer Departamento ativo.
- * Usa um Documento avulso que já exista (ou protocola um) e o deixa como estava. Ninguém decide
- * o próprio pedido: quem pede é um administrador do teste, que fica desativado ao final.
+ * Usa um Documento avulso que já exista (ou protocola um e o deixa sem departamento) e o deixa
+ * como estava. Ninguém decide o próprio pedido: quem pede é um administrador do teste, que fica
+ * desativado ao final.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -45,19 +47,25 @@ const api = <T>(
 ): Promise<T> => pedirApi<T>(context.request, apiUrl + path, { method, token: como, ...corpo });
 
 async function documentoSemDepartamento(): Promise<Documento> {
-  const { data } = await api<{ data: readonly Documento[] }>('GET', '/documents?semDossie=true&limit=100');
+  const departamentoId = await departamentoDaSessao(context);
+  const { data } = await api<{ data: readonly Documento[] }>(
+    'GET', `/documents?departamentoId=${departamentoId}&incluirSemDepartamento=true&semDossie=true&limit=100`,
+  );
   const existente = data.find((d) => d.departamentoId === null && d.classeId === null && !d.exclusaoPendente);
   if (existente) return existente;
   const [tipo] = await api<readonly { id: string }[]>('GET', '/tipos-documentais');
   if (!tipo) throw new Error('Cadastre um Tipo documental antes de rodar este e2e.');
-  return api<Documento>('POST', '/documents', {
+  const criado = await api<Documento>('POST', '/documents', {
     multipart: {
       nome: 'Documento sem departamento (e2e)',
       origem: 'NATO_DIGITAL',
       tipoDocumentalId: tipo.id,
+      departamentoId,
       arquivo: { name: 'sem-departamento-e2e.txt', mimeType: 'text/plain', buffer: Buffer.from('e2e') },
     },
   });
+  await deixarSemDepartamento(criado.id);
+  return criado;
 }
 
 /** Token de um administrador que não é o da tela. Reaproveita o usuário de execuções anteriores. */

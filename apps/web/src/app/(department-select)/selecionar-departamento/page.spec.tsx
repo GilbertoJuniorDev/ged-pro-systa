@@ -57,6 +57,24 @@ describe('SelecionarDepartamentoPage', () => {
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['one left', [FIN], true],
+    ['others left', [FIN, { id: 'dept-jur', nome: 'Jurídico' }], true],
+    ['the departamento available again', [FIN, RH], false],
+  ])('should tell what happened to who lost the departamento while working, with %s', async (_caso, restantes, avisa) => {
+    (auth as jest.Mock).mockResolvedValue({
+      user: { name: 'Maria', accessToken: 't', departamentoAtivo: null, departamentoPerdido: RH, temDepartamentos: true },
+    });
+    get.mockResolvedValue(perfilCom(restantes));
+    render(await SelecionarDepartamentoPage());
+
+    expect(redirect).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole('alert').map((aviso) => aviso.textContent)).toEqual(
+      avisa ? [expect.stringContaining('Você não pode mais trabalhar em Recursos Humanos')] : [],
+    );
+    expect(screen.getByRole('button', { name: 'Financeiro' })).toBeInTheDocument();
+  });
+
   it('should not ask to choose when the session is already in the only departamento', async () => {
     (auth as jest.Mock).mockResolvedValue({ user: { accessToken: 't', departamentoAtivo: FIN, temDepartamentos: true } });
     get.mockResolvedValue(perfilCom([FIN]));

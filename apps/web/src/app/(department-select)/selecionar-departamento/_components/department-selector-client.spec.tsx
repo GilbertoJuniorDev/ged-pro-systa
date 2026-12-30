@@ -51,6 +51,23 @@ describe('DepartmentSelectorClient', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['ask for another', [FIN], /o departamento foi desativado ou o seu acesso a ele mudou\. Escolha outro para continuar\.$/],
+    ['only say why, with none left', [], /o departamento foi desativado ou o seu acesso a ele mudou\.$/],
+  ])('should tell who was working in a departamento that is no longer allowed, and %s', (_caso, restantes, texto) => {
+    render(
+      <DepartmentSelectorClient departamentos={restantes} perdido="Recursos Humanos" semDepartamento="PEDIR_ACESSO" name="Maria" />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Você não pode mais trabalhar em Recursos Humanos');
+    expect(screen.getByRole('alert')).toHaveTextContent(texto);
+  });
+
+  it('should say nothing of it to who comes to choose', () => {
+    abrir([FIN, RH]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('should tell a user without departments what to do, with a way out', () => {
     render(<DepartmentSelectorClient departamentos={[]} semDepartamento="PEDIR_ACESSO" name="Maria" />);
 

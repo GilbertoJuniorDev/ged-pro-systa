@@ -5,6 +5,7 @@ import type { HttpRequest } from '../../common/interfaces/http-request.interface
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
+import { ExigeDepartamento } from '../acesso/exige-departamento';
 import { adicionaisNaAuditoria } from '../acesso/departamentos-adicionais';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DossiesService } from '../dossies/dossies.service';
@@ -40,9 +41,11 @@ export class ClassificarDocumentosController {
   ) {}
 
   @Get('dossies')
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'List Dossiês without Classe (fila Classificar documentos)' })
   @ApiResponse({ status: 200, description: 'Dossiês na fila' })
-  @ApiResponse({ status: 403, description: 'Modo RED or missing permission' })
+  @ApiResponse({ status: 400, description: 'Without the departamento' })
+  @ApiResponse({ status: 403, description: 'Modo RED, no access to the departamento or missing permission' })
   async listarDossies(
     @Query() query: QueryFilaDto,
     @CurrentUser() user: JwtPayload,
@@ -71,9 +74,11 @@ export class ClassificarDocumentosController {
   }
 
   @Get('documentos')
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'List Documentos avulsos without Classe (fila Classificar documentos)' })
   @ApiResponse({ status: 200, description: 'Documentos na fila' })
-  @ApiResponse({ status: 403, description: 'Modo RED or missing permission' })
+  @ApiResponse({ status: 400, description: 'Without the departamento' })
+  @ApiResponse({ status: 403, description: 'Modo RED, no access to the departamento or missing permission' })
   async listarDocumentos(
     @Query() query: QueryFilaDocumentosDto,
     @CurrentUser() user: JwtPayload,

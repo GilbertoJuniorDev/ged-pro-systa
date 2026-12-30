@@ -166,6 +166,7 @@ describe('Protocolar (integration)', () => {
       .set('Authorization', token())
       .attach('arquivo', conteudo, { filename: nomeDoConteudo, contentType });
     const todos: Record<string, string> = {
+      departamentoId: DEPT,
       origem: 'NATO_DIGITAL',
       tipoDocumentalId: oficioId,
       ...campos,
@@ -656,6 +657,7 @@ describe('Protocolar (integration)', () => {
       .post('/documents')
       .set('Authorization', token())
       .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' })
+      .field('departamentoId', DEPT)
       .field('tipoDocumentalId', oficioId)
       .expect(400);
   });
@@ -676,6 +678,7 @@ describe('Protocolar (integration)', () => {
       .post('/documents')
       .set('Authorization', token())
       .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' })
+      .field('departamentoId', DEPT)
       .field('origem', 'NATO_DIGITAL')
       .expect(400);
 

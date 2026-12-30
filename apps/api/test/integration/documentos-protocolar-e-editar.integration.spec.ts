@@ -472,15 +472,14 @@ describe('Protocolar e editar Documentos (integration)', () => {
       await protocolar('Super Admin').expect(201);
     });
 
-    it('should use the perfil in the active departamento when none is informed', async () => {
+    it('should ask for the departamento, and not take the active one for it', async () => {
       app.darPerfil('gestor no dono', DONO, [...PROTOCOLO, 'BAIXAR']);
 
-      await protocolar('gestor no dono', {}, null).expect(403);
-      await protocolar('gestor no dono', {}, OUTRO).expect(403);
-      const { body } = await protocolar('gestor no dono', {}).expect(201);
-
-      expect(body).toMatchObject({ departamentoId: null, acoes: ['BAIXAR'] });
-      await protocolar('todos os departamentos', {}).expect(201);
+      for (const ativo of [null, DONO, OUTRO]) {
+        await protocolar('gestor no dono', {}, ativo).expect(400);
+        await protocolar('todos os departamentos', {}, ativo).expect(400);
+      }
+      expect(app.guardar).not.toHaveBeenCalled();
     });
 
     it.each([

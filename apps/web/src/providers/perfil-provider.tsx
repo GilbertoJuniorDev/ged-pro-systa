@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { MeResponseDto } from '@ged/types';
 import { PerfilContext } from '@/hooks/use-perfil';
 import { setActiveDepartmentId } from '@/lib/active-department-header';
+import { setDepartmentRefusedHandler } from '@/lib/api-client';
 import { fetchPerfil } from '@/lib/perfil';
 import { retryUnlessRefused } from '@/lib/query-retry';
 import { isSessionBehind } from '@/lib/session-profile';
@@ -48,6 +49,12 @@ export function PerfilProvider({ inicial, children }: PerfilProviderProps) {
     refetchInterval: RELER_A_CADA_MS,
     retry: (failureCount, falha) => !acessoVencido(falha) && retryUnlessRefused(failureCount, falha),
   });
+
+  useEffect(() => {
+    // O perfil mudou desde a última leitura: sem esperar pela próxima, a pessoa vai escolher outro.
+    setDepartmentRefusedHandler(() => void refetch());
+    return () => setDepartmentRefusedHandler(null);
+  }, [refetch]);
 
   const behind = user !== undefined && data !== undefined && isSessionBehind(user, data);
   useEffect(() => {

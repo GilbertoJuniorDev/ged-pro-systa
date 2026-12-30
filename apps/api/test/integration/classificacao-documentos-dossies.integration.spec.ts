@@ -399,13 +399,13 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
         await http().post('/dossies').set('Authorization', token()).send({ nome, departamentoId: DEPT, classeId }).expect(201);
       }
       const totais = (query = '') =>
-        http().get(`/dossies/indicadores${query}`).set('Authorization', token());
+        http().get(`/dossies/indicadores?departamentoId=${DEPT}${query}`).set('Authorization', token());
 
       expect((await totais().expect(200)).body.data).toEqual({
         total: 2, abertos: 2, encerrados: 0, usaClasse: true,
       });
-      await totais('?page=2').expect(400);
-      await totais('?status=ATIVO').expect(400);
+      await totais('&page=2').expect(400);
+      await totais('&status=ATIVO').expect(400);
     });
 
     it('should refuse a Classe that is not folha', async () => {

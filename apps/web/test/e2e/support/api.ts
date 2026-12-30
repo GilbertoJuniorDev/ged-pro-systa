@@ -1,4 +1,5 @@
 import type { APIRequestContext, APIResponse, BrowserContext } from '@playwright/test';
+import type { DepartmentListItemDto, PaginatedResult } from '@ged/types';
 
 /** O corpo de um pedido à API: JSON (`data`) ou formulário com ficheiros (`multipart`). */
 export interface CorpoDoPedido {
@@ -38,6 +39,21 @@ export async function pedirApi<T>(request: APIRequestContext, url: string, pedid
   return ((await resposta.json()) as { data: T }).data;
 }
 
+/** Os itens de uma lista do Acervo em todos os departamentos: a API lista um por vez. */
+export async function deTodosOsDepartamentos<T extends { readonly id: string }>(
+  pedir: <R>(rota: string) => Promise<R>,
+  rota: string,
+  filtros = '',
+): Promise<readonly T[]> {
+  const itens = new Map<string, T>();
+  for (const { id, isActive } of await pedir<readonly DepartmentListItemDto[]>('/departments')) {
+    if (!isActive) continue;
+    const { data } = await pedir<PaginatedResult<T>>(`${rota}?departamentoId=${id}&limit=100${filtros}`);
+    for (const item of data) itens.set(item.id, item);
+  }
+  return [...itens.values()];
+}
+
 /** O Departamento ativo da sessão web aberta neste contexto. */
 export async function departamentoDaSessao(context: BrowserContext): Promise<string> {
   const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
@@ -48,8 +64,26 @@ export async function departamentoDaSessao(context: BrowserContext): Promise<str
   return id;
 }
 
+/** Até quando a API aceita este token, em ms, e por quanto tempo foi emitido, em segundos. */
+export function validadeDoToken(token: string): { readonly venceEm: number; readonly duracao: number } {
+  const conteudo = Buffer.from(token.split('.')[1] ?? '', 'base64url').toString();
+  const { iat, exp } = JSON.parse(conteudo) as { iat: number; exp: number };
+  return { venceEm: exp * 1000, duracao: exp - iat };
+}
+
+/** A sessão web conta a validade desde que recebeu o token: só o dá por vencido pouco depois da API. */
+export const FOLGA_DA_SESSAO_MS = 3_000;
+
 /** O token da sessão web aberta neste contexto; ela mesma o renova quando vence. */
 export async function tokenDaSessao(context: BrowserContext): Promise<string> {
+  const token = await tokenEmMaos(context);
+  const falta = validadeDoToken(token).venceEm - Date.now();
+  if (falta > 1_000) return token;
+  await new Promise((segue) => setTimeout(segue, falta + FOLGA_DA_SESSAO_MS));
+  return tokenEmMaos(context);
+}
+
+async function tokenEmMaos(context: BrowserContext): Promise<string> {
   const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
     user?: { accessToken?: string };
   } | null;

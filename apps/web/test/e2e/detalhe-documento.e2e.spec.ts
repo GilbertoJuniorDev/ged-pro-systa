@@ -6,7 +6,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { MODO_USO, type DocumentDto, type DossieDto, type MeResponseDto, type NivelAcesso, type PaginatedResult } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
-import { departamentoDaSessao, pedirPelaSessao } from './support/api';
+import { departamentoDaSessao, deTodosOsDepartamentos, pedirPelaSessao } from './support/api';
 import { criarPerfil, darPerfis, removerPerfis } from './support/perfis';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
@@ -270,8 +270,8 @@ test('usuário comum: vê o que é Público em outro departamento, sem poder alt
     const { departamentos } = await pedirPelaSessao<MeResponseDto>(comum, `${apiUrl}/auth/me`, { method: 'GET' });
     const fora = ({ departamentoId }: { departamentoId: string | null }) =>
       departamentoId !== null && !departamentos.some(({ id }) => id === departamentoId);
-    const { data: documentos } = await pedir<PaginatedResult<DocumentDto>>('/documents?limit=100');
-    const { data: dossies } = await pedir<PaginatedResult<DossieDto>>('/dossies?limit=100');
+    const documentos = await deTodosOsDepartamentos<DocumentDto>(pedir, '/documents');
+    const dossies = await deTodosOsDepartamentos<DossieDto>(pedir, '/dossies');
     const publico = obrigatorio(documentos.find((d) => fora(d) && d.nivelAcesso === 'PUBLICO'), 'um Documento Público de fora');
     const dossie = obrigatorio(dossies.find(fora), 'um Dossiê de fora');
 
