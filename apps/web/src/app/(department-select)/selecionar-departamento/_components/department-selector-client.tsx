@@ -11,7 +11,8 @@ import { FalhaNoPerfil } from '@/components/layout/falha-no-perfil';
 import { usePendencias } from '@/hooks/use-pendencias';
 import type { SessionDepartment } from '@/lib/active-department';
 import { cn } from '@/lib/utils';
-import { DepartmentCards, MAX_WITHOUT_SEARCH, type SelectableDepartment } from './department-cards';
+import { MAX_WITHOUT_SEARCH } from '@/components/departments/busca-de-departamento';
+import { DepartmentCards, type SelectableDepartment } from './department-cards';
 import type { PendenciasDoCartao } from './resumo-do-cartao';
 
 const FOOTER_ACTION =
