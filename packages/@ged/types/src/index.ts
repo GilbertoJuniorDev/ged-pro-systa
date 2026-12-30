@@ -236,30 +236,6 @@ export interface PessoaFisicaDto {
 
 export type PhysicalPersonDto = PessoaFisicaDto;
 
-export interface EnderecoDto {
-  readonly id: string;
-  readonly pessoaFisicaId: string;
-  readonly tipo: 'RESIDENCIAL' | 'COMERCIAL' | 'OUTRO';
-  readonly logradouro: string;
-  readonly numero: string;
-  readonly complemento: string | null;
-  readonly bairro: string;
-  readonly cidade: string;
-  readonly estado: string;
-  readonly cep: string;
-}
-
-export type AddressDto = EnderecoDto;
-
-export interface TelefoneDto {
-  readonly id: string;
-  readonly pessoaFisicaId: string;
-  readonly tipo: 'CELULAR' | 'RESIDENCIAL' | 'COMERCIAL';
-  readonly numero: string;
-}
-
-export type PhoneDto = TelefoneDto;
-
 /**
  * Tudo o que o sistema grava na Auditoria. A lista é fechada de propósito: uma ação ou um tipo de
  * item novo entra aqui, e a web só compila depois de lhe dar um nome em português. Registros

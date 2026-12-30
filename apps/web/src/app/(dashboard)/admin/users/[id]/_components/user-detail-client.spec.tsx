@@ -61,6 +61,17 @@ it('should let the signed-in person change their own name, but not deactivate th
   await waitFor(() => expect(mockRefresh).toHaveBeenCalled()); // título da página e menu do nome
 });
 
+it.each([
+  ['com', { id: 'p1', userId: 'ana', nome: 'Ana', sobrenome: 'Souza', cpf: null }],
+  ['sem', null],
+])('should ask for the dados pessoais only, never endereço or telefone (%s dados gravados)', async (_, pessoa) => {
+  abrirAba('Pessoa Física (Dados)', 'outra-pessoa', { ...RESPOSTAS, '/users/ana/physical-person': pessoa });
+
+  expect(await screen.findByRole('heading', { name: 'Dados Pessoais' })).toBeInTheDocument();
+  expect(screen.queryByText(/endereço|telefone/i)).not.toBeInTheDocument();
+  expect(api.get.mock.calls.map(([caminho]) => caminho)).toEqual(['/users/ana/physical-person']);
+});
+
 it('should keep deactivating somebody else available', () => {
   abrirAba('Credenciais', 'outra-pessoa');
   expect(screen.getByRole('button', { name: 'Desativar' })).toBeEnabled();
