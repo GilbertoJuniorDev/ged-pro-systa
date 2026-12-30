@@ -21,6 +21,7 @@ jest.mock('../lib/api-client', () => ({
 jest.mock('sonner', () => ({
   toast: {
     success: jest.fn(),
+    warning: jest.fn(),
     error: jest.fn(),
   },
 }));
@@ -37,7 +38,6 @@ const mockPessoaFisica = {
 const mockPayload = {
   name: 'Ana',
   email: 'ana@test.com',
-  password: 'Password123',
   perfilEmpresaId: null,
   departamentos: [],
   pessoaFisica: mockPessoaFisica,
@@ -98,22 +98,19 @@ describe('useCreateUser', () => {
     expect(sentPayload.pessoaFisica).toEqual(mockPessoaFisica);
   });
 
-  it('should call toast.success when mutation succeeds', async () => {
-    const mockResponse = {
-      success: true,
-      data: { id: 'uuid-1', name: 'Ana', email: 'ana@test.com', role: 'VIEWER', isActive: true, createdAt: '2026-01-01' },
-      message: 'Usuário criado',
-      timestamp: new Date().toISOString(),
-    };
-    mockedApiClient.post.mockResolvedValue(mockResponse);
-
+  it.each([
+    [true, 'success', 'Usuário criado. O Convite foi enviado para ana@test.com.'],
+    [false, 'warning', 'Usuário criado. O e-mail com o Convite não foi enviado. Use "Reenviar Convite" para tentar de novo.'],
+  ] as const)('should say whether the Convite was sent (%s), as the API answered', async (enviado, tipo, mensagem) => {
+    const convite = { enviado, vencido: false, expiraEm: '2027-01-05T00:00:00Z' };
+    mockedApiClient.post.mockResolvedValue({ id: 'uuid-1', name: 'Ana', email: 'ana@test.com', convite });
     const { result } = renderHook(() => useCreateUser(), { wrapper: createWrapper() });
 
     result.current.mutate(mockPayload);
-
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(mockedToast.success).toHaveBeenCalledWith('Usuário criado com sucesso!');
+    expect(mockedToast[tipo].mock.calls.map(([texto]) => texto)).toEqual([mensagem]);
+    expect(mockedToast[enviado ? 'warning' : 'success']).not.toHaveBeenCalled();
   });
 
   it('should call toast.error with API message when mutation fails', async () => {

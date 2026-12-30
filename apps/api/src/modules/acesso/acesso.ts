@@ -12,6 +12,7 @@ export interface PerfilRecebido {
 /** O que uma pessoa pode fazer agora: seus perfis, lidos do banco e nunca do token (ADR 0006). */
 export interface Acesso {
   readonly usuarioId: string;
+  /** Pode entrar: conta ativa e com o Convite aceito. */
   readonly ativo: boolean;
   /** Systa: fora dos perfis. */
   readonly superAdmin: boolean;
@@ -43,7 +44,7 @@ export async function lerAcesso(manager: EntityManager, usuarioId: string): Prom
   const inativos = await manager.find(Department, { where: { isActive: false }, select: { id: true } });
   return {
     usuarioId,
-    ativo: usuario.isActive,
+    ativo: usuario.isActive && !usuario.convitePendente,
     superAdmin: usuario.role === ROLE.SUPER_ADMIN,
     empresa: usuario.perfilEmpresa && paraRecebido(usuario.perfilEmpresa),
     departamentos: new Map(vinculos.map((v) => [v.departamentoId, paraRecebido(v.perfil)])),

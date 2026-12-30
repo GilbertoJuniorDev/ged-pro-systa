@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/react';
 import { apiClient, setUnauthorizedHandler } from './api-client';
 
 /** O bastante do XMLHttpRequest para o envio: o teste faz o papel da rede. */
@@ -88,6 +89,19 @@ describe('apiClient.upload', () => {
 
     await expect(resposta).rejects.toMatchObject({ statusCode: 401 });
     expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('should send the form again, once, when the token had expired', async () => {
+    setUnauthorizedHandler(jest.fn().mockResolvedValue('novo'));
+    const form = new FormData();
+    const resposta = apiClient.upload('/documents', form, { token: 'velho' });
+    const primeiro = FakeXhr.last;
+    primeiro.respond(401, { error: { statusCode: 401, message: 'Sua sessão expirou.', details: { recusa: 'TOKEN_DE_ACESSO' } } });
+    await waitFor(() => expect(FakeXhr.last).not.toBe(primeiro));
+    FakeXhr.last.respond(201, { success: true, data: { id: 'doc-1' } });
+
+    await expect(resposta).resolves.toEqual({ id: 'doc-1' });
+    expect(FakeXhr.last).toMatchObject({ sent: form, headers: { Authorization: 'Bearer novo' } });
   });
 
   it.each([

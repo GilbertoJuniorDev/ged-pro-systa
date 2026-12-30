@@ -40,6 +40,19 @@ it('should stay on the login when the credentials are refused', async () => {
   expect(push).not.toHaveBeenCalled();
 });
 
+it.each([
+  ['the credentials were refused', () => Promise.resolve({ error: 'CredentialsSignin', code: 'credentials' }), /^Credenciais inválidas/],
+  ['the API is down', () => Promise.resolve({ error: 'CredentialsSignin', code: 'indisponivel' }), /o sistema não respondeu/],
+  ['there were too many attempts', () => Promise.resolve({ error: 'CredentialsSignin', code: 'tentativas' }), /^Muitas tentativas/],
+  ['the web server is down', () => Promise.reject(new TypeError('Failed to fetch')), /o sistema não respondeu/],
+])('should say that %s', async (_caso, resposta, mensagem) => {
+  jest.mocked(signIn as jest.Mock).mockImplementation(resposta);
+  entrar();
+
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(mensagem)));
+  expect(push).not.toHaveBeenCalled();
+});
+
 it('should show a generic e-mail example and let a password manager fill both fields', () => {
   render(<LoginForm onForgotPassword={jest.fn()} />);
 

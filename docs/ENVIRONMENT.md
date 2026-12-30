@@ -38,6 +38,7 @@ S3_ACCESS_KEY_ID=minioadmin          # opcional, mas junto com o secret; sem o p
 S3_SECRET_ACCESS_KEY=minioadmin
 
 # ─── E-mail (SMTP) ───────────────────────────────────────────────────────────
+# Obrigatório: ver "Envio de e-mail"
 MAIL_HOST=localhost        # MailHog em dev; ex: smtp.sendgrid.net em prod
 MAIL_PORT=1025             # 1025 MailHog | 587 STARTTLS | 465 SSL
 MAIL_SECURE=false          # true apenas para porta 465 (SSL direto)
@@ -74,6 +75,11 @@ o que está explicitamente mapeado lá.
 | `JWT_EXPIRES_IN` | API | — | `15m` |
 | `JWT_REFRESH_EXPIRES_IN` | API | — | `7d` |
 | `MAIL_HOST` | API | ✅ | — |
+| `MAIL_PORT` | API | — | `1025` |
+| `MAIL_SECURE` | API | — (`true`/`false`) | `false`; `true` só para a porta 465 |
+| `MAIL_USER`, `MAIL_PASS` | API | — (o que o provedor exigir) | vazio: sem autenticação |
+| `MAIL_FROM` | API | — (use um endereço do seu domínio) | `noreply@ged.local` |
+| `APP_URL` | API | — (em produção, sempre) | `http://localhost:3000` |
 | `STORAGE_MAX_FILE_SIZE` | API | — (bytes, inteiro > 0) | `26214400` (25 MiB); limite do Conteúdo, dentro e fora do Docker |
 | `BRANDING_LOGO_MAX_SIZE` | API | — (bytes, inteiro > 0) | `2097152` (2 MiB); limite do arquivo do Logo |
 | `S3_BUCKET` | API | ✅ | — |
@@ -86,6 +92,23 @@ o que está explicitamente mapeado lá.
 | `NEXTAUTH_SECRET` | Web | ✅ | — |
 | `NEXTAUTH_URL` | Web | ✅ | — |
 | `NEXT_PUBLIC_API_URL` | Web | ✅ | — |
+
+## Envio de e-mail (`MAIL_*` e `APP_URL`)
+
+**O envio de e-mail é obrigatório.** O cadastro de um usuário não pede senha: a pessoa recebe por
+e-mail um Convite, com o link em que cria a dela. Sem um servidor SMTP que entregue, quem for
+cadastrado fica com "Convite pendente" e não entra. A recuperação de senha também depende dele.
+
+- Só o primeiro Super Admin entra sem Convite, com `SEED_ADMIN_EMAIL` e `SEED_ADMIN_PASSWORD`.
+- `APP_URL` tem de ser o endereço em que as pessoas abrem o sistema: é ele que vai nos links dos
+  e-mails. Com várias origens separadas por vírgula, vale a primeira.
+- Um e-mail recusado pelo servidor não desfaz o cadastro: a tela avisa, e "Reenviar Convite", na
+  lista de usuários, tenta de novo. O motivo fica no log da API (`ConvitesService`), só com o código
+  do erro.
+- O sistema sabe se o servidor aceitou a mensagem, e não se ela chegou. Em produção, configure no
+  domínio de `MAIL_FROM` o SPF e o DKIM que o provedor pedir, ou o Convite pode cair no spam.
+- Depois de instalar, cadastre um usuário com um e-mail seu e aceite o Convite, para conferir.
+- Em desenvolvimento, o MailHog recebe tudo e não entrega a ninguém: veja em `http://localhost:8025`.
 
 ## IP do visitante (`TRUST_PROXY`)
 

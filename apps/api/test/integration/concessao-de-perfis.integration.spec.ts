@@ -5,7 +5,6 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { Test } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
-import * as bcrypt from 'bcrypt';
 import * as request from 'supertest';
 import { Company, Department, Perfil, RefreshToken, User, UserDepartment } from '@ged/database';
 import { PERFIL_PRONTO, type CodigoPermissao, type Escopo } from '@ged/types';
@@ -15,6 +14,7 @@ import { TransformInterceptor } from '@/common/interceptors/transform.intercepto
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
+import { ConvitesService } from '@/modules/convites/convites.service';
 import { DarPerfisService } from '@/modules/perfis/concessao/dar-perfis.service';
 import { EditarPerfisService } from '@/modules/perfis/edicao/editar-perfis.service';
 import { MudancaDeContasService } from '@/modules/perfis/concessao/mudanca-de-contas.service';
@@ -94,6 +94,7 @@ describe('Dar perfis às pessoas (integration)', () => {
           provide: AuditLogsService,
           useValue: { log: auditoria, hasLogsByUser: temRegistros },
         },
+        { provide: ConvitesService, useValue: { enviar: () => Promise.resolve(true) } },
         UsersService, UserDepartmentsService, PerfisService, DarPerfisService, EditarPerfisService, MudancaDeContasService,
         CreateUserWithProfileUseCase, UpdateUserUseCase, ContaAtualService, JwtStrategy,
         { provide: APP_GUARD, useClass: JwtAuthGuard },
@@ -150,7 +151,7 @@ describe('Dar perfis às pessoas (integration)', () => {
   describe('cadastro e edição', () => {
     it('should register a person with a perfil da empresa and one in each departamento', async () => {
       const { body } = await pedir(ada, 'post', '/users', {
-        name: 'Bia Lima', email: 'bia@ged.local', password: 'Senha-Teste-1',
+        name: 'Bia Lima', email: 'bia@ged.local',
         pessoaFisica: { nome: 'Bia', sobrenome: 'Lima' },
         perfilEmpresaId: auditor.id,
         departamentos: [em(fin, gestor), em(rh, consulta)],
@@ -169,7 +170,7 @@ describe('Dar perfis às pessoas (integration)', () => {
 
     it('should register a person without any perfil', async () => {
       const { body } = await pedir(ada, 'post', '/users', {
-        name: 'Bia Lima', email: 'bia@ged.local', password: 'Senha-Teste-1',
+        name: 'Bia Lima', email: 'bia@ged.local',
         pessoaFisica: { nome: 'Bia', sobrenome: 'Lima' },
       }).expect(201);
 
@@ -178,7 +179,7 @@ describe('Dar perfis às pessoas (integration)', () => {
 
     it('should leave nobody registered when one of the perfis is refused', async () => {
       await pedir(ada, 'post', '/users', {
-        name: 'Bia Lima', email: 'bia@ged.local', password: 'Senha-Teste-1',
+        name: 'Bia Lima', email: 'bia@ged.local',
         pessoaFisica: { nome: 'Bia', sobrenome: 'Lima' },
         departamentos: [em(fin, comSigilosos)],
       }).expect(403);
@@ -225,14 +226,7 @@ describe('Dar perfis às pessoas (integration)', () => {
   });
 
   describe('contas', () => {
-    const nova = { name: 'Bia Lima', email: 'bia@ged.local', password: 'Senha-Teste-1', pessoaFisica: { nome: 'Bia', sobrenome: 'Lima' } };
-
-    it('should store the password only as a hash', async () => {
-      await pedir(ada, 'post', '/users', nova).expect(201);
-
-      const { passwordHash } = banco.linhas(User).find((u) => u.email === nova.email) ?? {};
-      expect(await bcrypt.compare(nova.password, passwordHash ?? '')).toBe(true);
-    });
+    const nova = { name: 'Bia Lima', email: 'bia@ged.local', pessoaFisica: { nome: 'Bia', sobrenome: 'Lima' } };
 
     it('should refuse a person without the dados pessoais', async () => {
       const { pessoaFisica: _sem, ...resto } = nova;
@@ -316,8 +310,8 @@ describe('Dar perfis às pessoas (integration)', () => {
 
       await pedir(ada, 'get', `/users/${systa.id}`).expect(404);
       for (const corpo of [{}, { name: 'Outro nome' }, { departamentos: [] }, { perfilEmpresaId: auditor.id }]) {
-        const { body } = await editar(ada, systa, corpo).expect(403);
-        expect(body.data).toBeUndefined();
+        const { body } = await editar(ada, systa, corpo).expect(404);
+        expect(body.error.message).toBe('Usuário não encontrado');
       }
       expect(banco.linhas(User).find((u) => u.id === systa.id)?.name).toBe('Systa');
 
@@ -526,6 +520,7 @@ describe('Dar perfis às pessoas (integration)', () => {
       ['removing the person', () => pedir(systa, 'delete', `/users/${ada.id}`)],
     ])('should refuse %s when it is the last one', async (_caso, pedido) => {
       pessoa('Inativa', { perfilEmpresaId: administrador.id, isActive: false });
+      pessoa('Convidada', { perfilEmpresaId: administrador.id, convitePendente: true });
 
       const { body } = await pedido().expect(409);
 

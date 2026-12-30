@@ -33,6 +33,12 @@ export interface JwtPayload {
 export const CABECALHO_DEPARTAMENTO_ATIVO = 'X-Departamento-Ativo';
 
 /**
+ * `error.details.recusa` do 401 dado antes de o pedido chegar à rota, por falta de um token de acesso
+ * em dia. Só este garante que nada foi feito, e por isso só ele pode ser repetido.
+ */
+export const RECUSA_DO_TOKEN = 'TOKEN_DE_ACESSO';
+
+/**
  * `error.details.recusa` de uma lista, um total ou um cadastro do Acervo pedido em `departamentoId` num
  * departamento em que a pessoa não pode trabalhar: sem acesso, inativo ou inexistente. A tela decide por
  * este código, nunca pelo texto.
@@ -69,6 +75,33 @@ export interface UserDto {
     readonly departamentoId: string;
     readonly perfil: PerfilResumoDto;
   }[];
+  /** O Convite de quem ainda não criou a senha e por isso não entra. Nulo: a conta já tem senha. */
+  readonly convite: ConvitePendenteDto | null;
+  /** Data e hora do último login. Nulo: nenhum registrado. */
+  readonly ultimoAcessoEm: string | null;
+}
+
+export interface ConvitePendenteDto {
+  /** O servidor de e-mail aceitou a mensagem com o link atual. Falso: é preciso reenviar. */
+  readonly enviado: boolean;
+  readonly expiraEm: string;
+  readonly vencido: boolean;
+}
+
+/** O que um link de Convite ainda permite. Só `VALIDO` cria a senha. */
+export const SITUACAO_DO_CONVITE = {
+  VALIDO: 'VALIDO',
+  VENCIDO: 'VENCIDO',
+  USADO: 'USADO',
+  /** Nunca existiu, foi trocado por outro ou a conta não está ativa: a resposta não diz qual. */
+  INVALIDO: 'INVALIDO',
+} as const;
+
+export type SituacaoDoConvite = (typeof SITUACAO_DO_CONVITE)[keyof typeof SITUACAO_DO_CONVITE];
+
+/** Resposta de `POST /convites/verificar` e `error.details` da recusa em `POST /convites/aceitar`. */
+export interface SituacaoDoConviteDto {
+  readonly situacao: SituacaoDoConvite;
 }
 
 /** Os perfis de uma pessoa, no cadastro e na edição. O que não é enviado fica como está. */
@@ -238,6 +271,8 @@ export const AUDIT_ACTIONS = [
   'CRIAR_USUARIO',
   'ATUALIZAR_USUARIO',
   'DELETAR_USUARIO',
+  'REENVIAR_CONVITE',
+  'ACEITAR_CONVITE',
   'CONCEDER_PERFIL',
   'TROCAR_PERFIL',
   'RETIRAR_PERFIL',

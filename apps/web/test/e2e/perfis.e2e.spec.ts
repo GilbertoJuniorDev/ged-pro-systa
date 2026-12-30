@@ -3,11 +3,12 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { MODO_USO, PERFIL_PRONTO, type AuditLogDto, type PaginatedResult, type PerfilDto, type UserDto } from '@ged/types';
+import { MODO_USO, PERFIL_PRONTO, type AuditLogDto, type PaginatedResult, type PerfilDto } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
 import { chamarApi, pedirPelaSessao, tokenDaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { pessoaCom } from './support/convite';
 import { criarPerfil, removerPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
@@ -23,7 +24,7 @@ import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
 
 test.describe.configure({ mode: 'serial' });
 
-const HELENA = { email: 'e2e-perfis@ged.local', password: 'Perfis-e2e-2026!' };
+const HELENA = { nome: 'Helena', email: 'e2e-perfis@ged.local', password: 'Perfis-e2e-2026!' };
 const PREFIXO = 'Teste e2e perfil';
 const CONFERENCIA = `${PREFIXO} Conferência`;
 const REVISAO = `${PREFIXO} Revisão`;
@@ -98,14 +99,7 @@ test.beforeAll(async ({ browser }) => {
   await removerPerfis(comoAdmin, PREFIXO); // os que ficaram de uma execução interrompida
 
   const perfis = { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR, departamentos: [] };
-  helenaId = (await comoAdmin<readonly UserDto[]>('GET', '/users')).find(({ email }) => email === HELENA.email)?.id;
-  if (helenaId) {
-    await comoAdmin('PATCH', `/users/${helenaId}`, perfis);
-    await comoAdmin('PATCH', `/users/${helenaId}/status`, { isActive: true });
-  } else {
-    const pessoaFisica = { nome: 'Helena', sobrenome: 'e2e' };
-    helenaId = (await comoAdmin<UserDto>('POST', '/users', { ...HELENA, ...perfis, name: 'Helena e2e', pessoaFisica })).id;
-  }
+  helenaId = await pessoaCom(admin.request, apiUrl, comoAdmin, HELENA, perfis);
   dela = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   dela.setDefaultNavigationTimeout(120_000);
   dela.setDefaultTimeout(30_000);

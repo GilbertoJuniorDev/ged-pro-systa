@@ -1,6 +1,6 @@
 import type { CriarPerfilInput, PerfilDto, PerfisDoUsuarioInput, UserDto } from '@ged/types';
 
-type Pedir = <T>(method: string, rota: string, data?: unknown) => Promise<T>;
+export type Pedir = <T>(method: string, rota: string, data?: unknown) => Promise<T>;
 
 /** Deixa a pessoa com estes perfis. Devolve a função que a deixa como estava. */
 export async function darPerfis(

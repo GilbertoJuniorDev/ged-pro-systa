@@ -15,6 +15,10 @@ import { MailService } from './mail.service';
           host: config.getOrThrow<string>('MAIL_HOST'),
           port: config.getOrThrow<number>('MAIL_PORT'),
           secure: config.get<boolean>('MAIL_SECURE') ?? false,
+          // Quem cadastra uma pessoa espera a resposta: o padrão da biblioteca chega a 10 minutos.
+          connectionTimeout: 10_000,
+          greetingTimeout: 10_000,
+          socketTimeout: 20_000,
           ...(config.get<string>('MAIL_USER')
             ? {
                 auth: {

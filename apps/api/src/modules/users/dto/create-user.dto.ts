@@ -11,10 +11,6 @@ export class CreateUserDto extends PerfisDoUsuarioDto {
   @IsEmail()
   readonly email!: string;
 
-  @IsString()
-  @MinLength(8)
-  readonly password!: string;
-
   @IsDefined()
   @ValidateNested()
   @Type(() => CreatePhysicalPersonDto)

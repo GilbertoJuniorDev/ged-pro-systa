@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import {
   CircleCheck,
   CircleOff,
+  Mail,
   Pencil,
   Plus,
   SquareArrowOutUpRight,
@@ -17,15 +18,15 @@ import type { UserDto } from '@/types';
 import { useDepartments } from '@/hooks/use-departments';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { useConcessao, usePerfis } from '@/hooks/use-perfis';
-import { useUsers, useToggleUserActive, useDeleteUser } from '@/hooks/use-users';
+import { useUsers, useToggleUserActive, useDeleteUser, useReenviarConvite } from '@/hooks/use-users';
 import { ROLE_LABELS } from '@/lib/role-labels';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { MenuAction } from '@/components/ui/action-menu';
 import { ListTable } from '@/components/ui/list-table';
-import { AtivoBadge } from './ativo-badge';
 import { DepartamentosDoUsuario } from './departamentos-do-usuario';
 import { EditUserDialog } from './edit-user-dialog';
-import { motivoParaNaoAgirNaConta } from './perfis-do-usuario/perfis-escolhidos';
+import { motivoParaNaoAgirNaConta, motivoParaNaoReenviar } from './perfis-do-usuario/perfis-escolhidos';
+import { andamentoDoConvite, SituacaoDaConta, UltimoAcesso } from './situacao-da-conta';
 
 function UserInitials({ name }: { name: string }) {
   const initials = name
@@ -51,6 +52,7 @@ export function UserList() {
   const { modoUso } = useModoUso();
   const { mutateAsync: toggleActive } = useToggleUserActive();
   const deleteUser = useDeleteUser();
+  const reenviarConvite = useReenviarConvite();
 
   const [editingUser, setEditingUser] = useState<UserDto | null>(null);
   const [deletingUser, setDeletingUser] = useState<UserDto | null>(null);
@@ -82,6 +84,18 @@ export function UserList() {
         icon: Pencil,
         onSelect: () => setEditingUser(user),
       },
+      ...(user.convite
+        ? [
+            {
+              label: 'Reenviar Convite',
+              icon: Mail,
+              disabledReason: reenviarConvite.isPending
+                ? 'Envio em andamento…'
+                : motivoParaNaoReenviar(user, concessao, modoUso),
+              onSelect: () => reenviarConvite.mutate(user.id),
+            },
+          ]
+        : []),
       {
         label: user.isActive ? 'Desativar usuário' : 'Ativar usuário',
         icon: user.isActive ? CircleOff : CircleCheck,
@@ -147,9 +161,13 @@ export function UserList() {
             ),
           },
           {
+            header: 'Último acesso',
+            cell: (user) => <UltimoAcesso user={user} />,
+          },
+          {
             header: 'Status',
-            cell: (user) =>
-              togglingId === user.id ? 'Alterando…' : <AtivoBadge isActive={user.isActive} />,
+            cell: (user) => (togglingId === user.id ? 'Alterando…' : <SituacaoDaConta user={user} />),
+            note: andamentoDoConvite,
           },
         ]}
         rows={users}

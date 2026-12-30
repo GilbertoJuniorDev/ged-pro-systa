@@ -1,13 +1,14 @@
-import { BadRequestException, ForbiddenException, Injectable, Inject, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Inject, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { ROLE, RefreshToken, User } from '@ged/database';
 import type { AcaoNaConta, Role } from '@ged/types';
 import { lerAcesso, type Acesso } from '../acesso/acesso';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { novoConvite } from '../convites/codigo-do-convite';
 import { lerModoUso } from '../modo-uso/ler-modo-uso';
 import { MudancaDeContasService } from '../perfis/concessao/mudanca-de-contas.service';
 import { nomesDasPermissoes, permissoesQueFaltamParaAgirNaConta } from '../perfis/concessao/regras-de-concessao';
-import type { IUserRepository, CreateUserData } from './interfaces/user-repository.interface';
+import type { IUserRepository } from './interfaces/user-repository.interface';
 
 export const USER_REPOSITORY = 'USER_REPOSITORY';
 
@@ -39,12 +40,30 @@ export class UsersService {
     return user && this.podeVer(currentUserRole, user) ? user : null;
   }
 
-  create(data: CreateUserData): Promise<User> {
-    return this.userRepository.create(data);
+  updatePassword(id: string, passwordHash: string): Promise<boolean> {
+    return this.userRepository.updatePassword(id, passwordHash);
   }
 
-  updatePassword(id: string, passwordHash: string): Promise<void> {
-    return this.userRepository.updatePassword(id, passwordHash);
+  registrarAcesso(id: string): Promise<void> {
+    return this.userRepository.registrarAcesso(id);
+  }
+
+  /** Troca o Convite por um novo; o link anterior deixa de valer. O código só pode ir para o e-mail. */
+  async renovarConvite(id: string, currentUserId: string): Promise<{ readonly user: User; readonly codigo: string }> {
+    const { codigo, campos } = novoConvite();
+    const user = await this.mudancaDeContas.executar(currentUserId, async (manager, autor) => {
+      const alvo = await this.exigirAlvo(manager, autor, id);
+      await this.exigirPoderAgirNaConta(manager, 'convidar', autor, alvo);
+      // O critério confere de novo: a pessoa pode estar aceitando o Convite agora mesmo.
+      const { affected } = await manager.update(User, { id: alvo.id, isActive: true, convitePendente: true }, campos);
+      if (affected !== 1) {
+        throw new ConflictException(
+          alvo.isActive ? 'Esta pessoa já aceitou o Convite' : 'Ative o usuário antes de reenviar o Convite',
+        );
+      }
+      return alvo;
+    });
+    return { user, codigo };
   }
 
   async remove(id: string, currentUserId: string): Promise<void> {

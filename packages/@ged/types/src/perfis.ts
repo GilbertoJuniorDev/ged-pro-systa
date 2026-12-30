@@ -294,7 +294,7 @@ export function nomeDaPermissao(codigo: CodigoPermissao, modoUso: ModoUso): stri
 }
 
 /** O que se faz com a conta de outra pessoa. */
-export type AcaoNaConta = 'desativar' | 'ativar' | 'excluir';
+export type AcaoNaConta = 'desativar' | 'ativar' | 'excluir' | 'convidar';
 
 /**
  * Das permissões da pessoa que faltam a quem age, as que impedem a ação. Desativar protege e não dá

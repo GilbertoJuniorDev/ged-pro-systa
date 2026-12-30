@@ -35,6 +35,22 @@ describe('middleware: arquivos da marca', () => {
   });
 });
 
+describe('middleware: Convite', () => {
+  const FIN = { id: 'dept-fin', nome: 'Financeiro' };
+
+  it.each([
+    ['nobody signed in', null],
+    ['someone signed in', { user: { role: 'VIEWER', departamentoAtivo: FIN, temDepartamentos: true } }],
+    ['someone still without a department', { user: { role: 'VIEWER', departamentoAtivo: null, temDepartamentos: false } }],
+    ['a session that ended', { user: {}, error: 'RefreshTokenError' }],
+  ])('should open the link with %s', (_caso, sessao) => {
+    const req = Object.assign(new NextRequest('http://ged.local/convite'), { auth: sessao });
+    const handler = middleware as unknown as (req: NextRequest) => NextResponse;
+
+    expect(handler(req).headers.get('location')).toBeNull();
+  });
+});
+
 describe('middleware: Departamento ativo', () => {
   const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 

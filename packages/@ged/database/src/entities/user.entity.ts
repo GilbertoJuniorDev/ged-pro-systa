@@ -25,8 +25,27 @@ export class User {
   @Column({ name: 'email', unique: true })
   email!: string;
 
-  @Column({ name: 'password_hash', select: false })
-  passwordHash!: string;
+  // Nulo só enquanto o Convite está pendente: o banco garante que um acompanha o outro.
+  @Column({ name: 'password_hash', type: 'varchar', nullable: true, select: false })
+  passwordHash!: string | null;
+
+  // Quem foi convidado e ainda não criou a senha. Não entra no sistema.
+  @Column({ name: 'convite_pendente', default: false })
+  convitePendente!: boolean;
+
+  // SHA-256 do código do link. Fica depois do uso, para reconhecer um link já usado.
+  @Column({ name: 'convite_codigo_hash', type: 'varchar', length: 64, nullable: true, unique: true, select: false })
+  conviteCodigoHash!: string | null;
+
+  @Column({ name: 'convite_expira_em', type: 'timestamptz', nullable: true })
+  conviteExpiraEm!: Date | null;
+
+  // Quando o servidor de e-mail aceitou o link atual. Nulo: não foi enviado.
+  @Column({ name: 'convite_enviado_em', type: 'timestamptz', nullable: true })
+  conviteEnviadoEm!: Date | null;
+
+  @Column({ name: 'ultimo_acesso_em', type: 'timestamptz', nullable: true })
+  ultimoAcessoEm!: Date | null;
 
   @Column({
     name: 'role',

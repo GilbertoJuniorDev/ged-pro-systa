@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { getSession, useSession } from 'next-auth/react';
+import type { Session } from 'next-auth';
+import { getCsrfToken, getSession, useSession } from 'next-auth/react';
 import { setUnauthorizedHandler } from '@/lib/api-client';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
 
@@ -11,6 +12,7 @@ const EXEMPT_PREFIXES: readonly string[] = [
   '/portal', // portal público — visitante anônimo jamais vê esta tela
   '/login',
   '/reset-password',
+  '/convite',
   SESSION_EXPIRED_ROUTE, // a própria tela: evita loop de redirect
 ];
 
@@ -18,6 +20,69 @@ function isExempt(pathname: string): boolean {
   return EXEMPT_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
+}
+
+/** De quem é um token da API; `undefined` se não der para ler. */
+function donoDoToken(token: string): string | undefined {
+  try {
+    const [, payload = ''] = token.split('.');
+    const { sub } = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/'))) as { sub?: string };
+    return sub;
+  } catch {
+    return undefined;
+  }
+}
+
+interface Renovacao {
+  readonly recusado: string | undefined;
+  readonly sessao: Promise<Session | null>;
+}
+
+let renovacao: Renovacao | null = null;
+
+/** Conta ao servidor da web que a API recusou este token: ele o renova mesmo que, no relógio dele, ainda valha. */
+async function avisarRecusa(tokenRecusado: string): Promise<void> {
+  await fetch('/api/auth/session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ csrfToken: await getCsrfToken(), data: { tokenRecusado } }),
+  });
+}
+
+/**
+ * Relê a sessão: GET /api/auth/session → callback `jwt` → refresh, se o token venceu. Se a API recusou
+ * o token, avisa antes. Várias queries recusadas juntas partilham uma única renovação, e duas nunca
+ * correm ao mesmo tempo: usariam o mesmo refresh token.
+ * Refresh OK: era só o access token vencido, e o broadcast atualiza os hooks.
+ * Refresh falhou: `session.error` chega e o provider redireciona.
+ */
+function revalidar(recusado: string | undefined): Promise<Session | null> {
+  if (renovacao && (recusado === undefined || recusado === renovacao.recusado)) return renovacao.sessao;
+
+  const reler = async (): Promise<Session | null> => {
+    if (recusado) await avisarRecusa(recusado);
+    return getSession();
+  };
+  const atual: Renovacao = {
+    recusado,
+    sessao: (renovacao ? renovacao.sessao.then(reler, reler) : reler()).finally(() => {
+      if (renovacao === atual) renovacao = null;
+    }),
+  };
+  renovacao = atual;
+  return atual.sessao;
+}
+
+/**
+ * O token com que repetir o pedido recusado. Só um token novo e da mesma pessoa: outra pode ter entrado
+ * noutra aba, e o pedido não é dela.
+ */
+async function tokenRenovado(recusado: string | undefined): Promise<string | undefined> {
+  const session = await revalidar(recusado).catch(() => null);
+  const novo = session?.error ? undefined : session?.user?.accessToken;
+  if (!recusado || !novo || novo === recusado) return undefined;
+  const dono = donoDoToken(recusado);
+  return dono !== undefined && dono === donoDoToken(novo) ? novo : undefined;
 }
 
 /**
@@ -30,25 +95,12 @@ export function SessionExpiryProvider(): null {
   const { data: session } = useSession();
   const router = useRouter();
   const pathname = usePathname();
-  const isRecheckingRef = useRef<boolean>(false);
   const exempt = isExempt(pathname);
 
   useEffect(() => {
     if (exempt) return;
 
-    setUnauthorizedHandler(() => {
-      // Várias queries falhando juntas devem gerar uma única revalidação.
-      if (isRecheckingRef.current) return;
-      isRecheckingRef.current = true;
-
-      // Força GET /api/auth/session → roda o callback `jwt` → tenta o refresh.
-      // Refresh OK: era só o access token vencido, e o broadcast atualiza os hooks.
-      // Refresh falhou: `session.error` chega e o efeito abaixo redireciona.
-      void getSession().finally(() => {
-        isRecheckingRef.current = false;
-      });
-    });
-
+    setUnauthorizedHandler(tokenRenovado);
     return () => setUnauthorizedHandler(null);
   }, [exempt]);
 

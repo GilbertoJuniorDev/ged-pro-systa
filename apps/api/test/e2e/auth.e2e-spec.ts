@@ -62,7 +62,7 @@ describe('Auth — jornadas E2E (mocked infra)', () => {
   let jwtService: JwtService;
 
   // Mocks recriados antes de cada jornada para garantir isolamento total
-  let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'create'>>;
+  let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'registrarAcesso'>>;
   let mockRefreshTokenRepo: {
     find: jest.Mock;
     create: jest.Mock;
@@ -74,7 +74,7 @@ describe('Auth — jornadas E2E (mocked infra)', () => {
     mockUsersService = {
       findByEmail: jest.fn(),
       findById: jest.fn(),
-      create: jest.fn(),
+      registrarAcesso: jest.fn(),
     };
 
     mockRefreshTokenRepo = {

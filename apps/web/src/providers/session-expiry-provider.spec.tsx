@@ -1,13 +1,13 @@
-import { act, render } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import type { Session } from 'next-auth';
 import type { SessionContextValue } from 'next-auth/react';
-import { getSession, useSession } from 'next-auth/react';
+import { getCsrfToken, getSession, useSession } from 'next-auth/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { setUnauthorizedHandler } from '@/lib/api-client';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
 import { SessionExpiryProvider } from './session-expiry-provider';
 
-jest.mock('next-auth/react', () => ({ useSession: jest.fn(), getSession: jest.fn() }));
+jest.mock('next-auth/react', () => ({ useSession: jest.fn(), getSession: jest.fn(), getCsrfToken: jest.fn() }));
 jest.mock('next/navigation', () => ({ useRouter: jest.fn(), usePathname: jest.fn() }));
 jest.mock('@/lib/api-client', () => ({ setUnauthorizedHandler: jest.fn() }));
 
@@ -28,6 +28,9 @@ const routerMock = {
   replace: jest.fn(),
   prefetch: jest.fn(),
 } satisfies ReturnType<typeof useRouter>;
+
+/** O aviso ao servidor da web, com o token recusado. */
+const pedir = jest.fn();
 
 const updateSession: SessionContextValue['update'] = async () => null;
 
@@ -52,7 +55,7 @@ function renderProvider(pathname: string, session: Session | null) {
 }
 
 /** Primeiro argumento não-nulo registrado em `setUnauthorizedHandler` — o handler de 401. */
-function registeredHandler(): () => void {
+function registeredHandler(): NonNullable<Parameters<typeof setUnauthorizedHandler>[0]> {
   for (const [handler] of mockSetUnauthorizedHandler.mock.calls) {
     if (handler !== null) return handler;
   }
@@ -65,6 +68,9 @@ describe('SessionExpiryProvider', () => {
     jest.clearAllMocks();
     mockUseRouter.mockReturnValue(routerMock);
     mockGetSession.mockResolvedValue(null);
+    jest.mocked(getCsrfToken).mockResolvedValue('csrf');
+    global.fetch = pedir;
+    pedir.mockResolvedValue({ ok: true });
   });
 
   it('should redirect to the session-expired route when the session carries a RefreshTokenError', () => {
@@ -106,30 +112,90 @@ describe('SessionExpiryProvider', () => {
 
   it('should not register an unauthorized handler when the route is exempt', () => {
     renderProvider('/login', VALID_SESSION);
+    renderProvider('/convite', VALID_SESSION);
 
     expect(mockSetUnauthorizedHandler).not.toHaveBeenCalled();
   });
 
-  it('should call getSession once when the api client reports a 401', async () => {
-    renderProvider(PROTECTED_ROUTE, VALID_SESSION);
-    const handleUnauthorized = registeredHandler();
-
-    await act(async () => {
-      handleUnauthorized();
+  describe('token renovado', () => {
+    /** Um token como o da API, com o corpo em base64url. */
+    const tokenDe = (sub: string, exp: number) =>
+      `h.${Buffer.from(JSON.stringify({ sub, exp, nome: 'João ÿ' })).toString('base64url')}.s`;
+    const VENCIDO = tokenDe('user-1', 1);
+    const sessaoCom = (accessToken: string, extra: Partial<Session> = {}): Session => ({
+      ...VALID_SESSION, user: { ...VALID_SESSION.user, accessToken }, ...extra,
     });
 
-    expect(mockGetSession).toHaveBeenCalledTimes(1);
-  });
+    it('should give the new token of the same person', async () => {
+      const novo = tokenDe('user-1', 2);
+      mockGetSession.mockResolvedValue(sessaoCom(novo));
+      renderProvider(PROTECTED_ROUTE, VALID_SESSION);
 
-  it('should call getSession only once when two 401s arrive while a re-check is in flight', () => {
-    mockGetSession.mockReturnValue(new Promise<Session | null>(() => undefined));
-    renderProvider(PROTECTED_ROUTE, VALID_SESSION);
-    const handleUnauthorized = registeredHandler();
+      await expect(registeredHandler()(VENCIDO)).resolves.toBe(novo);
+    });
 
-    handleUnauthorized();
-    handleUnauthorized();
+    it('should first tell the web server which token was refused, whatever its clock says', async () => {
+      const ordem: string[] = [];
+      pedir.mockImplementation(async () => ordem.push('aviso'));
+      mockGetSession.mockImplementation(async () => {
+        ordem.push('sessão');
+        return sessaoCom(tokenDe('user-1', 2));
+      });
+      renderProvider(PROTECTED_ROUTE, VALID_SESSION);
 
-    expect(mockGetSession).toHaveBeenCalledTimes(1);
+      await registeredHandler()(VENCIDO);
+
+      expect(ordem).toEqual(['aviso', 'sessão']);
+      const [url, { method, body }] = pedir.mock.calls[0];
+      expect([url, method]).toEqual(['/api/auth/session', 'POST']);
+      expect(JSON.parse(body)).toEqual({ csrfToken: 'csrf', data: { tokenRecusado: VENCIDO } });
+    });
+
+    it('should only read the session again when it was not the token', async () => {
+      renderProvider(PROTECTED_ROUTE, VALID_SESSION);
+
+      await expect(registeredHandler()(undefined)).resolves.toBeUndefined();
+      expect(mockGetSession).toHaveBeenCalledTimes(1);
+      expect(pedir).not.toHaveBeenCalled();
+    });
+
+    it('should still renew for a refused token that arrives while the session is only being read', async () => {
+      const novo = tokenDe('user-1', 2);
+      mockGetSession.mockResolvedValueOnce(sessaoCom(VENCIDO)).mockResolvedValue(sessaoCom(novo));
+      renderProvider(PROTECTED_ROUTE, VALID_SESSION);
+      const handleUnauthorized = registeredHandler();
+
+      const lendo = handleUnauthorized(undefined);
+      await expect(handleUnauthorized(VENCIDO)).resolves.toBe(novo);
+      await lendo;
+      expect(pedir).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['the session kept the same token', () => Promise.resolve(sessaoCom(VENCIDO))],
+      ['someone else is signed in now', () => Promise.resolve(sessaoCom(tokenDe('user-2', 2)))],
+      ['the session ended', () => Promise.resolve(sessaoCom(tokenDe('user-1', 2), { error: SESSION_ERROR.REFRESH_TOKEN }))],
+      ['nobody is signed in', () => Promise.resolve(null)],
+      ['the web server does not answer', () => Promise.reject(new Error('fora'))],
+    ])('should give none when %s', async (_caso, sessao) => {
+      mockGetSession.mockImplementation(sessao);
+      renderProvider(PROTECTED_ROUTE, VALID_SESSION);
+
+      await expect(registeredHandler()(VENCIDO)).resolves.toBeUndefined();
+    });
+
+    it('should renew the session once for every request refused together, and again later', async () => {
+      const novo = tokenDe('user-1', 2);
+      mockGetSession.mockResolvedValue(sessaoCom(novo));
+      renderProvider(PROTECTED_ROUTE, VALID_SESSION);
+      const handleUnauthorized = registeredHandler();
+
+      await expect(Promise.all([handleUnauthorized(VENCIDO), handleUnauthorized(VENCIDO)])).resolves.toEqual([novo, novo]);
+      expect(mockGetSession).toHaveBeenCalledTimes(1);
+
+      await handleUnauthorized(novo);
+      expect(mockGetSession).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('should unregister the unauthorized handler when it unmounts', () => {

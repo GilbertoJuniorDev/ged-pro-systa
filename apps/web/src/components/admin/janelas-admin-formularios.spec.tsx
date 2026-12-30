@@ -70,7 +70,7 @@ const CASOS: readonly Caso[] = [
     nome: 'editar usuário',
     janela: (
       <EditUserDialog
-        user={{ id: 'u1', name: 'Maria', email: 'maria@ged.local', role: 'VIEWER', isActive: true, perfilEmpresa: null, departamentos: [{ departamentoId: FIN.id, perfil: { id: 'p1', nome: 'Consulta' } }], createdAt: DATAS.createdAt }}
+        user={{ id: 'u1', name: 'Maria', email: 'maria@ged.local', role: 'VIEWER', isActive: true, convite: null, ultimoAcessoEm: null, perfilEmpresa: null, departamentos: [{ departamentoId: FIN.id, perfil: { id: 'p1', nome: 'Consulta' } }], createdAt: DATAS.createdAt }}
         onClose={onClose}
       />
     ),

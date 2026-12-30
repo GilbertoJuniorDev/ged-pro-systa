@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { FALHA_NO_LOGIN, mensagemDaFalhaNoLogin } from '@/lib/falha-no-login';
 import { rememberedDepartments } from '@/lib/last-department';
 import type { LoginFormData } from '@/types';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -51,9 +52,10 @@ export function LoginForm({ onForgotPassword, focusForgotPassword = false }: Log
         rememberMe: String(data.rememberMe),
         lastDepartments: rememberedDepartments(),
         redirect: false,
-      });
+        // Sem resposta nem do servidor web.
+      }).catch(() => ({ error: 'network', code: FALHA_NO_LOGIN.INDISPONIVEL }));
       if (result?.error) {
-        toast.error('Credenciais inválidas. Verifique seu e-mail e senha.');
+        toast.error(mensagemDaFalhaNoLogin(result.code));
       } else {
         // Sem um departamento já resolvido, o middleware leva à seleção.
         router.push('/');

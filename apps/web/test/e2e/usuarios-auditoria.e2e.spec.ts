@@ -145,8 +145,6 @@ test('um cadastro recusado avisa e mantém o que foi digitado, sem erro solto na
   await page.getByLabel('Nome', { exact: true }).fill('Repetida');
   await page.getByLabel('Sobrenome').fill('de Teste');
   await page.getByLabel('E-mail').fill(outro.email);
-  await page.getByLabel('Senha', { exact: true }).fill('Repetida-2026!');
-  await page.getByLabel('Confirmar senha').fill('Repetida-2026!');
   await escolher(page, ativos[0].nome, 'Consulta');
   await page.getByRole('button', { name: 'Criar Usuário' }).click();
 

@@ -1,7 +1,8 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { PERFIL_PRONTO, type DepartmentDto, type PerfisDoUsuarioInput, type UserDto } from '@ged/types';
+import { PERFIL_PRONTO, type DepartmentDto, type PerfisDoUsuarioInput } from '@ged/types';
 
 import { pedirPelaSessao } from './support/api';
+import { pessoaCom } from './support/convite';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 
@@ -14,8 +15,8 @@ import { connectApi } from './support/visual-api';
 
 test.describe.configure({ mode: 'serial' });
 
-const SARA = { email: 'e2e-sessao@ged.local', password: 'Sessao-e2e-2026!' };
-const TEO = { email: 'e2e-trezentos@ged.local', password: 'Trezentos-e2e-2026!' };
+const SARA = { nome: 'Sara', email: 'e2e-sessao@ged.local', password: 'Sessao-e2e-2026!' };
+const TEO = { nome: 'Teo', email: 'e2e-trezentos@ged.local', password: 'Trezentos-e2e-2026!' };
 const PREFIXO = 'Teste e2e Sessão';
 const QUANTOS = 300;
 
@@ -39,16 +40,8 @@ async function removerSetores(): Promise<void> {
 }
 
 /** Cadastra a pessoa, ou reativa a que ficou de outra execução, com estes perfis. */
-async function pessoaCom(quem: typeof SARA, nome: string, perfis: PerfisDoUsuarioInput): Promise<string> {
-  const existente = (await comoAdmin<readonly UserDto[]>('GET', '/users')).find(({ email }) => email === quem.email);
-  if (existente) {
-    await comoAdmin('PATCH', `/users/${existente.id}`, perfis);
-    await comoAdmin('PATCH', `/users/${existente.id}/status`, { isActive: true });
-    pessoas.push(existente.id);
-    return existente.id;
-  }
-  const pessoaFisica = { nome, sobrenome: 'e2e' };
-  const { id } = await comoAdmin<UserDto>('POST', '/users', { ...quem, ...perfis, name: `${nome} e2e`, pessoaFisica });
+async function deixarCom(quem: typeof SARA, perfis: PerfisDoUsuarioInput): Promise<string> {
+  const id = await pessoaCom(admin.request, apiUrl, comoAdmin, quem, perfis);
   pessoas.push(id);
   return id;
 }
@@ -135,7 +128,7 @@ test('com um perfil em cada departamento, as ações mudam na troca e quando o p
       ...(perfilNasObras ? [{ departamentoId: obras.id, perfilId: perfilNasObras }] : []),
     ],
   });
-  const sara = await pessoaCom(SARA, 'Sara', com(PERFIL_PRONTO.CONSULTA));
+  const sara = await deixarCom(SARA, com(PERFIL_PRONTO.CONSULTA));
 
   await abrirNavegador();
   await entrar(SARA);
@@ -175,7 +168,7 @@ test(`com ${QUANTOS} departamentos, entra, troca e navega com um cookie do mesmo
     const numero = String(i).padStart(3, '0');
     await criarSetor(`Unidade ${numero}`, `T${numero}`);
   }
-  await pessoaCom(TEO, 'Teo', { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR, departamentos: [] });
+  await deixarCom(TEO, { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR, departamentos: [] });
 
   await abrirNavegador();
   const maiorCabecalho = { bytes: 0, url: '' };

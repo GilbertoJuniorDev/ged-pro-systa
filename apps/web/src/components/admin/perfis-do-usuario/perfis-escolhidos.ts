@@ -53,7 +53,7 @@ export function motivoDoBloqueio(user: UserDto, conectadoId: string | undefined)
 }
 
 /**
- * Por que quem está conectado não desativa, reativa nem exclui esta pessoa: a API exige as mesmas
+ * Por que quem está conectado não desativa, reativa, exclui nem convida de novo esta pessoa: a API exige as mesmas
  * permissões que para retirar cada perfil dela, salvo as que `permissoesQueImpedem` dispensa.
  */
 export function motivoParaNaoAgirNaConta(
@@ -72,6 +72,16 @@ export function motivoParaNaoAgirNaConta(
   ]);
   if (faltam.length === 0) return undefined;
   return `Só age nesta conta quem tem as permissões dela. ${motivoDaFalta([...new Set(faltam)], modoUso)}`;
+}
+
+/** Por que o Convite desta pessoa não pode ser reenviado agora. */
+export function motivoParaNaoReenviar(
+  user: UserDto,
+  concessao: ConcessaoDto | undefined,
+  modoUso: ModoUso,
+): string | undefined {
+  if (!user.isActive) return 'Ative o usuário antes de reenviar o Convite.';
+  return motivoParaNaoAgirNaConta('convidar', user, concessao, modoUso);
 }
 
 /** "Você não tem …", com os nomes do Modo de uso. */

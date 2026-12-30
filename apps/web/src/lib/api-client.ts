@@ -1,4 +1,4 @@
-import { RECUSA_DE_DEPARTAMENTO } from '@ged/types';
+import { RECUSA_DE_DEPARTAMENTO, RECUSA_DO_TOKEN } from '@ged/types';
 import type { ApiError as ApiErrorType } from '@/types';
 import { activeDepartmentHeader } from './active-department-header';
 
@@ -38,7 +38,8 @@ interface ErrorBody {
 // Client (browser): API_INTERNAL_URL is undefined (no NEXT_PUBLIC_ prefix), falls back to NEXT_PUBLIC_API_URL
 const BASE_URL = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? '';
 
-type UnauthorizedHandler = () => void;
+/** Revalida a sessão, renovando o token se ele foi recusado. Devolve o novo, da mesma pessoa, se houver. */
+type UnauthorizedHandler = (tokenRecusado: string | undefined) => Promise<string | undefined>;
 
 /**
  * Handler chamado quando a API responde 401 fora de `/auth/*`.
@@ -67,21 +68,43 @@ function isDepartmentRefused(details: unknown): boolean {
 /** Em `/auth/*` um 401 é o resultado esperado (credencial inválida), não sessão expirada. */
 const AUTH_PATHS_PREFIX = '/auth/';
 
-/** O erro de uma resposta recusada. Avisa quem cuida da sessão e do perfil quando for o caso. */
-function failure(
+/** A API recusou o token antes de chegar à rota: nada do pedido aconteceu. */
+function recusouOToken({ statusCode, details }: ApiError): boolean {
+  return statusCode === 401 && (details as { recusa?: unknown } | null | undefined)?.recusa === RECUSA_DO_TOKEN;
+}
+
+/**
+ * Envia com o token; se a API o recusar, por ter vencido, renova a sessão e envia de novo, uma vez só.
+ * Nenhum outro erro se repete: o pedido pode já ter valido.
+ */
+export async function comSessaoRenovada<T>(
   path: string,
+  token: string | undefined,
+  enviar: (token: string | undefined) => Promise<T>,
+): Promise<T> {
+  try {
+    return await enviar(token);
+  } catch (error) {
+    // 401 = access token ausente/inválido/expirado (permissão negada é 403 na API). O access token
+    // vive 15min, então um 401 sozinho não significa que a sessão morreu: o guard revalida.
+    if (!(error instanceof ApiError) || error.statusCode !== 401 || path.startsWith(AUTH_PATHS_PREFIX)) throw error;
+    const recusado = recusouOToken(error) ? token : undefined;
+    const renovacao = unauthorizedHandler?.(recusado);
+    if (!recusado) throw error;
+    const novo = await renovacao;
+    if (!novo) throw error;
+    return enviar(novo);
+  }
+}
+
+/** O erro de uma resposta recusada. Avisa quem cuida do perfil quando for o caso. */
+function failure(
   body: Partial<ErrorBody>,
   response: { readonly status: number; readonly statusText: string },
 ): ApiError {
   const details = body.error ?? {};
   const statusCode = details.statusCode ?? response.status;
 
-  // 401 = access token ausente/inválido/expirado (permissão negada é 403 na API).
-  // Não decide nada aqui: só avisa o guard, que revalida a sessão. O access token
-  // vive 15min, então um 401 sozinho não significa que a sessão morreu.
-  if (statusCode === 401 && !path.startsWith(AUTH_PATHS_PREFIX)) {
-    unauthorizedHandler?.();
-  }
   if (isDepartmentRefused(details.details)) departmentRefusedHandler?.();
 
   return new ApiError(
@@ -92,14 +115,20 @@ function failure(
   );
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  // O Departamento ativo do momento do pedido: a renovação da sessão não o muda.
+  const departamento = activeDepartmentHeader();
+  return comSessaoRenovada(path, options.token, (token) => send<T>(path, { ...options, token }, departamento));
+}
+
+async function send<T>(path: string, options: RequestOptions, departamento: Record<string, string>): Promise<T> {
   const { body, token, headers: extraHeaders, ...rest } = options;
   const isFormData = body instanceof FormData;
 
   const headers: Record<string, string> = {
     // FormData sets its own multipart boundary — the browser must generate that header itself
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
-    ...activeDepartmentHeader(),
+    ...departamento,
     ...(extraHeaders as Record<string, string>),
   };
 
@@ -115,7 +144,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (!response.ok) {
     const errorBody = (await response.json().catch(() => ({}))) as Partial<ErrorBody>;
-    throw failure(path, errorBody, response);
+    throw failure(errorBody, response);
   }
 
   if (response.status === 204 || response.headers.get('content-length') === '0') {
@@ -170,6 +199,16 @@ function parseJson(text: string): unknown {
  * resposta, ou parado por dois minutos, falha com `NETWORK_ERROR`.
  */
 function upload<T>(path: string, form: FormData, { token, onProgress }: UploadOptions = {}): Promise<T> {
+  const departamento = activeDepartmentHeader();
+  return comSessaoRenovada(path, token, (atual) => sendForm<T>(path, form, { token: atual, onProgress }, departamento));
+}
+
+function sendForm<T>(
+  path: string,
+  form: FormData,
+  { token, onProgress }: UploadOptions,
+  departamento: Record<string, string>,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let stalled: ReturnType<typeof setTimeout>;
@@ -192,7 +231,7 @@ function upload<T>(path: string, form: FormData, { token, onProgress }: UploadOp
       clearTimeout(stalled);
       const body = parseJson(xhr.responseText);
       if (xhr.status < 200 || xhr.status >= 300) {
-        reject(failure(path, (body ?? {}) as Partial<ErrorBody>, xhr));
+        reject(failure((body ?? {}) as Partial<ErrorBody>, xhr));
       } else if (body === null) {
         fail();
       } else {
@@ -201,7 +240,7 @@ function upload<T>(path: string, form: FormData, { token, onProgress }: UploadOp
     };
     xhr.open('POST', `${BASE_URL}${path}`);
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-    for (const [nome, valor] of Object.entries(activeDepartmentHeader())) xhr.setRequestHeader(nome, valor);
+    for (const [nome, valor] of Object.entries(departamento)) xhr.setRequestHeader(nome, valor);
     watch();
     xhr.send(form);
   });
