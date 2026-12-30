@@ -6,7 +6,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { PERFIL_PRONTO, type DepartmentDto, type UserDto } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
-import { pedirPelaSessao } from './support/api';
+import { FOLGA_DA_SESSAO_MS, pedirPelaSessao, tokenDaSessao, validadeDoToken } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { measureOverflow, waitForSettledLayout } from './support/visual-layout';
@@ -16,7 +16,8 @@ import { VISUAL_OUT_DIR } from './support/visual-state';
  * O departamento em que a pessoa trabalha deixa de ser permitido, com cliques reais: perfil retirado,
  * departamento desativado, com outros a escolher, com um só e com nenhum. Ela vai à seleção, que diz o
  * que houve, e continua na mesma sessão. Cria os departamentos e a pessoa; no fim remove uns e desativa
- * a outra. Serve também com o acesso curto (API com JWT_EXPIRES_IN de poucos segundos). Faz 2 logins.
+ * a outra. Com a API em JWT_EXPIRES_IN=30s, espera a cada vez o acesso vencer: a tela parada
+ * não o renova sozinha, e é o clique seguinte que leva à seleção. Faz 2 logins.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -59,6 +60,14 @@ const aviso = () => page.getByRole('main').getByRole('alert');
 async function escolher(nome: Setor): Promise<void> {
   await cartoes().filter({ hasText: `${PREFIXO} ${nome}` }).click();
   await expect(tarja()).toContainText(`${PREFIXO} ${nome}`, { timeout: 60_000 });
+}
+
+/** Com o acesso curto, espera vencer o que a tela tem em mãos. Diz se é o caso. */
+async function esperarAcessoCurtoVencer(): Promise<boolean> {
+  const { venceEm, duracao } = validadeDoToken(await tokenDaSessao(dela));
+  if (duracao > 60) return false;
+  await page.waitForTimeout(venceEm - Date.now() + FOLGA_DA_SESSAO_MS);
+  return true;
 }
 
 const quemEsta = async (): Promise<string | undefined> =>
@@ -164,6 +173,7 @@ test('perfil retirado: no clique seguinte vai à seleção, que diz o que houve 
   await expect(page.getByRole('main').getByRole('link', { name: 'Protocolar' })).toBeVisible();
 
   await darPerfilEm('Obras', 'Frota');
+  await esperarAcessoCurtoVencer();
   await page.getByRole('main').getByRole('link', { name: 'Lixeira' }).click();
   // Bem antes da leitura do perfil a cada 45 segundos: é a recusa da API que avisa.
   await naSelecaoSem('Compras', ['Frota', 'Obras'], 30_000);
@@ -179,6 +189,7 @@ test('departamento desativado: com um só a escolher, não entra nele sem dizer'
   test.setTimeout(240_000);
   await darPerfilEm('Obras', 'Frota');
   await ativar('Obras', false);
+  await esperarAcessoCurtoVencer();
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Dashboard' }).filter({ visible: true }).click();
   await naSelecaoSem('Obras', ['Frota'], 30_000);
   await medir('um-so');
@@ -192,6 +203,9 @@ test('com a tela parada, sem nenhum que reste, diz o que houve e como pedir aces
   await page.goto('/documents?view=dossies');
   await expect(tarja()).toContainText(`${PREFIXO} Frota`);
   await darPerfilEm();
+  if (await esperarAcessoCurtoVencer()) {
+    await page.getByRole('main').getByRole('link', { name: 'Lixeira' }).click();
+  }
   await naSelecaoSem('Frota', [], 90_000);
   await expect(page.getByRole('main')).toContainText('Peça acesso a um administrador.');
   await medir('nenhum');
