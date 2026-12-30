@@ -21,7 +21,6 @@ import {
 } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { AllExceptionsFilter } from '@/common/filters/all-exceptions.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -145,7 +144,6 @@ describe('Download do Conteúdo (integration)', () => {
         JwtStrategy,
         contaDoToken,
         Reflector,
-        RolesGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -163,7 +161,7 @@ describe('Download do Conteúdo (integration)', () => {
     baseUrl = `http://127.0.0.1:${endereco.port}`;
     tokenDeLogin = moduleRef
       .get(JwtService)
-      .sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' });
+      .sign({ sub: 'user-uuid-1', email: 'u@ged.local' });
   });
 
   beforeEach(() => {

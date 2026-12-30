@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { Department, DocumentAccessDepartment, DocumentAccessUser, NIVEL_ACESSO, ROLE, type NivelAcesso } from '@ged/database';
+import { Department, DocumentAccessDepartment, DocumentAccessUser, NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 import type { TipoDeAcesso } from '@ged/types';
 import { BancoFalso } from '../../../../test/fakes/banco.fakes';
 import {
@@ -8,7 +8,7 @@ import {
 } from './apply-document-confidentiality.use-case';
 
 const documentId = 'doc-1';
-const actingUser = { sub: 'quem-altera', email: 'user@ged.local', role: ROLE.VIEWER };
+const actingUser = { sub: 'quem-altera', email: 'user@ged.local', superAdmin: false };
 
 describe('ApplyDocumentConfidentialityUseCase', () => {
   let banco: BancoFalso;

@@ -99,7 +99,7 @@ export class CompanyCnaesService {
       usuarioId: requesterId,
       acao: 'company.cnae.deleted',
       entidade: 'cnae',
-      entidadeId: id,
+      entidadeId: existing.id,
       dadosAnteriores: { id: existing.id, codigo: existing.codigo, descricao: existing.descricao, principal: existing.principal },
       dadosNovos: null,
     });

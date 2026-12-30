@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
-import { Department, Perfil, PhysicalPerson, ROLE, User, UserDepartment } from '@ged/database';
+import { Department, Perfil, PhysicalPerson, User, UserDepartment } from '@ged/database';
 import { PERFIL_PRONTO } from '@ged/types';
 import type { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { DarPerfisService } from '@/modules/perfis/concessao/dar-perfis.service';
@@ -13,6 +13,7 @@ import { CreateUserWithProfileUseCase } from '@/modules/users/use-cases/create-u
 import { UpdateUserUseCase } from '@/modules/users/use-cases/update-user.use-case';
 import { UsersRepository } from '@/modules/users/users.repository';
 import { UsersService } from '@/modules/users/users.service';
+import { tornarSuperAdmin } from './super-admin';
 import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 
 // Dar perfis contra Postgres real, com pedidos simultâneos de verdade: cada um na sua conexão e na
@@ -54,28 +55,29 @@ describe('Dar perfis (Postgres)', () => {
 
   beforeEach(async () => {
     await dataSource.query('TRUNCATE "users", "departments" CASCADE');
-    systa = await pessoa('systa', { role: ROLE.SUPER_ADMIN });
+    systa = await pessoa('systa');
+    await tornarSuperAdmin(dataSource, systa);
     ({ id: fin } = await dataSource.manager.save(Department, { nome: 'Financeiro', sigla: 'FIN' }));
     ({ id: rh } = await dataSource.manager.save(Department, { nome: 'RH', sigla: 'RH' }));
   });
 
   async function pessoa(nome: string, dados: Partial<User> = {}): Promise<string> {
     const { id } = await dataSource.manager.save(User, {
-      name: nome, email: `${nome}@teste.local`, passwordHash: 'x', role: ROLE.VIEWER, ...dados,
+      name: nome, email: `${nome}@teste.local`, passwordHash: 'x', ...dados,
     });
     return id;
   }
 
   const administrador = (nome: string) =>
-    pessoa(nome, { role: ROLE.ADMIN, perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
+    pessoa(nome, { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
 
   const administradoresAtivos = () =>
     dataSource.manager.countBy(User, { isActive: true, perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
 
   async function perfisDe(id: string) {
-    const { role, perfilEmpresaId } = await dataSource.manager.findOneByOrFail(User, { id });
+    const { perfilEmpresaId } = await dataSource.manager.findOneByOrFail(User, { id });
     const vinculos = await dataSource.manager.findBy(UserDepartment, { usuarioId: id });
-    return { role, empresa: perfilEmpresaId, departamentos: Object.fromEntries(vinculos.map((v) => [v.departamentoId, v.perfilId])) };
+    return { empresa: perfilEmpresaId, departamentos: Object.fromEntries(vinculos.map((v) => [v.departamentoId, v.perfilId])) };
   }
 
   const recusas = (resultados: PromiseSettledResult<unknown>[]) =>
@@ -92,7 +94,6 @@ describe('Dar perfis (Postgres)', () => {
         departamentos: [{ departamentoId: fin, perfilId: PERFIL_PRONTO.CONSULTA }],
       });
       expect(await perfisDe(id)).toEqual({
-        role: ROLE.VIEWER,
         empresa: PERFIL_PRONTO.AUDITOR,
         departamentos: { [fin]: PERFIL_PRONTO.CONSULTA },
       });
@@ -105,14 +106,13 @@ describe('Dar perfis (Postgres)', () => {
         ],
       });
       expect(await perfisDe(id)).toEqual({
-        role: ROLE.ADMIN,
         empresa: PERFIL_PRONTO.ADMINISTRADOR,
         departamentos: { [fin]: PERFIL_PRONTO.GESTOR_DOCUMENTAL, [rh]: PERFIL_PRONTO.PROTOCOLISTA },
       });
 
       await administrador('outra');
       await editar.execute(systa, id, { perfilEmpresaId: null, departamentos: [] });
-      expect(await perfisDe(id)).toEqual({ role: ROLE.VIEWER, empresa: null, departamentos: {} });
+      expect(await perfisDe(id)).toEqual({ empresa: null, departamentos: {} });
     });
 
     it('should leave nothing behind when a perfil is refused', async () => {

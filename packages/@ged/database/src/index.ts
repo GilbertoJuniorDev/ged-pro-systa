@@ -1,4 +1,4 @@
-export { User, ROLE, type Role } from './entities/user.entity';
+export { User } from './entities/user.entity';
 export { RefreshToken } from './entities/refresh-token.entity';
 export { PasswordResetToken } from './entities/password-reset-token.entity';
 export { PhysicalPerson } from './entities/physical-person.entity';
@@ -6,9 +6,6 @@ export { Address, ADDRESS_TYPE, type AddressType } from './entities/address.enti
 export { Phone, PHONE_TYPE, type PhoneType } from './entities/phone.entity';
 export { Email, EMAIL_TYPE, type EmailType } from './entities/email.entity';
 export { Cnae } from './entities/cnae.entity';
-export { Module } from './entities/module.entity';
-export { Permission } from './entities/permission.entity';
-export { UserPermission } from './entities/user-permission.entity';
 export { Perfil } from './entities/perfil.entity';
 export { Department } from './entities/department.entity';
 export { UserDepartment } from './entities/user-department.entity';

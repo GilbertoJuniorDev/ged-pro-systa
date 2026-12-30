@@ -33,7 +33,4 @@ export class DashboardVazio implements IDashboardRepository {
 
   // Da instalação inteira.
   sumArmazenamentoEmpresaBytes = () => Promise.resolve(4096);
-  countPorDepartamento = () => Promise.resolve([]);
-  countUsuariosAtivos = () => Promise.resolve(0);
-  countDepartamentos = () => Promise.resolve(0);
 }

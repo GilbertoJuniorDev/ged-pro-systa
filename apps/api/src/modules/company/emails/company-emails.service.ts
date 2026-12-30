@@ -68,7 +68,7 @@ export class CompanyEmailsService {
       usuarioId: requesterId,
       acao: 'company.email.deleted',
       entidade: 'email',
-      entidadeId: id,
+      entidadeId: existing.id,
       dadosAnteriores: { id: existing.id, endereco: existing.endereco, tipo: existing.tipo },
       dadosNovos: null,
     });

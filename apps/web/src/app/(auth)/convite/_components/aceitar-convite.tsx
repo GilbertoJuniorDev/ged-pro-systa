@@ -11,7 +11,7 @@ import { apiClient, ApiError } from '@/lib/api-client';
 import { LOGIN_ROUTE } from '@/lib/session-expiry';
 import { AUTH_TEXT_ACTION, AuthHeading, AuthSubmit, BackToLoginLabel } from '../../_components/auth-actions';
 import { SenhaNovaForm } from '../../_components/senha-nova-form';
-import { useCodigoDoConvite } from './use-codigo-do-convite';
+import { useCodigoDoLink } from '../../_components/use-codigo-do-link';
 
 const { VALIDO, VENCIDO, USADO, INVALIDO } = SITUACAO_DO_CONVITE;
 
@@ -39,7 +39,7 @@ const situacaoNoErro = (error: unknown): SituacaoDoConvite | undefined =>
   error instanceof ApiError ? (error.details as Partial<SituacaoDoConviteDto> | undefined)?.situacao : undefined;
 
 export function AceitarConvite() {
-  const codigo = useCodigoDoConvite();
+  const codigo = useCodigoDoLink('codigo');
   const router = useRouter();
   const { data: session } = useSession();
   const [estado, setEstado] = useState<Estado>();

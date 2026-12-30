@@ -7,8 +7,8 @@ import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { acessoDoToken } from '../fakes/acesso.fakes';
 import { createTestDataSource } from './test-database';
 
-const TOKEN: JwtPayload = { sub: crypto.randomUUID(), email: 'x@teste.local', role: 'VIEWER' };
-const ADMINISTRADOR = acessoDoToken({ ...TOKEN, role: 'ADMIN' });
+const TOKEN: JwtPayload = { sub: crypto.randomUUID(), email: 'x@teste.local', superAdmin: false };
+const ADMINISTRADOR = acessoDoToken(TOKEN);
 
 // Contagens da lista de Departamentos e colunas de ícone e cor, contra Postgres real. Cada
 // teste roda numa transação revertida.

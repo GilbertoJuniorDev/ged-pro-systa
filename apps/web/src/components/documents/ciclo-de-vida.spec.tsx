@@ -67,7 +67,7 @@ function abrir(
   { modoUso = 'GED', permissoes = [] }: { modoUso?: 'RED' | 'GED'; permissoes?: readonly PermissaoDoDepartamento[] } = {},
 ) {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { id: 'u1', role: 'VIEWER', accessToken: 't', modoUso, departamentoAtivo: FIN } },
+    data: { user: { id: 'u1', accessToken: 't', modoUso, departamentoAtivo: FIN } },
     status: 'authenticated',
   });
   render(

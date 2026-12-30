@@ -111,17 +111,17 @@ describe('Lixeira (integration)', () => {
   let storageDelete: jest.Mock;
 
   function token(): string {
-    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local' })}`;
   }
 
-  // VIEWER sem departamento: não enxerga documento Restrito.
+  // usuário sem departamento: não enxerga documento Restrito.
   function tokenViewerSemAcesso(): string {
-    return `Bearer ${jwtService.sign({ sub: 'viewer-uuid', email: 'v@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'viewer-uuid', email: 'v@ged.local' })}`;
   }
 
-  // VIEWER com todas as permissões no departamento do documento, menos "Acessar sigilosos".
+  // usuário com todas as permissões no departamento do documento, menos "Acessar sigilosos".
   function tokenViewerDoDept(): string {
-    return `Bearer ${jwtService.sign({ sub: 'viewer-do-dept', email: 'd@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'viewer-do-dept', email: 'd@ged.local' })}`;
   }
 
   function http(): ReturnType<typeof request> {
@@ -223,7 +223,7 @@ describe('Lixeira (integration)', () => {
           },
         },
         JwtStrategy,
-        contaDoTokenEm((sub) => (sub === 'viewer-do-dept' ? [DEPT] : [])),
+        contaDoTokenEm((sub) => (sub === 'viewer-do-dept' ? [DEPT] : sub === 'viewer-uuid' ? [] : 'TODOS')),
         Reflector,
         {
           provide: APP_GUARD,

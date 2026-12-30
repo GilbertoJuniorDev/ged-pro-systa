@@ -12,7 +12,7 @@ class FakeApi implements ModeApi {
   readonly changes: ModoUso[] = [];
   constructor(
     public mode: ModoUso,
-    readonly role = 'SUPER_ADMIN',
+    readonly superAdmin = true,
     readonly url = LOCAL,
   ) {}
   getMode = () => Promise.resolve(this.mode);
@@ -62,19 +62,19 @@ describe('createModeSwitcher', () => {
   it('should not apply to one instance the mode recorded for another', async () => {
     await createModeSwitcher(new FakeApi('GED'), file).ensure('RED');
 
-    const other = new FakeApi('RED', 'SUPER_ADMIN', 'http://localhost:3533');
+    const other = new FakeApi('RED', true, 'http://localhost:3533');
     await expect(createModeSwitcher(other, file).restore()).rejects.toThrow(LOCAL);
     expect(other.changes).toEqual([]);
   });
 
   it('should refuse before switching when the user could not switch back', async () => {
-    const api = new FakeApi('RED', 'ADMIN');
+    const api = new FakeApi('RED', false);
     await expect(createModeSwitcher(api, file).ensure('GED')).rejects.toThrow('Super Admin');
     expect(api.changes).toEqual([]);
   });
 
   it('should refuse to switch an instance that is not local', async () => {
-    const api = new FakeApi('GED', 'SUPER_ADMIN', 'https://ged.exemplo.com.br');
+    const api = new FakeApi('GED', true, 'https://ged.exemplo.com.br');
     await expect(createModeSwitcher(api, file).ensure('RED')).rejects.toThrow('local');
     expect(api.changes).toEqual([]);
   });

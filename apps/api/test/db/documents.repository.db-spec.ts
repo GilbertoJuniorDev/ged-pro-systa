@@ -9,11 +9,9 @@ import {
   MODO_USO,
   NIVEL_ACESSO,
   ORIGEM_DOCUMENTO,
-  ROLE,
   TipoDocumental,
   User,
 } from '@ged/database';
-import type { Role } from '@ged/database';
 import { PERMISSOES_DO_DEPARTAMENTO, type DocumentosIndicadoresDto, type JwtPayload } from '@ged/types';
 import { DossiesRepository } from '@/modules/dossies/dossies.repository';
 import { DocumentsService } from '@/modules/documents/documents.service';
@@ -27,8 +25,10 @@ import { createTestDataSource } from './test-database';
 
 type Quem = Pick<ConsultaDeDocumentos, 'acesso'>;
 
-const token = (sub: string, role: Role = ROLE.VIEWER): JwtPayload => ({ sub, email: 'x@teste.local', role });
-const ADMINISTRADOR: Quem = { acesso: acessoDoToken(token(crypto.randomUUID(), ROLE.ADMIN)) };
+const SYSTA = crypto.randomUUID();
+const ADMIN = crypto.randomUUID();
+const token = (sub: string): JwtPayload => ({ sub, email: 'x@teste.local', superAdmin: sub === SYSTA });
+const ADMINISTRADOR: Quem = { acesso: acessoDoToken(token(ADMIN)) };
 
 // Contra Postgres real: as relações carregadas pela listagem só aparecem executando a
 // consulta (um fake em memória as devolve sempre). Cada teste é revertido.
@@ -378,8 +378,6 @@ describe('DocumentsRepository (Postgres)', () => {
       );
     }
 
-    const usuario = (role: Role, sub: string) => token(sub, role);
-
     beforeEach(async () => {
       const { manager } = queryRunner;
       sequencia = 0;
@@ -413,7 +411,7 @@ describe('DocumentsRepository (Postgres)', () => {
             Promise.resolve(
               quem.sub === deSigilosos
                 ? acessoDoToken(quem, [fin], PERMISSOES_DO_DEPARTAMENTO)
-                : acessoDoToken(quem, quem.role === ROLE.VIEWER && quem.sub === leitor ? [fin] : []),
+                : acessoDoToken(quem, quem.sub === ADMIN ? 'TODOS' : quem.sub === leitor ? [fin] : []),
             ),
         } as never,
       );
@@ -432,7 +430,7 @@ describe('DocumentsRepository (Postgres)', () => {
     it.each(['09:00', '22:30'])('should expire only after the day itself, at %s in São Paulo', async (hora) => {
       aoRelogio(hora);
       const nomes = async (validade: 'VALIDOS' | 'VENCIDOS'): Promise<string[]> =>
-        (await service.findAll({ departamentoId: fin, validade }, usuario(ROLE.VIEWER, deSigilosos))).data
+        (await service.findAll({ departamentoId: fin, validade }, token(deSigilosos))).data
           .map((d) => d.nome)
           .sort();
 
@@ -443,27 +441,27 @@ describe('DocumentsRepository (Postgres)', () => {
     it('should mark in each listed item the same thing the filter selects', async () => {
       aoRelogio('22:30');
       for (const validade of ['VALIDOS', 'VENCIDOS'] as const) {
-        const { data } = await service.findAll({ departamentoId: fin, validade }, usuario(ROLE.VIEWER, deSigilosos));
+        const { data } = await service.findAll({ departamentoId: fin, validade }, token(deSigilosos));
         expect(data.map((d) => service.toResponseDto(d).vencido)).toEqual(data.map(() => validade === 'VENCIDOS'));
       }
     });
 
     const DOCUMENTOS = () => ({ departamentoId: fin });
     const AVULSOS = () => ({ departamentoId: fin, semDossie: true, incluirSemDepartamento: true });
-    const PAPEIS = [
-      ['SUPER_ADMIN', () => usuario(ROLE.SUPER_ADMIN, leitor)],
-      ['ADMIN', () => usuario(ROLE.ADMIN, leitor)],
-      ['VIEWER do departamento', () => usuario(ROLE.VIEWER, leitor)],
-      ['VIEWER com "Acessar sigilosos"', () => usuario(ROLE.VIEWER, deSigilosos)],
-      ['VIEWER sem vínculo, autor', () => usuario(ROLE.VIEWER, autor)],
+    const PESSOAS = [
+      ['Super Admin', () => token(SYSTA)],
+      ['Administrador', () => token(ADMIN)],
+      ['usuário do departamento', () => token(leitor)],
+      ['usuário com "Acessar sigilosos"', () => token(deSigilosos)],
+      ['usuário sem vínculo, autor', () => token(autor)],
     ] as const;
     const ESPERADO: Record<string, readonly [documentos: string, avulsos: string]> = {
       // total/válidos/vencidos/confidenciais
-      SUPER_ADMIN: ['4/2/2/2', '5/2/3/2'],
-      ADMIN: ['4/2/2/2', '5/2/3/2'],
-      'VIEWER com "Acessar sigilosos"': ['5/3/2/3', '5/3/2/2'],
-      'VIEWER do departamento': ['4/2/2/2', '4/2/2/1'],
-      'VIEWER sem vínculo, autor': ['2/1/1/0', '4/2/2/1'],
+      'Super Admin': ['4/2/2/2', '5/2/3/2'],
+      Administrador: ['4/2/2/2', '5/2/3/2'],
+      'usuário com "Acessar sigilosos"': ['5/3/2/3', '5/3/2/2'],
+      'usuário do departamento': ['4/2/2/2', '4/2/2/1'],
+      'usuário sem vínculo, autor': ['2/1/1/0', '4/2/2/1'],
     };
 
     const FILTROS = () =>
@@ -478,13 +476,13 @@ describe('DocumentsRepository (Postgres)', () => {
         { validade: 'VALIDOS', nivelAcesso: ['RESTRITO', 'SIGILOSO'] },
       ] as const satisfies readonly DocumentQueryFilter[];
 
-    it.each(PAPEIS)('should match the lists each indicator opens, for %s', async (papel, quem) => {
+    it.each(PESSOAS)('should match the lists each indicator opens, for %s', async (nome, quem) => {
       aoRelogio('22:30');
       const resumo = ({ total, validos, vencidos, confidenciais }: DocumentosIndicadoresDto): string =>
         [total, validos, vencidos, confidenciais].join('/');
 
       for (const [indice, base] of [DOCUMENTOS(), AVULSOS()].entries()) {
-        expect(resumo(await service.indicadores(base, quem()))).toBe(ESPERADO[papel]?.[indice]);
+        expect(resumo(await service.indicadores(base, quem()))).toBe(ESPERADO[nome]?.[indice]);
 
         for (const extra of FILTROS()) {
           if ('dossieId' in extra && indice === 1) continue; // avulso não tem Dossiê
@@ -516,7 +514,7 @@ describe('DocumentsRepository (Postgres)', () => {
       await manager.save(Dossie, { nome: 'Sem Classe', departamentoId: fin, dataAbertura: new Date(2026, 0, 2) });
       const dossies = new DossiesRepository(manager.getRepository(Dossie), manager.getRepository(Document));
 
-      const acesso = acessoDoToken(usuario(ROLE.ADMIN, autor));
+      const acesso = acessoDoToken(token(ADMIN));
 
       expect((await dossies.findAll({ acesso, departamentoId: fin })).total).toBe(2);
       const { data } = await dossies.findAll({ acesso, departamentoId: fin, comClasse: true });
@@ -524,16 +522,16 @@ describe('DocumentsRepository (Postgres)', () => {
     });
 
     it('should tell that Classe is used by what the user can see, whatever the other filters', async () => {
-      const usa = async (filtro: DocumentQueryFilter, quem = usuario(ROLE.VIEWER, deSigilosos)): Promise<boolean> =>
+      const usa = async (filtro: DocumentQueryFilter, quem = token(deSigilosos)): Promise<boolean> =>
         (await service.indicadores(filtro, quem)).usaClasse;
 
       expect(await usa(DOCUMENTOS())).toBe(true);
       expect(await usa({ ...DOCUMENTOS(), search: 'véspera' })).toBe(true);
       expect(await usa(AVULSOS())).toBe(true);
       // O único avulso com Classe é Sigiloso, sem liberação para ninguém; no Dossiê, há outro.
-      expect(await usa(AVULSOS(), usuario(ROLE.VIEWER, leitor))).toBe(false);
-      expect(await usa(AVULSOS(), usuario(ROLE.ADMIN, autor))).toBe(false);
-      expect(await usa(DOCUMENTOS(), usuario(ROLE.VIEWER, leitor))).toBe(true);
+      expect(await usa(AVULSOS(), token(leitor))).toBe(false);
+      expect(await usa(AVULSOS(), token(ADMIN))).toBe(false);
+      expect(await usa(DOCUMENTOS(), token(leitor))).toBe(true);
     });
   });
 });

@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
 import { AuthShell } from '../_components/auth-shell';
 import { BrandPanel } from '../_components/brand-panel';
 import { ResetPasswordForm } from './_components/reset-password-form';
@@ -18,9 +17,7 @@ export default function ResetPasswordPage() {
         />
       }
     >
-      <Suspense fallback={<div className="h-64 animate-pulse rounded-control bg-foreground/5" />}>
-        <ResetPasswordForm />
-      </Suspense>
+      <ResetPasswordForm />
     </AuthShell>
   );
 }

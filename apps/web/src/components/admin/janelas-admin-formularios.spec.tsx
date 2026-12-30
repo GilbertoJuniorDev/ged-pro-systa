@@ -70,7 +70,7 @@ const CASOS: readonly Caso[] = [
     nome: 'editar usuário',
     janela: (
       <EditUserDialog
-        user={{ id: 'u1', name: 'Maria', email: 'maria@ged.local', role: 'VIEWER', isActive: true, convite: null, ultimoAcessoEm: null, perfilEmpresa: null, departamentos: [{ departamentoId: FIN.id, perfil: { id: 'p1', nome: 'Consulta' } }], createdAt: DATAS.createdAt }}
+        user={{ id: 'u1', name: 'Maria', email: 'maria@ged.local', superAdmin: false, isActive: true, convite: null, ultimoAcessoEm: null, perfilEmpresa: null, departamentos: [{ departamentoId: FIN.id, perfil: { id: 'p1', nome: 'Consulta' } }], createdAt: DATAS.createdAt }}
         onClose={onClose}
       />
     ),
@@ -179,7 +179,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   Element.prototype.scrollIntoView = jest.fn();
   (useSession as jest.Mock).mockReturnValue({
-    data: { user: { id: 'admin', role: 'SUPER_ADMIN', accessToken: 'token' } },
+    data: { user: { id: 'admin', superAdmin: true, accessToken: 'token' } },
     update: jest.fn(),
   });
   api.get.mockImplementation(async (caminho: string) => {

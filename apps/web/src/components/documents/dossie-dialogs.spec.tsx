@@ -62,7 +62,6 @@ beforeEach(() => {
   useSession.mockReturnValue({
     data: {
       user: {
-        role: 'VIEWER',
         accessToken: 't',
         departamentoAtivo: { id: DEPT_FIN, nome: 'Financeiro' },
         // RED: Classe opcional; a obrigatoriedade no GED tem teste próprio.

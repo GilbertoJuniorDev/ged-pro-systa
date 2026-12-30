@@ -188,23 +188,32 @@ export class ClassificarDocumentosService {
     const gravado = await this.classificarEmLote.execute({
       dossies: dossies.map((dossie) => ({
         id: dossie.id,
+        departamentoId: dossie.departamentoId,
         classeId: lote.classeId,
         temporalidadeId: temporalidadeDe(dossie.departamentoId),
       })),
       documentos: documentos.map((documento) => ({
         id: documento.id,
+        departamentoId: documento.departamentoId,
         classeId: lote.classeId,
         temporalidadeId: temporalidadeDe(departamentoDe(documento)),
-        departamentoId: documento.departamentoId === null ? lote.departamentoId : undefined,
+        recebeDepartamentoId: documento.departamentoId === null ? lote.departamentoId : undefined,
       })),
     });
+    const saiu = ({ id }: { readonly id: string }) => gravado.sairamDaFila.has(id);
+    const deFora = [
+      ...falhas,
+      ...dossies.filter(saiu).map(({ id }) => saiuDaFila('dossie', id)),
+      ...documentos.filter(saiu).map(({ id }) => saiuDaFila('documento', id)),
+    ];
+    if (gravado.dossies.length + gravado.documentos.length === 0) throw recusaDoLote(deFora);
     return {
-      dossies: parear(dossies, gravado.dossies),
-      documentos: parear(documentos, gravado.documentos).map((item) => ({
+      dossies: parear(dossies.filter((d) => !saiu(d)), gravado.dossies),
+      documentos: parear(documentos.filter((d) => !saiu(d)), gravado.documentos).map((item) => ({
         ...item,
         adicionais: adicionais.get(item.antes.id),
       })),
-      itensNaoClassificados: falhas.map(({ item }) => item),
+      itensNaoClassificados: deFora.map(({ item }) => item),
     };
   }
 
@@ -260,6 +269,14 @@ export class ClassificarDocumentosService {
 interface Falha {
   readonly item: ItemNaoClassificado;
   readonly erro: HttpException;
+}
+
+/** Mudou entre a conferência do lote e a gravação. */
+function saiuDaFila(tipo: ItemNaoClassificado['tipo'], id: string): Falha {
+  const erro = new ConflictException(
+    `${tipo === 'dossie' ? 'O Dossiê' : 'O documento'} não está mais na fila Classificar documentos: outra pessoa acabou de mudá-lo`,
+  );
+  return { item: { tipo, id, motivo: erro.message }, erro };
 }
 
 async function tentar<T>(

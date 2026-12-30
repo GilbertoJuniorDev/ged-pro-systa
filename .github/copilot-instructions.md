@@ -77,7 +77,7 @@ Estas regras são **inegociáveis** e se aplicam a todo arquivo `.ts` e `.tsx` d
 | `strict: true` em todo `tsconfig.json` | NUNCA desabilitar flags individualmente; `strict` habilita todas de uma vez |
 | Proibido `any` | Usar `unknown` + type narrowing (`typeof`, `instanceof`, type guards). Se inevitável, adicionar `// eslint-disable-next-line @typescript-eslint/no-explicit-any` com justificativa |
 | Proibido `as T` sem prova | Type assertion só quando o compilador não consegue inferir e o tipo é provadamente correto. Preferir type guards |
-| Proibido `enum` nativo | Usar `const object + as const + typeof`: `const ROLE = { ADMIN: 'ADMIN' } as const; type Role = typeof ROLE[keyof typeof ROLE]` |
+| Proibido `enum` nativo | Usar `const object + as const + typeof`: `const MODO_USO = { RED: 'RED', GED: 'GED' } as const; type ModoUso = (typeof MODO_USO)[keyof typeof MODO_USO]` |
 | `interface` vs `type` | `interface` para shapes de objetos e contratos (DTOs, entidades, props de componentes). `type` para unions, intersections e aliases primitivos |
 | `readonly` em imutáveis | Props de DTOs de entrada, configs e constantes de domínio devem ser `readonly` |
 | Sem `Function`, `Object`, `{}` | Usar assinaturas explícitas: `(id: string) => Promise<void>`. Usar `Record<K, V>` para mapas genéricos |

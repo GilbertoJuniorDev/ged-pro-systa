@@ -1,4 +1,4 @@
-import type { AuthTokensResponse, JwtPayload, MeResponseDto, ModoUso, PermissaoDaEmpresa } from '@ged/types';
+import type { AuthTokensResponse, MeResponseDto, ModoUso, PermissaoDaEmpresa } from '@ged/types';
 import type { SessionDepartment } from '@/lib/active-department';
 import type { SessionError } from '@/lib/session-expiry';
 
@@ -98,7 +98,6 @@ export type {
   DashboardSummaryDto,
   DashboardSummaryRedDto,
   DashboardSummaryGedDto,
-  DashboardDepartamentoCount,
   LogoBackground,
   SystemAppearanceDto,
   UpdateSystemAppearanceInput,
@@ -197,7 +196,6 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
-  role: JwtPayload['role'];
   accessToken: AuthTokensResponse['accessToken'];
   refreshToken: AuthTokensResponse['refreshToken'];
   expiresIn: AuthTokensResponse['expiresIn'];
@@ -217,7 +215,7 @@ declare module 'next-auth' {
       name?: string | null;
       email?: string | null;
       image?: string | null;
-      role?: string;
+      superAdmin?: boolean;
       accessToken?: string;
       refreshToken?: string;
       expiresIn?: number;

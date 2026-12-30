@@ -13,7 +13,7 @@ const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
 
 const trabalharEm = (departamentoAtivo: typeof FIN) =>
-  (useSession as jest.Mock).mockReturnValue({ data: { user: { role: 'VIEWER', departamentoAtivo } } });
+  (useSession as jest.Mock).mockReturnValue({ data: { user: { departamentoAtivo } } });
 
 function abrir(permissoes: readonly PermissaoDoDepartamento[]) {
   trabalharEm(FIN);

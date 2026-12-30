@@ -55,7 +55,7 @@ describe('Criar, alterar e remover perfis (integration)', () => {
 
   const pessoa = (name: string, dados: Partial<User> = {}) =>
     banco.inserir(User, {
-      name, email: `${name.toLowerCase()}@ged.local`, role: 'VIEWER', isActive: true, perfilEmpresaId: null, ...dados,
+      name, email: `${name.toLowerCase()}@ged.local`, isActive: true, perfilEmpresaId: null, ...dados,
     });
 
   const vincular = (usuario: User, departamento: Department, dado: Perfil) =>
@@ -100,15 +100,15 @@ describe('Criar, alterar e remover perfis (integration)', () => {
     gestor = perfil('Gestor documental', 'DEPARTAMENTO', [...GESTOR], PERFIL_PRONTO.GESTOR_DOCUMENTAL);
     consulta = perfil('Consulta', 'DEPARTAMENTO', ['VISUALIZAR', 'BAIXAR'], PERFIL_PRONTO.CONSULTA);
     comSigilosos = perfil('Consulta de sigilosos', 'DEPARTAMENTO', ['VISUALIZAR', 'ACESSAR_SIGILOSOS']);
-    systa = pessoa('Systa', { role: 'SUPER_ADMIN' });
-    ada = pessoa('Ada', { role: 'ADMIN', perfilEmpresaId: administrador.id });
+    systa = pessoa('Systa', { superAdmin: true });
+    ada = pessoa('Ada', { perfilEmpresaId: administrador.id });
     ana = pessoa('Ana');
   });
 
   const pedir = (autor: User, metodo: 'get' | 'post' | 'patch' | 'delete', caminho: string, corpo?: object) =>
     request(app.getHttpServer())
       [metodo](caminho)
-      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email, role: 'ADMIN', sid: banco.sessaoDe(autor.id) })}`)
+      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: autor.id, email: autor.email, sid: banco.sessaoDe(autor.id) })}`)
       .send(corpo);
 
   const criar = (autor: User, corpo: object) => pedir(autor, 'post', '/perfis', corpo);

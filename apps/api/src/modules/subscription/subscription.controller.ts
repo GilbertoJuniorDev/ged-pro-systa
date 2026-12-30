@@ -9,12 +9,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ROLE } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { SoSuperAdmin } from '../acesso/so-super-admin';
 import { SubscriptionService } from './subscription.service';
 import { UpsertSubscriptionDto } from './dto/upsert-subscription.dto';
 import { RecordPaymentDto } from './dto/record-payment.dto';
@@ -24,13 +22,12 @@ import { SubscriptionPaymentResponseDto } from './dto/subscription-payment-respo
 @ApiTags('subscription')
 @ApiBearerAuth()
 @Controller('subscription')
+@SoSuperAdmin()
 @UseGuards(JwtAuthGuard)
 export class SubscriptionController {
   constructor(private readonly subscriptionService: SubscriptionService) {}
 
   @Get()
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get the singleton Subscription' })
   async findOne(): Promise<SubscriptionResponseDto> {
     const sub = await this.subscriptionService.getSingleton();
@@ -39,8 +36,6 @@ export class SubscriptionController {
 
   @Put()
   @HttpCode(HttpStatus.OK)
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Create or update the singleton Subscription' })
   async upsert(
     @Body() dto: UpsertSubscriptionDto,
@@ -61,8 +56,6 @@ export class SubscriptionController {
 
   @Post('suspend')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Suspend subscription' })
   async suspend(@CurrentUser() user: JwtPayload): Promise<SubscriptionResponseDto> {
     return new SubscriptionResponseDto(await this.subscriptionService.suspend(user.sub));
@@ -70,8 +63,6 @@ export class SubscriptionController {
 
   @Post('reactivate')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Reactivate subscription' })
   async reactivate(
     @CurrentUser() user: JwtPayload,
@@ -81,8 +72,6 @@ export class SubscriptionController {
 
   @Post('cancel')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Cancel subscription' })
   async cancel(@CurrentUser() user: JwtPayload): Promise<SubscriptionResponseDto> {
     return new SubscriptionResponseDto(await this.subscriptionService.cancel(user.sub));
@@ -90,8 +79,6 @@ export class SubscriptionController {
 
   @Post('record-payment')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Register a payment' })
   async recordPayment(
     @Body() dto: RecordPaymentDto,
@@ -106,8 +93,6 @@ export class SubscriptionController {
   }
 
   @Get('payments')
-  @UseGuards(RolesGuard)
-  @Roles(ROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'List all recorded payments' })
   async listPayments(): Promise<SubscriptionPaymentResponseDto[]> {
     const sub = await this.subscriptionService.getSingleton();

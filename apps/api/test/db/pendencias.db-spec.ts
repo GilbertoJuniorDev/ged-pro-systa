@@ -143,7 +143,7 @@ describe('Pendências da seleção de departamento (Postgres)', () => {
       documents, naoUsado, naoUsado, conta,
     );
     dashboard = new DashboardService(
-      new DashboardRepository(repo(Document), repo(Arquivo), repo(Department), repo(User), repo(Dossie)),
+      new DashboardRepository(repo(Document), repo(Arquivo), repo(Dossie)),
       modo,
       naoUsado,
       conta,

@@ -118,8 +118,6 @@ const EXIGE: readonly (readonly [readonly PermissaoDaEmpresa[], readonly Rota[]]
         ['DELETE', `/company/${lista}/:id`],
       ];
     }),
-    ['GET', '/system-settings/:key'],
-    ['PUT', '/system-settings/:key', { value: 'x' }],
     ['GET', '/admin/appearance/system'],
     ['PUT', '/admin/appearance/system', CORES],
     ['DELETE', '/admin/appearance/system/logo'],
@@ -143,8 +141,12 @@ const EXIGE: readonly (readonly [readonly PermissaoDaEmpresa[], readonly Rota[]]
     ['DELETE', '/tipos-documentais/:id'],
   ]],
   [['CONSULTAR_AUDITORIA'], [['GET', '/audit-logs']]],
-  // Conta os documentos de todos os departamentos.
-  [['ACESSAR_TODOS_DEPARTAMENTOS'], [['GET', '/dashboard/admin-summary']]],
+];
+
+/** A única configuração que há por aqui é dos logs técnicos. */
+const SO_DO_SUPER_ADMIN: readonly Rota[] = [
+  ['GET', '/system-settings/:key'],
+  ['PUT', '/system-settings/:key', { value: 'ti@ged.local' }],
 ];
 
 /** Para preencher formulários e saber o modo, basta estar logado. */
@@ -172,7 +174,7 @@ const COM_FICHEIRO: readonly Rota[] = [
 const CASOS = EXIGE.flatMap(([permissoes, rotas]) => rotas.map((rota) => [permissoes, rota] as const));
 
 const ITEM = {
-  id: ID, nome: 'Item', name: 'Item', role: 'VIEWER', isActive: true, perfilEmpresa: null, perfil: { id: ID, nome: 'Perfil' }, permissoes: [],
+  id: ID, nome: 'Item', name: 'Item', isActive: true, perfilEmpresa: null, perfil: { id: ID, nome: 'Perfil' }, permissoes: [],
   mudancas: [],
   departamentoIds: [], createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01'),
 };
@@ -265,17 +267,16 @@ describe('Permissões da empresa em cada rota (integration)', () => {
     banco.limpar();
     perfil = banco.inserir(Perfil, { nome: 'Da empresa', escopo: 'EMPRESA', permissoes: [] });
     ana = banco.inserir(User, {
-      name: 'Ana', email: 'ana@ged.local', role: 'VIEWER', isActive: true, perfilEmpresaId: perfil.id,
+      name: 'Ana', email: 'ana@ged.local', isActive: true, perfilEmpresaId: perfil.id,
     });
   });
 
-  // O token diz ADMIN de propósito: só o que está no banco vale.
-  const pedir = ([metodo, caminho, corpo]: Rota) => {
-    const url = caminho.replace(':id', ID).replace(':key', 'chave');
+  const pedir = ([metodo, caminho, corpo]: Rota, key = 'error_alert_email') => {
+    const url = caminho.replace(':id', ID).replace(':key', key);
     const verbo = metodo.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete';
     return request(app.getHttpServer())
       [verbo](url)
-      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: ana.id, email: ana.email, role: 'ADMIN', sid: banco.sessaoDe(ana.id) })}`)
+      .set('Authorization', `Bearer ${app.get(JwtService).sign({ sub: ana.id, email: ana.email, sid: banco.sessaoDe(ana.id) })}`)
       .send(corpo);
   };
 
@@ -285,7 +286,7 @@ describe('Permissões da empresa em cada rota (integration)', () => {
   };
 
   it('should have every route of these controllers in the table', () => {
-    const naTabela = [...CASOS.map(([, rota]) => rota), ...ABERTAS, ...NO_DEPARTAMENTO, ...COM_FICHEIRO].map(
+    const naTabela = [...CASOS.map(([, rota]) => rota), ...SO_DO_SUPER_ADMIN, ...ABERTAS, ...NO_DEPARTAMENTO, ...COM_FICHEIRO].map(
       ([metodo, caminho]) => `${metodo} ${caminho}`,
     );
 
@@ -302,15 +303,13 @@ describe('Permissões da empresa em cada rota (integration)', () => {
     }
   });
 
-  it.each<[Rota]>([
-    [['GET', '/system-settings/error_alert_email']],
-    [['PUT', '/system-settings/error_alert_email', { value: 'ti@ged.local' }]],
-  ])('should keep the setting of the technical logs to the Super Admin: %j', async (rota) => {
+  it.each(SO_DO_SUPER_ADMIN.map((rota) => [rota]))('should open the known setting to the Super Admin only, and no other: %j', async (rota) => {
     perfil.permissoes = [...PERMISSOES_DA_EMPRESA];
     await pedir(rota).expect(403);
 
-    ana.role = 'SUPER_ADMIN';
+    ana.superAdmin = true;
     await aceito(rota);
+    await pedir(rota, 'outra').expect(404);
   });
 
   it.each(COM_FICHEIRO.map((rota) => [rota]))('should refuse a Logo from who does not edit the Aparência: %j', async (rota) => {
@@ -338,7 +337,7 @@ describe('Permissões da empresa em cada rota (integration)', () => {
   });
 
   it.each(CASOS)('should open to the Super Admin, who has no perfil: %j %j', async (_permissoes, rota) => {
-    ana.role = 'SUPER_ADMIN';
+    ana.superAdmin = true;
     ana.perfilEmpresaId = null;
 
     await aceito(rota);

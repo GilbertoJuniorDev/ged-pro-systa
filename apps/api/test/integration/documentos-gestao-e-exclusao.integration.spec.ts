@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { Classe, DocumentAccessDepartment, Dossie, Temporalidade, type Document } from '@ged/database';
-import type { AcaoNoDocumento } from '@ged/types';
+import { ACOES_NO_DOCUMENTO, type AcaoNoDocumento } from '@ged/types';
 import { AppDeDocumentos, idDoCaso as caso } from '../fakes/app-de-documentos';
 import {
   CASOS,
@@ -166,6 +166,16 @@ describe('Gestão documental, exclusão e Lixeira (integration)', () => {
       expect({ nome, status }).toEqual({ nome, status: 403 });
     }
     expect(app.gravado(caso('Restrito'))).toMatchObject({ excluidoEm: null, exclusaoSolicitadaEm: null });
+  });
+
+  it('should not offer, in the RED, what only exists in the GED', async () => {
+    const acoes = async () => (await pedir('get', caso('Restrito'), 'Super Admin').expect(200)).body.acoes as string[];
+    const noGed = await acoes();
+    expect(noGed).toEqual([...ACOES_NO_DOCUMENTO]);
+
+    app.modoUso = 'RED';
+
+    expect(await acoes()).toEqual(noGed.filter((acao) => !['TRANSFERIR_RECOLHER', 'APROVAR_EXCLUSAO'].includes(acao)));
   });
 
   describe('o próprio pedido de exclusão', () => {

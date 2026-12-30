@@ -2,7 +2,6 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { SystemController } from './system.controller';
 import { SystemService } from './system.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
 import type { SystemVersionDto, AdminSystemVersionDto } from './dto/system-version.dto';
 import type { SystemResourcesDto } from './dto/system-resources.dto';
 
@@ -55,8 +54,6 @@ describe('SystemController', () => {
       ],
     })
       .overrideGuard(JwtAuthGuard)
-      .useValue({ canActivate: () => true })
-      .overrideGuard(RolesGuard)
       .useValue({ canActivate: () => true })
       .compile();
 

@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import type { DataSource } from 'typeorm';
-import { Department, ROLE, User, UserDepartment } from '@ged/database';
+import { Department, User, UserDepartment } from '@ged/database';
 import { PERFIL_PRONTO, SITUACAO_DO_CONVITE } from '@ged/types';
 import { seedAdmin } from '@/database/seeds/admin.seed';
 import type { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -16,6 +16,7 @@ import { CreateUserWithProfileUseCase } from '@/modules/users/use-cases/create-u
 import { UpdateUserUseCase } from '@/modules/users/use-cases/update-user.use-case';
 import { UsersRepository } from '@/modules/users/users.repository';
 import { UsersService } from '@/modules/users/users.service';
+import { tornarSuperAdmin } from './super-admin';
 import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 
 // O Convite contra Postgres real, com pedidos simultâneos de verdade: cada um na sua conexão.
@@ -58,13 +59,14 @@ describe('Convite (Postgres)', () => {
   beforeEach(async () => {
     enviar.mockReset().mockResolvedValue(undefined);
     await dataSource.query('TRUNCATE "users", "departments" CASCADE');
-    systa = await pessoa('systa', { role: ROLE.SUPER_ADMIN });
+    systa = await pessoa('systa');
+    await tornarSuperAdmin(dataSource, systa);
     ({ id: fin } = await dataSource.manager.save(Department, { nome: 'Financeiro', sigla: 'FIN' }));
   });
 
   async function pessoa(nome: string, dados: Partial<User> = {}): Promise<string> {
     const { id } = await dataSource.manager.save(User, {
-      name: nome, email: `${nome}@teste.local`, passwordHash: 'x', role: ROLE.VIEWER, ...dados,
+      name: nome, email: `${nome}@teste.local`, passwordHash: 'x', ...dados,
     });
     return id;
   }
@@ -161,7 +163,7 @@ describe('Convite (Postgres)', () => {
     ])('should not count a pending Convite, also with simultaneous requests: %s', async (_caso, retirar) => {
       const { id: pendente } = await convidar('pendente', PERFIL_PRONTO.ADMINISTRADOR);
       const ids = await Promise.all(
-        [1, 2, 3, 4, 5].map((i) => pessoa(`adm${i}`, { role: ROLE.ADMIN, perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR })),
+        [1, 2, 3, 4, 5].map((i) => pessoa(`adm${i}`, { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR })),
       );
 
       const falhas = recusas(await Promise.allSettled(ids.map(retirar)));
@@ -172,7 +174,7 @@ describe('Convite (Postgres)', () => {
     });
 
     it('should count the person as soon as the Convite is accepted', async () => {
-      const ada = await pessoa('ada', { role: ROLE.ADMIN, perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
+      const ada = await pessoa('ada', { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR });
       const { codigo } = await convidar('bia', PERFIL_PRONTO.ADMINISTRADOR);
       await expect(contas.setActive(ada, false, systa)).rejects.toThrow(ConflictException);
 
@@ -182,18 +184,22 @@ describe('Convite (Postgres)', () => {
     });
   });
 
-  it('should not write a recovered password over a pending Convite', async () => {
-    const { id } = await convidar('ana');
+  it('should save the e-mail in lowercase, and refuse one that already exists with another case', async () => {
+    await pessoa('Bia');
+    const { id } = await convidar('Ana.Maria');
+    expect((await conta(id)).email).toBe('ana.maria@teste.local');
 
-    expect(await contas.updatePassword(id, 'x')).toBe(false);
-    expect((await conta(id)).passwordHash).toBeNull();
-    expect(await contas.updatePassword(systa, 'novo')).toBe(true);
+    for (const repetido of ['ANA.maria', 'bia']) {
+      await expect(convidar(repetido)).rejects.toThrow('E-mail já cadastrado');
+    }
+    const juntos = await Promise.allSettled(['carlos', 'Carlos', 'CARLOS'].map((nome) => convidar(nome)));
+    expect(recusas(juntos).map(({ message }) => message)).toEqual(Array(2).fill('E-mail já cadastrado'));
   });
 
   it('should list everyone with the departamentos and perfis in the same number of queries', async () => {
     const listar = async () => {
       const consultas = jest.spyOn(dataSource.logger, 'logQuery');
-      const pessoas = await contas.findAll(ROLE.SUPER_ADMIN);
+      const pessoas = await contas.findAll({ superAdmin: true });
       const porPessoa = await vinculos.findByUserIds(pessoas.map(({ id }) => id));
       const total = consultas.mock.calls.length;
       consultas.mockRestore();
@@ -220,7 +226,7 @@ describe('Convite (Postgres)', () => {
     }
 
     const primeiro = await contas.findByEmail('primeiro@teste.local');
-    expect(primeiro).toMatchObject({ role: ROLE.SUPER_ADMIN, convitePendente: false, isActive: true });
+    expect(primeiro).toMatchObject({ superAdmin: true, convitePendente: false, isActive: true });
     expect(await bcrypt.compare('Primeira-Senha-1', primeiro?.passwordHash ?? '')).toBe(true);
   });
 });

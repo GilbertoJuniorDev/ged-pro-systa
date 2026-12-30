@@ -82,7 +82,7 @@ let permissoes: readonly PermissaoDoDepartamento[] | null;
 
 function renderizarCom(resumo: DashboardSummaryRedDto | DashboardSummaryGedDto) {
   (useSession as jest.Mock).mockReturnValue({
-    data: { user: { role: 'VIEWER', departamentoAtivo: permissoes && FIN } },
+    data: { user: { departamentoAtivo: permissoes && FIN } },
     status: 'authenticated',
   });
   mockUseDashboardSummary.mockReturnValue({ isPending: false, isError: false, data: resumo });

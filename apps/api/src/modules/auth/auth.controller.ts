@@ -50,16 +50,15 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Login realizado com sucesso' })
   @ApiResponse({ status: 401, description: 'Credenciais inválidas' })
   async login(@Req() req: HttpRequest, @Body() dto: LoginDto) {
-    const user = await this.authService.validateUser(dto.email, dto.password);
-    if (!user) {
+    const result = await this.authService.login(dto.email, dto.password, dto.rememberMe ?? false);
+    if (!result) {
       throw new UnauthorizedException('Credenciais inválidas');
     }
-    const result = await this.authService.login(user, dto.rememberMe ?? false);
     void this.auditLogsService.log({
-      usuarioId: user.id,
+      usuarioId: result.user.id,
       acao: 'LOGIN',
       entidade: 'User',
-      entidadeId: user.id,
+      entidadeId: result.user.id,
       ipCliente: req.ip ?? null,
       userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
     });
@@ -101,10 +100,10 @@ export class AuthController {
   @ApiOperation({ summary: 'Retornar dados do usuário autenticado' })
   @ApiResponse({ status: 200, description: 'Dados do usuário autenticado' })
   async me(@CurrentUser() user: JwtPayload): Promise<MeResponseDto> {
-    const { sub, email, role } = user;
+    const { sub, email, superAdmin } = user;
     const perfil = await this.contaAtual.perfil(sub);
     const { modoUso } = await this.modoUsoService.obterModoAtual();
-    return { sub, email, role, ...perfil, modoUso };
+    return { sub, email, superAdmin, ...perfil, modoUso };
   }
 
   @Public()

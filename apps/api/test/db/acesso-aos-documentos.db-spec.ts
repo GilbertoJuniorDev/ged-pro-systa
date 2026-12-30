@@ -116,7 +116,7 @@ describe('Acesso aos Documentos: a decisão e o espelho em SQL (Postgres)', () =
       new DossiesService(dossies, naoUsado, arquivos, naoUsado, naoUsado, naoUsado, conta),
       documents, naoUsado, naoUsado, conta,
     );
-    dashboard = new DashboardRepository(repo(Document), repo(Arquivo), repo(Department), repo(User), repo(Dossie));
+    dashboard = new DashboardRepository(repo(Document), repo(Arquivo), repo(Dossie));
   });
 
   afterAll(async () => {

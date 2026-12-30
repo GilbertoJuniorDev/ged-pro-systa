@@ -6,7 +6,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import type { Perfil } from '@ged/database';
-import { PERFIL_PRONTO, type Role } from '@ged/types';
+import { PERFIL_PRONTO } from '@ged/types';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
@@ -34,12 +34,12 @@ describe('Perfis (integration)', () => {
   let app: INestApplication;
   let jwtService: JwtService;
 
-  const listar = (role?: Role) => {
+  const listar = (quem?: 'administrador' | 'systa' | 'usuario') => {
     const pedido = request(app.getHttpServer()).get('/perfis');
-    if (!role) return pedido;
+    if (!quem) return pedido;
     return pedido.set(
       'Authorization',
-      `Bearer ${jwtService.sign({ sub: role, email: 'u@ged.local', role })}`,
+      `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local' })}`,
     );
   };
 
@@ -56,7 +56,7 @@ describe('Perfis (integration)', () => {
         DarPerfisService,
         { provide: EditarPerfisService, useValue: {} },
         { provide: AuditLogsService, useValue: {} },
-        bancoComPermissoes({ ADMIN: ['GERENCIAR_USUARIOS_PERFIS'], SUPER_ADMIN: 'SUPER_ADMIN', VIEWER: [] }),
+        bancoComPermissoes({ administrador: ['GERENCIAR_USUARIOS_PERFIS'], systa: 'SUPER_ADMIN', usuario: [] }),
         { provide: PERFIL_REPOSITORY, useValue: { findAll: () => Promise.resolve([CONSULTA]) } },
         JwtStrategy,
         contaDoToken,
@@ -80,8 +80,8 @@ describe('Perfis (integration)', () => {
     await app?.close();
   });
 
-  it.each(['ADMIN', 'SUPER_ADMIN'] as const)('should list the perfis and what each one allows to %s', async (role) => {
-    const { body } = await listar(role).expect(200);
+  it.each(['administrador', 'systa'] as const)('should list the perfis and what each one allows to %s', async (quem) => {
+    const { body } = await listar(quem).expect(200);
 
     expect(body.data).toEqual([
       {
@@ -96,7 +96,7 @@ describe('Perfis (integration)', () => {
   });
 
   it('should refuse a common user, and anyone not logged in', async () => {
-    await listar('VIEWER').expect(403);
+    await listar('usuario').expect(403);
     await listar().expect(401);
   });
 });

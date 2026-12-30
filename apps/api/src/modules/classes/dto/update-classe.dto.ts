@@ -7,6 +7,7 @@ import {
   IsUUID,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class UpdateClasseDto {
@@ -37,7 +38,7 @@ export class UpdateClasseDto {
   readonly classeMaeId?: string | null;
 
   // Substitui a restrição; [] = vale para todos os departamentos.
-  @IsOptional()
+  @ValidateIf((_dto, valor) => valor !== undefined)
   @IsArray()
   @ArrayUnique()
   @IsUUID('4', { each: true })

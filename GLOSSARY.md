@@ -92,6 +92,10 @@ _Avoid_: Perfil global, administrador do departamento
 Perfil que um usuário tem em um departamento e que só vale nele, como Gestor documental, Protocolista e Consulta.
 _Avoid_: Vínculo, acesso ao departamento
 
+**Super Admin**:
+A conta da Systa em uma instância: tem acesso a tudo, menos aos Sigilosos sem liberação, e não recebe perfis.
+_Avoid_: Administrador (é um Perfil da empresa), admin do sistema
+
 **Departamento adicional**:
 Departamento que não é dono de um Arquivo ou Documento, mas tem acesso a ele, de Leitura ou de Edição.
 _Avoid_: Setor adicional, departamento vinculado

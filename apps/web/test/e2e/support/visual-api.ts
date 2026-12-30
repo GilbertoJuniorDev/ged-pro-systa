@@ -64,7 +64,7 @@ function choose<T extends Item>(items: readonly T[], richer: (item: T) => boolea
 interface Credentials {
   readonly token: string;
   readonly userId: string;
-  readonly role: string;
+  readonly superAdmin: boolean;
   /** Departamento ativo da sessão; a reserva por login não tem um. */
   readonly departmentId?: string;
 }
@@ -78,14 +78,14 @@ async function fromSession(web: APIRequestContext): Promise<Credentials> {
     error?: string;
     user?: {
       sub?: string;
-      role?: string;
+      superAdmin?: boolean;
       accessToken?: string;
       departamentoAtivo?: { id: string } | null;
     };
   } | null;
-  const { sub, role, accessToken, departamentoAtivo } = session?.user ?? {};
-  if (session?.error || !sub || !role || !accessToken) throw new Error('A sessão web não vale mais.');
-  return { token: accessToken, userId: sub, role, departmentId: departamentoAtivo?.id };
+  const { sub, superAdmin = false, accessToken, departamentoAtivo } = session?.user ?? {};
+  if (session?.error || !sub || !accessToken) throw new Error('A sessão web não vale mais.');
+  return { token: accessToken, userId: sub, superAdmin, departmentId: departamentoAtivo?.id };
 }
 
 /** Reserva para quando a sessão se perdeu (ex.: worker morto antes de gravar o cookie novo). */
@@ -93,15 +93,16 @@ async function fromLogin(): Promise<Credentials> {
   const { accessToken, user } = await request<AuthTokensResponse>('POST', '/auth/login', {
     body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
   });
-  return { token: accessToken, userId: user.id, role: user.role };
+  const { superAdmin } = await request<MeResponseDto>('GET', '/auth/me', { token: accessToken });
+  return { token: accessToken, userId: user.id, superAdmin };
 }
 
 export async function connectApi(web: APIRequestContext): Promise<VisualApi> {
-  const { token, userId, role, departmentId } = await fromSession(web).catch(fromLogin);
+  const { token, userId, superAdmin, departmentId } = await fromSession(web).catch(fromLogin);
 
   return {
     url: API_URL,
-    role,
+    superAdmin,
     getMode: async () => (await request<ModoUsoDto>('GET', '/modo-uso', { token })).modoUso,
     setMode: async (modoUso) => {
       await request<ModoUsoDto>('PATCH', '/modo-uso', { token, body: { modoUso } });

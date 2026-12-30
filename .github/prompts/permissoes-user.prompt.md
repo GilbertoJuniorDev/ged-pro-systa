@@ -3,6 +3,8 @@ mode: agent
 description: Plano completo de implementação de Permissões Granulares, PessoaFisica e AuditLog no GED Pro
 ---
 
+> **Histórico.** Papéis (`role`), `@Roles`, módulos e permissões por pessoa não existem mais: o acesso vem dos perfis ([ADR 0006](../../docs/adr/0006-permissoes-por-perfil-e-departamento.md)).
+
 # Plano de Implementação — Permissões, PessoaFisica e AuditLog
 
 ## Contexto e Decisões

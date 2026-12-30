@@ -5,6 +5,8 @@ export const SYSTEM_SETTING_KEYS = {
   ERROR_ALERT_EMAIL: 'error_alert_email',
 } as const;
 
+export type SystemSettingKey = (typeof SYSTEM_SETTING_KEYS)[keyof typeof SYSTEM_SETTING_KEYS];
+
 interface CacheEntry {
   value: string | null;
   expiresAt: number;
@@ -20,7 +22,7 @@ export class SystemSettingsService {
     private readonly systemSettingsRepository: SystemSettingsRepository,
   ) {}
 
-  async get(key: string): Promise<string | null> {
+  async get(key: SystemSettingKey): Promise<string | null> {
     const now = Date.now();
     const cached = this.cache.get(key);
 
@@ -36,7 +38,7 @@ export class SystemSettingsService {
     return value;
   }
 
-  async set(key: string, value: string | null): Promise<void> {
+  async set(key: SystemSettingKey, value: string | null): Promise<void> {
     await this.systemSettingsRepository.upsert(key, value);
     this.cache.delete(key);
   }

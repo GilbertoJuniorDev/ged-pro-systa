@@ -77,7 +77,7 @@ function relacoesPedidas(relations: NonNullable<Busca['relations']>): ReadonlyMa
 
 /** O que as colunas de `users` valem quando não se informa nada. */
 const PADRAO_DO_USUARIO: Linha = {
-  convitePendente: false, conviteExpiraEm: null, conviteEnviadoEm: null, ultimoAcessoEm: null,
+  superAdmin: false, convitePendente: false, conviteExpiraEm: null, conviteEnviadoEm: null, ultimoAcessoEm: null,
 };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -87,6 +87,10 @@ function confere(valor: unknown, esperado: unknown): boolean {
   // Como a coluna uuid: não distingue maiúsculas.
   if (typeof esperado === 'string' && UUID.test(esperado)) return valor === esperado.toLowerCase();
   if (!(esperado instanceof FindOperator)) return valor === esperado;
+  // O único SQL cru das buscas: `mesmoEmail`.
+  if (esperado.type === 'raw') {
+    return String(valor).toLowerCase() === String(esperado.objectLiteralParameters?.email).toLowerCase();
+  }
   if (esperado.type === 'in') return (esperado.value as readonly unknown[]).includes(valor);
   throw new Error(`Operador não simulado: ${esperado.type}`);
 }
@@ -154,7 +158,7 @@ export class BancoFalso {
     delete: (entidade: Entidade, criterio: string | Onde) => {
       const saem = new Set(this.filtrar(entidade, typeof criterio === 'string' ? { id: criterio } : criterio));
       this.tabelas.set(entidade, this.tabela(entidade).filter((linha) => !saem.has(linha)));
-      return Promise.resolve();
+      return Promise.resolve({ affected: saem.size });
     },
     // Só passam por aqui a trava da transação e esta contagem, provada no Postgres.
     query: (sql: string) => Promise.resolve(sql === PESSOAS_POR_PERFIL ? this.pessoasPorPerfil() : []),
@@ -235,7 +239,7 @@ export class BancoFalso {
   private gravar(entidade: Entidade, dados: Linha): Linha {
     const existente = this.tabela(entidade).find((linha) => linha.id === dados.id);
     if (existente) return { ...Object.assign(existente, dados) };
-    const padrao: Linha = entidade === User ? { role: 'VIEWER', isActive: true, perfilEmpresaId: null } : {};
+    const padrao: Linha = entidade === User ? { isActive: true, perfilEmpresaId: null } : {};
     return { ...(this.inserir(entidade as new () => object, { ...padrao, ...dados }) as Linha) };
   }
 }

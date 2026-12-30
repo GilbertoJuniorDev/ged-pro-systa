@@ -111,29 +111,29 @@ const PERFIS: readonly (readonly [
 ])[] = [
   [
     'Super Admin',
-    { role: 'SUPER_ADMIN' },
+    { superAdmin: true },
     TUDO_NO_DEPARTAMENTO,
     ['TODOS', 'ACERVO', 'SUPER_ADMIN', ...PERMISSOES_DA_EMPRESA],
   ],
   [
     'Administrador',
-    { role: 'ADMIN', permissoesDaEmpresa: PERMISSOES_DA_EMPRESA },
+    { permissoesDaEmpresa: PERMISSOES_DA_EMPRESA },
     TUDO_NO_DEPARTAMENTO,
     ['TODOS', 'ACERVO', ...PERMISSOES_DA_EMPRESA],
   ],
   [
     'Administrador a quem tiraram usuários e departamentos',
-    { role: 'ADMIN', permissoesDaEmpresa: ['EDITAR_CONFIGURACOES'] },
+    { permissoesDaEmpresa: ['EDITAR_CONFIGURACOES'] },
     TUDO_NO_DEPARTAMENTO,
     ['TODOS', 'ACERVO', 'EDITAR_CONFIGURACOES'],
   ],
   // Um perfil da empresa com uma permissão só: abre a sua parte e nenhuma outra.
   ...PERMISSOES_DA_EMPRESA.map(
     (codigo) =>
-      [`Consulta com ${codigo}`, { role: 'VIEWER', permissoesDaEmpresa: [codigo] }, ['VISUALIZAR'], ['TODOS', 'ACERVO', codigo]] as const,
+      [`Consulta com ${codigo}`, { permissoesDaEmpresa: [codigo] }, ['VISUALIZAR'], ['TODOS', 'ACERVO', codigo]] as const,
   ),
-  ['Gestor documental', { role: 'VIEWER' }, TUDO_NO_DEPARTAMENTO, ['TODOS', 'ACERVO']],
-  ['Consulta', { role: 'VIEWER' }, ['VISUALIZAR'], ['TODOS', 'ACERVO']],
+  ['Gestor documental', {}, TUDO_NO_DEPARTAMENTO, ['TODOS', 'ACERVO']],
+  ['Consulta', {}, ['VISUALIZAR'], ['TODOS', 'ACERVO']],
 ];
 
 /** Endereço completo para onde este usuário é mandado; `null` quando abre ali mesmo. */
@@ -198,7 +198,7 @@ describe.each(['RED', 'GED'])('quem abre cada endereço, no %s', (modoUso) => {
 });
 
 it('administrador de uma instância sem departamentos abre todas as Configurações', () => {
-  const user = { role: 'ADMIN', permissoesDaEmpresa: PERMISSOES_DA_EMPRESA, modoUso: 'GED', ...EM_NENHUM };
+  const user = { permissoesDaEmpresa: PERMISSOES_DA_EMPRESA, modoUso: 'GED', ...EM_NENHUM };
   const barrados = ROTAS.flatMap(([, rotas]) => rotas).filter(
     (rota) => destino(rota, user) === '/selecionar-departamento',
   );
@@ -220,7 +220,7 @@ it('administrador de uma instância sem departamentos abre todas as Configuraç�
 });
 
 it('quem só gerencia departamentos, sem perfil em nenhum, chega à sua parte', () => {
-  const user = { role: 'VIEWER', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], modoUso: 'GED', ...EM_NENHUM };
+  const user = { permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], modoUso: 'GED', ...EM_NENHUM };
 
   expect(itensDoMenu(user)).toEqual(['/', '/portal', '/configuracoes', '/admin/departamentos', '/sobre']);
   expect(destino('/admin/departamentos', user)).toBeNull();
@@ -231,7 +231,7 @@ it('quem só gerencia departamentos, sem perfil em nenhum, chega à sua parte', 
 });
 
 it('quem só consulta a Auditoria, sem perfil em nenhum departamento, chega a ela', () => {
-  const user = { role: 'VIEWER', permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'], modoUso: 'GED', ...EM_NENHUM };
+  const user = { permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'], modoUso: 'GED', ...EM_NENHUM };
 
   expect(itensDoMenu(user)).toEqual(['/', '/portal', '/configuracoes', '/admin/audit-logs', '/sobre']);
   expect(destino('/admin/audit-logs', user)).toBeNull();
@@ -240,7 +240,7 @@ it('quem só consulta a Auditoria, sem perfil em nenhum departamento, chega a el
 });
 
 it('quem não tem perfil nenhum só chega à seleção, que diz o que fazer, e ao Portal', () => {
-  const user = { role: 'VIEWER', permissoesDaEmpresa: [], modoUso: 'GED', ...EM_NENHUM };
+  const user = { permissoesDaEmpresa: [], modoUso: 'GED', ...EM_NENHUM };
 
   for (const rota of ROTAS.flatMap(([, rotas]) => rotas)) {
     const esperado = ['/convite', '/portal', '/selecionar-departamento'].includes(rota) ? null : '/selecionar-departamento';
@@ -249,7 +249,7 @@ it('quem não tem perfil nenhum só chega à seleção, que diz o que fazer, e a
 });
 
 it('um endereço antigo leva direto ao novo e sem voltar', () => {
-  const superAdmin = { role: 'SUPER_ADMIN' };
+  const superAdmin = { superAdmin: true };
   for (const [antigo, novo] of Object.entries(MUDARAM)) {
     expect(destino(antigo, superAdmin)).toBe(novo);
     expect(destino(novo, superAdmin)).toBeNull();
@@ -259,7 +259,7 @@ it('um endereço antigo leva direto ao novo e sem voltar', () => {
 it('um endereço antigo mantém os parâmetros ao levar ao novo', () => {
   for (const [antigo, novo] of Object.entries(MUDARAM)) {
     const esperado = new URL(novo, 'http://ged.local');
-    const url = desvio(`${antigo}?q=a%20b&pagina=2`, { role: 'SUPER_ADMIN' });
+    const url = desvio(`${antigo}?q=a%20b&pagina=2`, { superAdmin: true });
     expect(url?.pathname).toBe(esperado.pathname);
     expect(Object.fromEntries(url?.searchParams ?? [])).toEqual({
       ...Object.fromEntries(esperado.searchParams),

@@ -40,8 +40,8 @@ describe('middleware: Convite', () => {
 
   it.each([
     ['nobody signed in', null],
-    ['someone signed in', { user: { role: 'VIEWER', departamentoAtivo: FIN, temDepartamentos: true } }],
-    ['someone still without a department', { user: { role: 'VIEWER', departamentoAtivo: null, temDepartamentos: false } }],
+    ['someone signed in', { user: { departamentoAtivo: FIN, temDepartamentos: true } }],
+    ['someone still without a department', { user: { departamentoAtivo: null, temDepartamentos: false } }],
     ['a session that ended', { user: {}, error: 'RefreshTokenError' }],
   ])('should open the link with %s', (_caso, sessao) => {
     const req = Object.assign(new NextRequest('http://ged.local/convite'), { auth: sessao });
@@ -63,22 +63,22 @@ describe('middleware: Departamento ativo', () => {
 
   it('should send a session without a valid department to the selection', () => {
     const user = {
-      role: 'ADMIN', permissoesDaEmpresa: ['GERENCIAR_USUARIOS_PERFIS'], departamentoAtivo: null, temDepartamentos: true,
+      permissoesDaEmpresa: ['GERENCIAR_USUARIOS_PERFIS'], departamentoAtivo: null, temDepartamentos: true,
     };
     expect(destino('/documents', user)).toBe('/selecionar-departamento');
     expect(destino('/admin/users', user)).toBe('/selecionar-departamento');
   });
 
   it('should open the screens to who has a department, and the selection to anyone', () => {
-    expect(destino('/documents', { role: 'VIEWER', departamentoAtivo: FIN, temDepartamentos: true })).toBeNull();
+    expect(destino('/documents', { departamentoAtivo: FIN, temDepartamentos: true })).toBeNull();
     expect(
-      destino('/selecionar-departamento', { role: 'VIEWER', departamentoAtivo: null, temDepartamentos: false }),
+      destino('/selecionar-departamento', { departamentoAtivo: null, temDepartamentos: false }),
     ).toBeNull();
   });
 
   it('should open only the links to items to who has a perfil only in an inactive departamento', () => {
     const user = {
-      role: 'VIEWER', permissoesDaEmpresa: [], departamentoAtivo: null, temDepartamentos: false, veDepartamentoInativo: true,
+      permissoesDaEmpresa: [], departamentoAtivo: null, temDepartamentos: false, veDepartamentoInativo: true,
     };
     const documento = '/documents/3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 
@@ -92,7 +92,7 @@ describe('middleware: Departamento ativo', () => {
 
   it('should leave Configurações open to an admin of an instance without departments', () => {
     const user = {
-      role: 'ADMIN', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], departamentoAtivo: null, temDepartamentos: false,
+      permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], departamentoAtivo: null, temDepartamentos: false,
     };
     expect(destino('/admin/departamentos', user)).toBeNull();
     expect(destino('/', user)).toBe('/selecionar-departamento');

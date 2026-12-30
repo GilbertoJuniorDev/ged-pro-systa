@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Inject, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { ROLE, RefreshToken, User } from '@ged/database';
-import type { AcaoNaConta, Role } from '@ged/types';
+import { RefreshToken, User } from '@ged/database';
+import type { AcaoNaConta, JwtPayload } from '@ged/types';
 import { lerAcesso, type Acesso } from '../acesso/acesso';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { novoConvite } from '../convites/codigo-do-convite';
@@ -11,6 +11,8 @@ import { nomesDasPermissoes, permissoesQueFaltamParaAgirNaConta } from '../perfi
 import type { IUserRepository } from './interfaces/user-repository.interface';
 
 export const USER_REPOSITORY = 'USER_REPOSITORY';
+
+type QuemVe = Pick<JwtPayload, 'superAdmin'>;
 
 @Injectable()
 export class UsersService {
@@ -29,19 +31,15 @@ export class UsersService {
     return this.userRepository.findById(id);
   }
 
-  async findAll(currentUserRole: Role): Promise<User[]> {
+  async findAll(quemVe: QuemVe): Promise<User[]> {
     const users = await this.userRepository.findAll();
-    return users.filter((user) => this.podeVer(currentUserRole, user));
+    return users.filter((user) => this.podeVer(quemVe, user));
   }
 
   /** Nulo também para quem a lista não mostra. */
-  async findVisivel(id: string, currentUserRole: Role): Promise<User | null> {
+  async findVisivel(id: string, quemVe: QuemVe): Promise<User | null> {
     const user = await this.userRepository.findById(id);
-    return user && this.podeVer(currentUserRole, user) ? user : null;
-  }
-
-  updatePassword(id: string, passwordHash: string): Promise<boolean> {
-    return this.userRepository.updatePassword(id, passwordHash);
+    return user && this.podeVer(quemVe, user) ? user : null;
   }
 
   registrarAcesso(id: string): Promise<void> {
@@ -99,8 +97,9 @@ export class UsersService {
     return { ...user, isActive };
   }
 
-  private podeVer(papelDeQuemVe: Role, { role }: User): boolean {
-    return papelDeQuemVe === ROLE.SUPER_ADMIN || role !== ROLE.SUPER_ADMIN;
+  /** A conta da Systa só aparece para ela. */
+  private podeVer(quemVe: QuemVe, { superAdmin }: User): boolean {
+    return quemVe.superAdmin || !superAdmin;
   }
 
   private async exigirPoderAgirNaConta(
@@ -120,8 +119,8 @@ export class UsersService {
   /** Compare quem age com o `id` devolvido, e não com o do pedido, que pode vir em maiúsculas. */
   private async exigirAlvo(manager: EntityManager, autor: Acesso, id: string): Promise<User> {
     const user = await manager.findOne(User, { where: { id }, relations: { perfilEmpresa: true } });
-    if (!user || (user.role === ROLE.SUPER_ADMIN && !autor.superAdmin)) throw new NotFoundException('Usuário não encontrado');
-    if (user.role === ROLE.SUPER_ADMIN) {
+    if (!user || (user.superAdmin && !autor.superAdmin)) throw new NotFoundException('Usuário não encontrado');
+    if (user.superAdmin) {
       throw new BadRequestException('Não é possível remover/desativar o Super Admin');
     }
     return user;

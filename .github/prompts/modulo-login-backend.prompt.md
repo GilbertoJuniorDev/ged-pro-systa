@@ -3,6 +3,8 @@ agent: agent
 description: Implementa o backend completo de autenticação (login, refresh, logout, me) no GED Pro
 ---
 
+> **Histórico.** Papéis (`role`), `@Roles`, módulos e permissões por pessoa não existem mais: o acesso vem dos perfis ([ADR 0006](../../docs/adr/0006-permissoes-por-perfil-e-departamento.md)).
+
 Implemente a feature de autenticação no backend do GED Pro, do zero.
 Siga estritamente as regras de:
 - #file:.github/instructions/backend.instructions.md

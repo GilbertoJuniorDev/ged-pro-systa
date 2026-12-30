@@ -1,5 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { MODO_USO, ROLE } from '@ged/database';
+import { MODO_USO } from '@ged/database';
 import type { ModoUso } from '@ged/database';
 import type { Subscription } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
@@ -13,11 +13,11 @@ import { acessoDoToken, contaDoTokenEm } from '../../../test/fakes/acesso.fakes'
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
   email: 'user@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 
-// Papel privilegiado, sem departamento escolhido.
+// Quem acessa todos os departamentos.
 const NO_DEPT_1 = { acesso: acessoDoToken(makeJwtPayload()), departamentoId: 'dept-1' };
 
 describe('DashboardService', () => {
@@ -79,9 +79,6 @@ describe('DashboardService', () => {
       sumArmazenamentoBytes: jest.fn(),
       sumArmazenamentoEmpresaBytes: jest.fn(),
       countCriadosPorMes: jest.fn(),
-      countPorDepartamento: jest.fn(),
-      countUsuariosAtivos: jest.fn(),
-      countDepartamentos: jest.fn(),
     };
     subscriptionService = { findSingletonOrNull: jest.fn(async () => null) };
     modoUso = MODO_USO.GED;
@@ -91,7 +88,7 @@ describe('DashboardService', () => {
       providers: [
         DashboardService,
         { provide: DASHBOARD_REPOSITORY, useValue: dashboardRepository },
-        contaDoTokenEm(() => departamentos),
+        contaDoTokenEm((sub) => (sub === 'user-1' ? 'TODOS' : departamentos)),
         { provide: SubscriptionService, useValue: subscriptionService },
         {
           provide: ModoUsoService,
@@ -111,7 +108,7 @@ describe('DashboardService', () => {
     it('resolves scope to null and calls every repository method in the departamento, unscoped, for a privileged (ADMIN) user', async () => {
       stubAllCounts();
 
-      await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }), 'dept-1');
+      await service.getSummary(makeJwtPayload(), 'dept-1');
 
       expect(dashboardRepository.countTotal).toHaveBeenCalledWith(NO_DEPT_1);
       expect(dashboardRepository.countByFase).toHaveBeenCalledWith(NO_DEPT_1);
@@ -122,20 +119,20 @@ describe('DashboardService', () => {
       expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(NO_DEPT_1, expect.any(String));
     });
 
-    it('resolves scope to null for a SUPER_ADMIN user as well', async () => {
+    it('resolves scope to null for the Super Admin as well', async () => {
       stubAllCounts();
 
-      const superAdmin = makeJwtPayload({ role: ROLE.SUPER_ADMIN });
+      const superAdmin = makeJwtPayload({ superAdmin: true });
       await service.getSummary(superAdmin, 'dept-1');
 
       expect(dashboardRepository.countTotal).toHaveBeenCalledWith({ ...NO_DEPT_1, acesso: acessoDoToken(superAdmin) });
     });
 
-    it("resolves a non-privileged (VIEWER) user's departamentos and calls repository methods with that scope", async () => {
+    it("resolves a common user's departamentos and calls repository methods with that scope", async () => {
       stubAllCounts();
       vincularA('dept-1', 'dept-2');
 
-      const viewer = makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER });
+      const viewer = makeJwtPayload({ sub: 'viewer-1' });
       await service.getSummary(viewer, 'dept-1');
 
       const expectedScope = {
@@ -157,7 +154,7 @@ describe('DashboardService', () => {
     it('maps the repository counts into the GED summary (ciclo de vida KPIs) verbatim', async () => {
       stubAllCounts();
 
-      const result = await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }), 'dept-1');
+      const result = await service.getSummary(makeJwtPayload(), 'dept-1');
 
       expect(result).toEqual(
         expect.objectContaining({
@@ -180,18 +177,18 @@ describe('DashboardService', () => {
     });
 
     describe('com departamento', () => {
-      const viewer = makeJwtPayload({ sub: 'viewer-1', role: ROLE.VIEWER });
+      const viewer = makeJwtPayload({ sub: 'viewer-1' });
 
       it.each([
         ['usuário vinculado', viewer],
-        ['ADMIN', makeJwtPayload({ role: ROLE.ADMIN })],
+        ['Administrador', makeJwtPayload()],
       ])('conta só o departamento, no alcance do %s', async (_quem, user) => {
         stubAllCounts();
         vincularA('dept-1', 'dept-2');
 
         await service.getSummary(user, 'dept-2');
 
-        const filtro = { acesso: acessoDoToken(user, user.role === ROLE.ADMIN ? [] : departamentos), departamentoId: 'dept-2' };
+        const filtro = { acesso: acessoDoToken(user, user === viewer ? departamentos : 'TODOS'), departamentoId: 'dept-2' };
         for (const metodo of [
           'countTotal',
           'countArquivos',
@@ -220,7 +217,7 @@ describe('DashboardService', () => {
       stubAllCounts();
       subscriptionService.findSingletonOrNull.mockResolvedValue(assinatura as Subscription | null);
 
-      const result = await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }), 'dept-1');
+      const result = await service.getSummary(makeJwtPayload(), 'dept-1');
 
       expect(result.armazenamentoEmpresa).toEqual({ usadoBytes: 9000, contratadoBytes });
     });
@@ -229,7 +226,7 @@ describe('DashboardService', () => {
       modoUso = MODO_USO.RED;
       stubAllCounts();
 
-      const result = await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }), 'dept-1');
+      const result = await service.getSummary(makeJwtPayload(), 'dept-1');
 
       expect(result).toEqual(
         expect.objectContaining({
@@ -258,7 +255,7 @@ describe('DashboardService', () => {
         { mes: '2026-05', total: 2 },
       ]);
 
-      const result = await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }), 'dept-1');
+      const result = await service.getSummary(makeJwtPayload(), 'dept-1');
 
       expect(result.documentosCriadosPorMes).toEqual([
         { mes: '2026-02', total: 0 },
@@ -279,32 +276,9 @@ describe('DashboardService', () => {
       jest.useFakeTimers().setSystemTime(new Date(agora));
       stubAllCounts();
 
-      await service.getSummary(makeJwtPayload({ role: ROLE.ADMIN }), 'dept-1');
+      await service.getSummary(makeJwtPayload(), 'dept-1');
 
       expect(dashboardRepository.countCriadosPorMes).toHaveBeenCalledWith(NO_DEPT_1, desdeMes);
-    });
-  });
-
-  describe('getAdminSummary', () => {
-    it('assembles documentosPorDepartamento, totalUsuariosAtivos and totalDepartamentos counting the Documentos for who asks', async () => {
-      dashboardRepository.countPorDepartamento.mockResolvedValue([
-        { departamentoId: 'dept-1', departamentoNome: 'Financeiro', totalDocumentos: 12 },
-      ]);
-      dashboardRepository.countUsuariosAtivos.mockResolvedValue(8);
-      dashboardRepository.countDepartamentos.mockResolvedValue(3);
-
-      const result = await service.getAdminSummary(makeJwtPayload());
-
-      expect(dashboardRepository.countPorDepartamento).toHaveBeenCalledWith(NO_DEPT_1.acesso);
-      expect(dashboardRepository.countUsuariosAtivos).toHaveBeenCalledWith();
-      expect(dashboardRepository.countDepartamentos).toHaveBeenCalledWith();
-      expect(result).toEqual({
-        documentosPorDepartamento: [
-          { departamentoId: 'dept-1', departamentoNome: 'Financeiro', totalDocumentos: 12 },
-        ],
-        totalUsuariosAtivos: 8,
-        totalDepartamentos: 3,
-      });
     });
   });
 });

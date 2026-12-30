@@ -5,7 +5,7 @@ import { SystemSettingsService } from './system-settings.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissaoDaEmpresaGuard } from '../acesso/exige-permissao';
 
-const SUPER_ADMIN: JwtPayload = { sub: 'systa', email: 'systa@ged.local', role: 'SUPER_ADMIN' };
+const SUPER_ADMIN: JwtPayload = { sub: 'systa', email: 'systa@ged.local', superAdmin: true };
 
 describe('SystemSettingsController', () => {
   let controller: SystemSettingsController;
@@ -51,6 +51,15 @@ describe('SystemSettingsController', () => {
 
       expect(result).toEqual({ key: 'error_alert_email', value: null });
     });
+  });
+
+  it('should know no other setting, to read or to save', async () => {
+    for (const outra of ['portal.introText', 'ERROR_ALERT_EMAIL', '', 'constructor']) {
+      await expect(controller.findOne(outra, SUPER_ADMIN)).rejects.toThrow('Configuração não encontrada');
+      await expect(controller.update(outra, { value: 'x' }, SUPER_ADMIN)).rejects.toThrow('Configuração não encontrada');
+    }
+    expect(service.get).not.toHaveBeenCalled();
+    expect(service.set).not.toHaveBeenCalled();
   });
 
   describe('PUT /system-settings/:key', () => {

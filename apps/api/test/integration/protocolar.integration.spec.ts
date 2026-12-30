@@ -20,7 +20,6 @@ import {
 } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -151,9 +150,11 @@ describe('Protocolar (integration)', () => {
   let apagarDoStorage: jest.Mock;
   let antesDeGuardar: () => Promise<void>;
   let applyConfidentiality: { execute: jest.Mock };
+  // Onde a pessoa tem perfil agora.
+  let alcance: 'TODOS' | string[];
 
-  function token(sub = 'user-uuid-1', role = 'ADMIN'): string {
-    return `Bearer ${jwtService.sign({ sub, email: 'u@ged.local', role })}`;
+  function token(sub = 'user-uuid-1'): string {
+    return `Bearer ${jwtService.sign({ sub, email: 'u@ged.local' })}`;
   }
 
   function protocolar(
@@ -177,6 +178,7 @@ describe('Protocolar (integration)', () => {
   }
 
   beforeEach(async () => {
+    alcance = 'TODOS';
     banco = new Banco();
     oficioId = (await banco.tiposDocumentais.create({ nome: 'Ofício' })).id;
     auditoria = { log: jest.fn().mockResolvedValue(undefined) };
@@ -246,9 +248,8 @@ describe('Protocolar (integration)', () => {
         { provide: AuditLogsService, useValue: auditoria },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         JwtStrategy,
-        contaDoTokenEm(() => [OUTRO_DEPT]),
+        contaDoTokenEm(() => alcance),
         Reflector,
-        RolesGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -499,9 +500,9 @@ describe('Protocolar (integration)', () => {
       const { id, numeroProtocolo } = primeira.data;
       banco.documents.set(id, { ...banco.documents.get(id), departamentoId: DEPT, excluidoEm });
 
-      const { body } = await protocolar({ envioId: ENVIO, departamentoId: OUTRO_DEPT })
-        .set('Authorization', token('user-uuid-1', 'VIEWER'))
-        .expect(404);
+      alcance = [OUTRO_DEPT];
+
+      const { body } = await protocolar({ envioId: ENVIO, departamentoId: OUTRO_DEPT }).expect(404);
       expect(JSON.stringify(body)).not.toContain(numeroProtocolo);
     });
 

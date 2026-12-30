@@ -215,7 +215,7 @@ const esc = () => fireEvent.keyDown(document.body, { key: 'Escape' });
 function entrar(user: Record<string, unknown>): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({ data: { user }, status: 'authenticated' });
 }
-const USUARIO = { id: MARIA.id, role: 'SUPER_ADMIN', accessToken: 'token', departamentoAtivo: FIN };
+const USUARIO = { id: MARIA.id, superAdmin: true, accessToken: 'token', departamentoAtivo: FIN };
 
 const naApp = (client: QueryClient, elemento: ReactElement) => (
   <QueryClientProvider client={client}>{elemento}</QueryClientProvider>

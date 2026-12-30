@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { MODO_USO, ROLE, type ModoUso } from '@ged/types';
+import { MODO_USO, type ModoUso } from '@ged/types';
 
 /**
  * Troca do Modo de uso durante a verificação, sempre pela rota da API (`PATCH /modo-uso`).
@@ -10,7 +10,7 @@ import { MODO_USO, ROLE, type ModoUso } from '@ged/types';
  */
 export interface ModeApi {
   readonly url: string;
-  readonly role: string;
+  readonly superAdmin: boolean;
   getMode(): Promise<ModoUso>;
   setMode(mode: ModoUso): Promise<void>;
 }
@@ -42,7 +42,7 @@ export function createModeSwitcher(api: ModeApi, file: string): ModeSwitcher {
       throw new Error(`Só troco o Modo de uso de uma API local; esta é ${api.url}.`);
     }
     // GED → RED é só do Super Admin: sem ele, dá para ir e não voltar.
-    if (api.role !== ROLE.SUPER_ADMIN) {
+    if (!api.superAdmin) {
       throw new Error(
         'Trocar o Modo de uso exige um Super Admin em SEED_ADMIN_EMAIL. Sem ele, use VISUAL_MODES com o modo atual.',
       );

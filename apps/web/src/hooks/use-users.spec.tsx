@@ -39,7 +39,7 @@ function makeUserDto(overrides: Partial<UserDto> = {}): UserDto {
     id: 'uuid-1',
     name: 'Test User',
     email: 'test@ged.local',
-    role: 'VIEWER',
+    superAdmin: false,
     isActive: true,
     createdAt: '2026-01-01T00:00:00.000Z',
     convite: null,

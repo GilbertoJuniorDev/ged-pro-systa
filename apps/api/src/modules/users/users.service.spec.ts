@@ -1,5 +1,4 @@
 import { Test } from '@nestjs/testing';
-import { ROLE } from '@ged/database';
 import { UsersService, USER_REPOSITORY } from './users.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { MudancaDeContasService } from '../perfis/concessao/mudanca-de-contas.service';
@@ -12,7 +11,6 @@ function makeUser(overrides: Partial<User> = {}): User {
     name: 'Test User',
     email: 'test@ged.local',
     passwordHash: 'hashed',
-    role: 'VIEWER',
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -31,7 +29,6 @@ describe('UsersService', () => {
       findByEmail: jest.fn(),
       findById: jest.fn(),
       findAll: jest.fn(),
-      updatePassword: jest.fn(),
       registrarAcesso: jest.fn(),
     };
 
@@ -88,32 +85,32 @@ describe('UsersService', () => {
   });
 
   describe('findAll', () => {
-    it('should return all users when caller is SUPER_ADMIN', async () => {
+    it('should return all users when the caller is the Super Admin', async () => {
       const users = [
         makeUser(),
         makeUser({ id: 'user-uuid-2', email: 'other@ged.local' }),
-        makeUser({ id: 'user-uuid-3', email: 'super@ged.local', role: ROLE.SUPER_ADMIN }),
+        makeUser({ id: 'user-uuid-3', email: 'super@ged.local', superAdmin: true }),
       ];
       mockRepository.findAll.mockResolvedValue(users);
 
-      const result = await service.findAll(ROLE.SUPER_ADMIN);
+      const result = await service.findAll({ superAdmin: true });
 
       expect(result).toHaveLength(3);
       expect(mockRepository.findAll).toHaveBeenCalled();
     });
 
-    it('should filter out SUPER_ADMIN users when caller is not SUPER_ADMIN', async () => {
+    it('should leave out the Super Admin when the caller is someone else', async () => {
       const users = [
         makeUser(),
         makeUser({ id: 'user-uuid-2', email: 'other@ged.local' }),
-        makeUser({ id: 'user-uuid-3', email: 'super@ged.local', role: ROLE.SUPER_ADMIN }),
+        makeUser({ id: 'user-uuid-3', email: 'super@ged.local', superAdmin: true }),
       ];
       mockRepository.findAll.mockResolvedValue(users);
 
-      const result = await service.findAll(ROLE.ADMIN);
+      const result = await service.findAll({ superAdmin: false });
 
       expect(result).toHaveLength(2);
-      expect(result.some((user) => user.role === ROLE.SUPER_ADMIN)).toBe(false);
+      expect(result.some((user) => user.superAdmin)).toBe(false);
     });
   });
 });

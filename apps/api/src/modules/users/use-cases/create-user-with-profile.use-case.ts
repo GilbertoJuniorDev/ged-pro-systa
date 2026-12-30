@@ -6,6 +6,7 @@ import { novoConvite } from '../../convites/codigo-do-convite';
 import { DarPerfisService, type MudancaDePerfil } from '../../perfis/concessao/dar-perfis.service';
 import { MudancaDeContasService } from '../../perfis/concessao/mudanca-de-contas.service';
 import type { CreatePhysicalPersonDto } from '../../physical-person/dto/create-physical-person.dto';
+import { mesmoEmail } from '../mesmo-email';
 
 const REPETIDO = { email: 'E-mail já cadastrado', cpf: 'CPF já cadastrado' } as const;
 
@@ -30,13 +31,14 @@ export class CreateUserWithProfileUseCase {
   ) {}
 
   async execute(autorId: string, data: CreateUserWithProfileData): Promise<UsuarioCriado> {
-    const { name, email, pessoaFisica, ...perfis } = data;
+    const { name, pessoaFisica, ...perfis } = data;
+    const email = data.email.toLowerCase();
     const convite = novoConvite();
     const cpf = pessoaFisica.cpf ?? null;
 
     return comDuplicidadeTraduzida(REPETIDO, () =>
       this.mudancaDeContas.executar(autorId, async (manager, autor) => {
-        if (await manager.existsBy(User, { email })) throw new ConflictException(REPETIDO.email);
+        if (await manager.existsBy(User, { email: mesmoEmail(email) })) throw new ConflictException(REPETIDO.email);
         if (cpf !== null && (await manager.existsBy(PhysicalPerson, { cpf }))) {
           throw new ConflictException(REPETIDO.cpf);
         }

@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
-import { MODO_USO, ROLE } from '@ged/database';
+import { MODO_USO } from '@ged/database';
 import type { ModoUso } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
@@ -64,7 +64,7 @@ export class ModoUsoService {
     if (company.modoUso === novoModo) {
       throw new ConflictException(`A instância já está no modo ${novoModo}`);
     }
-    if (novoModo === MODO_USO.RED && autor.role !== ROLE.SUPER_ADMIN) {
+    if (novoModo === MODO_USO.RED && !autor.superAdmin) {
       throw new ForbiddenException('Somente o Super Admin pode trocar o modo GED para RED');
     }
 

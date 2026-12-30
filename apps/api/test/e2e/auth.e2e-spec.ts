@@ -45,7 +45,6 @@ function makeUser(overrides: Partial<User> = {}): User {
     name: 'Usuário E2E',
     email: 'e2e@ged.local',
     passwordHash: 'hashed',
-    role: 'ADMIN',
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -164,7 +163,7 @@ describe('Auth — jornadas E2E (mocked infra)', () => {
 
       expect(meRes.body.success).toBe(true);
       expect(meRes.body.data.email).toBe('e2e@ged.local');
-      expect(meRes.body.data.role).toBe('ADMIN');
+      expect(meRes.body.data.superAdmin).toBe(false);
 
       // 3. Logout com o mesmo refresh token
       mockRefreshTokenRepo.find.mockResolvedValue([

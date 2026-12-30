@@ -50,7 +50,7 @@ describe('Modo de uso (integration)', () => {
   let mockCompanyService: { findSingletonOrNull: jest.Mock };
 
   function makeToken(): string {
-    return jwtService.sign({ sub: 'user-uuid-1', email: 'user@ged.local', role: 'VIEWER' });
+    return jwtService.sign({ sub: 'user-uuid-1', email: 'user@ged.local' });
   }
 
   function emModo(modoUso: 'RED' | 'GED', modoAlteradoEm: Date | null = null): void {

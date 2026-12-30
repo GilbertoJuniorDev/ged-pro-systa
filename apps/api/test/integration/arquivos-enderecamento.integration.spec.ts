@@ -11,7 +11,6 @@ import type { DepartamentoAdicionalDto, PermissaoDoDepartamento } from '@ged/typ
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -177,17 +176,17 @@ describe('Arquivo no Endereçamento (integration)', () => {
   let jwtService: JwtService;
   let arquivos: InMemoryArquivoRepository;
   let enderecamentos: InMemoryEnderecamentoRepository;
-  // O que o perfil do VIEWER no departamento A permite; sem dizer, tudo.
+  // O que o perfil do usuário no departamento A permite; sem dizer, tudo.
   let permissoes: readonly PermissaoDoDepartamento[] | undefined;
   let seq: number;
 
   function tokenAdmin(): string {
-    return `Bearer ${jwtService.sign({ sub: ADMIN_ID, email: 'a@ged.local', role: 'ADMIN' })}`;
+    return `Bearer ${jwtService.sign({ sub: ADMIN_ID, email: 'a@ged.local' })}`;
   }
 
-  // VIEWER que gerencia os Arquivos do departamento A.
+  // usuário que gerencia os Arquivos do departamento A.
   function tokenViewer(): string {
-    return `Bearer ${jwtService.sign({ sub: VIEWER_ID, email: 'v@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: VIEWER_ID, email: 'v@ged.local' })}`;
   }
 
   function http(): ReturnType<typeof request> {
@@ -275,10 +274,9 @@ describe('Arquivo no Endereçamento (integration)', () => {
         { provide: ClassesService, useValue: {} },
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
         JwtStrategy,
-        contaDoTokenEm(() => [DEPT_A], () => permissoes),
+        contaDoTokenEm((sub) => (sub === VIEWER_ID ? [DEPT_A] : 'TODOS'), () => permissoes),
         bancoComPermissoes({ [ADMIN_ID]: ['GERENCIAR_ENDERECAMENTO_TIPOS'], [VIEWER_ID]: ['GERENCIAR_ENDERECAMENTO_TIPOS'], [MARIA_ID]: [] }),
         Reflector,
-        RolesGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -537,7 +535,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
 
     it('should be for who manages the Endereçamento', async () => {
       const sala = await local('SALA', 'Sala 1');
-      const maria = `Bearer ${jwtService.sign({ sub: MARIA_ID, email: 'maria@ged.local', role: 'ADMIN' })}`;
+      const maria = `Bearer ${jwtService.sign({ sub: MARIA_ID, email: 'maria@ged.local' })}`;
 
       await http().get(`/arquivos/no-local/${sala}`).set('Authorization', maria).expect(403);
     });
