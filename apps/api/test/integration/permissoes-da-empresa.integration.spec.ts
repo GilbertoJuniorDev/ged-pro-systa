@@ -19,6 +19,7 @@ import { SystemAppearanceController } from '@/modules/appearance/system-appearan
 import { SystemAppearanceService } from '@/modules/appearance/system-appearance.service';
 import { AuditLogsController } from '@/modules/audit-logs/audit-logs.controller';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
+import { PessoasNaAuditoria } from '@/modules/audit-logs/pessoas-na-auditoria';
 import { SigilososNaAuditoria } from '@/modules/audit-logs/sigilosos-na-auditoria';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { ClassesController } from '@/modules/classes/classes.controller';
@@ -206,7 +207,7 @@ const SERVICOS: Type[] = [
   DepartmentsService, CompanyService, CompanyAddressesService, CompanyPhonesService, CompanyEmailsService,
   CompanyCnaesService, SystemSettingsService, SystemAppearanceService, PortalAppearanceService, ModoUsoService,
   ClassesService, TemporalidadesService, EnderecamentoService, TiposDocumentaisService, DashboardService,
-  SigilososNaAuditoria, ConvitesService,
+  SigilososNaAuditoria, PessoasNaAuditoria, ConvitesService,
 ];
 
 /** Todas as rotas que os controllers declaram, como "GET /users/:id". */

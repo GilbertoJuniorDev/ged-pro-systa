@@ -12,7 +12,7 @@ jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() } }));
 
 const api = jest.mocked(apiClient);
 const REGISTRO: AuditLogDto = {
-  id: 'log-1', usuarioId: 'u1', acao: 'ATUALIZAR_USUARIO', entidade: 'User', entidadeId: 'u2', ipCliente: '10.0.0.1',
+  id: 'log-1', usuarioId: 'u1', usuarioNome: 'Ana Lima', acao: 'ATUALIZAR_USUARIO', entidade: 'User', entidadeId: 'u2', pessoaNome: 'Beto Reis', ipCliente: '10.0.0.1',
   userAgent: 'Firefox', dadosAnteriores: null, dadosNovos: null, itemSigiloso: false, createdAt: '2026-06-15T12:00:00Z',
 };
 
@@ -90,6 +90,28 @@ describe('ações', () => {
   });
 });
 
+describe('as pessoas', () => {
+  const celula = (i: number) => screen.getAllByRole('cell')[i]?.lastElementChild;
+
+  it('should name who acted and the affected person in the list, and keep their IDs in the details', async () => {
+    const janela = await abrir({ acao: 'CONCEDER_PERFIL' });
+    expect(celula(3)).toHaveTextContent(/^Beto Reis$/);
+    expect(celula(4)).toHaveTextContent(/^Ana Lima$/);
+    const dados = within(janela).getByRole('region', { name: 'Dados do registro' });
+    expect(dados).toHaveTextContent('Feito porAna Lima');
+    expect(dados).toHaveTextContent('Usuário afetadoBeto Reis');
+    expect(dados).toHaveTextContent('ID do itemu2');
+    expect(dados).toHaveTextContent('ID do usuáriou1');
+  });
+
+  it('should show the ID where no name was kept', async () => {
+    const janela = await abrir({ usuarioNome: null, pessoaNome: null });
+    expect(celula(3)).toHaveTextContent(/^u2$/);
+    expect(celula(4)).toHaveTextContent(/^u1$/);
+    expect(janela).not.toHaveTextContent('Usuário afetado');
+  });
+});
+
 it('should search by the code and clear what was typed', async () => {
   await listar({});
   const codigo = screen.getByLabelText('Código da ação');
@@ -106,7 +128,7 @@ it('should search by the code and clear what was typed', async () => {
 describe('item sigiloso', () => {
   // Como a API o manda: sem o id e sem os valores.
   const OCULTO = {
-    acao: 'EXCLUIR_DOCUMENTO', entidade: 'Document', entidadeId: null, dadosAnteriores: null, dadosNovos: null, itemSigiloso: true,
+    acao: 'EXCLUIR_DOCUMENTO', entidade: 'Document', entidadeId: null, pessoaNome: null, dadosAnteriores: null, dadosNovos: null, itemSigiloso: true,
   };
 
   it('should say it in the list, to who sees it and to who hears it', async () => {

@@ -33,6 +33,7 @@ import { AuditLogsController } from '@/modules/audit-logs/audit-logs.controller'
 import { AuditLogsRepository, type AuditLogFilter } from '@/modules/audit-logs/audit-logs.repository';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import type { CreateAuditLogData } from '@/modules/audit-logs/dto/create-audit-log.dto';
+import { PessoasNaAuditoria } from '@/modules/audit-logs/pessoas-na-auditoria';
 import { SigilososNaAuditoria } from '@/modules/audit-logs/sigilosos-na-auditoria';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { CLASSE_REPOSITORY, ClassesService } from '@/modules/classes/classes.service';
@@ -217,6 +218,7 @@ export class AppDeDocumentos {
         { provide: TiposDocumentaisService, useValue: { assertSelecionavel: () => Promise.resolve() } },
         AuditLogsService,
         SigilososNaAuditoria,
+        PessoasNaAuditoria,
         {
           provide: AuditLogsRepository,
           useValue: {

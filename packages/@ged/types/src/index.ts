@@ -320,9 +320,13 @@ export interface AuditLogDto {
    */
   readonly itemSigiloso: boolean;
   readonly usuarioId: string | null;
+  /** De quem agiu. */
+  readonly usuarioNome: string | null;
   readonly acao: string;
   readonly entidade: string | null;
   readonly entidadeId: string | null;
+  /** De quem sofreu o ato, quando o item é um usuário. Nulo também quando nenhum registro guardou o nome. */
+  readonly pessoaNome: string | null;
   readonly ipCliente: string | null;
   readonly userAgent: string | null;
   readonly dadosAnteriores: Record<string, unknown> | null;

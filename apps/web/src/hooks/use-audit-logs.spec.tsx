@@ -24,9 +24,11 @@ function makeAuditLog(overrides: Partial<AuditLogDto> = {}): AuditLogDto {
   return {
     id: 'log-uuid-1',
     usuarioId: 'user-uuid-1',
+    usuarioNome: 'Ana Lima',
     acao: 'CRIAR',
     entidade: 'Document',
     entidadeId: 'doc-uuid-1',
+    pessoaNome: null,
     ipCliente: '127.0.0.1',
     userAgent: 'Mozilla/5.0',
     dadosAnteriores: null,

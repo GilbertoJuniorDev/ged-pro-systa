@@ -9,6 +9,7 @@ import {
   AuditLogResponseDto,
   PaginatedAuditLogResponseDto,
 } from './dto/audit-log-response.dto';
+import { PessoasNaAuditoria } from './pessoas-na-auditoria';
 import { SigilososNaAuditoria } from './sigilosos-na-auditoria';
 
 @Controller('audit-logs')
@@ -18,6 +19,7 @@ export class AuditLogsController {
   constructor(
     private readonly auditLogsService: AuditLogsService,
     private readonly sigilosos: SigilososNaAuditoria,
+    private readonly pessoas: PessoasNaAuditoria,
   ) {}
 
   @Get()
@@ -32,10 +34,10 @@ export class AuditLogsController {
       page: query.page,
       limit: query.limit,
     });
-    const oculto = await this.sigilosos.ocultos(data, user);
+    const [oculto, nomes] = await Promise.all([this.sigilosos.ocultos(data, user), this.pessoas.nomes(data)]);
 
     return new PaginatedAuditLogResponseDto({
-      data: data.map((log) => AuditLogResponseDto.de(log, oculto(log))),
+      data: data.map((log) => AuditLogResponseDto.de(log, oculto(log), nomes(log))),
       total,
       page: query.page ?? 1,
       limit: query.limit ?? 20,

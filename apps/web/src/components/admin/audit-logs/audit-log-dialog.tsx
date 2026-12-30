@@ -91,6 +91,8 @@ export function AuditLogDialog({ log, onClose }: Props) {
 
       <Secao titulo="Dados do registro">
         <dl className="space-y-2">
+          <Dado nome="Feito por">{log.usuarioNome}</Dado>
+          {log.pessoaNome && <Dado nome="Usuário afetado">{log.pessoaNome}</Dado>}
           <Dado nome="Tipo de item">{log.entidade && itemLabel(log.entidade)}</Dado>
           <Dado nome="ID do item">{log.itemSigiloso ? ITEM_SIGILOSO : log.entidadeId}</Dado>
           <Dado nome="ID do usuário">{log.usuarioId}</Dado>

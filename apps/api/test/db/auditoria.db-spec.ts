@@ -6,6 +6,7 @@ import { AuditLogsController } from '@/modules/audit-logs/audit-logs.controller'
 import { AuditLogsRepository } from '@/modules/audit-logs/audit-logs.repository';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import type { QueryAuditLogDto } from '@/modules/audit-logs/dto/query-audit-log.dto';
+import { PessoasNaAuditoria } from '@/modules/audit-logs/pessoas-na-auditoria';
 import { SigilososNaAuditoria } from '@/modules/audit-logs/sigilosos-na-auditoria';
 import {
   CASOS,
@@ -46,6 +47,7 @@ describe('Auditoria com Documentos Sigilosos (Postgres)', () => {
     controller = new AuditLogsController(
       new AuditLogsService(new AuditLogsRepository(manager.getRepository(AuditLog))),
       new SigilososNaAuditoria({ manager } as never, new ContaAtualService({ manager } as never)),
+      new PessoasNaAuditoria({ manager } as never),
     );
   });
   afterEach(async () => {
@@ -188,6 +190,28 @@ describe('Auditoria com Documentos Sigilosos (Postgres)', () => {
       const ocultos = JSON.stringify(data.filter(({ itemSigiloso }) => itemSigiloso));
       expect(ocultos).not.toMatch(new RegExp(`Sindicancia-Oculta|${sigiloso}`, 'i'));
     });
+  });
+
+  it('should name who acted and the affected person, also of a deleted account, with one read more for it', async () => {
+    const [ativa, excluida, semNome] = [idDaPessoa('consulta no dono'), randomUUID(), randomUUID()];
+    const daPessoa = (id: string, dados: Partial<AuditLog>) =>
+      registrar(id, { entidade: 'User', acao: 'CONCEDER_PERFIL', dadosNovos: { perfil: 'Consulta' }, ...dados });
+    await daPessoa(ativa, {});
+    await daPessoa(excluida, {});
+    await daPessoa(semNome, {});
+    // Fora da página pedida.
+    await registrar(excluida, {
+      entidade: 'User', acao: 'DELETAR_USUARIO', dadosAnteriores: { name: 'Bia Souza' }, dadosNovos: null, createdAt: new Date('2025-01-01'),
+    });
+
+    const query = jest.spyOn(queryRunner, 'query');
+    const { data } = await consultar('auditor', { acao: 'CONCEDER_PERFIL' });
+    expect(Object.fromEntries(data.map(({ entidadeId, usuarioNome, pessoaNome }) => [entidadeId, [usuarioNome, pessoaNome]]))).toEqual({
+      [ativa]: ['gestor no dono', 'consulta no dono'],
+      [excluida]: ['gestor no dono', 'Bia Souza'],
+      [semNome]: ['gestor no dono', null],
+    });
+    expect(query.mock.calls.filter(([sql]) => /"entidade_id" IN/.test(sql))).toHaveLength(1);
   });
 
   it('should make the same few reads for one record or a hundred, and find the others by the index', async () => {

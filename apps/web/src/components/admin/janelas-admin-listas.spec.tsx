@@ -22,7 +22,7 @@ const DATAS = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:
 
 const USUARIO = { id: 'x1', name: 'Alvo', email: 'alvo@ged.local', superAdmin: false, isActive: true, convite: null, ultimoAcessoEm: null, perfilEmpresa: null, departamentos: [], ...DATAS };
 const AUDITORIA = {
-  id: 'a1', usuarioId: 'u1', acao: 'UPDATE_PERMISSION', entidade: 'Permissao', entidadeId: 'p1', ipCliente: '10.0.0.1',
+  id: 'a1', usuarioId: 'u1', usuarioNome: 'Ana Lima', pessoaNome: null, acao: 'UPDATE_PERMISSION', entidade: 'Permissao', entidadeId: 'p1', ipCliente: '10.0.0.1',
   userAgent: 'Firefox', dadosAnteriores: { nome: 'antigo' }, dadosNovos: { nome: 'novo' }, itemSigiloso: false, createdAt: DATAS.createdAt,
 };
 const ERRO = {

@@ -100,7 +100,7 @@ describe('Auditoria: Documentos Sigilosos (integration)', () => {
       data: [
         {
           id, itemSigiloso: true, usuarioId: autor, acao: 'ATUALIZAR_DOCUMENTO', entidade: 'Document', entidadeId: null,
-          ipCliente: '10.0.0.9', userAgent: 'Firefox', dadosAnteriores: null, dadosNovos: null,
+          usuarioNome: 'gestor no dono', pessoaNome: null, ipCliente: '10.0.0.9', userAgent: 'Firefox', dadosAnteriores: null, dadosNovos: null,
           createdAt: createdAt.toISOString(),
         },
       ],
@@ -284,6 +284,40 @@ describe('Auditoria: Documentos Sigilosos (integration)', () => {
       [false, dados.dadosNovos],
       [false, dados.dadosNovos],
     ]);
+  });
+
+  describe('os nomes de quem agiu e da pessoa afetada', () => {
+    const nomes = async (quem: NomeDaPessoa = 'auditor') =>
+      (await consultar(quem)).data.map(({ usuarioNome, pessoaNome }) => [usuarioNome, pessoaNome]);
+    const afetada = idDaPessoa('consulta no dono');
+
+    it('should name both to an Auditor whose only perfil is Auditor, and give no e-mail', async () => {
+      registrar({ acao: 'CONCEDER_PERFIL', entidade: 'User', entidadeId: afetada, dadosAnteriores: null, dadosNovos: { perfil: 'Consulta' } });
+      registrar({ acao: 'CRIAR_PERFIL', entidade: 'Perfil', entidadeId: uuid(95, 1), dadosAnteriores: null, dadosNovos: null });
+      registrar({ usuarioId: null, entidade: null, entidadeId: null, dadosAnteriores: null, dadosNovos: null });
+
+      expect(await nomes()).toEqual([[null, null], ['gestor no dono', null], ['gestor no dono', 'consulta no dono']]);
+      expect((await consultar('auditor')).texto).not.toContain('@ged.local');
+    });
+
+    it('should keep the last name of a deleted account, on every record of it, and leave it out where none was kept', async () => {
+      const [excluida, semNome] = ['abcdefab-0000-4000-8000-abcdefabcdef', uuid(95, 3)];
+      const daExcluida = { entidade: 'User', entidadeId: excluida, dadosAnteriores: null, dadosNovos: null };
+      registrar({ ...daExcluida, acao: 'CRIAR_USUARIO', dadosNovos: { name: 'Nome Antigo' }, createdAt: new Date('2026-02-01') });
+      registrar({ ...daExcluida, acao: 'CONCEDER_PERFIL', entidadeId: excluida.toUpperCase(), createdAt: new Date('2026-02-02') });
+      registrar({ ...daExcluida, acao: 'DELETAR_USUARIO', dadosAnteriores: { name: 'Nome Final' }, createdAt: new Date('2026-02-03') });
+      registrar({ ...daExcluida, acao: 'CONCEDER_PERFIL', entidadeId: semNome });
+
+      expect((await nomes()).map(([, pessoaNome]) => pessoaNome)).toEqual([null, 'Nome Final', 'Nome Final', 'Nome Final']);
+    });
+
+    // O nome guardado num registro de Documento é o dele, e não o de uma pessoa.
+    it('should never take a name from the record of a Documento', async () => {
+      registrar({ dadosAnteriores: { name: SEGREDOS.nome }, dadosNovos: { name: SEGREDOS.nome } });
+      registrar({ entidade: 'User', dadosAnteriores: null, dadosNovos: null });
+      expect(await nomes()).toEqual([['gestor no dono', null], ['gestor no dono', null]]);
+      expect((await consultar('auditor')).texto).not.toContain(SEGREDOS.nome);
+    });
   });
 
   describe('busca, filtros e totais', () => {
