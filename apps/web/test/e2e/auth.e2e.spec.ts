@@ -52,8 +52,10 @@ test('entra, continua dentro ao recarregar e, ao sair, volta a exigir login', as
 test('uma resposta que só chega depois do "Sair" não traz a sessão de volta', async ({ page, context }) => {
   test.skip(!hasAdminCredentials, MISSING_CREDENTIALS_REASON);
   await loginAsAdmin(page);
+  // No Portal, que não leva ninguém ao login: uma tela do sistema navegaria ao ouvir o "Sair" e largaria o
+  // pedido antes de a resposta chegar.
   const outraAba = await context.newPage();
-  await outraAba.goto('/documents');
+  await outraAba.goto('/portal');
   await outraAba.waitForLoadState('networkidle');
 
   // O servidor responde antes da saída; o navegador só recebe depois.
@@ -76,7 +78,7 @@ test('uma resposta que só chega depois do "Sair" não traz a sessão de volta',
 
   await page.goto('/');
   await expect(page).toHaveURL('/login');
-  await outraAba.reload();
+  await outraAba.goto('/documents');
   await expect(outraAba).toHaveURL('/login');
 });
 
