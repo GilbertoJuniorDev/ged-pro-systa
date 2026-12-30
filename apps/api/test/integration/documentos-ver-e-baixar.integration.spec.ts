@@ -1,4 +1,4 @@
-import { Department, DocumentAccessUser, UserDepartment } from '@ged/database';
+import { Department, Document, DocumentAccessUser, UserDepartment } from '@ged/database';
 import { AppDeDocumentos, idDoCaso as caso } from '../fakes/app-de-documentos';
 import { CASOS, DEPARTAMENTOS, NOMES_DAS_PESSOAS, idDaPessoa, idDoDocumento, pessoa } from '../fixtures/acesso-aos-documentos';
 
@@ -75,6 +75,72 @@ describe('Ver e baixar Documentos (integration)', () => {
     await banco.manager.delete(DocumentAccessUser, { usuarioId: idDaPessoa('liberada sem perfil') });
 
     await abrir().expect(404);
+  });
+
+  describe('um Sigiloso liberado a quem não tem "Baixar"', () => {
+    const id = caso('Sigiloso');
+    const quem = 'liberada que só vê no dono';
+    const baixar = () => pedir('get', `${id}/download`, quem);
+    const recusa = async (status: number, message: string) => {
+      const antes = structuredClone(banco.linhas(Document));
+      const { body } = await baixar().expect(status);
+      expect(body.error).toMatchObject({ statusCode: status, message });
+      expect(banco.linhas(Document)).toEqual(antes);
+    };
+
+    it.each(['RED', 'GED'] as const)('should download it and nothing more, in %s', async (modo) => {
+      app.modoUso = modo;
+      const { body } = await pedir('get', id, quem).expect(200);
+      const antes = structuredClone(app.gravado(id));
+
+      expect(body.acoes).toEqual(['BAIXAR']);
+      await baixar().expect(200);
+      const { body: edicao } = await pedir('patch', id, quem).send({ nome: 'Outro nome' }).expect(403);
+      expect(edicao.error.message).toBe('Você não tem permissão para editar este documento');
+      const { body: exclusao } = await (modo === 'RED'
+        ? pedir('delete', id, quem)
+        : pedir('post', `${id}/pedido-exclusao`, quem)
+      ).send({ motivo: 'x' }).expect(403);
+      expect(exclusao.error.message).toBe('Você não tem permissão para excluir este documento');
+      // Nem outro Documento do mesmo departamento.
+      const { body: outro } = await pedir('get', `${caso('Restrito')}/download`, quem).expect(403);
+      expect(outro.error.message).toBe('Você não tem permissão para baixar este documento');
+      expect(app.gravado(id)).toEqual(antes);
+    });
+
+    it('should lose it at once when the liberação is taken back', async () => {
+      await baixar().expect(200);
+      await banco.manager.delete(DocumentAccessUser, { documentId: id, usuarioId: idDaPessoa(quem) });
+
+      await recusa(404, 'Documento não encontrado');
+    });
+
+    it('should ask for "Baixar" again when the level is no longer Sigiloso, whatever was left of the liberação', async () => {
+      await banco.manager.update(Document, id, { nivelAcesso: 'RESTRITO' });
+
+      await recusa(403, 'Você não tem permissão para baixar este documento');
+    });
+
+    it('should not take it out of the Lixeira', async () => {
+      await banco.manager.update(Document, id, { excluidoEm: new Date(), motivoExclusao: 'Duplicado' });
+
+      await recusa(404, 'Documento não encontrado');
+    });
+
+    it('should still download it while a pedido de exclusão waits, or with the departamento inactive', async () => {
+      await banco.manager.update(Document, id, { exclusaoSolicitadaEm: new Date(), motivoExclusaoSolicitada: 'x' });
+      await baixar().expect(200);
+      await banco.manager.update(Department, DEPARTAMENTOS.dono, { isActive: false });
+
+      await baixar().expect(200);
+      expect((await pedir('get', id, quem).expect(200)).body.acoes).toEqual(['BAIXAR']);
+    });
+
+    it('should refuse someone deactivated, even if liberado', async () => {
+      const { body } = await pedir('get', `${id}/download`, 'desativada').expect(401);
+
+      expect(body.error.message).toBe('Sua sessão expirou. Entre novamente para continuar.');
+    });
   });
 
   it('should not trust the papel written in the token', async () => {

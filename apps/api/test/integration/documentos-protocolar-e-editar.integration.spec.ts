@@ -131,12 +131,13 @@ describe('Protocolar e editar Documentos (integration)', () => {
 
     it('should not let who edits a Sigiloso lower it', async () => {
       const id = caso('Sigiloso');
+      const liberadas = app.liberacoes(id).pessoas;
       app.darPerfil('liberada que é gestora no dono', DONO, EDITOR);
 
       await alterar(id, 'liberada que é gestora no dono', { nivelAcesso: 'RESTRITO' }).expect(403);
 
       expect(app.gravado(id).nivelAcesso).toBe('SIGILOSO');
-      expect(app.liberacoes(id).pessoas).toHaveLength(5);
+      expect(app.liberacoes(id).pessoas).toEqual(liberadas);
     });
 
     it('should keep the Sigiloso closed to who manages the level but cannot open it', async () => {
