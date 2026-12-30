@@ -216,6 +216,22 @@ describe('DepartmentSelectorClient', () => {
       await waitFor(() => expect(push).toHaveBeenCalledWith('/'));
     });
 
+    it.each<[string, unknown]>([
+      ['nothing', null],
+      ['something that is not a list', {}],
+      ['an empty line', [null]],
+      ['lines without the counts', [{ departamentoId: FIN.id }]],
+      ['a count that is not a number', [{ departamentoId: FIN.id, vencidos: '3', paraClassificar: null }]],
+    ])('should keep the cards usable and say that the counts are unknown when the answer brings %s', async (_caso, resposta) => {
+      get.mockResolvedValue(resposta);
+      abrir([FIN]);
+
+      const fin = cartao('Financeiro');
+      await waitFor(() => expect(fin).toHaveTextContent('Pendências indisponíveis'));
+      expect(fin).toBeEnabled();
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
     it('should ask the departamentos again when the counts bring others', async () => {
       // O RH saiu do alcance da pessoa com a seleção aberta.
       chegam(linha(FIN.id));
