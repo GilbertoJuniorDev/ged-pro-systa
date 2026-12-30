@@ -57,6 +57,7 @@ import { CreatePerfis1782951080000 } from './1782951080000-CreatePerfis';
 import { CpfOpcional1782951081000 } from './1782951081000-CpfOpcional';
 import { LeituraOuEdicao1782951090000 } from './1782951090000-LeituraOuEdicao';
 import { ConviteEUltimoAcesso1782951094000 } from './1782951094000-ConviteEUltimoAcesso';
+import { NivelAcessoNaAuditoria1782951095000 } from './1782951095000-NivelAcessoNaAuditoria';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -125,6 +126,7 @@ const dataSource = new DataSource({
     CpfOpcional1782951081000,
     LeituraOuEdicao1782951090000,
     ConviteEUltimoAcesso1782951094000,
+    NivelAcessoNaAuditoria1782951095000,
   ],
   migrationsTableName: 'migrations',
 });
