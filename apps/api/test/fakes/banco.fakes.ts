@@ -73,6 +73,11 @@ function relacoesPedidas(relations: NonNullable<Busca['relations']>): ReadonlyMa
   return pedidas;
 }
 
+/** O que as colunas de `users` valem quando não se informa nada. */
+const PADRAO_DO_USUARIO: Linha = {
+  convitePendente: false, conviteExpiraEm: null, conviteEnviadoEm: null, ultimoAcessoEm: null,
+};
+
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 function confere(valor: unknown, esperado: unknown): boolean {
@@ -97,7 +102,12 @@ export class BancoFalso {
   }
 
   inserir<T extends object>(entidade: abstract new () => T, dados: Partial<T>): T {
-    const linha: Linha = { id: randomUUID(), createdAt: new Date('2026-01-01'), ...dados };
+    const linha: Linha = {
+      id: randomUUID(),
+      createdAt: new Date('2026-01-01'),
+      ...((entidade as Entidade) === User && PADRAO_DO_USUARIO),
+      ...dados,
+    };
     this.tabela(entidade).push(linha);
     return linha as T;
   }
@@ -129,8 +139,9 @@ export class BancoFalso {
     update: (entidade: Entidade, criterio: string | Onde, dados: Linha) => {
       const where = typeof criterio === 'string' ? { id: criterio } : criterio;
       const informados = Object.entries(dados).filter(([, valor]) => valor !== undefined);
-      for (const linha of this.filtrar(entidade, where)) Object.assign(linha, Object.fromEntries(informados));
-      return Promise.resolve();
+      const linhas = this.filtrar(entidade, where);
+      for (const linha of linhas) Object.assign(linha, Object.fromEntries(informados));
+      return Promise.resolve({ affected: linhas.length });
     },
     delete: (entidade: Entidade, criterio: string | Onde) => {
       const saem = new Set(this.filtrar(entidade, typeof criterio === 'string' ? { id: criterio } : criterio));

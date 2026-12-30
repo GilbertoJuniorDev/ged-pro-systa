@@ -84,6 +84,7 @@ describe('Entrada e sessão (integration)', () => {
           useValue: {
             findByEmail: (email: string) =>
               Promise.resolve(usuarios.find((u) => u.email === email) ?? null),
+            registrarAcesso: () => Promise.resolve(),
             findById: (id: string) => Promise.resolve(usuarios.find((u) => u.id === id) ?? null),
           },
         },

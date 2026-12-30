@@ -53,6 +53,8 @@ beforeEach(() => jest.resetAllMocks());
 describe('ações', () => {
   it.each([
     ['LOGIN', 'Entrou no sistema'],
+    ['REENVIAR_CONVITE', 'Reenviou Convite a usuário'],
+    ['ACEITAR_CONVITE', 'Aceitou o Convite e criou a senha'],
     ['CRIAR_DOSSIE', 'Criou Dossiê'],
     ['system_appearance.colors_updated', 'Alterou cores do Sistema'],
     ['PURGAR_DOCUMENTO', 'Apagou Documento de vez da Lixeira'],

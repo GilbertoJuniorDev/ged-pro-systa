@@ -118,8 +118,8 @@ export class AuthController {
     description:
       'Se o e-mail estiver cadastrado, um link de redefinição será enviado',
   })
-  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ message: string }> {
-    await this.authService.forgotPassword(dto.email);
+  forgotPassword(@Body() dto: ForgotPasswordDto): { message: string } {
+    this.authService.forgotPassword(dto.email);
     return {
       message:
         'Se o e-mail informado estiver cadastrado, você receberá as instruções em breve.',

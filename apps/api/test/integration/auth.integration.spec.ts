@@ -42,7 +42,7 @@ function makeUser(overrides: Partial<User> = {}): User {
 
 describe('AuthController (integration)', () => {
   let app: INestApplication;
-  let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'create' | 'updatePassword'>>;
+  let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'registrarAcesso' | 'updatePassword'>>;
   let mockRefreshTokenRepo: {
     find: jest.Mock;
     create: jest.Mock;
@@ -64,7 +64,7 @@ describe('AuthController (integration)', () => {
     mockUsersService = {
       findByEmail: jest.fn(),
       findById: jest.fn(),
-      create: jest.fn(),
+      registrarAcesso: jest.fn(),
       updatePassword: jest.fn(),
     };
 
@@ -428,7 +428,7 @@ describe('AuthController (integration)', () => {
       });
       mockUsersService.findById.mockResolvedValue(user);
       jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-hash' as never);
-      mockUsersService.updatePassword.mockResolvedValue(undefined);
+      mockUsersService.updatePassword.mockResolvedValue(true);
 
       const { body } = await request(app.getHttpServer())
         .post('/auth/reset-password')

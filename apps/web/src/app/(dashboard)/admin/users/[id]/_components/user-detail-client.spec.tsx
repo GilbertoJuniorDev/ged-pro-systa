@@ -8,13 +8,14 @@ import { UserDetailClient } from './user-detail-client';
 const mockRefresh = jest.fn();
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mockRefresh }) }));
-jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn(), patch: jest.fn() } }));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), warning: jest.fn(), error: jest.fn() } }));
+jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn(), patch: jest.fn(), post: jest.fn() } }));
 
 const api = jest.mocked(apiClient);
 const update = jest.fn();
 const ANA: UserDto = {
   id: 'ana', name: 'Ana', email: 'ana@ged.local', role: 'ADMIN', isActive: true, createdAt: '2026-01-01T00:00:00Z',
-  perfilEmpresa: null, departamentos: [{ departamentoId: 'rh', perfil: { id: 'consulta', nome: 'Consulta' } }],
+  convite: null, ultimoAcessoEm: null, perfilEmpresa: null, departamentos: [{ departamentoId: 'rh', perfil: { id: 'consulta', nome: 'Consulta' } }],
 };
 
 const PERFIS = [
@@ -27,7 +28,7 @@ const RESPOSTAS: Readonly<Record<string, unknown>> = {
   '/departments': [{ id: 'rh', nome: 'RH', isActive: true }],
 };
 
-function abrirAba(aba: string, quemEntrou: string, respostas = RESPOSTAS): void {
+function abrirAba(aba: string, quemEntrou: string, respostas = RESPOSTAS, user = ANA): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
     data: { user: { id: quemEntrou, role: 'SUPER_ADMIN', accessToken: 't' } },
     update,
@@ -36,7 +37,7 @@ function abrirAba(aba: string, quemEntrou: string, respostas = RESPOSTAS): void 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <UserDetailClient user={ANA} />
+      <UserDetailClient user={user} />
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: aba }));
@@ -102,4 +103,19 @@ it('should show the own perfis, with why they cannot be changed', async () => {
   expect(await screen.findByText(/Ninguém altera os próprios perfis/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'RH' })).toBeDisabled();
   expect(screen.queryByRole('button', { name: 'Salvar perfis' })).not.toBeInTheDocument();
+});
+
+it('should send the Convite again to who has not accepted it, and read the person again', async () => {
+  const convite = { enviado: true, vencido: false, expiraEm: '2027-01-05T12:00:00Z' };
+  const pendente = { ...ANA, convite };
+  api.post.mockResolvedValue(pendente);
+  abrirAba('Credenciais', 'outra-pessoa', RESPOSTAS, pendente);
+
+  expect(screen.getByText('Convite pendente')).toBeInTheDocument();
+  expect(screen.getByText('Vence em 05/01/2027')).toBeInTheDocument();
+  expect(screen.queryByLabelText(/senha/i)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reenviar Convite' }));
+
+  await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+  expect(api.post).toHaveBeenCalledWith('/users/ana/convite', undefined, { token: 't' });
 });

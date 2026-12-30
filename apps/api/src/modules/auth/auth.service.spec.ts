@@ -44,9 +44,12 @@ function makeRefreshToken(overrides: Partial<RefreshToken> = {}): RefreshToken {
   } as RefreshToken;
 }
 
+/** A recuperação não faz quem pediu esperar: deixa o que ela começou terminar. */
+const terminarOsEnvios = () => new Promise((resolve) => setImmediate(resolve));
+
 describe('AuthService', () => {
   let service: AuthService;
-  let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'updatePassword'>>;
+  let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'updatePassword' | 'registrarAcesso'>>;
   let mockJwtService: jest.Mocked<Pick<JwtService, 'sign' | 'verify'>>;
   let mockConfigService: jest.Mocked<Pick<ConfigService, 'get' | 'getOrThrow'>>;
   let mockRefreshTokenRepo: {
@@ -67,7 +70,8 @@ describe('AuthService', () => {
     mockUsersService = {
       findByEmail: jest.fn(),
       findById: jest.fn(),
-      updatePassword: jest.fn(),
+      updatePassword: jest.fn().mockResolvedValue(true),
+      registrarAcesso: jest.fn().mockResolvedValue(undefined),
     };
 
     mockJwtService = {
@@ -167,6 +171,18 @@ describe('AuthService', () => {
       const result = await service.validateUser('unknown@ged.local', 'any-password');
 
       expect(result).toBeNull();
+    });
+
+    it.each([
+      ['has not accepted the Convite', () => makeUser({ passwordHash: null, convitePendente: true })],
+      ['does not exist', () => null],
+    ])('should check a password all the same, and refuse, for who %s', async (_caso, conta) => {
+      const compare = jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
+      compare.mockClear();
+      mockUsersService.findByEmail.mockResolvedValue(conta());
+
+      await expect(service.validateUser('test@ged.local', 'any-password')).resolves.toBeNull();
+      expect(compare).toHaveBeenCalledWith('any-password', expect.stringMatching(/^\$2b\$12\$.{53}$/));
     });
 
     it('should return null when password does not match', async () => {
@@ -314,7 +330,8 @@ describe('AuthService', () => {
     it('should silently return when email does not exist', async () => {
       mockUsersService.findByEmail.mockResolvedValue(null);
 
-      await service.forgotPassword('unknown@ged.local');
+      service.forgotPassword('unknown@ged.local');
+      await terminarOsEnvios();
 
       expect(mockPasswordResetTokenRepo.delete).not.toHaveBeenCalled();
       expect(mockMailService.sendPasswordReset).not.toHaveBeenCalled();
@@ -327,7 +344,8 @@ describe('AuthService', () => {
       mockPasswordResetTokenRepo.create.mockImplementation((data) => data);
       mockPasswordResetTokenRepo.save.mockResolvedValue({});
 
-      await service.forgotPassword(user.email);
+      service.forgotPassword(user.email);
+      await terminarOsEnvios();
 
       expect(mockPasswordResetTokenRepo.delete).toHaveBeenCalledWith({
         userId: user.id,
@@ -350,7 +368,8 @@ describe('AuthService', () => {
       mockPasswordResetTokenRepo.create.mockImplementation((data) => data);
       mockPasswordResetTokenRepo.save.mockResolvedValue({});
 
-      await service.forgotPassword(user.email);
+      service.forgotPassword(user.email);
+      await terminarOsEnvios();
 
       const [[, sentUrl]] = (mockMailService.sendPasswordReset as jest.Mock).mock.calls;
       const tokenParam = new URL(sentUrl as string).searchParams.get('token');
@@ -392,7 +411,6 @@ describe('AuthService', () => {
       mockPasswordResetTokenRepo.findOne.mockResolvedValue(validPrt);
       mockUsersService.findById.mockResolvedValue(user);
       jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-hashed-password' as never);
-      mockUsersService.updatePassword.mockResolvedValue(undefined);
       mockPasswordResetTokenRepo.delete.mockResolvedValue({});
 
       await service.resetPassword('a'.repeat(64), 'NewP@ssw0rd');
@@ -417,7 +435,6 @@ describe('AuthService', () => {
       mockPasswordResetTokenRepo.findOne.mockResolvedValue(validPrt);
       mockUsersService.findById.mockResolvedValue(user);
       jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-hashed-password' as never);
-      mockUsersService.updatePassword.mockResolvedValue(undefined);
       mockRefreshTokenRepo.delete.mockResolvedValue({});
       mockPasswordResetTokenRepo.delete.mockResolvedValue({});
 

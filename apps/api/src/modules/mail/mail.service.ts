@@ -36,6 +36,15 @@ export class MailService {
     });
   }
 
+  async sendConvite(to: string, conviteUrl: string, name: string): Promise<void> {
+    await this.mailerService.sendMail({
+      to,
+      subject: `Seu acesso ao ${PRODUCT_NAME}`,
+      template: 'convite',
+      context: { ...BRAND_CONTEXT, name, conviteUrl },
+    });
+  }
+
   async sendCriticalErrorAlert(
     to: string,
     data: CriticalErrorAlertData,

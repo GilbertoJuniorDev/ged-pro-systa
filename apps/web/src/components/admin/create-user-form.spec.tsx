@@ -44,13 +44,11 @@ function setup() {
 }
 
 function fillValidForm(overrides?: Partial<{
-  email: string; password: string; confirmPassword: string;
+  email: string;
   nome: string; sobrenome: string; cpf: string;
 }>) {
   const data = {
     email: 'ana@test.com',
-    password: 'Password123',
-    confirmPassword: 'Password123',
     nome: 'Ana',
     sobrenome: 'Souza',
     cpf: '52998224725',
@@ -58,8 +56,6 @@ function fillValidForm(overrides?: Partial<{
   };
 
   fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: data.email } });
-  fireEvent.change(screen.getByLabelText('Senha'), { target: { value: data.password } });
-  fireEvent.change(screen.getByLabelText('Confirmar senha'), { target: { value: data.confirmPassword } });
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: data.nome } });
   fireEvent.change(screen.getByLabelText('Sobrenome'), { target: { value: data.sobrenome } });
   fireEvent.change(screen.getByLabelText(/CPF/), { target: { value: data.cpf } });
@@ -80,8 +76,8 @@ describe('CreateUserForm', () => {
 
     expect(screen.queryByLabelText('Nome completo')).not.toBeInTheDocument();
     expect(screen.getByLabelText('E-mail')).toBeInTheDocument();
-    expect(screen.getByLabelText('Senha')).toBeInTheDocument();
-    expect(screen.getByLabelText('Confirmar senha')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/senha/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/recebe neste e-mail um Convite para criar a própria senha/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Função')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Nome')).toBeInTheDocument();
     expect(screen.getByLabelText('Sobrenome')).toBeInTheDocument();
@@ -101,7 +97,6 @@ describe('CreateUserForm', () => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         name: 'Ana Souza',
         email: 'ana@test.com',
-        password: 'Password123',
         pessoaFisica: {
           nome: 'Ana',
           sobrenome: 'Souza',
@@ -171,18 +166,6 @@ describe('CreateUserForm', () => {
     expect(mockMutateAsync).not.toHaveBeenCalled();
   });
 
-  it('should show validation error when passwords do not match', async () => {
-    render(<CreateUserForm />);
-    fillValidForm({ confirmPassword: 'DifferentPass' });
-
-    fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText('As senhas não coincidem')).toBeInTheDocument();
-    });
-    expect(mockMutateAsync).not.toHaveBeenCalled();
-  });
-
   it('should show validation error when CPF has wrong format', async () => {
     render(<CreateUserForm />);
     fillValidForm({ cpf: '123' });
@@ -247,8 +230,6 @@ describe('CreateUserForm', () => {
 
     // Only fill access fields, skip pessoa fisica
     fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'ana@test.com' } });
-    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'Password123' } });
-    fireEvent.change(screen.getByLabelText('Confirmar senha'), { target: { value: 'Password123' } });
 
     fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
 

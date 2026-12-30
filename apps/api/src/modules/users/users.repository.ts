@@ -2,10 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '@ged/database';
-import type {
-  IUserRepository,
-  CreateUserData,
-} from './interfaces/user-repository.interface';
+import type { IUserRepository } from './interfaces/user-repository.interface';
 
 @Injectable()
 export class UsersRepository implements IUserRepository {
@@ -30,12 +27,12 @@ export class UsersRepository implements IUserRepository {
     return this.repo.find({ order: { createdAt: 'DESC' }, relations: { perfilEmpresa: true } });
   }
 
-  async create(data: CreateUserData): Promise<User> {
-    const user = this.repo.create(data);
-    return this.repo.save(user);
+  async updatePassword(id: string, passwordHash: string): Promise<boolean> {
+    const { affected } = await this.repo.update({ id, convitePendente: false }, { passwordHash });
+    return affected === 1;
   }
 
-  async updatePassword(id: string, passwordHash: string): Promise<void> {
-    await this.repo.update(id, { passwordHash });
+  async registrarAcesso(id: string): Promise<void> {
+    await this.repo.update({ id }, { ultimoAcessoEm: new Date() });
   }
 }

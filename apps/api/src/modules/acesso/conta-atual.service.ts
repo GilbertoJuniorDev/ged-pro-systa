@@ -27,7 +27,7 @@ export class ContaAtualService {
 
   async resolver({ sub, email, departamentoAtivoId }: JwtPayload): Promise<JwtPayload> {
     const usuario = await this.dataSource.manager.findOne(User, { where: { id: sub } });
-    if (!usuario?.isActive) {
+    if (!usuario?.isActive || usuario.convitePendente) {
       throw new UnauthorizedException('Token de acesso inválido');
     }
     return { sub, email, role: papelAntigo(usuario), ...(departamentoAtivoId !== undefined && { departamentoAtivoId }) };

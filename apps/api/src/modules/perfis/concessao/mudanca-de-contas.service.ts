@@ -38,12 +38,16 @@ export class MudancaDeContasService {
     });
   }
 
-  /** Quem pode gerenciar usuários e perfis pelo perfil da empresa. O Super Admin não conta. */
+  /**
+   * Quem já pode entrar e gerenciar usuários e perfis pelo perfil da empresa. Convite pendente não conta,
+   * nem o Super Admin.
+   */
   private async haAdministradorAtivo(manager: EntityManager): Promise<boolean> {
     const daEmpresa = await manager.findBy(Perfil, { escopo: ESCOPO.EMPRESA });
     const administram = daEmpresa.filter((p) => p.permissoes.includes('GERENCIAR_USUARIOS_PERFIS'));
     return manager.existsBy(User, {
       isActive: true,
+      convitePendente: false,
       perfilEmpresaId: In(administram.map(({ id }) => id)),
     });
   }

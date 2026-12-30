@@ -12,17 +12,10 @@ const pessoaFisicaSchema = z.object({
     .refine((cpf) => !/^\d{11}$/.test(cpf) || isValidCpf(cpf), 'CPF inválido'),
 });
 
-export const createUserSchema = z
-  .object({
-    email: z.string().email('E-mail inválido'),
-    password: z.string().min(8, 'Senha deve ter ao menos 8 caracteres'),
-    confirmPassword: z.string(),
-    pessoaFisica: pessoaFisicaSchema,
-    perfis: perfisEscolhidosSchema,
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'As senhas não coincidem',
-    path: ['confirmPassword'],
-  });
+export const createUserSchema = z.object({
+  email: z.string().email('E-mail inválido'),
+  pessoaFisica: pessoaFisicaSchema,
+  perfis: perfisEscolhidosSchema,
+});
 
 export type CreateUserFormData = z.infer<typeof createUserSchema>;

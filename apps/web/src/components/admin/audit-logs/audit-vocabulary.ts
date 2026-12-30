@@ -7,6 +7,8 @@ const ACOES: Readonly<Record<AuditAction, string>> = {
   CRIAR_USUARIO: 'Criou usuário',
   ATUALIZAR_USUARIO: 'Alterou usuário',
   DELETAR_USUARIO: 'Excluiu usuário',
+  REENVIAR_CONVITE: 'Reenviou Convite a usuário',
+  ACEITAR_CONVITE: 'Aceitou o Convite e criou a senha',
   CONCEDER_PERFIL: 'Deu perfil a usuário',
   TROCAR_PERFIL: 'Trocou perfil de usuário',
   RETIRAR_PERFIL: 'Retirou perfil de usuário',

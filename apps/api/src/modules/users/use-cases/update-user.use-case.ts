@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { ROLE, User } from '@ged/database';
 import type { UpdateUserPayload } from '@ged/types';
 import { DarPerfisService, type MudancaDePerfil } from '../../perfis/concessao/dar-perfis.service';
@@ -15,9 +15,9 @@ export class UpdateUserUseCase {
   execute(autorId: string, id: string, { name, ...perfis }: UpdateUserPayload): Promise<MudancaDePerfil[]> {
     return this.mudancaDeContas.executar(autorId, async (manager, autor) => {
       const user = await manager.findOne(User, { where: { id } });
-      if (!user) throw new NotFoundException('Usuário não encontrado');
-      if (user.role === ROLE.SUPER_ADMIN && !autor.superAdmin) {
-        throw new ForbiddenException('Só um Super Admin altera os dados de outro');
+      // A conta de um Super Admin só existe para outro.
+      if (!user || (user.role === ROLE.SUPER_ADMIN && !autor.superAdmin)) {
+        throw new NotFoundException('Usuário não encontrado');
       }
       if (name !== undefined) await manager.update(User, { id }, { name });
       return this.darPerfis.aplicar(manager, autor, user, perfis);

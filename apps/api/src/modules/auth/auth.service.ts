@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Logger,
   UnauthorizedException,
   NotFoundException,
   BadRequestException,
@@ -13,10 +14,14 @@ import * as crypto from 'crypto';
 import { User, RefreshToken, PasswordResetToken } from '@ged/database';
 import type { AuthTokensResponse } from '@ged/types';
 import { UsersService } from '../users/users.service';
+import { enderecoDaWeb } from '../../config/endereco-da-web';
+import { codigoDaFalha } from '../mail/codigo-da-falha';
 import { MailService } from '../mail/mail.service';
 
 /** Custo (rounds) do bcrypt para hashes gerados pela aplicação */
 const BCRYPT_ROUNDS = 12;
+/** Resumo de uma senha que ninguém tem: o login confere sempre uma, e demora o mesmo com qualquer e-mail. */
+const SENHA_DE_NINGUEM = '$2b$12$VOyvw48YnkoD1kNU7NsfPeIzLCeYdvEKVKwpy9xyYEyKgy2t2CUDW';
 
 /** Conteúdo do refresh token, como `login` o assina. */
 interface RefreshTokenClaims {
@@ -42,6 +47,8 @@ function parseDurationToSeconds(duration: string): number {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
@@ -58,10 +65,9 @@ export class AuthService {
     password: string,
   ): Promise<Omit<User, 'passwordHash'> | null> {
     const user = await this.usersService.findByEmail(email);
-    if (!user) return null;
-
-    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
-    if (!passwordMatches) return null;
+    const passwordMatches = await bcrypt.compare(password, user?.passwordHash ?? SENHA_DE_NINGUEM);
+    // Sem `passwordHash`, o Convite ainda não foi aceito.
+    if (!user?.passwordHash || !passwordMatches) return null;
 
     if (!user.isActive) return null;
 
@@ -72,6 +78,16 @@ export class AuthService {
   async login(
     user: Omit<User, 'passwordHash'>,
     rememberMe = false,
+  ): Promise<AuthTokensResponse> {
+    const tokens = await this.abrirSessao(user, rememberMe);
+    await this.usersService.registrarAcesso(user.id);
+    return tokens;
+  }
+
+  /** Renovar passa por aqui e não conta como acesso: a aba esquecida aberta renova sozinha. */
+  private async abrirSessao(
+    user: Omit<User, 'passwordHash'>,
+    rememberMe: boolean,
   ): Promise<AuthTokensResponse> {
     const payload = { sub: user.id, email: user.email, role: user.role };
 
@@ -140,13 +156,13 @@ export class AuthService {
       throw new NotFoundException('Usuário não encontrado');
     }
 
-    if (!user.isActive) {
+    if (!user.isActive || user.convitePendente) {
       throw new UnauthorizedException('Usuário inativo');
     }
 
     // findById usa select:false para passwordHash — ele não é carregado
     const { passwordHash: _omit, ...safeUser } = user;
-    return this.login(safeUser, rememberMe ?? false);
+    return this.abrirSessao(safeUser, rememberMe ?? false);
   }
 
   /** Só segue com um token assinado por esta API e ainda válido; o conteúdo dele não basta. */
@@ -174,10 +190,20 @@ export class AuthService {
     }
   }
 
-  async forgotPassword(email: string): Promise<void> {
+  /**
+   * Não espera nem conta o que aconteceu: a resposta é a mesma, no mesmo tempo, para qualquer
+   * endereço. A falha fica no log.
+   */
+  forgotPassword(email: string): void {
+    this.enviarRecuperacao(email).catch((error: unknown) => {
+      this.logger.error(`A recuperação de senha não foi enviada: ${codigoDaFalha(error)}`);
+    });
+  }
+
+  private async enviarRecuperacao(email: string): Promise<void> {
     const user = await this.usersService.findByEmail(email);
-    // Silent fail — never reveal whether the address exists (OWASP A01)
-    if (!user) return;
+    // Quem tem Convite pendente cria a senha por ele.
+    if (!user || user.convitePendente) return;
 
     // Remove any outstanding reset tokens for this user before issuing a new one
     await this.passwordResetTokenRepo.delete({ userId: user.id });
@@ -196,8 +222,7 @@ export class AuthService {
     });
     await this.passwordResetTokenRepo.save(prt);
 
-    const appUrl = this.config.get<string>('APP_URL') ?? 'http://localhost:3000';
-    const resetUrl = `${appUrl}/reset-password?token=${rawToken}`;
+    const resetUrl = `${enderecoDaWeb(this.config)}/reset-password?token=${rawToken}`;
 
     await this.mailService.sendPasswordReset(user.email, resetUrl, user.name);
   }
@@ -222,7 +247,9 @@ export class AuthService {
     }
 
     const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-    await this.usersService.updatePassword(user.id, passwordHash);
+    if (!(await this.usersService.updatePassword(user.id, passwordHash))) {
+      throw new BadRequestException('Token inválido ou expirado');
+    }
 
     // Revoga todas as sessões ativas ao trocar a senha
     await this.refreshTokenRepo.delete({ userId: user.id });
