@@ -4,7 +4,8 @@ import { In } from 'typeorm';
 import { NIVEL_ACESSO, DocumentAccessDepartment, DocumentAccessUser } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
 import type { DepartamentoAdicionalInput, JwtPayload } from '@ged/types';
-import { adicionaisPedidos } from '../../acesso/departamentos-adicionais';
+import { exigirDestinos } from '../../acesso/departamento-de-destino';
+import { adicionaisPedidos, queEntram } from '../../acesso/departamentos-adicionais';
 
 export interface ApplyConfidentialityInput {
   readonly documentId: string;
@@ -55,6 +56,7 @@ export class ApplyDocumentConfidentialityUseCase {
   ): Promise<void> {
     const atuais = await manager.find(DocumentAccessDepartment, { where: { documentId } });
     const adicionais = adicionaisPedidos(pedidos, dono, atuais);
+    await exigirDestinos(manager, queEntram(adicionais, atuais));
 
     const saem = atuais.flatMap(({ departamentoId }) =>
       adicionais.some((adicional) => adicional.departamentoId === departamentoId) ? [] : [departamentoId],

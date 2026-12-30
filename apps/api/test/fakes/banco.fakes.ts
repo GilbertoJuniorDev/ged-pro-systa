@@ -33,6 +33,7 @@ const RELACOES = new Map<Entidade, Record<string, { readonly de: Entidade; reado
       departamento: { de: Department, chave: 'departamentoId' },
     },
   ],
+  [Department, { responsavel: { de: User, chave: 'responsavelId' } }],
   [ArquivoDepartment, { departamento: { de: Department, chave: 'departamentoId' } }],
   [DocumentAccessDepartment, { departamento: { de: Department, chave: 'departamentoId' } }],
   [User, { perfilEmpresa: { de: Perfil, chave: 'perfilEmpresaId' } }],

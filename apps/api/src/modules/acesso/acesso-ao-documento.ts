@@ -3,6 +3,7 @@ import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 import { ACOES_NO_DOCUMENTO, type AcaoNoDocumento } from '@ged/types';
 import {
   departamentosEmQueTem,
+  estaInativo,
   temEmAlgumDepartamento,
   temEmTodosOsDepartamentos,
   temNoDepartamento,
@@ -10,7 +11,7 @@ import {
   type Acesso,
   type PerfilRecebido,
 } from './acesso';
-import { temNoDonoOuAdicional, type AdicionalNoAcesso, type Exigencia } from './departamentos-adicionais';
+import { adicionaisQueValem, temNoDonoOuAdicional, type AdicionalNoAcesso, type Exigencia } from './departamentos-adicionais';
 
 /*
  * A decisão de acesso ao Documento (spec #79, ADR 0006): `podeNoDocumento` para um, e
@@ -73,7 +74,7 @@ export function podeNoDestino(
   codigo: 'PROTOCOLAR' | 'GERENCIAR_NIVEL_ACESSO',
   departamentoId: string | null,
 ): boolean {
-  if (!acesso.ativo) return false;
+  if (!acesso.ativo || estaInativo(acesso, departamentoId)) return false;
   return departamentoId === null
     ? temNoDepartamentoAtivo(acesso, codigo)
     : temNoDepartamento(acesso, codigo, departamentoId);
@@ -111,10 +112,12 @@ const EXIGE_NO_DOCUMENTO: Readonly<Record<Exigido, Exigencia>> = {
 
 function temPara(acesso: Acesso, acao: Exigido, documento: DocumentoNoAcesso): boolean {
   const exigencia = EXIGE_NO_DOCUMENTO[acao];
-  const { departamentoId, departamentosAdicionais, criadoPor } = documento;
+  const { departamentoId, criadoPor } = documento;
+  const adicionais = adicionaisQueValem(acesso, exigencia, departamentoId, documento.departamentosAdicionais);
+  if (adicionais === null) return false;
   if (temEmTodosOsDepartamentos(acesso, exigencia.permissao)) return true;
   if (departamentoId === null && criadoPor === acesso.usuarioId && autorTem(acesso, exigencia)) return true;
-  return temNoDonoOuAdicional(acesso, exigencia, departamentoId, departamentosAdicionais);
+  return temNoDonoOuAdicional(acesso, exigencia, departamentoId, adicionais);
 }
 
 // Sem departamento, o autor sempre vê o que protocolou, respeitado o Nível de acesso; no resto, valem

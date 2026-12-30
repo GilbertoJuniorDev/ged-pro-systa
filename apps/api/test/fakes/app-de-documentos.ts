@@ -98,6 +98,7 @@ export class AppDeDocumentos {
   /** Cada registro que a API gravou, como ela o mandou. */
   readonly auditoria = jest.fn();
   readonly guardar = jest.fn((_dados: unknown) => Promise.resolve({ chave: 'segredo/novo.pdf', tamanho: 8 }));
+  readonly descartar = jest.fn(() => Promise.resolve());
   /** O que as listas e os totais de Documentos pediram ao repositório. */
   readonly consultas = jest.fn<undefined, [ConsultaDeDocumentos]>();
   readonly dashboard = new DashboardVazio();
@@ -188,7 +189,7 @@ export class AppDeDocumentos {
           useValue: {
             save: (dados: unknown) => this.guardar(dados),
             getStream: () => Promise.resolve(Readable.from(['conteudo'])),
-            delete: () => Promise.resolve(),
+            delete: () => this.descartar(),
           },
         },
         {
@@ -247,6 +248,7 @@ export class AppDeDocumentos {
     this.consultas.mockClear();
     this.dashboard.filtros.length = 0;
     this.guardar.mockClear();
+    this.descartar.mockClear();
     for (const [nome, id] of Object.entries(DEPARTAMENTOS)) banco.inserir(Department, { id, nome, isActive: true });
     banco.inserir(TipoDocumental, { id: TIPO_DOCUMENTAL_ID, nome: 'Contrato' });
     for (const nome of NOMES_DAS_PESSOAS) {

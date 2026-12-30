@@ -37,6 +37,7 @@ export class ArquivoResponseDto {
   readonly temDossies: boolean;
   // O que quem pediu pode fazer nele.
   readonly acoes: readonly AcaoNoArquivo[];
+  readonly departamentoInativo: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 
@@ -63,6 +64,7 @@ export class ArquivoResponseDto {
     this.dossiesCount = dossies?.visiveis ?? 0;
     this.temDossies = dossies?.temDossies ?? false;
     this.acoes = acoes;
+    this.departamentoInativo = arquivo.departamento.isActive === false;
     this.createdAt = arquivo.createdAt;
     this.updatedAt = arquivo.updatedAt;
   }

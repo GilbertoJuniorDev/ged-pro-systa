@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams, type ReadonlyURLSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
 import type { MeResponseDto } from '@ged/types';
@@ -14,7 +14,7 @@ import { perfilCom } from '../../../test/perfil';
 import { DashboardShell } from './dashboard-shell';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
-jest.mock('next/navigation', () => ({ usePathname: jest.fn(), useRouter: jest.fn() }));
+jest.mock('next/navigation', () => ({ usePathname: jest.fn(), useRouter: jest.fn(), useSearchParams: jest.fn() }));
 jest.mock('sonner', () => ({ toast: { error: jest.fn(), info: jest.fn() } }));
 jest.mock('@/lib/api-client', () => ({
   apiClient: { get: jest.fn() },
@@ -63,6 +63,7 @@ const tela = () => (
 function abrir(path = '/documents/lixeira') {
   const [pathname = '', search = ''] = path.split('?');
   jest.mocked(usePathname).mockReturnValue(pathname);
+  jest.mocked(useSearchParams).mockReturnValue(new URLSearchParams(search) as unknown as ReadonlyURLSearchParams);
   window.history.replaceState(null, '', search ? `${pathname}?${search}` : pathname);
   const view = render(tela());
   // Como o SessionProvider: a nova sessão chega a quem usa `useSession`.
@@ -94,6 +95,7 @@ beforeEach(() => {
     permissoesDaEmpresa: [],
     departamentoAtivo: FIN,
     temDepartamentos: true,
+    veDepartamentoInativo: false,
   };
   (useRouter as jest.Mock).mockReturnValue({ replace });
   (useSession as jest.Mock).mockImplementation(() => ({
@@ -248,6 +250,21 @@ it('should leave the screen when the active department loses access', () => {
   sessionUser = { ...sessionUser, departamentoAtivo: null };
   act(() => view.rerender(tela()));
 
+  expect(screen.queryByText(/^Lista de/)).not.toBeInTheDocument();
+  expect(replace).toHaveBeenCalledWith('/selecionar-departamento');
+});
+
+it('should open the link to an item to who has a perfil only in an inactive departamento', () => {
+  sessionUser = { ...sessionUser, departamentoAtivo: null, temDepartamentos: false, veDepartamentoInativo: true };
+  inicial = perfilCom([], { modoUso: 'RED', veDepartamentoInativo: true });
+  jest.mocked(apiClient.get).mockResolvedValue(inicial);
+  const view = abrir('/documents?dossie=d1');
+
+  expect(screen.getByText(/^Lista de/)).toBeInTheDocument();
+  expect(replace).not.toHaveBeenCalled();
+  view.unmount();
+
+  abrir('/documents');
   expect(screen.queryByText(/^Lista de/)).not.toBeInTheDocument();
   expect(replace).toHaveBeenCalledWith('/selecionar-departamento');
 });

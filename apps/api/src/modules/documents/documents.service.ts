@@ -31,11 +31,12 @@ import type {
 import { STORAGE_SERVICE } from '../storage/interfaces/storage.interface';
 import type { IStorageService } from '../storage/interfaces/storage.interface';
 import { exigirStorage } from '../storage/storage-indisponivel';
-import type { Acesso } from '../acesso/acesso';
+import { type Acesso, estaInativo, RECUSA_DE_ITEM_NOVO, RECUSA_SO_LEITURA } from '../acesso/acesso';
 import { podeNoDossie } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { abreFila, acoesNoDocumento, podeNoDestino, podeNoDocumento } from '../acesso/acesso-ao-documento';
 import { ContaAtualService } from '../acesso/conta-atual.service';
-import { adicionaisPorNome } from '../acesso/departamentos-adicionais';
+import { exigirDestinos } from '../acesso/departamento-de-destino';
+import { adicionaisPorNome, entraEmInativo } from '../acesso/departamentos-adicionais';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { hojeComoData } from '../../common/datas/data-civil';
@@ -114,6 +115,8 @@ const SEM_LIBERACOES: LiberacoesDeAcesso = { departamentosAdicionais: [], acesso
 
 // O que a pessoa pode em um Documento.
 export interface AlcanceDoDocumento {
+  /** O departamento dele está inativo: só leitura. */
+  readonly departamentoInativo: boolean;
   readonly ve: boolean;
   // Vê também o Dossiê em que ele está. Um Público ou liberado abre a quem não vê o Dossiê.
   readonly veODossie: boolean;
@@ -222,6 +225,7 @@ export class DocumentsService {
         exclusaoPedidaPor: document.exclusaoSolicitadaPor,
       };
       return {
+        departamentoInativo: estaInativo(acesso, departamentoId),
         ve: podeNoDocumento(acesso, 'VISUALIZAR', noAcesso),
         veODossie: !!dossie && podeNoDossie(acesso, 'VISUALIZAR', dossie),
         acoes: acoesNoDocumento(acesso, noAcesso),
@@ -247,6 +251,20 @@ export class DocumentsService {
 
   async findAll(filter: DocumentQueryFilter, user: JwtPayload): Promise<PaginatedDocuments> {
     return this.documentRepository.findAll(await this.filtroComAcesso(filter, user));
+  }
+
+  // O que um Dossiê guarda, para quem o vê: não é lista de trabalho, e não pede o departamento.
+  async findDoDossie(
+    dossieId: string,
+    filter: Pick<DocumentQueryFilter, 'search' | 'page' | 'limit'>,
+    user: JwtPayload,
+  ): Promise<PaginatedDocuments> {
+    const acesso = await this.contaAtual.acesso(user);
+    const dossie = await this.dataSource.manager.findOne(Dossie, { where: { id: dossieId } });
+    if (!dossie || !podeNoDossie(acesso, 'VISUALIZAR', dossie)) {
+      throw new NotFoundException('Dossiê não encontrado');
+    }
+    return this.documentRepository.findAll({ ...filter, dossieId: dossie.id, acesso });
   }
 
   // Totais gerais dos filtros da lista (ver DocumentosIndicadoresDto): cada um é a contagem do
@@ -494,6 +512,9 @@ export class DocumentsService {
     if (abreOuFechaMais(dto) && !podeNoDestino(acesso, 'GERENCIAR_NIVEL_ACESSO', departamentoId)) {
       throw new ForbiddenException(RECUSA.GERENCIAR_NIVEL_ACESSO);
     }
+    if (entraEmInativo(acesso, dto.departamentosAdicionais ?? [], [])) {
+      throw new BadRequestException(RECUSA_DE_ITEM_NOVO);
+    }
     const protocolado = await this.uploadDocumentUseCase.execute(dto, file);
     if (protocolado.jaRegistrado) {
       const { document } = protocolado;
@@ -514,6 +535,10 @@ export class DocumentsService {
   ): Promise<Document> {
     const { document: current, alcance } = await this.carregarVisivel(id, actingUser);
     exigir(acoesExigidas(data, current), alcance);
+    const pedidos = data.departamentosAdicionais ?? [];
+    if (entraEmInativo(await this.contaAtual.acesso(actingUser), pedidos, alcance.liberacoes.departamentosAdicionais)) {
+      throw new BadRequestException(RECUSA_DE_ITEM_NOVO);
+    }
     if (mudaDeDossie(data, current) && current.dossieId !== null && !alcance.veODossie) {
       throw new ForbiddenException('Só quem vê o dossiê em que este documento está pode tirá-lo de lá');
     }
@@ -554,6 +579,7 @@ export class DocumentsService {
       classificacao?.classeEfetivaId === null && classeEfetivaDe(current) !== null;
 
     return this.dataSource.transaction(async (manager) => {
+      if (novoDepartamentoId !== undefined) await exigirDestinos(manager, [novoDepartamentoId]);
       // Invariante filho ≥ pai: vale ao entrar num Dossiê e, no mesmo Dossiê, se o nível
       // mudar. Lido na transação da escrita, com trava, para não correr com a cascata.
       const dossieAlvoId = data.dossieId !== undefined ? data.dossieId : current.dossieId;
@@ -634,7 +660,11 @@ export class DocumentsService {
 
   // O destino de um Documento que muda de departamento, ou recebe o primeiro.
   async assertPodeReceberDocumentos(departamentoId: string, user: JwtPayload): Promise<void> {
-    if (!podeNoDestino(await this.contaAtual.acesso(user), 'PROTOCOLAR', departamentoId)) {
+    const acesso = await this.contaAtual.acesso(user);
+    if (estaInativo(acesso, departamentoId)) {
+      throw new BadRequestException(RECUSA_DE_ITEM_NOVO);
+    }
+    if (!podeNoDestino(acesso, 'PROTOCOLAR', departamentoId)) {
       throw new ForbiddenException('Você não tem permissão para protocolar no departamento de destino');
     }
     if (!(await this.dataSource.manager.existsBy(Department, { id: departamentoId, isActive: true }))) {
@@ -893,7 +923,8 @@ export class DocumentsService {
 function exigir(acoes: readonly AcaoNoDocumento[], alcance: AlcanceDoDocumento): void {
   const falta = acoes.find((acao) => !alcance.acoes.includes(acao));
   if (falta !== undefined) {
-    throw new ForbiddenException(RECUSA[falta]);
+    // Baixar não muda nada: a recusa dele é sempre a da permissão.
+    throw new ForbiddenException(alcance.departamentoInativo && falta !== 'BAIXAR' ? RECUSA_SO_LEITURA : RECUSA[falta]);
   }
 }
 

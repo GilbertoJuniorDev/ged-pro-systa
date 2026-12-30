@@ -168,6 +168,17 @@ describe('Checagens antigas consultam os perfis (integration)', () => {
       expect((await eu()).departamentos).toMatchObject([{ id: fin.id }]);
     });
 
+    it('should tell whether there is an inactive departamento whose items the person sees', async () => {
+      noDepartamento(fin, ['VISUALIZAR']);
+      expect((await eu()).veDepartamentoInativo).toBe(false);
+
+      rh.isActive = false;
+      expect((await eu()).veDepartamentoInativo).toBe(false);
+
+      fin.isActive = false;
+      expect(await eu()).toMatchObject({ departamentos: [], veDepartamentoInativo: true });
+    });
+
     it.each<[string, () => void]>([
       ['a perfil da empresa with "Acessar todos os departamentos"', () => naEmpresa(undefined, ['ACESSAR_TODOS_DEPARTAMENTOS'])],
       ['the Super Admin', () => { ana.role = 'SUPER_ADMIN'; }],

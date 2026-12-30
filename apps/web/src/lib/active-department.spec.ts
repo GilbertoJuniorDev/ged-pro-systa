@@ -41,7 +41,27 @@ describe('needsDepartmentSelection', () => {
     ['SUPER_ADMIN without departments, in Sobre', { role: 'SUPER_ADMIN', ...none }, '/sobre', false],
     ['a path that only looks like Configurações', { role: 'ADMIN', permissoesDaEmpresa, ...none }, '/administrar', true],
   ])('%s', (_case, session, pathname, expected) => {
-    expect(needsDepartmentSelection(session, pathname)).toBe(expected);
+    expect(needsDepartmentSelection(session, pathname, new URLSearchParams())).toBe(expected);
+  });
+});
+
+describe('needsDepartmentSelection, with a perfil only in an inactive departamento', () => {
+  const documento = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+  const soInativo = { role: 'VIEWER', departamentoAtivo: null, temDepartamentos: false, veDepartamentoInativo: true };
+
+  it.each([
+    ['open a Documento by link', soInativo, `/documents/${documento}`, false],
+    ['open a Dossiê by link', soInativo, '/documents?dossie=d1', false],
+    ['open an Arquivo by link', soInativo, '/documents?arquivo=a1&page=2', false],
+    ['not open a list', soInativo, '/documents?view=dossies', true],
+    ['not open the Acervo with an empty item', soInativo, '/documents?dossie=', true],
+    ['not open the other screens under Documentos', soInativo, '/documents/upload?dossie=d1', true],
+    ['not open the Dashboard', soInativo, '/?dossie=d1', true],
+    ['choose first when there is one to work in', { ...soInativo, temDepartamentos: true }, `/documents/${documento}`, true],
+    ['not open it without any perfil', { ...soInativo, veDepartamentoInativo: false }, `/documents/${documento}`, true],
+  ])('should %s', (_caso, session, path, expected) => {
+    const { pathname, searchParams } = new URL(path, 'http://ged.local');
+    expect(needsDepartmentSelection(session, pathname, searchParams)).toBe(expected);
   });
 });
 

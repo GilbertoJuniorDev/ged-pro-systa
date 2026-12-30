@@ -8,6 +8,7 @@ export interface CreateDepartmentData {
   readonly descricao?: string | null;
   readonly icone?: DepartmentIcon | null;
   readonly cor?: DepartmentColor | null;
+  readonly responsavelId?: string | null;
 }
 
 export interface UpdateDepartmentData {
@@ -16,6 +17,7 @@ export interface UpdateDepartmentData {
   readonly descricao?: string | null;
   readonly icone?: DepartmentIcon | null;
   readonly cor?: DepartmentColor | null;
+  readonly responsavelId?: string | null;
   readonly isActive?: boolean;
 }
 
@@ -23,6 +25,8 @@ export type DepartmentComContagens = Department & {
   readonly usuariosCount: number;
   // Os que a pessoa vê, fora da Lixeira, como na lista de Documentos.
   readonly documentosCount: number;
+  // Já há Arquivo.
+  readonly siglaBloqueada: boolean;
 };
 
 export interface IDepartmentRepository {
@@ -31,6 +35,4 @@ export interface IDepartmentRepository {
   findByName(nome: string): Promise<Department | null>;
   findBySigla(sigla: string): Promise<Department | null>;
   create(data: CreateDepartmentData): Promise<Department>;
-  update(id: string, data: UpdateDepartmentData): Promise<Department>;
-  delete(id: string): Promise<void>;
 }

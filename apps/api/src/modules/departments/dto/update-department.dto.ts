@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import type { DepartmentColor, DepartmentIcon } from '@ged/types';
 import { IsCorDepartamento, IsIconeDepartamento } from './icone-cor';
 import { IsSiglaDepartamento } from './sigla';
@@ -24,6 +24,10 @@ export class UpdateDepartmentDto {
 
   @IsCorDepartamento()
   readonly cor?: DepartmentColor | null;
+
+  @IsOptional()
+  @IsUUID()
+  readonly responsavelId?: string | null;
 
   @IsOptional()
   @IsBoolean()

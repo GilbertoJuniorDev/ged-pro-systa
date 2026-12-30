@@ -23,6 +23,7 @@ function me(departamentos: readonly { id: string; nome: string }[], resto: Parti
       ...departamento, sigla: 'SIG', icone: 'moedas', cor: 'verde',
       perfil: { id: 'consulta', nome: 'Consulta' }, permissoes: ['VISUALIZAR', 'BAIXAR'],
     })),
+    veDepartamentoInativo: false,
     modoUso: 'RED',
     ...resto,
   });
@@ -57,6 +58,17 @@ describe('refreshProfile', () => {
       modoUso: 'RED',
     });
     expect(get).toHaveBeenCalledWith('/auth/me', expect.objectContaining({ token: 't' }));
+  });
+
+  it('should know, without a departamento to work in, that the person sees an inactive one', async () => {
+    me([], { veDepartamentoInativo: true });
+    const perfil = (await get('')) as MeResponseDto;
+    const antes = sessionUserOf(NO_RH);
+
+    expect(antes.veDepartamentoInativo).toBe(false);
+    expect(sessionUserOf(await refreshProfile(NO_RH))).toMatchObject({ temDepartamentos: false, veDepartamentoInativo: true });
+    expect(isSessionBehind({ ...sessionUserOf(await refreshProfile(NO_RH)), veDepartamentoInativo: false }, perfil)).toBe(true);
+    expect(isSessionBehind(sessionUserOf(await refreshProfile(NO_RH)), perfil)).toBe(false);
   });
 
   it('should follow a perfil da empresa given or taken away since the login', async () => {

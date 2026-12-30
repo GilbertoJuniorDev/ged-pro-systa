@@ -1,13 +1,9 @@
-import { mkdirSync } from 'node:fs';
-import path from 'node:path';
-
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 import { pedirPelaSessao } from './support/api';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { medir as medirPagina } from './support/medir';
 import { connectApi } from './support/visual-api';
-import { VISUAL_OUT_DIR } from './support/visual-state';
 
 /**
  * Ícone e cor do departamento com clique real: cadastro, Tarja, seleção com busca, entrada direta
@@ -19,7 +15,6 @@ test.describe.configure({ mode: 'serial' });
 
 const PREFIXO = 'Teste e2e';
 const NOVO = `${PREFIXO} Transportes e Logística`;
-const LARGURAS = [375, 768, 1024, 1440] as const;
 
 let context: BrowserContext;
 let page: Page;
@@ -41,6 +36,7 @@ async function limpar(): Promise<void> {
 const tarja = () => page.getByRole('region', { name: 'Departamento ativo' });
 const cartoes = () => page.getByRole('list', { name: 'Departamentos' }).getByRole('button');
 const linha = () => page.getByRole('row').filter({ hasText: NOVO });
+const medir = (seletor: string, nome: string) => medirPagina(page, seletor, `departamentos-${nome}`);
 
 async function entrar(): Promise<void> {
   await context.clearCookies(); // o último departamento fica no navegador, não na sessão
@@ -54,32 +50,6 @@ async function abrirEdicao(): Promise<Locator> {
   await linha().getByRole('button', { name: /^Ações de / }).click();
   await page.getByRole('menuitem', { name: 'Editar' }).click();
   return page.getByRole('dialog', { name: 'Editar Departamento' });
-}
-
-/** Contraste e largura de um trecho aberto, nas quatro larguras e nos dois Temas, com os prints. */
-async function medir(seletor: string, nome: string): Promise<void> {
-  mkdirSync(VISUAL_OUT_DIR, { recursive: true });
-  await page.addStyleTag({
-    content: `nextjs-portal, [data-sonner-toaster] { display: none !important; }
-      *, *::before, *::after { transition: none !important; animation-duration: 0s !important; }`,
-  });
-  const antes = page.viewportSize();
-  for (const width of LARGURAS) {
-    await page.setViewportSize({ width, height: width < 768 ? 667 : 800 });
-    for (const tema of ['light', 'dark']) {
-      await page.evaluate((t) => {
-        document.documentElement.classList.remove('light', 'dark');
-        document.documentElement.classList.add(t);
-      }, tema);
-      const caso = `${nome}--${width}--${tema}`;
-      const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(sobra, caso).toBeLessThanOrEqual(0);
-      const axe = await new AxeBuilder({ page }).withRules(['color-contrast']).include(seletor).analyze();
-      expect(axe.violations.flatMap((v) => v.nodes.map((n) => n.target.join(' '))), caso).toEqual([]);
-      await page.screenshot({ path: path.join(VISUAL_OUT_DIR, `departamentos-${caso}.png`) });
-    }
-  }
-  if (antes) await page.setViewportSize(antes);
 }
 
 test.beforeAll(async ({ browser }) => {

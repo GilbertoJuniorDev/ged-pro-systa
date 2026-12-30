@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import type { DepartmentListItemDto } from '@ged/types';
 import { PerfilProvider } from '@/providers/perfil-provider';
-import { apiClient } from '@/lib/api-client';
+import { ApiError, apiClient } from '@/lib/api-client';
 import { useDepartmentDetails } from '@/hooks/use-departments';
 import { CreateDepartamentoDialog } from './create-departamento-dialog';
 import { DepartamentoList } from './departamento-list';
@@ -13,7 +13,8 @@ import { comPerfil, perfilCom } from '../../../../test/perfil';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('@/lib/api-client', () => ({
-  apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn() },
+  ApiError: jest.requireActual('@/lib/api-client').ApiError,
+  apiClient: { get: jest.fn(), post: jest.fn(), patch: jest.fn(), delete: jest.fn() },
   setDepartmentRefusedHandler: jest.fn(),
 }));
 
@@ -23,7 +24,7 @@ const update = jest.fn();
 
 const FIN: DepartmentListItemDto = {
   id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', descricao: null, icone: 'moedas', cor: 'verde', isActive: true,
-  createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', usuariosCount: 3, documentosCount: 1250,
+  createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', usuariosCount: 3, documentosCount: 1250, siglaBloqueada: false, responsavel: null,
 };
 
 const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
@@ -112,7 +113,8 @@ describe('ícone e cor no cadastro', () => {
 
   it('should show the new icon to who already had the old one on screen', async () => {
     const Tarja = () => <output aria-label="Tarja">{useDepartmentDetails()(FIN.id)?.icone}</output>;
-    api.get.mockResolvedValueOnce(perfilCom([FIN]));
+    // A janela também pede as pessoas que podem ser Responsável.
+    api.get.mockImplementation(async (caminho: string) => (caminho === '/auth/me' ? perfilCom([FIN]) : []));
     abrir(
       <PerfilProvider inicial={null}>
         <Tarja />
@@ -121,7 +123,9 @@ describe('ícone e cor no cadastro', () => {
     );
     await waitFor(() => expect(screen.getByRole('status', { name: 'Tarja' })).toHaveTextContent('moedas'));
 
-    api.get.mockResolvedValue(perfilCom([{ ...FIN, icone: 'caminhao' }]));
+    api.get.mockImplementation(async (caminho: string) =>
+      caminho === '/auth/me' ? perfilCom([{ ...FIN, icone: 'caminhao' }]) : [],
+    );
     marcar('Ícone', 'Caminhão');
     clicar('Salvar');
     await waitFor(() => expect(screen.getByRole('status', { name: 'Tarja' })).toHaveTextContent('caminhao'));
@@ -222,4 +226,61 @@ it('should list icon, sigla and the number of users and documents of each depart
   expect(valor('Usuários')).toHaveTextContent('3');
   expect(valor('Documentos')).toHaveTextContent('1.250');
   expect(screen.getByRole('row', { name: /RH/ }).querySelector('[data-icone="neutro"]')).toBeInTheDocument();
+});
+
+describe('regras do departamento', () => {
+  const BIA = { id: 'b7f1a1de-0000-4000-8000-0000000000b1', nome: 'Bia Souza', ativo: false };
+  const listar = (departamento: DepartmentListItemDto) => {
+    api.get.mockImplementation(async (caminho: string) => (caminho === '/departments' ? [departamento] : []));
+    abrir(<DepartamentoList />);
+  };
+  const remover = async () => {
+    const linha = await screen.findByRole('row', { name: /Financeiro/ });
+    fireEvent.click(within(linha).getByRole('button', { name: 'Ações de Financeiro' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remover' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remover' }));
+  };
+  const emUso = () =>
+    api.delete.mockRejectedValue(
+      new ApiError('Este departamento está em uso e não pode ser removido. Há: Arquivos.', 409, 'CONFLICT', {
+        usos: ['ARQUIVOS'],
+      }),
+    );
+
+  it('should show the Responsável in the list, saying when inactive', async () => {
+    listar({ ...FIN, responsavel: BIA });
+    expect(await screen.findByRole('row', { name: /Bia Souza \(inativo\)/ })).toBeInTheDocument();
+  });
+
+  it('should lock the sigla and say why, keeping the current Responsável', async () => {
+    api.get.mockResolvedValue([]);
+    abrir(<EditDepartamentoDialog departamento={{ ...FIN, siglaBloqueada: true, responsavel: BIA }} onClose={onClose} />);
+
+    expect(screen.getByLabelText(/^Sigla/)).toHaveAttribute('readonly');
+    expect(screen.getByLabelText(/^Sigla/)).toHaveAccessibleDescription(/já tem Arquivos/);
+    expect(screen.getByText('Bia Souza (inativo)')).toBeInTheDocument();
+  });
+
+  it('should offer to inactivate when the removal is refused', async () => {
+    emUso();
+    listar(FIN);
+    await remover();
+
+    const recusa = await screen.findByRole('dialog', { name: 'Inativar em vez de remover?' });
+    expect(recusa).toHaveAccessibleDescription(/Há: Arquivos/);
+    fireEvent.click(within(recusa).getByRole('button', { name: 'Inativar' }));
+
+    await waitFor(() => expect(api.patch).toHaveBeenCalled());
+    expect(enviado('patch')).toEqual({ isActive: false });
+  });
+
+  it('should only explain when it is already inactive', async () => {
+    emUso();
+    listar({ ...FIN, isActive: false });
+    await remover();
+
+    const recusa = await screen.findByRole('dialog', { name: 'Não é possível remover' });
+    expect(recusa).toHaveAccessibleDescription(/já está inativo/);
+    expect(within(recusa).queryByRole('button', { name: 'Inativar' })).not.toBeInTheDocument();
+  });
 });

@@ -1,6 +1,6 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ARQUIVO_STATUS, Department, ROLE } from '@ged/database';
 import type { Arquivo } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
@@ -163,16 +163,6 @@ describe('ArquivosService', () => {
 
       expect(result).toEqual({ arquivo: updated, alteracoesEmCascata: [] });
       expect(mockRepository.update).toHaveBeenCalledWith('arquivo-1', { nome: 'Novo nome' });
-    });
-
-    it('should throw BadRequestException when a linked departamento does not exist', async () => {
-      mockRepository.findById.mockResolvedValue(makeArquivo());
-      mockDepartmentRepository.find.mockResolvedValue([]);
-
-      await expect(
-        service.update('arquivo-1', { departamentosAdicionais: [{ departamentoId: 'dept-9' }] }, makeJwtPayload()),
-      ).rejects.toThrow(BadRequestException);
-      expect(mockRepository.syncAdicionais).not.toHaveBeenCalled();
     });
 
     it('should sync departamentos excluding the owner departamento', async () => {

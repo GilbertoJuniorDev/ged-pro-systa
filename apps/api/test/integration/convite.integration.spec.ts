@@ -281,6 +281,35 @@ describe('Convite (integration)', () => {
     });
   });
 
+  describe('departamento inativo', () => {
+    const comoSystem = () =>
+      banco.inserir(User, { name: 'Systa', email: 'systa@ged.local', role: 'SUPER_ADMIN', isActive: true, perfilEmpresaId: null });
+
+    it.each([
+      ['quem cuida dos usuários', () => ada],
+      ['o Super Admin', comoSystem],
+    ])('should give no perfil in it, by Convite or by edition, to %s', async (_quem, autor) => {
+      const consulta = perfil('Consulta', 'DEPARTAMENTO', [], PERFIL_PRONTO.CONSULTA);
+      const departamentos = [{ departamentoId: fin.id, perfilId: consulta.id }];
+      const { id } = await cadastrar();
+      email.sendConvite.mockClear();
+      banco.linhas(Department)[0]!.isActive = false;
+      const antes = [banco.linhas(User).length, banco.linhas(UserDepartment).length];
+      const quem = autor();
+
+      const corpo = { ...BIA, email: 'caio@ged.local', departamentos };
+      const convite = await pedir('post', '/users', corpo, quem).expect(400);
+      const edicao = await pedir('patch', `/users/${id}`, { departamentos }, quem).expect(400);
+
+      for (const { body } of [convite, edicao]) {
+        expect(body.error.message).toBe('O departamento Financeiro está inativo e não recebe perfis novos');
+      }
+      expect(banco.linhas(UserDepartment)).toHaveLength(antes[1]!);
+      expect(banco.linhas(User).filter((u) => u.email === 'caio@ged.local')).toHaveLength(0);
+      expect(email.sendConvite).not.toHaveBeenCalled();
+    });
+  });
+
   describe('aceitar', () => {
     it('should create the password and open the account, with the perfis given in the registration', async () => {
       const consulta = perfil('Consulta', 'DEPARTAMENTO', ['VISUALIZAR']);

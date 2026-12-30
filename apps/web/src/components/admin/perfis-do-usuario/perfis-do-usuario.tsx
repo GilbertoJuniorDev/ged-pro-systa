@@ -46,7 +46,7 @@ export function PerfisDoUsuario({ value, atual, onChange, motivoBloqueio }: Prop
   const falta = concessao.data;
   const doEscopo = (escopo: string) => perfis.data.filter((perfil) => perfil.escopo === escopo);
   const daEmpresa = doEscopo(ESCOPO.EMPRESA).find(({ id }) => id === value.perfilEmpresaId);
-  // Um inativo só aparece enquanto a pessoa tem perfil nele, para poder ser retirado.
+  // Um inativo só aparece enquanto a pessoa tem perfil nele, para ficar como está ou ser retirado.
   const lugares = departamentos.data
     .filter(({ id, isActive }) => isActive || perfilEm(atual, id) !== null)
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -90,7 +90,7 @@ export function PerfisDoUsuario({ value, atual, onChange, motivoBloqueio }: Prop
                   id={`perfil-${id}`}
                   label={isActive ? nome : `${nome} (inativo)`}
                   semPerfil="Sem acesso"
-                  perfis={doEscopo(ESCOPO.DEPARTAMENTO)}
+                  perfis={doEscopo(ESCOPO.DEPARTAMENTO).filter((perfil) => isActive || perfil.id === perfilEm(atual, id))}
                   falta={falta.departamentos[id] ?? falta.demaisDepartamentos}
                   value={perfilEm(value, id)}
                   atual={perfilEm(atual, id)}

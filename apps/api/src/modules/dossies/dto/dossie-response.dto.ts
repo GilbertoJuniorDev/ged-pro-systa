@@ -37,6 +37,7 @@ export class DossieResponseDto {
   readonly documentsCount!: number;
   // O que quem pediu pode fazer nele.
   readonly acoes!: readonly AcaoNoDossie[];
+  readonly departamentoInativo?: boolean;
   readonly createdAt!: Date;
   readonly updatedAt!: Date;
 
@@ -64,6 +65,7 @@ export class DossieResponseDto {
     this.interessadoDocumento = partial.interessadoDocumento;
     this.documentsCount = partial.documentsCount;
     this.acoes = partial.acoes;
+    if (partial.departamentoInativo !== undefined) this.departamentoInativo = partial.departamentoInativo;
     this.createdAt = partial.createdAt;
     this.updatedAt = partial.updatedAt;
   }

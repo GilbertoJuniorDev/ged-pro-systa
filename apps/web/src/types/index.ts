@@ -228,6 +228,7 @@ declare module 'next-auth' {
       /** Em que a pessoa trabalhava e já não pode, até escolher outro. */
       departamentoPerdido?: SessionDepartment | null;
       temDepartamentos?: boolean;
+      veDepartamentoInativo?: boolean;
     };
   }
 }

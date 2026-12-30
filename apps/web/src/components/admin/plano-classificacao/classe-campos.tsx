@@ -86,8 +86,11 @@ function DepartamentosDaClasse({ values, iniciais, onChange }: {
 }) {
   const { data } = useDepartments(usePermissions().temNaEmpresa('GERENCIAR_CLASSIFICACAO'));
   const nomeDe = useDepartmentName();
+  // Um inativo não entra numa Classe: aparece só na que já o tem.
   const options = data
-    ? data.map((d) => ({ value: d.id, label: d.nome }))
+    ? data
+        .filter((d) => d.isActive || iniciais.includes(d.id))
+        .map((d) => ({ value: d.id, label: d.isActive ? d.nome : `${d.nome} (inativo)` }))
     : iniciais.map((id) => ({ value: id, label: nomeDe(id) ?? FORA_DO_ACESSO }));
   return <MultiCombobox values={values} onValuesChange={onChange} options={options} placeholder="Todos os departamentos" />;
 }

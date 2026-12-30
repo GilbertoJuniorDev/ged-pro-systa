@@ -32,6 +32,8 @@ import { ExigeDepartamento } from '../acesso/exige-departamento';
 import { adicionaisNaAuditoria } from '../acesso/departamentos-adicionais';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DocumentsService, toIsoDate } from './documents.service';
+import type { PaginatedDocuments } from './interfaces/document-repository.interface';
+import { QueryConteudoDto } from '../../common/dto/query-conteudo.dto';
 import type { LiberacoesDeAcesso, MudancaDeFase } from './documents.service';
 import type { NomesDoDocumento } from './interfaces/document-repository.interface';
 import { CreateDocumentDto } from './dto/create-document.dto';
@@ -81,6 +83,7 @@ type DocumentoListadoResponse = DocumentResponseDto & {
 
 // Um Documento, com o que a pessoa pode fazer nele: as telas não repetem a regra.
 type DocumentoComAcoesResponse = DocumentResponseDto & {
+  readonly departamentoInativo?: boolean;
   readonly acoes: readonly AcaoNoDocumento[];
 };
 
@@ -119,7 +122,26 @@ export class DocumentsController {
     @Query() query: QueryDocumentDto,
     @CurrentUser() user: JwtPayload,
   ): Promise<PaginatedDocumentResponse<DocumentoListadoResponse>> {
-    const { data, total, page, limit } = await this.documentsService.findAll(query, user);
+    return this.paginaListada(await this.documentsService.findAll(query, user), user);
+  }
+
+  // Sem exigir o departamento, e antes de `:id/...`: o que um Dossiê guarda abre mesmo com o dele inativo.
+  @Get('do-dossie/:dossieId')
+  @ApiOperation({ summary: 'Listar os Documentos de um Dossiê que a pessoa vê, seja qual for o departamento dele' })
+  @ApiResponse({ status: 200, description: 'Documentos do Dossiê que a pessoa vê' })
+  @ApiResponse({ status: 404, description: 'Dossiê não encontrado' })
+  async doDossie(
+    @Param('dossieId', ParseUUIDPipe) dossieId: string,
+    @Query() query: QueryConteudoDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<PaginatedDocumentResponse<DocumentoListadoResponse>> {
+    return this.paginaListada(await this.documentsService.findDoDossie(dossieId, query, user), user);
+  }
+
+  private async paginaListada(
+    { data, total, page, limit }: PaginatedDocuments,
+    user: JwtPayload,
+  ): Promise<PaginatedDocumentResponse<DocumentoListadoResponse>> {
     const exibirCicloDeVida = await this.documentsService.exibeCicloDeVida();
     const alcanceDe = await this.documentsService.alcanceDe(data, user);
     return {
@@ -416,8 +438,9 @@ export class DocumentsController {
       this.documentsService.alcanceDe([document], user),
       this.documentsService.exibeCicloDeVida(),
     ]);
-    const { acoes, liberacoes } = alcanceDe(document);
+    const { acoes, liberacoes, departamentoInativo } = alcanceDe(document);
     return {
+      departamentoInativo,
       ...this.documentsService.toResponseDto(document, liberacoes, exibirCicloDeVida),
       acoes,
     };

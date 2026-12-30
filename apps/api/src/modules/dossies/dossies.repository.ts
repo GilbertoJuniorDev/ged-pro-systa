@@ -5,6 +5,7 @@ import { Document, DOCUMENT_FASE, DOSSIE_STATUS, Dossie } from '@ged/database';
 import type { Acesso } from '../acesso/acesso';
 import { arquivosVisiveisSql } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { documentosVisiveisSql } from '../acesso/acesso-ao-documento';
+import { exigirDestinos } from '../acesso/departamento-de-destino';
 import { aplicarFiltroDeDossies } from './filtro-dossies';
 import type {
   IDossieRepository,
@@ -55,8 +56,10 @@ export class DossiesRepository implements IDossieRepository {
   }
 
   async create(data: CreateDossieData): Promise<Dossie> {
-    const dossie = this.repo.create(data);
-    return this.repo.save(dossie);
+    return this.repo.manager.transaction(async (manager) => {
+      await exigirDestinos(manager, [data.departamentoId]);
+      return manager.save(Dossie, manager.create(Dossie, data));
+    });
   }
 
   async update(id: string, data: UpdateDossieData): Promise<Dossie> {

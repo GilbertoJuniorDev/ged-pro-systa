@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { DocumentAccessDepartment, DocumentAccessUser, NIVEL_ACESSO, ROLE, type NivelAcesso } from '@ged/database';
+import { Department, DocumentAccessDepartment, DocumentAccessUser, NIVEL_ACESSO, ROLE, type NivelAcesso } from '@ged/database';
 import type { TipoDeAcesso } from '@ged/types';
 import { BancoFalso } from '../../../../test/fakes/banco.fakes';
 import {
@@ -15,6 +15,7 @@ describe('ApplyDocumentConfidentialityUseCase', () => {
 
   beforeEach(() => {
     banco = new BancoFalso();
+    for (const id of ['dono', 'rh', 'compras']) banco.inserir(Department, { id, nome: id, isActive: true });
   });
 
   const aplicar = (

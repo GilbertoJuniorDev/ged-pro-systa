@@ -10,6 +10,8 @@ export interface DepartmentSelection extends QuemAbre {
   readonly departamentoAtivo?: SessionDepartment | null;
   /** Há ao menos um departamento em que a pessoa pode trabalhar. */
   readonly temDepartamentos?: boolean;
+  /** Há departamento inativo cujos itens a pessoa vê. */
+  readonly veDepartamentoInativo?: boolean;
 }
 
 /**
@@ -51,10 +53,28 @@ export function canWorkWithoutDepartment(session: DepartmentSelection): boolean 
   return session.temDepartamentos !== true && abreConfiguracoes(session);
 }
 
+const DOCUMENTO_ROUTE = /^\/documents\/[0-9a-f]{8}-[0-9a-f-]{27}$/i;
+
+/** Sem nenhum em que trabalhar, mas com os itens de um inativo para consultar por link. */
+export function soConsultaInativo(session: DepartmentSelection): boolean {
+  return !session.departamentoAtivo && session.temDepartamentos !== true && session.veDepartamentoInativo === true;
+}
+
+/** O link de um item, para quem só tem os de um departamento inativo: abre sem Departamento ativo. */
+export function abreLinkDeInativo(session: DepartmentSelection, pathname: string, search: URLSearchParams): boolean {
+  if (!soConsultaInativo(session)) return false;
+  return DOCUMENTO_ROUTE.test(pathname) || (pathname === '/documents' && ['dossie', 'arquivo'].some((item) => search.get(item)));
+}
+
 /** A tela exige um Departamento ativo que a sessão não tem? */
-export function needsDepartmentSelection(session: DepartmentSelection, pathname: string): boolean {
+export function needsDepartmentSelection(
+  session: DepartmentSelection,
+  pathname: string,
+  search: URLSearchParams,
+): boolean {
   if (pathname === DEPARTMENT_SELECTION_ROUTE || session.departamentoAtivo) return false;
-  return !(canWorkWithoutDepartment(session) && isSettingsPath(pathname));
+  if (canWorkWithoutDepartment(session) && isSettingsPath(pathname)) return false;
+  return !abreLinkDeInativo(session, pathname, search);
 }
 
 /**
@@ -63,7 +83,7 @@ export function needsDepartmentSelection(session: DepartmentSelection, pathname:
  */
 export function pathAfterDepartmentSwitch(pathname: string, search: URLSearchParams): string {
   if (isSettingsPath(pathname)) return search.size > 0 ? `${pathname}?${search}` : pathname;
-  if (/^\/documents\/[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(pathname)) return '/documents';
+  if (DOCUMENTO_ROUTE.test(pathname)) return '/documents';
   if (pathname !== '/documents') return pathname;
 
   const kept = new URLSearchParams();

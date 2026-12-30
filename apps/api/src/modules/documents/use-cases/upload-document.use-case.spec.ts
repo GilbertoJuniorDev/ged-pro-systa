@@ -79,6 +79,7 @@ describe('UploadDocumentUseCase', () => {
   let dossieRepo: jest.Mocked<Repository<Dossie>>;
   let applyConfidentiality: jest.Mocked<Pick<ApplyDocumentConfidentialityUseCase, 'execute'>>;
   let manager: {
+    find: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
@@ -111,6 +112,7 @@ describe('UploadDocumentUseCase', () => {
     dossieRepo = { findOne: jest.fn() } as unknown as jest.Mocked<Repository<Dossie>>;
 
     manager = {
+      find: jest.fn().mockResolvedValue([{ id: 'dept-1', isActive: true }]),
       create: jest.fn((_entity: unknown, data: unknown) => data),
       save: jest.fn(),
       update: jest.fn(),

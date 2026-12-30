@@ -19,7 +19,7 @@ import {
 } from '@ged/database';
 import { IMPEDIMENTO_CLASSIFICACAO } from '@ged/types';
 import type { AcaoNoDossie, DossiesIndicadoresDto, ImpedimentoClassificacao, JwtPayload } from '@ged/types';
-import type { Acesso } from '../acesso/acesso';
+import { estaInativo, RECUSA_SO_LEITURA, type Acesso } from '../acesso/acesso';
 import { acoesNoDossie, podeNoArquivo, podeNoDossie } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
@@ -104,6 +104,22 @@ export class DossiesService {
     return this.dossieRepository.findAll({ ...filter, acesso: await this.contaAtual.acesso(user) });
   }
 
+  // O que um Arquivo guarda, para quem o vê: não é lista de trabalho, e não pede o departamento.
+  async findDoArquivo(
+    arquivoId: string,
+    filter: Pick<DossieQueryFilter, 'search' | 'page' | 'limit'>,
+    user: JwtPayload,
+  ): Promise<PaginatedDossies> {
+    const acesso = await this.contaAtual.acesso(user);
+    const arquivo = await this.arquivoRepository.findById(arquivoId);
+    const departamentosAdicionais = arquivo ? await this.arquivoRepository.findAdicionais(arquivo.id) : [];
+    const ve =
+      !!arquivo &&
+      podeNoArquivo(acesso, 'VISUALIZAR', { departamentoId: arquivo.departamentoId, departamentosAdicionais });
+    if (!ve) throw new NotFoundException('Arquivo não encontrado');
+    return this.dossieRepository.findAll({ ...filter, arquivoId, acesso });
+  }
+
   // Totais gerais dos filtros da lista (ver DossiesIndicadoresDto): cada um é a contagem do
   // filtro que a lista recebe quando o usuário o escolhe, então um nunca diverge da outra.
   async indicadores(filter: DossieQueryFilter, user: JwtPayload): Promise<DossiesIndicadoresDto> {
@@ -128,6 +144,10 @@ export class DossiesService {
   async acoesPara(user: JwtPayload): Promise<(dossie: Dossie) => readonly AcaoNoDossie[]> {
     const acesso = await this.contaAtual.acesso(user);
     return (dossie) => acoesNoDossie(acesso, dossie);
+  }
+
+  async estaEmInativo({ departamentoId }: Dossie, user: JwtPayload): Promise<boolean> {
+    return estaInativo(await this.contaAtual.acesso(user), departamentoId);
   }
 
   private async carregar(id: string): Promise<Dossie> {
@@ -357,7 +377,8 @@ export class DossiesService {
 
 function exigir(acoes: readonly AcaoNoDossie[], departamentoId: string, acesso: Acesso): void {
   const falta = acoes.find((acao) => !podeNoDossie(acesso, acao, { departamentoId }));
-  if (falta !== undefined) throw new ForbiddenException(RECUSA[falta]);
+  if (falta === undefined) return;
+  throw new ForbiddenException(estaInativo(acesso, departamentoId) ? RECUSA_SO_LEITURA : RECUSA[falta]);
 }
 
 function nivelEscolhido(nivel: NivelAcesso | null | undefined, atual: NivelAcesso): readonly AcaoNoDossie[] {

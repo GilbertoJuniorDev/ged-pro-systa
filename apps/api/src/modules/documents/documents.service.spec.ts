@@ -135,7 +135,7 @@ describe('DocumentsService', () => {
     Pick<Repository<DocumentAccessDepartment>, 'find'>
   >;
   let documentAccessUserRepo: jest.Mocked<Pick<Repository<DocumentAccessUser>, 'find'>>;
-  let manager: { update: jest.Mock; findOneOrFail: jest.Mock; findOne: jest.Mock; delete: jest.Mock };
+  let manager: { find: jest.Mock; update: jest.Mock; findOneOrFail: jest.Mock; findOne: jest.Mock; delete: jest.Mock };
   let modoUso: { permite: jest.Mock };
   let dataSource: Pick<DataSource, 'transaction' | 'manager'>;
 
@@ -172,6 +172,7 @@ describe('DocumentsService', () => {
     documentAccessUserRepo = { find: jest.fn().mockResolvedValue([]) };
     // Leituras de Dossiê dentro da transação caem no mesmo mock do repositório.
     manager = {
+      find: jest.fn().mockResolvedValue([{ id: 'dept-9', isActive: true }]),
       update: jest.fn(),
       findOneOrFail: jest.fn(),
       delete: jest.fn(),
