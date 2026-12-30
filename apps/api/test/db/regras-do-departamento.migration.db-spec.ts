@@ -6,7 +6,7 @@ import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 
 const MIGRATION = 'RegrasDoDepartamento1782951092000';
 /** A seguinte: parar antes dela deixa a deste teste por último, para o revert. */
-const SEGUINTE = 'ConviteEUltimoAcesso1782951094000';
+const SEGUINTE = 'SessaoDoRefreshToken1782951093000';
 const VINCULOS = ['arquivo_departments', 'classe_departments', 'document_access_departments', 'user_departments'];
 
 /** O que o banco faz com cada vínculo de um departamento quando ele é removido. */
