@@ -12,14 +12,13 @@ import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { User, RefreshToken, PasswordResetToken } from '@ged/database';
 import type { AuthTokensResponse } from '@ged/types';
+import { CUSTO_DO_BCRYPT } from '../../common/seguranca/custo-do-bcrypt';
 import { resumoDoSegredo } from '../../common/seguranca/resumo-do-segredo';
 import { UsersService } from '../users/users.service';
 import { enderecoDaWeb } from '../../config/endereco-da-web';
 import { codigoDaFalha } from '../mail/codigo-da-falha';
 import { MailService } from '../mail/mail.service';
 
-/** Custo (rounds) do bcrypt para hashes gerados pela aplicação */
-const BCRYPT_ROUNDS = 12;
 /** Resumo de uma senha que ninguém tem: o login confere sempre uma, e demora o mesmo com qualquer e-mail. */
 const SENHA_DE_NINGUEM = '$2b$12$VOyvw48YnkoD1kNU7NsfPeIzLCeYdvEKVKwpy9xyYEyKgy2t2CUDW';
 
@@ -253,7 +252,7 @@ export class AuthService {
     const pedido = await this.passwordResetTokenRepo.findOne({ where: { tokenHash: resumoDoSegredo(token) } });
     if (!pedido || pedido.expiresAt < new Date()) throw recusa();
 
-    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    const passwordHash = await bcrypt.hash(newPassword, CUSTO_DO_BCRYPT);
     await this.passwordResetTokenRepo.manager.transaction(async (manager) => {
       await travarPessoa(manager, pedido.userId);
       // Entre pedidos simultâneos, um só ainda acha o token.

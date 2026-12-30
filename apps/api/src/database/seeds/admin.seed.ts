@@ -2,6 +2,7 @@ import type { DataSource } from 'typeorm';
 import { Logger } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { User } from '@ged/database';
+import { CUSTO_DO_BCRYPT } from '../../common/seguranca/custo-do-bcrypt';
 import { mesmoEmail } from '../../modules/users/mesmo-email';
 
 const DEFAULT_ADMIN_EMAIL = 'admin@ged.local';
@@ -24,7 +25,7 @@ export async function seedAdmin(dataSource: DataSource): Promise<void> {
     return;
   }
 
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordHash = await bcrypt.hash(password, CUSTO_DO_BCRYPT);
 
   await dataSource.transaction(async (manager) => {
     const { id } = await manager.save(User, { name: 'Administrador', email, passwordHash });

@@ -3,6 +3,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Lock } from 'lucide-react';
+import { SENHA_MIN } from '@ged/types';
 import { senhaNovaSchema, type SenhaNovaFormData } from '@/lib/senha-nova';
 import { AuthSubmit } from './auth-actions';
 import { PasswordField } from './auth-field';
@@ -28,7 +29,7 @@ export function SenhaNovaForm({ submitLabel, pendingLabel, isPending, onSubmit }
         {...register('newPassword')}
         id="newPassword"
         label="Nova senha"
-        placeholder="Mínimo 8 caracteres"
+        placeholder={`Mínimo ${SENHA_MIN} caracteres`}
         autoComplete="new-password"
         disabled={isPending}
         error={errors.newPassword?.message}

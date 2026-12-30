@@ -751,6 +751,13 @@ export const MAX_ITENS_POR_LOTE = 200;
 /** O maior nome de uma pessoa, no cadastro e na edição. */
 export const NOME_PESSOA_MAX = 120;
 
+/** A regra de toda senha que a pessoa cria, na API e na tela. */
+export const SENHA_MIN = 8;
+export const SENHA_FORTE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/;
+
+/** Por quantos dias vale o link de um Convite. */
+export const CONVITE_VALIDADE_DIAS = 7;
+
 // Por que um item da fila, que a pessoa vê, não pode ser classificado agora. SEM_PERMISSAO: falta
 // "Classificar" no departamento dele. SEM_ALCANCE: não tem departamento, e a pessoa não pode dar-lhe um.
 // ITENS_DO_DOSSIE: não diz quais itens nem por quê, porque a pessoa pode não vê-los.

@@ -5,7 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
 import { toast } from 'sonner';
-import { SITUACAO_DO_CONVITE, type SituacaoDoConvite, type SituacaoDoConviteDto } from '@ged/types';
+import {
+  CONVITE_VALIDADE_DIAS,
+  SENHA_MIN,
+  SITUACAO_DO_CONVITE,
+  type SituacaoDoConvite,
+  type SituacaoDoConviteDto,
+} from '@ged/types';
 import { InfoNote } from '@/components/ui/info-note';
 import { apiClient, ApiError } from '@/lib/api-client';
 import { LOGIN_ROUTE } from '@/lib/session-expiry';
@@ -24,7 +30,7 @@ const PEDIR_OUTRO = 'Peça outro Convite a quem cuida dos usuários na sua empre
 
 /** O que dizer de um link que não serve, sem nada sobre a pessoa. */
 const RECUSAS: Readonly<Record<Exclude<SituacaoDoConvite, typeof VALIDO>, { titulo: string; texto: string }>> = {
-  [VENCIDO]: { titulo: 'Este Convite venceu', texto: `O link vale por 7 dias. ${PEDIR_OUTRO}` },
+  [VENCIDO]: { titulo: 'Este Convite venceu', texto: `O link vale por ${CONVITE_VALIDADE_DIAS} dias. ${PEDIR_OUTRO}` },
   [USADO]: {
     titulo: 'Este Convite já foi usado',
     texto: 'Entre com a senha que você criou. Se não a lembra, use "Esqueceu a senha?" na tela de login.',
@@ -124,7 +130,7 @@ export function AceitarConvite() {
 
   return (
     <>
-      <AuthHeading title="Crie a sua senha" description="Use ao menos 8 caracteres, com letra maiúscula, minúscula e número. Só você vai conhecê-la." />
+      <AuthHeading title="Crie a sua senha" description={`Use ao menos ${SENHA_MIN} caracteres, com letra maiúscula, minúscula e número. Só você vai conhecê-la.`} />
       {session?.user && (
         <div className="mb-6">
           <InfoNote>

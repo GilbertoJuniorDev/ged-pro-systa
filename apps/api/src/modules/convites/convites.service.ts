@@ -5,13 +5,12 @@ import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import { User } from '@ged/database';
 import { SITUACAO_DO_CONVITE, type SituacaoDoConvite, type SituacaoDoConviteDto } from '@ged/types';
+import { CUSTO_DO_BCRYPT } from '../../common/seguranca/custo-do-bcrypt';
 import { resumoDoSegredo } from '../../common/seguranca/resumo-do-segredo';
 import { enderecoDaWeb } from '../../config/endereco-da-web';
 import { codigoDaFalha } from '../mail/codigo-da-falha';
 import { MailService } from '../mail/mail.service';
 import { situacaoDoConvite } from './codigo-do-convite';
-
-const BCRYPT_ROUNDS = 12;
 
 const RECUSAS = {
   [SITUACAO_DO_CONVITE.VENCIDO]: 'Este Convite venceu. Peça outro a quem cuida dos usuários na sua empresa.',
@@ -56,7 +55,7 @@ export class ConvitesService {
     const situacao = situacaoDoConvite(conta);
     if (!conta || situacao !== SITUACAO_DO_CONVITE.VALIDO) throw this.recusa(situacao);
 
-    const passwordHash = await bcrypt.hash(senha, BCRYPT_ROUNDS);
+    const passwordHash = await bcrypt.hash(senha, CUSTO_DO_BCRYPT);
     // Uma instrução só: entre pedidos simultâneos, um acha o Convite ainda pendente. O mesmo vale
     // para um reenvio ou uma desativação que cheguem enquanto a senha é preparada.
     const { affected } = await this.contas.update(

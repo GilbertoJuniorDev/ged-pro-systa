@@ -1,9 +1,9 @@
 import { randomBytes } from 'crypto';
 import type { User } from '@ged/database';
-import { SITUACAO_DO_CONVITE, type ConvitePendenteDto, type SituacaoDoConvite } from '@ged/types';
+import { CONVITE_VALIDADE_DIAS, SITUACAO_DO_CONVITE, type ConvitePendenteDto, type SituacaoDoConvite } from '@ged/types';
 import { resumoDoSegredo } from '../../common/seguranca/resumo-do-segredo';
 
-const VALIDADE_MS = 7 * 24 * 60 * 60 * 1000;
+const VALIDADE_MS = CONVITE_VALIDADE_DIAS * 24 * 60 * 60 * 1000;
 
 type CamposDoConvite = Pick<User, 'convitePendente' | 'conviteCodigoHash' | 'conviteExpiraEm' | 'conviteEnviadoEm'>;
 
