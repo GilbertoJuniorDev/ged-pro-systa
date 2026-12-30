@@ -25,6 +25,7 @@ import {
   temEmAlgumDepartamento,
   type Acesso,
 } from '../acesso/acesso';
+import { codigoPg, VIOLACAO_DE_CHAVE_ESTRANGEIRA } from '../../common/database/codigo-pg';
 import { acoesDoPedido, exigirAcoes, mudaDeNivel, trazDados } from '../acesso/acoes-do-pedido';
 import { acoesNoArquivo, podeNoArquivo, type ArquivoNoAcesso } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { ContaAtualService } from '../acesso/conta-atual.service';
@@ -343,7 +344,7 @@ export class ArquivosService {
     try {
       await this.arquivoRepository.delete(arquivo.id);
     } catch (error) {
-      if ((error as { code?: string }).code === '23503') {
+      if (codigoPg(error) === VIOLACAO_DE_CHAVE_ESTRANGEIRA) {
         throw new ConflictException('Este Arquivo tem Dossiês. Mova ou remova os Dossiês antes.');
       }
       throw error;

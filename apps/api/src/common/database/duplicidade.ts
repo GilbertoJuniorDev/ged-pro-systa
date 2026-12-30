@@ -1,7 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
-
-const VIOLACAO_DE_UNICIDADE = '23505';
+import { campoPg, codigoPg, VIOLACAO_DE_UNICIDADE } from './codigo-pg';
 
 /**
  * Dois pedidos simultâneos passam os dois pela conferência de "já existe", e quem decide é o
@@ -15,14 +14,11 @@ export async function comDuplicidadeTraduzida<T>(
   try {
     return await operacao();
   } catch (error) {
-    const { code, detail } = (error instanceof QueryFailedError ? error.driverError : {}) as {
-      readonly code?: string;
-      readonly detail?: string;
-    };
+    if (!(error instanceof QueryFailedError) || codigoPg(error) !== VIOLACAO_DE_UNICIDADE) throw error;
     // detail: Key (cpf)=(...) already exists. O texto em volta muda com o idioma do servidor.
-    const coluna = /\((\w+)\)=/.exec(detail ?? '')?.[1];
+    const coluna = /\((\w+)\)=/.exec(campoPg(error, 'detail') ?? '')?.[1];
     const mensagem = coluna === undefined ? undefined : mensagemPorColuna[coluna];
-    if (code !== VIOLACAO_DE_UNICIDADE || mensagem === undefined) throw error;
+    if (mensagem === undefined) throw error;
     throw new ConflictException(mensagem, { cause: error });
   }
 }

@@ -10,6 +10,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { Department } from '@ged/database';
 import { RECUSA_DE_CLASSE } from '@ged/types';
+import { codigoPg, VIOLACAO_DE_CHAVE_ESTRANGEIRA } from '../../common/database/codigo-pg';
 import { RECUSA_DE_ITEM_NOVO } from '../acesso/acesso';
 import type { JwtPayload, RecusaDeClasse, RecusaDeClasseDetails } from '@ged/types';
 import { lerAcesso, temNaEmpresa } from '../acesso/acesso';
@@ -39,7 +40,6 @@ export interface ClassificacaoResolvida {
 
 const CODIGO_DUPLICADO = 'Já existe uma Classe com este código no Plano de Classificação';
 const MAX_ANCESTOR_WALK = 100;
-const PG_FOREIGN_KEY_VIOLATION = '23503';
 const CLASSE_NAO_ENCONTRADA = 'Classe não encontrada';
 
 // Corpo de uma recusa: a mensagem do GED e o código pelo qual a tela a reconhece.
@@ -149,7 +149,7 @@ export class ClassesService {
     try {
       await this.classeRepository.delete(id);
     } catch (error) {
-      if ((error as { code?: string }).code === PG_FOREIGN_KEY_VIOLATION) {
+      if (codigoPg(error) === VIOLACAO_DE_CHAVE_ESTRANGEIRA) {
         throw new ConflictException(
           recusado(
             RECUSA_DE_CLASSE.EM_USO,

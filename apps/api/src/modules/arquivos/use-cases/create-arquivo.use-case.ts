@@ -4,6 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Arquivo, ArquivoDepartment, NIVEL_ACESSO } from '@ged/database';
 import type { NivelAcesso, SuporteArquivo } from '@ged/database';
+import { codigoPg, VIOLACAO_DE_UNICIDADE } from '../../../common/database/codigo-pg';
 import { exigirDestino, exigirDestinos } from '../../acesso/departamento-de-destino';
 import type { AdicionalNoAcesso } from '../../acesso/departamentos-adicionais';
 import { formatArquivoCodigo } from '../arquivo-codigo';
@@ -23,7 +24,7 @@ export interface CreateArquivoData {
 
 // A alocação de sequência corre dentro da transação, atrás de um advisory lock por
 // departamento+ano — serializa criações concorrentes no mesmo par sem lockar a tabela
-// inteira. O retry cobre apenas o caso residual de violação de unicidade (23505).
+// inteira. O retry cobre apenas o caso residual de violação de unicidade.
 const MAX_RETRIES = 3;
 
 @Injectable()
@@ -84,7 +85,7 @@ export class CreateArquivoUseCase {
           return saved;
         });
       } catch (error) {
-        const isUniqueViolation = (error as { code?: string }).code === '23505';
+        const isUniqueViolation = codigoPg(error) === VIOLACAO_DE_UNICIDADE;
         if (isUniqueViolation && attempt < MAX_RETRIES - 1) {
           continue;
         }
