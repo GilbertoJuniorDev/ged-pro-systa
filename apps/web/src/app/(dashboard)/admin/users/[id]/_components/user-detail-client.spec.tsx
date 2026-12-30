@@ -61,6 +61,16 @@ it('should let the signed-in person change their own name, but not deactivate th
   await waitFor(() => expect(mockRefresh).toHaveBeenCalled()); // título da página e menu do nome
 });
 
+it('should refuse a name longer than 120 characters', async () => {
+  abrirAba('Credenciais', 'ana');
+
+  fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'a'.repeat(121) } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+  expect(await screen.findByText('O nome completo pode ter até 120 caracteres')).toBeInTheDocument();
+  expect(update).not.toHaveBeenCalled();
+});
+
 it('should keep deactivating somebody else available', () => {
   abrirAba('Credenciais', 'outra-pessoa');
   expect(screen.getByRole('button', { name: 'Desativar' })).toBeEnabled();

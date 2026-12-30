@@ -108,6 +108,18 @@ describe('CreateUserForm', () => {
     });
   });
 
+  it('should refuse a name longer than 120 characters, saying so', async () => {
+    render(<CreateUserForm />);
+    fillValidForm();
+    // 116 + espaço + "Souza" passam do limite, mesmo com cada parte dentro dele.
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'a'.repeat(116) } });
+
+    fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
+
+    expect(await screen.findByText('O nome completo pode ter até 120 caracteres')).toBeInTheDocument();
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
+
   it('should create a person with the perfis chosen', async () => {
     mockMutateAsync.mockResolvedValue({});
     render(<CreateUserForm />);
