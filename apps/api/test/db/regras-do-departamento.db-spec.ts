@@ -111,6 +111,11 @@ describe('Regras do departamento (Postgres)', () => {
       dataSource.manager.save(UserDepartment, { usuarioId: (await pessoa(true)).id, departamentoId, perfilId: PERFIL_PRONTO.CONSULTA })],
     ['uma pessoa desativada com perfil', 'PESSOAS', async (departamentoId) =>
       dataSource.manager.save(UserDepartment, { usuarioId: (await pessoa(false)).id, departamentoId, perfilId: PERFIL_PRONTO.CONSULTA })],
+    ['uma pessoa com Convite pendente', 'PESSOAS', async (departamentoId) => {
+      const { id } = await pessoa(true);
+      await dataSource.manager.update(User, { id }, { passwordHash: null, convitePendente: true });
+      return dataSource.manager.save(UserDepartment, { usuarioId: id, departamentoId, perfilId: PERFIL_PRONTO.CONSULTA });
+    }],
     ['um Arquivo', 'ARQUIVOS', (departamentoId) => criarArquivo.execute(dadosDoArquivo(departamentoId))],
     ['um Dossiê', 'DOSSIES', (departamentoId) => dataSource.manager.save(Dossie, { nome: 'Pasta', departamentoId })],
     ['um Documento', 'DOCUMENTOS', (departamentoId) => documento({ departamentoId })],
