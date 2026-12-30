@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import type { MeResponseDto } from '@ged/types';
 import { auth } from '@/lib/auth';
-import { fetchPerfil, PERFIL_TIMEOUT_MS } from '@/lib/perfil';
+import { perfilAoAbrir } from '@/lib/perfil-ao-abrir';
 import { abreConfiguracoes, temPermissaoDaEmpresa } from '@/lib/route-access';
 import { DepartmentSelectorClient, type SemDepartamento } from './_components/department-selector-client';
 
@@ -26,7 +26,7 @@ export default async function SelecionarDepartamentoPage() {
     redirect('/login');
   }
 
-  const perfil = await fetchPerfil(session.user.accessToken, AbortSignal.timeout(PERFIL_TIMEOUT_MS)).catch(() => null);
+  const perfil = await perfilAoAbrir(session.user.accessToken);
 
   // Com um departamento só não há o que escolher: a sessão já entrou nele.
   if (perfil?.departamentos.length === 1 && session.user.departamentoAtivo) {

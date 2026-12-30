@@ -9,7 +9,7 @@ import { perfilCom } from '../../../../test/perfil';
 import SelecionarDepartamentoPage from './page';
 
 jest.mock('@/lib/auth', () => ({ auth: jest.fn() }));
-jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() } }));
+jest.mock('@/lib/api-client', () => ({ ...jest.requireActual<object>('@/lib/api-client'), apiClient: { get: jest.fn() } }));
 jest.mock('next/navigation', () => ({
   redirect: jest.fn(),
   useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }),
