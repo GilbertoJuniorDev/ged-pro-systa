@@ -87,8 +87,16 @@ const aviso = (texto: string) => page.locator('[data-sonner-toast]').filter({ ha
 
 /** Abre a tela e busca o Documento, que pode não estar na primeira página. */
 async function abrir(rota: string): Promise<void> {
+  // Só se escreve com a lista carregada (antes, o campo é só o HTML do servidor) e só se segue com a resposta
+  // da busca: quando ela chega, a tabela recarrega e fecha o menu que estiver aberto.
+  const carregada = page.waitForResponse(
+    (r) => r.url().startsWith(apiUrl) && /\/documents(\/lixeira|\/exclusoes-pendentes)?\?/.test(r.url()),
+  );
   await page.goto(rota);
+  await carregada;
+  const buscada = page.waitForResponse((r) => r.url().startsWith(apiUrl) && r.url().includes('search='));
   await page.getByPlaceholder(/^Buscar/).first().fill(documento.nome);
+  await buscada;
 }
 
 /** O Documento aparece, com o selo, em dois Departamentos ativos diferentes. */

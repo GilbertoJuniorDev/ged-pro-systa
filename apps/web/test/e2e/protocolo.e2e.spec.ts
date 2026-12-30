@@ -65,7 +65,10 @@ async function anexar(name: string, mimeType = 'application/pdf', buffer = Buffe
 
 /** Formulário novo com tudo o que é obrigatório, menos onde guardar. */
 async function comecar(titulo: string): Promise<void> {
+  // Anexar antes de a tela estar viva se perde: os Tipos documentais só são pedidos por ela.
+  const viva = page.waitForResponse((r) => r.url().startsWith(apiUrl) && r.url().includes('/tipos-documentais'));
   await page.goto('/documents/upload');
+  await viva;
   await anexar(`${titulo}.pdf`);
   await expect(nome()).toHaveValue(titulo);
   await escolher(/^Tipo documental/, /./);
