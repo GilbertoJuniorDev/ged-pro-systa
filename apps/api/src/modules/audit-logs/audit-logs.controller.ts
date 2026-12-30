@@ -1,4 +1,5 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { JwtPayload } from '@ged/types';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -12,6 +13,8 @@ import {
 import { PessoasNaAuditoria } from './pessoas-na-auditoria';
 import { SigilososNaAuditoria } from './sigilosos-na-auditoria';
 
+@ApiTags('audit-logs')
+@ApiBearerAuth()
 @Controller('audit-logs')
 @UseGuards(JwtAuthGuard)
 @ExigePermissao('CONSULTAR_AUDITORIA')
@@ -23,6 +26,9 @@ export class AuditLogsController {
   ) {}
 
   @Get()
+  @ApiOperation({ summary: 'Consultar a Auditoria, com filtros e página' })
+  @ApiResponse({ status: 200, description: 'Registros; os de um item sigiloso que a pessoa não pode abrir vêm sem o item e sem os dados' })
+  @ApiResponse({ status: 403, description: 'Falta a permissão "Consultar Auditoria"' })
   async findAll(
     @Query() query: QueryAuditLogDto,
     @CurrentUser() user: JwtPayload,
