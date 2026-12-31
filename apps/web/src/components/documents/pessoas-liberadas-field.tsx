@@ -108,8 +108,8 @@ export function PessoasLiberadasField({ opcoes, autor, values, onChange, error }
       {opcoes && (
         <div aria-live="polite">
           <InfoNote>
-            {vaoAbrir.length > 0 && <p>{fraseDasLiberadas(vaoAbrir, euNaLista, abremPeloPerfil.length === 0)}</p>}
-            {abremPeloPerfil.length > 0 && <p>{fraseDosPerfis(abremPeloPerfil, vaoAbrir.length === 0)}</p>}
+            {vaoAbrir.length > 0 && <p>{fraseDasLiberadas(vaoAbrir, euNaLista, abremPeloPerfil.length + ocultas.length === 0)}</p>}
+            {abremPeloPerfil.length > 0 && <p>{fraseDosPerfis(abremPeloPerfil, vaoAbrir.length + ocultas.length === 0)}</p>}
             {autorFicaDeFora && (
               <p className="font-medium">{`${autor.nome}, que protocolou este documento, não vai mais poder abri-lo.`}</p>
             )}

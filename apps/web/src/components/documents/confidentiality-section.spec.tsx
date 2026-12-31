@@ -286,6 +286,16 @@ describe('ConfidentialitySection', () => {
 
       expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ accessUserIds: [ANA.id, CARLA.id, 'user-9'] }));
     });
+
+    it.each([
+      ['released', [ANA.id, 'user-9'], [], 'Você vai poder abrir este documento.'],
+      ['by perfil', ['user-9'], [ANA], 'Também abre, porque o perfil no departamento acessa os sigilosos: você.'],
+    ])('should not say that only I open it when someone not offered is released too (%s)', (_caso, liberados, abremSigilosos, frase) => {
+      opcoes({ abremSigilosos });
+      abrir(liberados);
+
+      expect(screen.getByText(frase)).toBeInTheDocument();
+    });
   });
 
   describe('Departamentos adicionais', () => {
