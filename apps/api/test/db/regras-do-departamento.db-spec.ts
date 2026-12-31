@@ -1,5 +1,7 @@
 import type { DataSource } from 'typeorm';
 import {
+  Ato,
+  ListagemEliminacao,
   Arquivo,
   ArquivoDepartment,
   Classe,
@@ -143,6 +145,16 @@ describe('Regras do departamento (Postgres)', () => {
     }],
     ['uma Classe restrita só a ele', 'CLASSES', async (departamentoId) =>
       dataSource.manager.save(ClasseDepartment, { classeId: (await classe()).id, departamentoId })],
+    ['uma Guia de Transferência', 'ATOS', (departamentoId) =>
+      dataSource.manager.save(Ato, {
+        tipo: 'TRANSFERENCIA', ano: 2098, sequencia: ++sequencia, departamentoId, departamentoNome: 'D',
+        registradoPorNome: 'P', registradoEm: new Date(),
+      })],
+    ['uma Listagem de eliminação', 'ATOS', (departamentoId) =>
+      dataSource.manager.save(ListagemEliminacao, {
+        ano: 2098, sequencia: ++sequencia, status: 'CANCELADA', departamentoId, departamentoNome: 'D',
+        montadaPorNome: 'P', montadaEm: new Date(),
+      })],
   ];
 
   it.each(USOS)('should refuse to remove it while there is %s, changing no row', async (_caso, uso, usar) => {
