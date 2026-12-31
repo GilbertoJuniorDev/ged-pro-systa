@@ -10,8 +10,9 @@ import { SomenteGed } from '../../modo-uso/exige-modo-uso.decorator';
 import { entregarPdf } from '../entregar-pdf';
 import { PaginaNoDepartamentoDto } from '../itens/dto/item-ref.dto';
 import { origemDoPedido } from '../origem-do-pedido';
-import { MontarListagemDto, RecusarListagemDto } from './dto/eliminacao.dto';
+import { ExecutarListagemDto, MontarListagemDto, RecusarListagemDto } from './dto/eliminacao.dto';
 import { EliminacaoService } from './eliminacao.service';
+import { ExecutarListagemUseCase } from './executar-listagem.use-case';
 import { PECAS_DA_LISTAGEM, type PecaDaListagem } from './pdf-da-listagem';
 
 const PECA = new ParseEnumPipe<Record<string, PecaDaListagem>>(Object.fromEntries(PECAS_DA_LISTAGEM.map((peca) => [peca, peca])));
@@ -22,7 +23,10 @@ const PECA = new ParseEnumPipe<Record<string, PecaDaListagem>>(Object.fromEntrie
 @UseGuards(JwtAuthGuard)
 @SomenteGed()
 export class EliminacaoController {
-  constructor(private readonly service: EliminacaoService) {}
+  constructor(
+    private readonly service: EliminacaoService,
+    private readonly execucao: ExecutarListagemUseCase,
+  ) {}
 
   @Get('itens')
   @ExigeDepartamento()
@@ -86,6 +90,19 @@ export class EliminacaoController {
   @ApiOperation({ summary: 'Publish the Edital: its deadline counts from today' })
   publicarEdital(@Param('id') id: string, @Req() req: HttpRequest, @CurrentUser() user: JwtPayload): Promise<ListagemDto> {
     return this.service.publicarEdital(id, user, origemDoPedido(req));
+  }
+
+  @Post('listagens/:id/executar')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Delete the items for good, all or none: never who assembled it' })
+  @ApiResponse({ status: 409, description: 'An item changed, or the Edital deadline has not passed; nothing was deleted' })
+  executar(
+    @Param('id') id: string,
+    @Req() req: HttpRequest,
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: ExecutarListagemDto,
+  ): Promise<ListagemDto> {
+    return this.execucao.executar(id, dto, user, origemDoPedido(req));
   }
 
   @Post('listagens/:id/cancelar')

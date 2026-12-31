@@ -62,6 +62,8 @@ import { AtosController } from '@/modules/gestao-documental/atos/atos.controller
 import { AtosService } from '@/modules/gestao-documental/atos/atos.service';
 import { AvaliacaoController } from '@/modules/gestao-documental/avaliacao/avaliacao.controller';
 import { AvaliacaoService } from '@/modules/gestao-documental/avaliacao/avaliacao.service';
+import { ConteudosEliminadosService } from '@/modules/gestao-documental/eliminacao/conteudos-eliminados.service';
+import { EXECUCAO_DE_ELIMINACAO, ExecutarListagemUseCase } from '@/modules/gestao-documental/eliminacao/executar-listagem.use-case';
 import { EliminacaoController } from '@/modules/gestao-documental/eliminacao/eliminacao.controller';
 import { EliminacaoService } from '@/modules/gestao-documental/eliminacao/eliminacao.service';
 import { ConfiguracaoDaAvaliacaoService } from '@/modules/company/avaliacao/configuracao-da-avaliacao.service';
@@ -175,6 +177,9 @@ export class AppDeDocumentos {
         AtosService,
         EliminacaoService,
         ConfiguracaoDaAvaliacaoService,
+        ExecutarListagemUseCase,
+        ConteudosEliminadosService,
+        { provide: EXECUCAO_DE_ELIMINACAO, useValue: false },
         NumeracaoRepository,
         ItensDaGestaoService,
         {

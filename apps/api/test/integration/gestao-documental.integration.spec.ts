@@ -42,6 +42,9 @@ describe('Gestão documental, os pedidos (integration)', () => {
     ['uma Listagem de um id malformado', ...lista('/eliminacao/listagens/1')],
     ['um PDF que não existe', ...lista(`/eliminacao/listagens/${ID}/pdf/guia`)],
     ['uma recusa sem motivo', 'post', `/eliminacao/listagens/${ID}/recusar`, { motivo: '  ' }],
+    ['uma execução sem os descartes', 'post', `/eliminacao/listagens/${ID}/executar`, { confirmacao: '01/2026' }],
+    ['um descarte sem método', 'post', `/eliminacao/listagens/${ID}/executar`, { confirmacao: '01/2026', descartes: [{ ...ITENS[0], metodo: ' ' }] }],
+    ['um método longo demais', 'post', `/eliminacao/listagens/${ID}/executar`, { confirmacao: '01/2026', descartes: [{ ...ITENS[0], metodo: 'x'.repeat(201) }] }],
     ['manter um id malformado', 'delete', '/avaliacao/envios/1', {}],
   ] as const)('should answer 400 to %s', async (_caso, metodo, caminho, corpo) => {
     await app.pedir(metodo, caminho, 'gestor no dono').send(corpo).expect(400);
@@ -66,6 +69,14 @@ describe('Gestão documental, os pedidos (integration)', () => {
       await app.pedir('post', `/eliminacao/listagens/${ID}/${acao}`, 'gestor no dono').expect(404);
     }
     await app.pedir('post', `/eliminacao/listagens/${ID}/recusar`, 'gestor no dono').send({ motivo: 'x' }).expect(404);
+  });
+
+  it('should refuse the execution while this version does not offer it', async () => {
+    const { body } = await app
+      .pedir('post', `/eliminacao/listagens/${ID}/executar`, 'Super Admin')
+      .send({ confirmacao: '01/2026', descartes: [{ ...ITENS[0], metodo: 'Fragmentação' }] })
+      .expect(409);
+    expect(body.error.message).toContain('ainda não está disponível');
   });
 
   it('should exist only in the GED', async () => {

@@ -113,7 +113,7 @@ describe('Eliminação: montar, decidir e publicar o Edital (Postgres)', () => {
       });
       expect(log.mock.calls).toEqual([[expect.objectContaining({
         acao: 'MONTAR_LISTAGEM', entidade: 'ListagemEliminacao', entidadeId: listagem.id,
-        dadosNovos: { numero: `01/${ANO}`, departamentoId: acervo.fin, itens: 3, documentos: 4 }, ...ORIGEM,
+        dadosNovos: { numero: `01/${ANO}`, departamentoId: acervo.fin, itens: 3 }, ...ORIGEM,
       })]]);
     });
 

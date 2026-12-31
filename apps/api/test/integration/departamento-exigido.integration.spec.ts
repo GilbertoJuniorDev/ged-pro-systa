@@ -85,6 +85,7 @@ const DE_ITEM = [
   'POST /eliminacao/listagens/:id/aprovar',
   'POST /eliminacao/listagens/:id/recusar',
   'POST /eliminacao/listagens/:id/edital',
+  'POST /eliminacao/listagens/:id/executar',
   'POST /eliminacao/listagens/:id/cancelar',
 ];
 

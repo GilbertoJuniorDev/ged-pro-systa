@@ -101,9 +101,7 @@ export class EliminacaoService {
         return { listagem, itens };
       },
     );
-    this.auditar('MONTAR_LISTAGEM', listagem, user, origem, {
-      itens: itens.length, documentos: itens.reduce((total, { documentos }) => total + documentos.length, 0),
-    });
+    this.auditar('MONTAR_LISTAGEM', listagem, user, origem, { itens: itens.length });
     return this.detalhe(listagem.id, user);
   }
 
