@@ -73,7 +73,8 @@ describe('CreatePerfis em uma instalação nova', () => {
     const semPerfil = PERMISSOES.map(({ codigo }) => codigo).filter(
       (codigo) => !Object.values(PRONTOS).some((codigos) => codigos.includes(codigo)),
     );
-    expect(semPerfil).toEqual(['ACESSAR_SIGILOSOS']);
+    // As duas da Eliminação são de uma migration posterior.
+    expect(semPerfil).toEqual(['MONTAR_ELIMINACAO', 'APROVAR_ELIMINACAO', 'ACESSAR_SIGILOSOS']);
   });
 
   it('should refuse a second perfil with the same nome in the same escopo', async () => {

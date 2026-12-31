@@ -79,6 +79,13 @@ export class Company {
   @Column({ name: 'modo_alterado_em', type: 'timestamptz', nullable: true })
   modoAlteradoEm!: Date | null;
 
+  /** A Eliminação só se executa depois do prazo do Edital de ciência. */
+  @Column({ name: 'edital_obrigatorio', type: 'boolean', default: true })
+  editalObrigatorio!: boolean;
+
+  @Column({ name: 'edital_prazo_dias', type: 'int', default: 30 })
+  editalPrazoDias!: number;
+
   /**
    * Coluna sentinel para garantir singleton.
    * Sempre 'X'; UNIQUE + CHECK garantem apenas 1 linha.
