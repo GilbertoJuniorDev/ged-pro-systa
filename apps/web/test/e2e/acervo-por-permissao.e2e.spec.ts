@@ -102,6 +102,8 @@ const campo = (onde: Locator, nome: string): Locator => onde.getByRole('button',
 
 async function buscar(rota: string, nome: string): Promise<void> {
   // Antes de a lista vir, o campo pode ser só o HTML do servidor, e o que se escreve nele se perde.
+  // Sai da tela anterior antes de esperar: um pedido dela ainda em curso contaria como a lista da nova.
+  await page.goto('about:blank');
   const carregada = page.waitForResponse((r) => r.url().startsWith(apiUrl) && /\/(arquivos|dossies|documents)\?/.test(r.url()));
   await page.goto(rota);
   await carregada;

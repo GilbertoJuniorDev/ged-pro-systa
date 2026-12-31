@@ -89,6 +89,8 @@ const aviso = (texto: string) => page.locator('[data-sonner-toast]').filter({ ha
 async function abrir(rota: string): Promise<void> {
   // Só se escreve com a lista carregada (antes, o campo é só o HTML do servidor) e só se segue com a resposta
   // da busca: quando ela chega, a tabela recarrega e fecha o menu que estiver aberto.
+  // Sai da tela anterior antes de esperar: um pedido dela ainda em curso contaria como a lista da nova.
+  await page.goto('about:blank');
   const carregada = page.waitForResponse(
     (r) => r.url().startsWith(apiUrl) && /\/documents(\/lixeira|\/exclusoes-pendentes)?\?/.test(r.url()),
   );
