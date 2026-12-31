@@ -12,7 +12,7 @@ import { BarraDeSelecao } from '../barra-de-selecao';
 import { enderecoDoItem } from '../item-da-gestao';
 import { chaveDoItem, cumpriuOPrazo, motivoDoImpedimento } from '../itens';
 import { useSelecaoDeItens } from '../use-selecao-de-itens';
-import { COLUNA_DECISAO, COLUNA_ENVIO, COLUNA_ITEM, COLUNAS_DA_REGRA } from './colunas-da-avaliacao';
+import { COLUNA_DECISAO, COLUNA_ENVIO, COLUNA_ITEM_A_AVALIAR, COLUNAS_DA_REGRA } from './colunas-da-avaliacao';
 import { DecidirDialog } from './decidir-dialog';
 
 const LIMIT = 20;
@@ -57,7 +57,7 @@ export function ListaDaAvaliacao({ aba }: { readonly aba: AbaAvaliacao }) {
       />
       <ListTable
         label="Itens para avaliar"
-        columns={[COLUNA_ITEM, saoEnviados && COLUNA_ENVIO, ...COLUNAS_DA_REGRA, COLUNA_DECISAO]}
+        columns={[COLUNA_ITEM_A_AVALIAR, saoEnviados && COLUNA_ENVIO, ...COLUNAS_DA_REGRA, COLUNA_DECISAO]}
         rows={data?.data}
         rowKey={chaveDoItem}
         rowLabel={({ nome }) => nome}

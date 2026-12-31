@@ -9,6 +9,7 @@ import { useAvaliar, useEnviarParaAvaliacao, useManterComoEsta } from './use-ava
 import { useClassificarEmLote } from './use-classificar-documentos';
 import { useDeleteDocument, useTransferDocument, useUpdateDocument } from './use-documents';
 import { useCreateDossie, useDeleteDossie, useEncerrarDossie, useReabrirDossie, useUpdateDossie } from './use-dossies';
+import { useAgirNaListagem, useMontarListagem } from './use-eliminacao';
 import { useAprovarExclusao } from './use-exclusao-pendente';
 import { useRestaurarDocumento } from './use-lixeira';
 
@@ -67,6 +68,8 @@ const CASOS: readonly Caso[] = [
   { ato: 'a document is sent to Avaliação', useAto: useEnviarParaAvaliacao, input: {}, mudam: ['avaliacao', ...DOCUMENTOS] },
   { ato: 'a sent document is kept', useAto: useManterComoEsta, input: 'x', mudam: ['avaliacao', ...DOCUMENTOS] },
   { ato: 'items are transferred or collected', useAto: useRegistrarAto, input: {}, mudam: ['atos', 'avaliacao', 'dossies', ...DOCUMENTOS, 'dashboard'] },
+  { ato: 'a Listagem is assembled', useAto: useMontarListagem, input: {}, mudam: ['listagens', 'avaliacao', 'atos', ...DOCUMENTOS] },
+  { ato: 'a Listagem is executed', useAto: () => useAgirNaListagem('l1'), input: { ato: 'executar' }, mudam: ['listagens', 'avaliacao', 'arquivos', 'dossies', ...DOCUMENTOS, 'dashboard'] },
   { ato: 'items are classified', useAto: () => useClassificarEmLote(), input: {}, mudam: ['dossies', ...DOCUMENTOS, 'fila'] },
   { ato: 'a Classe is changed', useAto: useUpdateClasse, input: { id: 'c1', payload: {} }, mudam: [...DOCUMENTOS, 'dashboard'] },
 ];

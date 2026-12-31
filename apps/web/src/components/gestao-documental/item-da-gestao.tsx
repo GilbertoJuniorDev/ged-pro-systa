@@ -1,4 +1,5 @@
 import type { ItemGestaoDto } from '@ged/types';
+import type { ListColumn } from '@/components/ui/list-table';
 import { formatarDataCivil } from '@/lib/utils';
 import { quantos } from '@/lib/quantos';
 import { DESTINACAO_ROTULO } from './itens';
@@ -12,6 +13,12 @@ export function DetalheDoItem({ item }: { readonly item: ItemGestaoDto }) {
   ].filter(Boolean);
   return <span className="text-xs text-muted-foreground tabular-nums">{partes.join(' · ')}</span>;
 }
+
+export const COLUNA_ITEM: ListColumn<ItemGestaoDto> = {
+  header: 'Item',
+  cell: ({ nome }) => nome,
+  note: (item) => <DetalheDoItem item={item} />,
+};
 
 /** Onde o item se abre no Acervo. */
 export const enderecoDoItem = ({ tipo, id }: ItemGestaoDto): string =>

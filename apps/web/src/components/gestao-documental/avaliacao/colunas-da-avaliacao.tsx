@@ -2,15 +2,14 @@ import type { ItemGestaoDto } from '@ged/types';
 import type { ListColumn } from '@/components/ui/list-table';
 import { formatarDataCivil } from '@/lib/utils';
 import { motivoDoImpedimento } from '../itens';
-import { DetalheDoItem, RegraAplicada, rotuloDaClasse } from '../item-da-gestao';
+import { COLUNA_ITEM, DetalheDoItem, RegraAplicada, rotuloDaClasse } from '../item-da-gestao';
 import { DecisaoRegistrada, QuemEQuando } from './decisao-registrada';
 
-/** Os que impedem a escolha já dizem o motivo na própria linha: aqui, só o que limita a decisão. */
+/** O que impede a escolha já sai na linha: aqui, só o que limita a decisão. */
 const limite = (item: ItemGestaoDto) => item.impedimento === 'GUARDA_ITENS_SEM_ACESSO' && motivoDoImpedimento(item);
 
-export const COLUNA_ITEM: ListColumn<ItemGestaoDto> = {
-  header: 'Item',
-  cell: ({ nome }) => nome,
+export const COLUNA_ITEM_A_AVALIAR: ListColumn<ItemGestaoDto> = {
+  ...COLUNA_ITEM,
   note: (item) => (
     <span className="flex flex-col gap-0.5">
       <DetalheDoItem item={item} />

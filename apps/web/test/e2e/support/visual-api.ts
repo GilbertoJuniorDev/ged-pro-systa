@@ -112,11 +112,13 @@ export async function connectApi(web: APIRequestContext): Promise<VisualApi> {
       const departamentoId =
         departmentId ?? (await request<MeResponseDto>('GET', '/auth/me', { token })).departamentos[0]?.id;
       const lista = `limit=100&departamentoId=${departamentoId ?? ''}`;
-      const [documentos, arquivos, dossies, usuarios] = await Promise.all([
+      const [documentos, arquivos, dossies, usuarios, listagens] = await Promise.all([
         request<Page<Item & { dossieId?: string | null }>>('GET', `/documents?${lista}`, { token }),
         request<Page<Item & { dossiesCount?: number }>>('GET', `/arquivos?${lista}`, { token }),
         request<Page<Item>>('GET', `/dossies?${lista}`, { token }),
         request<readonly Item[]>('GET', '/users', { token }),
+        // No RED a Eliminação não existe: a tela dela só fica sem item.
+        request<Page<Item>>('GET', `/eliminacao/listagens?${lista}`, { token }).catch(() => ({ data: [] })),
       ]);
       const documento = documentos.data.find((d) => d.dossieId) ?? documentos.data[0];
       return {
@@ -126,6 +128,7 @@ export async function connectApi(web: APIRequestContext): Promise<VisualApi> {
         dossieId: documento?.dossieId ?? dossies.data[0]?.id,
         // O próprio admin sempre existe; outro usuário mostra também os vínculos.
         usuarioId: choose(usuarios, (u) => u.id !== userId),
+        listagemId: listagens.data[0]?.id,
       };
     },
   };

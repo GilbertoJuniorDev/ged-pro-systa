@@ -7,19 +7,13 @@ import type { MenuAction } from '@/components/ui/action-menu';
 import { ListTable, type ListColumn } from '@/components/ui/list-table';
 import { Pagination } from '@/components/ui/pagination';
 import { BarraDeSelecao } from '../barra-de-selecao';
-import { DetalheDoItem, enderecoDoItem } from '../item-da-gestao';
+import { COLUNA_ITEM, enderecoDoItem } from '../item-da-gestao';
 import { chaveDoItem } from '../itens';
 import { useSelecaoDeItens } from '../use-selecao-de-itens';
 import { AtoRegistrado } from './ato-registrado';
 import { AtosEmitidos } from './atos-emitidos';
 import { RegistrarAtoDialog } from './registrar-ato-dialog';
 import { TEXTOS_DO_ATO } from './textos-do-ato';
-
-const COLUNA_ITEM: ListColumn<ItemGestaoDto> = {
-  header: 'Item',
-  cell: ({ nome }) => nome,
-  note: (item) => <DetalheDoItem item={item} />,
-};
 
 interface Props {
   readonly tipo: TipoAto;
