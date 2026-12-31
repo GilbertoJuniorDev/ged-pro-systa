@@ -37,6 +37,11 @@ describe('Gestão documental, os pedidos (integration)', () => {
     ['um ato sem itens', 'post', '/atos', { departamentoId: DONO, tipo: 'TRANSFERENCIA', itens: [] }],
     ['uma justificativa longa demais', 'post', '/atos', { departamentoId: DONO, tipo: 'TRANSFERENCIA', itens: ITENS, justificativa: 'x'.repeat(1001) }],
     ['um PDF de um id malformado', ...lista('/atos/1/pdf')],
+    ['uma página de Listagens que não existe', ...lista(`/eliminacao/listagens?departamentoId=${DONO}&page=0`)],
+    ['uma Listagem sem itens', 'post', '/eliminacao/listagens', { departamentoId: DONO, itens: [] }],
+    ['uma Listagem de um id malformado', ...lista('/eliminacao/listagens/1')],
+    ['um PDF que não existe', ...lista(`/eliminacao/listagens/${ID}/pdf/guia`)],
+    ['uma recusa sem motivo', 'post', `/eliminacao/listagens/${ID}/recusar`, { motivo: '  ' }],
     ['manter um id malformado', 'delete', '/avaliacao/envios/1', {}],
   ] as const)('should answer 400 to %s', async (_caso, metodo, caminho, corpo) => {
     await app.pedir(metodo, caminho, 'gestor no dono').send(corpo).expect(400);
@@ -55,11 +60,20 @@ describe('Gestão documental, os pedidos (integration)', () => {
     expect(lerPdf(body).texto).toContain('Guia de Transferência nº 07/2026');
   });
 
+  it('should answer 404 to a Listagem that does not exist, whatever is asked of it', async () => {
+    await app.pedir('get', `/eliminacao/listagens/${ID}`, 'gestor no dono').expect(404);
+    for (const acao of ['aprovar', 'edital', 'cancelar']) {
+      await app.pedir('post', `/eliminacao/listagens/${ID}/${acao}`, 'gestor no dono').expect(404);
+    }
+    await app.pedir('post', `/eliminacao/listagens/${ID}/recusar`, 'gestor no dono').send({ motivo: 'x' }).expect(404);
+  });
+
   it('should exist only in the GED', async () => {
     app.modoUso = 'RED';
 
     await app.pedir('get', `/avaliacao?departamentoId=${DONO}&aba=ELIMINACAO`, 'gestor no dono').expect(403);
     await app.pedir('post', '/avaliacao', 'gestor no dono').send({ itens: ITENS, decisao: 'ELIMINAR' }).expect(403);
     await app.pedir('get', `/atos/${ID}/pdf`, 'gestor no dono').expect(403);
+    await app.pedir('post', `/eliminacao/listagens/${ID}/aprovar`, 'gestor no dono').expect(403);
   });
 });

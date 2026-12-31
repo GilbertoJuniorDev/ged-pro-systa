@@ -62,6 +62,9 @@ import { AtosController } from '@/modules/gestao-documental/atos/atos.controller
 import { AtosService } from '@/modules/gestao-documental/atos/atos.service';
 import { AvaliacaoController } from '@/modules/gestao-documental/avaliacao/avaliacao.controller';
 import { AvaliacaoService } from '@/modules/gestao-documental/avaliacao/avaliacao.service';
+import { EliminacaoController } from '@/modules/gestao-documental/eliminacao/eliminacao.controller';
+import { EliminacaoService } from '@/modules/gestao-documental/eliminacao/eliminacao.service';
+import { ConfiguracaoDaAvaliacaoService } from '@/modules/company/avaliacao/configuracao-da-avaliacao.service';
 import { ITENS_DA_GESTAO_REPOSITORY, type ConsultaDeItens } from '@/modules/gestao-documental/itens/itens-da-gestao.repository';
 import { NumeracaoRepository } from '@/modules/gestao-documental/numeracao.repository';
 import { ItensDaGestaoService } from '@/modules/gestao-documental/itens/itens-da-gestao.service';
@@ -151,6 +154,7 @@ export class AppDeDocumentos {
         ClassificarDocumentosController,
         AvaliacaoController,
         AtosController,
+        EliminacaoController,
         DossiesController,
         ArquivosController,
         DashboardController,
@@ -169,6 +173,8 @@ export class AppDeDocumentos {
         ClassificarEmLoteUseCase,
         AvaliacaoService,
         AtosService,
+        EliminacaoService,
+        ConfiguracaoDaAvaliacaoService,
         NumeracaoRepository,
         ItensDaGestaoService,
         {

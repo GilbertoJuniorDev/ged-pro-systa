@@ -37,6 +37,9 @@ const NO_DEPARTAMENTO: readonly Trabalho[] = [
   { rota: 'GET /atos', soNoGed: true, corpo: { tipo: 'TRANSFERENCIA' } },
   { rota: 'GET /atos/itens', soNoGed: true, corpo: { tipo: 'TRANSFERENCIA' } },
   { rota: 'POST /atos', soNoGed: true, corpo: { tipo: 'TRANSFERENCIA' } },
+  { rota: 'GET /eliminacao/itens', soNoGed: true },
+  { rota: 'GET /eliminacao/listagens', soNoGed: true },
+  { rota: 'POST /eliminacao/listagens', soNoGed: true },
   { rota: 'GET /dashboard/summary' },
   { rota: 'POST /documents', corpo: { origem: 'NATO_DIGITAL', tipoDocumentalId: TIPO_DOCUMENTAL_ID } },
   { rota: 'POST /dossies', corpo: { nome: 'Contratos' } },
@@ -77,6 +80,12 @@ const DE_ITEM = [
   'POST /avaliacao/envios',
   'DELETE /avaliacao/envios/:documentId',
   'GET /atos/:id/pdf',
+  'GET /eliminacao/listagens/:id',
+  'GET /eliminacao/listagens/:id/pdf/:peca',
+  'POST /eliminacao/listagens/:id/aprovar',
+  'POST /eliminacao/listagens/:id/recusar',
+  'POST /eliminacao/listagens/:id/edital',
+  'POST /eliminacao/listagens/:id/cancelar',
 ];
 
 /** Da instalação inteira, nos controllers do Acervo. */
