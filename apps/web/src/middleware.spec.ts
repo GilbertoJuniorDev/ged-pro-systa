@@ -90,6 +90,19 @@ describe('middleware: Departamento ativo', () => {
     }
   });
 
+  it.each([
+    ['who only reads the Auditoria', ['CONSULTAR_AUDITORIA'], null],
+    ['who has no perfil at all', [], '/selecionar-departamento'],
+  ])('should open only the link to a Documento to %s, without a departamento', (_quem, permissoesDaEmpresa, auditoria) => {
+    const user = { permissoesDaEmpresa, departamentoAtivo: null, temDepartamentos: false, veDepartamentoInativo: false };
+
+    expect(destino('/documents/3f2504e0-4f89-41d3-9a0c-0305e82c3301', user)).toBeNull();
+    for (const path of ['/', '/documents', '/documents?dossie=d1', '/documents?arquivo=a1', '/documents/upload', '/documents/lixeira']) {
+      expect([path, destino(path, user)]).toEqual([path, '/selecionar-departamento']);
+    }
+    expect(destino('/admin/audit-logs', user)).toBe(auditoria);
+  });
+
   it('should leave Configurações open to an admin of an instance without departments', () => {
     const user = {
       permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], departamentoAtivo: null, temDepartamentos: false,

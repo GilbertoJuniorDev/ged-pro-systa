@@ -136,8 +136,8 @@ export function UserList() {
             cell: (user) => (
               <div className="flex items-center gap-3">
                 <UserInitials name={user.name} />
-                <div className="min-w-0">
-                  <p>
+                <div className="min-w-0 md:max-w-64">
+                  <p className="line-clamp-3 wrap-anywhere" title={user.name}>
                     {user.name}
                     {user.id === currentUserId && (
                       <span className="ml-2 text-xs font-normal text-muted-foreground">(você)</span>

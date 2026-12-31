@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { UserDto } from '@/types';
 import { useUpdateUser } from '@/hooks/use-users';
 import { Dialog } from '@/components/ui/dialog';
+import { nomeAEnviar, nomeEditadoSchema } from './nome-da-pessoa';
 import { PerfisDoUsuario } from './perfis-do-usuario/perfis-do-usuario';
 import {
   mesmosPerfis,
@@ -16,12 +17,10 @@ import {
   perfisEscolhidosSchema,
 } from './perfis-do-usuario/perfis-escolhidos';
 
-const editUserSchema = z.object({
-  name: z.string().min(2, 'Nome deve ter ao menos 2 caracteres'),
-  perfis: perfisEscolhidosSchema,
-});
+const editUserSchema = (nomeAtual: string) =>
+  z.object({ name: nomeEditadoSchema(nomeAtual), perfis: perfisEscolhidosSchema });
 
-type EditUserFormData = z.infer<typeof editUserSchema>;
+type EditUserFormData = z.infer<ReturnType<typeof editUserSchema>>;
 
 interface EditUserDialogProps {
   user: UserDto;
@@ -41,7 +40,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
     control,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<EditUserFormData>({
-    resolver: zodResolver(editUserSchema),
+    resolver: zodResolver(editUserSchema(user.name)),
     defaultValues: { name: user.name, perfis: atuais },
   });
 
@@ -50,7 +49,7 @@ export function EditUserDialog({ user, onClose }: EditUserDialogProps) {
       await mutateAsync({
         id: user.id,
         // Sem mudança, os perfis não vão: a API recusaria a quem não pode dá-los.
-        payload: { name: data.name, ...(mesmosPerfis(data.perfis, atuais) ? {} : data.perfis) },
+        payload: { name: nomeAEnviar(data.name), ...(mesmosPerfis(data.perfis, atuais) ? {} : data.perfis) },
       });
     } catch {
       return; // useUpdateUser já mostrou o erro; a janela fica aberta com os dados

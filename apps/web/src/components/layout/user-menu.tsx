@@ -42,7 +42,7 @@ export function UserMenu({ user, onLinkClick, compact = false }: UserMenuProps) 
   }, [isOpen, popoverRef]);
 
   const avatar = (
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-sidebar-highlight/40 bg-sidebar-accent text-sm font-bold text-sidebar-highlight">
+    <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full border border-sidebar-highlight/40 bg-sidebar-accent text-sm font-bold text-sidebar-highlight">
       {getInitials(user.name)}
     </span>
   );
@@ -57,12 +57,9 @@ export function UserMenu({ user, onLinkClick, compact = false }: UserMenuProps) 
     <div ref={containerRef} className="relative">
       {compact ? (
         <Tooltip label={menuLabel} disabled={isOpen}>
-          <button
-            {...triggerProps}
-            aria-label={menuLabel}
-            className={navItemClass(isOpen, 'mx-auto size-11 cursor-pointer justify-center')}
-          >
+          <button {...triggerProps} className={navItemClass(isOpen, 'mx-auto size-11 cursor-pointer justify-center')}>
             {avatar}
+            <span className="sr-only">{menuLabel}</span>
           </button>
         </Tooltip>
       ) : (

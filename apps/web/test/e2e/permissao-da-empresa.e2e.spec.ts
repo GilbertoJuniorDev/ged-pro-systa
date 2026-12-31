@@ -115,7 +115,10 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   try {
     if (apiUrl) await removerSetor();
-    for (const id of new Set(criados)) await comoAdmin('PATCH', `/users/${id}/status`, { isActive: false });
+    for (const id of new Set(criados)) {
+      await comoAdmin('PATCH', `/users/${id}`, { perfilEmpresaId: null, departamentos: [] });
+      await comoAdmin('PATCH', `/users/${id}/status`, { isActive: false });
+    }
     if (apiUrl) await removerPerfis(comoAdmin, PREFIXO);
   } finally {
     await dela?.close();

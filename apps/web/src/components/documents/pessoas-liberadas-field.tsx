@@ -33,7 +33,7 @@ export function PessoasLiberadasField({ opcoes, autor, values, onChange, error }
   const euId = user?.id ?? '';
   const pessoas = opcoes?.pessoas ?? [];
   const outras = values.filter((id) => id !== euId);
-  // Conta desativada não é oferecida, mas a já liberada continua.
+  // Conta desativada e, para quem não é um, Super Admin não são oferecidos, mas os já liberados continuam.
   const ocultas = opcoes ? outras.filter((id) => !pessoas.some((p) => p.id === id)) : [];
   const escolhidas = outras.filter((id) => !ocultas.includes(id));
 
@@ -80,8 +80,8 @@ export function PessoasLiberadasField({ opcoes, autor, values, onChange, error }
         {ocultas.length > 0 && (
           <p className="mt-1 text-xs text-muted-foreground">
             {ocultas.length === 1
-              ? 'Mais 1 usuário desativado continua liberado.'
-              : `Mais ${ocultas.length} usuários desativados continuam liberados.`}
+              ? 'Mais 1 usuário, que não aparece nesta lista, continua liberado.'
+              : `Mais ${ocultas.length} usuários, que não aparecem nesta lista, continuam liberados.`}
           </p>
         )}
       </div>

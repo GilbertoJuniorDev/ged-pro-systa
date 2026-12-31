@@ -8,15 +8,14 @@ import { useRouter } from 'next/navigation';
 import type { UserDto } from '@/types';
 import { useUpdateUser } from '@/hooks/use-users';
 import { PessoaFisicaForm } from '@/components/admin/pessoa-fisica/pessoa-fisica-form';
+import { nomeAEnviar, nomeEditadoSchema } from '@/components/admin/nome-da-pessoa';
 import { StatusDaConta } from '@/components/admin/status-da-conta';
 import { usePhysicalPerson } from '@/hooks/use-physical-person';
 import { PerfisTab } from './perfis-tab';
 
-const editSchema = z.object({
-  name: z.string().min(2, 'Mínimo 2 caracteres'),
-});
+const editSchema = (nomeAtual: string) => z.object({ name: nomeEditadoSchema(nomeAtual, 'Mínimo 2 caracteres') });
 
-type EditFormData = z.infer<typeof editSchema>;
+type EditFormData = z.infer<ReturnType<typeof editSchema>>;
 
 type TabId = 'pessoa-fisica' | 'perfis' | 'credenciais';
 
@@ -52,13 +51,13 @@ function DadosTab({ user }: { user: UserDto }) {
     handleSubmit,
     formState: { errors },
   } = useForm<EditFormData>({
-    resolver: zodResolver(editSchema),
+    resolver: zodResolver(editSchema(user.name)),
     defaultValues: { name: user.name },
   });
 
   function onSubmit(data: EditFormData) {
     updateUser.mutate(
-      { id: user.id, payload: { name: data.name } },
+      { id: user.id, payload: { name: nomeAEnviar(data.name) } },
       { onSuccess: () => router.refresh() }, // o nome no título e no menu vem do servidor
     );
   }

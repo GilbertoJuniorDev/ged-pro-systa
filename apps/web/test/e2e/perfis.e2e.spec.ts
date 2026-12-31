@@ -73,8 +73,7 @@ async function medir(nome: string): Promise<void> {
       }, theme);
       const caso = `perfis-${nome}--${width}--${theme}`;
       expect(await measureOverflow(page), caso).toBeNull();
-      // Fora, uma regra que o `ActionMenu` descumpre em toda tela: o motivo é descrição, não nome.
-      const axe = await new AxeBuilder({ page }).include(conteudo).disableRules(['label-content-name-mismatch']).analyze();
+      const axe = await new AxeBuilder({ page }).include(conteudo).analyze();
       expect(axe.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`)), caso).toEqual([]);
       await page.screenshot({ path: path.join(VISUAL_OUT_DIR, `${caso}.png`) });
     }

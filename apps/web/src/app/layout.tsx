@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/providers/theme-provider';
 import { ThemeAwareToaster } from '@/providers/theme-aware-toaster';
 import { QueryProvider } from '@/providers/query-provider';
 import { NavigationProvider } from '@/providers/navigation-provider';
+import { DigitadoAntes } from '@/providers/digitado-antes';
 import { ErrorTrackingProvider } from '@/providers/error-tracking-provider';
 import { SessionExpiryProvider } from '@/providers/session-expiry-provider';
 import { getSystemAppearance } from '@/lib/appearance';
@@ -39,6 +40,7 @@ export default async function RootLayout({
         <style id="ged-theme-vars" dangerouslySetInnerHTML={{ __html: themeCss }} />
       </head>
       <body className="font-sans">
+        <DigitadoAntes />
         <SessionProvider session={session}>
           <ThemeProvider>
             <QueryProvider>

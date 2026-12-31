@@ -14,6 +14,23 @@ interface ReleaseNote {
 const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     changes: [
+      'Depois desta atualização, todos precisam entrar de novo uma vez.',
+      'Perfis no lugar das permissões individuais, que deixam de valer: cada pessoa passa a ter um perfil em cada departamento (Gestor documental, Protocolista ou Consulta) e, se for o caso, um perfil da empresa (Administrador ou Auditor). O que ela pode fazer depende do perfil no departamento do item, e a tela mostra só as ações permitidas.',
+      'Quem já era administrador vira Administrador. As demais pessoas começam como Consulta em cada departamento que já tinham: para protocolar, editar ou excluir, peça ao Administrador o perfil adequado.',
+      'Todo documento novo precisa de um departamento: ele entra no departamento em que você está trabalhando.',
+      'Nova tela "Perfis e permissões", para ajustar os perfis prontos e criar outros. Ninguém altera os próprios perfis nem concede o que não tem.',
+      'Documentos sigilosos, também os que já existem, não abrem mais automaticamente para o Administrador nem para o Super Admin: só com liberação individual, que agora inclui baixar o arquivo, ou com a permissão "Acessar sigilosos", que nenhum perfil pronto traz. Quem foi liberado abre o documento pelo link, mesmo sem perfil em um departamento.',
+      'Listas, indicadores e cadastros do Acervo mostram só o departamento em que você está trabalhando. A seleção mostra o seu perfil e as pendências de cada um. Com mais de 8 departamentos, ela e a lista de "Trocar departamento" têm busca.',
+      'Arquivos e documentos podem ser compartilhados com outro departamento para Leitura ou para Edição, e aparecem nas listas dos dois; no outro departamento, um selo diz quem compartilhou.',
+      'Pessoas novas recebem um Convite por e-mail e criam a própria senha; o administrador não define mais senhas.',
+      'O cadastro de pessoas não pede mais data de nascimento, sexo, endereço nem telefone, e o CPF passa a ser opcional. A lista de usuários mostra os departamentos e o último acesso.',
+      'Departamentos têm Responsável. A sigla não muda depois do primeiro Arquivo, só se remove um departamento vazio, e um departamento inativo deixa o que guarda só para leitura.',
+      'A Auditoria abre para quem tem "Consultar Auditoria", registra quem concedeu ou retirou cada perfil e oculta os dados de um documento sigiloso de quem não pode abri-lo.',
+    ],
+  },
+  {
+    date: '2026-12-24',
+    changes: [
       'Dois modos de uso: RED, para guardar, organizar e encontrar documentos, e GED, que acrescenta prazos de guarda e Destinação.',
       'Plano de Classificação em árvore. No RED ele se chama Categorias e é opcional.',
       'No GED, Tabela de Temporalidade com histórico de versões e telas para classificar em lote, transferir documentos e aprovar exclusões.',

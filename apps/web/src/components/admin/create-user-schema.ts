@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { NOME_PESSOA_MAX } from '@ged/types';
 import { isValidCpf } from '@ged/utils';
+import { NOME_LONGO_DEMAIS } from './nome-da-pessoa';
 import { perfisEscolhidosSchema } from './perfis-do-usuario/perfis-escolhidos';
 
 const pessoaFisicaSchema = z.object({
@@ -14,7 +16,11 @@ const pessoaFisicaSchema = z.object({
 
 export const createUserSchema = z.object({
   email: z.string().email('E-mail inválido'),
-  pessoaFisica: pessoaFisicaSchema,
+  // A conta guarda o nome completo, e é ele que tem o limite.
+  pessoaFisica: pessoaFisicaSchema.superRefine(({ nome, sobrenome }, ctx) => {
+    if (`${nome} ${sobrenome}`.length <= NOME_PESSOA_MAX) return;
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['sobrenome'], message: NOME_LONGO_DEMAIS });
+  }),
   perfis: perfisEscolhidosSchema,
 });
 

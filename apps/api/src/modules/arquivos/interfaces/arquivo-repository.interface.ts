@@ -108,11 +108,16 @@ export interface IArquivoRepository {
   // Algum documento de um Dossiê do Arquivo, mesmo na Lixeira, que a pessoa não vê?
   temDocumentoOculto(arquivoId: string, acesso: Acesso): Promise<boolean>;
   // Usuário ativo com este id, ou null. `departamentoIds` restringe a usuários vinculados a
-  // algum destes departamentos; null = sem restrição (quem acessa todos).
+  // algum destes departamentos; null = sem restrição (quem acessa todos). O Super Admin só entra com
+  // `comSuperAdmin`: quando quem pede também é um.
   findResponsavel(
     id: string,
     departamentoIds: readonly string[] | null,
+    comSuperAdmin: boolean,
   ): Promise<ResponsavelArquivo | null>;
   // Usuários ativos, por nome: as opções de responsável (mesma restrição de findResponsavel).
-  findResponsaveisDisponiveis(departamentoIds: readonly string[] | null): Promise<ResponsavelArquivo[]>;
+  findResponsaveisDisponiveis(
+    departamentoIds: readonly string[] | null,
+    comSuperAdmin: boolean,
+  ): Promise<ResponsavelArquivo[]>;
 }

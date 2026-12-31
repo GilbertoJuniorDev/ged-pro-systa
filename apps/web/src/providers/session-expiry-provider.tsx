@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { Session } from 'next-auth';
 import { getCsrfToken, getSession, useSession } from 'next-auth/react';
 import { setUnauthorizedHandler } from '@/lib/api-client';
+import { recarregarEm } from '@/lib/recarregar';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
 
 /** Rotas que NUNCA devem exibir a tela de sessão expirada. */
@@ -85,6 +86,16 @@ async function tokenRenovado(recusado: string | undefined): Promise<string | und
   return dono !== undefined && dono === donoDoToken(novo) ? novo : undefined;
 }
 
+/** O servidor confirma que não há sessão? Uma falha de rede também a faz parecer acabada, e não conta. */
+async function sessaoAcabou(): Promise<boolean> {
+  try {
+    const resposta = await fetch('/api/auth/session', { cache: 'no-store' });
+    return resposta.ok && (await resposta.json()) === null;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Guard client-side da sessão expirada. Renderiza `null` — somente efeito colateral.
  *
@@ -92,7 +103,10 @@ async function tokenRenovado(recusado: string | undefined): Promise<string | und
  * sem flash); este cobre a aba parada, que não navega e por isso nunca passa por lá.
  */
 export function SessionExpiryProvider(): null {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+  /** De quem é o que esta aba mostra. */
+  const dono = useRef<string | undefined>(undefined);
+  const pessoa = session?.user?.id;
   const router = useRouter();
   const pathname = usePathname();
   const exempt = isExempt(pathname);
@@ -112,6 +126,19 @@ export function SessionExpiryProvider(): null {
       router.replace(SESSION_EXPIRED_ROUTE);
     }
   }, [session?.error, exempt, router]);
+
+  // Sair, ou entrar com outra conta, em outra aba: o next-auth avisa esta, que não navegaria sozinha.
+  useEffect(() => {
+    if (exempt) return;
+    if (status === 'authenticated' && pessoa) {
+      if (dono.current && dono.current !== pessoa) recarregarEm('/');
+      dono.current = pessoa;
+    } else if (status === 'unauthenticated' && dono.current) {
+      void sessaoAcabou().then((acabou) => {
+        if (acabou) recarregarEm('/login');
+      });
+    }
+  }, [status, pessoa, exempt]);
 
   return null;
 }

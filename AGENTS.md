@@ -39,7 +39,7 @@ cp .env.example .env  &&  pnpm install  &&  pnpm docker:dev  &&  pnpm db:migrate
 pnpm lint  &&  pnpm type-check  &&  pnpm test
 
 # Escopo por pacote
-pnpm --filter=api <script>        # dev | build | test | test:cov | test:e2e
+pnpm --filter=api <script>        # dev | build | test | test:cov | test:db
 pnpm --filter=web <script>
 pnpm --filter=@ged/database db:migrate | db:migrate:revert
 

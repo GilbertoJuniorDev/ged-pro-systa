@@ -78,9 +78,23 @@ describe('Sobre', () => {
     const notas = screen.getByRole('region', { name: 'Notas de versão' });
     const titulos = [...notas.querySelectorAll('h3')].map((h) => h.textContent);
     expect(titulos[0]).toBe('Atualização mais recente');
-    expect(titulos[1]).toBe('20/11/2026');
+    expect(titulos[1]).toBe('24/12/2026');
+    expect(titulos[2]).toBe('20/11/2026');
     expect(titulos.at(-1)).toBe('21/05/2026');
     expect(notas).not.toHaveTextContent(/gerenciamento de documentos e categorias|jwt|token/i);
+  });
+
+  it('should tell what changes with the perfis, and that everyone signs in again', () => {
+    abrirComo(false);
+
+    const notas = screen.getByRole('region', { name: 'Notas de versão' });
+    expect(notas).toHaveTextContent(/perfil em cada departamento/);
+    expect(notas).toHaveTextContent(/Consulta em cada departamento que já tinha/);
+    expect(notas).toHaveTextContent(/entrar de novo/);
+    expect(notas).toHaveTextContent(/Convite/);
+    expect(notas).toHaveTextContent(/permissões individuais, que deixam de valer/);
+    expect(notas).toHaveTextContent(/Todo documento novo precisa de um departamento/);
+    expect(notas).toHaveTextContent(/nem para o Super Admin/);
   });
 
   it('should not guess a version when the API does not answer', async () => {

@@ -1,6 +1,6 @@
 # RED/GED: backlog funcional
 
-**Situação:** em andamento. A parte visual foi entregue em 24/12/2026. O bloco 1 virou spec; os demais aguardam a vez.
+**Situação:** em andamento. A parte visual foi entregue em 24/12/2026 e o bloco 1 também está entregue; os demais aguardam a vez.
 
 **Origem:** *Systa GED Pro: Especificação de ajustes RED e GED v1.0*. Os IDs (AV-01, EL-02...) são os do PDF. O vocabulário é o do [GLOSSARY.md](../../GLOSSARY.md).
 
@@ -16,7 +16,7 @@ A coluna "Hoje" foi conferida por leitura do código na branch `integration/spec
 
 | # | Bloco | Depende de | Por que nesta posição |
 |---|---|---|---|
-| 1 | Perfis e contexto de departamento (**em spec**) | nada | Quase todos os outros blocos precisam de permissões por departamento |
+| 1 | Perfis e contexto de departamento (**entregue**) | nada | Quase todos os outros blocos precisam de permissões por departamento |
 | 2 | Auditoria | nada | As ações dos blocos 3 a 6 precisam ficar registradas |
 | 3 | Gestão documental (Avaliação, Recolhimento, Eliminação) | 1, 2 | É o núcleo do GED |
 | 4 | Detalhe do documento e Protocolo | 2 | Visualização e versões precisam de auditoria |
@@ -29,6 +29,8 @@ A coluna "Hoje" foi conferida por leitura do código na branch `integration/spec
 Cada bloco deve virar uma spec própria.
 
 ## 1. Perfis e contexto de departamento
+
+**Entregue.** A coluna "Hoje" desta tabela descreve o sistema antes da entrega. Das permissões de US-04, "montar listagem de eliminação" e "aprovar eliminação" entram com as telas, no bloco 3.
 
 | ID | O que fazer | Hoje |
 |---|---|---|

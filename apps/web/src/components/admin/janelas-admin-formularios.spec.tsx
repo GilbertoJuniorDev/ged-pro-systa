@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { apiClient } from '@/lib/api-client';
 import { CreateDepartamentoDialog } from './departamentos/create-departamento-dialog';
 import { EditDepartamentoDialog } from './departamentos/edit-departamento-dialog';
+import type { UserDto } from '@/types';
 import { EditUserDialog } from './edit-user-dialog';
 import { LocalFormDialog } from './enderecamento/local-form-dialog';
 import { PerfilFormDialog } from './perfis/perfil-form-dialog';
@@ -235,6 +236,18 @@ describe.each(CASOS)('janela de administração: $nome', (caso) => {
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(aviso()).not.toBeInTheDocument();
   });
+});
+
+it('should save the perfis of who already has a longer name, without sending the name', async () => {
+  const caso = CASOS.find(({ nome }) => nome === 'editar usuário');
+  if (!caso) throw new Error('Falta o caso de editar usuário.');
+  const user = { ...(caso.janela.props as { user: UserDto }).user, name: 'a'.repeat(200) };
+  api.patch.mockResolvedValue({});
+  await abrir({ ...caso, janela: <EditUserDialog user={user} onClose={onClose} /> });
+
+  clicar('Salvar');
+
+  await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/users/u1', {}, expect.anything()));
 });
 
 it('should show the current status of the departamento and send the change', async () => {

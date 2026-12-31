@@ -35,7 +35,7 @@ pnpm clean            # Limpa cache Turborepo + remove todos os node_modules
 pnpm --filter=api dev
 pnpm --filter=api build
 pnpm --filter=api test
-pnpm --filter=api test:e2e
+pnpm --filter=api test:db
 
 # Somente Web
 pnpm --filter=web dev

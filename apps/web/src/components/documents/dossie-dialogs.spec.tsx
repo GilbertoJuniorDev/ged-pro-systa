@@ -175,6 +175,33 @@ describe('EditDossieDialog', () => {
     expect(mutate.mock.calls[0][0]).toMatchObject({ id: 'dossie-1', payload: { classeId: ATAS } });
   });
 
+  it('num Dossiê encerrado, a Classe e o Arquivo são só leitura, com o motivo, e o resto salva', async () => {
+    render(<EditDossieDialog dossie={{ ...dossie, status: 'ENCERRADO' }} onClose={jest.fn()} />);
+
+    expect(screen.queryByRole('button', { name: 'Categoria (opcional)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Arquivo' })).not.toBeInTheDocument();
+    expect(screen.getByText('01.1 — Contratos')).toBeInTheDocument();
+    expect(screen.getAllByText('Dossiê encerrado: reabra o Dossiê para mudar.')).toHaveLength(2);
+
+    fireEvent.change(screen.getByDisplayValue('Contrato 42'), { target: { value: 'Contrato 43' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1));
+    const { payload } = mutate.mock.calls[0][0];
+    expect(payload).toMatchObject({ nome: 'Contrato 43', arquivoId: null });
+    expect(payload.classeId).toBeUndefined();
+  });
+
+  it('num Arquivo encerrado, a Classe e o Arquivo de um Dossiê aberto são só leitura, com o motivo', () => {
+    const arquivo = { id: 'a1', codigo: 'FIN-2026-001', nome: 'Contratos de 2026', status: 'ENCERRADO' } as const;
+    render(<EditDossieDialog dossie={{ ...dossie, arquivoId: 'a1', arquivo }} onClose={jest.fn()} />);
+
+    expect(screen.queryByRole('button', { name: 'Categoria (opcional)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Arquivo' })).not.toBeInTheDocument();
+    expect(screen.getByText('FIN-2026-001 — Contratos de 2026')).toBeInTheDocument();
+    expect(screen.getAllByText('Arquivo encerrado: reabra o Arquivo para mudar.')).toHaveLength(2);
+  });
+
   it('mostra o Interessado atual e permite removê-lo', async () => {
     render(
       <EditDossieDialog

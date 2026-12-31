@@ -176,8 +176,8 @@ export class ArquivosService {
   // Quem não acessa todos os departamentos só escolhe entre os colegas dos seus: a lista não expõe
   // as demais pessoas.
   async findResponsaveisDisponiveis(user: JwtPayload): Promise<ResponsavelArquivo[]> {
-    const permitidos = departamentosQueVe(await this.acessoDeQuemGerencia(user));
-    return this.arquivoRepository.findResponsaveisDisponiveis(permitidos);
+    const acesso = await this.acessoDeQuemGerencia(user);
+    return this.arquivoRepository.findResponsaveisDisponiveis(departamentosQueVe(acesso), acesso.superAdmin);
   }
 
   // Os ativos, para compartilhar um Arquivo com eles.
@@ -204,7 +204,8 @@ export class ArquivosService {
       await this.enderecamentoService.assertExiste(data.enderecamentoId);
     }
     if (!data.responsavelId) return;
-    if (!(await this.arquivoRepository.findResponsavel(data.responsavelId, departamentosQueVe(acesso)))) {
+    const { superAdmin } = acesso;
+    if (!(await this.arquivoRepository.findResponsavel(data.responsavelId, departamentosQueVe(acesso), superAdmin))) {
       throw new BadRequestException('Responsável não encontrado, inativo ou fora dos seus departamentos');
     }
   }

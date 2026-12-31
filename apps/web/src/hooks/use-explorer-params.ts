@@ -149,7 +149,10 @@ export function useExplorerParams(): {
     if (opts.mode === 'push') {
       router.push(url);
     } else {
-      router.replace(url, { scroll: false });
+      // Filtro, busca e página mudam só o endereço, sem navegar. `router.replace` com
+      // `scroll: false` voltava ao topo e levava o foco ao <main> quando o Next reaproveitava
+      // uma página pré-carregada sem os filtros, porque nesse caminho ele ignora a opção.
+      window.history.replaceState(null, '', url);
     }
   }
 

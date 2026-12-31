@@ -702,7 +702,7 @@ export interface DossieDto {
   readonly departamentoId: string;
   readonly arquivoId: string | null;
   // Só na lista; nulo também quando o usuário não pode abrir o Arquivo.
-  readonly arquivo?: Pick<ArquivoDto, 'id' | 'codigo' | 'nome'> | null;
+  readonly arquivo?: Pick<ArquivoDto, 'id' | 'codigo' | 'nome' | 'status'> | null;
   readonly nivelAcesso: NivelAcesso;
   readonly interessadoNome: string | null;
   // CPF/CNPJ só com dígitos.
@@ -741,6 +741,9 @@ export interface ClassificacaoEmLoteResult {
 
 // Limite de Dossiês, e também de Documentos, num lote.
 export const MAX_ITENS_POR_LOTE = 200;
+
+/** O maior nome de uma pessoa, no cadastro e na edição. */
+export const NOME_PESSOA_MAX = 120;
 
 // Por que um item da fila, que a pessoa vê, não pode ser classificado agora. SEM_PERMISSAO: falta
 // "Classificar" no departamento dele. SEM_ALCANCE: não tem departamento, e a pessoa não pode dar-lhe um.

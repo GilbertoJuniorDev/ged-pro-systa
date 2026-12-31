@@ -153,6 +153,35 @@ describe('Dados pessoais (integration)', () => {
     });
   });
 
+  describe('tamanho do nome da pessoa', () => {
+    const LONGO = 'a'.repeat(121);
+    const NO_LIMITE = 'a'.repeat(120);
+    const pessoa = { nome: 'Ana', sobrenome: 'Souza' };
+
+    it('should register a 120 character name and refuse a longer one, saving nothing', async () => {
+      const contas = banco.linhas(User).length;
+      const corpo = { email: 'longo@ged.local', pessoaFisica: pessoa };
+
+      await http('post', '/users', { ...corpo, name: LONGO }).expect(400);
+      await http('post', '/users', { ...corpo, name: 'Ana Souza', pessoaFisica: { ...pessoa, nome: LONGO } }).expect(400);
+      await http('post', '/users', { ...corpo, name: 'Ana Souza', pessoaFisica: { ...pessoa, sobrenome: LONGO } }).expect(400);
+      expect(banco.linhas(User)).toHaveLength(contas);
+      expect(pessoas()).toEqual([]);
+
+      await http('post', '/users', { ...corpo, name: NO_LIMITE }).expect(201);
+    });
+
+    it('should refuse a longer name when editing', async () => {
+      await http('patch', `/users/${ANA}`, { name: LONGO }).expect(400);
+      await http('post', `/users/${ANA}/physical-person`, { ...pessoa, nome: LONGO }).expect(400);
+      await http('post', `/users/${ANA}/physical-person`, pessoa).expect(201);
+      await http('patch', `/users/${ANA}/physical-person`, { nome: LONGO }).expect(400);
+      await http('patch', `/users/${ANA}/physical-person`, { sobrenome: LONGO }).expect(400);
+
+      expect(pessoas().map(({ nome, sobrenome }) => [nome, sobrenome])).toEqual([['Ana', 'Souza']]);
+    });
+  });
+
   describe('dados pessoais de um usuário', () => {
     const rota = (userId: string) => `/users/${userId}/physical-person`;
 

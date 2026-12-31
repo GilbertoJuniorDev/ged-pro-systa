@@ -6,14 +6,15 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { formatCpf, isValidCpf, stripCpfMask } from '@ged/utils';
 import type { PhysicalPersonDto } from '@/types';
+import { nomeAEnviar, nomeEditadoSchema } from '../nome-da-pessoa';
 import { useCreatePhysicalPerson, useUpdatePhysicalPerson } from '@/hooks/use-physical-person';
 
 // CPF opcional. O já guardado (`cpfAtual`) não é conferido de novo: cadastros antigos podem ter um
 // que não confere, e isso não pode impedir de editar o resto.
-const criarSchema = (cpfAtual: string) =>
+const criarSchema = (cpfAtual: string, nomeAtual: string, sobrenomeAtual: string) =>
   z.object({
-    nome: z.string().min(2, 'Mínimo 2 caracteres'),
-    sobrenome: z.string().min(2, 'Mínimo 2 caracteres'),
+    nome: nomeEditadoSchema(nomeAtual, 'Mínimo 2 caracteres'),
+    sobrenome: nomeEditadoSchema(sobrenomeAtual, 'Mínimo 2 caracteres'),
     cpf: z.string().refine((valor) => {
       const digitos = stripCpfMask(valor);
       return digitos === '' || digitos === cpfAtual || isValidCpf(digitos);
@@ -32,7 +33,12 @@ export function PessoaFisicaForm({ userId, existingData }: Props) {
   const update = useUpdatePhysicalPerson(userId);
   const isPending = create.isPending || update.isPending;
   const cpfAtual = stripCpfMask(existingData?.cpf ?? '');
-  const resolver = useMemo(() => zodResolver(criarSchema(cpfAtual)), [cpfAtual]);
+  const nomeAtual = existingData?.nome ?? '';
+  const sobrenomeAtual = existingData?.sobrenome ?? '';
+  const resolver = useMemo(
+    () => zodResolver(criarSchema(cpfAtual, nomeAtual, sobrenomeAtual)),
+    [cpfAtual, nomeAtual, sobrenomeAtual],
+  );
 
   const {
     register,
@@ -63,7 +69,7 @@ export function PessoaFisicaForm({ userId, existingData }: Props) {
     const digitos = stripCpfMask(cpf);
     const novoCpf = digitos === '' ? null : digitos;
     if (existingData) {
-      update.mutate({ nome, sobrenome, ...(digitos !== cpfAtual && { cpf: novoCpf }) });
+      update.mutate({ nome: nomeAEnviar(nome), sobrenome: nomeAEnviar(sobrenome), ...(digitos !== cpfAtual && { cpf: novoCpf }) });
     } else {
       create.mutate({ nome, sobrenome, cpf: novoCpf });
     }

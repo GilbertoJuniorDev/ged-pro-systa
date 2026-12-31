@@ -32,6 +32,7 @@ const TOTAIS = { total: 45, validos: 38, vencidos: 7, confidenciais: 12, usaClas
 const get = jest.mocked(apiClient.get);
 const post = jest.mocked(apiClient.post);
 const replace = jest.fn();
+const replaceState = jest.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
 let respostas: Record<string, unknown>;
 
 function abrir(search: string, modoUso: 'RED' | 'GED' = 'GED') {
@@ -156,13 +157,13 @@ describe('Filtros dos documentos', () => {
     abrir('view=documentos&page=2');
     fireEvent.click(screen.getByRole('button', { name: 'Dossiê' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Processo 1' }));
-    expect(replace).toHaveBeenCalledWith(`/documents?view=documentos&filtroDossie=${DOSSIE.id}`, { scroll: false });
+    expect(replaceState).toHaveBeenCalledWith(null, '', `/documents?view=documentos&filtroDossie=${DOSSIE.id}`);
   });
 
   it('Limpar filtros tira todos, e mantém a busca', () => {
     abrir(`view=documentos&q=nota&filtroDossie=${DOSSIE.id}&classe=${CLASSE.id}&fase=CORRENTE&conf=RESTRITO&validade=VALIDOS`);
     fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
-    expect(replace).toHaveBeenCalledWith('/documents?view=documentos&q=nota', { scroll: false });
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/documents?view=documentos&q=nota');
   });
 
   it('em Avulsos, a lista e os totais usam o mesmo escopo, sem filtro de Dossiê', () => {

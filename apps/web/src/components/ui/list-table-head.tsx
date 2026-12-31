@@ -3,7 +3,7 @@ import { Checkbox } from './checkbox';
 import type { ListColumn } from './list-table';
 import { PINNED, PINNED_TINT } from './list-table-row';
 
-const HEADER = 'px-4 py-3 text-xs font-medium tracking-wider text-muted-foreground uppercase';
+const HEADER = 'px-3 py-3 lg:px-4 text-xs font-medium tracking-wider text-muted-foreground uppercase';
 
 interface SelectAll {
   readonly label: string;

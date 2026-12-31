@@ -40,6 +40,7 @@ const DOSSIE = {
 
 const api = jest.mocked(apiClient);
 const replace = jest.fn();
+const replaceState = jest.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
 let respostas: Record<string, unknown>;
 const pagina = (...itens: unknown[]) => ({ data: itens, total: itens.length, page: 1, limit: 20 });
 
@@ -387,7 +388,7 @@ describe('Dentro de um Arquivo, no Acervo', () => {
     await acoesDe('Contratos');
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remover' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remover' }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/documents?status=ABERTO', { scroll: false }));
+    await waitFor(() => expect(replaceState).toHaveBeenCalledWith(null, '', '/documents?status=ABERTO'));
     expect(api.delete).toHaveBeenCalledWith('/arquivos/a1', expect.anything());
   });
 });
@@ -416,7 +417,7 @@ describe('Dossiês', () => {
     abrir('acervo', 'view=dossies&page=2');
     fireEvent.click(await screen.findByRole('button', { name: 'Arquivo' }));
     fireEvent.click(await screen.findByRole('option', { name: 'FIN-2026-001 — Contratos' }));
-    expect(replace).toHaveBeenCalledWith(`/documents?view=dossies&filtroArquivo=${uuid(6)}`, { scroll: false });
+    expect(replaceState).toHaveBeenCalledWith(null, '', `/documents?view=dossies&filtroArquivo=${uuid(6)}`);
   });
 
   it('os indicadores são os totais da API', async () => {
