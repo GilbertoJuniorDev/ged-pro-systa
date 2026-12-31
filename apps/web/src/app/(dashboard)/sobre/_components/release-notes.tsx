@@ -22,10 +22,13 @@ const RELEASE_NOTES: readonly ReleaseNote[] = [
       'Documentos sigilosos, também os que já existem, não abrem mais automaticamente para o Administrador nem para o Super Admin: só com liberação individual, que agora inclui baixar o arquivo, ou com a permissão "Acessar sigilosos", que nenhum perfil pronto traz. Quem foi liberado abre o documento pelo link, mesmo sem perfil em um departamento.',
       'Listas, indicadores e cadastros do Acervo mostram só o departamento em que você está trabalhando. A seleção mostra o seu perfil e as pendências de cada um. Com mais de 8 departamentos, ela e a lista de "Trocar departamento" têm busca.',
       'Arquivos e documentos podem ser compartilhados com outro departamento para Leitura ou para Edição, e aparecem nas listas dos dois; no outro departamento, um selo diz quem compartilhou.',
+      'Num Arquivo compartilhado, uma mensagem avisa que os Dossiês ficam com o departamento dono. O link de um Dossiê ou Arquivo de outro departamento abre o conteúdo dele, sem trocar de departamento, para quem tem acesso a ele.',
+      'Quem já abre os documentos sigilosos pelo perfil não entra mais na lista de usuários com acesso ao salvar um deles.',
       'Pessoas novas recebem um Convite por e-mail e criam a própria senha; o administrador não define mais senhas.',
       'O cadastro de pessoas não pede mais data de nascimento, sexo, endereço nem telefone, e o CPF passa a ser opcional. A lista de usuários mostra os departamentos e o último acesso.',
       'Departamentos têm Responsável. A sigla não muda depois do primeiro Arquivo, só se remove um departamento vazio, e um departamento inativo deixa o que guarda só para leitura.',
       'A Auditoria abre para quem tem "Consultar Auditoria", registra quem concedeu ou retirou cada perfil e oculta os dados de um documento sigiloso de quem não pode abri-lo.',
+      'Na Auditoria aparecem os nomes de quem agiu e do usuário afetado. Ativar ou desativar um usuário e mudar uma configuração do sistema também ficam registrados.',
     ],
   },
   {

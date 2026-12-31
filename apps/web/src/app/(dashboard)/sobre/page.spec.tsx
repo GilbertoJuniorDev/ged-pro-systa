@@ -95,6 +95,11 @@ describe('Sobre', () => {
     expect(notas).toHaveTextContent(/permissões individuais, que deixam de valer/);
     expect(notas).toHaveTextContent(/Todo documento novo precisa de um departamento/);
     expect(notas).toHaveTextContent(/nem para o Super Admin/);
+    expect(notas).toHaveTextContent(/os Dossiês ficam com o departamento dono/);
+    expect(notas).toHaveTextContent(/link de um Dossiê ou Arquivo de outro departamento/);
+    expect(notas).toHaveTextContent(/não entra mais na lista de usuários com acesso/);
+    expect(notas).toHaveTextContent(/nomes de quem agiu e do usuário afetado/);
+    expect(notas).toHaveTextContent(/Ativar ou desativar um usuário e mudar uma configuração/);
   });
 
   it('should not guess a version when the API does not answer', async () => {
