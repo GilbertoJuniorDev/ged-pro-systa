@@ -17,8 +17,8 @@ export interface NavItem {
   // As condições abaixo repetem as que a própria página aplica. Ausente = sem essa condição.
   /** Modos de uso em que o item aparece (ver `useModoUso`). */
   readonly requiredModo?: ModoUso | readonly ModoUso[];
-  /** Permissão exigida no Departamento ativo (ver `usePermissions().temNoDepartamento`). */
-  readonly requiredPermission?: PermissaoDoDepartamento;
+  /** Permissão exigida no Departamento ativo (ver `usePermissions().temNoDepartamento`); com várias, basta uma. */
+  readonly requiredPermission?: PermissaoDoDepartamento | readonly PermissaoDoDepartamento[];
 }
 
 export const SETTINGS_HREF = '/configuracoes';
@@ -76,12 +76,32 @@ export const WORK_ITEMS: readonly NavItem[] = [
         ],
       },
       {
+        label: 'Avaliação',
+        href: '/documents/avaliacao',
+        requiredPermission: 'TRANSFERIR_RECOLHER',
+        iconPaths: [
+          'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
+        ],
+      },
+      {
         label: 'Transferências',
         href: '/documents/transferencias',
         requiredPermission: 'TRANSFERIR_RECOLHER',
         iconPaths: [
           'M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4',
         ],
+      },
+      {
+        label: 'Recolhimento',
+        href: '/documents/recolhimento',
+        requiredPermission: 'TRANSFERIR_RECOLHER',
+        iconPaths: ['M4 4h16v5H4zM6 9v10a1 1 0 001 1h10a1 1 0 001-1V9M12 11v6m0 0l-3-3m3 3l3-3'],
+      },
+      {
+        label: 'Eliminação',
+        href: '/documents/eliminacao',
+        requiredPermission: ['MONTAR_ELIMINACAO', 'APROVAR_ELIMINACAO'],
+        iconPaths: ['M9 12h6m-6 4h4M7 3h7l5 5v11a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zM14 3v5h5'],
       },
       {
         label: 'Exclusões pendentes',
