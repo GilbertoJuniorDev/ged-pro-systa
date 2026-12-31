@@ -42,12 +42,31 @@ export const IMPEDIMENTO_ITEM = {
 } as const;
 export type ImpedimentoItem = (typeof IMPEDIMENTO_ITEM)[keyof typeof IMPEDIMENTO_ITEM];
 
+/** O que falta para o item ter prazo. Sem Classe ou sem Temporalidade, não pode ser transferido. */
+export const PENDENCIA_ITEM = {
+  SEM_CLASSE: 'SEM_CLASSE',
+  SEM_TEMPORALIDADE: 'SEM_TEMPORALIDADE',
+  CONTAGEM_NAO_INICIADA: 'CONTAGEM_NAO_INICIADA',
+} as const;
+export type PendenciaItem = (typeof PENDENCIA_ITEM)[keyof typeof PENDENCIA_ITEM];
+
+/** Quem enviou o Documento para a Avaliação pelo Acervo, e por quê. */
+export interface EnvioParaAvaliacaoDto {
+  readonly motivo: string;
+  readonly enviadoPorNome: string | null;
+  readonly enviadoEm: string;
+}
+
 export interface ItemGestaoDto extends ItemRef {
   readonly nome: string;
   readonly numeroProtocolo: string | null;
   readonly documentos: number;
   /** Nulo se não há Classe ou Temporalidade, ou se a contagem não começou. */
   readonly regra: RegraAplicadaDto | null;
+  /** Por que `regra` é nula. */
+  readonly pendencia?: PendenciaItem | null;
+  /** Só na aba Enviados para avaliação. */
+  readonly envio?: EnvioParaAvaliacaoDto | null;
   readonly avaliacao: AvaliacaoDto | null;
   readonly localizacao: string | null;
   readonly impedimento: ImpedimentoItem | null;
@@ -85,7 +104,13 @@ export interface EnviarParaAvaliacaoInput {
 export const TIPO_ATO = { TRANSFERENCIA: 'TRANSFERENCIA', RECOLHIMENTO: 'RECOLHIMENTO' } as const;
 export type TipoAto = (typeof TIPO_ATO)[keyof typeof TIPO_ATO];
 
-/** `POST /atos`. A lista do que pode ser recolhido é `GET /atos/itens?tipo&departamentoId`. */
+/**
+ * `POST /atos`, que devolve o `AtoDto`. O que pode ser transferido ou recolhido é
+ * `GET /atos/itens?tipo&departamentoId&classeId&aptos&page&limit` (`PaginaDeItens`). Em TRANSFERENCIA vem
+ * tudo o que está na Fase Corrente, também o que tem `pendencia`, e `regra.cumpridoEm` é o fim do prazo
+ * Corrente, que pode ser uma data futura; `aptos=true` deixa só os que já o cumpriram. A rota de um
+ * Documento só, `PATCH /documents/:id/transferir`, recebe `{ justificativa }`.
+ */
 export interface RegistrarAtoInput {
   readonly tipo: TipoAto;
   readonly departamentoId: string;
@@ -95,7 +120,7 @@ export interface RegistrarAtoInput {
   readonly novaLocalizacao?: string;
 }
 
-/** `GET /atos?tipo&departamentoId`; o PDF é `GET /atos/:id/pdf`. */
+/** `GET /atos?tipo&departamentoId&page&limit` (`PaginatedResult<AtoDto>`); o PDF é `GET /atos/:id/pdf`. */
 export interface AtoDto {
   readonly id: string;
   readonly tipo: TipoAto;
@@ -134,6 +159,7 @@ export interface ItemDaListagemDto extends ItemRef {
   readonly metodoDescarte: string | null;
 }
 
+/** `GET /eliminacao/listagens?departamentoId&page&limit` (`PaginatedResult<ListagemResumoDto>`) */
 export interface ListagemResumoDto {
   readonly id: string;
   readonly numero: string;
@@ -146,7 +172,7 @@ export interface ListagemResumoDto {
 
 /**
  * `GET /eliminacao/listagens/:id`. PDFs: `/pdf/listagem`, `/pdf/edital` e `/pdf/termo`.
- * Atos: `POST /eliminacao/listagens` e, nela, `/aprovar`, `/recusar`, `/edital`, `/executar` e `/cancelar`.
+ * Atos: `POST /eliminacao/listagens` e, nela, `/aprovar`, `/recusar` (`RecusarListagemInput`), `/edital`, `/executar` e `/cancelar`.
  */
 export interface ListagemDto extends Omit<ListagemResumoDto, 'itens'> {
   readonly itens: readonly ItemDaListagemDto[];
@@ -160,9 +186,14 @@ export interface ListagemDto extends Omit<ListagemResumoDto, 'itens'> {
   readonly acoes: readonly AcaoNaListagem[];
 }
 
+/** O que pode entrar em uma Listagem é `GET /eliminacao/itens?departamentoId&page&limit` (`PaginaDeItens`). */
 export interface MontarListagemInput {
   readonly departamentoId: string;
   readonly itens: readonly ItemRef[];
+}
+
+export interface RecusarListagemInput {
+  readonly motivo: string;
 }
 
 export interface ExecutarListagemInput {

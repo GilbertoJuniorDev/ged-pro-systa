@@ -114,6 +114,20 @@ const LISTA = [
     descricao: 'Aprovar ou recusar os pedidos de exclusão de outras pessoas, nunca os próprios.',
   },
   {
+    codigo: 'MONTAR_ELIMINACAO',
+    escopo: 'DEPARTAMENTO',
+    modos: ['GED'],
+    rotulo: 'Montar listagem de eliminação',
+    descricao: 'Reunir em uma Listagem os itens avaliados para Eliminação.',
+  },
+  {
+    codigo: 'APROVAR_ELIMINACAO',
+    escopo: 'DEPARTAMENTO',
+    modos: ['GED'],
+    rotulo: 'Aprovar eliminação',
+    descricao: 'Aprovar, recusar e executar as Listagens montadas por outras pessoas, nunca as próprias.',
+  },
+  {
     codigo: 'ACESSAR_SIGILOSOS',
     escopo: 'DEPARTAMENTO',
     modos: ['RED', 'GED'],
