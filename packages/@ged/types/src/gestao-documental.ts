@@ -176,6 +176,8 @@ export interface ListagemResumoDto {
  */
 export interface ListagemDto extends Omit<ListagemResumoDto, 'itens'> {
   readonly itens: readonly ItemDaListagemDto[];
+  /** Quem consulta é quem a montou: não aprova, não recusa nem executa, só cancela. */
+  readonly montadaPorVoce?: boolean;
   readonly decididaPorNome: string | null;
   readonly decididaEm: string | null;
   readonly motivoRecusa: string | null;
