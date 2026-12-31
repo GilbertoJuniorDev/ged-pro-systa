@@ -249,6 +249,8 @@ describe('Fases do Documento (integration)', () => {
       descricao: null,
       validade: null,
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
+      fundamento: 'DADOS_PESSOAIS',
+      fundamentoTexto: null,
       departamentoId: DEPT,
       classeId: null,
       temporalidadeId: null,

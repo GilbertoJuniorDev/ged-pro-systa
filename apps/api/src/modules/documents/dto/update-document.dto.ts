@@ -10,7 +10,9 @@ import {
 } from 'class-validator';
 import { SeVeio } from '../../../common/validators/se-veio';
 import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
+import type { Fundamento } from '@ged/types';
 import { DepartamentosAdicionais, type DepartamentoAdicionalPedidoDto } from '../../acesso/dto/departamento-adicional.dto';
+import { CampoFundamento, CampoFundamentoTexto } from './fundamento.dto';
 
 export class UpdateDocumentDto {
   @IsOptional()
@@ -31,6 +33,13 @@ export class UpdateDocumentDto {
   @IsOptional()
   @IsIn(Object.values(NIVEL_ACESSO))
   readonly nivelAcesso?: NivelAcesso;
+
+  // Ver `resolverFundamento`: quando é obrigatório e quando leva texto.
+  @CampoFundamento()
+  readonly fundamento?: Fundamento;
+
+  @CampoFundamentoTexto()
+  readonly fundamentoTexto?: string;
 
   // Muda o documento de departamento, ou lhe dá o primeiro; não o deixa sem nenhum.
   @SeVeio()

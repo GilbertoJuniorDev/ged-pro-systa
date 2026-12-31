@@ -141,7 +141,11 @@ describe('Duas alterações do Nível de acesso ao mesmo tempo (Postgres)', () =
     const quem = 'gestor com sigilosos no dono';
     const id = await documento(NIVEL_ACESSO.RESTRITO);
 
-    await documents.update(id, { nivelAcesso: NIVEL_ACESSO.SIGILOSO, accessUserIds: [idDaPessoa('sem perfil')] }, tokenDaPessoa(quem));
+    await documents.update(
+      id,
+      { nivelAcesso: NIVEL_ACESSO.SIGILOSO, fundamento: 'SEGREDO_COMERCIAL', accessUserIds: [idDaPessoa('sem perfil')] },
+      tokenDaPessoa(quem),
+    );
 
     expect(await liberadas(id)).toEqual([idDaPessoa('sem perfil')]);
   });

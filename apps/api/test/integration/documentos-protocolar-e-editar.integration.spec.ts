@@ -118,9 +118,9 @@ describe('Protocolar e editar Documentos (integration)', () => {
 
   describe('Nível de acesso e liberações', () => {
     it.each([
-      ['raising to Sigiloso', 'Restrito', { nivelAcesso: 'SIGILOSO', accessUserIds: [idDaPessoa('sem perfil')] }],
+      ['raising to Sigiloso', 'Restrito', { nivelAcesso: 'SIGILOSO', fundamento: 'SEGREDO_COMERCIAL', accessUserIds: [idDaPessoa('sem perfil')] }],
       ['opening to everyone', 'Restrito', { nivelAcesso: 'PUBLICO' }],
-      ['closing a Público', 'Público', { nivelAcesso: 'RESTRITO' }],
+      ['closing a Público', 'Público', { nivelAcesso: 'RESTRITO', fundamento: 'DADOS_PESSOAIS' }],
       ['sending the same level', 'Restrito', { nivelAcesso: 'RESTRITO' }],
       ['adding a departamento', 'Restrito', { departamentosAdicionais: [{ departamentoId: OUTRO }] }],
       ['taking the departamentos out', 'Restrito, com Leitura no adicional', { departamentosAdicionais: [] }],
@@ -146,7 +146,7 @@ describe('Protocolar e editar Documentos (integration)', () => {
       const liberadas = app.liberacoes(id).pessoas;
       app.darPerfil('liberada que é gestora no dono', DONO, EDITOR);
 
-      await alterar(id, 'liberada que é gestora no dono', { nivelAcesso: 'RESTRITO' }).expect(403);
+      await alterar(id, 'liberada que é gestora no dono', { nivelAcesso: 'RESTRITO', fundamento: 'DADOS_PESSOAIS' }).expect(403);
 
       expect(app.gravado(id).nivelAcesso).toBe('SIGILOSO');
       expect(app.liberacoes(id).pessoas).toEqual(liberadas);
@@ -168,6 +168,7 @@ describe('Protocolar e editar Documentos (integration)', () => {
 
       await alterar(id, 'gestor no dono', {
         nivelAcesso: 'SIGILOSO',
+        fundamento: 'SEGREDO_COMERCIAL',
         accessUserIds: [idDaPessoa('sem perfil')],
       }).expect(200);
 
@@ -190,7 +191,7 @@ describe('Protocolar e editar Documentos (integration)', () => {
       ])('should not release them on raising the level, %s', async (_caso, dados, pessoas) => {
         const id = caso('Restrito');
 
-        await alterar(id, QUEM, { nivelAcesso: 'SIGILOSO', ...dados }).expect(200);
+        await alterar(id, QUEM, { nivelAcesso: 'SIGILOSO', fundamento: 'SEGREDO_COMERCIAL', ...dados }).expect(200);
 
         expect(app.liberacoes(id).pessoas).toEqual(pessoas);
         await pedir('get', id, QUEM).expect(200);
@@ -210,7 +211,9 @@ describe('Protocolar e editar Documentos (integration)', () => {
         app.darPerfil(QUEM, OUTRO, ['VISUALIZAR', 'PROTOCOLAR']);
         const id = caso('Restrito');
 
-        await alterar(id, QUEM, { departamentoId: OUTRO, nivelAcesso: 'SIGILOSO', accessUserIds: [outra] }).expect(200);
+        await alterar(id, QUEM, {
+          departamentoId: OUTRO, nivelAcesso: 'SIGILOSO', fundamento: 'SEGREDO_COMERCIAL', accessUserIds: [outra],
+        }).expect(200);
 
         expect(app.liberacoes(id).pessoas.sort()).toEqual([outra, eu].sort());
         await pedir('get', id, QUEM).expect(200);
@@ -220,8 +223,11 @@ describe('Protocolar e editar Documentos (integration)', () => {
     it('should still ask for someone when the perfil of who raises it does not open it', async () => {
       const id = caso('Restrito');
 
-      await alterar(id, 'gestor no dono', { nivelAcesso: 'SIGILOSO', accessUserIds: [] }).expect(400);
+      const { body } = await alterar(id, 'gestor no dono', {
+        nivelAcesso: 'SIGILOSO', fundamento: 'SEGREDO_COMERCIAL', accessUserIds: [],
+      }).expect(400);
 
+      expect(body.error.message).toMatch(/ao menos um usuário/);
       expect(app.gravado(id).nivelAcesso).toBe('RESTRITO');
     });
   });
@@ -253,7 +259,10 @@ describe('Protocolar e editar Documentos (integration)', () => {
         { destaque: true },
         { isActive: false },
         { departamentoId: OUTRO },
-        { nome: 'Novo', nivelAcesso: 'SIGILOSO', accessUserIds: [idDaPessoa('gestor no adicional')] },
+        {
+          nome: 'Novo', nivelAcesso: 'SIGILOSO', fundamento: 'SEGREDO_COMERCIAL',
+          accessUserIds: [idDaPessoa('gestor no adicional')],
+        },
       ]) {
         const { status } = await alterar(caso(EM_EDICAO), 'gestor no adicional', dados);
         expect({ dados, status }).toEqual({ dados, status: 403 });
@@ -522,6 +531,7 @@ describe('Protocolar e editar Documentos (integration)', () => {
       const pedido = pedir('post', '', quem, ativo === undefined ? {} : { ativo })
         .field('origem', 'NATO_DIGITAL')
         .field('tipoDocumentalId', TIPO_DOCUMENTAL_ID);
+      if (campos.nivelAcesso !== 'PUBLICO') pedido.field('fundamento', 'DADOS_PESSOAIS');
       for (const [campo, valor] of Object.entries(campos)) pedido.field(campo, valor);
       return pedido.attach('arquivo', pdf(), { filename: 'conteudo.pdf', contentType: TIPO.PDF });
     };

@@ -66,6 +66,7 @@ import type {
 } from './dto/document-response.dto';
 import { calcularCicloDeVida, situacaoDoDocumento } from './ciclo-de-vida';
 import { dossieDeDestino } from './dossie-de-destino';
+import { resolverFundamento, type FundamentoPedido } from './fundamento';
 import { temporalidadeDoDossie } from './temporalidade-do-dossie';
 import {
   DOCUMENT_RELATIONS,
@@ -168,7 +169,7 @@ export function toIsoDate(value: Date | string): string {
 // object satisfies this — no need to import the DTO class itself into the service
 // layer). `validade` is still an ISO date string here; `update()` converts it to a
 // Date before delegating to the repository, same as UploadDocumentUseCase does for create.
-export interface UpdateDocumentInputData {
+export interface UpdateDocumentInputData extends FundamentoPedido {
   readonly nome?: string;
   readonly descricao?: string | null;
   readonly validade?: string | null;
@@ -583,6 +584,8 @@ export class DocumentsService {
       );
     }
 
+    const fundamento = resolverFundamento(current.nivelAcesso, data.nivelAcesso ?? current.nivelAcesso, data);
+
     const perdeuAClasse =
       classificacao?.classeEfetivaId === null && classeEfetivaDe(current) !== null;
 
@@ -607,6 +610,7 @@ export class DocumentsService {
 
       const managesConfidentiality =
         data.nivelAcesso !== undefined ||
+        fundamento !== undefined ||
         data.departamentosAdicionais !== undefined ||
         data.accessUserIds !== undefined;
 
@@ -640,6 +644,7 @@ export class DocumentsService {
         validade:
           data.validade !== undefined ? validadeComoData(data.validade) : undefined,
         nivelAcesso: managesConfidentiality ? nivelAcesso : undefined,
+        ...fundamento,
         departamentoId: novoDepartamentoId,
         classeId: classificacao?.classeId,
         temporalidadeId: classificacao?.temporalidadeId,
@@ -892,6 +897,8 @@ export class DocumentsService {
       descricao: document.descricao,
       validade: document.validade,
       nivelAcesso: document.nivelAcesso,
+      fundamento: document.fundamento,
+      fundamentoTexto: document.fundamentoTexto,
       departamentoId: document.departamentoId,
       classeId: classe?.id ?? null,
       classe: classe ? { id: classe.id, codigo: classe.codigo, nome: classe.nome } : null,
@@ -963,9 +970,11 @@ async function travarComoLido(manager: EntityManager, lido: Document): Promise<v
   }
 }
 
-// Quem abre o Documento, aqui e no portal: mudar qualquer um exige gerenciar o Nível de acesso.
+// Quem abre o Documento, aqui e no portal, e por quê: mudar qualquer um exige gerenciar o Nível de acesso.
 const DO_NIVEL_DE_ACESSO: ReadonlySet<string> = new Set([
   'nivelAcesso',
+  'fundamento',
+  'fundamentoTexto',
   'departamentosAdicionais',
   'accessUserIds',
   // O portal só mostra os ativos.

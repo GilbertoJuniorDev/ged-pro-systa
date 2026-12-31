@@ -272,7 +272,7 @@ export class DocumentsController {
   @UseInterceptors(ConteudoInterceptor)
   @ApiOperation({ summary: 'Upload a new document' })
   @ApiResponse({ status: 201, description: 'Document created successfully' })
-  @ApiResponse({ status: 400, description: 'Invalid file, departamento, Classe or dossiê' })
+  @ApiResponse({ status: 400, description: 'Invalid file, departamento, Classe or dossiê, or a Restrito or Sigiloso without Fundamento' })
   @ApiResponse({ status: 403, description: 'No access to the departamento, or no permission to protocolar or to set the level in it' })
   @ApiResponse({ status: 409, description: 'envioId already used by another document' })
   @ApiResponse({ status: 413, description: 'File above STORAGE_MAX_FILE_SIZE' })
@@ -304,6 +304,8 @@ export class DocumentsController {
         temporalidadeId: document.temporalidadeId,
         dossieId: document.dossieId,
         nivelAcesso: document.nivelAcesso,
+        fundamento: document.fundamento,
+        fundamentoTexto: document.fundamentoTexto,
         ...liberacoesNaAuditoria(resposta),
         arquivoNome: document.arquivoNome,
       },
@@ -317,7 +319,7 @@ export class DocumentsController {
   @ApiOperation({ summary: 'Update document metadata' })
   @ApiResponse({ status: 200, description: 'Document updated successfully' })
   @ApiResponse({ status: 404, description: 'Document not found' })
-  @ApiResponse({ status: 400, description: 'Invalid Classe, dossiê or departamento' })
+  @ApiResponse({ status: 400, description: 'Invalid Classe, dossiê or departamento, or closing the level without Fundamento' })
   @ApiResponse({ status: 403, description: 'The user can see the document but not change this in it' })
   async update(
     @Req() req: HttpRequest,
@@ -339,6 +341,8 @@ export class DocumentsController {
         nome: before.nome,
         descricao: before.descricao,
         nivelAcesso: before.nivelAcesso,
+        fundamento: before.fundamento,
+        fundamentoTexto: before.fundamentoTexto,
         departamentoId: before.departamentoId,
         classeId: before.classeId,
         temporalidadeId: before.temporalidadeId,
@@ -350,6 +354,8 @@ export class DocumentsController {
         nome: document.nome,
         descricao: document.descricao,
         nivelAcesso: document.nivelAcesso,
+        fundamento: document.fundamento,
+        fundamentoTexto: document.fundamentoTexto,
         departamentoId: document.departamentoId,
         classeId: document.classeId,
         temporalidadeId: document.temporalidadeId,

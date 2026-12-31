@@ -427,6 +427,7 @@ describe('Auditoria: Documentos Sigilosos (integration)', () => {
         .field('tipoDocumentalId', TIPO_DOCUMENTAL_ID)
         .field('departamentoId', DEPARTAMENTOS.dono)
         .field('nivelAcesso', 'SIGILOSO')
+        .field('fundamento', 'SEGREDO_COMERCIAL')
         .field('accessUserIds[]', idDaPessoa(QUEM))
         .field('nome', SEGREDOS.nome)
         .attach('arquivo', pdf(), { filename: SEGREDOS.arquivoNome, contentType: TIPO.PDF })
