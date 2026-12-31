@@ -1,6 +1,6 @@
 import { auth } from '@/lib/auth';
 import { NextResponse, type NextRequest } from 'next/server';
-import { abreLinkDeInativo, DEPARTMENT_SELECTION_ROUTE, needsDepartmentSelection } from '@/lib/active-department';
+import { abreLinkSemDepartamento, DEPARTMENT_SELECTION_ROUTE, needsDepartmentSelection } from '@/lib/active-department';
 import { podeAbrirRota } from '@/lib/route-access';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
 
@@ -92,7 +92,7 @@ export default auth((req) => {
 
   if (
     session &&
-    !abreLinkDeInativo(session.user, pathname, searchParams) &&
+    !abreLinkSemDepartamento(session.user, pathname, searchParams) &&
     !podeAbrirRota(pathname, session.user ?? {})
   ) {
     return NextResponse.redirect(new URL('/', nextUrl));

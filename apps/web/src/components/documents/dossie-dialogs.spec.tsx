@@ -192,6 +192,16 @@ describe('EditDossieDialog', () => {
     expect(payload.classeId).toBeUndefined();
   });
 
+  it('num Arquivo encerrado, a Classe e o Arquivo de um Dossiê aberto são só leitura, com o motivo', () => {
+    const arquivo = { id: 'a1', codigo: 'FIN-2026-001', nome: 'Contratos de 2026', status: 'ENCERRADO' } as const;
+    render(<EditDossieDialog dossie={{ ...dossie, arquivoId: 'a1', arquivo }} onClose={jest.fn()} />);
+
+    expect(screen.queryByRole('button', { name: 'Categoria (opcional)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Arquivo' })).not.toBeInTheDocument();
+    expect(screen.getByText('FIN-2026-001 — Contratos de 2026')).toBeInTheDocument();
+    expect(screen.getAllByText('Arquivo encerrado: reabra o Arquivo para mudar.')).toHaveLength(2);
+  });
+
   it('mostra o Interessado atual e permite removê-lo', async () => {
     render(
       <EditDossieDialog

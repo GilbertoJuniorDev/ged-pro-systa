@@ -359,6 +359,14 @@ describe('Protocolar e editar Documentos (integration)', () => {
       ]);
     });
 
+    it('should offer the Super Admin only to one', async () => {
+      const nomes = async (quem: NomeDaPessoa) =>
+        ((await opcoes(quem, DONO).expect(200)).body.pessoas as { nome: string }[]).map(({ nome }) => nome);
+
+      expect(await nomes('todos os departamentos')).not.toContain('Super Admin');
+      expect(await nomes('Super Admin')).toContain('Super Admin');
+    });
+
     it('should be only for who manages the level in that departamento', async () => {
       await opcoes('só edita no dono', DONO).expect(403);
       await opcoes('gestor em outro', DONO).expect(403);

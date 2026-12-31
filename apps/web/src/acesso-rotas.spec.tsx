@@ -222,7 +222,7 @@ it('administrador de uma instância sem departamentos abre todas as Configuraç�
 it('quem só gerencia departamentos, sem perfil em nenhum, chega à sua parte', () => {
   const user = { permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'], modoUso: 'GED', ...EM_NENHUM };
 
-  expect(itensDoMenu(user)).toEqual(['/', '/portal', '/configuracoes', '/admin/departamentos', '/sobre']);
+  expect(itensDoMenu(user)).toEqual(['/portal', '/configuracoes', '/admin/departamentos', '/sobre']);
   expect(destino('/admin/departamentos', user)).toBeNull();
   expect(destino('/admin/users', user)).toBe('/');
   expect(destino('/', user)).toBe('/selecionar-departamento');
@@ -233,7 +233,7 @@ it('quem só gerencia departamentos, sem perfil em nenhum, chega à sua parte', 
 it('quem só consulta a Auditoria, sem perfil em nenhum departamento, chega a ela', () => {
   const user = { permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'], modoUso: 'GED', ...EM_NENHUM };
 
-  expect(itensDoMenu(user)).toEqual(['/', '/portal', '/configuracoes', '/admin/audit-logs', '/sobre']);
+  expect(itensDoMenu(user)).toEqual(['/portal', '/configuracoes', '/admin/audit-logs', '/sobre']);
   expect(destino('/admin/audit-logs', user)).toBeNull();
   expect(destino('/admin/logs', user)).toBe('/');
   expect(destino('/documents', user)).toBe('/selecionar-departamento');

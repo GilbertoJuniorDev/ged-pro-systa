@@ -45,9 +45,10 @@ describe('needsDepartmentSelection', () => {
   });
 });
 
-describe('needsDepartmentSelection, with a perfil only in an inactive departamento', () => {
+describe('needsDepartmentSelection, without a departamento to work in', () => {
   const documento = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
   const soInativo = { departamentoAtivo: null, temDepartamentos: false, veDepartamentoInativo: true };
+  const semPerfil = { ...soInativo, veDepartamentoInativo: false };
 
   it.each([
     ['open a Documento by link', soInativo, `/documents/${documento}`, false],
@@ -58,7 +59,10 @@ describe('needsDepartmentSelection, with a perfil only in an inactive departamen
     ['not open the other screens under Documentos', soInativo, '/documents/upload?dossie=d1', true],
     ['not open the Dashboard', soInativo, '/?dossie=d1', true],
     ['choose first when there is one to work in', { ...soInativo, temDepartamentos: true }, `/documents/${documento}`, true],
-    ['not open it without any perfil', { ...soInativo, veDepartamentoInativo: false }, `/documents/${documento}`, true],
+    ['open a Documento by link without any perfil, for the API to decide', semPerfil, `/documents/${documento}`, false],
+    ['not open a Dossiê without any perfil', semPerfil, '/documents?dossie=d1', true],
+    ['not open an Arquivo without any perfil', semPerfil, '/documents?arquivo=a1', true],
+    ['not open the Lixeira without any perfil', semPerfil, '/documents/lixeira', true],
   ])('should %s', (_caso, session, path, expected) => {
     const { pathname, searchParams } = new URL(path, 'http://ged.local');
     expect(needsDepartmentSelection(session, pathname, searchParams)).toBe(expected);

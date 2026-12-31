@@ -30,6 +30,7 @@ import type {
 } from './interfaces/arquivo-repository.interface';
 
 const RELACOES = { responsavel: true, departamento: true } as const;
+const SEM_SUPER_ADMIN = '(:comSuperAdmin OR usuario.superAdmin = false)';
 
 @Injectable()
 export class ArquivosRepository implements IArquivoRepository {
@@ -195,8 +196,10 @@ export class ArquivosRepository implements IArquivoRepository {
   async findResponsavel(
     id: string,
     departamentoIds: readonly string[] | null,
+    comSuperAdmin: boolean,
   ): Promise<ResponsavelArquivo | null> {
     const user = await this.responsaveisQuery(departamentoIds)
+      .andWhere(SEM_SUPER_ADMIN, { comSuperAdmin })
       .andWhere('usuario.id = :id', { id })
       .getOne();
     return user ? { id: user.id, nome: user.name } : null;
@@ -204,8 +207,10 @@ export class ArquivosRepository implements IArquivoRepository {
 
   async findResponsaveisDisponiveis(
     departamentoIds: readonly string[] | null,
+    comSuperAdmin: boolean,
   ): Promise<ResponsavelArquivo[]> {
     const users = await this.responsaveisQuery(departamentoIds)
+      .andWhere(SEM_SUPER_ADMIN, { comSuperAdmin })
       .orderBy('usuario.name', 'ASC')
       .getMany();
     return users.map((user) => ({ id: user.id, nome: user.name }));

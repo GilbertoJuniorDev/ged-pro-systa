@@ -153,7 +153,9 @@ test('Remover explica por que está desabilitado num Arquivo com Dossiês', asyn
     await menuDe(comDossies()).click();
     const remover = page.getByRole('menuitem', { name: 'Remover' });
     await expect(remover).toHaveAttribute('aria-disabled', 'true');
-    await expect(remover).toContainText('Este Arquivo tem Dossiês');
+    // O motivo aparece sob o nome, e é a descrição do botão, não parte do nome dele.
+    await expect(remover).toHaveAccessibleDescription(/Este Arquivo tem Dossiês/);
+    await expect(page.getByRole('menu').getByText(/Este Arquivo tem Dossiês/)).toBeVisible();
     await remover.click({ force: true });
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.keyboard.press('Escape');

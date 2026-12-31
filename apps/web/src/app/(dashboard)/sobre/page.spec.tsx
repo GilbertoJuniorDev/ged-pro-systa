@@ -92,6 +92,9 @@ describe('Sobre', () => {
     expect(notas).toHaveTextContent(/Consulta em cada departamento que já tinha/);
     expect(notas).toHaveTextContent(/entrar de novo/);
     expect(notas).toHaveTextContent(/Convite/);
+    expect(notas).toHaveTextContent(/permissões individuais, que deixam de valer/);
+    expect(notas).toHaveTextContent(/Todo documento novo precisa de um departamento/);
+    expect(notas).toHaveTextContent(/nem para o Super Admin/);
   });
 
   it('should not guess a version when the API does not answer', async () => {

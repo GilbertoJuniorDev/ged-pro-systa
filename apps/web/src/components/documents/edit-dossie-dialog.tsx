@@ -2,7 +2,7 @@
 
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { DOSSIE_STATUS, type DossieDto } from '@/types';
+import { ARQUIVO_STATUS, DOSSIE_STATUS, type DossieDto } from '@/types';
 import { useUpdateDossie } from '@/hooks/use-dossies';
 import { useDepartmentName } from '@/hooks/use-active-department';
 import { Dialog } from '@/components/ui/dialog';
@@ -21,6 +21,13 @@ function nomeDoArquivo({ arquivo, arquivoId }: DossieDto): string {
   return arquivoId ? 'Arquivo atual' : 'Nenhum (dossiê avulso)';
 }
 
+/** Por que a API não muda a Classe nem o Arquivo deste Dossiê. */
+function motivoDoEncerramento({ status, arquivo }: DossieDto): string | undefined {
+  if (status === DOSSIE_STATUS.ENCERRADO) return 'Dossiê encerrado: reabra o Dossiê para mudar.';
+  if (arquivo?.status === ARQUIVO_STATUS.ENCERRADO) return 'Arquivo encerrado: reabra o Arquivo para mudar.';
+  return undefined;
+}
+
 export function EditDossieDialog({ dossie, onClose }: Props) {
   const update = useUpdateDossie();
   const nomeDepartamento = useDepartmentName();
@@ -36,11 +43,10 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
     },
   });
 
-  // A API não muda a Classe nem o Arquivo de um Dossiê encerrado.
-  const encerrado = dossie.status === DOSSIE_STATUS.ENCERRADO;
+  const motivo = motivoDoEncerramento(dossie);
   const pode: PodeNoDossie = {
     dados: dossie.acoes.includes('GERENCIAR_DOSSIES'),
-    classe: !encerrado && dossie.acoes.includes('CLASSIFICAR'),
+    classe: !motivo && dossie.acoes.includes('CLASSIFICAR'),
     nivelAcesso: dossie.acoes.includes('GERENCIAR_NIVEL_ACESSO'),
   };
 
@@ -81,7 +87,13 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
       isDirty={form.formState.isDirty}
     >
       <DepartamentoField nome={nomeDepartamento(dossie.departamentoId) ?? '—'} />
-      <DossieFields form={form} departamentoId={dossie.departamentoId} pode={pode} encerrado={encerrado ? { arquivo: nomeDoArquivo(dossie) } : undefined} isEdicao />
+      <DossieFields
+        form={form}
+        departamentoId={dossie.departamentoId}
+        pode={pode}
+        encerrado={motivo ? { arquivo: nomeDoArquivo(dossie), motivo } : undefined}
+        isEdicao
+      />
     </Dialog>
   );
 }

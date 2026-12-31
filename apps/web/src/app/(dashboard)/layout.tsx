@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { canWorkWithoutDepartment, DEPARTMENT_SELECTION_ROUTE, soConsultaInativo } from '@/lib/active-department';
+import { DEPARTMENT_SELECTION_ROUTE } from '@/lib/active-department';
 import { auth } from '@/lib/auth';
 import { perfilAoAbrir } from '@/lib/perfil-ao-abrir';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
@@ -16,9 +16,9 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
     redirect('/login');
   }
 
-  // Por rota quem decide é o middleware; aqui, o caso em que nenhuma tela pode abrir.
-  const { user: quem } = session;
-  if (!quem.departamentoAtivo && !canWorkWithoutDepartment(quem) && !soConsultaInativo(quem)) {
+  // Por rota quem decide é o middleware, também para quem não tem departamento; aqui, o caso em que nenhuma
+  // tela pode abrir: há departamentos, e nenhum escolhido.
+  if (!session.user.departamentoAtivo && session.user.temDepartamentos) {
     redirect(DEPARTMENT_SELECTION_ROUTE);
   }
 

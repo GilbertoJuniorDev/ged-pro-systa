@@ -280,7 +280,7 @@ describe('ConfidentialitySection', () => {
     it('should keep the ones already released that are not offered any more', () => {
       const onChange = abrir([ANA.id, 'user-9']);
 
-      expect(screen.getByText('Mais 1 usuário desativado continua liberado.')).toBeInTheDocument();
+      expect(screen.getByText('Mais 1 usuário, que não aparece nesta lista, continua liberado.')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Usuários com acesso' }));
       fireEvent.click(screen.getByRole('option', { name: 'Carla Reis (carla@test.com)' }));
 

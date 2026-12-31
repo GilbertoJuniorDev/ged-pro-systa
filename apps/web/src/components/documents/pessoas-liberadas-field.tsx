@@ -48,7 +48,7 @@ export function PessoasLiberadasField({ opcoes, autor, values, onChange, error }
   // Quem já abre os Sigilosos pelo perfil não precisa de liberação; a que já tem continua. A API segue a mesma regra.
   const euAbroPeloPerfil = opcoes?.abremSigilosos.some(({ id }) => id === euId) ?? false;
   const euNaLista = values.includes(euId) || !euAbroPeloPerfil;
-  // Conta desativada não é oferecida, mas a já liberada continua.
+  // Conta desativada e, para quem não é um, Super Admin não são oferecidos, mas os já liberados continuam.
   const ocultas = opcoes ? outras.filter((id) => !pessoas.some((p) => p.id === id)) : [];
   const escolhidas = outras.filter((id) => !ocultas.includes(id));
 
@@ -99,8 +99,8 @@ export function PessoasLiberadasField({ opcoes, autor, values, onChange, error }
         {ocultas.length > 0 && (
           <p className="mt-1 text-xs text-muted-foreground">
             {ocultas.length === 1
-              ? 'Mais 1 usuário desativado continua liberado.'
-              : `Mais ${ocultas.length} usuários desativados continuam liberados.`}
+              ? 'Mais 1 usuário, que não aparece nesta lista, continua liberado.'
+              : `Mais ${ocultas.length} usuários, que não aparecem nesta lista, continuam liberados.`}
           </p>
         )}
       </div>
