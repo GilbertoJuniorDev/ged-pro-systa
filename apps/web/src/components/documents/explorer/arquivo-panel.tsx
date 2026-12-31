@@ -14,25 +14,37 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArquivoDados } from '../arquivos/arquivo-dados';
+import { AvisoDepartamentoInativo } from '../aviso-departamento-inativo';
+import { AvisoOutroDepartamento } from '../aviso-outro-departamento';
 import { CreateDossieDialog } from '../create-dossie-dialog';
+import { DossiesGuardados } from './conteudo-guardado';
 import { DossiesTable } from './dossies-table';
-import { OutroDepartamentoNotice } from './outro-departamento-notice';
 
 const PAGE_LIMIT = 20;
 
 /** Um Arquivo aberto no Acervo: os dados dele e os Dossiês que guarda. */
 export function ArquivoPanel({ arquivoId }: { readonly arquivoId: string }) {
-  const { departmentId = '' } = useActiveDepartment();
+  const { departmentId = '', departments } = useActiveDepartment();
   const { data: arquivo, error } = useArquivo(arquivoId);
+  // Quem só recebeu o Arquivo não vê os Dossiês; quem também tem perfil no dono os vê daqui mesmo.
+  const alcancaODono = arquivo?.departamentoId !== departmentId && departments.some(({ id }) => id === arquivo?.departamentoId);
 
   if (arquivo) {
     return (
       <>
         <ArquivoDados arquivo={arquivo} />
-        {arquivoEhDoDepartamento(arquivo, departmentId) ? (
+        {arquivo.departamentoInativo ? (
+          <>
+            <AvisoDepartamentoInativo item="Este arquivo" departamento={arquivo.departamentoNome} />
+            <DossiesGuardados arquivoId={arquivo.id} />
+          </>
+        ) : arquivoEhDoDepartamento(arquivo, departmentId) && !alcancaODono ? (
           <DossiesDoArquivo arquivo={arquivo} />
         ) : (
-          <OutroDepartamentoNotice item="Este arquivo" departamentoId={arquivo.departamentoId} />
+          <>
+            <AvisoOutroDepartamento item="Este arquivo" departamento={arquivo.departamentoNome} />
+            <DossiesGuardados arquivoId={arquivo.id} />
+          </>
         )}
       </>
     );
@@ -61,7 +73,7 @@ function motivoParaNaoVincular(arquivo: ArquivoDto, departamentoAtivo: string | 
 function DossiesDoArquivo({ arquivo }: { readonly arquivo: ArquivoDto }) {
   const { params, setParams } = useExplorerParams();
   const { departmentId } = useActiveDepartment();
-  const { hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   const [showCreate, setShowCreate] = useState(false);
   // Os filtros do endereço são da lista de onde se veio, e a trilha volta a ela com eles.
   const { data, isError } = useDossies({
@@ -73,6 +85,7 @@ function DossiesDoArquivo({ arquivo }: { readonly arquivo: ArquivoDto }) {
   });
   const indicadores = useDossiesIndicadores({ departamentoId: departmentId });
   const impedimento = motivoParaNaoVincular(arquivo, departmentId);
+  const compartilhado = arquivo.departamentoId !== departmentId;
 
   return (
     <section aria-labelledby="dossies-do-arquivo">
@@ -80,10 +93,10 @@ function DossiesDoArquivo({ arquivo }: { readonly arquivo: ArquivoDto }) {
         <h3 id="dossies-do-arquivo" className="text-lg font-semibold text-foreground">
           Dossiês deste arquivo
         </h3>
-        {hasPermission('DOSSIES_MANAGE') && impedimento && (
+        {temNoDepartamento('GERENCIAR_DOSSIES') && impedimento && (
           <p className="text-sm text-muted-foreground">{impedimento}</p>
         )}
-        {hasPermission('DOSSIES_MANAGE') && !impedimento && (
+        {temNoDepartamento('GERENCIAR_DOSSIES') && !impedimento && (
           <button
             type="button"
             onClick={() => setShowCreate(true)}
@@ -101,9 +114,12 @@ function DossiesDoArquivo({ arquivo }: { readonly arquivo: ArquivoDto }) {
         error={isError && 'Erro ao carregar dossiês.'}
         usaClasse={indicadores.data?.usaClasse}
         emptyTitle={
-          params.q
-            ? 'Nenhum dossiê encontrado com os filtros atuais.'
-            : 'Nenhum dossiê vinculado a este arquivo.'
+          // Não se diz se há algum: quem só recebeu o Arquivo não vê os Dossiês do dono.
+          compartilhado
+            ? `Os dossiês deste arquivo ficam com ${arquivo.departamentoNome}, o departamento dono.`
+            : params.q
+              ? 'Nenhum dossiê encontrado com os filtros atuais.'
+              : 'Nenhum dossiê vinculado a este arquivo.'
         }
         emptySuggestions={params.q || impedimento ? undefined : ['Vincule um dossiê já existente ou crie um novo.']}
       />

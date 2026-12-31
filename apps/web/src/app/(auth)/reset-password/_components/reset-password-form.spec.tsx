@@ -3,11 +3,9 @@ import { apiClient } from '@/lib/api-client';
 import { ResetPasswordForm } from './reset-password-form';
 
 const push = jest.fn();
-let endereco = new URLSearchParams();
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
-  useSearchParams: () => endereco,
 }));
 jest.mock('sonner', () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
 jest.mock('@/lib/api-client', () => ({
@@ -17,7 +15,7 @@ jest.mock('@/lib/api-client', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  endereco = new URLSearchParams({ token: 'token-do-email' });
+  window.history.replaceState(null, '', '/reset-password#token=token-do-email');
 });
 
 function preencher(nova: string, confirmacao: string) {
@@ -28,7 +26,7 @@ function preencher(nova: string, confirmacao: string) {
 }
 
 it('should offer the way back, and no form, when the link has no token', () => {
-  endereco = new URLSearchParams();
+  window.history.replaceState(null, '', '/reset-password');
   render(<ResetPasswordForm />);
 
   expect(screen.getByText(/Link inválido ou expirado/)).toBeInTheDocument();
@@ -45,6 +43,17 @@ it('should save the new password with the token and go to the login', async () =
     token: 'token-do-email',
     newPassword: 'Senha-Nova-1',
   });
+});
+
+it('should take the token out of the address, and keep accepting the links sent before it came after the #', () => {
+  for (const link of ['/reset-password#token=token-do-email', '/reset-password?token=token-do-email']) {
+    window.history.replaceState(null, '', link);
+    const { unmount } = render(<ResetPasswordForm />);
+
+    expect(screen.getByLabelText('Nova senha')).toBeInTheDocument();
+    expect(window.location.href).toBe('http://localhost/reset-password');
+    unmount();
+  }
 });
 
 it('should tie the mismatch to the confirmation and send nothing', async () => {

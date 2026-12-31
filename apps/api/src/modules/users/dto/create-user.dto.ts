@@ -1,38 +1,20 @@
-import { IsArray, IsEmail, IsIn, IsOptional, IsString, IsUUID, MinLength, ValidateNested } from 'class-validator';
+import { IsDefined, IsEmail, IsString, MaxLength, MinLength, ValidateNested } from 'class-validator';
+import { NOME_PESSOA_MAX } from '@ged/types';
 import { Type } from 'class-transformer';
-import { ROLE } from '@ged/database';
-import type { Role } from '@ged/types';
 import { CreatePhysicalPersonDto } from '../../physical-person/dto/create-physical-person.dto';
+import { PerfisDoUsuarioDto } from './perfis-do-usuario.dto';
 
-const ALLOWED_ROLES = [ROLE.ADMIN, ROLE.VIEWER] as const;
-
-export class CreateUserDto {
+export class CreateUserDto extends PerfisDoUsuarioDto {
   @IsString()
   @MinLength(2)
+  @MaxLength(NOME_PESSOA_MAX)
   readonly name!: string;
 
   @IsEmail()
   readonly email!: string;
 
-  @IsString()
-  @MinLength(8)
-  readonly password!: string;
-
-  @IsOptional()
-  @IsIn(ALLOWED_ROLES)
-  readonly role?: Role;
-
+  @IsDefined()
   @ValidateNested()
   @Type(() => CreatePhysicalPersonDto)
   readonly pessoaFisica!: CreatePhysicalPersonDto;
-
-  @IsOptional()
-  @IsArray()
-  @IsUUID('4', { each: true })
-  readonly permissaoIds?: string[];
-
-  @IsOptional()
-  @IsArray()
-  @IsUUID('4', { each: true })
-  readonly departamentoIds?: string[];
 }

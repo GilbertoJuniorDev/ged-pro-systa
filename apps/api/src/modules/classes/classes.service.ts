@@ -6,13 +6,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { Department } from '@ged/database';
 import { RECUSA_DE_CLASSE } from '@ged/types';
+import { codigoPg, VIOLACAO_DE_CHAVE_ESTRANGEIRA } from '../../common/database/codigo-pg';
+import { RECUSA_DE_ITEM_NOVO } from '../acesso/acesso';
 import type { JwtPayload, RecusaDeClasse, RecusaDeClasseDetails } from '@ged/types';
-import { PRIVILEGED_ROLES } from '../documents/access-scope';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
+import { lerAcesso, temNaEmpresa } from '../acesso/acesso';
 import type {
   ClasseQueryFilter,
   ClasseRecord,
@@ -39,7 +40,6 @@ export interface ClassificacaoResolvida {
 
 const CODIGO_DUPLICADO = 'Já existe uma Classe com este código no Plano de Classificação';
 const MAX_ANCESTOR_WALK = 100;
-const PG_FOREIGN_KEY_VIOLATION = '23503';
 const CLASSE_NAO_ENCONTRADA = 'Classe não encontrada';
 
 // Corpo de uma recusa: a mensagem do GED e o código pelo qual a tela a reconhece.
@@ -59,16 +59,18 @@ export class ClassesService {
     private readonly temporalidadeRepository: ITemporalidadeRepository,
     @InjectRepository(Department)
     private readonly departmentRepo: Repository<Department>,
-    private readonly userDepartmentsService: UserDepartmentsService,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
-  // null = papel privilegiado (sem restrição); senão, os departamentos do usuário.
+  // null = sem restrição, para quem mantém o plano ou acessa todos os departamentos; senão, os
+  // departamentos em que a pessoa tem perfil.
   private async resolveAllowedDepartamentos(user: JwtPayload): Promise<readonly string[] | null> {
-    if (PRIVILEGED_ROLES.includes(user.role)) {
-      return null;
-    }
-    const vinculos = await this.userDepartmentsService.findByUserId(user.sub);
-    return vinculos.map((v) => v.departamentoId);
+    const acesso = await lerAcesso(this.dataSource.manager, user.sub);
+    if (!acesso) return [];
+    const veTodas =
+      temNaEmpresa(acesso, 'GERENCIAR_CLASSIFICACAO') || temNaEmpresa(acesso, 'ACESSAR_TODOS_DEPARTAMENTOS');
+    return veTodas ? null : [...acesso.departamentos.keys()];
   }
 
   async findAll(
@@ -94,7 +96,7 @@ export class ClassesService {
     return (filtered ?? all).map((c) => ({ ...c, folha: !maes.has(c.id) }));
   }
 
-  // `user` opcional: o caminho de escrita (já restrito por @Permissions) carrega a Classe
+  // `user` opcional: o caminho de escrita (já restrito por @ExigePermissao) carrega a Classe
   // sem checagem de escopo; na leitura, Classe restrita fora do escopo responde 404.
   async findOne(id: string, user?: JwtPayload): Promise<ClasseView> {
     const classe = await this.classeRepository.findById(id);
@@ -115,7 +117,7 @@ export class ClassesService {
     if (data.classeMaeId) {
       await this.assertMaeValida(data.classeMaeId);
     }
-    await this.assertDepartamentosExistem(data.departamentoIds);
+    await this.assertDepartamentosValidos(data.departamentoIds);
     return this.toView(await this.classeRepository.create(data));
   }
 
@@ -128,7 +130,7 @@ export class ClassesService {
       await this.assertMaeValida(data.classeMaeId);
       await this.assertSemCiclo(id, data.classeMaeId);
     }
-    await this.assertDepartamentosExistem(data.departamentoIds);
+    await this.assertDepartamentosValidos(data.departamentoIds, current.departamentoIds);
     return this.toView(await this.classeRepository.update(id, data));
   }
 
@@ -147,7 +149,7 @@ export class ClassesService {
     try {
       await this.classeRepository.delete(id);
     } catch (error) {
-      if ((error as { code?: string }).code === PG_FOREIGN_KEY_VIOLATION) {
+      if (codigoPg(error) === VIOLACAO_DE_CHAVE_ESTRANGEIRA) {
         throw new ConflictException(
           recusado(
             RECUSA_DE_CLASSE.EM_USO,
@@ -229,13 +231,21 @@ export class ClassesService {
     }
   }
 
-  private async assertDepartamentosExistem(ids: readonly string[] | undefined): Promise<void> {
+  // Um departamento inativo continua nas Classes que já o tinham, e não entra em mais nenhuma.
+  private async assertDepartamentosValidos(
+    ids: readonly string[] | undefined,
+    jaTinha: readonly string[] = [],
+  ): Promise<void> {
     if (!ids || ids.length === 0) {
       return;
     }
     const encontrados = await this.departmentRepo.count({ where: { id: In([...ids]) } });
     if (encontrados !== ids.length) {
       throw new BadRequestException('Departamento não encontrado');
+    }
+    const novos = ids.filter((id) => !jaTinha.includes(id));
+    if (novos.length > 0 && (await this.departmentRepo.existsBy({ id: In(novos), isActive: false }))) {
+      throw new BadRequestException(RECUSA_DE_ITEM_NOVO);
     }
   }
 }

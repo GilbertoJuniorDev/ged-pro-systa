@@ -39,10 +39,13 @@ function makeUserDto(overrides: Partial<UserDto> = {}): UserDto {
     id: 'uuid-1',
     name: 'Test User',
     email: 'test@ged.local',
-    role: 'VIEWER',
+    superAdmin: false,
     isActive: true,
     createdAt: '2026-01-01T00:00:00.000Z',
-    departamentoIds: [],
+    convite: null,
+    ultimoAcessoEm: null,
+    perfilEmpresa: null,
+    departamentos: [],
     ...overrides,
   };
 }
@@ -88,20 +91,20 @@ describe('useUpdateUser', () => {
   });
 
   it('should call apiClient.patch with correct arguments on mutation', async () => {
-    const updated = makeUserDto({ name: 'Novo Nome', role: 'VIEWER' });
+    const updated = makeUserDto({ name: 'Novo Nome' });
     mockedApiClient.patch.mockResolvedValue(updated);
 
     const { result } = renderHook(() => useUpdateUser(), { wrapper: createWrapper() });
 
     act(() => {
-      result.current.mutate({ id: 'uuid-1', payload: { name: 'Novo Nome', role: 'VIEWER' } });
+      result.current.mutate({ id: 'uuid-1', payload: { name: 'Novo Nome', perfilEmpresaId: null } });
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     expect(mockedApiClient.patch).toHaveBeenCalledWith(
       '/users/uuid-1',
-      { name: 'Novo Nome', role: 'VIEWER' },
+      { name: 'Novo Nome', perfilEmpresaId: null },
       { token: 'test-token' },
     );
     expect(mockedToast.success).toHaveBeenCalledWith('Usuário atualizado com sucesso!');

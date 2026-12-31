@@ -7,8 +7,6 @@ import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -18,6 +16,7 @@ import {
   ENDERECAMENTO_REPOSITORY,
 } from '@/modules/enderecamento/enderecamento.service';
 import { InMemoryEnderecamentoRepository } from '../fakes/enderecamento.fakes';
+import { bancoComPermissoes, contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const INEXISTENTE = '99999999-9999-4999-8999-999999999999';
@@ -26,11 +25,10 @@ describe('EnderecamentoController (integration)', () => {
   let app: INestApplication;
   let jwtService: JwtService;
   let enderecamentos: InMemoryEnderecamentoRepository;
-  let hasPermission: jest.Mock;
   let auditLog: jest.Mock;
 
-  function token(role: 'ADMIN' | 'VIEWER' = 'ADMIN'): string {
-    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role })}`;
+  function token(quem: 'gestora' | 'leitora' = 'gestora'): string {
+    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local' })}`;
   }
 
   function http(): ReturnType<typeof request> {
@@ -48,7 +46,6 @@ describe('EnderecamentoController (integration)', () => {
 
   beforeEach(async () => {
     enderecamentos = new InMemoryEnderecamentoRepository();
-    hasPermission = jest.fn().mockResolvedValue(false);
     auditLog = jest.fn().mockResolvedValue(undefined);
 
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -62,11 +59,10 @@ describe('EnderecamentoController (integration)', () => {
         EnderecamentoService,
         { provide: ENDERECAMENTO_REPOSITORY, useValue: enderecamentos },
         { provide: AuditLogsService, useValue: { log: auditLog } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission } },
+        bancoComPermissoes({ gestora: ['GERENCIAR_ENDERECAMENTO_TIPOS'], leitora: [] }),
         JwtStrategy,
+        contaDoToken,
         Reflector,
-        RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -96,7 +92,7 @@ describe('EnderecamentoController (integration)', () => {
       // Níveis podem ser pulados: a caixa fica direto na sala.
       await criar({ nivel: 'CAIXA', nome: 'Caixa 7', paiId: sala.id });
 
-      const { body } = await http().get('/enderecamentos').set('Authorization', token('VIEWER')).expect(200);
+      const { body } = await http().get('/enderecamentos').set('Authorization', token('leitora')).expect(200);
 
       expect(body.data).toEqual(
         expect.arrayContaining([
@@ -187,7 +183,7 @@ describe('EnderecamentoController (integration)', () => {
         .expect(400);
     });
 
-    it('should not accept changing the nível of a node', async () => {
+    it('should not accept changing the nível of a node, or leaving it without a name', async () => {
       const sede = await criar({ nivel: 'PREDIO', nome: 'Sede' });
 
       await http()
@@ -195,6 +191,7 @@ describe('EnderecamentoController (integration)', () => {
         .set('Authorization', token())
         .send({ nivel: 'SALA' })
         .expect(400);
+      await http().patch(`/enderecamentos/${sede.id}`).set('Authorization', token()).send({ nome: null }).expect(400);
     });
 
     it('should remove a leaf node with nothing stored', async () => {
@@ -225,33 +222,21 @@ describe('EnderecamentoController (integration)', () => {
   });
 
   describe('permissão', () => {
-    it('should let a user without ARQUIVOS_MANAGE read but not write', async () => {
+    it('should let a user without GERENCIAR_ENDERECAMENTO_TIPOS read but not write', async () => {
       const sede = await criar({ nivel: 'PREDIO', nome: 'Sede' });
 
-      await http().get('/enderecamentos').set('Authorization', token('VIEWER')).expect(200);
+      await http().get('/enderecamentos').set('Authorization', token('leitora')).expect(200);
       await http()
         .post('/enderecamentos')
-        .set('Authorization', token('VIEWER'))
+        .set('Authorization', token('leitora'))
         .send({ nivel: 'PREDIO', nome: 'Anexo' })
         .expect(403);
       await http()
         .patch(`/enderecamentos/${sede.id}`)
-        .set('Authorization', token('VIEWER'))
+        .set('Authorization', token('leitora'))
         .send({ nome: 'Matriz' })
         .expect(403);
-      await http().delete(`/enderecamentos/${sede.id}`).set('Authorization', token('VIEWER')).expect(403);
-    });
-
-    it('should let a VIEWER holding ARQUIVOS_MANAGE write', async () => {
-      hasPermission.mockImplementation((_userId: string, nome: string) =>
-        Promise.resolve(nome === 'ARQUIVOS_MANAGE'),
-      );
-
-      await http()
-        .post('/enderecamentos')
-        .set('Authorization', token('VIEWER'))
-        .send({ nivel: 'PREDIO', nome: 'Anexo' })
-        .expect(201);
+      await http().delete(`/enderecamentos/${sede.id}`).set('Authorization', token('leitora')).expect(403);
     });
   });
 });

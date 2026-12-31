@@ -13,7 +13,7 @@ import { ORIGINAL_MODE_FILE } from './support/visual-state';
  * Janelas de administração com clique real: abrir, fechar sem aviso quando nada mudou, caber no
  * celular, e o formulário com Combobox e DatePicker. Os envios são interceptados; só o Modo de
  * uso muda (a Temporalidade existe no GED) e volta no fim. Precisa dos dados de exemplo: uma
- * Classe folha 010.1, um local, um Tipo documental, uma assinatura e um segundo usuário.
+ * Classe folha 010.1, um local, um Tipo documental, um perfil que ninguém tem, uma assinatura e um segundo usuário.
  */
 
 test.describe.configure({ mode: 'serial' });

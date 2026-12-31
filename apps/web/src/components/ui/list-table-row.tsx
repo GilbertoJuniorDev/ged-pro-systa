@@ -51,7 +51,7 @@ function Cell({ column, isTitle, children }: CellProps) {
     <td
       role="cell"
       className={cn(
-        'md:px-4 md:py-3',
+        'md:px-3 md:py-3 lg:px-4', // entre 768 e 1023 px a folga menor deixa caber mais colunas
         column.align && ALIGN[column.align],
         isTitle
           ? 'max-md:block max-md:min-w-0 max-md:pb-1'
@@ -171,7 +171,7 @@ export function ListTableRow<T>({
           data-row-actions
           className={cn(
             PINNED,
-            'text-right max-md:col-start-[-2] max-md:row-start-1 max-md:-mt-2 max-md:-mr-2 md:px-4 md:py-1',
+            'text-right max-md:col-start-[-2] max-md:row-start-1 max-md:-mt-2 max-md:-mr-2 md:px-3 md:py-1 lg:px-4',
             // O realce da linha, por cima do fundo sólido.
             'md:group-hover/linha:bg-linear-to-r md:from-foreground/5 md:to-foreground/5',
           )}

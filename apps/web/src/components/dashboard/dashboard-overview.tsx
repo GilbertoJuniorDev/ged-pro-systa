@@ -24,9 +24,8 @@ const RECENT_DOCUMENTS_LIMIT = 5;
 /** Orchestrates the dashboard's data hooks and composes the KPI/chart/activity widgets. */
 export function DashboardOverview() {
   const { departmentId } = useActiveDepartment();
-  const { hasModuleAccess, hasPermission } = usePermissions();
-  // Sem o módulo, os endereços de Documentos só devolvem ao Dashboard.
-  const abreDocumentos = hasModuleAccess('documentos');
+  const { temNoDepartamento } = usePermissions();
+  const abreDocumentos = temNoDepartamento('VISUALIZAR');
   const summaryQuery = useDashboardSummary(departmentId);
 
   const recentDocumentsQuery = useDocuments({
@@ -50,7 +49,7 @@ export function DashboardOverview() {
         <>
           <DashboardIndicadores resumo={summaryQuery.data} />
           {summaryQuery.data.totalDocumentos === 0 ? (
-            <EmptyState podeProtocolar={abreDocumentos && hasPermission('DOCUMENTS_CREATE')} />
+            <EmptyState podeProtocolar={abreDocumentos && temNoDepartamento('PROTOCOLAR')} />
           ) : (
             <DashboardCharts summary={summaryQuery.data} />
           )}

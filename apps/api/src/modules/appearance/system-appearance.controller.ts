@@ -17,9 +17,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AppearanceSetting } from '@ged/database';
 import type { JwtPayload, LogoBackground } from '@ged/types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExigePermissao } from '../acesso/exige-permissao';
 import { LogoInterceptor, logoBackgroundPipe } from './logo-upload';
 import { SystemAppearanceService } from './system-appearance.service';
 import { UpdateSystemAppearanceDto } from './dto/update-system-appearance.dto';
@@ -28,12 +27,12 @@ import { SystemAppearanceResponseDto } from './dto/system-appearance-response.dt
 @ApiTags('appearance')
 @ApiBearerAuth()
 @Controller('admin/appearance/system')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@ExigePermissao('EDITAR_CONFIGURACOES')
+@UseGuards(JwtAuthGuard)
 export class SystemAppearanceController {
   constructor(private readonly systemAppearanceService: SystemAppearanceService) {}
 
   @Get()
-  @Permissions('SETTINGS_VIEW')
   @ApiOperation({ summary: 'Obter a aparência do sistema (cores + Logos)' })
   async findOne(): Promise<SystemAppearanceResponseDto> {
     const setting = await this.systemAppearanceService.getSingleton();
@@ -42,7 +41,6 @@ export class SystemAppearanceController {
 
   @Put()
   @HttpCode(HttpStatus.OK)
-  @Permissions('SETTINGS_EDIT')
   @ApiOperation({ summary: 'Atualizar a paleta de cores do sistema' })
   async update(
     @Body() dto: UpdateSystemAppearanceDto,
@@ -54,7 +52,6 @@ export class SystemAppearanceController {
 
   @Post('logo')
   @HttpCode(HttpStatus.OK)
-  @Permissions('SETTINGS_EDIT')
   @UseInterceptors(LogoInterceptor)
   @ApiOperation({ summary: 'Enviar o Logo do sistema (PNG ou WebP) para um dos fundos; sem `background`, o claro' })
   async uploadLogo(
@@ -69,7 +66,6 @@ export class SystemAppearanceController {
 
   @Delete('logo')
   @HttpCode(HttpStatus.OK)
-  @Permissions('SETTINGS_EDIT')
   @ApiOperation({ summary: 'Remover o Logo de um dos fundos; sem `background`, os dois (volta à marca padrão)' })
   async deleteLogo(
     @CurrentUser() user: JwtPayload,

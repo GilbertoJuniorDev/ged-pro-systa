@@ -17,7 +17,7 @@ import {
   type OrigemDocumento,
 } from '@ged/database';
 import { DOCUMENTO_NO_DOSSIE, assertNaoMenosRestritoQueOPai } from '../../nivel-acesso/nivel-acesso';
-import type { JwtPayload } from '@ged/types';
+import type { DepartamentoAdicionalInput, JwtPayload } from '@ged/types';
 import { nomeDoDocumentoPeloFicheiro } from '@ged/utils';
 import { STORAGE_SERVICE } from '../../storage/interfaces/storage.interface';
 import type { IStorageService } from '../../storage/interfaces/storage.interface';
@@ -31,7 +31,10 @@ import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidenti
 import { ClassesService } from '../../classes/classes.service';
 import { ModoUsoService } from '../../modo-uso/modo-uso.service';
 import { TiposDocumentaisService } from '../../tipos-documentais/tipos-documentais.service';
-import { assertDossieRecebeDocumentos, temporalidadeDoDossie } from '../temporalidade-do-dossie';
+import { exigirDestinos } from '../../acesso/departamento-de-destino';
+import { ContaAtualService } from '../../acesso/conta-atual.service';
+import { dossieDeDestino } from '../dossie-de-destino';
+import { temporalidadeDoDossie } from '../temporalidade-do-dossie';
 import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-protocolo';
 import { dataCivil, hojeComoData } from '../../../common/datas/data-civil';
 import { validadeComoData } from '../validade';
@@ -57,15 +60,13 @@ export interface UploadDocumentData {
   // Optional here (mirrors CreateDocumentDto, see Task 4) — resolved by
   // ApplyDocumentConfidentialityUseCase below (defaults to RESTRITO when omitted).
   readonly nivelAcesso?: Document['nivelAcesso'];
-  // Optional: sem departamento/Classe o documento fica "não classificado" até um
-  // PATCH posterior (ver DocumentsService.update, que adota o departamento informado).
-  readonly departamentoId?: string;
+  readonly departamentoId: string;
   // Classe própria — só documento avulso; em Dossiê vale a Classe do Dossiê.
   readonly classeId?: string;
   readonly dossieId?: string | null;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
-  readonly accessDepartamentoIds?: string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly accessUserIds?: string[];
   // 'YYYY-MM-DD'; sem ela vale o dia do Protocolo.
   readonly dataDocumento?: string;
@@ -108,6 +109,7 @@ export class UploadDocumentUseCase {
     private readonly protocoloRepository: IProtocoloRepository,
     private readonly modoUsoService: ModoUsoService,
     private readonly tiposDocumentaisService: TiposDocumentaisService,
+    private readonly contaAtual: ContaAtualService,
   ) {}
 
   async execute(
@@ -123,15 +125,8 @@ export class UploadDocumentUseCase {
 
     assertConteudoDoTipoDeclarado(file.mimetype, file.buffer);
 
-    const departamentoId = data.departamentoId ?? null;
+    const { departamentoId } = data;
     const classeId = data.classeId ?? null;
-
-    // Uma Classe sem departamento fecharia o buraco do guard de escopo em
-    // DocumentsService.upload() (que só valida departamentoId quando presente), e sem
-    // departamento não há como checar a restrição de departamentos da Classe.
-    if (classeId !== null && departamentoId === null) {
-      throw new BadRequestException('Informe o departamento ao classificar o documento');
-    }
 
     if (classeId !== null && data.dossieId) {
       throw new BadRequestException('Documento em Dossiê usa a Classe do Dossiê');
@@ -143,17 +138,11 @@ export class UploadDocumentUseCase {
       throw new BadRequestException('No modo GED, o Documento avulso precisa de uma Classe');
     }
 
-    if (data.dossieId && departamentoId === null) {
-      throw new BadRequestException('Informe o departamento ao vincular o documento a um dossiê');
-    }
-
     await this.tiposDocumentaisService.assertSelecionavel(data.tipoDocumentalId);
 
-    if (departamentoId !== null) {
-      const departamento = await this.departmentRepo.findOne({ where: { id: departamentoId } });
-      if (!departamento) {
-        throw new BadRequestException('Departamento não encontrado');
-      }
+    const departamento = await this.departmentRepo.findOne({ where: { id: departamentoId } });
+    if (!departamento) {
+      throw new BadRequestException('Departamento não encontrado');
     }
 
     // Classe própria (avulso) ou a do Dossiê; em ambos os casos a versão da Temporalidade
@@ -162,21 +151,13 @@ export class UploadDocumentUseCase {
       classeId: null,
       temporalidadeId: null,
     };
-    if (classeId !== null && departamentoId !== null) {
+    if (classeId !== null) {
       classificacao = await this.classesService.resolverClassificacao(classeId, departamentoId);
     }
 
     if (data.dossieId) {
-      const dossie = await this.dossieRepo.findOne({ where: { id: data.dossieId } });
-      if (!dossie) {
-        throw new BadRequestException('Dossiê não encontrado');
-      }
-      if (dossie.departamentoId !== departamentoId) {
-        throw new BadRequestException(
-          'O dossiê deve pertencer ao mesmo departamento do documento',
-        );
-      }
-      assertDossieRecebeDocumentos(dossie);
+      const acesso = await this.contaAtual.acesso(data.actingUser);
+      const dossie = await dossieDeDestino(this.dossieRepo, data.dossieId, departamentoId, acesso);
       assertNaoMenosRestritoQueOPai(
         data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO,
         dossie.nivelAcesso,
@@ -198,6 +179,7 @@ export class UploadDocumentUseCase {
 
     try {
       const document = await this.dataSource.transaction(async (manager) => {
+        await exigirDestinos(manager, [departamentoId]);
         const protocoladoEm = new Date();
         const ano = anoDoProtocolo(protocoladoEm);
         const sequencia = await this.protocoloRepository.proximaSequencia(ano, manager);
@@ -239,8 +221,10 @@ export class UploadDocumentUseCase {
         const { nivelAcesso } = await this.applyConfidentiality.execute(
           {
             documentId: savedDocument.id,
+            departamentoId,
+            nivelAtual: null,
             requestedNivelAcesso: data.nivelAcesso,
-            requestedAccessDepartamentoIds: data.accessDepartamentoIds,
+            requestedAdicionais: data.departamentosAdicionais,
             requestedAccessUserIds: data.accessUserIds,
             actingUser: data.actingUser,
           },

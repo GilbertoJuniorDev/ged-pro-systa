@@ -1,16 +1,17 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
-import { DOCUMENT_FASE, ROLE } from '@ged/database';
+import { DOCUMENT_FASE } from '@ged/database';
 import type { Document, Dossie } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { DossiesService } from '../dossies/dossies.service';
 import type { DocumentsService } from '../documents/documents.service';
 import type { ClassesService } from '../classes/classes.service';
-import type { UserDepartmentsService } from '../user-departments/user-departments.service';
+import type { ContaAtualService } from '../acesso/conta-atual.service';
+import { acessoDoToken } from '../../../test/fakes/acesso.fakes';
 import { ClassificarDocumentosService } from './classificar-documentos.service';
 import type { ClassificarEmLoteUseCase } from './use-cases/classificar-em-lote.use-case';
 
-const admin: JwtPayload = { sub: 'user-1', email: 'u@ged.local', role: ROLE.ADMIN };
-const viewer: JwtPayload = { ...admin, role: ROLE.VIEWER };
+const admin: JwtPayload = { sub: 'user-1', email: 'u@ged.local', superAdmin: false };
+const viewer: JwtPayload = { ...admin, sub: 'viewer-1' };
 
 const makeDossie = (overrides: Partial<Dossie> = {}): Dossie =>
   ({ id: 'dossie-1', nome: 'Processo', departamentoId: 'dept-1', classeId: null, ...overrides }) as Dossie;
@@ -28,9 +29,10 @@ const makeDocument = (overrides: Partial<Document> = {}): Document =>
 
 describe('ClassificarDocumentosService', () => {
   let dossiesService: jest.Mocked<Pick<DossiesService, 'findAll' | 'findOne' | 'assertPodeReceberClasse' | 'impedimentosDeClassificacao'>>;
-  let documentsService: jest.Mocked<Pick<DocumentsService, 'findAll' | 'findOneParaAlterar' | 'alteravelPor'>>;
+  let documentsService: jest.Mocked<
+    Pick<DocumentsService, 'findAll' | 'findOnePara' | 'assertPodeReceberDocumentos' | 'alcanceDe' | 'getAccessGrants'>
+  >;
   let classesService: jest.Mocked<Pick<ClassesService, 'resolverClassificacao'>>;
-  let userDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
   let classificarEmLote: { execute: jest.Mock };
   let service: ClassificarDocumentosService;
 
@@ -39,13 +41,15 @@ describe('ClassificarDocumentosService', () => {
     dossiesService = {
       findAll: jest.fn().mockResolvedValue(vazia),
       impedimentosDeClassificacao: jest.fn().mockResolvedValue(new Map()),
-      findOne: jest.fn(async (id: string, _user?: JwtPayload) => makeDossie({ id })),
+      findOne: jest.fn(async (id: string, _user: JwtPayload) => makeDossie({ id })),
       assertPodeReceberClasse: jest.fn().mockResolvedValue(undefined),
     };
     documentsService = {
       findAll: jest.fn().mockResolvedValue(vazia),
-      alteravelPor: jest.fn().mockResolvedValue(() => true),
-      findOneParaAlterar: jest.fn(async (id: string, _user: JwtPayload) => makeDocument({ id })),
+      alcanceDe: jest.fn().mockResolvedValue(() => ({ ve: true, acoes: [] })),
+      findOnePara: jest.fn(async (_acoes, id: string, _user: JwtPayload) => makeDocument({ id })),
+      assertPodeReceberDocumentos: jest.fn().mockResolvedValue(undefined),
+      getAccessGrants: jest.fn().mockResolvedValue({ departamentosAdicionais: [], acessoUsuarioIds: [] }),
     };
     classesService = {
       resolverClassificacao: jest.fn(async (classeId: string, departamentoId: string) => ({
@@ -53,32 +57,32 @@ describe('ClassificarDocumentosService', () => {
         temporalidadeId: `t-${departamentoId}`,
       })),
     };
-    userDepartmentsService = { findByUserId: jest.fn().mockResolvedValue([{ departamentoId: 'dept-1' }]) };
     classificarEmLote = {
       execute: jest.fn(async (plano: { dossies: { id: string }[]; documentos: { id: string }[] }) => ({
         dossies: plano.dossies.map(({ id }) => makeDossie({ id, classeId: 'classe-1' })),
         documentos: plano.documentos.map(({ id }) => makeDocument({ id, classeId: 'classe-1' })),
+        sairamDaFila: new Set(),
       })),
     };
     service = new ClassificarDocumentosService(
       dossiesService as unknown as DossiesService,
       documentsService as unknown as DocumentsService,
       classesService as unknown as ClassesService,
-      userDepartmentsService as unknown as UserDepartmentsService,
       classificarEmLote as unknown as ClassificarEmLoteUseCase,
+      { acesso: (quem: JwtPayload) => Promise.resolve(acessoDoToken(quem, quem === viewer ? [] : 'TODOS')) } as unknown as ContaAtualService,
     );
   });
 
   describe('fila', () => {
     it('should list only Dossiês without Classe', async () => {
-      await service.listarDossies({ search: 'x' }, admin);
-      expect(dossiesService.findAll).toHaveBeenCalledWith({ search: 'x', semClasse: true }, admin);
+      await service.listarDossies({ departamentoId: 'dept-1', search: 'x' }, admin);
+      expect(dossiesService.findAll).toHaveBeenCalledWith({ departamentoId: 'dept-1', search: 'x', semClasse: true }, admin);
     });
 
     it('should list only Documentos avulsos without Classe', async () => {
-      await service.listarDocumentos({ page: 2 }, admin);
+      await service.listarDocumentos({ departamentoId: 'dept-1', page: 2 }, admin);
       expect(documentsService.findAll).toHaveBeenCalledWith(
-        { page: 2, semDossie: true, semClasse: true },
+        { departamentoId: 'dept-1', page: 2, semDossie: true, semClasse: true },
         admin,
       );
     });
@@ -93,7 +97,7 @@ describe('ClassificarDocumentosService', () => {
     });
 
     it('should write the whole lote at once with the vigente Temporalidade of each departamento', async () => {
-      documentsService.findOneParaAlterar.mockResolvedValue(
+      documentsService.findOnePara.mockResolvedValue(
         makeDocument({ id: 'doc-1', departamentoId: 'dept-2' }),
       );
 
@@ -104,9 +108,9 @@ describe('ClassificarDocumentosService', () => {
 
       expect(classificarEmLote.execute).toHaveBeenCalledTimes(1);
       expect(classificarEmLote.execute).toHaveBeenCalledWith({
-        dossies: [{ id: 'dossie-1', classeId: 'classe-1', temporalidadeId: 't-dept-1' }],
+        dossies: [{ id: 'dossie-1', departamentoId: 'dept-1', classeId: 'classe-1', temporalidadeId: 't-dept-1' }],
         documentos: [
-          { id: 'doc-1', classeId: 'classe-1', temporalidadeId: 't-dept-2', departamentoId: undefined },
+          { id: 'doc-1', departamentoId: 'dept-2', classeId: 'classe-1', temporalidadeId: 't-dept-2', recebeDepartamentoId: undefined },
         ],
       });
       expect(resultado.dossies).toEqual([
@@ -140,7 +144,7 @@ describe('ClassificarDocumentosService', () => {
       ['already classified', { classeId: 'classe-9' }],
       ['out of the Fase Corrente', { fase: DOCUMENT_FASE.INTERMEDIARIA }],
     ])('should refuse a Documento %s', async (_caso, overrides) => {
-      documentsService.findOneParaAlterar.mockResolvedValue(makeDocument(overrides));
+      documentsService.findOnePara.mockResolvedValue(makeDocument(overrides));
 
       await expect(
         service.classificar({ classeId: 'classe-1', documentIds: ['doc-1'] }, admin),
@@ -160,7 +164,7 @@ describe('ClassificarDocumentosService', () => {
     });
 
     it('should adopt the informed departamento for a Documento without one', async () => {
-      documentsService.findOneParaAlterar.mockResolvedValue(makeDocument({ departamentoId: null }));
+      documentsService.findOnePara.mockResolvedValue(makeDocument({ departamentoId: null }));
 
       await service.classificar(
         { classeId: 'classe-1', documentIds: ['doc-1'], departamentoId: 'dept-1' },
@@ -170,22 +174,24 @@ describe('ClassificarDocumentosService', () => {
       expect(classificarEmLote.execute).toHaveBeenCalledWith(
         expect.objectContaining({
           documentos: [
-            { id: 'doc-1', classeId: 'classe-1', temporalidadeId: 't-dept-1', departamentoId: 'dept-1' },
+            { id: 'doc-1', departamentoId: null, classeId: 'classe-1', temporalidadeId: 't-dept-1', recebeDepartamentoId: 'dept-1' },
           ],
         }),
       );
     });
 
     it('should require the departamento for a Documento without one', async () => {
-      documentsService.findOneParaAlterar.mockResolvedValue(makeDocument({ departamentoId: null }));
+      documentsService.findOnePara.mockResolvedValue(makeDocument({ departamentoId: null }));
 
       await expect(
-        service.classificar({ classeId: 'classe-1', documentIds: ['doc-1'] }, admin),
+        service.classificar({ classeId: 'classe-1', documentIds: ['doc-1'], dossieIds: ['dossie-1'] }, admin),
       ).rejects.toThrow(BadRequestException);
+      expect(classificarEmLote.execute).not.toHaveBeenCalled();
     });
 
-    it('should forbid adopting a departamento outside the user scope', async () => {
-      documentsService.findOneParaAlterar.mockResolvedValue(makeDocument({ departamentoId: null }));
+    it('should forbid adopting a departamento where the user may not protocolar', async () => {
+      documentsService.findOnePara.mockResolvedValue(makeDocument({ departamentoId: null }));
+      documentsService.assertPodeReceberDocumentos.mockRejectedValue(new ForbiddenException());
 
       await expect(
         service.classificar(

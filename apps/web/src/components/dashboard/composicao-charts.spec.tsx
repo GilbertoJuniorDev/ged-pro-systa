@@ -1,16 +1,20 @@
+import type { ReactElement } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import { useSession } from 'next-auth/react';
+import type { PermissaoDoDepartamento } from '@ged/types';
 import { DocumentosPorClasseChart } from './documentos-por-classe-chart';
 import { DocumentosPorDestinacaoChart } from './documentos-por-destinacao-chart';
 import { DocumentosPorFaseChart } from './documentos-por-fase-chart';
 import { DocumentosPorNivelAcessoChart } from './documentos-por-nivel-acesso-chart';
 import { DocumentosPorTipoDocumentalChart } from './documentos-por-tipo-documental-chart';
+import { comPerfil, perfilCom, TUDO_NO_DEPARTAMENTO } from '../../../test/perfil';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 
-function entrarCom(user: Record<string, unknown>): void {
-  (useSession as jest.Mock).mockReturnValue({ data: { user }, status: 'authenticated' });
-}
+const FIN = { id: 'dept-fin', nome: 'Financeiro' };
+let permissoes: readonly PermissaoDoDepartamento[];
+
+const renderizar = (grafico: ReactElement) => render(grafico, comPerfil(perfilCom([{ ...FIN, permissoes }])));
 
 /** O que o gráfico diz em texto, linha a linha. */
 const linhas = (nome: string): string[] =>
@@ -25,17 +29,20 @@ const classe = (numero: number, total: number) => ({
   total,
 });
 
-beforeEach(() => entrarCom({ role: 'ADMIN' }));
+beforeEach(() => {
+  permissoes = TUDO_NO_DEPARTAMENTO;
+  (useSession as jest.Mock).mockReturnValue({ data: { user: { departamentoAtivo: FIN } }, status: 'authenticated' });
+});
 
 describe('Documentos por fase', () => {
   it('mostra as três Fases com o número de cada uma, inclusive a vazia', () => {
-    render(<DocumentosPorFaseChart data={{ corrente: 1102, intermediaria: 0, permanente: 39 }} />);
+    renderizar(<DocumentosPorFaseChart data={{ corrente: 1102, intermediaria: 0, permanente: 39 }} />);
 
     expect(linhas('Documentos por fase')).toEqual(['Corrente1.102', 'Intermediária0', 'Permanente39']);
   });
 
   it('sem documentos, tem mensagem própria e nenhuma barra', () => {
-    render(<DocumentosPorFaseChart data={{ corrente: 0, intermediaria: 0, permanente: 0 }} />);
+    renderizar(<DocumentosPorFaseChart data={{ corrente: 0, intermediaria: 0, permanente: 0 }} />);
 
     expect(screen.getByText('Nenhum documento com Fase neste departamento.')).toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
@@ -44,7 +51,7 @@ describe('Documentos por fase', () => {
 
 describe('Documentos por nível de acesso', () => {
   it('mostra os três níveis em texto', () => {
-    render(<DocumentosPorNivelAcessoChart data={{ publico: 300, restrito: 30, sigiloso: 10 }} />);
+    renderizar(<DocumentosPorNivelAcessoChart data={{ publico: 300, restrito: 30, sigiloso: 10 }} />);
 
     expect(linhas('Documentos por nível de acesso')).toEqual(['Público300', 'Restrito30', 'Sigiloso10']);
   });
@@ -56,7 +63,7 @@ describe('Documentos por destinação final', () => {
     totalDocumentos: number,
     itensSemClasse: number,
   ) =>
-    render(
+    renderizar(
       <DocumentosPorDestinacaoChart
         data={data}
         totalDocumentos={totalDocumentos}
@@ -93,7 +100,7 @@ describe('Documentos por destinação final', () => {
   });
 
   it('informa o número, sem o atalho, a quem não pode abrir a fila', () => {
-    entrarCom({ role: 'VIEWER', modulos: ['documentos'], permissoes: [] });
+    permissoes = ['VISUALIZAR'];
     destinacao({ guardaPermanente: 1, eliminacao: 2 }, 5, 2);
 
     expect(screen.getByText(/2 itens sem Classe na fila/)).toBeInTheDocument();
@@ -103,14 +110,14 @@ describe('Documentos por destinação final', () => {
 
 describe('Documentos por Classe', () => {
   it('mostra código e nome de cada Classe e, à parte, os sem Classe', () => {
-    render(<DocumentosPorClasseChart data={[classe(1, 8), classe(2, 3)]} semClasse={2} />);
+    renderizar(<DocumentosPorClasseChart data={[classe(1, 8), classe(2, 3)]} semClasse={2} />);
 
     expect(linhas('Documentos por Classe')).toEqual(['01 — Classe 18', '02 — Classe 23', 'Sem Classe2']);
   });
 
   it('agrupa as menores em Outros e diz quantas são, sem misturar os sem Classe', () => {
     const muitas = [20, 18, 16, 14, 12, 10, 8, 3, 2, 1].map((total, i) => classe(i + 1, total));
-    render(<DocumentosPorClasseChart data={muitas} semClasse={50} />);
+    renderizar(<DocumentosPorClasseChart data={muitas} semClasse={50} />);
 
     const textos = linhas('Documentos por Classe');
     expect(textos).toHaveLength(9);
@@ -119,14 +126,14 @@ describe('Documentos por Classe', () => {
 
   it('com oito Classes mostra todas, sem um Outros de uma só', () => {
     const oito = [8, 7, 6, 5, 4, 3, 2, 1].map((total, i) => classe(i + 1, total));
-    render(<DocumentosPorClasseChart data={oito} semClasse={0} />);
+    renderizar(<DocumentosPorClasseChart data={oito} semClasse={0} />);
 
     expect(linhas('Documentos por Classe')).toHaveLength(8);
     expect(screen.queryByText(/Outros/)).not.toBeInTheDocument();
   });
 
   it('sem documentos, tem mensagem própria', () => {
-    render(<DocumentosPorClasseChart data={[]} semClasse={0} />);
+    renderizar(<DocumentosPorClasseChart data={[]} semClasse={0} />);
 
     expect(screen.getByText('Nenhum documento por Classe neste departamento.')).toBeInTheDocument();
   });
@@ -139,7 +146,7 @@ describe('Documentos por Tipo documental', () => {
       nome: `Tipo ${i}`,
       total,
     }));
-    render(<DocumentosPorTipoDocumentalChart data={tipos} semTipo={4} />);
+    renderizar(<DocumentosPorTipoDocumentalChart data={tipos} semTipo={4} />);
 
     expect(linhas('Documentos por Tipo documental').slice(7)).toEqual([
       'Outros (2 Tipos documentais)3',
@@ -148,7 +155,7 @@ describe('Documentos por Tipo documental', () => {
   });
 
   it('sem documentos, tem mensagem própria', () => {
-    render(<DocumentosPorTipoDocumentalChart data={[]} semTipo={0} />);
+    renderizar(<DocumentosPorTipoDocumentalChart data={[]} semTipo={0} />);
 
     expect(
       screen.getByText('Nenhum documento por Tipo documental neste departamento.'),

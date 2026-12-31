@@ -17,12 +17,9 @@ import {
 } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ClassesService } from '@/modules/classes/classes.service';
 import { DocumentsController } from '@/modules/documents/documents.controller';
@@ -34,8 +31,10 @@ import { PublicDocumentsController } from '@/modules/public/public-documents.con
 import { PublicDocumentsRepository } from '@/modules/public/public-documents.repository';
 import { PublicDocumentsService } from '@/modules/public/public-documents.service';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
+import { contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
+const DEPT = '11111111-1111-4111-8111-111111111111';
 const DOC_ID = '33333333-3333-4333-8333-333333333333';
 const OUTRO_DOC_ID = '33333333-3333-4333-8333-000000000002';
 const CONTEUDO = 'conteúdo do edital';
@@ -105,8 +104,8 @@ describe('Token de download do portal (integration)', () => {
     return body.data.downloadToken;
   }
 
-  function tokenDeLogin(role: string, sub = 'user-uuid-1'): string {
-    return jwtService.sign({ sub, email: 'u@ged.local', role }, { expiresIn: 900 });
+  function tokenDeLogin(sub: string): string {
+    return jwtService.sign({ sub, email: 'u@ged.local' }, { expiresIn: 900 });
   }
 
   function baixarNoPortal(token: string, documentoId = DOC_ID): request.Test {
@@ -154,13 +153,10 @@ describe('Token de download do portal (integration)', () => {
         { provide: UploadDocumentUseCase, useValue: {} },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: {} },
         { provide: AuditLogsService, useValue: {} },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: {} },
-        { provide: UserDepartmentsService, useValue: { findByUserId: () => Promise.resolve([]) } },
         { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(true) } },
         JwtStrategy,
+        contaDoTokenEm((sub) => (sub === 'usuario' ? [DEPT] : sub === 'systa' ? 'SUPER_ADMIN' : 'TODOS')),
         Reflector,
-        RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -188,7 +184,7 @@ describe('Token de download do portal (integration)', () => {
   });
 
   describe.each([
-    ['listar', '/documents'],
+    ['listar', `/documents?departamentoId=${DEPT}`],
     ['detalhar', `/documents/${DOC_ID}`],
     ['baixar', `/documents/${DOC_ID}/download`],
   ])('rota autenticada de %s Documentos', (_acao, rota) => {
@@ -198,10 +194,10 @@ describe('Token de download do portal (integration)', () => {
       await http().get(rota).set('Authorization', `Bearer ${token}`).expect(401);
     });
 
-    it.each(['ADMIN', 'SUPER_ADMIN', 'VIEWER'])(
+    it.each(['administrador', 'systa', 'usuario'])(
       'should return 200 when the token is a login token of %s',
-      async (role) => {
-        await http().get(rota).set('Authorization', `Bearer ${tokenDeLogin(role)}`).expect(200);
+      async (quem) => {
+        await http().get(rota).set('Authorization', `Bearer ${tokenDeLogin(quem)}`).expect(200);
       },
     );
   });
@@ -218,7 +214,7 @@ describe('Token de download do portal (integration)', () => {
     });
 
     it('should return 403 when the token is a login token', async () => {
-      await baixarNoPortal(tokenDeLogin('ADMIN', DOC_ID)).expect(403);
+      await baixarNoPortal(tokenDeLogin(DOC_ID)).expect(403);
     });
 
     it.each([

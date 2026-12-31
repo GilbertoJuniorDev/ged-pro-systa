@@ -1,12 +1,14 @@
 interface Props {
-  /** Itens ainda selecionados que impediram o lote. Vazio quando a falha foi outra. */
+  /** Itens ainda selecionados que não puderam ser classificados. Vazio quando a falha foi outra. */
   readonly itens: readonly { readonly id: string; readonly nome: string; readonly motivo: string }[];
+  /** Os demais do lote foram classificados. */
+  readonly isParcial: boolean;
   readonly mensagem: string;
   readonly onTirar: () => void;
 }
 
-/** Por que o lote não foi classificado. A seleção e a Classe continuam como estavam. */
-export function LoteRecusado({ itens, mensagem, onTirar }: Props) {
+/** O que do lote não foi classificado, e por quê. Esses itens continuam na seleção. */
+export function LoteRecusado({ itens, isParcial, mensagem, onTirar }: Props) {
   return (
     <div
       role="alert"
@@ -20,10 +22,12 @@ export function LoteRecusado({ itens, mensagem, onTirar }: Props) {
       ) : (
         <>
           <p>
-            <span className="font-semibold">Nenhum item foi classificado.</span>{' '}
+            <span className="font-semibold">
+              {isParcial ? 'Parte do lote foi classificada.' : 'Nenhum item foi classificado.'}
+            </span>{' '}
             {itens.length === 1
-              ? 'Este item impede o lote:'
-              : `Estes ${itens.length} itens impedem o lote:`}
+              ? 'Este item ficou de fora:'
+              : `Estes ${itens.length} itens ficaram de fora:`}
           </p>
           <ul className="mt-2 max-h-48 list-disc space-y-1 overflow-y-auto pl-5">
             {itens.map(({ id, nome, motivo }) => (

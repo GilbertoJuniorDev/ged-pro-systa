@@ -2,11 +2,13 @@ import type { ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
+import { ACOES_NO_ARQUIVO, ACOES_NO_DOSSIE, type AcaoNoDossie, type PermissaoDoDepartamento } from '@ged/types';
 import type { ArquivoDto, DossieDto } from '@/types';
 import { apiClient } from '@/lib/api-client';
 import { CreateDossieDialog } from './create-dossie-dialog';
 import { EditDossieDialog } from './edit-dossie-dialog';
 import { ArquivoPanel } from './explorer/arquivo-panel';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 // As janelas e os hooks de verdade: só a sessão, a URL e a rede são simuladas.
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -38,18 +40,18 @@ const VIGENTE = {
 };
 const ARQUIVO: ArquivoDto = {
   id: 'b7f1a1de-0000-4000-8000-000000000020', codigo: 'FIN-2026-001', ano: 2026, sequencia: 1, nome: 'Geral', descricao: null,
-  departamentoId: FIN.id, departamentoNome: FIN.nome, departamentoIds: [], status: 'ABERTO', nivelAcesso: 'RESTRITO',
+  departamentoId: FIN.id, departamentoNome: FIN.nome, departamentosAdicionais: [], status: 'ABERTO', nivelAcesso: 'RESTRITO',
   suporte: 'DIGITAL', enderecamentoId: null, responsavel: null, dataAbertura: '2026-01-02', dataEncerramento: null,
-  encerradoPorId: null, dossiesCount: 0, temDossies: false, ...DATAS,
+  encerradoPorId: null, dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO, ...DATAS,
 };
 const DO_RH: ArquivoDto = {
   ...ARQUIVO, id: 'b7f1a1de-0000-4000-8000-000000000021', codigo: 'RH-2026-009', nome: 'Compartilhado',
-  departamentoId: RH.id, departamentoNome: RH.nome, departamentoIds: [FIN.id],
+  departamentoId: RH.id, departamentoNome: RH.nome, departamentosAdicionais: [{ departamentoId: FIN.id, nome: FIN.nome, tipo: 'LEITURA' }],
 };
 const DOSSIE: DossieDto = {
   id: 'd1', nome: 'Processo 1', descricao: null, status: 'ABERTO', dataAbertura: '2026-01-02', dataEncerramento: null,
   departamentoId: FIN.id, arquivoId: null, nivelAcesso: 'RESTRITO', interessadoNome: null, interessadoDocumento: null,
-  classeId: CONTRATOS.id, temporalidadeId: null, documentsCount: 0, ...DATAS,
+  classeId: CONTRATOS.id, temporalidadeId: null, documentsCount: 0, acoes: ACOES_NO_DOSSIE, ...DATAS,
 };
 
 const api = jest.mocked(apiClient);
@@ -59,17 +61,17 @@ function entrar(user: Record<string, unknown> = {}): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        id: 'u1', role: 'ADMIN', accessToken: 't', modoUso: 'GED',
-        departamentos: [FIN, RH], selectedDepartmentId: FIN.id, ...user,
+        id: 'u1', accessToken: 't', modoUso: 'GED',
+        departamentoAtivo: FIN, ...user,
       },
     },
     status: 'authenticated',
   });
 }
 
-async function abrir(janela: ReactElement): Promise<void> {
+async function abrir(janela: ReactElement, permissoes?: readonly PermissaoDoDepartamento[], outros = [RH]): Promise<void> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}>{janela}</QueryClientProvider>);
+  render(<QueryClientProvider client={client}>{janela}</QueryClientProvider>, comPerfil(perfilCom([{ ...FIN, ...(permissoes && { permissoes }) }, ...outros])));
   await waitFor(() => expect(client.isFetching()).toBe(0));
 }
 
@@ -183,6 +185,18 @@ describe('Novo Dossiê', () => {
   });
 });
 
+describe('Novo Dossiê de quem não gerencia o Nível de acesso', () => {
+  it('should say the level it takes, with no way to choose it, and send none', async () => {
+    entrar({ modoUso: 'RED' });
+    await abrir(<CreateDossieDialog onClose={jest.fn()} />, ['VISUALIZAR', 'GERENCIAR_DOSSIES']);
+
+    expect(secao('Acesso').getByText('Restrito, ou o do arquivo se for mais restrito')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nível de acesso' })).not.toBeInTheDocument();
+    expect(campo('Categoria (opcional)')).toBeInTheDocument();
+    expect(await criar()).toMatchObject({ nivelAcesso: undefined });
+  });
+});
+
 describe('Vincular dossiê, dentro de um Arquivo', () => {
   it('should open with that Arquivo chosen, and not count it as a change', async () => {
     entrar({ modoUso: 'RED' });
@@ -205,9 +219,16 @@ describe('Vincular dossiê, dentro de um Arquivo', () => {
     ['de outro departamento e encerrado', { ...DO_RH, id: ARQUIVO.id, status: 'ENCERRADO' }, /Só Recursos Humanos/],
   ])('should explain why an Arquivo %s takes no Dossiê', async (_, arquivo, motivo) => {
     respostas[`/arquivos/${ARQUIVO.id}`] = arquivo;
-    await abrir(<ArquivoPanel arquivoId={ARQUIVO.id} />);
+    await abrir(<ArquivoPanel arquivoId={ARQUIVO.id} />, undefined, []);
 
     expect(await screen.findByText(motivo)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Vincular dossiê' })).not.toBeInTheDocument();
+  });
+
+  it('should only say whose Arquivo it is to who also has a perfil in the owner', async () => {
+    await abrir(<ArquivoPanel arquivoId={DO_RH.id} />);
+
+    expect(await screen.findByText('Este arquivo é de outro departamento: Recursos Humanos.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Vincular dossiê' })).not.toBeInTheDocument();
   });
 });
@@ -250,6 +271,43 @@ describe('Editar Dossiê', () => {
       nome: 'Processo 2', descricao: null, arquivoId: null, classeId: undefined, nivelAcesso: 'RESTRITO',
       interessadoNome: null, interessadoDocumento: null,
     });
+  });
+
+  // As permissões são as do departamento do Dossiê, e não as do Departamento ativo.
+  const comAcoes = (...acoes: AcaoNoDossie[]): DossieDto => ({ ...DOSSIE, acoes });
+
+  it('should only show the Classe and the Nível to who only manages the Dossiês, and never send them', async () => {
+    await abrir(<EditDossieDialog dossie={comAcoes('GERENCIAR_DOSSIES')} onClose={jest.fn()} />);
+
+    expect(await screen.findByText('01.1 — Contratos')).toBeInTheDocument();
+    expect(secao('Acesso').getByText('Restrito')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Classe|Nível de acesso)$/ })).not.toBeInTheDocument();
+    nomear();
+    const enviado = await salvar();
+    expect(enviado).toMatchObject({ nome: 'Processo 2', arquivoId: null });
+    expect(enviado).toMatchObject({ classeId: undefined, nivelAcesso: undefined });
+  });
+
+  it.each([
+    ['CLASSIFICAR', 'Classe', '01.2 — Atas', { classeId: ATAS.id }],
+    ['GERENCIAR_NIVEL_ACESSO', 'Nível de acesso', 'Sigiloso', { nivelAcesso: 'SIGILOSO' }],
+  ] as const)('should let who only has %s change just the %s', async (acao, rotulo, opcao, pedido) => {
+    await abrir(<EditDossieDialog dossie={comAcoes(acao)} onClose={jest.fn()} />, ['VISUALIZAR']);
+
+    expect(screen.getByText('Processo 1')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Arquivo')).not.toBeInTheDocument();
+    escolher(rotulo, opcao);
+    expect(JSON.parse(JSON.stringify(await salvar()))).toEqual(pedido);
+  });
+
+  it('should just close when who cannot manage the Dossiês changed nothing', async () => {
+    const onClose = jest.fn();
+    await abrir(<EditDossieDialog dossie={comAcoes('CLASSIFICAR')} onClose={onClose} />);
+    enviar('Salvar');
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(api.patch).not.toHaveBeenCalled();
   });
 
   it('should say that what is already closed keeps its own Temporalidade', async () => {

@@ -6,25 +6,26 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { Reflector } from '@nestjs/core';
+import { createHash } from 'node:crypto';
 import * as bcrypt from 'bcrypt';
-import { RefreshToken, PasswordResetToken } from '@ged/database';
+import { RefreshToken, PasswordResetToken, User } from '@ged/database';
 import { AuthService } from '@/modules/auth/auth.service';
 import { AuthController } from '@/modules/auth/auth.controller';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { UsersService, USER_REPOSITORY } from '@/modules/users/users.service';
 import { MailService } from '@/modules/mail/mail.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
-import { UserPermissionsService } from '@/modules/user-permissions/user-permissions.service';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { DepartmentsService } from '@/modules/departments/departments.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { APP_GUARD } from '@nestjs/core';
-import type { User } from '@ged/database';
+import { contaDoToken } from '../fakes/acesso.fakes';
+import { BancoFalso } from '../fakes/banco.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
+/** Do token 'a' × 64, que os testes enviam. */
+const RESUMO = createHash('sha256').update('a'.repeat(64)).digest('hex');
 
 function makeUser(overrides: Partial<User> = {}): User {
   return {
@@ -32,7 +33,6 @@ function makeUser(overrides: Partial<User> = {}): User {
     name: 'Admin',
     email: 'admin@ged.local',
     passwordHash: 'hashed',
-    role: 'ADMIN',
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -44,24 +44,10 @@ function makeUser(overrides: Partial<User> = {}): User {
 
 describe('AuthController (integration)', () => {
   let app: INestApplication;
-  let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'create' | 'updatePassword'>>;
-  let mockRefreshTokenRepo: {
-    find: jest.Mock;
-    create: jest.Mock;
-    save: jest.Mock;
-    delete: jest.Mock;
-  };
-  let mockPasswordResetTokenRepo: {
-    findOne: jest.Mock;
-    create: jest.Mock;
-    save: jest.Mock;
-    delete: jest.Mock;
-  };
+  let mockUsersService: jest.Mocked<Pick<UsersService, 'findByEmail' | 'findById' | 'registrarAcesso'>>;
+  const banco = new BancoFalso();
   let mockMailService: jest.Mocked<Pick<MailService, 'sendPasswordReset'>>;
-  let mockUserPermissionsService: jest.Mocked<Pick<UserPermissionsService, 'findByUserId'>>;
   let mockAuditLogsService: jest.Mocked<Pick<AuditLogsService, 'log'>>;
-  let mockDepartmentsService: jest.Mocked<Pick<DepartmentsService, 'findAllActive'>>;
-  let mockUserDepartmentsService: jest.Mocked<Pick<UserDepartmentsService, 'findByUserId'>>;
   let mockModoUsoService: jest.Mocked<Pick<ModoUsoService, 'obterModoAtual'>>;
   let jwtService: JwtService;
 
@@ -69,42 +55,15 @@ describe('AuthController (integration)', () => {
     mockUsersService = {
       findByEmail: jest.fn(),
       findById: jest.fn(),
-      create: jest.fn(),
-      updatePassword: jest.fn(),
-    };
-
-    mockRefreshTokenRepo = {
-      find: jest.fn(),
-      create: jest.fn().mockImplementation((data) => data),
-      save: jest.fn().mockResolvedValue({}),
-      delete: jest.fn().mockResolvedValue({}),
-    };
-
-    mockPasswordResetTokenRepo = {
-      findOne: jest.fn(),
-      create: jest.fn().mockImplementation((data) => data),
-      save: jest.fn().mockResolvedValue({}),
-      delete: jest.fn().mockResolvedValue({}),
+      registrarAcesso: jest.fn(),
     };
 
     mockMailService = {
       sendPasswordReset: jest.fn().mockResolvedValue(undefined),
     };
 
-    mockUserPermissionsService = {
-      findByUserId: jest.fn().mockResolvedValue([]),
-    };
-
     mockAuditLogsService = {
       log: jest.fn().mockResolvedValue(undefined),
-    };
-
-    mockDepartmentsService = {
-      findAllActive: jest.fn().mockResolvedValue([]),
-    };
-
-    mockUserDepartmentsService = {
-      findByUserId: jest.fn().mockResolvedValue([]),
     };
 
     mockModoUsoService = {
@@ -132,15 +91,13 @@ describe('AuthController (integration)', () => {
       providers: [
         AuthService,
         JwtStrategy,
+        contaDoToken,
         { provide: UsersService, useValue: mockUsersService },
         { provide: USER_REPOSITORY, useValue: {} },
-        { provide: getRepositoryToken(RefreshToken), useValue: mockRefreshTokenRepo },
-        { provide: getRepositoryToken(PasswordResetToken), useValue: mockPasswordResetTokenRepo },
+        { provide: getRepositoryToken(RefreshToken), useValue: banco.repositorio(RefreshToken) },
+        { provide: getRepositoryToken(PasswordResetToken), useValue: banco.repositorio(PasswordResetToken) },
         { provide: MailService, useValue: mockMailService },
-        { provide: UserPermissionsService, useValue: mockUserPermissionsService },
         { provide: AuditLogsService, useValue: mockAuditLogsService },
-        { provide: DepartmentsService, useValue: mockDepartmentsService },
-        { provide: UserDepartmentsService, useValue: mockUserDepartmentsService },
         { provide: ModoUsoService, useValue: mockModoUsoService },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         Reflector,
@@ -165,16 +122,17 @@ describe('AuthController (integration)', () => {
     await app.close();
   });
 
+  beforeEach(() => {
+    banco.limpar();
+  });
   afterEach(() => {
     jest.clearAllMocks();
   });
 
   describe('POST /auth/login', () => {
     it('should return 200 with tokens when credentials are valid', async () => {
-      const user = makeUser();
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      jest.spyOn(bcrypt, 'hash').mockResolvedValue('rt-hash' as never);
-      mockUsersService.findByEmail.mockResolvedValue(user);
+      mockUsersService.findByEmail.mockResolvedValue(banco.inserir(User, makeUser()));
 
       const { body } = await request(app.getHttpServer())
         .post('/auth/login')
@@ -224,7 +182,6 @@ describe('AuthController (integration)', () => {
         { sub: 'user-uuid-1' },
         { secret: 'test-refresh-secret-key-32-chars!', expiresIn: 900 },
       );
-      mockRefreshTokenRepo.find.mockResolvedValue([]);
 
       const { body } = await request(app.getHttpServer())
         .post('/auth/refresh')
@@ -242,7 +199,7 @@ describe('AuthController (integration)', () => {
 
     it('should return user payload when JWT is valid', async () => {
       const token = jwtService.sign(
-        { sub: 'user-uuid-1', email: 'admin@ged.local', role: 'ADMIN' },
+        { sub: 'user-uuid-1', email: 'admin@ged.local' },
         { secret: JWT_SECRET },
       );
 
@@ -253,13 +210,12 @@ describe('AuthController (integration)', () => {
 
       expect(body.success).toBe(true);
       expect(body.data.email).toBe('admin@ged.local');
-      expect(body.data.role).toBe('ADMIN');
+      expect(body.data.superAdmin).toBe(false);
     });
 
     it('should accept the access token issued by the login', async () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      jest.spyOn(bcrypt, 'hash').mockResolvedValue('rt-hash' as never);
-      mockUsersService.findByEmail.mockResolvedValue(makeUser());
+      mockUsersService.findByEmail.mockResolvedValue(banco.inserir(User, makeUser()));
       const { body: login } = await request(app.getHttpServer())
         .post('/auth/login')
         .send({ email: 'admin@ged.local', password: 'Admin@12345' })
@@ -278,11 +234,10 @@ describe('AuthController (integration)', () => {
       ['has an empty user', { sub: '' }],
       ['has no email', { email: undefined }],
       ['has an empty email', { email: '' }],
-      ['has no role', { role: undefined }],
-      ['has an unknown role', { role: 'MANAGER' }],
+      ['has a papel, from before the perfis', { role: 'ADMIN' }],
     ])('should return 401 when the token %s', async (_caso, diferenca) => {
       const token = jwtService.sign(
-        { sub: 'user-uuid-1', email: 'admin@ged.local', role: 'ADMIN', ...diferenca },
+        { sub: 'user-uuid-1', email: 'admin@ged.local', ...diferenca },
         { secret: JWT_SECRET },
       );
 
@@ -297,7 +252,7 @@ describe('AuthController (integration)', () => {
     it('should include the instance modo de uso when JWT is valid', async () => {
       mockModoUsoService.obterModoAtual.mockResolvedValue({ modoUso: 'RED', modoAlteradoEm: null });
       const token = jwtService.sign(
-        { sub: 'user-uuid-1', email: 'admin@ged.local', role: 'ADMIN' },
+        { sub: 'user-uuid-1', email: 'admin@ged.local' },
         { secret: JWT_SECRET },
       );
 
@@ -310,88 +265,44 @@ describe('AuthController (integration)', () => {
     });
   });
 
-  describe('GET /auth/me: departamentos', () => {
-    const FIN = { id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde', isActive: true };
-    const RH = { id: 'dept-rh', nome: 'Recursos Humanos', sigla: 'RH', icone: null, cor: null, isActive: true };
-    const ANTIGO = { id: 'dept-antigo', nome: 'Antigo', isActive: false };
+  describe('POST /auth/logout', () => {
+    const sair = (refreshToken: unknown) => request(app.getHttpServer()).post('/auth/logout').send({ refreshToken });
 
-    async function departamentosDe(role: string): Promise<unknown> {
-      const token = jwtService.sign(
-        { sub: 'user-uuid-1', email: 'u@ged.local', role },
-        { secret: JWT_SECRET },
-      );
+    async function entrar(): Promise<{ readonly accessToken: string; readonly refreshToken: string }> {
+      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
+      mockUsersService.findByEmail.mockResolvedValue(banco.inserir(User, makeUser()));
       const { body } = await request(app.getHttpServer())
-        .get('/auth/me')
-        .set('Authorization', `Bearer ${token}`)
+        .post('/auth/login')
+        .send({ email: 'admin@ged.local', password: 'Admin@12345' })
         .expect(200);
-      return body.data.departamentos;
+      return body.data;
     }
 
-    beforeEach(() => {
-      mockDepartmentsService.findAllActive.mockResolvedValue([FIN, RH] as never);
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([
-        { departamento: RH },
-        { departamento: ANTIGO },
-      ] as never);
-    });
+    // Quem volta de uma pausa já não tem o token de acesso em dia, e ainda assim sai.
+    it('should end the session with its refresh token alone, and record it once', async () => {
+      const { refreshToken } = await entrar();
+      mockAuditLogsService.log.mockClear();
 
-    it.each(['SUPER_ADMIN', 'ADMIN'])(
-      'should return every active department to %s, linked or not',
-      async (role) => {
-        expect(await departamentosDe(role)).toEqual([
-          { id: 'dept-fin', nome: 'Financeiro', sigla: 'FIN', icone: 'calculadora', cor: 'verde' },
-          { id: 'dept-rh', nome: 'Recursos Humanos', sigla: 'RH', icone: null, cor: null },
-        ]);
-      },
-    );
+      await sair(refreshToken).expect(204);
+      await sair(refreshToken).expect(204);
 
-    it('should return only the active linked departments to the other users', async () => {
-      expect(await departamentosDe('VIEWER')).toEqual([{ id: 'dept-rh', nome: 'Recursos Humanos', sigla: 'RH', icone: null, cor: null }]);
-    });
-
-    it('should return an empty list to a user without active departments', async () => {
-      mockUserDepartmentsService.findByUserId.mockResolvedValue([{ departamento: ANTIGO }] as never);
-
-      expect(await departamentosDe('VIEWER')).toEqual([]);
-    });
-  });
-
-  describe('POST /auth/logout', () => {
-    it('should return 401 when no bearer token is provided', async () => {
-      const refreshToken = jwtService.sign(
-        { sub: 'user-uuid-1' },
-        { secret: 'test-refresh-secret-key-32-chars!', expiresIn: 900 },
+      expect(mockAuditLogsService.log).toHaveBeenCalledTimes(1);
+      expect(mockAuditLogsService.log).toHaveBeenCalledWith(
+        expect.objectContaining({ usuarioId: 'user-uuid-1', acao: 'LOGOUT' }),
       );
-      await request(app.getHttpServer())
-        .post('/auth/logout')
-        .send({ refreshToken })
-        .expect(401);
+      await request(app.getHttpServer()).post('/auth/refresh').send({ refreshToken }).expect(401);
     });
 
-    it('should return 204 when logout is successful', async () => {
-      const accessToken = jwtService.sign(
-        { sub: 'user-uuid-1', email: 'admin@ged.local', role: 'ADMIN' },
-        { secret: JWT_SECRET },
-      );
-      const refreshToken = jwtService.sign(
-        { sub: 'user-uuid-1' },
-        { secret: 'test-refresh-secret-key-32-chars!', expiresIn: 900 },
-      );
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      mockRefreshTokenRepo.find.mockResolvedValue([
-        {
-          id: 'rt-1',
-          token: 'hash',
-          userId: 'user-uuid-1',
-          expiresAt: new Date(Date.now() + 86400000),
-        },
-      ]);
+    it('should refuse anything but a refresh token of this API, and record nothing', async () => {
+      const { accessToken } = await entrar();
+      mockAuditLogsService.log.mockClear();
+      const deOutro = jwtService.sign({ sub: 'user-uuid-1', sid: 's1' }, { secret: 'z'.repeat(32), expiresIn: 900 });
 
-      await request(app.getHttpServer())
-        .post('/auth/logout')
-        .set('Authorization', `Bearer ${accessToken}`)
-        .send({ refreshToken })
-        .expect(204);
+      await sair(accessToken).expect(401);
+      await sair(deOutro).expect(401);
+      await sair(undefined).expect(400);
+
+      expect(mockAuditLogsService.log).not.toHaveBeenCalled();
     });
   });
 
@@ -421,7 +332,7 @@ describe('AuthController (integration)', () => {
       expect(body.success).toBe(true);
       expect(mockMailService.sendPasswordReset).toHaveBeenCalledWith(
         user.email,
-        expect.stringContaining('/reset-password?token='),
+        expect.stringContaining('/reset-password#token='),
         user.name,
       );
     });
@@ -438,8 +349,6 @@ describe('AuthController (integration)', () => {
 
   describe('POST /auth/reset-password', () => {
     it('should return 400 when token is invalid (not found)', async () => {
-      mockPasswordResetTokenRepo.findOne.mockResolvedValue(null);
-
       const { body } = await request(app.getHttpServer())
         .post('/auth/reset-password')
         .send({ token: 'a'.repeat(64), newPassword: 'NewP@ssw0rd' })
@@ -450,12 +359,8 @@ describe('AuthController (integration)', () => {
     });
 
     it('should return 400 when token is expired', async () => {
-      mockPasswordResetTokenRepo.findOne.mockResolvedValue({
-        id: 'prt-1',
-        tokenHash: 'hash',
-        userId: 'user-uuid-1',
-        expiresAt: new Date(Date.now() - 1000),
-      });
+      banco.inserir(User, makeUser());
+      banco.inserir(PasswordResetToken, { tokenHash: RESUMO, userId: 'user-uuid-1', expiresAt: new Date(Date.now() - 1000) });
 
       const { body } = await request(app.getHttpServer())
         .post('/auth/reset-password')
@@ -484,16 +389,9 @@ describe('AuthController (integration)', () => {
     });
 
     it('should return 200 and update password when token is valid', async () => {
-      const user = makeUser();
-      mockPasswordResetTokenRepo.findOne.mockResolvedValue({
-        id: 'prt-1',
-        tokenHash: 'hash',
-        userId: user.id,
-        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
-      });
-      mockUsersService.findById.mockResolvedValue(user);
+      banco.inserir(User, makeUser());
+      banco.inserir(PasswordResetToken, { tokenHash: RESUMO, userId: 'user-uuid-1', expiresAt: new Date(Date.now() + 60_000) });
       jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-hash' as never);
-      mockUsersService.updatePassword.mockResolvedValue(undefined);
 
       const { body } = await request(app.getHttpServer())
         .post('/auth/reset-password')
@@ -502,7 +400,7 @@ describe('AuthController (integration)', () => {
 
       expect(body.success).toBe(true);
       expect(body.data.message).toContain('sucesso');
-      expect(mockUsersService.updatePassword).toHaveBeenCalledWith(user.id, 'new-hash');
+      expect(banco.linhas(User)).toEqual([expect.objectContaining({ passwordHash: 'new-hash' })]);
     });
   });
 });

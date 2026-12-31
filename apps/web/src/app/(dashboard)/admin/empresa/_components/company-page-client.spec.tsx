@@ -3,11 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { CompanyPageClient } from './company-page-client';
 
+let mockPermissoes: string[];
 const mockRouter = { push: jest.fn() };
 jest.mock('next/navigation', () => ({ useRouter: () => mockRouter }));
 jest.mock('next-auth/react', () => ({
   useSession: () => ({
-    data: { user: { accessToken: 't', role: 'ADMIN', modoUso: 'GED' } }, status: 'authenticated', update: jest.fn(),
+    data: { user: { accessToken: 't', permissoesDaEmpresa: mockPermissoes, modoUso: 'GED' } }, status: 'authenticated', update: jest.fn(),
   }),
 }));
 jest.mock('@/lib/api-client', () => ({
@@ -42,6 +43,7 @@ const avisoDeSaida = () => screen.queryByRole('dialog', { name: 'Sair sem salvar
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockPermissoes = ['EDITAR_CONFIGURACOES'];
   empresa = () => Promise.resolve(EMPRESA);
   api.get.mockImplementation((path) => (path === '/company' ? empresa() : Promise.resolve([])));
   api.put.mockImplementation((_path, body) => {
@@ -69,6 +71,15 @@ describe('CompanyPageClient', () => {
 
     expect(screen.getByText('Modo atual')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('should show only the Modo de uso to who only exchanges it, without asking for the company data', () => {
+    mockPermissoes = ['TROCAR_MODO_USO'];
+    abrir('dados');
+
+    expect(screen.getByText('Modo atual')).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(api.get).not.toHaveBeenCalled();
   });
 
   it('should save what was typed and keep the rest', async () => {

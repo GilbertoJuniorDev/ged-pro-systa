@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { PerfilDto } from '@ged/types';
 import { ModoUsoSection } from './modo-uso-section';
 
 const mockUseModoUso = jest.fn();
-const mockHasPermission = jest.fn();
+const mockTemNaEmpresa = jest.fn();
 const mockMutate = jest.fn();
+const mockUsePerfis = jest.fn();
 
 jest.mock('@/hooks/use-modo-uso', () => ({
   useModoUso: () => mockUseModoUso(),
@@ -11,8 +13,15 @@ jest.mock('@/hooks/use-modo-uso', () => ({
 }));
 
 jest.mock('@/hooks/use-permissions', () => ({
-  usePermissions: () => ({ hasPermission: mockHasPermission }),
+  usePermissions: () => ({ temNaEmpresa: mockTemNaEmpresa }),
 }));
+
+jest.mock('@/hooks/use-perfis', () => ({ usePerfis: () => mockUsePerfis() }));
+
+const PERFIS: readonly PerfilDto[] = [
+  { id: 'gestor', nome: 'Gestor documental', escopo: 'DEPARTAMENTO', descricao: null, permissoes: ['VISUALIZAR', 'TRANSFERIR_RECOLHER', 'APROVAR_EXCLUSAO'], pessoas: 2 },
+  { id: 'consulta', nome: 'Consulta', escopo: 'DEPARTAMENTO', descricao: null, permissoes: ['VISUALIZAR'], pessoas: 5 },
+];
 
 function emModo(modoUso: 'RED' | 'GED'): void {
   mockUseModoUso.mockReturnValue({ modoUso, isRed: modoUso === 'RED', isGed: modoUso === 'GED' });
@@ -26,8 +35,9 @@ const oQueMuda = () => screen.queryByRole('region', { name: 'O que muda ao troca
 describe('ModoUsoSection', () => {
   beforeEach(() => {
     mockUseModoUso.mockReset();
-    mockHasPermission.mockReset().mockReturnValue(true);
+    mockTemNaEmpresa.mockReset().mockReturnValue(true);
     mockMutate.mockReset();
+    mockUsePerfis.mockReset().mockReturnValue({ data: PERFIS });
   });
 
   it.each([
@@ -67,6 +77,34 @@ describe('ModoUsoSection', () => {
     expect(mockMutate).toHaveBeenCalledWith('GED', expect.anything());
   });
 
+  it('avisa que as permissões guardadas passam a valer e em quais perfis estão, para revê-los antes', () => {
+    emModo('RED');
+
+    render(<ModoUsoSection />);
+
+    expect(oQueMuda()).toHaveTextContent('"Transferir e recolher" e "Aprovar exclusão"');
+    const guardadas = screen.getByRole('list', { name: 'Perfis com permissões guardadas' });
+    expect(within(guardadas).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Gestor documental (2 pessoas): "Transferir e recolher", "Aprovar exclusão"',
+    ]);
+    expect(screen.getByRole('link', { name: 'Perfis e permissões' })).toHaveAttribute('href', '/admin/perfis');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trocar para GED' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('passam a valer');
+  });
+
+  it('avisa também quem não gerencia perfis, sem consultá-los', () => {
+    emModo('RED');
+    mockTemNaEmpresa.mockImplementation((codigo: string) => codigo === 'TROCAR_MODO_USO');
+
+    render(<ModoUsoSection />);
+
+    expect(oQueMuda()).toHaveTextContent('"Transferir e recolher" e "Aprovar exclusão"');
+    expect(mockUsePerfis).not.toHaveBeenCalled();
+    expect(screen.queryByRole('list', { name: 'Perfis com permissões guardadas' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('cancelar o aviso não troca o modo', () => {
     emModo('RED');
 
@@ -80,11 +118,11 @@ describe('ModoUsoSection', () => {
 
   it('no RED sem a permissão de trocar modo não oferece a troca', () => {
     emModo('RED');
-    mockHasPermission.mockReturnValue(false);
+    mockTemNaEmpresa.mockReturnValue(false);
 
     render(<ModoUsoSection />);
 
-    expect(mockHasPermission).toHaveBeenCalledWith('MODO_USO_CHANGE');
+    expect(mockTemNaEmpresa).toHaveBeenCalledWith('TROCAR_MODO_USO');
     expect(screen.queryByRole('button', { name: 'Trocar para GED' })).not.toBeInTheDocument();
   });
 

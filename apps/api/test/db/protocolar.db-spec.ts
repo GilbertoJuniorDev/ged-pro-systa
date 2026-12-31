@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { In, type DataSource } from 'typeorm';
-import { Department, Document, Dossie, ORIGEM_DOCUMENTO, ROLE, TipoDocumental, User } from '@ged/database';
+import { Department, Document, Dossie, ORIGEM_DOCUMENTO, TipoDocumental, User } from '@ged/database';
+import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import type { ClassesService } from '@/modules/classes/classes.service';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { ProtocoloRepository } from '@/modules/documents/protocolo/protocolo.repository';
@@ -9,7 +10,6 @@ import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cas
 import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
 import type { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import type { TiposDocumentaisService } from '@/modules/tipos-documentais/tipos-documentais.service';
-import type { UserPermissionsService } from '@/modules/user-permissions/user-permissions.service';
 import { pdf } from '../fixtures/conteudos';
 import { createTestDataSource } from './test-database';
 
@@ -20,6 +20,7 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
   let usuario: User;
   let outra: User;
   let tipo: TipoDocumental;
+  let departamento: Department;
   let useCase: UploadDocumentUseCase;
   const apagados: string[] = [];
 
@@ -35,6 +36,10 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
     usuario = await novoUsuario();
     outra = await novoUsuario();
     tipo = await manager.save(TipoDocumental, { nome: `Tipo ${randomUUID()}` });
+    departamento = await manager.save(Department, {
+      nome: `Departamento ${randomUUID()}`,
+      sigla: `P${randomUUID().slice(0, 6)}`,
+    });
     let gravados = 0;
     useCase = new UploadDocumentUseCase(
       new DocumentsRepository(manager.getRepository(Document)),
@@ -46,11 +51,12 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
       manager.getRepository(Department),
       manager.getRepository(Dossie),
       dataSource,
-      new ApplyDocumentConfidentialityUseCase({} as UserPermissionsService),
+      new ApplyDocumentConfidentialityUseCase(),
       {} as ClassesService,
       new ProtocoloRepository(),
       { permite: async () => true } as unknown as ModoUsoService,
       { assertSelecionavel: async () => undefined } as unknown as TiposDocumentaisService,
+      new ContaAtualService(dataSource),
     );
   });
 
@@ -59,6 +65,7 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
     const pessoas = [usuario, outra].flatMap((pessoa) => (pessoa ? [pessoa.id] : []));
     if (pessoas.length > 0) await dataSource.manager.delete(Document, { criadoPor: In(pessoas) });
     if (tipo) await dataSource.manager.delete(TipoDocumental, tipo.id);
+    if (departamento) await dataSource.manager.delete(Department, departamento.id);
     if (pessoas.length > 0) await dataSource.manager.delete(User, pessoas);
     await dataSource.destroy();
   });
@@ -70,7 +77,8 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
         nome: 'Clique duplo',
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
         tipoDocumentalId: tipo.id,
-        actingUser: { sub: quem.id, email: quem.email, role: ROLE.ADMIN },
+        departamentoId: departamento.id,
+        actingUser: { sub: quem.id, email: quem.email, superAdmin: false },
       },
       {
         buffer: pdf(conteudo),

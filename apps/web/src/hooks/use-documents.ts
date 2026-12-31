@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { DepartamentoAdicionalInput, OpcoesDeAcessoDto } from '@ged/types';
 import { apiClient } from '../lib/api-client';
 import { downloadFile } from '../lib/download';
 import { mensagemDaFalhaNoDownload } from '../lib/falha-no-download';
@@ -19,13 +20,18 @@ import type {
   UpdateDocumentInput,
 } from '../types';
 import { invalidarAcervo } from './invalidar-acervo';
+import { anterioresDoDepartamento } from './no-departamento-ativo';
+import { useActiveDepartment } from './use-active-department';
 
 export interface DocumentFilters {
-  departamentoId?: string;
+  /** Sem ele, não há consulta: a API o exige em toda lista e todo total. */
+  departamentoId: string | undefined;
   dossieId?: string;
   semDossie?: boolean;
-  /** Junto com `departamentoId`: traz também os Documentos sem departamento. */
+  /** Traz também os Documentos sem departamento. */
   incluirSemDepartamento?: boolean;
+  /** Deixa de fora os compartilhados com o departamento: o que está pendente neles é do dono. */
+  soDoDono?: boolean;
   classeId?: string;
   fase?: DocumentFase;
   /** Só os aptos para transferência (GED). */
@@ -53,12 +59,12 @@ export interface UploadDocumentPayload {
   descricao?: string | null;
   validade?: string | null;
   nivelAcesso?: NivelAcesso;
-  departamentoId?: string;
+  departamentoId: string;
   classeId?: string;
   dossieId?: string | null;
   destaque?: boolean;
   exigeCadastro?: boolean;
-  accessDepartamentoIds?: string[];
+  departamentosAdicionais?: DepartamentoAdicionalInput[];
   accessUserIds?: string[];
   // Protocolo: data do documento ('YYYY-MM-DD'), Tipo documental, origem e Interessado
   // (CPF/CNPJ só dígitos).
@@ -69,12 +75,13 @@ export interface UploadDocumentPayload {
   interessadoDocumento?: string;
 }
 
-function buildQueryString(filters: DocumentFilters): string {
+function buildQueryString(filters: Partial<DocumentFilters>): string {
   const params = new URLSearchParams();
   if (filters.departamentoId) params.set('departamentoId', filters.departamentoId);
   if (filters.dossieId) params.set('dossieId', filters.dossieId);
   if (filters.semDossie) params.set('semDossie', 'true');
   if (filters.incluirSemDepartamento) params.set('incluirSemDepartamento', 'true');
+  if (filters.soDoDono) params.set('soDoDono', 'true');
   if (filters.classeId) params.set('classeId', filters.classeId);
   if (filters.fase) params.set('fase', filters.fase);
   if (filters.aptoTransferencia) params.set('aptoTransferencia', 'true');
@@ -87,7 +94,7 @@ function buildQueryString(filters: DocumentFilters): string {
   return qs ? `?${qs}` : '';
 }
 
-export function useDocuments(filters: DocumentFilters = {}) {
+export function useDocuments(filters: DocumentFilters) {
   const { data: session } = useSession();
 
   return useQuery({
@@ -96,12 +103,29 @@ export function useDocuments(filters: DocumentFilters = {}) {
       apiClient.get<PaginatedDocuments>(`/documents${buildQueryString(filters)}`, {
         token: session?.user?.accessToken,
       }),
+    enabled: !!session?.user?.accessToken && !!filters.departamentoId,
+  });
+}
+
+type FiltroDeConteudo = Pick<DocumentFilters, 'search' | 'page' | 'limit'>;
+
+/** Os Documentos de um Dossiê, seja qual for o departamento dele: não é a lista do Departamento ativo. */
+export function useDocumentosDoDossie(dossieId: string, filtro: FiltroDeConteudo) {
+  const { data: session } = useSession();
+  const { departmentId } = useActiveDepartment();
+
+  return useQuery({
+    queryKey: ['documents', 'do-dossie', dossieId, filtro, departmentId],
+    queryFn: () =>
+      apiClient.get<PaginatedDocuments>(`/documents/do-dossie/${dossieId}${buildQueryString(filtro)}`, {
+        token: session?.user?.accessToken,
+      }),
     enabled: !!session?.user?.accessToken,
   });
 }
 
 /**
- * Totais gerais dos filtros da lista, iguais em qualquer página. Ao trocar de filtro, `data` segue
+ * Totais gerais dos filtros da lista, iguais em qualquer página. Ao trocar de filtro no departamento, `data` segue
  * com os anteriores (`isPlaceholderData`) até os novos chegarem: não os mostre como atuais.
  */
 export function useDocumentosIndicadores(filters: Omit<DocumentFilters, 'page' | 'limit'>) {
@@ -113,16 +137,18 @@ export function useDocumentosIndicadores(filters: Omit<DocumentFilters, 'page' |
       apiClient.get<DocumentosIndicadoresDto>(`/documents/indicadores${buildQueryString(filters)}`, {
         token: session?.user?.accessToken,
       }),
-    enabled: !!session?.user?.accessToken,
-    placeholderData: keepPreviousData,
+    enabled: !!session?.user?.accessToken && !!filters.departamentoId,
+    placeholderData: anterioresDoDepartamento(filters.departamentoId),
   });
 }
 
 export function useDocument(id: string | undefined) {
   const { data: session } = useSession();
+  const { departmentId } = useActiveDepartment();
 
   return useQuery({
-    queryKey: ['documents', 'detail', id],
+    // O que se pode fazer num Documento sem departamento depende do Departamento ativo.
+    queryKey: ['documents', 'detail', id, departmentId],
     queryFn: () =>
       apiClient.get<DocumentDto>(`/documents/${id}`, {
         token: session?.user?.accessToken,
@@ -146,7 +172,7 @@ export function useUploadDocument() {
       if (payload.descricao) formData.append('descricao', payload.descricao);
       if (payload.validade) formData.append('validade', payload.validade);
       if (payload.nivelAcesso) formData.append('nivelAcesso', payload.nivelAcesso);
-      if (payload.departamentoId) formData.append('departamentoId', payload.departamentoId);
+      formData.append('departamentoId', payload.departamentoId);
       if (payload.classeId) formData.append('classeId', payload.classeId);
       if (payload.dossieId) formData.append('dossieId', payload.dossieId);
       if (payload.destaque !== undefined) formData.append('destaque', String(payload.destaque));
@@ -165,9 +191,11 @@ export function useUploadDocument() {
       // for exactly one value (verified against append-field@1.0.0, the version this repo's
       // multer@1.4.5-lts.x pulls in) — and a single value is the common case here (e.g. a
       // Sigiloso document with only the acting user granted).
-      if (payload.accessDepartamentoIds) {
-        payload.accessDepartamentoIds.forEach((id) => formData.append('accessDepartamentoIds[]', id));
-      }
+      // O índice junta o tipo ao departamento dele.
+      payload.departamentosAdicionais?.forEach(({ departamentoId, tipo }, i) => {
+        formData.append(`departamentosAdicionais[${i}][departamentoId]`, departamentoId);
+        if (tipo) formData.append(`departamentosAdicionais[${i}][tipo]`, tipo);
+      });
       if (payload.accessUserIds) {
         payload.accessUserIds.forEach((id) => formData.append('accessUserIds[]', id));
       }
@@ -207,6 +235,25 @@ export function useUpdateDocument() {
       const message = err instanceof Error ? err.message : 'Erro ao atualizar documento';
       toast.error(message);
     },
+  });
+}
+
+/**
+ * O que escolher ao mudar o Nível de acesso, num departamento ou, sem ele, num Documento sem
+ * departamento. A API só responde a quem pode mudá-lo: `enabled` diz se a pessoa pode.
+ */
+export function useOpcoesDeAcesso(departamentoId: string | null, enabled: boolean) {
+  const { data: session } = useSession();
+  const { departmentId } = useActiveDepartment();
+
+  return useQuery({
+    queryKey: ['documents', 'opcoes-de-acesso', departamentoId, departmentId],
+    queryFn: () =>
+      apiClient.get<OpcoesDeAcessoDto>(
+        `/documents/opcoes-de-acesso${departamentoId === null ? '' : `?departamentoId=${departamentoId}`}`,
+        { token: session?.user?.accessToken },
+      ),
+    enabled: enabled && !!session?.user?.accessToken,
   });
 }
 

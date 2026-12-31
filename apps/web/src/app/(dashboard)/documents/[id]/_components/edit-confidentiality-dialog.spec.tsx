@@ -1,38 +1,37 @@
+import type { ReactElement } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { DocumentDto } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
+import { comPerfil, perfilCom } from '../../../../../../test/perfil';
 import { EditConfidentialityDialog } from './edit-confidentiality-dialog';
 
 jest.mock('next-auth/react', () => ({
   useSession: jest.fn().mockReturnValue({
-    data: { user: { id: 'user-1', accessToken: 'test-token', role: 'ADMIN', permissoes: [], modulos: [] } },
+    data: { user: { id: 'user-1', accessToken: 'test-token', departamentoAtivo: { id: '11111111-1111-4111-8111-111111111111' } } },
     status: 'authenticated',
   }),
 }));
 
 jest.mock('@/hooks/use-documents', () => ({
   useUpdateDocument: jest.fn(),
-}));
-
-jest.mock('@/hooks/use-departments', () => ({
-  useDepartments: jest.fn().mockReturnValue({
-    data: [
-      { id: '11111111-1111-4111-8111-111111111111', nome: 'Financeiro' },
-      { id: '22222222-2222-4222-8222-222222222222', nome: 'Jurídico' },
-    ],
-  }),
-}));
-
-jest.mock('@/hooks/use-users', () => ({
-  useUsers: jest.fn().mockReturnValue({
-    data: [
-      { id: '33333333-3333-4333-8333-333333333333', name: 'Ana Souza', email: 'ana@test.com' },
-      { id: '44444444-4444-4444-8444-444444444444', name: 'Bruno Lima', email: 'bruno@test.com' },
-    ],
+  useOpcoesDeAcesso: () => ({
+    data: {
+      departamentos: [
+        { id: '11111111-1111-4111-8111-111111111111', nome: 'Financeiro' },
+        { id: '22222222-2222-4222-8222-222222222222', nome: 'Jurídico' },
+      ],
+      pessoas: [
+        { id: 'user-1', nome: 'Ana Souza', email: 'ana@test.com' },
+        { id: '44444444-4444-4444-8444-444444444444', nome: 'Bruno Lima', email: 'bruno@test.com' },
+      ],
+      abremSigilosos: [],
+    },
   }),
 }));
 
 const mockMutate = jest.fn();
+const renderizar = (janela: ReactElement) =>
+  render(janela, comPerfil(perfilCom([{ id: DEPARTAMENTO_ID, nome: 'Financeiro' }])));
 
 const DOC_ID = '99999999-9999-4999-8999-999999999999';
 const DEPARTAMENTO_ID = '11111111-1111-4111-8111-111111111111';
@@ -73,7 +72,8 @@ function baseDocument(overrides?: Partial<DocumentDto>): DocumentDto {
     aguardandoDestinacao: false,
     destaque: false,
     exigeCadastro: false,
-    acessoDepartamentoIds: [DEPARTAMENTO_EXTRA_ID],
+    acoes: ['GERENCIAR_NIVEL_ACESSO'],
+    departamentosAdicionais: [{ departamentoId: DEPARTAMENTO_EXTRA_ID, nome: 'Jurídico', tipo: 'EDICAO' }],
     acessoUsuarioIds: [],
     exclusaoPendente: null,
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -92,7 +92,7 @@ describe('EditConfidentialityDialog', () => {
   });
 
   it('renders as a modal dialog pre-filled with the document current confidentiality state', () => {
-    render(<EditConfidentialityDialog document={baseDocument()} onClose={jest.fn()} />);
+    renderizar(<EditConfidentialityDialog document={baseDocument()} onClose={jest.fn()} />);
 
     // Ser modal (fundo inerte) é da janela base, provado em test/e2e/janelas.e2e.spec.ts.
     expect(screen.getByRole('dialog', { name: 'Alterar nível de acesso' })).toHaveAttribute('open');
@@ -100,9 +100,9 @@ describe('EditConfidentialityDialog', () => {
 
     // Nível pré-selecionado: Restrito.
     expect(screen.getByRole('button', { name: 'Restrito' })).toBeInTheDocument();
-    // Departamento adicional pré-selecionado (dep-2 = Jurídico) exibido como chip.
     expect(screen.getByText('Departamentos adicionais com acesso')).toBeInTheDocument();
-    expect(screen.getByText('Jurídico')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Departamentos adicionais com acesso' })).toHaveTextContent('Jurídico');
+    expect(screen.getByRole('radio', { name: 'Edição' })).toBeChecked();
   });
 
   it('submits the edited payload via useUpdateDocument().mutate and closes the dialog on success', async () => {
@@ -111,7 +111,7 @@ describe('EditConfidentialityDialog', () => {
       opts?.onSuccess?.();
     });
 
-    render(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
+    renderizar(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
@@ -121,7 +121,7 @@ describe('EditConfidentialityDialog', () => {
           id: DOC_ID,
           payload: {
             nivelAcesso: 'RESTRITO',
-            accessDepartamentoIds: [DEPARTAMENTO_EXTRA_ID],
+            departamentosAdicionais: [{ departamentoId: DEPARTAMENTO_EXTRA_ID, tipo: 'EDICAO' }],
             accessUserIds: [],
             exigeCadastro: false,
             destaque: false,
@@ -136,7 +136,7 @@ describe('EditConfidentialityDialog', () => {
 
   it('calls onClose without mutating when Cancelar is clicked', () => {
     const onClose = jest.fn();
-    render(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
+    renderizar(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
 
@@ -146,7 +146,7 @@ describe('EditConfidentialityDialog', () => {
 
   it('calls onClose without mutating when the close (X) button is clicked', () => {
     const onClose = jest.fn();
-    render(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
+    renderizar(<EditConfidentialityDialog document={baseDocument()} onClose={onClose} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
 

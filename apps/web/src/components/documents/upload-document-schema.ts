@@ -58,7 +58,7 @@ export function valoresIniciais() {
     classeId: '',
     confidentiality: {
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
-      accessDepartamentoIds: [],
+      departamentosAdicionais: [],
       accessUserIds: [],
       exigeCadastro: false,
       destaque: false,

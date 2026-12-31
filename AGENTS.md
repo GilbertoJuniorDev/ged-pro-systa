@@ -39,7 +39,7 @@ cp .env.example .env  &&  pnpm install  &&  pnpm docker:dev  &&  pnpm db:migrate
 pnpm lint  &&  pnpm type-check  &&  pnpm test
 
 # Escopo por pacote
-pnpm --filter=api <script>        # dev | build | test | test:cov | test:e2e
+pnpm --filter=api <script>        # dev | build | test | test:cov | test:db
 pnpm --filter=web <script>
 pnpm --filter=@ged/database db:migrate | db:migrate:revert
 
@@ -55,7 +55,7 @@ Detalhes de scripts/pipeline: [`docs/SCRIPTS.md`](docs/SCRIPTS.md). Variáveis d
 
 - `strict: true` em todo tsconfig — nunca desabilitar flags individuais.
 - **Proibido** `any` (usar `unknown` + narrowing), `as T` sem prova, `!` non-null (usar `??`/`?.`), `enum` nativo, `Function`/`Object`/`{}`.
-- **`enum` nativo → `const object + as const + type`**: `const ROLE = { ADMIN: 'ADMIN' } as const; type Role = typeof ROLE[keyof typeof ROLE]` (ver `@ged/types`).
+- **`enum` nativo → `const object + as const + type`**: `const MODO_USO = { RED: 'RED', GED: 'GED' } as const; type ModoUso = (typeof MODO_USO)[keyof typeof MODO_USO]` (ver `@ged/types`).
 - `import type { X }` para imports só-de-tipo.
 - `??` no lugar de `||` para null/undefined (`||` pega `0`/`''`).
 - `interface` para shapes/contratos (DTOs, props); `type` para unions/aliases.
@@ -67,14 +67,14 @@ Detalhes de scripts/pipeline: [`docs/SCRIPTS.md`](docs/SCRIPTS.md). Variáveis d
 |---|---|---|
 | Arquivos | kebab-case + sufixo de papel | `users.service.ts`, `create-user.dto.ts` |
 | Classes / Interfaces | PascalCase | `UsersService`, `IUserRepository` |
-| Funções / hooks | camelCase / `useX` | `findById()`, `usePermissoes()` |
+| Funções / hooks | camelCase / `useX` | `findById()`, `usePermissions()` |
 | Tokens de DI | SCREAMING_SNAKE (string const) | `USER_REPOSITORY` |
 | Colunas do banco | snake_case via `@Column({ name })` | `password_hash` |
 | Tabelas | snake_case plural | `users`, `refresh_tokens` |
 
 ## Vocabulário PT/EN (importante)
 
-A base **mistura idiomas de propósito**: infra/rotas/HTTP em inglês (`auth/login`, `UsersController`); campos de domínio frequentemente em português (`pessoaFisica`, `permissaoIds`, `nome`, `sobrenome`, `acao`, `entidade`, `usuarioId`). **Combine sempre com o vocabulário do módulo vizinho** — não "traduza" código existente. Toda copy de UI é PT-BR.
+A base **mistura idiomas de propósito**: infra/rotas/HTTP em inglês (`auth/login`, `UsersController`); campos de domínio frequentemente em português (`pessoaFisica`, `perfilId`, `nome`, `sobrenome`, `acao`, `entidade`, `usuarioId`). **Combine sempre com o vocabulário do módulo vizinho** — não "traduza" código existente. Toda copy de UI é PT-BR.
 
 ## Testes (obrigatórios junto da feature)
 

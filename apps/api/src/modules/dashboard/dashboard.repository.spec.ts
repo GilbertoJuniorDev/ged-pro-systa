@@ -1,5 +1,6 @@
 import type { Repository } from 'typeorm';
-import type { Arquivo, Department, Document, Dossie, User } from '@ged/database';
+import type { Arquivo, Document, Dossie } from '@ged/database';
+import { acessoDoToken } from '../../../test/fakes/acesso.fakes';
 import { DashboardRepository } from './dashboard.repository';
 
 interface FakeQueryBuilder {
@@ -26,6 +27,9 @@ function fakeQueryBuilder(total: number): FakeQueryBuilder {
   return qb;
 }
 
+const acesso = acessoDoToken({ sub: 'user-1', email: 'u@ged.local', superAdmin: false }, ['dept-1']);
+const deTodos = acessoDoToken({ sub: 'admin-1', email: 'a@ged.local', superAdmin: false });
+
 describe('DashboardRepository.countPendentesClassificacao', () => {
   let documentos: FakeQueryBuilder;
   let dossies: FakeQueryBuilder;
@@ -39,14 +43,12 @@ describe('DashboardRepository.countPendentesClassificacao', () => {
     repository = new DashboardRepository(
       repo<Document>(documentos),
       repo<Arquivo>(fakeQueryBuilder(0)),
-      repo<Department>(fakeQueryBuilder(0)),
-      repo<User>(fakeQueryBuilder(0)),
       repo<Dossie>(dossies),
     );
   });
 
   it('should count the fila Classificar documentos: Dossiês and Documentos avulsos without Classe', async () => {
-    await expect(repository.countPendentesClassificacao({ accessScope: null })).resolves.toBe(5);
+    await expect(repository.countPendentesClassificacao({ acesso: deTodos, departamentoId: 'dept-1' })).resolves.toBe(5);
 
     expect(documentos.condicoes).toEqual(
       expect.arrayContaining([
@@ -57,15 +59,13 @@ describe('DashboardRepository.countPendentesClassificacao', () => {
     );
     // Documento dentro de Dossiê conta pelo Dossiê, não por si.
     expect(documentos.condicoes).not.toContain('document.temporalidade_id IS NULL');
-    expect(dossies.condicoes).toEqual(['dossie.classe_id IS NULL']);
+    expect(dossies.condicoes).toEqual(['dossie.departamento_id = :departamentoId', 'dossie.classe_id IS NULL', 'TRUE']);
   });
 
   it('should scope the Dossiês to the user departamentos, like the fila', async () => {
-    await repository.countPendentesClassificacao({
-      accessScope: { userId: 'user-1', userDepartamentoIds: ['dept-1'] },
-    });
+    await repository.countPendentesClassificacao({ acesso, departamentoId: 'dept-1' });
 
-    expect(dossies.condicoes).toContain('dossie.departamento_id = ANY(:allowedDepartamentoIds)');
-    expect(dossies.parametros).toContainEqual({ allowedDepartamentoIds: ['dept-1'] });
+    expect(dossies.condicoes).toContain('dossie.departamento_id = ANY(:acessoVisualizar)');
+    expect(dossies.parametros).toContainEqual({ acessoVisualizar: ['dept-1'] });
   });
 });

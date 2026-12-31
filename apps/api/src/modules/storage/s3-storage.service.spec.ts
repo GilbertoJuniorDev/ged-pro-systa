@@ -149,7 +149,7 @@ describe('S3StorageService', () => {
         .resolves({ Body: withSdkStreamMixin(new Blob(['x']), 'x') });
 
       await expect(service.getStream('documentos/2026/11/abc')).rejects.toThrow(
-        'Storage não retornou um stream legível para a Chave documentos/2026/11/abc',
+        'Storage não retornou um stream legível',
       );
     });
   });

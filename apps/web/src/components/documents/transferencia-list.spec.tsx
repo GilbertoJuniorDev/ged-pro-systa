@@ -4,8 +4,10 @@ import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { apiClient } from '@/lib/api-client';
 import { TransferenciaList } from './transferencia-list';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 const replace = jest.fn();
+const replaceState = jest.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ replace }),
@@ -27,7 +29,7 @@ const doc = (nome: string, outros: object = {}) => ({
   classe: CLASSE,
   dossieId: null,
   dossie: null,
-  podeAlterar: true,
+  acoes: ['CLASSIFICAR', 'TRANSFERIR_RECOLHER'],
   faseDesde: '2026-01-01',
   vencimentoCorrente: '2026-06-01T00:00:00.000Z',
   ...outros,
@@ -35,17 +37,16 @@ const doc = (nome: string, outros: object = {}) => ({
 
 let documentos: ReturnType<typeof doc>[];
 
-function abrir(search = '', permissoes = ['DOCUMENTS_EDIT', 'DOCUMENTS_CLASSIFY']) {
+const FIN = { id: 'dept-fin', nome: 'Financeiro' };
+
+function abrir(search = '') {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
   (useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        role: 'VIEWER',
-        permissoes,
         accessToken: 't',
         modoUso: 'GED',
-        departamentos: [{ id: 'dept-fin', nome: 'Financeiro' }],
-        selectedDepartmentId: 'dept-fin',
+        departamentoAtivo: FIN,
       },
     },
     status: 'authenticated',
@@ -54,6 +55,7 @@ function abrir(search = '', permissoes = ['DOCUMENTS_EDIT', 'DOCUMENTS_CLASSIFY'
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TransferenciaList />
     </QueryClientProvider>,
+    comPerfil(perfilCom([FIN])),
   );
 }
 
@@ -111,10 +113,10 @@ describe('TransferenciaList', () => {
     await linha('Nota 2');
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Mostrar apenas aptos' }));
-    expect(replace).toHaveBeenLastCalledWith('/documents/transferencias?aptos=1', { scroll: false });
+    expect(replaceState).toHaveBeenLastCalledWith(null, '', '/documents/transferencias?aptos=1');
     fireEvent.click(screen.getByRole('button', { name: 'Classe' }));
     fireEvent.click(await screen.findByRole('option', { name: '010 — Pessoal' }));
-    expect(replace).toHaveBeenLastCalledWith(`/documents/transferencias?classe=${CLASSE.id}`, { scroll: false });
+    expect(replaceState).toHaveBeenLastCalledWith(null, '', `/documents/transferencias?classe=${CLASSE.id}`);
   });
 
   it('a Classe do endereço vale para a lista e para os totais', async () => {
@@ -123,6 +125,8 @@ describe('TransferenciaList', () => {
 
     expect(consultas()).toHaveLength(3);
     for (const query of consultas()) {
+      // O compartilhado se transfere no departamento dono.
+      expect(query.get('soDoDono')).toBe('true');
       expect(query.get('classeId')).toBe(CLASSE.id);
       expect(query.get('fase')).toBe('CORRENTE');
       expect(query.get('departamentoId')).toBe('dept-fin');
@@ -146,7 +150,7 @@ describe('TransferenciaList', () => {
         classe: null, temporalidadeId: null, vencimentoCorrente: null, dossieId: 'p1', dossie: { id: 'p1', nome: 'Processo 9' },
       }),
     ];
-    post.mockResolvedValue({ dossiesClassificados: 1, documentosClassificados: 0 });
+    post.mockResolvedValue({ dossiesClassificados: 1, documentosClassificados: 0, itensNaoClassificados: [] });
     abrir();
 
     const solto = await linha('Avulso solto');
@@ -175,18 +179,23 @@ describe('TransferenciaList', () => {
     expect(within(semPrazo).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['sem a permissão de editar', [], {}],
-    ['num item que o usuário só pode ler', ['DOCUMENTS_EDIT', 'DOCUMENTS_CLASSIFY'], { podeAlterar: false }],
-  ])('não oferece ações %s', async (_caso, permissoes, campos) => {
+  it('o que a pessoa vê e não pode transferir nem classificar aparece sem ação, e diz por quê', async () => {
     documentos = [
-      doc('Nota 1', { aptoTransferencia: true, ...campos }),
-      doc('Solto', { classe: null, temporalidadeId: null, ...campos }),
+      doc('Nota 1', { aptoTransferencia: true, acoes: ['CLASSIFICAR'] }),
+      doc('Solto', { classe: null, temporalidadeId: null, acoes: ['TRANSFERIR_RECOLHER'] }),
+      doc('Nota 2'),
     ];
-    abrir('', permissoes);
+    abrir();
 
-    expect(within(await linha('Nota 1')).queryByRole('button')).not.toBeInTheDocument();
-    expect(within(await linha('Solto')).queryByRole('button')).not.toBeInTheDocument();
+    const nota = await linha('Nota 1');
+    expect(within(nota).queryByRole('button')).not.toBeInTheDocument();
+    expect(nota).toHaveTextContent('Você não pode transferir este documento.');
+    const solto = await linha('Solto');
+    expect(within(solto).queryByRole('button')).not.toBeInTheDocument();
+    expect(solto).toHaveTextContent('Você não pode classificar este documento.');
+    const livre = await linha('Nota 2');
+    expect(within(livre).getByRole('button', { name: 'Transferir: Nota 2' })).toBeEnabled();
+    expect(livre).not.toHaveTextContent('Você não pode');
   });
 
   it('diz o erro no lugar da lista', async () => {

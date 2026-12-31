@@ -37,7 +37,8 @@ export interface ViolationSummary {
 const ROUTES = [
   '/login',
   '/reset-password',
-  '/reset-password?token=visual',
+  '/reset-password#token=visual',
+  '/convite',
   '/sessao-expirada',
   '/portal',
   '/selecionar-departamento',
@@ -69,8 +70,7 @@ const ROUTES = [
   '/admin/empresa?aba=modo-uso',
   '/admin/enderecamento',
   '/admin/logs',
-  '/admin/modulos',
-  '/admin/permissoes',
+  '/admin/perfis',
   '/admin/tipos-documentais',
   '/admin/users',
   '/admin/users/new',
@@ -80,7 +80,7 @@ const ROUTES = [
   '/sobre',
 ] as const;
 
-const PUBLIC_PATH = /^\/(login|reset-password|sessao-expirada|portal)(?=$|[/?])/;
+const PUBLIC_PATH = /^\/(login|reset-password|convite|sessao-expirada|portal)(?=$|[/?])/;
 
 function toScreen(path: string): VisualScreen {
   const slug = path

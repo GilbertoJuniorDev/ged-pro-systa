@@ -1,16 +1,42 @@
-export const ROLE = {
-  ADMIN: 'ADMIN',
-  SUPER_ADMIN: 'SUPER_ADMIN',
-  VIEWER: 'VIEWER',
-} as const;
+import type {
+  AcaoNoArquivo,
+  AcaoNoDocumento,
+  AcaoNoDossie,
+  DepartamentoAdicionalDto,
+  DepartamentoAdicionalInput,
+  PermissaoDaEmpresa,
+  PermissaoDoDepartamento,
+} from './perfis';
 
-export type Role = (typeof ROLE)[keyof typeof ROLE];
+export * from './perfis';
 
 export interface JwtPayload {
   sub: string;
   email: string;
-  role: Role;
+  /** Lido do banco a cada pedido, nunca do token. O que os demais podem fazer vem dos perfis. */
+  superAdmin: boolean;
+  /**
+   * O Departamento ativo que a tela informou no pedido (`CABECALHO_DEPARTAMENTO_ATIVO`), sem conferir.
+   * Nunca vem do token. Serve só ao Documento sem departamento.
+   */
+  departamentoAtivoId?: string;
 }
+
+/** Cabeçalho em que a web diz o Departamento ativo. A API só o aceita se a pessoa tem perfil nele. */
+export const CABECALHO_DEPARTAMENTO_ATIVO = 'X-Departamento-Ativo';
+
+/**
+ * `error.details.recusa` do 401 dado antes de o pedido chegar à rota, por falta de um token de acesso
+ * em dia. Só este garante que nada foi feito, e por isso só ele pode ser repetido.
+ */
+export const RECUSA_DO_TOKEN = 'TOKEN_DE_ACESSO';
+
+/**
+ * `error.details.recusa` de uma lista, um total ou um cadastro do Acervo pedido em `departamentoId` num
+ * departamento em que a pessoa não pode trabalhar: sem acesso, inativo ou inexistente. A tela decide por
+ * este código, nunca pelo texto.
+ */
+export const RECUSA_DE_DEPARTAMENTO = 'DEPARTAMENTO_NAO_PERMITIDO';
 
 export interface AuthTokensResponse {
   accessToken: string;
@@ -20,50 +46,67 @@ export interface AuthTokensResponse {
     id: string;
     email: string;
     name: string;
-    role: string;
   };
+}
+
+export interface PerfilResumoDto {
+  readonly id: string;
+  readonly nome: string;
 }
 
 export interface UserDto {
   readonly id: string;
   readonly name: string;
   readonly email: string;
-  readonly role: Role;
+  /** A conta da Systa: tem acesso a tudo e não recebe perfis. */
+  readonly superAdmin: boolean;
   readonly isActive: boolean;
   readonly createdAt: string;
-  readonly departamentoIds: readonly string[];
+  readonly perfilEmpresa: PerfilResumoDto | null;
+  readonly departamentos: readonly {
+    readonly departamentoId: string;
+    readonly perfil: PerfilResumoDto;
+  }[];
+  /** O Convite de quem ainda não criou a senha e por isso não entra. Nulo: a conta já tem senha. */
+  readonly convite: ConvitePendenteDto | null;
+  /** Data e hora do último login. Nulo: nenhum registrado. */
+  readonly ultimoAcessoEm: string | null;
 }
 
-export interface UpdateUserPayload {
+export interface ConvitePendenteDto {
+  /** O servidor de e-mail aceitou a mensagem com o link atual. Falso: é preciso reenviar. */
+  readonly enviado: boolean;
+  readonly expiraEm: string;
+  readonly vencido: boolean;
+}
+
+/** O que um link de Convite ainda permite. Só `VALIDO` cria a senha. */
+export const SITUACAO_DO_CONVITE = {
+  VALIDO: 'VALIDO',
+  VENCIDO: 'VENCIDO',
+  USADO: 'USADO',
+  /** Nunca existiu, foi trocado por outro ou a conta não está ativa: a resposta não diz qual. */
+  INVALIDO: 'INVALIDO',
+} as const;
+
+export type SituacaoDoConvite = (typeof SITUACAO_DO_CONVITE)[keyof typeof SITUACAO_DO_CONVITE];
+
+/** Resposta de `POST /convites/verificar` e `error.details` da recusa em `POST /convites/aceitar`. */
+export interface SituacaoDoConviteDto {
+  readonly situacao: SituacaoDoConvite;
+}
+
+/** Os perfis de uma pessoa, no cadastro e na edição. O que não é enviado fica como está. */
+export interface PerfisDoUsuarioInput {
+  /** `null` = nenhum. */
+  readonly perfilEmpresaId?: string | null;
+  /** A lista inteira: o departamento que faltar é retirado. */
+  readonly departamentos?: readonly { readonly departamentoId: string; readonly perfilId: string }[];
+}
+
+export interface UpdateUserPayload extends PerfisDoUsuarioInput {
   readonly name?: string;
-  readonly role?: Extract<Role, 'ADMIN' | 'VIEWER'>;
-  readonly departamentoIds?: readonly string[];
 }
-
-export interface PermissaoDto {
-  readonly id: string;
-  readonly nome: string;
-  readonly descricao: string | null;
-  readonly moduloId: string | null;
-  readonly modulo: { readonly id: string; readonly nome: string; readonly slug: string } | null;
-  readonly createdAt: string;
-}
-
-export type PermissionDto = PermissaoDto;
-
-export interface ModuloDto {
-  readonly id: string;
-  readonly nome: string;
-  readonly slug: string;
-  readonly descricao: string | null;
-  readonly icone: string | null;
-  readonly ordem: number;
-  readonly isActive: boolean;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-export type ModuleDto = ModuloDto;
 
 /**
  * Ícones e cores de destaque do departamento: listas fechadas, validadas pela API. O valor é
@@ -99,8 +142,34 @@ export interface DepartmentDto {
   /** `null` = cor neutra. */
   readonly cor: DepartmentColor | null;
   readonly isActive: boolean;
+  /** A quem recorrer; nulo quando não há. Não dá permissão nenhuma. */
+  readonly responsavel: ResponsavelDoDepartamentoDto | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+export interface ResponsavelDoDepartamentoDto {
+  readonly id: string;
+  readonly nome: string;
+  /** Falso: foi desativado depois de indicado. */
+  readonly ativo: boolean;
+}
+
+/** O que ainda usa um departamento e impede a remoção dele: só o tipo de coisa, nunca quais. */
+export const USOS_DO_DEPARTAMENTO = {
+  PESSOAS: 'pessoas com perfil nele',
+  ARQUIVOS: 'Arquivos',
+  DOSSIES: 'Dossiês',
+  DOCUMENTOS: 'Documentos, inclusive na Lixeira',
+  COMPARTILHAMENTOS: 'itens compartilhados com ele',
+  CLASSES: 'Classes restritas a ele',
+} as const;
+
+export type UsoDoDepartamento = keyof typeof USOS_DO_DEPARTAMENTO;
+
+/** `details` da recusa 409 ao remover um departamento em uso. */
+export interface DepartamentoEmUsoDetails {
+  readonly usos: readonly UsoDoDepartamento[];
 }
 
 /** Item de `GET /departments`. */
@@ -109,6 +178,8 @@ export interface DepartmentListItemDto extends DepartmentDto {
   readonly usuariosCount: number;
   /** Documentos do departamento fora da Lixeira. */
   readonly documentosCount: number;
+  /** Já há Arquivo: a sigla não muda mais. */
+  readonly siglaBloqueada: boolean;
 }
 
 export interface UpsertDepartmentInput {
@@ -117,6 +188,7 @@ export interface UpsertDepartmentInput {
   readonly descricao?: string | null;
   readonly icone?: DepartmentIcon | null;
   readonly cor?: DepartmentColor | null;
+  readonly responsavelId?: string | null;
   readonly isActive?: boolean;
 }
 
@@ -125,36 +197,11 @@ export interface PessoaFisicaDto {
   readonly userId: string;
   readonly nome: string;
   readonly sobrenome: string;
-  readonly cpf: string;
-  readonly dataNascimento: string;
-  readonly sexo: 'M' | 'F' | 'O';
+  /** Só dígitos; nulo quando não informado. */
+  readonly cpf: string | null;
 }
 
 export type PhysicalPersonDto = PessoaFisicaDto;
-
-export interface EnderecoDto {
-  readonly id: string;
-  readonly pessoaFisicaId: string;
-  readonly tipo: 'RESIDENCIAL' | 'COMERCIAL' | 'OUTRO';
-  readonly logradouro: string;
-  readonly numero: string;
-  readonly complemento: string | null;
-  readonly bairro: string;
-  readonly cidade: string;
-  readonly estado: string;
-  readonly cep: string;
-}
-
-export type AddressDto = EnderecoDto;
-
-export interface TelefoneDto {
-  readonly id: string;
-  readonly pessoaFisicaId: string;
-  readonly tipo: 'CELULAR' | 'RESIDENCIAL' | 'COMERCIAL';
-  readonly numero: string;
-}
-
-export type PhoneDto = TelefoneDto;
 
 /**
  * Tudo o que o sistema grava na Auditoria. A lista é fechada de propósito: uma ação ou um tipo de
@@ -167,11 +214,14 @@ export const AUDIT_ACTIONS = [
   'CRIAR_USUARIO',
   'ATUALIZAR_USUARIO',
   'DELETAR_USUARIO',
-  'ASSIGN_PERMISSION',
-  'REVOKE_PERMISSION',
-  'CREATE_PERMISSION',
-  'UPDATE_PERMISSION',
-  'DELETE_PERMISSION',
+  'REENVIAR_CONVITE',
+  'ACEITAR_CONVITE',
+  'CONCEDER_PERFIL',
+  'TROCAR_PERFIL',
+  'RETIRAR_PERFIL',
+  'CRIAR_PERFIL',
+  'ATUALIZAR_PERFIL',
+  'REMOVER_PERFIL',
   'CRIAR_DEPARTAMENTO',
   'ATUALIZAR_DEPARTAMENTO',
   'DELETAR_DEPARTAMENTO',
@@ -235,14 +285,14 @@ export const AUDIT_ACTIONS = [
   'portal_appearance.updated',
   'portal_appearance.logo_updated',
   'portal_appearance.logo_removed',
+  'ATUALIZAR_CONFIGURACAO',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export const AUDIT_ENTITIES = [
   'User',
-  'UserPermission',
-  'Permission',
+  'Perfil',
   'Department',
   'Document',
   'Dossie',
@@ -259,33 +309,32 @@ export const AUDIT_ENTITIES = [
   'subscription',
   'appearance_settings',
   'portal_appearances',
+  'SystemSetting',
 ] as const;
 
 export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
 
 export interface AuditLogDto {
   readonly id: string;
+  /**
+   * O registro é de um Documento Sigiloso que a pessoa não pode abrir: vêm só quem, o quê e quando, e
+   * `entidadeId`, `dadosAnteriores` e `dadosNovos` são nulos.
+   */
+  readonly itemSigiloso: boolean;
   readonly usuarioId: string | null;
+  /** De quem agiu. */
+  readonly usuarioNome: string | null;
   readonly acao: string;
   readonly entidade: string | null;
   readonly entidadeId: string | null;
+  /** De quem sofreu o ato, quando o item é um usuário. Nulo também quando nenhum registro guardou o nome. */
+  readonly pessoaNome: string | null;
   readonly ipCliente: string | null;
   readonly userAgent: string | null;
   readonly dadosAnteriores: Record<string, unknown> | null;
   readonly dadosNovos: Record<string, unknown> | null;
   readonly createdAt: string;
 }
-
-export interface UsuarioPermissaoDto {
-  readonly id: string;
-  readonly usuarioId: string;
-  readonly permissaoId: string;
-  readonly permissaoNome: string;
-  readonly permissaoDescricao: string | null;
-  readonly createdAt: string;
-}
-
-export type UserPermissionDto = UsuarioPermissaoDto;
 
 export interface PaginatedResult<T> {
   readonly data: T[];
@@ -294,12 +343,23 @@ export interface PaginatedResult<T> {
   readonly limit: number;
 }
 
+/** Um departamento em que a pessoa pode trabalhar, com o que ela pode fazer nele agora. */
+export interface DepartamentoDoUsuarioDto
+  extends Pick<DepartmentDto, 'id' | 'nome' | 'sigla' | 'icone' | 'cor'> {
+  /** O perfil dela nele; nulo em quem só chega por "Acessar todos os departamentos". */
+  readonly perfil: PerfilResumoDto | null;
+  /** Tudo o que pode nele: o que vem do perfil e o que vem de acessar todos. */
+  readonly permissoes: readonly PermissaoDoDepartamento[];
+}
+
+/** `GET /auth/me`: o perfil do usuário, lido do banco a cada pedido. */
 export interface MeResponseDto extends JwtPayload {
-  readonly permissoes: string[];
-  readonly modulos: string[];
-  readonly departamentos: ReadonlyArray<
-    Pick<DepartmentDto, 'id' | 'nome' | 'sigla' | 'icone' | 'cor'>
-  >;
+  /** O que o perfil da empresa permite agora; todas, no Super Admin. */
+  readonly permissoesDaEmpresa: PermissaoDaEmpresa[];
+  /** Só os não inativos, por nome. */
+  readonly departamentos: readonly DepartamentoDoUsuarioDto[];
+  /** Há departamento inativo cujos itens a pessoa vê: abre por link o que ele guarda, só para leitura. */
+  readonly veDepartamentoInativo: boolean;
   readonly modoUso: ModoUso;
 }
 
@@ -648,7 +708,7 @@ export interface DossieDto {
   readonly departamentoId: string;
   readonly arquivoId: string | null;
   // Só na lista; nulo também quando o usuário não pode abrir o Arquivo.
-  readonly arquivo?: Pick<ArquivoDto, 'id' | 'codigo' | 'nome'> | null;
+  readonly arquivo?: Pick<ArquivoDto, 'id' | 'codigo' | 'nome' | 'status'> | null;
   readonly nivelAcesso: NivelAcesso;
   readonly interessadoNome: string | null;
   // CPF/CNPJ só com dígitos.
@@ -656,7 +716,12 @@ export interface DossieDto {
   readonly classeId: string | null;
   // Versão da Temporalidade fixada no encerramento; nula enquanto aberto. Ausente no RED.
   readonly temporalidadeId?: string | null;
+  // Só os Documentos que a pessoa vê.
   readonly documentsCount: number;
+  // O que a pessoa conectada pode fazer nele.
+  readonly acoes: readonly AcaoNoDossie[];
+  /** O departamento dele está inativo: só leitura. Vem ao menos no item aberto sozinho. */
+  readonly departamentoInativo?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -676,16 +741,31 @@ export interface ClassificarDocumentosInput {
 export interface ClassificacaoEmLoteResult {
   readonly dossiesClassificados: number;
   readonly documentosClassificados: number;
+  // Os que ficaram de fora, com o motivo; os demais foram classificados.
+  readonly itensNaoClassificados: readonly ItemNaoClassificado[];
 }
 
 // Limite de Dossiês, e também de Documentos, num lote.
 export const MAX_ITENS_POR_LOTE = 200;
 
-// Por que um item da fila não pode ser classificado agora. SEM_ALCANCE: o usuário o lê, mas não
-// pode alterá-lo.
+/** O maior nome de uma pessoa, no cadastro e na edição. */
+export const NOME_PESSOA_MAX = 120;
+
+/** A regra de toda senha que a pessoa cria, na API e na tela. */
+export const SENHA_MIN = 8;
+export const SENHA_FORTE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/;
+
+/** Por quantos dias vale o link de um Convite. */
+export const CONVITE_VALIDADE_DIAS = 7;
+
+// Por que um item da fila, que a pessoa vê, não pode ser classificado agora. SEM_PERMISSAO: falta
+// "Classificar" no departamento dele. SEM_ALCANCE: não tem departamento, e a pessoa não pode dar-lhe um.
+// ITENS_DO_DOSSIE: não diz quais itens nem por quê, porque a pessoa pode não vê-los.
 export const IMPEDIMENTO_CLASSIFICACAO = {
+  SEM_PERMISSAO: 'SEM_PERMISSAO',
   SEM_ALCANCE: 'SEM_ALCANCE',
   FORA_DA_CORRENTE: 'FORA_DA_CORRENTE',
+  ITENS_DO_DOSSIE: 'ITENS_DO_DOSSIE',
   DOSSIE_ENCERRADO: 'DOSSIE_ENCERRADO',
   ARQUIVO_ENCERRADO: 'ARQUIVO_ENCERRADO',
 } as const;
@@ -694,22 +774,23 @@ export type ImpedimentoClassificacao =
   (typeof IMPEDIMENTO_CLASSIFICACAO)[keyof typeof IMPEDIMENTO_CLASSIFICACAO];
 
 export interface SituacaoNaFila {
-  // Nulo: pode ser classificado. Com um impedido no lote, a API recusa o lote inteiro.
+  // Nulo: pode ser classificado. Num lote, o impedido fica de fora e os demais são classificados.
   readonly impedimento: ImpedimentoClassificacao | null;
   // Dias de calendário sem Classe; 0 = desde hoje.
   readonly diasSemClasse: number;
 }
 
 export type DossieNaFilaDto = DossieDto & SituacaoNaFila;
-export type DocumentoNaFilaDto = DocumentDto & SituacaoNaFila;
+// Sem `acoes`: na fila, quem diz se a pessoa pode classificar é o `impedimento`.
+export type DocumentoNaFilaDto = Omit<DocumentDto, 'acoes'> & SituacaoNaFila;
 
-// `error.details` do lote recusado: nada foi gravado, e estes são os itens que o impediram.
 export interface ItemNaoClassificado {
   readonly tipo: 'dossie' | 'documento';
   readonly id: string;
   readonly motivo: string;
 }
 
+// `error.details` do lote em que nenhum item pôde ser classificado.
 export interface LoteRecusadoDetails {
   readonly itensNaoClassificados: readonly ItemNaoClassificado[];
 }
@@ -727,7 +808,7 @@ export interface UpsertDossieInput {
 }
 
 export interface DossieQuery {
-  readonly departamentoId?: string;
+  readonly departamentoId: string;
   readonly arquivoId?: string;
   readonly classeId?: string;
   // Só Dossiês com Classe.
@@ -799,8 +880,24 @@ export const SUPORTE_ARQUIVO = {
 
 export type SuporteArquivo = (typeof SUPORTE_ARQUIVO)[keyof typeof SUPORTE_ARQUIVO];
 
+/** `GET /documents/opcoes-de-acesso`: o que escolher ao mudar o Nível de acesso de um Documento. */
+export interface OpcoesDeAcessoDto {
+  /** Os ativos, para liberar um Restrito. */
+  readonly departamentos: readonly { readonly id: string; readonly nome: string }[];
+  /** As contas ativas, para liberar um Sigiloso; o e-mail distingue os homônimos. */
+  readonly pessoas: readonly { readonly id: string; readonly nome: string; readonly email: string }[];
+  /** Quem abre os Sigilosos do departamento pelo perfil, sem precisar ser liberado. */
+  readonly abremSigilosos: readonly { readonly id: string; readonly nome: string }[];
+}
+
 // Usuário que responde pelo Arquivo (também a lista de opções do campo).
 export interface ResponsavelArquivoDto {
+  readonly id: string;
+  readonly nome: string;
+}
+
+// `GET /arquivos/departamentos`: os ativos, com que se pode compartilhar um Arquivo.
+export interface DepartamentoParaCompartilharDto {
   readonly id: string;
   readonly nome: string;
 }
@@ -823,11 +920,16 @@ export interface ArquivoDto {
   readonly departamentoId: string;
   // Nome do dono: o Arquivo pode ter sido liberado por um departamento a que o usuário não tem acesso.
   readonly departamentoNome: string;
-  readonly departamentoIds: readonly string[];
+  // Com quem o departamento dono o compartilha, por nome.
+  readonly departamentosAdicionais: readonly DepartamentoAdicionalDto[];
   // Só os Dossiês que o usuário pode abrir, no departamento pedido na consulta, se houver um.
   readonly dossiesCount: number;
   // Há algum Dossiê, de qualquer departamento, inclusive os que o usuário não pode abrir: a API recusa remover o Arquivo.
   readonly temDossies: boolean;
+  // O que a pessoa conectada pode fazer nele.
+  readonly acoes: readonly AcaoNoArquivo[];
+  /** O departamento dele está inativo: só leitura. Vem ao menos no item aberto sozinho. */
+  readonly departamentoInativo?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -840,7 +942,7 @@ export interface CreateArquivoInput {
   readonly responsavelId?: string | null;
   readonly dataAbertura?: string;
   readonly departamentoId: string;
-  readonly departamentoIds?: readonly string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly nivelAcesso?: NivelAcesso;
 }
 
@@ -851,12 +953,12 @@ export interface UpdateArquivoInput {
   readonly suporte?: SuporteArquivo;
   readonly responsavelId?: string | null;
   readonly dataAbertura?: string;
-  readonly departamentoIds?: readonly string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly nivelAcesso?: NivelAcesso;
 }
 
 export interface ArquivoQuery {
-  readonly departamentoId?: string;
+  readonly departamentoId: string;
   // Arquivos guardados neste local do Endereçamento ou em qualquer sublocal.
   readonly enderecamentoId?: string;
   readonly status?: ArquivoStatus;
@@ -952,14 +1054,20 @@ export interface DocumentDto {
   readonly validade: string | null;
   // Validade anterior a hoje, pela regra do servidor. Não a recalcule na tela.
   readonly vencido: boolean;
-  // Na listagem e no detalhe: o usuário pode alterar este Documento (além da permissão de cada ação).
-  readonly podeAlterar?: boolean;
+  // O que a pessoa pode fazer neste Documento, já decidido pela API.
+  readonly acoes: readonly AcaoNoDocumento[];
+  /** O departamento dele está inativo: só leitura. Vem ao menos no item aberto sozinho. */
+  readonly departamentoInativo?: boolean;
   // Só na listagem: o Dossiê, se o usuário pode abri-lo.
   readonly dossie?: { readonly id: string; readonly nome: string } | null;
   // Só no detalhe: nome do departamento, mesmo inativo ou um a que o usuário não pertence.
   readonly departamentoNome?: string | null;
+  // Só na listagem de um departamento: o nome do dono, se o Documento foi compartilhado com ele.
+  readonly compartilhadoPor?: string | null;
   // Na listagem e no detalhe: nome de quem protocolou. Nulo se o usuário foi removido ou não há registro.
   readonly protocoladoPor?: string | null;
+  // Só no detalhe: o id de quem protocolou, para não ficar de fora por engano ao torná-lo Sigiloso.
+  readonly protocoladoPorId?: string | null;
   readonly nivelAcesso: NivelAcesso;
   readonly departamentoId: string | null;
   // Classe própria (documento avulso) ou, para documento em Dossiê, a Classe do Dossiê.
@@ -998,7 +1106,8 @@ export interface DocumentDto {
   readonly isActive: boolean;
   readonly destaque: boolean;
   readonly exigeCadastro: boolean;
-  readonly acessoDepartamentoIds: string[];
+  // Com quem o departamento dono o compartilha, por nome. Só no detalhe: nas listas vem vazio.
+  readonly departamentosAdicionais: readonly DepartamentoAdicionalDto[];
   readonly acessoUsuarioIds: string[];
   // Pedido de exclusão aguardando aprovação (GED): o selo "Exclusão pendente".
   readonly exclusaoPendente: ExclusaoPendenteDto | null;
@@ -1030,7 +1139,7 @@ export interface UploadDocumentInput {
   readonly dossieId?: string | null;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
-  readonly accessDepartamentoIds?: string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly accessUserIds?: string[];
   readonly dataDocumento?: string;
   readonly origem: OrigemDocumento;
@@ -1044,14 +1153,14 @@ export interface UpdateDocumentInput {
   readonly descricao?: string | null;
   readonly validade?: string | null;
   readonly nivelAcesso?: NivelAcesso;
-  // Só para documento ainda sem departamento (não classificado).
+  // Muda o documento de departamento, ou lhe dá o primeiro: exige protocolar no novo.
   readonly departamentoId?: string;
   readonly classeId?: string;
   readonly dossieId?: string | null;
   readonly isActive?: boolean;
   readonly destaque?: boolean;
   readonly exigeCadastro?: boolean;
-  readonly accessDepartamentoIds?: string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly accessUserIds?: string[];
 }
 
@@ -1080,6 +1189,8 @@ export interface DocumentoNaLixeiraDto {
   // Nulo se o usuário que excluiu foi removido.
   readonly excluidoPor: string | null;
   readonly purgaEm: string;
+  // O que a pessoa pode fazer nele, já decidido pela API.
+  readonly acoes: readonly AcaoNoDocumento[];
 }
 
 export interface ExcluirDocumentInput {
@@ -1212,16 +1323,16 @@ export interface DashboardSummaryGedDto extends DashboardSummaryBaseDto {
 /** Resumo do Dashboard: o conjunto de KPIs depende do Modo de uso (`modoUso`). */
 export type DashboardSummaryDto = DashboardSummaryRedDto | DashboardSummaryGedDto;
 
-export interface DashboardDepartamentoCount {
+/**
+ * As pendências de um departamento na seleção. Cada número é o total da lista que a pessoa abre nele;
+ * nulo: ela não abre essa lista, ou a lista não existe no Modo de uso.
+ */
+export interface PendenciasDoDepartamentoDto {
   readonly departamentoId: string;
-  readonly departamentoNome: string;
-  readonly totalDocumentos: number;
-}
-
-export interface DashboardAdminSummaryDto {
-  readonly documentosPorDepartamento: readonly DashboardDepartamentoCount[];
-  readonly totalUsuariosAtivos: number;
-  readonly totalDepartamentos: number;
+  /** Documentos com a Validade expirada, da lista de Documentos. */
+  readonly vencidos: number | null;
+  /** Só no GED: Dossiês e Documentos avulsos da fila Classificar documentos. */
+  readonly paraClassificar: number | null;
 }
 
 // ── Appearance — customização visual do sistema e do portal público ────

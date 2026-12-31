@@ -1,4 +1,8 @@
+import type { EntityManager } from 'typeorm';
 import type { Dossie, DossieStatus, NivelAcesso } from '@ged/database';
+import type { Acesso } from '../../acesso/acesso';
+
+export const DOSSIE_REPOSITORY = 'DOSSIE_REPOSITORY';
 
 export interface CreateDossieData {
   readonly nome: string;
@@ -38,8 +42,11 @@ export interface DossieQueryFilter {
   readonly search?: string;
   readonly page?: number;
   readonly limit?: number;
-  // Quando definido, restringe a listagem aos dossiês desses departamentos.
-  readonly allowedDepartamentoIds?: readonly string[];
+}
+
+/** O filtro com quem o pede: só entram os Dossiês que a pessoa vê. */
+export interface ConsultaDeDossies extends DossieQueryFilter {
+  readonly acesso: Acesso;
 }
 
 export interface PaginatedDossies {
@@ -50,23 +57,26 @@ export interface PaginatedDossies {
 }
 
 export interface IDossieRepository {
-  // Cada Dossiê vem com o seu Arquivo, se ele estiver nos departamentos permitidos.
-  findAll(filter: DossieQueryFilter): Promise<PaginatedDossies>;
+  // Cada Dossiê vem com o seu Arquivo, se a pessoa o vê.
+  findAll(filter: ConsultaDeDossies): Promise<PaginatedDossies>;
   // Total do mesmo filtro da listagem; página e limite são ignorados.
-  count(filter: DossieQueryFilter): Promise<number>;
+  count(filter: ConsultaDeDossies): Promise<number>;
   findById(id: string): Promise<Dossie | null>;
   create(data: CreateDossieData): Promise<Dossie>;
-  update(id: string, data: UpdateDossieData): Promise<Dossie>;
+  // Com `manager`, na transação dele.
+  update(id: string, data: UpdateDossieData, manager?: EntityManager): Promise<Dossie>;
   // Exclui o Dossiê e, na mesma transação, devolve os seus documentos à fila Classificar
   // documentos: sem Dossiê, sem Classe e sem a versão de Temporalidade que vinha dele.
   // `semClasseDesde`: dia em que os documentos perdem a Classe do Dossiê; `null` se ele não tinha.
   delete(id: string, semClasseDesde: Date | null): Promise<void>;
   // Troca a Classe do Dossiê e fixa nos seus documentos a versão de Temporalidade
-  // informada (a vigente da nova Classe), numa única transação. A versão do próprio
+  // informada (a vigente da nova Classe), numa única transação (a de `manager`, se vier). A versão do próprio
   // Dossiê volta a nula: ela só é fixada no encerramento.
-  reclassificar(id: string, classeId: string, temporalidadeId: string | null): Promise<void>;
+  reclassificar(id: string, classeId: string, temporalidadeId: string | null, manager?: EntityManager): Promise<void>;
   // Algum documento do Dossiê já saiu da Fase Corrente (Intermediária ou Permanente)?
   temDocumentoForaDaFaseCorrente(id: string): Promise<boolean>;
+  // Algum documento do Dossiê, mesmo na Lixeira, que a pessoa não vê?
+  temDocumentoOculto(id: string, acesso: Acesso): Promise<boolean>;
   // Encerra o Dossiê e, numa única transação, fixa nele e nos seus documentos da Fase
   // Corrente a versão de Temporalidade informada (a vigente da Classe; null = sem versão
   // a fixar, e os documentos ficam como estão).
@@ -75,10 +85,10 @@ export interface IDossieRepository {
   // versão do Dossiê, que volta a ser fixada só no próximo encerramento. Os documentos
   // mantêm a versão fixada.
   reabrir(id: string): Promise<Dossie>;
-  // Conta documentos por dossiê, respeitando o escopo de acesso (null = sem restrição).
+  // Conta por dossiê os documentos que a pessoa vê.
   // Chaves ausentes do Map significam contagem 0.
   countDocumentsByDossie(
     dossieIds: readonly string[],
-    accessScope: { readonly userId: string; readonly userDepartamentoIds: readonly string[] } | null,
+    acesso: Acesso,
   ): Promise<Map<string, number>>;
 }

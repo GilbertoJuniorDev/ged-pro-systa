@@ -5,12 +5,14 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { getDataSourceToken } from '@nestjs/typeorm';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import * as request from 'supertest';
 import { DataSource } from 'typeorm';
+import { DocumentAccessDepartment, DocumentAccessUser } from '@ged/database';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { PermissionsGuard } from '@/common/guards/permissions.guard';
+import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
+import { PermissaoDaEmpresaGuard } from '@/modules/acesso/exige-permissao';
 import { configurarHttp } from '@/config/configurar-http';
 import { validate } from '@/config/env.validation';
 import { AppearanceModule } from '@/modules/appearance/appearance.module';
@@ -21,6 +23,7 @@ import { DocumentsModule } from '@/modules/documents/documents.module';
 import { HASH_CONTEUDO_REPOSITORY } from '@/modules/documents/protocolo/hash-conteudo-backfill.service';
 import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-document.use-case';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const KB = 1024;
 const MB = 1024 * KB;
@@ -85,12 +88,18 @@ describe('Limites de tamanho (integration)', () => {
       .overrideGuard(JwtAuthGuard)
       .useValue({
         canActivate: (contexto: { switchToHttp: () => { getRequest: () => { user?: unknown } } }) => {
-          contexto.switchToHttp().getRequest().user = { sub: 'admin', email: 'a@ged.local', role: 'ADMIN' };
+          contexto.switchToHttp().getRequest().user = { sub: 'admin', email: 'a@ged.local', superAdmin: false };
           return true;
         },
       })
-      .overrideGuard(PermissionsGuard)
+      .overrideGuard(PermissaoDaEmpresaGuard)
       .useValue({ canActivate: () => true })
+      .overrideProvider(ContaAtualService)
+      .useValue(contaDoToken.useValue)
+      .overrideProvider(getRepositoryToken(DocumentAccessDepartment))
+      .useValue({ find: () => Promise.resolve([]) })
+      .overrideProvider(getRepositoryToken(DocumentAccessUser))
+      .useValue({ find: () => Promise.resolve([]) })
       .overrideProvider(UploadDocumentUseCase)
       .useValue({
         execute: (_dados: unknown, { originalname, size }: Express.Multer.File) => {
@@ -124,6 +133,7 @@ describe('Limites de tamanho (integration)', () => {
   const protocolar = (tamanho: number, nome = 'contrato.pdf') =>
     request(app.getHttpServer())
       .post('/documents')
+      .field('departamentoId', '11111111-1111-4111-8111-111111111111')
       .field('origem', 'NATO_DIGITAL')
       .field('tipoDocumentalId', '44444444-4444-4444-8444-444444444444')
       .attach('arquivo', Buffer.alloc(tamanho, 'a'), { filename: nome, contentType: 'application/pdf' });

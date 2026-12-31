@@ -23,8 +23,8 @@ const RESPOSTAS: Readonly<Record<string, unknown>> = {
   },
 };
 
-function abrirComo(role: string): void {
-  jest.mocked(useSession as jest.Mock).mockReturnValue({ data: { user: { role, accessToken: 't' } }, status: 'authenticated' });
+function abrirComo(superAdmin: boolean): void {
+  jest.mocked(useSession as jest.Mock).mockReturnValue({ data: { user: { superAdmin, accessToken: 't' } }, status: 'authenticated' });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <SobrePage />
@@ -39,8 +39,8 @@ beforeEach(() => {
 });
 
 describe('Sobre', () => {
-  it.each(['VIEWER', 'ADMIN'])('should show %s the product, its version and nothing about services', async (role) => {
-    abrirComo(role);
+  it('should show anyone the product, its version and nothing about services', async () => {
+    abrirComo(false);
 
     expect(await screen.findByText('1.2.3')).toBeInTheDocument();
     expect(screen.getAllByText('Systa GED Pro').length).toBeGreaterThan(0);
@@ -51,7 +51,7 @@ describe('Sobre', () => {
   });
 
   it('should show the Super Admin everything the old Versão do Sistema screen had', async () => {
-    abrirComo('SUPER_ADMIN');
+    abrirComo(true);
 
     expect(await screen.findByRole('region', { name: 'Estado dos serviços' })).toBeInTheDocument();
     for (const cartao of ['Status dos Serviços', 'Versões dos Serviços', 'Dependências Principais', 'Monitores de Desempenho']) {
@@ -65,7 +65,7 @@ describe('Sobre', () => {
   });
 
   it('should show no support contact, old or made up', async () => {
-    abrirComo('VIEWER');
+    abrirComo(false);
     await waitFor(() => expect(get).toHaveBeenCalled());
 
     expect(document.body).not.toHaveTextContent(/gedpro\.com\.br|suporte|@|08h/i);
@@ -73,19 +73,38 @@ describe('Sobre', () => {
   });
 
   it('should date the release notes on their own day, from the newest to the oldest', () => {
-    abrirComo('VIEWER');
+    abrirComo(false);
 
     const notas = screen.getByRole('region', { name: 'Notas de versão' });
     const titulos = [...notas.querySelectorAll('h3')].map((h) => h.textContent);
     expect(titulos[0]).toBe('Atualização mais recente');
-    expect(titulos[1]).toBe('20/11/2026');
+    expect(titulos[1]).toBe('24/12/2026');
+    expect(titulos[2]).toBe('20/11/2026');
     expect(titulos.at(-1)).toBe('21/05/2026');
     expect(notas).not.toHaveTextContent(/gerenciamento de documentos e categorias|jwt|token/i);
   });
 
+  it('should tell what changes with the perfis, and that everyone signs in again', () => {
+    abrirComo(false);
+
+    const notas = screen.getByRole('region', { name: 'Notas de versão' });
+    expect(notas).toHaveTextContent(/perfil em cada departamento/);
+    expect(notas).toHaveTextContent(/Consulta em cada departamento que já tinha/);
+    expect(notas).toHaveTextContent(/entrar de novo/);
+    expect(notas).toHaveTextContent(/Convite/);
+    expect(notas).toHaveTextContent(/permissões individuais, que deixam de valer/);
+    expect(notas).toHaveTextContent(/Todo documento novo precisa de um departamento/);
+    expect(notas).toHaveTextContent(/nem para o Super Admin/);
+    expect(notas).toHaveTextContent(/os Dossiês ficam com o departamento dono/);
+    expect(notas).toHaveTextContent(/link de um Dossiê ou Arquivo de outro departamento/);
+    expect(notas).toHaveTextContent(/não entra mais na lista de usuários com acesso/);
+    expect(notas).toHaveTextContent(/nomes de quem agiu e do usuário afetado/);
+    expect(notas).toHaveTextContent(/Ativar ou desativar um usuário e mudar uma configuração/);
+  });
+
   it('should not guess a version when the API does not answer', async () => {
     get.mockRejectedValue(new Error('fora do ar'));
-    abrirComo('VIEWER');
+    abrirComo(false);
 
     expect(await screen.findByText('Não foi possível consultar')).toBeInTheDocument();
   });

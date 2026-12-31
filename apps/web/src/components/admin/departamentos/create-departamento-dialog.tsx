@@ -20,7 +20,7 @@ export function CreateDepartamentoDialog({ onClose }: Props) {
     formState: { errors, isDirty },
   } = useForm<DepartamentoFormData>({
     resolver: zodResolver(departamentoSchema),
-    defaultValues: { nome: '', sigla: '', descricao: '', icone: null, cor: null },
+    defaultValues: { nome: '', sigla: '', descricao: '', icone: null, cor: null, responsavelId: null },
   });
 
   return (

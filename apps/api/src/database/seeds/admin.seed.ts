@@ -1,7 +1,9 @@
 import type { DataSource } from 'typeorm';
 import { Logger } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { User, ROLE } from '@ged/database';
+import { User } from '@ged/database';
+import { CUSTO_DO_BCRYPT } from '../../common/seguranca/custo-do-bcrypt';
+import { mesmoEmail } from '../../modules/users/mesmo-email';
 
 const DEFAULT_ADMIN_EMAIL = 'admin@ged.local';
 
@@ -9,11 +11,11 @@ export async function seedAdmin(dataSource: DataSource): Promise<void> {
   const logger = new Logger('SeedAdmin');
   const userRepo = dataSource.getRepository(User);
 
-  const email = (process.env.SEED_ADMIN_EMAIL ?? DEFAULT_ADMIN_EMAIL).trim();
+  const informado = process.env.SEED_ADMIN_EMAIL?.trim() ?? '';
+  const email = informado.length > 0 ? informado : DEFAULT_ADMIN_EMAIL;
   const password = process.env.SEED_ADMIN_PASSWORD ?? '';
 
-  const existing = await userRepo.findOne({ where: { email } });
-  if (existing) return;
+  if (await userRepo.existsBy({ email: mesmoEmail(email) })) return;
 
   if (password.length === 0) {
     logger.warn(
@@ -23,16 +25,12 @@ export async function seedAdmin(dataSource: DataSource): Promise<void> {
     return;
   }
 
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordHash = await bcrypt.hash(password, CUSTO_DO_BCRYPT);
 
-  const admin = userRepo.create({
-    name: 'Administrador',
-    email,
-    passwordHash,
-    role: ROLE.SUPER_ADMIN,
-    isActive: true,
+  await dataSource.transaction(async (manager) => {
+    const { id } = await manager.save(User, { name: 'Administrador', email, passwordHash });
+    // Por SQL porque a entidade não grava esta coluna. É o único lugar do sistema que faz um Super Admin.
+    await manager.query('UPDATE "users" SET "super_admin" = true WHERE "id" = $1', [id]);
   });
-
-  await userRepo.save(admin);
   logger.log(`Usuário super-admin criado: ${email}`);
 }

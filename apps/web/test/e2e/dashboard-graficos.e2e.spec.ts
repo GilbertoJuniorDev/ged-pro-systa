@@ -2,11 +2,11 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { MODO_USO, type ClasseDto, type DashboardSummaryDto, type DocumentDto, type TemporalidadeDto, type TipoDocumentalDto } from '@ged/types';
+import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { MODO_USO, type ClasseDto, type DashboardSummaryDto, type DocumentDto, type MeResponseDto, type TemporalidadeDto, type TipoDocumentalDto } from '@ged/types';
 import { deriveSemanticTokens, THEME_MODES, type Palette, type ThemeMode } from '@ged/utils';
 
-import { pedirPelaSessao, type CorpoDoPedido } from './support/api';
+import { departamentoDaSessao, pedirPelaSessao, type CorpoDoPedido } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { passarAoModo, refreshSession } from './support/visual-check';
@@ -125,14 +125,12 @@ test.beforeAll(async ({ browser }) => {
   await loginAsAdmin(page);
   const cliente = await connectApi(context.request);
   apiUrl = cliente.url;
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
-    user: { selectedDepartmentId: string; departamentos: readonly { id: string }[] };
-  };
+  const ativo = await departamentoDaSessao(context);
   modo = createModeSwitcher(cliente, ORIGINAL_MODE_FILE);
   await modo.restore();
   await passarAoModo(context, modo, MODO_USO.GED);
-  const { selectedDepartmentId, departamentos } = sessao.user;
-  const lugar = await ondeTestar([selectedDepartmentId, ...departamentos.map(({ id }) => id)]);
+  const { departamentos } = await api<MeResponseDto>('GET', '/auth/me');
+  const lugar = await ondeTestar([ativo, ...departamentos.map(({ id }) => id)]);
   if (!lugar) throw new Error('Nenhum departamento tem Classe de Guarda permanente.');
   await refreshSession(context, MODO_USO.GED, { selectedDepartmentId: lugar.id });
   departamentoId = lugar.id;
@@ -213,10 +211,16 @@ test('documento recente diz quem protocolou e abre o Detalhe', async () => {
   await expect(page.getByRole('heading', { name: primeiro.nome }).first()).toBeVisible();
 });
 
+/**
+ * A resposta real, por uma conexão nova: o `route.fetch` reusa a anterior, e a API fecha a que fica parada
+ * (`ECONNRESET` quando o pedido sai no mesmo instante).
+ */
+const buscarDaApi = (route: Route) => route.fetch({ headers: { ...route.request().headers(), connection: 'close' } });
+
 /** Muitas categorias, nomes que não quebram, números grandes e um autor removido. */
 async function simularCasosLimite(): Promise<void> {
   await page.route(/\/dashboard\/summary/, async (route) => {
-    const resposta = await route.fetch();
+    const resposta = await buscarDaApi(route);
     const corpo = (await resposta.json()) as { data: DashboardSummaryDto };
     const totais = [98_412, 7_310, 5_200, 3_100, 900, 410, 120, 44, 12, 3];
     const nome = (i: number) => (i === 1 ? SEM_ESPACOS : `Categoria de nome comprido para ocupar mais de uma linha ${i}`);
@@ -236,7 +240,7 @@ async function simularCasosLimite(): Promise<void> {
     await route.fulfill({ response: resposta, json: { ...corpo, data: { ...corpo.data, ...extra } } });
   });
   await page.route(/\/documents\?.*limit=5/, async (route) => {
-    const resposta = await route.fetch();
+    const resposta = await buscarDaApi(route);
     const corpo = (await resposta.json()) as { data: Lista };
     const data = corpo.data.data.map((d, i) => ({
       ...d,

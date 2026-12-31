@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { MailerService } from '@nestjs-modules/mailer';
-import { COPYRIGHT_NOTICE, PRODUCT_NAME } from '@ged/types';
+import { CONVITE_VALIDADE_DIAS, COPYRIGHT_NOTICE, PRODUCT_NAME } from '@ged/types';
 
 /** Marca usada por todos os templates (`templates/*.hbs`). */
 const BRAND_CONTEXT = { productName: PRODUCT_NAME, copyright: COPYRIGHT_NOTICE } as const;
@@ -33,6 +33,15 @@ export class MailService {
       subject: `Redefinição de senha — ${PRODUCT_NAME}`,
       template: 'reset-password',
       context: { ...BRAND_CONTEXT, name, resetUrl },
+    });
+  }
+
+  async sendConvite(to: string, conviteUrl: string, name: string): Promise<void> {
+    await this.mailerService.sendMail({
+      to,
+      subject: `Seu acesso ao ${PRODUCT_NAME}`,
+      template: 'convite',
+      context: { ...BRAND_CONTEXT, name, conviteUrl, validadeDias: CONVITE_VALIDADE_DIAS },
     });
   }
 

@@ -1,4 +1,5 @@
 import type { DestinacaoFinal, NivelAcesso, DocumentFase, OrigemDocumento } from '@ged/database';
+import type { DepartamentoAdicionalDto } from '@ged/types';
 import type { SituacaoDocumento } from '../ciclo-de-vida';
 import { estaVencido } from '../validade';
 
@@ -69,7 +70,7 @@ interface DocumentResponseInput {
   situacao: SituacaoDocumento | null;
   destaque: boolean;
   exigeCadastro: boolean;
-  acessoDepartamentoIds: string[];
+  departamentosAdicionais: readonly DepartamentoAdicionalDto[];
   acessoUsuarioIds: string[];
   exclusaoPendente: ExclusaoPendenteResponse | null;
 }
@@ -120,7 +121,7 @@ export class DocumentResponseDto {
   readonly updatedAt!: Date;
   readonly destaque!: boolean;
   readonly exigeCadastro!: boolean;
-  readonly acessoDepartamentoIds!: string[];
+  readonly departamentosAdicionais!: readonly DepartamentoAdicionalDto[];
   readonly acessoUsuarioIds!: string[];
   readonly exclusaoPendente!: ExclusaoPendenteResponse | null;
 
@@ -166,7 +167,7 @@ export class DocumentResponseDto {
     this.updatedAt = input.updatedAt;
     this.destaque = input.destaque;
     this.exigeCadastro = input.exigeCadastro;
-    this.acessoDepartamentoIds = input.acessoDepartamentoIds;
+    this.departamentosAdicionais = input.departamentosAdicionais;
     this.acessoUsuarioIds = input.acessoUsuarioIds;
     this.exclusaoPendente = input.exclusaoPendente;
   }

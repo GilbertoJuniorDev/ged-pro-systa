@@ -17,13 +17,11 @@ import {
 } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
+import { AtualizarDossieUseCase } from '@/modules/dossies/use-cases/atualizar-dossie.use-case';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
@@ -44,6 +42,7 @@ import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-docu
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -169,6 +168,10 @@ class InMemoryDossieRepository implements IDossieRepository {
     return new Map(ids.map((id) => [id, docs.filter((d) => d.dossieId === id).length]));
   }
 
+  async temDocumentoOculto(): Promise<boolean> {
+    return false;
+  }
+
   async temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
     return [...this.banco.documents.values()].some(
       (d) => d.dossieId === id && d.fase !== DOCUMENT_FASE.CORRENTE,
@@ -219,6 +222,8 @@ function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
     },
     findOneOrFail: async (_entity: unknown, { where }: { where: { id: string } }) =>
       banco.carregarDocumento(where.id),
+    // As travas de quem altera um Dossiê.
+    findOne: async () => ({}),
   };
   return { transaction: jest.fn((cb: (m: typeof manager) => unknown) => cb(manager)) };
 }
@@ -229,7 +234,7 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
   let banco: Banco;
 
   function token(): string {
-    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local' })}`;
   }
 
   function http(): ReturnType<typeof request> {
@@ -346,14 +351,12 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
         { provide: UploadDocumentUseCase, useValue: { execute: jest.fn() } },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: { execute: jest.fn() } },
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
-        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
+        AtualizarDossieUseCase,
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         JwtStrategy,
+        contaDoToken,
         Reflector,
-        RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -398,13 +401,13 @@ describe('Classe em Documentos e Dossiês (integration)', () => {
         await http().post('/dossies').set('Authorization', token()).send({ nome, departamentoId: DEPT, classeId }).expect(201);
       }
       const totais = (query = '') =>
-        http().get(`/dossies/indicadores${query}`).set('Authorization', token());
+        http().get(`/dossies/indicadores?departamentoId=${DEPT}${query}`).set('Authorization', token());
 
       expect((await totais().expect(200)).body.data).toEqual({
         total: 2, abertos: 2, encerrados: 0, usaClasse: true,
       });
-      await totais('?page=2').expect(400);
-      await totais('?status=ATIVO').expect(400);
+      await totais('&page=2').expect(400);
+      await totais('&status=ATIVO').expect(400);
     });
 
     it('should refuse a Classe that is not folha', async () => {

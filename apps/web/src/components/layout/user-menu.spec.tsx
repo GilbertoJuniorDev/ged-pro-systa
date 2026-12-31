@@ -13,7 +13,6 @@ const mockSignOut = signOut as jest.MockedFunction<typeof signOut>;
 const defaultUser = {
   name: 'João Silva',
   email: 'joao@example.com',
-  role: 'USER',
 };
 
 const setTheme = jest.fn();
@@ -43,11 +42,10 @@ describe('UserMenu', () => {
   });
 
   it.each([
-    ['USER', false],
-    ['ADMIN', false],
-    ['SUPER_ADMIN', true],
-  ])('should show Minha assinatura to %s: %s', (role, visible) => {
-    openMenu({ user: { ...defaultUser, role } });
+    ['someone else', false],
+    ['the Super Admin', true],
+  ])('should show Minha assinatura to %s: %s', (_quem, visible) => {
+    openMenu({ user: { ...defaultUser, superAdmin: visible } });
 
     const link = screen.queryByRole('menuitem', { name: 'Minha assinatura' });
     expect(link?.getAttribute('href') ?? null).toBe(visible ? '/configuracoes/assinatura' : null);
@@ -88,6 +86,8 @@ describe('UserMenu', () => {
     openMenu({ compact: true });
 
     expect(screen.getByRole('button', { name: 'Menu de João Silva' })).toBeInTheDocument();
+    // Sem aria-label sobre as iniciais à vista: o nome vem de um texto do próprio botão.
+    expect(screen.getByRole('button', { name: 'Menu de João Silva' })).not.toHaveAttribute('aria-label');
   });
 
   it('should display user initials in avatar', () => {

@@ -5,7 +5,7 @@ import type { IStorageService } from '../../storage/interfaces/storage.interface
 import type { AuditLogsService } from '../../audit-logs/audit-logs.service';
 import { LixeiraPurgaService } from './lixeira-purga.service';
 
-type Linha = Pick<Document, 'id' | 'nome' | 'numeroProtocolo' | 'arquivoChave' | 'excluidoEm' | 'motivoExclusao' | 'excluidoPor'>;
+type Linha = Pick<Document, 'id' | 'nome' | 'numeroProtocolo' | 'arquivoChave' | 'nivelAcesso' | 'excluidoEm' | 'motivoExclusao' | 'excluidoPor'>;
 
 function linha(id: string, excluidoEm: Date | null): Linha {
   return {
@@ -13,6 +13,7 @@ function linha(id: string, excluidoEm: Date | null): Linha {
     nome: `Doc ${id}`,
     numeroProtocolo: `2026/00000${id}`,
     arquivoChave: `chave-${id}`,
+    nivelAcesso: 'RESTRITO',
     excluidoEm,
     motivoExclusao: excluidoEm ? 'Erro' : null,
     excluidoPor: excluidoEm ? 'user-1' : null,
@@ -46,7 +47,10 @@ function montar(linhas: Linha[], opcoes: Opcoes = {}) {
     },
     apagarSeExpirado: async (id: string, limite: Date) => {
       if (id === falhaAoApagar) throw new Error('conexão perdida');
-      return expirado(banco.get(id), limite) && banco.delete(id);
+      const atual = banco.get(id);
+      if (!expirado(atual, limite)) return null;
+      banco.delete(id);
+      return atual?.nivelAcesso ?? null;
     },
   } as unknown as IDocumentRepository;
   const storage = { delete: storageDelete } as unknown as IStorageService;
@@ -126,6 +130,17 @@ describe('LixeiraPurgaService.purgar', () => {
       expect(auditLog.mock.calls.map(([registro]) => registro.entidadeId)).toEqual(['2']);
     },
   );
+
+  it('should audit the Nível de acesso of the moment of the purge, not the one read before', async () => {
+    const vencido = linha('1', new Date('2026-10-01T00:00:00Z'));
+    const { auditLog, service } = montar([vencido], {
+      aposLer: (linhas) => linhas.set('1', { ...vencido, nivelAcesso: 'SIGILOSO' }),
+    });
+
+    await service.purgar(AGORA);
+
+    expect(auditLog.mock.calls.map(([registro]) => registro.nivelAcesso)).toEqual(['SIGILOSO']);
+  });
 
   it('should log the id and keep purging the others when the banco fails for one', async () => {
     const { banco, storageDelete, auditLog, service } = montar(

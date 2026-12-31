@@ -1,15 +1,15 @@
 import { Readable } from 'node:stream';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { BadRequestException, ConflictException, NotFoundException, StreamableFile } from '@nestjs/common';
-import { ROLE, NIVEL_ACESSO, DOCUMENT_FASE } from '@ged/database';
+import { NIVEL_ACESSO, DOCUMENT_FASE } from '@ged/database';
 import type { Document } from '@ged/database';
 import type { Response } from 'express';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
+import { ContaAtualService } from '../acesso/conta-atual.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { DocumentsController } from './documents.controller';
-import { DocumentsService } from './documents.service';
+import { DocumentsService, type LiberacoesDeAcesso } from './documents.service';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import type { CreateDocumentDto } from './dto/create-document.dto';
 import type { UpdateDocumentDto } from './dto/update-document.dto';
@@ -84,7 +84,7 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
     destaque: false,
     exigeCadastro: false,
     situacao: null,
-    acessoDepartamentoIds: [],
+    departamentosAdicionais: [],
     acessoUsuarioIds: [],
     exclusaoPendente: null,
     ...overrides,
@@ -93,7 +93,7 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'admin-uuid',
   email: 'admin@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 
@@ -101,6 +101,18 @@ const makeHttpRequest = (overrides: Partial<HttpRequest> = {}): HttpRequest => (
   ip: '127.0.0.1',
   headers: { 'user-agent': 'jest' },
   ...overrides,
+});
+
+const SEM_LIBERACOES = { departamentosAdicionais: [], acessoUsuarioIds: [] };
+const RH = { departamentoId: 'dept-1', nome: 'RH', tipo: 'LEITURA' } as const;
+
+/** O que o serviço diz que a pessoa pode fazer no Documento devolvido. */
+const alcanceCom = (liberacoes: LiberacoesDeAcesso) => () => ({
+  ve: true,
+  veODossie: true,
+  acoes: ['EDITAR_DOCUMENTOS'] as const,
+  liberacoes,
+  departamentoInativo: false,
 });
 
 describe('DocumentsController', () => {
@@ -111,15 +123,25 @@ describe('DocumentsController', () => {
   beforeEach(async () => {
     const mockDocumentsService = {
       findAll: jest.fn(),
-      alteravelPor: jest.fn().mockResolvedValue((document: Document) => document.departamentoId === 'dept-1'),
+      alcanceDe: jest.fn().mockResolvedValue(({ departamentoId }: Document) => ({
+        ve: true,
+        veODossie: departamentoId === 'dept-1',
+        acoes: departamentoId === 'dept-1' ? ['BAIXAR'] : [],
+        liberacoes: SEM_LIBERACOES,
+        departamentoInativo: false,
+      })),
       findOne: jest.fn(),
       upload: jest.fn(),
       update: jest.fn(),
-      findOneParaAlterar: jest.fn(),
       transferir: jest.fn(),
+      excluir: jest.fn(),
+      solicitarExclusao: jest.fn(),
+      aprovarExclusao: jest.fn(),
+      recusarExclusao: jest.fn(),
+      restaurar: jest.fn(),
       getDownload: jest.fn(),
       toResponseDto: jest.fn(),
-      getAccessGrants: jest.fn(),
+      getAccessGrants: jest.fn().mockResolvedValue(SEM_LIBERACOES),
       exibeCicloDeVida: jest.fn().mockResolvedValue(true),
       nomesDoDocumento: jest.fn().mockResolvedValue({ departamentoNome: null, protocoladoPor: null }),
     };
@@ -130,12 +152,10 @@ describe('DocumentsController', () => {
       controllers: [DocumentsController],
       providers: [
         { provide: DocumentsService, useValue: mockDocumentsService },
+        { provide: ContaAtualService, useValue: {} },
         { provide: AuditLogsService, useValue: auditLogsService },
       ],
-    })
-      .overrideGuard(PermissionsGuard)
-      .useValue({ canActivate: () => true })
-      .compile();
+    }).compile();
 
     controller = module.get(DocumentsController);
     documentsService = module.get(DocumentsService) as jest.Mocked<DocumentsService>;
@@ -147,14 +167,14 @@ describe('DocumentsController', () => {
       documentsService.findAll.mockResolvedValue({ data: documents, total: 1, page: 1, limit: 20 });
       documentsService.toResponseDto.mockReturnValue(makeResponseDto());
 
-      const result = await controller.findAll({}, makeJwtPayload());
+      const result = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
 
-      expect(result).toEqual({ data: [{ ...makeResponseDto(), podeAlterar: true, dossie: null, protocoladoPor: null }], total: 1, page: 1, limit: 20 });
-      expect(documentsService.findAll).toHaveBeenCalledWith({}, makeJwtPayload());
+      expect(result).toEqual({ data: [{ ...makeResponseDto(), acoes: ['BAIXAR'], dossie: null, protocoladoPor: null, compartilhadoPor: null }], total: 1, page: 1, limit: 20 });
+      expect(documentsService.findAll).toHaveBeenCalledWith({ departamentoId: 'dept-1' }, makeJwtPayload());
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(documents[0], undefined, true);
     });
 
-    it('tells who can change each document, and the Dossiê name only to them', async () => {
+    it('tells what the user can do with each document, and the Dossiê name only to who can open it', async () => {
       const dossie = { id: 'dossie-1', nome: 'Fornecedores' } as Document['dossie'];
       documentsService.findAll.mockResolvedValue({
         data: [
@@ -167,11 +187,11 @@ describe('DocumentsController', () => {
       });
       documentsService.toResponseDto.mockReturnValue(makeResponseDto({ dossieId: 'dossie-1' }));
 
-      const { data } = await controller.findAll({}, makeJwtPayload());
+      const { data } = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
 
-      expect(data.map(({ podeAlterar, dossie: resumo }) => [podeAlterar, resumo])).toEqual([
-        [true, { id: 'dossie-1', nome: 'Fornecedores' }],
-        [false, null],
+      expect(data.map(({ acoes, dossie: resumo }) => [acoes, resumo])).toEqual([
+        [['BAIXAR'], { id: 'dossie-1', nome: 'Fornecedores' }],
+        [[], null],
       ]);
     });
 
@@ -185,7 +205,7 @@ describe('DocumentsController', () => {
       });
       documentsService.toResponseDto.mockReturnValue(makeResponseDto());
 
-      const { data } = await controller.findAll({}, makeJwtPayload());
+      const { data } = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
 
       expect(data.map(({ protocoladoPor }) => protocoladoPor)).toEqual(['Ana Souza', null]);
       expect(JSON.stringify(data)).not.toMatch(/user-1|ana@ged\.local/);
@@ -194,10 +214,10 @@ describe('DocumentsController', () => {
     it('forwards search and semDossie query params to the service untouched', async () => {
       documentsService.findAll.mockResolvedValue({ data: [], total: 0, page: 1, limit: 20 });
 
-      await controller.findAll({ search: 'contrato', semDossie: true }, makeJwtPayload());
+      await controller.findAll({ departamentoId: 'dept-1', search: 'contrato', semDossie: true }, makeJwtPayload());
 
       expect(documentsService.findAll).toHaveBeenCalledWith(
-        { search: 'contrato', semDossie: true },
+        { departamentoId: 'dept-1', search: 'contrato', semDossie: true },
         makeJwtPayload(),
       );
     });
@@ -224,30 +244,29 @@ describe('DocumentsController', () => {
     });
 
     it.each([
-      ['the own departamento', 'dept-1', true],
-      ['another departamento', 'dept-2', false],
-    ])('tells whether the user can change it, and the names of a document of %s', async (_caso, departamentoId, pode) => {
+      ['the own departamento', 'dept-1', ['BAIXAR']],
+      ['another departamento', 'dept-2', []],
+    ])('tells what the user can do with it, and the names of a document of %s', async (_caso, departamentoId, acoes) => {
       documentsService.findOne.mockResolvedValue(makeDocument({ departamentoId }));
       documentsService.toResponseDto.mockReturnValue(makeResponseDto({ departamentoId }));
       documentsService.nomesDoDocumento.mockResolvedValue({ departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
 
       const result = await controller.findOne('doc-1', makeJwtPayload());
 
-      expect(result).toMatchObject({ podeAlterar: pode, departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
+      expect(result).toMatchObject({ acoes, departamentoNome: 'Jurídico', protocoladoPor: 'Ana Souza' });
     });
 
     it('loads access grants and passes them to toResponseDto', async () => {
       const document = makeDocument();
-      const grants = { acessoDepartamentoIds: ['dept-1'], acessoUsuarioIds: ['user-1'] };
+      const grants = { departamentosAdicionais: [RH], acessoUsuarioIds: ['user-1'] };
       documentsService.findOne.mockResolvedValue(document);
-      documentsService.getAccessGrants.mockResolvedValue(grants);
+      documentsService.alcanceDe.mockResolvedValue(alcanceCom(grants));
       documentsService.toResponseDto.mockReturnValue(makeResponseDto(grants));
 
       const result = await controller.findOne('doc-1', makeJwtPayload());
 
-      expect(documentsService.getAccessGrants).toHaveBeenCalledWith('doc-1');
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(document, grants, true);
-      expect(result.acessoDepartamentoIds).toEqual(['dept-1']);
+      expect(result.departamentosAdicionais).toEqual([RH]);
       expect(result.acessoUsuarioIds).toEqual(['user-1']);
     });
   });
@@ -308,24 +327,24 @@ describe('DocumentsController', () => {
       expect(result.exigeCadastro).toBe(true);
     });
 
-    it('uploads without nome/classeId/departamentoId (upload só repositório) and logs null classification', async () => {
-      const created = makeDocument({ departamentoId: null, classeId: null, temporalidadeId: null });
+    it('uploads without nome/classeId and logs null classification', async () => {
+      const created = makeDocument({ classeId: null, temporalidadeId: null });
       documentsService.upload.mockResolvedValue({ document: created, jaRegistrado: false });
       documentsService.toResponseDto.mockReturnValue(
-        makeResponseDto({ departamentoId: null, classeId: null, classe: null, temporalidadeId: null }),
+        makeResponseDto({ classeId: null, classe: null, temporalidadeId: null }),
       );
-      const emptyDto = {} as CreateDocumentDto;
+      const semNome: CreateDocumentDto = { departamentoId: 'dept-1', origem: 'NATO_DIGITAL', tipoDocumentalId: 'tipo-1' };
 
-      const result = await controller.create(makeHttpRequest(), makeJwtPayload(), emptyDto, file);
+      const result = await controller.create(makeHttpRequest(), makeJwtPayload(), semNome, file);
 
       expect(result.id).toBe('doc-1');
       expect(documentsService.upload).toHaveBeenCalledWith(
-        { ...emptyDto, actingUser: makeJwtPayload() },
+        { ...semNome, actingUser: makeJwtPayload() },
         file,
       );
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
-          dadosNovos: expect.objectContaining({ departamentoId: null, classeId: null }),
+          dadosNovos: expect.objectContaining({ departamentoId: 'dept-1', classeId: null }),
         }),
       );
     });
@@ -357,7 +376,7 @@ describe('DocumentsController', () => {
     it('updates a document and logs before/after data', async () => {
       const before = makeDocument();
       const updated = makeDocument({ nome: 'Contrato Renovado' });
-      documentsService.findOneParaAlterar.mockResolvedValue(before);
+      documentsService.findOne.mockResolvedValue(before);
       documentsService.update.mockResolvedValue(updated);
       documentsService.toResponseDto.mockReturnValue(makeResponseDto({ nome: 'Contrato Renovado' }));
       const dto: UpdateDocumentDto = { nome: 'Contrato Renovado' };
@@ -377,37 +396,36 @@ describe('DocumentsController', () => {
       );
     });
 
-    it('loads before/after access grants, includes them in the audit payload, and passes grantsAfter to toResponseDto', async () => {
+    it('logs the access grants before and after, and answers with what the user can do now', async () => {
       const before = makeDocument();
       const updated = makeDocument({ nome: 'Contrato Renovado' });
-      const grantsBefore = { acessoDepartamentoIds: ['dept-1'], acessoUsuarioIds: [] };
-      const grantsAfter = { acessoDepartamentoIds: ['dept-1', 'dept-2'], acessoUsuarioIds: [] };
-      documentsService.findOneParaAlterar.mockResolvedValue(before);
+      const grantsBefore = { departamentosAdicionais: [RH], acessoUsuarioIds: [] };
+      const grantsAfter = { departamentosAdicionais: [{ ...RH, tipo: 'EDICAO' as const }], acessoUsuarioIds: [] };
+      documentsService.findOne.mockResolvedValue(before);
       documentsService.getAccessGrants
         .mockResolvedValueOnce(grantsBefore)
         .mockResolvedValueOnce(grantsAfter);
+      documentsService.alcanceDe.mockResolvedValue(alcanceCom(grantsAfter));
       documentsService.update.mockResolvedValue(updated);
       documentsService.toResponseDto.mockReturnValue(
         makeResponseDto({ nome: 'Contrato Renovado', ...grantsAfter }),
       );
       const dto: UpdateDocumentDto = { nome: 'Contrato Renovado' };
 
-      await controller.update(makeHttpRequest(), makeJwtPayload(), 'doc-1', dto);
+      const result = await controller.update(makeHttpRequest(), makeJwtPayload(), 'doc-1', dto);
 
-      expect(documentsService.getAccessGrants).toHaveBeenCalledTimes(2);
-      expect(documentsService.getAccessGrants).toHaveBeenNthCalledWith(1, 'doc-1');
-      expect(documentsService.getAccessGrants).toHaveBeenNthCalledWith(2, 'doc-1');
+      expect(result).toMatchObject({ acoes: ['EDITAR_DOCUMENTOS'] });
       expect(documentsService.toResponseDto).toHaveBeenCalledWith(updated, grantsAfter, true);
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
-          dadosAnteriores: expect.objectContaining(grantsBefore),
-          dadosNovos: expect.objectContaining(grantsAfter),
+          dadosAnteriores: expect.objectContaining({ departamentosAdicionais: ['RH: Leitura'], acessoUsuarioIds: [] }),
+          dadosNovos: expect.objectContaining({ departamentosAdicionais: ['RH: Edição'], acessoUsuarioIds: [] }),
         }),
       );
     });
 
     it('throws NotFoundException when the document does not exist', async () => {
-      documentsService.findOneParaAlterar.mockRejectedValue(new NotFoundException());
+      documentsService.findOne.mockRejectedValue(new NotFoundException());
 
       await expect(
         controller.update(makeHttpRequest(), makeJwtPayload(), 'missing', {}),
@@ -418,7 +436,7 @@ describe('DocumentsController', () => {
     it('carries destaque and exigeCadastro through to the response when updated', async () => {
       const before = makeDocument();
       const updated = makeDocument({ destaque: true, exigeCadastro: true });
-      documentsService.findOneParaAlterar.mockResolvedValue(before);
+      documentsService.findOne.mockResolvedValue(before);
       documentsService.update.mockResolvedValue(updated);
       documentsService.toResponseDto.mockReturnValue(
         makeResponseDto({ destaque: true, exigeCadastro: true }),
@@ -471,6 +489,45 @@ describe('DocumentsController', () => {
         controller.transferir(makeHttpRequest(), makeJwtPayload(), 'doc-1'),
       ).rejects.toThrow(ConflictException);
       expect(auditLogsService.log).not.toHaveBeenCalled();
+    });
+  });
+
+  // O registro leva o id gravado no banco, seja como for que ele venha no endereço.
+  describe('id do Documento na Auditoria', () => {
+    const PEDIDO_ID = 'DOC-1';
+    const motivo = { motivo: 'Duplicado' };
+
+    beforeEach(() => {
+      const document = makeDocument();
+      const decisao = { document, anterior: document };
+      documentsService.excluir.mockResolvedValue(document);
+      documentsService.solicitarExclusao.mockResolvedValue(document);
+      documentsService.aprovarExclusao.mockResolvedValue(decisao);
+      documentsService.recusarExclusao.mockResolvedValue(decisao);
+      documentsService.restaurar.mockResolvedValue({ tipo: 'RESTAURADO', ...decisao });
+    });
+
+    it.each<[string, (req: HttpRequest, user: JwtPayload) => Promise<unknown>]>([
+      ['excluir', (req, user) => controller.remove(req, user, PEDIDO_ID, motivo)],
+      ['pedir a exclusão', (req, user) => controller.solicitarExclusao(req, user, PEDIDO_ID, motivo)],
+      ['aprovar', (req, user) => controller.aprovarExclusao(req, user, PEDIDO_ID)],
+      ['recusar', (req, user) => controller.recusarExclusao(req, user, PEDIDO_ID, motivo)],
+      ['restaurar', (req, user) => controller.restaurar(req, user, PEDIDO_ID)],
+    ])('should be the one in the database when asked to %s', async (_ato, pedir) => {
+      await pedir(makeHttpRequest(), makeJwtPayload());
+
+      expect(auditLogsService.log).toHaveBeenCalledWith(expect.objectContaining({ entidadeId: 'doc-1' }));
+    });
+
+    it('should also be the one that reads the access grants before and after an update', async () => {
+      const document = makeDocument();
+      documentsService.findOne.mockResolvedValue(document);
+      documentsService.update.mockResolvedValue(document);
+      documentsService.getAccessGrants.mockResolvedValue(SEM_LIBERACOES);
+
+      await controller.update(makeHttpRequest(), makeJwtPayload(), PEDIDO_ID, {});
+
+      expect(documentsService.getAccessGrants.mock.calls).toEqual([['doc-1'], ['doc-1']]);
     });
   });
 

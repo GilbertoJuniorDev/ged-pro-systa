@@ -1,4 +1,4 @@
-import type { AuthTokensResponse, JwtPayload, ModoUso } from '@ged/types';
+import type { AuthTokensResponse, MeResponseDto, ModoUso, PermissaoDaEmpresa } from '@ged/types';
 import type { SessionDepartment } from '@/lib/active-department';
 import type { SessionError } from '@/lib/session-expiry';
 
@@ -7,10 +7,6 @@ export type {
   JwtPayload,
   UserDto,
   UpdateUserPayload,
-  PermissaoDto,
-  PermissionDto,
-  ModuloDto,
-  ModuleDto,
   ModoUso,
   ModoUsoDto,
   DepartmentDto,
@@ -18,13 +14,7 @@ export type {
   UpsertDepartmentInput,
   PessoaFisicaDto,
   PhysicalPersonDto,
-  EnderecoDto,
-  AddressDto,
-  TelefoneDto,
-  PhoneDto,
   AuditLogDto,
-  UsuarioPermissaoDto,
-  UserPermissionDto,
   PaginatedResult,
   MeResponseDto,
   CompanyDto,
@@ -69,6 +59,7 @@ export type {
   UpdateArquivoInput,
   ArquivoQuery,
   SuporteArquivo,
+  DepartamentoParaCompartilharDto,
   ResponsavelArquivoDto,
   EnderecamentoDto,
   CreateEnderecamentoInput,
@@ -103,7 +94,6 @@ export type {
   DashboardSummaryDto,
   DashboardSummaryRedDto,
   DashboardSummaryGedDto,
-  DashboardDepartamentoCount,
   LogoBackground,
   SystemAppearanceDto,
   UpdateSystemAppearanceInput,
@@ -202,14 +192,11 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
-  role: JwtPayload['role'];
   accessToken: AuthTokensResponse['accessToken'];
   refreshToken: AuthTokensResponse['refreshToken'];
   expiresIn: AuthTokensResponse['expiresIn'];
-  permissoes: string[];
-  modulos: string[];
-  departamentos: readonly SessionDepartment[];
-  modoUso: ModoUso;
+  /** O que `GET /auth/me` respondeu no login. */
+  perfil: MeResponseDto;
   /** O departamento que a pessoa usou por último neste dispositivo. */
   lastDepartmentId?: string;
 }
@@ -224,15 +211,18 @@ declare module 'next-auth' {
       name?: string | null;
       email?: string | null;
       image?: string | null;
-      role?: string;
+      superAdmin?: boolean;
       accessToken?: string;
       refreshToken?: string;
       expiresIn?: number;
-      permissoes?: string[];
-      modulos?: string[];
-      departamentos?: readonly SessionDepartment[];
+      /** O que o perfil da empresa permite; todas, no Super Admin. */
+      permissoesDaEmpresa?: PermissaoDaEmpresa[];
       modoUso?: ModoUso;
-      selectedDepartmentId?: string | null;
+      departamentoAtivo?: SessionDepartment | null;
+      /** Em que a pessoa trabalhava e já não pode, até escolher outro. */
+      departamentoPerdido?: SessionDepartment | null;
+      temDepartamentos?: boolean;
+      veDepartamentoInativo?: boolean;
     };
   }
 }

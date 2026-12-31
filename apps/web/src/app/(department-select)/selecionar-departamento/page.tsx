@@ -1,14 +1,24 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { canWorkWithoutDepartment, findActiveDepartment } from '@/lib/active-department';
+import type { MeResponseDto } from '@ged/types';
 import { auth } from '@/lib/auth';
-import { fetchDepartmentDetails } from '@/lib/department-details';
-import { PROFILE_TIMEOUT_MS } from '@/lib/session-profile';
+import { perfilAoAbrir } from '@/lib/perfil-ao-abrir';
+import { abreConfiguracoes, temPermissaoDaEmpresa } from '@/lib/route-access';
 import { DepartmentSelectorClient } from './_components/department-selector-client';
+import type { SemDepartamento } from './_components/sem-departamento';
 
 export const metadata: Metadata = {
   title: 'Selecionar Departamento',
 };
+
+/** Quem acessa todos e não tem nenhum: é porque não há. */
+function semDepartamentoDe(perfil: MeResponseDto): SemDepartamento {
+  if (!abreConfiguracoes(perfil)) return 'PEDIR_ACESSO';
+  const cadastra =
+    temPermissaoDaEmpresa(perfil, 'ACESSAR_TODOS_DEPARTAMENTOS') &&
+    temPermissaoDaEmpresa(perfil, 'GERENCIAR_DEPARTAMENTOS');
+  return cadastra ? 'NENHUM_NO_SISTEMA' : 'SO_CONFIGURACOES';
+}
 
 export default async function SelecionarDepartamentoPage() {
   const session = await auth();
@@ -17,27 +27,30 @@ export default async function SelecionarDepartamentoPage() {
     redirect('/login');
   }
 
+  const perfil = await perfilAoAbrir(session.user.accessToken);
+
   // Com um departamento só não há o que escolher: a sessão já entrou nele.
-  const departamentos = session.user.departamentos ?? [];
-  if (departamentos.length === 1 && findActiveDepartment(session.user)) {
+  if (perfil?.departamentos.length === 1 && session.user.departamentoAtivo) {
     redirect('/');
   }
 
-  // Quem pode entrar onde é a sessão que diz; daqui vêm só sigla, ícone e cor. Sem eles, a pessoa
-  // ainda escolhe pelo nome.
-  const detalhes =
-    departamentos.length === 0
-      ? []
-      : await fetchDepartmentDetails(
-          session.user.accessToken,
-          AbortSignal.timeout(PROFILE_TIMEOUT_MS),
-        ).catch(() => []);
-  const porId = new Map(detalhes.map((detalhe) => [detalhe.id, detalhe]));
+  const { departamentoPerdido } = session.user;
+  const voltou = perfil?.departamentos.some(({ id }) => id === departamentoPerdido?.id);
 
   return (
     <DepartmentSelectorClient
-      departamentos={departamentos.map((departamento) => ({ ...porId.get(departamento.id), ...departamento }))}
-      canOpenSettings={canWorkWithoutDepartment(session.user)}
+      departamentos={
+        perfil?.departamentos.map(({ id, nome, sigla, icone, cor, perfil: doDepartamento }) => ({
+          id,
+          nome,
+          sigla,
+          icone,
+          cor,
+          perfil: doDepartamento?.nome ?? null,
+        })) ?? null
+      }
+      semDepartamento={perfil ? semDepartamentoDe(perfil) : 'PEDIR_ACESSO'}
+      perdido={voltou ? undefined : departamentoPerdido?.nome}
       name={session.user.name ?? ''}
     />
   );

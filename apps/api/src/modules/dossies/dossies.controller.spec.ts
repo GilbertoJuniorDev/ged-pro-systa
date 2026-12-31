@@ -1,15 +1,13 @@
-import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { ROLE, Department } from '@ged/database';
+import { Department } from '@ged/database';
 import type { Dossie } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ClassesService } from '../classes/classes.service';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { AtualizarDossieUseCase } from './use-cases/atualizar-dossie.use-case';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { DossiesController } from './dossies.controller';
@@ -17,6 +15,7 @@ import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
 import { DossiesService, DOSSIE_REPOSITORY } from './dossies.service';
 import type { CreateDossieDto } from './dto/create-dossie.dto';
 import type { UpdateDossieDto } from './dto/update-dossie.dto';
+import { contaDoToken } from '../../../test/fakes/acesso.fakes';
 
 // Modo RED: Classe opcional. A obrigatoriedade no GED é coberta em
 // test/integration/classificar-documentos.integration.spec.ts.
@@ -42,7 +41,7 @@ const makeDossie = (overrides: Partial<Dossie> = {}): Dossie =>
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'admin-uuid',
   email: 'admin@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 
@@ -96,15 +95,14 @@ describe('DossiesController', () => {
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         { provide: ARQUIVO_REPOSITORY, useValue: mockArquivoRepository },
         { provide: AuditLogsService, useValue: auditLogsService },
-        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn() } },
+        contaDoToken,
         { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
+        AtualizarDossieUseCase,
+        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({ findOne: () => Promise.resolve({}) }) } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
       ],
     })
-      .overrideGuard(PermissionsGuard)
-      .useValue({ canActivate: () => true })
       .compile();
 
     controller = module.get(DossiesController);
@@ -117,7 +115,7 @@ describe('DossiesController', () => {
       mockRepository.findAll.mockResolvedValue({ data: dossies, total: 2, page: 1, limit: 20 });
       mockRepository.countDocumentsByDossie.mockResolvedValue(new Map([['dossie-2', 4]]));
 
-      const result = await controller.findAll({}, makeJwtPayload());
+      const result = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
 
       expect(result.total).toBe(2);
       expect(result.data).toHaveLength(2);
@@ -127,6 +125,16 @@ describe('DossiesController', () => {
       expect(result.data[1]).toEqual(
         expect.objectContaining({ id: 'dossie-2', documentsCount: 4 }),
       );
+    });
+
+    it('should say the code, the name and whether the Arquivo is closed, and nothing else of it', async () => {
+      const daLista = { id: 'a1', codigo: 'FIN-2026-001', nome: 'Contratos', status: 'ENCERRADO' };
+      const arquivo = { ...daLista, descricao: 'interna' } as Dossie['arquivo'];
+      mockRepository.findAll.mockResolvedValue({ data: [makeDossie({ arquivoId: 'a1', arquivo })], total: 1, page: 1, limit: 20 });
+
+      const { data } = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
+
+      expect(data[0]?.arquivo).toEqual(daLista);
     });
 
     it('should pass departamentoId filter through to the service', async () => {

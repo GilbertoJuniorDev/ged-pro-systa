@@ -7,6 +7,7 @@ import {
   JoinColumn,
   Unique,
 } from 'typeorm';
+import { TIPO_DE_ACESSO, type TipoDeAcesso } from '@ged/types';
 import { Arquivo } from './arquivo.entity';
 import { Department } from './department.entity';
 
@@ -26,9 +27,12 @@ export class ArquivoDepartment {
   @Column({ name: 'departamento_id', type: 'uuid' })
   departamentoId!: string;
 
-  @ManyToOne(() => Department, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Department, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'departamento_id' })
   departamento!: Department;
+
+  @Column({ type: 'enum', enum: Object.values(TIPO_DE_ACESSO), default: TIPO_DE_ACESSO.LEITURA })
+  tipo!: TipoDeAcesso;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

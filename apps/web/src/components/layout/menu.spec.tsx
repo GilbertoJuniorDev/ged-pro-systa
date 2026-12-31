@@ -1,7 +1,10 @@
+import type { ReactElement } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { PERMISSOES_DA_EMPRESA, type PermissaoDoDepartamento } from '@ged/types';
 import { SettingsPageClient } from '@/app/(dashboard)/configuracoes/_components/settings-page-client';
+import { comPerfil, perfilCom, TUDO_NO_DEPARTAMENTO } from '../../../test/perfil';
 import { Sidebar } from './sidebar';
 
 jest.mock('next/navigation', () => ({ usePathname: jest.fn() }));
@@ -11,20 +14,23 @@ jest.mock('./user-menu', () => ({ UserMenu: () => null }));
 jest.mock('@/components/branding/logo', () => ({ Logo: () => null }));
 
 /**
- * O que cada pessoa vê no menu, por papel e Modo de uso, nas três apresentações e na página de
+ * O que cada pessoa vê no menu, por perfil e Modo de uso, nas três apresentações e na página de
  * entrada de Configurações. As listas vêm da spec #50; quem abre cada endereço está provado em
  * `src/acesso-rotas.spec.tsx`.
  */
 const PORTAL = 'Portal (abre em nova aba)';
 const RAIZ = ['Dashboard', 'Acervo', 'Arquivos', 'Protocolo'];
-const CADASTROS = ['Departamentos', 'Usuários', 'Aparência', 'Empresa e modo de uso'];
-const SUPER = ['Módulos', 'Permissões', 'Assinatura', 'Logs de erro'];
+const CADASTROS = ['Departamentos', 'Usuários', 'Perfis e permissões', 'Aparência', 'Empresa e modo de uso'];
+const SUPER = ['Assinatura', 'Logs de erro'];
 const GESTAO = ['Classificar documentos', 'Transferências', 'Exclusões pendentes'];
-const PERMISSOES = ['DOCUMENTS_CREATE', 'DOCUMENTS_CLASSIFY', 'DOCUMENTS_APPROVE_DELETE'];
+const PERMISSOES = ['VISUALIZAR', 'PROTOCOLAR', 'CLASSIFICAR', 'TRANSFERIR_RECOLHER', 'APROVAR_EXCLUSAO'] as const;
+const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 
 interface Caso {
   readonly nome: string;
   readonly user: Record<string, unknown>;
+  /** No Departamento ativo; sem elas, a pessoa não está em nenhum. */
+  readonly permissoes?: readonly PermissaoDoDepartamento[];
   readonly raiz: readonly string[];
   readonly gestao: readonly string[];
   readonly configuracoes: readonly string[];
@@ -33,7 +39,8 @@ interface Caso {
 const CASOS: readonly Caso[] = [
   {
     nome: 'Super Admin no GED',
-    user: { role: 'SUPER_ADMIN', modoUso: 'GED' },
+    user: { superAdmin: true, modoUso: 'GED' },
+    permissoes: TUDO_NO_DEPARTAMENTO,
     raiz: [...RAIZ, 'Gestão documental', PORTAL, 'Configurações'],
     gestao: GESTAO,
     configuracoes: [
@@ -43,7 +50,8 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'Super Admin no RED',
-    user: { role: 'SUPER_ADMIN', modoUso: 'RED' },
+    user: { superAdmin: true, modoUso: 'RED' },
+    permissoes: TUDO_NO_DEPARTAMENTO,
     raiz: [...RAIZ, PORTAL, 'Configurações'],
     gestao: [],
     configuracoes: [
@@ -53,51 +61,94 @@ const CASOS: readonly Caso[] = [
   },
   {
     nome: 'administrador no GED',
-    user: { role: 'ADMIN', modoUso: 'GED' },
+    user: { modoUso: 'GED', permissoesDaEmpresa: PERMISSOES_DA_EMPRESA },
+    permissoes: TUDO_NO_DEPARTAMENTO,
     raiz: [...RAIZ, 'Gestão documental', PORTAL, 'Configurações'],
     gestao: GESTAO,
     configuracoes: [
       'Plano de Classificação', 'Tabela de Temporalidade', 'Tipos documentais', 'Endereçamento',
-      ...CADASTROS, 'Sobre',
+      ...CADASTROS, 'Auditoria', 'Sobre',
     ],
   },
   {
     nome: 'usuário com as permissões, no GED',
-    user: { role: 'VIEWER', modoUso: 'GED', modulos: ['documentos'], permissoes: PERMISSOES },
+    user: { modoUso: 'GED' },
+    permissoes: PERMISSOES,
     raiz: [...RAIZ, 'Gestão documental', PORTAL, 'Configurações'],
     gestao: GESTAO,
     configuracoes: ['Plano de Classificação', 'Tabela de Temporalidade', 'Sobre'],
   },
   {
     nome: 'usuário sem as permissões, no GED',
-    user: { role: 'VIEWER', modoUso: 'GED', modulos: ['documentos'] },
+    user: { modoUso: 'GED' },
+    permissoes: ['VISUALIZAR'],
+    raiz: ['Dashboard', 'Acervo', 'Arquivos', PORTAL, 'Configurações'],
+    gestao: [],
+    configuracoes: ['Plano de Classificação', 'Tabela de Temporalidade', 'Sobre'],
+  },
+  {
+    nome: 'quem só transfere, no GED',
+    user: { modoUso: 'GED' },
+    permissoes: ['VISUALIZAR', 'TRANSFERIR_RECOLHER'],
     raiz: ['Dashboard', 'Acervo', 'Arquivos', 'Gestão documental', PORTAL, 'Configurações'],
     gestao: ['Transferências'],
     configuracoes: ['Plano de Classificação', 'Tabela de Temporalidade', 'Sobre'],
   },
   {
     nome: 'usuário com as permissões, no RED',
-    user: { role: 'VIEWER', modoUso: 'RED', modulos: ['documentos'], permissoes: PERMISSOES },
+    user: { modoUso: 'RED' },
+    permissoes: PERMISSOES,
     raiz: [...RAIZ, PORTAL, 'Configurações'],
     gestao: [],
     configuracoes: ['Categorias', 'Sobre'],
   },
   {
-    nome: 'usuário sem módulo',
-    user: { role: 'VIEWER', modoUso: 'GED', permissoes: PERMISSOES },
-    raiz: ['Dashboard', PORTAL, 'Configurações'],
+    nome: 'quem só gerencia departamentos',
+    user: { temDepartamentos: false, modoUso: 'GED', permissoesDaEmpresa: ['GERENCIAR_DEPARTAMENTOS'] },
+    raiz: [PORTAL, 'Configurações'],
+    gestao: [],
+    configuracoes: ['Departamentos', 'Sobre'],
+  },
+  {
+    nome: 'quem só consulta a Auditoria',
+    user: { temDepartamentos: false, modoUso: 'RED', permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'] },
+    raiz: [PORTAL, 'Configurações'],
+    gestao: [],
+    configuracoes: ['Auditoria', 'Sobre'],
+  },
+  {
+    nome: 'quem só troca o Modo de uso',
+    user: { temDepartamentos: false, modoUso: 'GED', permissoesDaEmpresa: ['TROCAR_MODO_USO'] },
+    raiz: [PORTAL, 'Configurações'],
+    gestao: [],
+    configuracoes: ['Empresa e modo de uso', 'Sobre'],
+  },
+  {
+    nome: 'quem só mantém o plano, sem abrir o Acervo',
+    user: { temDepartamentos: false, modoUso: 'GED', permissoesDaEmpresa: ['GERENCIAR_CLASSIFICACAO'] },
+    raiz: [PORTAL, 'Configurações'],
+    gestao: [],
+    configuracoes: ['Plano de Classificação', 'Tabela de Temporalidade', 'Sobre'],
+  },
+  {
+    nome: 'usuário sem departamento',
+    user: { temDepartamentos: false, modoUso: 'GED' },
+    raiz: [PORTAL, 'Configurações'],
     gestao: [],
     configuracoes: ['Sobre'],
   },
 ];
 
-function entrar(user: Record<string, unknown>, pathname = '/') {
-  (useSession as jest.Mock).mockReturnValue({ data: { user }, status: 'authenticated' });
+function abrir(tela: ReactElement, { user, permissoes }: Caso, pathname = '/') {
+  (useSession as jest.Mock).mockReturnValue({
+    data: { user: { ...user, departamentoAtivo: permissoes ? FIN : null } },
+    status: 'authenticated',
+  });
   jest.mocked(usePathname).mockReturnValue(pathname);
+  render(tela, comPerfil(perfilCom(permissoes ? [{ ...FIN, permissoes }] : [])));
 }
 
-const abrir = (user: Record<string, unknown>) =>
-  render(<Sidebar user={{ role: String(user['role']) }} isOpen onClose={jest.fn()} />);
+const barra = ({ user }: Caso) => <Sidebar user={{ superAdmin: user['superAdmin'] === true }} isOpen onClose={jest.fn()} />;
 
 const nome = (el: HTMLElement) => el.getAttribute('aria-label') ?? el.textContent ?? '';
 const nomes = (els: readonly HTMLElement[]) => els.map(nome);
@@ -124,10 +175,11 @@ function lerComTextos(nav: HTMLElement) {
   return { raiz, gestao: filhos('Gestão documental'), configuracoes: filhos('Configurações') };
 }
 
-describe.each(CASOS)('$nome', ({ user, raiz, gestao, configuracoes }) => {
+describe.each(CASOS)('$nome', (caso) => {
+  const { raiz, gestao, configuracoes } = caso;
+
   it('should see the same items in the full sidebar and in the drawer', () => {
-    entrar(user);
-    abrir(user);
+    abrir(barra(caso), caso);
     const [, completa] = screen.getAllByRole('navigation', { name: 'Principal' });
     const gaveta = within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('navigation');
 
@@ -137,8 +189,7 @@ describe.each(CASOS)('$nome', ({ user, raiz, gestao, configuracoes }) => {
   });
 
   it('should see the same items in the icon rail', () => {
-    entrar(user);
-    abrir(user);
+    abrir(barra(caso), caso);
     const [icones] = screen.getAllByRole('navigation', { name: 'Principal' });
     const rail = within(icones as HTMLElement);
     const doGrupo = (grupo: string) => {
@@ -156,8 +207,7 @@ describe.each(CASOS)('$nome', ({ user, raiz, gestao, configuracoes }) => {
   });
 
   it('should see the items of Configurações on its entry page', () => {
-    entrar(user, '/configuracoes');
-    render(<SettingsPageClient />);
+    abrir(<SettingsPageClient />, caso, '/configuracoes');
 
     const lista = screen.getByRole('list', { name: 'Itens de Configurações' });
     expect(nomes(within(lista).getAllByRole('heading', { level: 2 }))).toEqual(configuracoes);

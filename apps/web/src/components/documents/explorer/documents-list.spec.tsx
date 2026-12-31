@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { apiClient } from '@/lib/api-client';
 import { DocumentsPageClient } from '@/app/(dashboard)/documents/_components/documents-page-client';
+import { comPerfil, perfilCom } from '../../../../test/perfil';
 
 // A tela e os hooks de verdade: só a sessão, a URL e a rede são simuladas.
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -19,10 +20,10 @@ const FIN = { id: 'b7f1a1de-0000-4000-8000-000000000001', nome: 'Financeiro' };
 const CLASSE = { id: 'b7f1a1de-0000-4000-8000-000000000002', codigo: '010', nome: 'Pessoal', isActive: true, folha: true, departamentoIds: [] };
 const DOSSIE = {
   id: 'b7f1a1de-0000-4000-8000-000000000003', nome: 'Processo 1', status: 'ABERTO', departamentoId: FIN.id,
-  arquivoId: 'a1', classeId: null, documentsCount: 0,
+  arquivoId: 'a1', classeId: null, documentsCount: 0, acoes: ['CLASSIFICAR'],
 };
 const DOCUMENTO = {
-  id: 'doc-1', nome: 'Contrato', validade: null, vencido: false, podeAlterar: true, nivelAcesso: 'PUBLICO',
+  id: 'doc-1', nome: 'Contrato', validade: null, vencido: false, acoes: ['CLASSIFICAR', 'EDITAR_DOCUMENTOS', 'MUDAR_DEPARTAMENTO'], nivelAcesso: 'PUBLICO',
   departamentoId: FIN.id, classeId: null, classe: null, dossieId: null, dossie: null, fase: 'CORRENTE',
   numeroProtocolo: '2026/000001', arquivoNome: 'c.pdf', arquivoTamanho: 10, exclusaoPendente: null,
 };
@@ -31,13 +32,14 @@ const TOTAIS = { total: 45, validos: 38, vencidos: 7, confidenciais: 12, usaClas
 const get = jest.mocked(apiClient.get);
 const post = jest.mocked(apiClient.post);
 const replace = jest.fn();
+const replaceState = jest.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
 let respostas: Record<string, unknown>;
 
 function abrir(search: string, modoUso: 'RED' | 'GED' = 'GED') {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
   (useSession as jest.Mock).mockReturnValue({
     data: {
-      user: { id: 'u1', role: 'ADMIN', accessToken: 't', modoUso, departamentos: [FIN], selectedDepartmentId: FIN.id },
+      user: { id: 'u1', accessToken: 't', modoUso, departamentoAtivo: FIN },
     },
     status: 'authenticated',
   });
@@ -46,6 +48,7 @@ function abrir(search: string, modoUso: 'RED' | 'GED' = 'GED') {
     <QueryClientProvider client={client}>
       <DocumentsPageClient />
     </QueryClientProvider>,
+    comPerfil(perfilCom([FIN])),
   );
 }
 
@@ -76,7 +79,7 @@ beforeEach(() => {
     const { pathname } = new URL(path, 'http://ged.local');
     return Promise.resolve(respostas[pathname] ?? { data: [], total: 0, page: 1, limit: 20 });
   });
-  post.mockResolvedValue({ dossiesClassificados: 0, documentosClassificados: 1 });
+  post.mockResolvedValue({ dossiesClassificados: 0, documentosClassificados: 1, itensNaoClassificados: [] });
 });
 
 describe('Indicadores dos documentos', () => {
@@ -154,13 +157,13 @@ describe('Filtros dos documentos', () => {
     abrir('view=documentos&page=2');
     fireEvent.click(screen.getByRole('button', { name: 'Dossiê' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Processo 1' }));
-    expect(replace).toHaveBeenCalledWith(`/documents?view=documentos&filtroDossie=${DOSSIE.id}`, { scroll: false });
+    expect(replaceState).toHaveBeenCalledWith(null, '', `/documents?view=documentos&filtroDossie=${DOSSIE.id}`);
   });
 
   it('Limpar filtros tira todos, e mantém a busca', () => {
     abrir(`view=documentos&q=nota&filtroDossie=${DOSSIE.id}&classe=${CLASSE.id}&fase=CORRENTE&conf=RESTRITO&validade=VALIDOS`);
     fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
-    expect(replace).toHaveBeenCalledWith('/documents?view=documentos&q=nota', { scroll: false });
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/documents?view=documentos&q=nota');
   });
 
   it('em Avulsos, a lista e os totais usam o mesmo escopo, sem filtro de Dossiê', () => {
@@ -234,7 +237,7 @@ describe('Trilha', () => {
 
   it('num Dossiê, mostra o Arquivo dele e volta à aba com os filtros', async () => {
     respostas[`/dossies/${DOSSIE.id}`] = DOSSIE;
-    respostas['/arquivos/a1'] = { id: 'a1', codigo: 'FIN-1', nome: 'Contratos', departamentoId: FIN.id, departamentoIds: [] };
+    respostas['/arquivos/a1'] = { id: 'a1', codigo: 'FIN-1', nome: 'Contratos', departamentoId: FIN.id, departamentosAdicionais: [] };
     abrir(`view=documentos&validade=VENCIDOS&dossie=${DOSSIE.id}`);
 
     await waitFor(() => expect(trilha()).toEqual(['Acervo', 'Documentos', 'FIN-1 — Contratos', 'Processo 1']));

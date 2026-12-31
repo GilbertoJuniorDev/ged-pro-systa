@@ -14,7 +14,6 @@ import {
 import { ClassificarDialog, type ItemSemClasse } from '@/components/documents/classificar-dialog';
 import { SemDepartamentoBadge } from '@/components/documents/sem-departamento-badge';
 import { EmptyState } from '@/components/ui/empty-state';
-import { MOTIVO_DO_IMPEDIMENTO, MOTIVO_NO_DOSSIE } from './impedimentos';
 import { ListaFila } from './lista-fila';
 import { LoteClassificacao } from './lote-classificacao';
 import { LoteRecusado } from './lote-recusado';
@@ -24,8 +23,8 @@ const LIMIT = 20;
 
 /** Fila Classificar documentos: Dossiês e Documentos avulsos sem Classe (só GED). */
 export function FilaClassificarDocumentos() {
-  const { hasPermission } = usePermissions();
-  if (!hasPermission('DOCUMENTS_CLASSIFY')) {
+  const { temNoDepartamento } = usePermissions();
+  if (!temNoDepartamento('CLASSIFICAR')) {
     return <EmptyState title="Você não tem permissão para classificar documentos." />;
   }
   return <Fila />;
@@ -68,21 +67,23 @@ function Fila() {
       },
       {
         // Só o que foi enviado: a seleção pode ter crescido enquanto isso.
-        onSuccess: () => {
-          dossies.tirar(dossieIds);
-          documentos.tirar(documentIds);
+        onSuccess: ({ itensNaoClassificados: deFora }) => {
+          const classificados = (ids: readonly string[]) => ids.filter((id) => deFora.every((item) => item.id !== id));
+          dossies.tirar(classificados(dossieIds));
+          documentos.tirar(classificados(documentIds));
         },
       },
     );
   }
 
-  const recusados = itensNaoClassificados(classificar.error);
+  // Os que ficaram de fora continuam na seleção, com o motivo.
+  const recusados = classificar.data?.itensNaoClassificados ?? itensNaoClassificados(classificar.error);
   const aindaNaSelecao = recusados.flatMap(({ tipo, id, motivo }) => {
     const item = selecao[tipo].itens.find((escolhido) => escolhido.id === id);
     return item ? [{ id, nome: item.nome, motivo }] : [];
   });
-  // Sem os itens que o impediram, o aviso já não vale.
-  const temFalha = classificar.error !== null && (recusados.length === 0 || aindaNaSelecao.length > 0);
+  // Sem eles na seleção, o aviso já não vale.
+  const temFalha = aindaNaSelecao.length > 0 || (classificar.error !== null && recusados.length === 0);
 
   const totalDossies = filaDossies.data?.total;
   const totalDocumentos = filaDocumentos.data?.total;
@@ -103,6 +104,7 @@ function Fila() {
           temFalha && (
             <LoteRecusado
               itens={aindaNaSelecao}
+              isParcial={classificar.isSuccess}
               mensagem={classificar.error?.message ?? ''}
               onTirar={() => {
                 for (const { tipo, id } of recusados) selecao[tipo].tirar([id]);
@@ -131,7 +133,6 @@ function Fila() {
             className: 'tabular-nums',
           },
         ]}
-        motivos={MOTIVO_NO_DOSSIE}
         pagina={filaDossies.data}
         isError={filaDossies.isError}
         selecionados={dossies.ids}
@@ -161,7 +162,6 @@ function Fila() {
             className: 'tabular-nums',
           },
         ]}
-        motivos={MOTIVO_DO_IMPEDIMENTO}
         pagina={filaDocumentos.data}
         isError={filaDocumentos.isError}
         selecionados={documentos.ids}

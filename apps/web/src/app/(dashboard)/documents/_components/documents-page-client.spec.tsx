@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { useSession } from 'next-auth/react';
+import type { PermissaoDoDepartamento } from '@ged/types';
 import { DocumentsPageClient } from './documents-page-client';
+import { comPerfil, perfilCom } from '../../../../../test/perfil';
 
 let mockSearch = '';
 
@@ -16,14 +18,19 @@ jest.mock('@/components/documents/explorer/documents-explorer', () => ({ Documen
 jest.mock('@/components/documents/create-arquivo-dialog', () => ({ CreateArquivoDialog: () => null }));
 jest.mock('@/components/documents/create-dossie-dialog', () => ({ CreateDossieDialog: () => null }));
 
+const FIN = { id: 'dept-fin', nome: 'Financeiro' };
+
+function abrir(permissao: PermissaoDoDepartamento) {
+  (useSession as jest.Mock).mockReturnValue({ data: { user: { departamentoAtivo: FIN } } });
+  render(<DocumentsPageClient />, comPerfil(perfilCom([{ ...FIN, permissoes: [permissao] }])));
+}
+
 describe('Lixeira no Acervo', () => {
-  it.each([
-    ['who can delete documents', { role: 'VIEWER', permissoes: ['DOCUMENTS_DELETE'] }, true],
-    ['an administrator', { role: 'ADMIN' }, true],
-    ['who cannot delete documents', { role: 'VIEWER', permissoes: ['DOCUMENTS_EDIT'] }, false],
-  ])('should be linked only for who can open it: %s', (_case, user, visible) => {
-    (useSession as jest.Mock).mockReturnValue({ data: { user } });
-    render(<DocumentsPageClient />);
+  it.each<[string, PermissaoDoDepartamento, boolean]>([
+    ['who can manage it', 'GERENCIAR_LIXEIRA', true],
+    ['who can only delete documents', 'EXCLUIR', false],
+  ])('should be linked only for who can open it: %s', (_case, permissao, visible) => {
+    abrir(permissao);
 
     const link = screen.queryByRole('link', { name: 'Lixeira' });
     expect(link?.getAttribute('href') ?? null).toBe(visible ? '/documents/lixeira' : null);
@@ -31,14 +38,12 @@ describe('Lixeira no Acervo', () => {
 });
 
 describe('Protocolar no Acervo', () => {
-  it.each([
-    ['who can register documents', { role: 'VIEWER', permissoes: ['DOCUMENTS_CREATE'] }, true],
-    ['an administrator', { role: 'ADMIN' }, true],
-    ['who cannot register documents', { role: 'VIEWER', permissoes: ['DOCUMENTS_EDIT'] }, false],
-  ])('should be offered only to who can do it: %s', (_case, user, visible) => {
-    (useSession as jest.Mock).mockReturnValue({ data: { user } });
+  it.each<[string, PermissaoDoDepartamento, boolean]>([
+    ['who can register documents', 'PROTOCOLAR', true],
+    ['who cannot register documents', 'EDITAR_DOCUMENTOS', false],
+  ])('should be offered only to who can do it: %s', (_case, permissao, visible) => {
     mockSearch = 'view=documentos';
-    render(<DocumentsPageClient />);
+    abrir(permissao);
 
     const link = screen.queryByRole('link', { name: 'Protocolar' });
     expect(link?.getAttribute('href') ?? null).toBe(visible ? '/documents/upload' : null);

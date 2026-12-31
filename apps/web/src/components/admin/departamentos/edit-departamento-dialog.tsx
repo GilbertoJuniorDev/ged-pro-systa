@@ -9,6 +9,7 @@ import { useUpdateDepartment } from '@/hooks/use-departments';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog } from '@/components/ui/dialog';
+import { quantos } from '@/lib/quantos';
 import { DepartamentoFields } from './departamento-fields';
 import { departamentoSchema, type DepartamentoFormData } from './departamento-schema';
 
@@ -36,6 +37,7 @@ export function EditDepartamentoDialog({ departamento, onClose }: Props) {
       descricao: departamento.descricao ?? '',
       icone: departamento.icone,
       cor: departamento.cor,
+      responsavelId: departamento.responsavel?.id ?? null,
     },
   });
 
@@ -60,7 +62,13 @@ export function EditDepartamentoDialog({ departamento, onClose }: Props) {
           register={register}
           control={control}
           errors={errors}
-          siglaHelp="Vale para Arquivos novos; os já criados mantêm o código atual."
+          siglaHelp={
+            departamento.siglaBloqueada
+              ? 'Não muda: o departamento já tem Arquivos, e o código deles usa esta sigla.'
+              : 'Muda até o primeiro Arquivo do departamento.'
+          }
+          siglaBloqueada={departamento.siglaBloqueada}
+          responsavel={departamento.responsavel}
         />
         <div className="flex items-center gap-3">
           <Checkbox
@@ -104,12 +112,12 @@ interface InativarDescricaoProps {
   readonly hasOther: boolean;
 }
 
-function InativarDescricao({ departamento, isActiveDepartment, hasOther }: InativarDescricaoProps) {
+export function InativarDescricao({ departamento, isActiveDepartment, hasOther }: InativarDescricaoProps) {
   const { nome, documentosCount } = departamento;
   const documentos =
     documentosCount === 0
-      ? 'nenhum documento'
-      : `${documentosCount.toLocaleString('pt-BR')} ${documentosCount === 1 ? 'documento' : 'documentos'}`;
+      ? 'nenhum documento que você possa ver'
+      : `${quantos(documentosCount, 'documento', 'documentos')} que você pode ver`;
 
   return (
     <>

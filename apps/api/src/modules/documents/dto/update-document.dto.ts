@@ -8,7 +8,9 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { SeVeio } from '../../../common/validators/se-veio';
 import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
+import { DepartamentosAdicionais, type DepartamentoAdicionalPedidoDto } from '../../acesso/dto/departamento-adicional.dto';
 
 export class UpdateDocumentDto {
   @IsOptional()
@@ -30,8 +32,8 @@ export class UpdateDocumentDto {
   @IsIn(Object.values(NIVEL_ACESSO))
   readonly nivelAcesso?: NivelAcesso;
 
-  // Só para documento ainda sem departamento (não classificado).
-  @IsOptional()
+  // Muda o documento de departamento, ou lhe dá o primeiro; não o deixa sem nenhum.
+  @SeVeio()
   @IsUUID()
   readonly departamentoId?: string;
 
@@ -55,9 +57,8 @@ export class UpdateDocumentDto {
   @IsBoolean()
   readonly exigeCadastro?: boolean;
 
-  @IsOptional()
-  @IsUUID('all', { each: true })
-  readonly accessDepartamentoIds?: string[];
+  @DepartamentosAdicionais()
+  readonly departamentosAdicionais?: DepartamentoAdicionalPedidoDto[];
 
   @IsOptional()
   @IsUUID('all', { each: true })

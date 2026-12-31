@@ -1,12 +1,12 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
-import type { ArmazenamentoEmpresa, DashboardDocumentosPorMes } from '@ged/types';
+import { Inject, Injectable } from '@nestjs/common';
+import type { ArmazenamentoEmpresa, DashboardDocumentosPorMes, PendenciasDoDepartamentoDto } from '@ged/types';
 import type { JwtPayload } from '@ged/types';
 import { MODO_USO } from '@ged/database';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
-import { resolveAccessScope } from '../documents/access-scope';
+import { temNoDepartamento } from '../acesso/acesso';
+import { ContaAtualService } from '../acesso/conta-atual.service';
 import { DASHBOARD_REPOSITORY } from './interfaces/dashboard-repository.interface';
 import type {
   DashboardDocumentosPorMesRow,
@@ -18,7 +18,6 @@ import {
   DashboardSummaryRedResponseDto,
 } from './dto/dashboard-summary-response.dto';
 import type { DashboardSummaryResponseDto } from './dto/dashboard-summary-response.dto';
-import { DashboardAdminSummaryResponseDto } from './dto/dashboard-admin-summary-response.dto';
 
 // Janela do gráfico "documentos criados por mês" no summary: mês atual + 5 anteriores.
 const MESES_HISTORICO = 6;
@@ -30,28 +29,21 @@ export class DashboardService {
   constructor(
     @Inject(DASHBOARD_REPOSITORY)
     private readonly dashboardRepository: IDashboardRepository,
-    private readonly userDepartmentsService: UserDepartmentsService,
     private readonly modoUsoService: ModoUsoService,
     private readonly subscriptionService: SubscriptionService,
+    private readonly contaAtual: ContaAtualService,
   ) {}
 
-  // Com departamentoId, só o que é dele; sem, tudo o que o usuário vê.
+  // O que a pessoa vê no departamento.
   async getSummary(
     user: JwtPayload,
-    departamentoId?: string,
+    departamentoId: string,
   ): Promise<DashboardSummaryResponseDto> {
-    const [accessScope, { modoUso }] = await Promise.all([
-      resolveAccessScope(user, this.userDepartmentsService),
+    const [acesso, { modoUso }] = await Promise.all([
+      this.contaAtual.acesso(user),
       this.modoUsoService.obterModoAtual(),
     ]);
-    if (
-      departamentoId !== undefined &&
-      accessScope !== null &&
-      !accessScope.userDepartamentoIds.includes(departamentoId)
-    ) {
-      throw new ForbiddenException('Você não tem acesso a este departamento');
-    }
-    const filtro: DashboardFiltro = { accessScope, departamentoId };
+    const filtro: DashboardFiltro = { acesso, departamentoId };
     const meses = this.lastMonthKeys(MESES_HISTORICO);
 
     const [
@@ -119,19 +111,28 @@ export class DashboardService {
     });
   }
 
-  async getAdminSummary(): Promise<DashboardAdminSummaryResponseDto> {
-    const [documentosPorDepartamento, totalUsuariosAtivos, totalDepartamentos] =
-      await Promise.all([
-        this.dashboardRepository.countPorDepartamento(),
-        this.dashboardRepository.countUsuariosAtivos(),
-        this.dashboardRepository.countDepartamentos(),
-      ]);
-
-    return new DashboardAdminSummaryResponseDto({
-      documentosPorDepartamento,
-      totalUsuariosAtivos,
-      totalDepartamentos,
-    });
+  // Para a seleção de departamento, de todos de uma vez: cada número é o total da lista que a pessoa abre
+  // no departamento. Nulo: ela não abre a lista.
+  async getPendencias(user: JwtPayload): Promise<PendenciasDoDepartamentoDto[]> {
+    const [acesso, { modoUso }] = await Promise.all([
+      this.contaAtual.acesso(user),
+      this.modoUsoService.obterModoAtual(),
+    ]);
+    const departamentos = (await this.contaAtual.departamentosDe(acesso)).map(({ id }) => id);
+    const comDocumentos = departamentos.filter((id) => temNoDepartamento(acesso, 'VISUALIZAR', id));
+    const comFila =
+      modoUso === MODO_USO.RED
+        ? []
+        : comDocumentos.filter((id) => temNoDepartamento(acesso, 'CLASSIFICAR', id));
+    const [vencidos, paraClassificar] = await Promise.all([
+      this.dashboardRepository.countVencidosPorDepartamento(acesso, comDocumentos),
+      this.dashboardRepository.countPendentesClassificacaoPorDepartamento(acesso, comFila),
+    ]);
+    return departamentos.map((departamentoId) => ({
+      departamentoId,
+      vencidos: vencidos.get(departamentoId) ?? null,
+      paraClassificar: paraClassificar.get(departamentoId) ?? null,
+    }));
   }
 
   // Só usado e contratado: plano e valores são do Super Admin.

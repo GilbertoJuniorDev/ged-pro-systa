@@ -13,6 +13,7 @@ Ao editar arquivos nestas pastas, o Claude Code carrega o `CLAUDE.md` correspond
 ## Workflow
 
 - Rodar o quality gate (`pnpm lint && pnpm type-check && pnpm test`) **antes** de declarar uma tarefa pronta.
+- **Testes de tela (Playwright) em lote rodam com o site compilado** (`next build` + `next start`, API com `node dist/main`), nunca com `next dev`, que ocupa cerca de 4 GB e compila cada tela na primeira visita. `next dev` fica para mexer em uma tela por vez. Não remover testes nem afrouxar o que conferem para ganhar tempo.
 - Em mudanças não-triviais: usar `/verify` para exercitar o fluxo e `/code-review` (critério em [`docs/agents/code-review.md`](docs/agents/code-review.md)) antes de abrir PR.
 - **`/implement-spec`: no máximo 2 implementer subagents rodando ao mesmo tempo.** Cada um roda Jest + `tsc` na própria worktree; mais que isso esgota a RAM da máquina. Disparar o próximo só quando um terminar.
 - **Nunca** commitar ou dar push sem o usuário pedir. Branch `develop` é a de integração; nunca commitar em `main`/`develop` direto.

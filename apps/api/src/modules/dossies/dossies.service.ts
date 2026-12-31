@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { Arquivo, Dossie, NivelAcesso } from '@ged/database';
@@ -11,24 +17,24 @@ import {
   NIVEL_ACESSO,
 } from '@ged/database';
 import { IMPEDIMENTO_CLASSIFICACAO } from '@ged/types';
-import type { DossiesIndicadoresDto, ImpedimentoClassificacao, JwtPayload } from '@ged/types';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
-import { PRIVILEGED_ROLES, resolveAccessScope } from '../documents/access-scope';
+import type { AcaoNoDossie, DossiesIndicadoresDto, ImpedimentoClassificacao, JwtPayload } from '@ged/types';
+import { estaInativo, type Acesso } from '../acesso/acesso';
+import { acoesDoPedido, exigirAcoes, mudaDeNivel, trazDados } from '../acesso/acoes-do-pedido';
+import { acoesNoDossie, podeNoArquivo, podeNoDossie } from '../acesso/acesso-ao-arquivo-e-dossie';
+import { ContaAtualService } from '../acesso/conta-atual.service';
 import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
 import type { IArquivoRepository } from '../arquivos/interfaces/arquivo-repository.interface';
 import { ClassesService } from '../classes/classes.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { hojeComoData } from '../../common/datas/data-civil';
-import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
-import type { IPermissionChecker } from '../../common/guards/permissions.guard';
-import { assertPodeClassificar } from '../documents/authorization/can-classify';
 import {
   DOSSIE_NO_ARQUIVO,
   assertNaoMenosRestritoQueOPai,
   maisRestrito,
 } from '../nivel-acesso/nivel-acesso';
-import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import type { AlteracaoNivelAcesso } from '../nivel-acesso/nivel-acesso-cascata.service';
+import { AtualizarDossieUseCase } from './use-cases/atualizar-dossie.use-case';
+import { DOSSIE_REPOSITORY } from './interfaces/dossie-repository.interface';
 import type {
   IDossieRepository,
   DossieQueryFilter,
@@ -37,13 +43,19 @@ import type {
   UpdateDossieData,
 } from './interfaces/dossie-repository.interface';
 
-export const DOSSIE_REPOSITORY = 'DOSSIE_REPOSITORY';
+export { DOSSIE_REPOSITORY };
 
 // Classe é tratada à parte do update simples: trocar a Classe reclassifica os documentos.
 export interface UpdateDossieInput extends UpdateDossieData {
   readonly classeId?: string;
   readonly nivelAcesso?: NivelAcesso;
 }
+
+const RECUSA: Readonly<Record<AcaoNoDossie, string>> = {
+  GERENCIAR_DOSSIES: 'Você não tem permissão para gerenciar os dossiês deste departamento',
+  CLASSIFICAR: 'Você não tem permissão para classificar este dossiê',
+  GERENCIAR_NIVEL_ACESSO: 'Você não tem permissão para gerenciar o nível de acesso deste dossiê',
+};
 
 export interface DossieAtualizado {
   readonly dossie: Dossie;
@@ -60,12 +72,10 @@ export class DossiesService {
     private readonly departmentRepository: Repository<Department>,
     @Inject(ARQUIVO_REPOSITORY)
     private readonly arquivoRepository: IArquivoRepository,
-    private readonly userDepartmentsService: UserDepartmentsService,
     private readonly classesService: ClassesService,
-    private readonly nivelAcessoCascata: NivelAcessoCascataService,
+    private readonly atualizarDossieUseCase: AtualizarDossieUseCase,
     private readonly modoUsoService: ModoUsoService,
-    @Inject(USER_PERMISSIONS_SERVICE)
-    private readonly permissionChecker: IPermissionChecker,
+    private readonly contaAtual: ContaAtualService,
   ) {}
 
   private async findArquivo(arquivoId: string): Promise<Arquivo> {
@@ -76,9 +86,13 @@ export class DossiesService {
     return arquivo;
   }
 
-  private async assertArquivoValido(arquivoId: string, departamentoId: string): Promise<Arquivo> {
+  private async assertArquivoValido(arquivoId: string, departamentoId: string, acesso: Acesso): Promise<Arquivo> {
     const arquivo = await this.findArquivo(arquivoId);
     if (arquivo.departamentoId !== departamentoId) {
+      const departamentosAdicionais = await this.arquivoRepository.findAdicionais(arquivo.id);
+      if (!podeNoArquivo(acesso, 'VISUALIZAR', { departamentoId: arquivo.departamentoId, departamentosAdicionais })) {
+        throw new BadRequestException('Arquivo não encontrado');
+      }
       throw new BadRequestException('O arquivo deve pertencer ao mesmo departamento do dossiê');
     }
     if (arquivo.status === ARQUIVO_STATUS.ENCERRADO) {
@@ -87,95 +101,95 @@ export class DossiesService {
     return arquivo;
   }
 
-  // null = papel privilegiado (sem restrição); caso contrário a lista de departamentoIds
-  // vinculados ao usuário (pode ser vazia).
-  private async resolveAllowedDepartamentos(
-    user: JwtPayload,
-  ): Promise<readonly string[] | null> {
-    if (PRIVILEGED_ROLES.includes(user.role)) {
-      return null;
-    }
-    const departments = await this.userDepartmentsService.findByUserId(user.sub);
-    return departments.map((department) => department.departamentoId);
+  async findAll(filter: DossieQueryFilter, user: JwtPayload): Promise<PaginatedDossies> {
+    return this.dossieRepository.findAll({ ...filter, acesso: await this.contaAtual.acesso(user) });
   }
 
-  private async assertCanAccess(dossie: Dossie, user: JwtPayload): Promise<void> {
-    const allowed = await this.resolveAllowedDepartamentos(user);
-    if (allowed === null) {
-      return;
-    }
-    if (!allowed.includes(dossie.departamentoId)) {
-      throw new NotFoundException('Dossiê não encontrado');
-    }
-  }
-
-  async findAll(
-    filter: Omit<DossieQueryFilter, 'allowedDepartamentoIds'>,
+  // O que um Arquivo guarda, para quem o vê: não é lista de trabalho, e não pede o departamento.
+  async findDoArquivo(
+    arquivoId: string,
+    filter: Pick<DossieQueryFilter, 'search' | 'page' | 'limit'>,
     user: JwtPayload,
   ): Promise<PaginatedDossies> {
-    const filtro = await this.filtroComAcesso(filter, user);
-    return filtro
-      ? this.dossieRepository.findAll(filtro)
-      : { data: [], total: 0, page: filter.page ?? 1, limit: filter.limit ?? 20 };
+    const acesso = await this.contaAtual.acesso(user);
+    const arquivo = await this.arquivoRepository.findById(arquivoId);
+    const departamentosAdicionais = arquivo ? await this.arquivoRepository.findAdicionais(arquivo.id) : [];
+    const ve =
+      !!arquivo &&
+      podeNoArquivo(acesso, 'VISUALIZAR', { departamentoId: arquivo.departamentoId, departamentosAdicionais });
+    if (!ve) throw new NotFoundException('Arquivo não encontrado');
+    return this.dossieRepository.findAll({ ...filter, arquivoId, acesso });
   }
 
   // Totais gerais dos filtros da lista (ver DossiesIndicadoresDto): cada um é a contagem do
   // filtro que a lista recebe quando o usuário o escolhe, então um nunca diverge da outra.
-  async indicadores(
-    filter: Omit<DossieQueryFilter, 'allowedDepartamentoIds'>,
-    user: JwtPayload,
-  ): Promise<DossiesIndicadoresDto> {
-    const filtro = await this.filtroComAcesso(filter, user);
-    if (!filtro) return { total: 0, abertos: 0, encerrados: 0, usaClasse: false };
-    const { departamentoId, semArquivo, allowedDepartamentoIds } = filtro;
+  async indicadores(filter: DossieQueryFilter, user: JwtPayload): Promise<DossiesIndicadoresDto> {
+    const acesso = await this.contaAtual.acesso(user);
+    const { departamentoId, semArquivo } = filter;
     const [abertos, encerrados, comClasse] = await Promise.all([
-      this.dossieRepository.count({ ...filtro, status: DOSSIE_STATUS.ABERTO }),
-      this.dossieRepository.count({ ...filtro, status: DOSSIE_STATUS.ENCERRADO }),
-      this.dossieRepository.count({ departamentoId, semArquivo, allowedDepartamentoIds, comClasse: true }),
+      this.dossieRepository.count({ ...filter, acesso, status: DOSSIE_STATUS.ABERTO }),
+      this.dossieRepository.count({ ...filter, acesso, status: DOSSIE_STATUS.ENCERRADO }),
+      this.dossieRepository.count({ departamentoId, semArquivo, acesso, comClasse: true }),
     ]);
     return { total: abertos + encerrados, abertos, encerrados, usaClasse: comClasse > 0 };
-  }
-
-  // Acrescenta aos filtros o escopo de leitura do usuário: lista e indicadores. null = ele não
-  // vê nenhum Dossiê com estes filtros (sem departamento, ou num que não é dele).
-  private async filtroComAcesso(
-    filter: Omit<DossieQueryFilter, 'allowedDepartamentoIds'>,
-    user: JwtPayload,
-  ): Promise<DossieQueryFilter | null> {
-    const allowed = await this.resolveAllowedDepartamentos(user);
-    if (allowed === null) return filter;
-    if (allowed.length === 0) return null;
-    if (filter.departamentoId && !allowed.includes(filter.departamentoId)) return null;
-    return { ...filter, allowedDepartamentoIds: allowed };
   }
 
   async countDocumentsByDossie(
     dossieIds: readonly string[],
     user: JwtPayload,
   ): Promise<Map<string, number>> {
-    const accessScope = await resolveAccessScope(user, this.userDepartmentsService);
-    return this.dossieRepository.countDocumentsByDossie(dossieIds, accessScope);
+    return this.dossieRepository.countDocumentsByDossie(dossieIds, await this.contaAtual.acesso(user));
   }
 
-  // `user` omitido só para recarregar um dossiê já validado na mesma operação; leitura e
-  // escrita a pedido do usuário sempre passam `user`, e fora do escopo dele dá 404.
-  async findOne(id: string, user?: JwtPayload): Promise<Dossie> {
+  /** O que a pessoa pode fazer em cada Dossiê, para as respostas (`acoes`). */
+  async acoesPara(user: JwtPayload): Promise<(dossie: Dossie) => readonly AcaoNoDossie[]> {
+    const acesso = await this.contaAtual.acesso(user);
+    return (dossie) => acoesNoDossie(acesso, dossie);
+  }
+
+  async estaEmInativo({ departamentoId }: Dossie, user: JwtPayload): Promise<boolean> {
+    return estaInativo(await this.contaAtual.acesso(user), departamentoId);
+  }
+
+  private async carregar(id: string): Promise<Dossie> {
     const dossie = await this.dossieRepository.findById(id);
     if (!dossie) throw new NotFoundException('Dossiê não encontrado');
-    if (user) {
-      await this.assertCanAccess(dossie, user);
-    }
     return dossie;
   }
 
+  // Quem não vê recebe 404, como se ele não existisse; quem vê, mas não pode fazer tudo isto, 403.
+  private async carregarPara(
+    acoesDe: (dossie: Dossie) => readonly AcaoNoDossie[],
+    id: string,
+    acesso: Acesso,
+  ): Promise<Dossie> {
+    const dossie = await this.carregar(id);
+    if (!podeNoDossie(acesso, 'VISUALIZAR', dossie)) throw new NotFoundException('Dossiê não encontrado');
+    exigir(acoesDe(dossie), dossie.departamentoId, acesso);
+    return dossie;
+  }
+
+  async findOne(id: string, user: JwtPayload): Promise<Dossie> {
+    return this.carregarPara(() => [], id, await this.contaAtual.acesso(user));
+  }
+
   async create(data: CreateDossieData, user: JwtPayload): Promise<Dossie> {
+    const acesso = await this.contaAtual.acesso(user);
+    exigir(
+      acoesDoPedido(
+        [
+          [true, 'GERENCIAR_DOSSIES'],
+          [mudaDeNivel(data.nivelAcesso, NIVEL_ACESSO.RESTRITO), 'GERENCIAR_NIVEL_ACESSO'],
+        ],
+        'GERENCIAR_DOSSIES',
+      ),
+      data.departamentoId,
+      acesso,
+    );
     assertInteressadoComNome(data.interessadoNome, data.interessadoDocumento);
     // No RED a Classe é opcional (categoria); no GED a classificação é obrigatória.
     if (!data.classeId && !(await this.modoUsoService.permite([MODO_USO.RED]))) {
       throw new BadRequestException('No modo GED, o Dossiê precisa de uma Classe');
-    }
-    if (data.nivelAcesso !== undefined && data.nivelAcesso !== NIVEL_ACESSO.RESTRITO) {
-      await this.nivelAcessoCascata.assertPodeGerenciar(user);
     }
     const department = await this.departmentRepository.findOne({
       where: { id: data.departamentoId },
@@ -186,7 +200,7 @@ export class DossiesService {
 
     let nivelAcesso = data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO;
     if (data.arquivoId) {
-      const arquivo = await this.assertArquivoValido(data.arquivoId, data.departamentoId);
+      const arquivo = await this.assertArquivoValido(data.arquivoId, data.departamentoId, acesso);
       // Sem nível informado, o dossiê herda o do arquivo quando ele é mais restrito.
       nivelAcesso = data.nivelAcesso ?? maisRestrito(NIVEL_ACESSO.RESTRITO, arquivo.nivelAcesso);
       assertNaoMenosRestritoQueOPai(nivelAcesso, arquivo.nivelAcesso, DOSSIE_NO_ARQUIVO);
@@ -200,12 +214,11 @@ export class DossiesService {
   }
 
   async update(id: string, data: UpdateDossieInput, user: JwtPayload): Promise<DossieAtualizado> {
-    const current = await this.findOne(id, user);
+    const acesso = await this.contaAtual.acesso(user);
+    // Antes de qualquer escrita: falte uma permissão, nada do pedido é aplicado.
+    const current = await this.carregarPara((dossie) => acoesExigidas(data, dossie), id, acesso);
     const { nivelAcesso, classeId, ...dados } = data;
     const reclassificar = classeId !== undefined && classeId !== current.classeId;
-    if (reclassificar) {
-      await assertPodeClassificar(user, this.permissionChecker);
-    }
     assertInteressadoComNome(
       data.interessadoNome !== undefined ? data.interessadoNome : current.interessadoNome,
       data.interessadoDocumento !== undefined
@@ -213,11 +226,6 @@ export class DossiesService {
         : current.interessadoDocumento,
     );
     const nivelAlvo = nivelAcesso ?? current.nivelAcesso;
-    if (nivelAlvo !== current.nivelAcesso) {
-      // Antes de qualquer escrita: sem permissão, nada do pedido é aplicado.
-      await this.nivelAcessoCascata.assertPodeGerenciar(user);
-    }
-
     const arquivoAlvoId = data.arquivoId !== undefined ? data.arquivoId : current.arquivoId;
     if (arquivoAlvoId !== current.arquivoId || reclassificar) {
       // Classe e Arquivo decidem a versão fixada e a data de início da contagem.
@@ -226,43 +234,33 @@ export class DossiesService {
     if (arquivoAlvoId) {
       const arquivo =
         data.arquivoId && data.arquivoId !== current.arquivoId
-          ? await this.assertArquivoValido(data.arquivoId, current.departamentoId)
+          ? await this.assertArquivoValido(data.arquivoId, current.departamentoId, acesso)
           : await this.findArquivo(arquivoAlvoId);
       assertNaoMenosRestritoQueOPai(nivelAlvo, arquivo.nivelAcesso, DOSSIE_NO_ARQUIVO);
     }
 
     if (reclassificar) {
-      await this.assertSemDocumentoForaDaCorrente(id);
+      await this.assertSemDocumentoForaDaCorrente(current.id);
     }
     const classificacao = reclassificar
       ? await this.classesService.resolverClassificacao(classeId, current.departamentoId)
-      : null;
+      : undefined;
+    const subiuOuDesceu = nivelAlvo !== current.nivelAcesso;
 
-    let dossie = current;
-    if (classificacao) {
-      await this.dossieRepository.reclassificar(
-        id,
-        classificacao.classeId,
-        classificacao.temporalidadeId,
-      );
-    }
-    if (Object.values(dados).some((value) => value !== undefined)) {
-      dossie = await this.dossieRepository.update(id, dados);
-    } else if (classificacao) {
-      dossie = await this.findOne(id);
-    }
-
-    if (nivelAlvo === current.nivelAcesso) {
-      return { dossie, alteracoesEmCascata: [] };
-    }
-    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoDossie(id, nivelAlvo, user);
-    return { dossie: await this.findOne(id), alteracoesEmCascata };
+    const { dossie, alteracoesEmCascata } = await this.atualizarDossieUseCase.execute(current.id, {
+      dados: trazDados(dados) ? dados : undefined,
+      classificacao,
+      nivelAcesso: subiuOuDesceu ? nivelAlvo : undefined,
+    });
+    if (dossie && !subiuOuDesceu) return { dossie, alteracoesEmCascata };
+    const mudou = subiuOuDesceu || classificacao !== undefined;
+    return { dossie: mudou ? await this.carregar(current.id) : current, alteracoesEmCascata };
   }
 
   // Encerrar inicia a contagem por ENCERRAMENTO_DOSSIE e fixa a versão vigente da
   // Temporalidade da Classe no Dossiê e nos seus documentos da Fase Corrente.
   async encerrar(id: string, user: JwtPayload): Promise<Dossie> {
-    const current = await this.findOne(id, user);
+    const current = await this.carregarPara(() => ['GERENCIAR_DOSSIES'], id, await this.contaAtual.acesso(user));
     if (current.status === DOSSIE_STATUS.ENCERRADO) {
       throw new ConflictException('Dossiê já está encerrado');
     }
@@ -270,22 +268,21 @@ export class DossiesService {
     const temporalidadeId = current.classeId
       ? await this.classesService.temporalidadeVigente(current.classeId)
       : null;
-    return this.dossieRepository.encerrar(id, { dataEncerramento: hojeComoData(), temporalidadeId });
+    return this.dossieRepository.encerrar(current.id, { dataEncerramento: hojeComoData(), temporalidadeId });
   }
 
   // Reabrir cancela a contagem; só vale enquanto todos os documentos estão na Corrente.
   async reabrir(id: string, user: JwtPayload): Promise<Dossie> {
-    const current = await this.findOne(id, user);
+    const current = await this.carregarPara(() => ['GERENCIAR_DOSSIES'], id, await this.contaAtual.acesso(user));
     if (current.status === DOSSIE_STATUS.ABERTO) {
       throw new ConflictException('Dossiê já está aberto');
     }
     await this.assertArquivoAberto(current);
-    if (await this.dossieRepository.temDocumentoForaDaFaseCorrente(id)) {
-      throw new ConflictException(
-        'Só é possível reabrir o Dossiê com todos os documentos na Fase Corrente',
-      );
+    if (await this.dossieRepository.temDocumentoForaDaFaseCorrente(current.id)) {
+      // Não diz quais nem por quê: podem ser Documentos que a pessoa não vê.
+      throw new ConflictException('Este Dossiê guarda itens que não deixam reabri-lo');
     }
-    return this.dossieRepository.reabrir(id);
+    return this.dossieRepository.reabrir(current.id);
   }
 
   // Num Arquivo encerrado, o encerramento do Arquivo vale para o Dossiê: encerrar ou
@@ -309,14 +306,16 @@ export class DossiesService {
   private async assertSemDocumentoForaDaCorrente(id: string): Promise<void> {
     if (await this.dossieRepository.temDocumentoForaDaFaseCorrente(id)) {
       throw new ConflictException(
-        'Dossiê com documento fora da Fase Corrente não pode mudar de Classe',
+        // Sem dizer quais nem por quê, como ao reabrir.
+        'Este Dossiê guarda itens que não deixam mudar a Classe',
       );
     }
   }
 
   // Validação de um Dossiê da fila antes da classificação em lote: as mesmas regras de
-  // trocar a Classe no update (aberto, Arquivo aberto, documentos na Corrente).
-  async assertPodeReceberClasse(dossie: Dossie): Promise<void> {
+  // trocar a Classe no update (permissão, aberto, Arquivo aberto, documentos na Corrente).
+  async assertPodeReceberClasse(dossie: Dossie, user: JwtPayload): Promise<void> {
+    exigir(['CLASSIFICAR'], dossie.departamentoId, await this.contaAtual.acesso(user));
     await this.assertPodeMudarClassificacao(dossie);
     await this.assertSemDocumentoForaDaCorrente(dossie.id);
   }
@@ -325,12 +324,17 @@ export class DossiesService {
   // entrada no mapa = pode receber Classe.
   async impedimentosDeClassificacao(
     dossies: readonly Dossie[],
+    user: JwtPayload,
   ): Promise<ReadonlyMap<string, ImpedimentoClassificacao>> {
+    const acesso = await this.contaAtual.acesso(user);
     const arquivoIds = dossies.flatMap(({ arquivoId }) => (arquivoId === null ? [] : [arquivoId]));
     const arquivosEncerrados = new Set(await this.arquivoRepository.findIdsEncerrados(arquivoIds));
 
     const impedimentos = await Promise.all(
       dossies.map(async (dossie): Promise<ImpedimentoClassificacao | null> => {
+        if (!podeNoDossie(acesso, 'CLASSIFICAR', dossie)) {
+          return IMPEDIMENTO_CLASSIFICACAO.SEM_PERMISSAO;
+        }
         if (dossie.status === DOSSIE_STATUS.ENCERRADO) {
           return IMPEDIMENTO_CLASSIFICACAO.DOSSIE_ENCERRADO;
         }
@@ -338,7 +342,7 @@ export class DossiesService {
           return IMPEDIMENTO_CLASSIFICACAO.ARQUIVO_ENCERRADO;
         }
         return (await this.dossieRepository.temDocumentoForaDaFaseCorrente(dossie.id))
-          ? IMPEDIMENTO_CLASSIFICACAO.FORA_DA_CORRENTE
+          ? IMPEDIMENTO_CLASSIFICACAO.ITENS_DO_DOSSIE
           : null;
       }),
     );
@@ -350,15 +354,42 @@ export class DossiesService {
     );
   }
 
-  // Os documentos saem do Dossiê (FK SET NULL) e voltam à fila Classificar documentos, sem
-  // a Temporalidade que vinha dele. Documento já transferido ou recolhido não volta: 409.
+  // Os documentos saem do Dossiê (FK SET NULL) e voltam à fila Classificar documentos, sem a
+  // Temporalidade que vinha dele. Não sai com um que já foi transferido ou recolhido, nem com um que a
+  // pessoa não vê, e a recusa não diz qual dos dois é.
   async remove(id: string, user: JwtPayload): Promise<void> {
-    const dossie = await this.findOne(id, user);
-    if (await this.dossieRepository.temDocumentoForaDaFaseCorrente(id)) {
-      throw new ConflictException(
-        'Dossiê com documento fora da Fase Corrente não pode ser excluído',
-      );
+    const acesso = await this.contaAtual.acesso(user);
+    const dossie = await this.carregarPara(() => ['GERENCIAR_DOSSIES'], id, acesso);
+    const [foraDaCorrente, oculto] = await Promise.all([
+      this.dossieRepository.temDocumentoForaDaFaseCorrente(dossie.id),
+      this.dossieRepository.temDocumentoOculto(dossie.id, acesso),
+    ]);
+    if (foraDaCorrente || oculto) {
+      throw new ConflictException('Este Dossiê guarda itens que você não pode excluir');
     }
-    return this.dossieRepository.delete(id, dossie.classeId === null ? null : hojeComoData());
+    return this.dossieRepository.delete(dossie.id, dossie.classeId === null ? null : hojeComoData());
   }
+}
+
+function exigir(acoes: readonly AcaoNoDossie[], departamentoId: string, acesso: Acesso): void {
+  exigirAcoes(acoes, {
+    pode: (acao) => podeNoDossie(acesso, acao, { departamentoId }),
+    mensagens: RECUSA,
+    inativo: estaInativo(acesso, departamentoId),
+  });
+}
+
+// Cada parte do pedido, a sua permissão. A Classe e o nível enviados como já estão não exigem nada.
+function acoesExigidas(
+  { nivelAcesso, classeId, ...dados }: UpdateDossieInput,
+  atual: Dossie,
+): readonly AcaoNoDossie[] {
+  return acoesDoPedido(
+    [
+      [trazDados(dados), 'GERENCIAR_DOSSIES'],
+      [classeId !== undefined && classeId !== atual.classeId, 'CLASSIFICAR'],
+      [mudaDeNivel(nivelAcesso, atual.nivelAcesso), 'GERENCIAR_NIVEL_ACESSO'],
+    ],
+    'GERENCIAR_DOSSIES',
+  );
 }

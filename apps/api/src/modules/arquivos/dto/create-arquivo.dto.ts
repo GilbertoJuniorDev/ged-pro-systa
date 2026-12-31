@@ -1,5 +1,4 @@
 import {
-  IsArray,
   IsDateString,
   IsIn,
   IsOptional,
@@ -14,8 +13,10 @@ import {
   type NivelAcesso,
   type SuporteArquivo,
 } from '@ged/database';
+import { NoDepartamentoDto } from '../../acesso/dto/no-departamento.dto';
+import { DepartamentosAdicionais, type DepartamentoAdicionalPedidoDto } from '../../acesso/dto/departamento-adicional.dto';
 
-export class CreateArquivoDto {
+export class CreateArquivoDto extends NoDepartamentoDto {
   @IsString()
   @MinLength(2)
   @MaxLength(150)
@@ -43,13 +44,8 @@ export class CreateArquivoDto {
   @IsDateString({ strict: true })
   readonly dataAbertura?: string;
 
-  @IsUUID()
-  readonly departamentoId!: string;
-
-  @IsOptional()
-  @IsArray()
-  @IsUUID('4', { each: true })
-  readonly departamentoIds?: string[];
+  @DepartamentosAdicionais()
+  readonly departamentosAdicionais?: DepartamentoAdicionalPedidoDto[];
 
   @IsOptional()
   @IsIn(Object.values(NIVEL_ACESSO))

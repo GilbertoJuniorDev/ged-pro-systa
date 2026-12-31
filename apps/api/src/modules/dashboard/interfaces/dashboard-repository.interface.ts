@@ -1,5 +1,5 @@
 import type { DashboardClasseCount, DashboardTipoDocumentalCount } from '@ged/types';
-import type { AccessScope } from '../../documents/access-scope';
+import type { Acesso } from '../../acesso/acesso';
 
 export const DASHBOARD_REPOSITORY = 'DASHBOARD_REPOSITORY';
 
@@ -35,17 +35,10 @@ export interface DashboardDocumentosPorMesRow {
   readonly total: number;
 }
 
-export interface DashboardDepartamentoCountRow {
-  readonly departamentoId: string;
-  readonly departamentoNome: string;
-  readonly totalDocumentos: number;
-}
-
 export interface DashboardFiltro {
-  // null = papel privilegiado (SUPER_ADMIN/ADMIN), sem restrição. Ver `resolveAccessScope`.
-  readonly accessScope: AccessScope | null;
-  // Sem ele, conta tudo o que o usuário vê.
-  readonly departamentoId?: string;
+  // De quem é o Dashboard: conta só o que a pessoa vê.
+  readonly acesso: Acesso;
+  readonly departamentoId: string;
 }
 
 // Cada contagem usa o predicado da lista correspondente (`aplicarFiltroDe…`), então o número é
@@ -61,6 +54,13 @@ export interface IDashboardRepository {
   countArquivos(filtro: DashboardFiltro): Promise<number>;
   // Itens da fila Classificar documentos: Dossiês sem Classe + Documentos avulsos sem Classe.
   countPendentesClassificacao(filtro: DashboardFiltro): Promise<number>;
+  // Para a seleção de departamento: countVencidos e countPendentesClassificacao de vários de uma vez,
+  // numa só consulta por lista. Cada departamento pedido vem no mapa.
+  countVencidosPorDepartamento(acesso: Acesso, departamentoIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
+  countPendentesClassificacaoPorDepartamento(
+    acesso: Acesso,
+    departamentoIds: readonly string[],
+  ): Promise<ReadonlyMap<string, number>>;
   // Ver `../documents/ciclo-de-vida-sql.ts`.
   countAptosTransferencia(filtro: DashboardFiltro): Promise<number>;
   countAguardandoDestinacao(filtro: DashboardFiltro): Promise<number>;
@@ -74,8 +74,4 @@ export interface IDashboardRepository {
     filtro: DashboardFiltro,
     desdeMes: string,
   ): Promise<DashboardDocumentosPorMesRow[]>;
-  // Sempre sem escopo — a rota que consome este método já é ADMIN/SUPER_ADMIN-only.
-  countPorDepartamento(): Promise<DashboardDepartamentoCountRow[]>;
-  countUsuariosAtivos(): Promise<number>;
-  countDepartamentos(): Promise<number>;
 }

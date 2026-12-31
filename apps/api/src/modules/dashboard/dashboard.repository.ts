@@ -1,32 +1,30 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository, SelectQueryBuilder } from 'typeorm';
+import type { ObjectLiteral, Repository, SelectQueryBuilder } from 'typeorm';
 import {
   NIVEL_ACESSO,
   Arquivo,
   Classe,
-  Department,
   DESTINACAO_FINAL,
   Document,
   DOCUMENT_FASE,
   Dossie,
-  User,
 } from '@ged/database';
 import type { NivelAcesso, DestinacaoFinal, DocumentFase } from '@ged/database';
 import { FILTRO_VALIDADE } from '@ged/types';
 import { FUSO_DA_INSTANCIA } from '@ged/utils';
+import type { Acesso } from '../acesso/acesso';
 import { aplicarFiltroDeArquivos } from '../arquivos/filtro-arquivos';
 import {
   aguardandoDestinacaoSqlFragment,
   cicloDeVidaSqlParams,
 } from '../documents/ciclo-de-vida-sql';
-import { aplicarFiltroDeDocumentos } from '../documents/filtro-documentos';
-import type { DocumentQueryFilter } from '../documents/interfaces/document-repository.interface';
+import { aplicarFiltroDeDocumentos, DEPARTAMENTOS_DO_DOCUMENTO_SQL } from '../documents/filtro-documentos';
+import type { ConsultaDeDocumentos } from '../documents/interfaces/document-repository.interface';
 import { aplicarFiltroDeDossies } from '../dossies/filtro-dossies';
 import type {
   DashboardClasseCounts,
   DashboardNivelAcessoCounts,
-  DashboardDepartamentoCountRow,
   DashboardDestinacaoFinalCounts,
   DashboardDocumentosPorMesRow,
   DashboardFaseCounts,
@@ -68,10 +66,17 @@ interface CriadosPorMesRow {
   readonly total: string;
 }
 
-interface PorDepartamentoRow {
-  readonly departamentoId: string;
-  readonly departamentoNome: string;
-  readonly totalDocumentos: string;
+/** O total de cada departamento, pela coluna `departamento_id` do alias. A chave nula são os itens sem departamento. */
+async function porDepartamento<T extends ObjectLiteral>(
+  qb: SelectQueryBuilder<T>,
+  alias: string,
+): Promise<ReadonlyMap<string | null, number>> {
+  const rows = await qb
+    .select(`${alias}.departamento_id`, 'departamentoId')
+    .addSelect('COUNT(*)', 'total')
+    .groupBy(`${alias}.departamento_id`)
+    .getRawMany<{ readonly departamentoId: string | null; readonly total: string }>();
+  return new Map(rows.map(({ departamentoId, total }) => [departamentoId, Number(total)]));
 }
 
 @Injectable()
@@ -81,16 +86,12 @@ export class DashboardRepository implements IDashboardRepository {
     private readonly documentRepo: Repository<Document>,
     @InjectRepository(Arquivo)
     private readonly arquivoRepo: Repository<Arquivo>,
-    @InjectRepository(Department)
-    private readonly departmentRepo: Repository<Department>,
-    @InjectRepository(User)
-    private readonly userRepo: Repository<User>,
     @InjectRepository(Dossie)
     private readonly dossieRepo: Repository<Dossie>,
   ) {}
 
-  // Os Documentos da lista correspondente: fora da Lixeira, no departamento e no escopo do usuário.
-  private documentos(filtro: DocumentQueryFilter): SelectQueryBuilder<Document> {
+  // Os Documentos da lista correspondente: fora da Lixeira, no departamento e que a pessoa vê.
+  private documentos(filtro: ConsultaDeDocumentos): SelectQueryBuilder<Document> {
     const qb = this.documentRepo
       .createQueryBuilder('document')
       .leftJoin('document.dossie', 'dossie');
@@ -216,23 +217,20 @@ export class DashboardRepository implements IDashboardRepository {
     };
   }
 
-  countArquivos({ accessScope, departamentoId }: DashboardFiltro): Promise<number> {
+  countArquivos(filtro: DashboardFiltro): Promise<number> {
     const qb = this.arquivoRepo.createQueryBuilder('arquivo');
-    aplicarFiltroDeArquivos(qb, {
-      departamentoId,
-      allowedDepartamentoIds: accessScope?.userDepartamentoIds,
-    });
+    aplicarFiltroDeArquivos(qb, filtro);
     return qb.getCount();
   }
 
   // As duas listas da fila Classificar documentos: Documentos avulsos sem Classe, inclusive os sem
   // departamento, e Dossiês sem Classe. Documento em Dossiê sem Classe conta pelo Dossiê.
   async countPendentesClassificacao(filtro: DashboardFiltro): Promise<number> {
-    const { accessScope, departamentoId } = filtro;
+    const { acesso, departamentoId } = filtro;
     const dossies = this.dossieRepo.createQueryBuilder('dossie');
     aplicarFiltroDeDossies(dossies, {
       departamentoId,
-      allowedDepartamentoIds: accessScope?.userDepartamentoIds,
+      acesso,
       semClasse: true,
     });
     const [avulsos, semClasse] = await Promise.all([
@@ -247,12 +245,53 @@ export class DashboardRepository implements IDashboardRepository {
     return avulsos + semClasse;
   }
 
+  // As mesmas condições de countVencidos, agrupadas: uma consulta para todos os departamentos. O compartilhado
+  // conta em cada um em que é listado.
+  countVencidosPorDepartamento(
+    acesso: Acesso,
+    departamentoIds: readonly string[],
+  ): Promise<ReadonlyMap<string, number>> {
+    return porDepartamento(
+      this.documentos({ acesso, validade: FILTRO_VALIDADE.VENCIDOS }).innerJoin(
+        DEPARTAMENTOS_DO_DOCUMENTO_SQL,
+        'onde',
+        'onde.document_id = document.id AND onde.departamento_id = ANY(:pendenciasDeptos)',
+        { pendenciasDeptos: departamentoIds },
+      ),
+      'onde',
+    ).then((totais) => new Map(departamentoIds.map((id) => [id, totais.get(id) ?? 0])));
+  }
+
+  // As mesmas condições de countPendentesClassificacao, agrupadas. O Documento sem departamento está na
+  // fila de todos, e soma em cada um.
+  async countPendentesClassificacaoPorDepartamento(
+    acesso: Acesso,
+    departamentoIds: readonly string[],
+  ): Promise<ReadonlyMap<string, number>> {
+    const dossies = this.dossieRepo.createQueryBuilder('dossie');
+    aplicarFiltroDeDossies(dossies, { acesso, semClasse: true });
+    dossies.andWhere('dossie.departamento_id = ANY(:pendenciasDeptos)', { pendenciasDeptos: departamentoIds });
+    const avulsos = this.documentos({ acesso, semDossie: true, semClasse: true }).andWhere(
+      '(document.departamento_id = ANY(:pendenciasDeptos) OR document.departamento_id IS NULL)',
+      { pendenciasDeptos: departamentoIds },
+    );
+    const [deDossies, deAvulsos] = await Promise.all([
+      porDepartamento(dossies, 'dossie'),
+      porDepartamento(avulsos, 'document'),
+    ]);
+    const semDepartamento = deAvulsos.get(null) ?? 0;
+    return new Map(
+      departamentoIds.map((id) => [id, (deDossies.get(id) ?? 0) + (deAvulsos.get(id) ?? 0) + semDepartamento]),
+    );
+  }
+
   countAptosTransferencia(filtro: DashboardFiltro): Promise<number> {
     return this.documentos({ ...filtro, aptoTransferencia: true }).getCount();
   }
 
+  // Pendência da Gestão documental, como as filas: só no departamento dono.
   countAguardandoDestinacao(filtro: DashboardFiltro): Promise<number> {
-    return this.documentos(filtro)
+    return this.documentos({ ...filtro, soDoDono: true })
       .andWhere(aguardandoDestinacaoSqlFragment(), cicloDeVidaSqlParams())
       .getCount();
   }
@@ -292,30 +331,5 @@ export class DashboardRepository implements IDashboardRepository {
 
     const rows = await qb.getRawMany<CriadosPorMesRow>();
     return rows.map((row) => ({ mes: row.mes, total: Number(row.total) }));
-  }
-
-  async countPorDepartamento(): Promise<DashboardDepartamentoCountRow[]> {
-    const rows = await this.documentos({})
-      .innerJoin('document.departamento', 'department')
-      .select('department.id', 'departamentoId')
-      .addSelect('department.nome', 'departamentoNome')
-      .addSelect('COUNT(document.id)', 'totalDocumentos')
-      .groupBy('department.id')
-      .addGroupBy('department.nome')
-      .getRawMany<PorDepartamentoRow>();
-
-    return rows.map((row) => ({
-      departamentoId: row.departamentoId,
-      departamentoNome: row.departamentoNome,
-      totalDocumentos: Number(row.totalDocumentos),
-    }));
-  }
-
-  countUsuariosAtivos(): Promise<number> {
-    return this.userRepo.count({ where: { isActive: true } });
-  }
-
-  countDepartamentos(): Promise<number> {
-    return this.departmentRepo.count();
   }
 }

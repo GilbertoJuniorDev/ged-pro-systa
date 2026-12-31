@@ -12,7 +12,7 @@ import {
 } from '@ged/types';
 import { dataHoraNoFusoDaInstancia, THEME_MODES } from '@ged/utils';
 
-import { pedirPelaSessao } from './support/api';
+import { departamentoDaSessao, deTodosOsDepartamentos, pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
@@ -44,7 +44,7 @@ const pedir = <T>(method: string, caminho: string, data?: unknown): Promise<T | 
 async function criados(nome = MARCA): Promise<readonly DocumentDto[]> {
   const pagina = await pedir<PaginatedResult<DocumentDto>>(
     'GET',
-    `/documents?limit=100&search=${encodeURIComponent(nome)}`,
+    `/documents?departamentoId=${await departamentoDaSessao(context)}&limit=100&search=${encodeURIComponent(nome)}`,
   );
   return pagina?.data ?? [];
 }
@@ -65,7 +65,12 @@ async function anexar(name: string, mimeType = 'application/pdf', buffer = Buffe
 
 /** Formulário novo com tudo o que é obrigatório, menos onde guardar. */
 async function comecar(titulo: string): Promise<void> {
+  // Anexar antes de a tela estar viva se perde: os Tipos documentais só são pedidos por ela.
+  // Sai da tela anterior antes de esperar: um pedido dela ainda em curso contaria como o da nova.
+  await page.goto('about:blank');
+  const viva = page.waitForResponse((r) => r.url().startsWith(apiUrl) && r.url().includes('/tipos-documentais'));
   await page.goto('/documents/upload');
+  await viva;
   await anexar(`${titulo}.pdf`);
   await expect(nome()).toHaveValue(titulo);
   await escolher(/^Tipo documental/, /./);
@@ -129,7 +134,13 @@ test.afterAll(async () => {
     if (apiUrl) {
       // No GED a exclusão é um pedido, que outra pessoa decide: a direta é a do RED.
       await modo?.ensure(MODO_USO.RED);
-      for (const { id } of await criados()) await pedir('DELETE', `/documents/${id}`, { motivo: 'Criado pelo e2e' });
+      // O último teste troca de departamento, e os documentos dos outros testes ficaram no de antes.
+      const deixados = await deTodosOsDepartamentos<DocumentDto>(
+        (rota) => pedirPelaSessao(context, apiUrl + rota, { method: 'GET' }),
+        '/documents',
+        `&search=${encodeURIComponent(MARCA)}`,
+      );
+      for (const { id } of deixados) await pedir('DELETE', `/documents/${id}`, { motivo: 'Criado pelo e2e' });
     }
   } finally {
     await modo?.restore();
@@ -139,10 +150,7 @@ test.afterAll(async () => {
 
 test('GED: num Dossiê achado pelo Arquivo, com a Classe herdada, até o comprovante e o Detalhe', async () => {
   test.setTimeout(240_000);
-  const sessao = (await (await context.request.get('/api/auth/session')).json()) as {
-    user: { selectedDepartmentId: string };
-  };
-  const departamento = sessao.user.selectedDepartmentId;
+  const departamento = await departamentoDaSessao(context);
   const dossies = await pedir<PaginatedResult<DossieDto>>(
     'GET',
     `/dossies?limit=100&status=ABERTO&departamentoId=${departamento}`,

@@ -5,7 +5,7 @@ import type { PortalAppearance } from '@ged/database';
 import { PortalAppearanceController } from './portal-appearance.controller';
 import { PortalAppearanceService } from './portal-appearance.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { PermissaoDaEmpresaGuard } from '../acesso/exige-permissao';
 
 const mockSetting = (overrides: Partial<PortalAppearance> = {}): PortalAppearance =>
   ({
@@ -22,7 +22,7 @@ const mockSetting = (overrides: Partial<PortalAppearance> = {}): PortalAppearanc
     ...overrides,
   }) as unknown as PortalAppearance;
 
-const user: JwtPayload = { sub: 'user-1', email: 'admin@ged.local', role: 'ADMIN' };
+const user: JwtPayload = { sub: 'user-1', email: 'admin@ged.local', superAdmin: false };
 
 describe('PortalAppearanceController', () => {
   let controller: PortalAppearanceController;
@@ -45,7 +45,7 @@ describe('PortalAppearanceController', () => {
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: () => true })
-      .overrideGuard(PermissionsGuard)
+      .overrideGuard(PermissaoDaEmpresaGuard)
       .useValue({ canActivate: () => true })
       .compile();
 

@@ -6,8 +6,8 @@ import type { DocumentDto } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { useDownloadDocument } from '@/hooks/use-documents';
 import { useModoUso } from '@/hooks/use-modo-uso';
-import { usePermissions } from '@/hooks/use-permissions';
 import { ActionMenu } from '@/components/ui/action-menu';
+import { rotuloAlterarClassificacao, soMudaAClasse } from '@/components/documents/atos-de-classificacao';
 import { ExclusaoPendenteBadge } from '@/components/documents/exclusao-pendente-badge';
 
 export type JanelaDoCabecalho = 'nivel-de-acesso' | 'classificacao' | 'excluir' | 'cancelar-pedido';
@@ -23,16 +23,15 @@ const SECUNDARIO = `min-h-11 cursor-pointer rounded-pill border border-border px
 /** O que é o Documento, a entrada dele no sistema e os atos que a pessoa pode fazer. */
 export function DocumentCabecalho({ document, onOpen }: Props) {
   const baixar = useDownloadDocument();
-  const { hasPermission } = usePermissions();
   const { isGed } = useModoUso();
   const { user } = useAuth();
   const { exclusaoPendente } = document;
 
-  // A API exige a permissão E o alcance de escrita sobre este documento (`podeAlterar`).
-  const pode = (permissao: string): boolean => document.podeAlterar === true && hasPermission(permissao);
+  const { acoes = [] } = document;
+  const podeExcluir = acoes.includes('EXCLUIR');
   // Só quem pediu desiste do pedido; os demais o recusam em Exclusões pendentes.
   const podeCancelar =
-    pode('DOCUMENTS_DELETE') && exclusaoPendente !== null && exclusaoPendente.solicitadaPor === (user?.id ?? user?.sub);
+    podeExcluir && exclusaoPendente !== null && exclusaoPendente.solicitadaPor === (user?.id ?? user?.sub);
 
   return (
     <header className="mb-6 flex flex-col gap-4 rounded-card border border-border glass p-4 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
@@ -52,25 +51,26 @@ export function DocumentCabecalho({ document, onOpen }: Props) {
         )}
       </div>
 
-      <div role="group" aria-label="Ações do documento" className="flex flex-wrap items-center gap-2 lg:max-w-md lg:shrink-0 lg:justify-end">
-        <button
-          type="button"
-          onClick={() => baixar.mutate({ id: document.id, filename: document.arquivoNome })}
-          disabled={baixar.isPending}
-          className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
-        >
-          <Download className="size-4" aria-hidden="true" />
-          Baixar
-        </button>
-        {/* Mudar o nível é uma alteração do documento: a API pede as duas permissões. */}
-        {pode('DOCUMENTS_MANAGE_CONFIDENTIALITY') && hasPermission('DOCUMENTS_EDIT') && (
+      <div role="group" aria-label="Ações do documento" className="flex flex-wrap items-center gap-2 empty:hidden lg:max-w-md lg:shrink-0 lg:justify-end">
+        {acoes.includes('BAIXAR') && (
+          <button
+            type="button"
+            onClick={() => baixar.mutate({ id: document.id, filename: document.arquivoNome })}
+            disabled={baixar.isPending}
+            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-pill bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
+          >
+            <Download className="size-4" aria-hidden="true" />
+            Baixar
+          </button>
+        )}
+        {acoes.includes('GERENCIAR_NIVEL_ACESSO') && (
           <button type="button" onClick={() => onOpen('nivel-de-acesso')} className={SECUNDARIO}>
             Alterar nível de acesso
           </button>
         )}
-        {pode('DOCUMENTS_EDIT') && (
+        {(acoes.includes('EDITAR_DOCUMENTOS') || soMudaAClasse(document)) && (
           <button type="button" onClick={() => onOpen('classificacao')} className={SECUNDARIO}>
-            Alterar classificação
+            {rotuloAlterarClassificacao(document, isGed)}
           </button>
         )}
         {podeCancelar && (
@@ -83,7 +83,7 @@ export function DocumentCabecalho({ document, onOpen }: Props) {
           target={document.nome}
           actions={[
             // No GED a exclusão direta não existe: pede-se a exclusão, que outro usuário aprova.
-            pode('DOCUMENTS_DELETE') &&
+            podeExcluir &&
               exclusaoPendente === null && {
                 label: isGed ? 'Pedir exclusão' : 'Excluir',
                 icon: Trash2,

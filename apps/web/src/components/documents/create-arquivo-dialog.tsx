@@ -7,6 +7,7 @@ import { SUPORTE_ARQUIVO } from '@/types';
 import { useCreateArquivo } from '@/hooks/use-arquivos';
 import { useActiveDepartment } from '@/hooks/use-active-department';
 import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
 import { Dialog } from '@/components/ui/dialog';
 import { ArquivoFields } from './arquivo-fields';
 import { arquivoPayload, arquivoSchema, type ArquivoFormData } from './arquivo-form';
@@ -21,6 +22,7 @@ export function CreateArquivoDialog({ onClose }: Props) {
   const create = useCreateArquivo();
   const { user } = useAuth();
   const { departmentId } = useActiveDepartment();
+  const podeMudarNivel = usePermissions().temNoDepartamento('GERENCIAR_NIVEL_ACESSO');
   const form = useForm<ArquivoFormData>({
     resolver: zodResolver(arquivoSchema),
     // Por padrão quem cadastra responde pelo Arquivo, aberto hoje.
@@ -29,7 +31,7 @@ export function CreateArquivoDialog({ onClose }: Props) {
       descricao: '',
       responsavelId: user?.id ?? '',
       dataAbertura: hojeNoFusoDaInstancia(),
-      departamentoIds: [],
+      departamentosAdicionais: [],
       nivelAcesso: undefined,
       suporte: SUPORTE_ARQUIVO.FISICO,
       enderecamentoId: '',
@@ -58,7 +60,11 @@ export function CreateArquivoDialog({ onClose }: Props) {
         <DepartamentoField label="Departamento (dono)" />
         <CodigoPrevisto />
       </div>
-      <ArquivoFields form={form} departamentoId={departmentId} />
+      <ArquivoFields
+        form={form}
+        departamentoId={departmentId}
+        pode={{ dados: true, departamentos: true, nivelAcesso: podeMudarNivel }}
+      />
     </Dialog>
   );
 }

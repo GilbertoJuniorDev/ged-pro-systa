@@ -2,18 +2,30 @@
 
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { DossieDto } from '@/types';
+import { ARQUIVO_STATUS, DOSSIE_STATUS, type DossieDto } from '@/types';
 import { useUpdateDossie } from '@/hooks/use-dossies';
 import { useDepartmentName } from '@/hooks/use-active-department';
 import { Dialog } from '@/components/ui/dialog';
 import { DepartamentoField } from './departamento-field';
-import { DossieFields } from './dossie-fields';
+import { DossieFields, type PodeNoDossie } from './dossie-fields';
 import { dossieSchema, type DossieFormData } from './dossie-form';
 import { interessadoDoDto, somenteDigitos } from './interessado-fields';
 
 interface Props {
   readonly dossie: DossieDto;
   readonly onClose: () => void;
+}
+
+function nomeDoArquivo({ arquivo, arquivoId }: DossieDto): string {
+  if (arquivo) return `${arquivo.codigo} — ${arquivo.nome}`;
+  return arquivoId ? 'Arquivo atual' : 'Nenhum (dossiê avulso)';
+}
+
+/** Por que a API não muda a Classe nem o Arquivo deste Dossiê. */
+function motivoDoEncerramento({ status, arquivo }: DossieDto): string | undefined {
+  if (status === DOSSIE_STATUS.ENCERRADO) return 'Dossiê encerrado: reabra o Dossiê para mudar.';
+  if (arquivo?.status === ARQUIVO_STATUS.ENCERRADO) return 'Arquivo encerrado: reabra o Arquivo para mudar.';
+  return undefined;
 }
 
 export function EditDossieDialog({ dossie, onClose }: Props) {
@@ -31,21 +43,33 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
     },
   });
 
+  const motivo = motivoDoEncerramento(dossie);
+  const pode: PodeNoDossie = {
+    dados: dossie.acoes.includes('GERENCIAR_DOSSIES'),
+    classe: !motivo && dossie.acoes.includes('CLASSIFICAR'),
+    nivelAcesso: dossie.acoes.includes('GERENCIAR_NIVEL_ACESSO'),
+  };
+
   function onSubmit(data: DossieFormData) {
+    // Um pedido sem mudança é de quem gerencia os Dossiês.
+    if (!pode.dados && !form.formState.isDirty) return onClose();
     update.mutate(
       {
         id: dossie.id,
-        // Sem departamento: editar nunca muda o do Dossiê.
+        // Só o que a pessoa pode mudar. Sem departamento: editar nunca muda o do Dossiê.
         payload: {
-          nome: data.nome,
-          descricao: data.descricao || null,
-          arquivoId: data.arquivoId || null,
+          ...(pode.dados && {
+            nome: data.nome,
+            descricao: data.descricao || null,
+            arquivoId: data.arquivoId || null,
+            // Vazio limpa o Interessado.
+            interessadoNome: data.interessado.interessadoNome.trim() || null,
+            interessadoDocumento: somenteDigitos(data.interessado.interessadoDocumento) || null,
+          }),
           // Só reenvia a Classe quando muda: reclassificar refixa a Temporalidade.
-          classeId: data.classeId && data.classeId !== dossie.classeId ? data.classeId : undefined,
-          nivelAcesso: data.nivelAcesso,
-          // Vazio limpa o Interessado.
-          interessadoNome: data.interessado.interessadoNome.trim() || null,
-          interessadoDocumento: somenteDigitos(data.interessado.interessadoDocumento) || null,
+          classeId:
+            pode.classe && data.classeId && data.classeId !== dossie.classeId ? data.classeId : undefined,
+          nivelAcesso: pode.nivelAcesso ? data.nivelAcesso : undefined,
         },
       },
       { onSuccess: onClose },
@@ -63,7 +87,13 @@ export function EditDossieDialog({ dossie, onClose }: Props) {
       isDirty={form.formState.isDirty}
     >
       <DepartamentoField nome={nomeDepartamento(dossie.departamentoId) ?? '—'} />
-      <DossieFields form={form} departamentoId={dossie.departamentoId} isEdicao />
+      <DossieFields
+        form={form}
+        departamentoId={dossie.departamentoId}
+        pode={pode}
+        encerrado={motivo ? { arquivo: nomeDoArquivo(dossie), motivo } : undefined}
+        isEdicao
+      />
     </Dialog>
   );
 }

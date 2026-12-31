@@ -8,7 +8,6 @@ import { APP_GUARD, Reflector } from '@nestjs/core';
 import type { TipoDocumental } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -18,6 +17,7 @@ import {
   TIPO_DOCUMENTAL_REPOSITORY,
 } from '@/modules/tipos-documentais/tipos-documentais.service';
 import { InMemoryTipoDocumentalRepository } from '../fakes/tipos-documentais.fakes';
+import { bancoComPermissoes, contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
@@ -26,8 +26,8 @@ describe('Tipos documentais (integration)', () => {
   let jwtService: JwtService;
   let tipos: InMemoryTipoDocumentalRepository;
 
-  function token(role: 'ADMIN' | 'VIEWER' = 'ADMIN'): string {
-    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role })}`;
+  function token(quem: 'gestora' | 'leitora' = 'gestora'): string {
+    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local' })}`;
   }
 
   function http(): ReturnType<typeof request> {
@@ -58,8 +58,9 @@ describe('Tipos documentais (integration)', () => {
         { provide: TIPO_DOCUMENTAL_REPOSITORY, useValue: tipos },
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
         JwtStrategy,
+        contaDoToken,
         Reflector,
-        RolesGuard,
+        bancoComPermissoes({ gestora: ['GERENCIAR_ENDERECAMENTO_TIPOS'], leitora: [] }),
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -99,28 +100,28 @@ describe('Tipos documentais (integration)', () => {
 
     const { body } = await http()
       .get('/tipos-documentais')
-      .set('Authorization', token('VIEWER'))
+      .set('Authorization', token('leitora'))
       .expect(200);
 
     expect(body.data).toEqual([expect.objectContaining({ nome: 'Ofício' })]);
   });
 
-  it('should refuse writes from a non-administrador', async () => {
+  it('should refuse writes from who does not manage tipos documentais', async () => {
     const tipo = await criar({ nome: 'Ofício' });
 
     await http()
       .post('/tipos-documentais')
-      .set('Authorization', token('VIEWER'))
+      .set('Authorization', token('leitora'))
       .send({ nome: 'Contrato' })
       .expect(403);
     await http()
       .patch(`/tipos-documentais/${tipo.id}`)
-      .set('Authorization', token('VIEWER'))
+      .set('Authorization', token('leitora'))
       .send({ nome: 'Memorando' })
       .expect(403);
     await http()
       .delete(`/tipos-documentais/${tipo.id}`)
-      .set('Authorization', token('VIEWER'))
+      .set('Authorization', token('leitora'))
       .expect(403);
   });
 

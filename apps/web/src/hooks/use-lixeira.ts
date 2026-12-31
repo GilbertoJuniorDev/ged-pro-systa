@@ -15,8 +15,9 @@ interface PaginatedLixeira {
 }
 
 interface LixeiraParams {
-  readonly departamentoId?: string;
-  /** Junto com `departamentoId`: traz também os Documentos sem departamento. */
+  /** Sem ele, não há consulta: a API o exige. */
+  readonly departamentoId: string | undefined;
+  /** Traz também os Documentos sem departamento. */
   readonly incluirSemDepartamento?: boolean;
   readonly search?: string;
   readonly page?: number;
@@ -32,7 +33,7 @@ export function useLixeira({
   page,
   limit,
   enabled = true,
-}: LixeiraParams = {}) {
+}: LixeiraParams) {
   const { data: session } = useSession();
   const token = session?.user?.accessToken;
   const params = new URLSearchParams();
@@ -47,7 +48,7 @@ export function useLixeira({
     queryKey: ['lixeira', { departamentoId, incluirSemDepartamento, search, page, limit }],
     queryFn: () =>
       apiClient.get<PaginatedLixeira>(`/documents/lixeira${query ? `?${query}` : ''}`, { token }),
-    enabled: !!token && enabled,
+    enabled: !!token && !!departamentoId && enabled,
   });
 }
 

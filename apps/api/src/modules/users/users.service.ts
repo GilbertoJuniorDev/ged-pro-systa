@@ -1,17 +1,18 @@
-import { BadRequestException, Injectable, Inject, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { ROLE, RefreshToken } from '@ged/database';
-import type { User } from '@ged/database';
-import type { Role } from '@ged/types';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Inject, NotFoundException } from '@nestjs/common';
+import type { EntityManager } from 'typeorm';
+import { RefreshToken, User } from '@ged/database';
+import type { AcaoNaConta, JwtPayload } from '@ged/types';
+import { lerAcesso, type Acesso } from '../acesso/acesso';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import type {
-  IUserRepository,
-  CreateUserData,
-  UpdateUserData,
-} from './interfaces/user-repository.interface';
+import { novoConvite } from '../convites/codigo-do-convite';
+import { lerModoUso } from '../modo-uso/ler-modo-uso';
+import { MudancaDeContasService } from '../perfis/concessao/mudanca-de-contas.service';
+import { nomesDasPermissoes, permissoesQueFaltamParaAgirNaConta } from '../perfis/concessao/regras-de-concessao';
+import type { IUserRepository } from './interfaces/user-repository.interface';
 
 export const USER_REPOSITORY = 'USER_REPOSITORY';
+
+type QuemVe = Pick<JwtPayload, 'superAdmin'>;
 
 @Injectable()
 export class UsersService {
@@ -19,8 +20,7 @@ export class UsersService {
     @Inject(USER_REPOSITORY)
     private readonly userRepository: IUserRepository,
     private readonly auditLogsService: AuditLogsService,
-    @InjectRepository(RefreshToken)
-    private readonly refreshTokenRepo: Repository<RefreshToken>,
+    private readonly mudancaDeContas: MudancaDeContasService,
   ) {}
 
   findByEmail(email: string): Promise<User | null> {
@@ -31,60 +31,98 @@ export class UsersService {
     return this.userRepository.findById(id);
   }
 
-  async findAll(currentUserRole: Role): Promise<User[]> {
+  async findAll(quemVe: QuemVe): Promise<User[]> {
     const users = await this.userRepository.findAll();
-    if (currentUserRole !== ROLE.SUPER_ADMIN) {
-      return users.filter((user) => user.role !== ROLE.SUPER_ADMIN);
-    }
-    return users;
+    return users.filter((user) => this.podeVer(quemVe, user));
   }
 
-  create(data: CreateUserData): Promise<User> {
-    return this.userRepository.create(data);
-  }
-
-  updatePassword(id: string, passwordHash: string): Promise<void> {
-    return this.userRepository.updatePassword(id, passwordHash);
-  }
-
-  async update(id: string, data: UpdateUserData): Promise<User> {
+  /** Nulo também para quem a lista não mostra. */
+  async findVisivel(id: string, quemVe: QuemVe): Promise<User | null> {
     const user = await this.userRepository.findById(id);
-    if (!user) throw new NotFoundException('Usuário não encontrado');
-    return this.userRepository.update(id, data);
+    return user && this.podeVer(quemVe, user) ? user : null;
+  }
+
+  registrarAcesso(id: string): Promise<void> {
+    return this.userRepository.registrarAcesso(id);
+  }
+
+  /** Troca o Convite por um novo; o link anterior deixa de valer. O código só pode ir para o e-mail. */
+  async renovarConvite(id: string, currentUserId: string): Promise<{ readonly user: User; readonly codigo: string }> {
+    const { codigo, campos } = novoConvite();
+    const user = await this.mudancaDeContas.executar(currentUserId, async (manager, autor) => {
+      const alvo = await this.exigirAlvo(manager, autor, id);
+      await this.exigirPoderAgirNaConta(manager, 'convidar', autor, alvo);
+      // O critério confere de novo: a pessoa pode estar aceitando o Convite agora mesmo.
+      const { affected } = await manager.update(User, { id: alvo.id, isActive: true, convitePendente: true }, campos);
+      if (affected !== 1) {
+        throw new ConflictException(
+          alvo.isActive ? 'Esta pessoa já aceitou o Convite' : 'Ative o usuário antes de reenviar o Convite',
+        );
+      }
+      return alvo;
+    });
+    return { user, codigo };
   }
 
   async remove(id: string, currentUserId: string): Promise<void> {
-    if (id === currentUserId) {
-      throw new BadRequestException('Não é possível excluir o próprio usuário');
-    }
-    const user = await this.userRepository.findById(id);
-    if (!user) throw new NotFoundException('Usuário não encontrado');
-    if (user.role === ROLE.SUPER_ADMIN) {
-      throw new BadRequestException('Não é possível remover/desativar o Super Admin');
-    }
+    // Antes da trava: dentro dela, só o `manager` lê, para não pedir outra conexão ao pool.
     const hasActions = await this.auditLogsService.hasLogsByUser(id);
-    if (hasActions) {
-      throw new BadRequestException(
-        'Usuário possui ações registradas no sistema. Use a desativação em vez da exclusão.',
-      );
-    }
-    return this.userRepository.remove(id);
+    await this.mudancaDeContas.executar(currentUserId, async (manager, autor) => {
+      const alvo = await this.exigirAlvo(manager, autor, id);
+      if (alvo.id === autor.usuarioId) {
+        throw new BadRequestException('Não é possível excluir o próprio usuário');
+      }
+      await this.exigirPoderAgirNaConta(manager, 'excluir', autor, alvo);
+      if (hasActions) {
+        throw new BadRequestException(
+          'Usuário possui ações registradas no sistema. Use a desativação em vez da exclusão.',
+        );
+      }
+      await manager.delete(User, { id });
+    });
   }
 
   async setActive(id: string, isActive: boolean, currentUserId: string): Promise<User> {
-    if (id === currentUserId) {
-      throw new BadRequestException('Não é possível alterar o status do próprio usuário');
-    }
-    const user = await this.userRepository.findById(id);
-    if (!user) throw new NotFoundException('Usuário não encontrado');
-    if (user.role === ROLE.SUPER_ADMIN) {
+    const user = await this.mudancaDeContas.executar(currentUserId, async (manager, autor) => {
+      const alvo = await this.exigirAlvo(manager, autor, id);
+      if (alvo.id === autor.usuarioId) {
+        throw new BadRequestException('Não é possível alterar o status do próprio usuário');
+      }
+      await this.exigirPoderAgirNaConta(manager, isActive ? 'ativar' : 'desativar', autor, alvo);
+      await manager.update(User, { id }, { isActive });
+      // Ao desativar, revoga todas as sessões ativas do usuário
+      if (!isActive) await manager.delete(RefreshToken, { userId: id });
+      return alvo;
+    });
+    return { ...user, isActive };
+  }
+
+  /** A conta da Systa só aparece para ela. */
+  private podeVer(quemVe: QuemVe, { superAdmin }: User): boolean {
+    return quemVe.superAdmin || !superAdmin;
+  }
+
+  private async exigirPoderAgirNaConta(
+    manager: EntityManager,
+    acao: AcaoNaConta,
+    autor: Acesso,
+    alvo: User,
+  ): Promise<void> {
+    const acessoDoAlvo = await lerAcesso(manager, alvo.id);
+    const faltam = acessoDoAlvo ? permissoesQueFaltamParaAgirNaConta(acao, autor, acessoDoAlvo) : [];
+    if (faltam.length === 0) return;
+    throw new ForbiddenException(
+      `Você não pode agir na conta de ${alvo.name}, que tem permissões que você não tem: ${nomesDasPermissoes(faltam, await lerModoUso(manager))}.`,
+    );
+  }
+
+  /** Compare quem age com o `id` devolvido, e não com o do pedido, que pode vir em maiúsculas. */
+  private async exigirAlvo(manager: EntityManager, autor: Acesso, id: string): Promise<User> {
+    const user = await manager.findOne(User, { where: { id }, relations: { perfilEmpresa: true } });
+    if (!user || (user.superAdmin && !autor.superAdmin)) throw new NotFoundException('Usuário não encontrado');
+    if (user.superAdmin) {
       throw new BadRequestException('Não é possível remover/desativar o Super Admin');
     }
-    const updated = await this.userRepository.setActive(id, isActive);
-    // Ao desativar, revoga todas as sessões ativas do usuário
-    if (!isActive) {
-      await this.refreshTokenRepo.delete({ userId: id });
-    }
-    return updated;
+    return user;
   }
 }

@@ -1,3 +1,4 @@
+import { ACOES_NO_ARQUIVO } from '@ged/types';
 import type { ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,6 +13,7 @@ import { CreateArquivoDialog } from './create-arquivo-dialog';
 import { CreateDossieDialog } from './create-dossie-dialog';
 import { DocumentsExplorer } from './explorer/documents-explorer';
 import { TransferenciaList } from './transferencia-list';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 // As telas e os hooks de verdade: só a sessão, a URL e a rede são simuladas.
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -31,7 +33,7 @@ const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
 const ARQUIVO = {
   id: 'a1', codigo: '1', nome: 'Geral', descricao: null, status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'DIGITAL',
   enderecamentoId: null, responsavel: null, dataAbertura: '2026-01-02', dataEncerramento: null, departamentoId: RH.id,
-  departamentoNome: RH.nome, departamentoIds: [], dossiesCount: 0, temDossies: false,
+  departamentoNome: RH.nome, departamentosAdicionais: [], dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO,
   createdAt: '2026-01-02T15:00:00Z', updatedAt: '2026-01-02T15:00:00Z',
 };
 const get = jest.mocked(apiClient.get);
@@ -39,10 +41,10 @@ const post = jest.mocked(apiClient.post);
 
 let respostas: Record<string, unknown>;
 
-function abrir(tela: ReactElement, search = '') {
+function abrir(tela: ReactElement, search = '', departamentos = [FIN, RH]) {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{tela}</QueryClientProvider>);
+  return render(<QueryClientProvider client={client}>{tela}</QueryClientProvider>, comPerfil(perfilCom(departamentos)));
 }
 
 /** Consultas feitas a um recurso, com os filtros enviados. */
@@ -55,7 +57,7 @@ function consultas(recurso: string): URLSearchParams[] {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  respostas = { '/departments': [FIN, RH], '/classes': [], '/users': [], '/enderecamentos': [], '/arquivos/responsaveis': [], '/auth/me': { departamentos: [FIN, RH] } };
+  respostas = { '/departments': [FIN, RH], '/classes': [], '/users': [], '/enderecamentos': [], '/arquivos/responsaveis': [], '/arquivos/departamentos': [FIN, RH] };
   get.mockImplementation((path) => {
     const { pathname } = new URL(path, 'http://ged.local');
     return Promise.resolve(respostas[pathname] ?? { data: [], total: 0, page: 1, limit: 20 });
@@ -65,11 +67,10 @@ beforeEach(() => {
     data: {
       user: {
         id: 'admin-1',
-        role: 'ADMIN',
+        permissoesDaEmpresa: ['ACESSAR_TODOS_DEPARTAMENTOS'],
         accessToken: 't',
         modoUso: 'GED',
-        departamentos: [FIN, RH],
-        selectedDepartmentId: FIN.id,
+        departamentoAtivo: FIN,
       },
     },
     status: 'authenticated',
@@ -83,6 +84,7 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
     ['Acervo › Documentos', () => <DocumentsExplorer />, 'view=documentos', ['/documents']],
     ['Acervo › Avulsos', () => <DocumentsExplorer />, 'view=avulsos', ['/documents']],
     ['Acervo › Dossiês avulsos', () => <DocumentsExplorer />, 'view=avulsos&avulsos=dossies', ['/dossies']],
+    ['Acervo › Documentos do Dossiê', () => <DocumentsExplorer />, 'dossie=d1', ['/documents']],
     ['link antigo com ?depto=', () => <DocumentsExplorer />, 'view=documentos&depto=dept-rh', ['/documents']],
     ['Arquivos', () => <ArquivosPageClient />, '', ['/arquivos']],
     ['Transferências', () => <TransferenciaList />, '', ['/documents']],
@@ -95,6 +97,7 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
       ['/classificar-documentos/dossies', '/classificar-documentos/documentos'],
     ],
   ])('%s: lista só o departamento, sem filtro para outros', async (_tela, tela, search, recursos) => {
+    respostas['/dossies/d1'] = { ...ARQUIVO, id: 'd1', departamentoId: FIN.id, departamentoNome: FIN.nome };
     abrir(tela(), search);
 
     for (const recurso of recursos) {
@@ -108,12 +111,14 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
 
   it.each<[string, () => ReactElement, string, string, string | null]>([
     ['Acervo › Avulsos', () => <DocumentsExplorer />, 'view=avulsos', '/documents', 'true'],
+    ['Acervo › Documentos do Dossiê', () => <DocumentsExplorer />, 'dossie=d1', '/documents', 'true'],
     ['Lixeira', () => <LixeiraPageClient />, '', '/documents/lixeira', 'true'],
     ['Exclusões pendentes', () => <ExclusoesPendentesPageClient />, '', '/documents/exclusoes-pendentes', 'true'],
     ['Classificar documentos', () => <FilaClassificarDocumentos />, '', '/classificar-documentos/documentos', 'true'],
     ['Classificar documentos, Dossiês', () => <FilaClassificarDocumentos />, '', '/classificar-documentos/dossies', null],
     ['Acervo › Documentos', () => <DocumentsExplorer />, 'view=documentos', '/documents', null],
   ])('%s: pede os Documentos sem departamento só onde eles aparecem', async (_tela, tela, search, recurso, esperado) => {
+    respostas['/dossies/d1'] = { ...ARQUIVO, id: 'd1', departamentoId: FIN.id, departamentoNome: FIN.nome };
     abrir(tela(), search);
 
     await waitFor(() => expect(consultas(recurso)).toHaveLength(1));
@@ -121,24 +126,26 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
   });
 
   it.each([
-    ['dossiê', 'dossie=d1', '/dossies/d1', '/documents'],
-    ['arquivo', 'arquivo=a1', '/arquivos/a1', '/dossies'],
-  ])('não lista um %s de outro departamento, e diz qual é', async (nome, search, item, lista) => {
-    respostas[item] = { ...ARQUIVO, nome: 'Admissões', departamentoIds: [] };
+    ['dossiê', 'dossie=d1', '/dossies/d1', '/documents', '/documents/do-dossie/d1'],
+    ['arquivo', 'arquivo=a1', '/arquivos/a1', '/dossies', '/dossies/do-arquivo/a1'],
+  ])('abre um %s de outro departamento por ele mesmo, diz qual é, e não o procura no ativo', async (nome, search, item, lista, conteudo) => {
+    respostas[item] = { ...ARQUIVO, id: search.split('=')[1], nome: 'Admissões', departamentosAdicionais: [] };
     abrir(<DocumentsExplorer />, search);
 
     expect(
       await screen.findByText(`Este ${nome} é de outro departamento: Recursos Humanos.`),
     ).toBeInTheDocument();
+    await waitFor(() => expect(consultas(conteudo)).toHaveLength(1));
+    expect(consultas(conteudo)[0]?.has('departamentoId')).toBe(false);
     expect(consultas(lista)).toHaveLength(0);
   });
 
-  it('abre um arquivo de outro departamento liberado ao ativo, com os Dossiês do ativo', async () => {
+  it('abre um arquivo compartilhado com o ativo, com os Dossiês do ativo, a quem não alcança o dono', async () => {
     respostas['/arquivos/a1'] = {
       ...ARQUIVO,
-      departamentoIds: [FIN.id],
+      departamentosAdicionais: [{ departamentoId: FIN.id, nome: FIN.nome, tipo: 'LEITURA' }],
     };
-    abrir(<DocumentsExplorer />, 'arquivo=a1');
+    abrir(<DocumentsExplorer />, 'arquivo=a1', [FIN]);
 
     await waitFor(() => expect(consultas('/dossies')).toHaveLength(1));
     expect(consultas('/dossies')[0]?.get('departamentoId')).toBe(FIN.id);
@@ -149,11 +156,9 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
       data: {
         user: {
           id: 'admin-1',
-          role: 'ADMIN',
           accessToken: 't',
           modoUso: 'RED',
-          departamentos: [FIN, RH],
-          selectedDepartmentId: RH.id,
+          departamentoAtivo: RH,
         },
       },
       status: 'authenticated',

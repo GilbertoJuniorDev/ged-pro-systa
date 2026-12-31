@@ -4,12 +4,10 @@ import { Arquivo, ArquivoDepartment, Department, Document, Dossie, User } from '
 import { ArquivosRepository } from './arquivos.repository';
 import { ArquivosService, ARQUIVO_REPOSITORY } from './arquivos.service';
 import { ArquivosController } from './arquivos.controller';
+import { AtualizarArquivoUseCase } from './use-cases/atualizar-arquivo.use-case';
 import { CreateArquivoUseCase } from './use-cases/create-arquivo.use-case';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { AuditLogsModule } from '../audit-logs/audit-logs.module';
-import { UserDepartmentsModule } from '../user-departments/user-departments.module';
-import { UserPermissionsModule } from '../user-permissions/user-permissions.module';
+import { AcessoModule } from '../acesso/acesso.module';
 import { NivelAcessoModule } from '../nivel-acesso/nivel-acesso.module';
 import { ClassesModule } from '../classes/classes.module';
 import { EnderecamentoModule } from '../enderecamento/enderecamento.module';
@@ -18,8 +16,7 @@ import { EnderecamentoModule } from '../enderecamento/enderecamento.module';
   imports: [
     TypeOrmModule.forFeature([Arquivo, ArquivoDepartment, Department, Dossie, Document, User]),
     AuditLogsModule,
-    UserDepartmentsModule,
-    UserPermissionsModule,
+    AcessoModule,
     NivelAcessoModule,
     ClassesModule,
     EnderecamentoModule,
@@ -29,8 +26,7 @@ import { EnderecamentoModule } from '../enderecamento/enderecamento.module';
     { provide: ARQUIVO_REPOSITORY, useClass: ArquivosRepository },
     ArquivosService,
     CreateArquivoUseCase,
-    RolesGuard,
-    PermissionsGuard,
+    AtualizarArquivoUseCase,
   ],
   exports: [ArquivosService, ARQUIVO_REPOSITORY],
 })

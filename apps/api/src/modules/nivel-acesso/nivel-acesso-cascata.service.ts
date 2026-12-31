@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
 import type { EntityManager } from 'typeorm';
@@ -11,10 +11,8 @@ import {
   NIVEL_ACESSO,
 } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
-import { USER_PERMISSIONS_SERVICE } from '../../common/guards/permissions.guard';
-import type { IPermissionChecker } from '../../common/guards/permissions.guard';
-import { canManageConfidentiality } from '../documents/authorization/can-manage-confidentiality';
+import type { DepartamentoAdicionalDto } from '@ged/types';
+import { adicionaisPorNome } from '../acesso/departamentos-adicionais';
 import { ehMenosRestrito } from './nivel-acesso';
 
 export interface AlteracaoNivelAcesso {
@@ -22,6 +20,8 @@ export interface AlteracaoNivelAcesso {
   readonly entidadeId: string;
   readonly nivelAnterior: NivelAcesso;
   readonly nivelNovo: NivelAcesso;
+  // Os departamentos adicionais que o documento deixou de ter, ao subir para Sigiloso.
+  readonly adicionaisRetirados?: readonly DepartamentoAdicionalDto[];
 }
 
 /**
@@ -30,33 +30,24 @@ export interface AlteracaoNivelAcesso {
  * no nível ou acima não mudam. Rebaixar o contêiner, portanto, nunca altera os filhos.
  * Devolve cada item alterado em cascata, para a auditoria.
  *
- * Alterar o nível de um contêiner pode alterar o nível e as liberações de documentos, por
- * isso exige a mesma permissão de gerenciar o nível de acesso de documentos.
+ * Vale para o contêiner inteiro, inclusive para os documentos que a pessoa não vê. Quem chama já
+ * conferiu "Gerenciar Nível de acesso" no departamento do contêiner.
  */
 @Injectable()
 export class NivelAcessoCascataService {
   constructor(
     @InjectDataSource()
     private readonly dataSource: DataSource,
-    @Inject(USER_PERMISSIONS_SERVICE)
-    private readonly permissionChecker: IPermissionChecker,
   ) {}
 
-  async assertPodeGerenciar(user: JwtPayload): Promise<void> {
-    if (!(await canManageConfidentiality(user, this.permissionChecker))) {
-      throw new ForbiddenException('Você não tem permissão para gerenciar o nível de acesso');
-    }
-  }
-
-  // Quem chama já carregou o contêiner no escopo do usuário (findOne(id, user)); aqui ele é
-  // relido na transação, com trava, para a cascata não correr com outra escrita.
+  // O contêiner é relido na transação, com trava, para a cascata não correr com outra escrita.
+  // Com `nesta`, tudo acontece na transação dela.
   async aplicarAoArquivo(
     arquivoId: string,
     nivel: NivelAcesso,
-    user: JwtPayload,
+    nesta: Pick<EntityManager, 'transaction'> = this.dataSource,
   ): Promise<AlteracaoNivelAcesso[]> {
-    await this.assertPodeGerenciar(user);
-    return this.dataSource.transaction(async (manager) => {
+    return nesta.transaction(async (manager) => {
       const arquivo = await manager.findOne(Arquivo, {
         where: { id: arquivoId },
         lock: { mode: 'pessimistic_write' },
@@ -77,10 +68,9 @@ export class NivelAcessoCascataService {
   async aplicarAoDossie(
     dossieId: string,
     nivel: NivelAcesso,
-    user: JwtPayload,
+    nesta: Pick<EntityManager, 'transaction'> = this.dataSource,
   ): Promise<AlteracaoNivelAcesso[]> {
-    await this.assertPodeGerenciar(user);
-    return this.dataSource.transaction(async (manager) => {
+    return nesta.transaction(async (manager) => {
       const dossie = await manager.findOne(Dossie, {
         where: { id: dossieId },
         lock: { mode: 'pessimistic_write' },
@@ -123,20 +113,28 @@ export class NivelAcessoCascataService {
       nivelNovo: nivel,
     }));
     await manager.update(Document, { id: In(abaixo.map((d) => d.id)) }, { nivelAcesso: nivel });
-    if (nivel === NIVEL_ACESSO.SIGILOSO) {
-      await this.ajustarLiberacoesParaSigiloso(manager, abaixo);
-    }
-    return alteracoes;
+    if (nivel !== NIVEL_ACESSO.SIGILOSO) return alteracoes;
+    const retirados = await this.ajustarLiberacoesParaSigiloso(manager, abaixo);
+    return alteracoes.map((alteracao) => ({
+      ...alteracao,
+      adicionaisRetirados: adicionaisPorNome(
+        retirados.filter(({ documentId }) => documentId === alteracao.entidadeId),
+      ),
+    }));
   }
 
-  // Sigiloso só é visível por liberação individual (access-scope.ts). Liberações por
+  // Sigiloso abre por liberação individual (acesso-ao-documento.ts). Liberações por
   // departamento deixam de valer; para o documento não ficar órfão, quem o protocolou
-  // recebe a liberação — mesma regra do upload, que sempre inclui o autor.
+  // recebe a liberação — mesma regra do upload, que sempre inclui o autor. Devolve as retiradas.
   private async ajustarLiberacoesParaSigiloso(
     manager: EntityManager,
     documentos: readonly Document[],
-  ): Promise<void> {
+  ): Promise<readonly DocumentAccessDepartment[]> {
     const ids = documentos.map((d) => d.id);
+    const retirados = await manager.find(DocumentAccessDepartment, {
+      where: { documentId: In(ids) },
+      relations: { departamento: true },
+    });
     await manager.delete(DocumentAccessDepartment, { documentId: In(ids) });
     const existentes = await manager.find(DocumentAccessUser, { where: { documentId: In(ids) } });
     const novas = documentos.flatMap((documento) => {
@@ -150,5 +148,6 @@ export class NivelAcessoCascataService {
     if (novas.length > 0) {
       await manager.save(DocumentAccessUser, novas);
     }
+    return retirados;
   }
 }

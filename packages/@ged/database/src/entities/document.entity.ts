@@ -159,7 +159,7 @@ export class Document {
   exigeCadastro!: boolean;
 
   // Autor do upload. É o que mantém um documento não classificado
-  // (departamento_id NULL) visível ao próprio autor — ver access-scope.ts.
+  // (departamento_id NULL) visível ao próprio autor (`acesso-ao-documento.ts`, na API).
   @Column({ name: 'criado_por', type: 'uuid', nullable: true })
   criadoPor!: string | null;
 

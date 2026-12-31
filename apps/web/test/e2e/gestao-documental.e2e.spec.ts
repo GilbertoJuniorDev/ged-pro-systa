@@ -1,19 +1,20 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
-import { MODO_USO } from '@ged/types';
+import { MODO_USO, PERFIL_PRONTO } from '@ged/types';
 
-import { pedirApi } from './support/api';
+import { departamentoDaSessao, pedirApi, tokenDaSessao } from './support/api';
 import { hasAdminCredentials, loginAs, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { darPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
-import { passarAoModo } from './support/visual-check';
+import { passarAoModo, refreshSession } from './support/visual-check';
 import { measureOverflow } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE } from './support/visual-state';
 
 /**
  * Classificar documentos, Transferências e Exclusões pendentes (GED), com cliques reais, pelo
- * administrador e por um usuário comum (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`, sem a permissão
- * "classificar", que o teste dá e tira). O departamento (`E2E_DEPARTMENT`) precisa de três
+ * administrador e por um usuário comum (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`, a quem o
+ * teste dá o perfil Gestor documental no departamento e depois devolve os que tinha). O departamento (`E2E_DEPARTMENT`) precisa de três
  * Documentos avulsos sem Classe, de um Dossiê aberto com Classe, de aptos e de não aptos para
  * transferência; e a instância, de um Documento sem departamento protocolado por outra pessoa.
  * O que o teste classifica volta a ficar sem Classe, contando os dias a partir de hoje.
@@ -25,7 +26,6 @@ const USUARIO = {
   email: process.env['E2E_USER_EMAIL'] ?? '',
   password: process.env['E2E_USER_PASSWORD'] ?? '',
 };
-const PERMISSAO = 'DOCUMENTS_CLASSIFY';
 const FILA = '/documents/classificar-documentos';
 const TRANSFERENCIAS = '/documents/transferencias';
 const EXCLUSOES = '/documents/exclusoes-pendentes';
@@ -49,7 +49,7 @@ let modo: ModeSwitcher | undefined;
 let apiUrl = '';
 let token = '';
 let departamentoId = '';
-let desfazerPermissao: (() => Promise<void>) | undefined;
+let desfazerPerfis: (() => Promise<unknown>) | undefined;
 let avulsos: readonly Item[] = [];
 const classificados = new Set<string>();
 
@@ -112,11 +112,8 @@ test.beforeAll(async ({ browser }) => {
   if (!['localhost', '127.0.0.1'].includes(new URL(apiUrl).hostname)) {
     throw new Error(`Este teste grava dados e só roda contra uma API local; esta é ${apiUrl}.`);
   }
-  const sessao = (await (await admin.request.get('/api/auth/session')).json()) as {
-    user: { accessToken: string; selectedDepartmentId: string };
-  };
-  token = sessao.user.accessToken;
-  departamentoId = sessao.user.selectedDepartmentId;
+  token = await tokenDaSessao(admin);
+  departamentoId = await departamentoDaSessao(admin);
   modo = createModeSwitcher(conexao, ORIGINAL_MODE_FILE);
   await modo.restore();
   await passarAoModo(admin, modo, MODO_USO.GED);
@@ -129,14 +126,14 @@ test.afterAll(async () => {
   try {
     if (classificados.size > 0) await tirarClasse(classificados);
   } finally {
-    await desfazerPermissao?.();
+    await desfazerPerfis?.();
     await modo?.restore();
     await comum?.close();
     await admin?.close();
   }
 });
 
-test('lote recusado diz o que o impediu e não perde a seleção nem a Classe; sem o item, é classificado', async () => {
+test('o lote classifica o que pode; o que ficou de fora continua na seleção, com o motivo', async () => {
   test.setTimeout(120_000);
   const [primeiro, segundo] = avulsos as readonly [Item, Item, Item];
   await page.goto(FILA);
@@ -153,22 +150,18 @@ test('lote recusado diz o que o impediu e não perde a seleção nem a Classe; s
   classificados.add(segundo.id);
 
   await lote(page).getByRole('button', { name: 'Classificar 2 selecionados' }).click();
+  classificados.add(primeiro.id);
   const recusa = lote(page).getByRole('alert');
-  await expect(recusa).toContainText('Nenhum item foi classificado.');
+  await expect(recusa).toContainText('Parte do lote foi classificada.');
   await expect(recusa.getByRole('listitem')).toHaveCount(1);
   await expect(recusa.getByRole('listitem')).toContainText(segundo.nome);
-  await expect(lote(page).getByRole('button', { name: 'Classe', exact: true })).toHaveText(classe);
-  await expect(lote(page).getByRole('button', { name: 'Classificar 2 selecionados' })).toBeEnabled();
-  await expect(page.getByRole('checkbox', { name: `Selecionar ${primeiro.nome}` })).toBeChecked();
-  await expect(linha(page, segundo.nome)).toHaveCount(0);
+  await expect(aviso(page, '1 documento classificado')).toBeVisible();
+  await expect(lote(page).getByRole('button', { name: 'Classificar 1 selecionado' })).toBeVisible();
+  for (const { nome } of [primeiro, segundo]) await expect(linha(page, nome)).toHaveCount(0);
+  await expect.poll(() => total(documentos(page))).toBe(antes - 2);
 
   await recusa.getByRole('button', { name: 'Tirar da seleção' }).click();
   await expect(recusa).toHaveCount(0);
-  await lote(page).getByRole('button', { name: 'Classificar 1 selecionado' }).click();
-  classificados.add(primeiro.id);
-  await expect(aviso(page, '1 documento classificado')).toBeVisible();
-  await expect(linha(page, primeiro.nome)).toHaveCount(0);
-  await expect.poll(() => total(documentos(page))).toBe(antes - 2);
   await expect(lote(page).getByRole('button', { name: 'Classificar selecionados' })).toBeDisabled();
 });
 
@@ -186,22 +179,17 @@ test('usuário comum: o que não pode classificar não é selecionável e diz po
   test.skip(USUARIO.email === '' || USUARIO.password === '', 'Requer E2E_USER_EMAIL/E2E_USER_PASSWORD');
   test.setTimeout(240_000);
   const [, , terceiro] = avulsos as readonly [Item, Item, Item];
-  const usuario = (await api<readonly { id: string; email: string }[]>('GET', '/users')).find((u) => u.email === USUARIO.email);
-  const permissao = (await api<readonly { id: string; nome: string }[]>('GET', '/permissions')).find((p) => p.nome === PERMISSAO);
-  if (!usuario || !permissao) throw new Error('Usuário ou permissão não encontrados.');
-  const atuais = await api<readonly { permissaoNome: string }[]>('GET', `/users/${usuario.id}/permissions`);
-  if (!atuais.some((p) => p.permissaoNome === PERMISSAO)) {
-    await api('POST', `/users/${usuario.id}/permissions`, { permissaoId: permissao.id });
-    desfazerPermissao = () => api('DELETE', `/users/${usuario.id}/permissions/${permissao.id}`);
-  }
+  desfazerPerfis = await darPerfis(api, USUARIO.email, {
+    departamentos: [{ departamentoId, perfilId: PERFIL_PRONTO.GESTOR_DOCUMENTAL }],
+  });
 
   const tela = await entrarComoUsuarioComum(browser);
   await tela.goto(FILA);
-  const alheio = documentos(tela).getByRole('row').filter({ hasText: 'só quem o protocolou' }).first();
+  const alheio = documentos(tela).getByRole('row').filter({ hasText: 'só o classifica quem o protocolou' }).first();
   await expect(alheio).toContainText('Sem departamento');
   const caixa = alheio.getByRole('checkbox');
   await expect(caixa).toBeDisabled();
-  await expect(caixa).toHaveAccessibleDescription(/só quem o protocolou ou um administrador pode classificar/);
+  await expect(caixa).toHaveAccessibleDescription(/só o classifica quem o protocolou/);
   await expect(alheio.getByRole('button')).toHaveCount(0);
 
   await tela.getByRole('checkbox', { name: 'Selecionar todos os Documentos avulsos' }).click();
@@ -216,6 +204,9 @@ test('usuário comum: o que não pode classificar não é selecionável e diz po
   await expect(aviso(tela, '1 documento classificado')).toBeVisible();
   await expect(linha(tela, terceiro.nome)).toHaveCount(0);
 
+  // Sem o perfil, deixa de poder na mesma sessão.
+  await desfazerPerfis();
+  await refreshSession(tela.context(), MODO_USO.GED);
   await tela.goto(EXCLUSOES);
   await expect(tela.getByText('Você não tem permissão para aprovar exclusões.')).toBeVisible();
 });

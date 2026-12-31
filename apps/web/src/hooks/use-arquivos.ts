@@ -2,25 +2,27 @@
 
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
 import type {
   ArquivoDto,
   ArquivoQuery,
   ArquivosIndicadoresDto,
   CreateArquivoInput,
+  DepartamentoParaCompartilharDto,
   PaginatedResult,
   ReabrirInput,
   ResponsavelArquivoDto,
   UpdateArquivoInput,
 } from '../types';
 import { invalidarAcervo } from './invalidar-acervo';
+import { anterioresDoDepartamento, type NoDepartamento } from './no-departamento-ativo';
 import { useActiveDepartment } from './use-active-department';
 
 export type CreateArquivoPayload = CreateArquivoInput;
 export type UpdateArquivoPayload = UpdateArquivoInput;
 
-function buildQueryString(query: ArquivoQuery): string {
+function buildQueryString(query: NoDepartamento<ArquivoQuery>): string {
   const params = new URLSearchParams();
   if (query.departamentoId) params.set('departamentoId', query.departamentoId);
   if (query.enderecamentoId) params.set('enderecamentoId', query.enderecamentoId);
@@ -34,7 +36,7 @@ function buildQueryString(query: ArquivoQuery): string {
   return qs ? `?${qs}` : '';
 }
 
-export function useArquivos(query: ArquivoQuery = {}) {
+export function useArquivos(query: NoDepartamento<ArquivoQuery>) {
   const { data: session } = useSession();
 
   return useQuery({
@@ -43,12 +45,12 @@ export function useArquivos(query: ArquivoQuery = {}) {
       apiClient.get<PaginatedResult<ArquivoDto>>(`/arquivos${buildQueryString(query)}`, {
         token: session?.user?.accessToken,
       }),
-    enabled: !!session?.user?.accessToken,
+    enabled: !!session?.user?.accessToken && !!query.departamentoId,
   });
 }
 
 // Totais gerais dos mesmos filtros da lista, sem a página.
-export function useArquivosIndicadores(query: Omit<ArquivoQuery, 'page' | 'limit'>) {
+export function useArquivosIndicadores(query: NoDepartamento<Omit<ArquivoQuery, 'page' | 'limit'>>) {
   const { data: session } = useSession();
 
   return useQuery({
@@ -57,27 +59,26 @@ export function useArquivosIndicadores(query: Omit<ArquivoQuery, 'page' | 'limit
       apiClient.get<ArquivosIndicadoresDto>(`/arquivos/indicadores${buildQueryString(query)}`, {
         token: session?.user?.accessToken,
       }),
-    enabled: !!session?.user?.accessToken,
-    placeholderData: keepPreviousData,
+    enabled: !!session?.user?.accessToken && !!query.departamentoId,
+    placeholderData: anterioresDoDepartamento(query.departamentoId),
   });
 }
 
-// Arquivos guardados no local e nos sublocais; sem local selecionado não busca.
+// Arquivos guardados no local e nos sublocais, de qualquer departamento; sem local selecionado não busca.
 export function useArquivosNoLocal(enderecamentoId: string | null) {
   const { data: session } = useSession();
-  const query: ArquivoQuery = { enderecamentoId: enderecamentoId ?? undefined, limit: 100 };
 
   return useQuery({
-    queryKey: ['arquivos', query],
+    queryKey: ['arquivos', 'no-local', enderecamentoId],
     queryFn: () =>
-      apiClient.get<PaginatedResult<ArquivoDto>>(`/arquivos${buildQueryString(query)}`, {
+      apiClient.get<PaginatedResult<ArquivoDto>>(`/arquivos/no-local/${enderecamentoId}?limit=100`, {
         token: session?.user?.accessToken,
       }),
     enabled: !!session?.user?.accessToken && !!enderecamentoId,
   });
 }
 
-// Usuários ativos que podem responder por um Arquivo (exige ARQUIVOS_MANAGE).
+// Usuários ativos que podem responder por um Arquivo (só para quem gerencia os de algum departamento).
 export function useResponsaveisArquivo() {
   const { data: session } = useSession();
 
@@ -85,6 +86,20 @@ export function useResponsaveisArquivo() {
     queryKey: ['arquivos', 'responsaveis'],
     queryFn: () =>
       apiClient.get<ResponsavelArquivoDto[]>('/arquivos/responsaveis', {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
+  });
+}
+
+// Departamentos ativos com que se pode compartilhar um Arquivo (para quem vê os responsáveis).
+export function useDepartamentosParaCompartilhar() {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['arquivos', 'departamentos'],
+    queryFn: () =>
+      apiClient.get<DepartamentoParaCompartilharDto[]>('/arquivos/departamentos', {
         token: session?.user?.accessToken,
       }),
     enabled: !!session?.user?.accessToken,

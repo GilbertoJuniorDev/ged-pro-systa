@@ -1,3 +1,4 @@
+import { ACOES_NO_DOSSIE } from '@ged/types';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -52,6 +53,7 @@ function makeDossie(overrides: Partial<DossieDto> = {}): DossieDto {
     classeId: null,
     temporalidadeId: null,
     documentsCount: 0,
+    acoes: ACOES_NO_DOSSIE,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -78,13 +80,19 @@ describe('useDossies', () => {
     jest.clearAllMocks();
   });
 
-  it('should fetch dossies without filters', async () => {
+  it('should ask for nothing before there is a Departamento ativo', () => {
+    renderHook(() => useDossies({ departamentoId: undefined }), { wrapper: createWrapper() });
+
+    expect(mockedApiClient.get).not.toHaveBeenCalled();
+  });
+
+  it('should fetch the dossies of the departamento', async () => {
     mockedApiClient.get.mockResolvedValue(makePaginatedResult());
 
-    const { result } = renderHook(() => useDossies(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => useDossies({ departamentoId: 'dept-1' }), { wrapper: createWrapper() });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockedApiClient.get).toHaveBeenCalledWith('/dossies', { token: 'test-token' });
+    expect(mockedApiClient.get).toHaveBeenCalledWith('/dossies?departamentoId=dept-1', { token: 'test-token' });
   });
 
   it('should build the query string with arquivoId, semArquivo, search, page and limit', async () => {
@@ -113,12 +121,12 @@ describe('useDossies', () => {
   it('should omit semArquivo from the query string when false', async () => {
     mockedApiClient.get.mockResolvedValue(makePaginatedResult());
 
-    const { result } = renderHook(() => useDossies({ semArquivo: false }), {
+    const { result } = renderHook(() => useDossies({ departamentoId: 'dept-1', semArquivo: false }), {
       wrapper: createWrapper(),
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockedApiClient.get).toHaveBeenCalledWith('/dossies', { token: 'test-token' });
+    expect(mockedApiClient.get).toHaveBeenCalledWith('/dossies?departamentoId=dept-1', { token: 'test-token' });
   });
 });
 
@@ -244,7 +252,7 @@ describe('useEncerrarDossie / useReabrirDossie', () => {
 
   it('should toast the API message when reopening is refused', async () => {
     mockedApiClient.patch.mockRejectedValue(
-      new Error('Só é possível reabrir o Dossiê com todos os documentos na Fase Corrente'),
+      new Error('Este Dossiê guarda itens que não deixam reabri-lo'),
     );
     const { result } = renderHook(() => useReabrirDossie(), { wrapper: createWrapper() });
 
@@ -252,7 +260,7 @@ describe('useEncerrarDossie / useReabrirDossie', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(toast.error).toHaveBeenCalledWith(
-      'Só é possível reabrir o Dossiê com todos os documentos na Fase Corrente',
+      'Este Dossiê guarda itens que não deixam reabri-lo',
     );
   });
 });

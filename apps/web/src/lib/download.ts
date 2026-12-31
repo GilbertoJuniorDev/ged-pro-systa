@@ -1,3 +1,5 @@
+import { activeDepartmentHeader } from './active-department-header';
+import { comSessaoRenovada } from './api-client';
 import { falhaNoDownload } from './falha-no-download';
 
 const BASE_URL = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? '';
@@ -6,15 +8,14 @@ const BASE_URL = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL
 // carry the Bearer token. Fetching the blob client-side and triggering a synthetic
 // download link is the simplest approach that still works with token-based auth.
 export async function downloadFile(path: string, token: string | undefined, filename: string): Promise<void> {
-  const response = await fetch(`${BASE_URL}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  const departamento = activeDepartmentHeader();
+  const blob = await comSessaoRenovada(path, token, async (atual) => {
+    const response = await fetch(`${BASE_URL}${path}`, {
+      headers: { ...(atual && { Authorization: `Bearer ${atual}` }), ...departamento },
+    });
+    if (!response.ok) throw await falhaNoDownload(response);
+    return response.blob();
   });
-
-  if (!response.ok) {
-    throw await falhaNoDownload(response);
-  }
-
-  const blob = await response.blob();
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

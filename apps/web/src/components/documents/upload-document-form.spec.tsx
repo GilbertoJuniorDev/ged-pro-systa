@@ -3,13 +3,13 @@ import { useRouter } from 'next/navigation';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { UploadDocumentForm } from './upload-document-form';
 import { useUploadDocument } from '../../hooks/use-documents';
-import { useDepartments } from '../../hooks/use-departments';
 import { useClasses } from '../../hooks/use-classes';
 import { useDossie, useDossies } from '../../hooks/use-dossies';
 import { useArquivo, useArquivos } from '../../hooks/use-arquivos';
 import { ApiError } from '../../lib/api-client';
 import { useTiposDocumentais } from '../../hooks/use-tipos-documentais';
 import { hasUnsavedChanges } from '../../hooks/use-unsaved-changes';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(),
@@ -21,10 +21,7 @@ jest.mock('next-auth/react', () => ({
 
 jest.mock('../../hooks/use-documents', () => ({
   useUploadDocument: jest.fn(),
-}));
-
-jest.mock('../../hooks/use-departments', () => ({
-  useDepartments: jest.fn(),
+  useOpcoesDeAcesso: () => ({ data: undefined }),
 }));
 
 jest.mock('../../hooks/use-classes', () => ({
@@ -43,10 +40,6 @@ jest.mock('../../hooks/use-arquivos', () => ({
 
 jest.mock('../../hooks/use-tipos-documentais', () => ({
   useTiposDocumentais: jest.fn(),
-}));
-
-jest.mock('../../hooks/use-users', () => ({
-  useUsers: jest.fn().mockReturnValue({ data: [] }),
 }));
 
 const { useSession } = jest.requireMock('next-auth/react') as { useSession: jest.Mock };
@@ -117,18 +110,12 @@ const onRegistrado = jest.fn();
 const mockMutate = jest.fn();
 
 // Padrão RED (Classe opcional); a obrigatoriedade da Classe no GED tem testes próprios.
-function setup({
-  role = 'VIEWER',
-  modoUso = 'RED',
-}: { role?: string; modoUso?: 'RED' | 'GED' } = {}) {
+function setup({ modoUso = 'RED' }: { modoUso?: 'RED' | 'GED' } = {}) {
   (useRouter as jest.Mock).mockReturnValue({ push: jest.fn() });
   (useUploadDocument as jest.Mock).mockReturnValue({
     mutate: mockMutate,
     isPending: false,
     progresso: 0,
-  });
-  (useDepartments as jest.Mock).mockReturnValue({
-    data: [{ id: 'dept-1', nome: 'Financeiro' }],
   });
   (useClasses as jest.Mock).mockReturnValue({ data: PLANO });
   (useTiposDocumentais as jest.Mock).mockReturnValue({ data: TIPOS_DOCUMENTAIS });
@@ -144,24 +131,24 @@ function setup({
     }),
   );
   (useDossie as jest.Mock).mockImplementation((id?: string) => ({ data: DOSSIES.find((d) => d.id === id) }));
-  entrarNoDepartamento('dept-1', { role, modoUso });
+  entrarNoDepartamento('dept-1', { modoUso });
 }
 
+const DEPARTAMENTOS = [
+  { id: 'dept-1', nome: 'Financeiro' },
+  { id: 'dept-rh', nome: 'Recursos Humanos' },
+];
+
 function entrarNoDepartamento(
-  selectedDepartmentId: string,
-  { role = 'VIEWER', modoUso = 'RED' }: { role?: string; modoUso?: string } = {},
+  departamentoId: string,
+  { modoUso = 'RED' }: { modoUso?: string } = {},
 ) {
   useSession.mockReturnValue({
     data: {
       user: {
-        role,
         accessToken: 'test-token',
-        selectedDepartmentId,
+        departamentoAtivo: DEPARTAMENTOS.find(({ id }) => id === departamentoId),
         modoUso,
-        departamentos: [
-          { id: 'dept-1', nome: 'Financeiro' },
-          { id: 'dept-rh', nome: 'Recursos Humanos' },
-        ],
       },
     },
     status: 'authenticated',
@@ -169,7 +156,7 @@ function entrarNoDepartamento(
 }
 
 function renderForm() {
-  return render(<UploadDocumentForm onRegistrado={onRegistrado} />);
+  return render(<UploadDocumentForm onRegistrado={onRegistrado} />, comPerfil(perfilCom(DEPARTAMENTOS)));
 }
 
 function attachFile(container: HTMLElement, nome = 'contrato.pdf', lastModified = 1) {
@@ -252,7 +239,7 @@ describe('UploadDocumentForm', () => {
       dossieId: undefined,
       destaque: false,
       exigeCadastro: false,
-      accessDepartamentoIds: [],
+      departamentosAdicionais: [],
       accessUserIds: [],
       dataDocumento: hojeNoFusoDaInstancia(),
       origem: 'NATO_DIGITAL',
@@ -411,7 +398,7 @@ describe('UploadDocumentForm', () => {
   });
 
   it('mostra o Departamento ativo sem oferecer outro, nem o Protocolo sem departamento', () => {
-    setup({ role: 'ADMIN' });
+    setup();
     renderForm();
 
     expect(screen.getByText('Financeiro')).toBeInTheDocument();

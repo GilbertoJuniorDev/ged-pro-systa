@@ -1,8 +1,10 @@
 'use client';
 
-import type { ImpedimentoClassificacao, PaginatedResult } from '@/types';
+import type { PaginatedResult } from '@/types';
 import { ListTable, type ListColumn } from '@/components/ui/list-table';
 import { Pagination } from '@/components/ui/pagination';
+import { quantos } from '@/lib/quantos';
+import { MOTIVO_DO_IMPEDIMENTO } from './impedimentos';
 import type { ItemDaFila } from './use-selecao-da-fila';
 
 interface Props<T extends ItemDaFila> {
@@ -11,8 +13,6 @@ interface Props<T extends ItemDaFila> {
   readonly vazio: string;
   readonly itemLabel: readonly [singular: string, plural: string];
   readonly colunas: readonly ListColumn<T>[];
-  /** Por que um item desta lista não pode ser classificado. */
-  readonly motivos: Readonly<Record<ImpedimentoClassificacao, string>>;
   /** `undefined` = carregando. */
   readonly pagina: PaginatedResult<T> | undefined;
   readonly isError: boolean;
@@ -23,8 +23,7 @@ interface Props<T extends ItemDaFila> {
 }
 
 function tempoSemClasse(dias: number): string {
-  if (dias === 0) return 'desde hoje';
-  return dias === 1 ? 'há 1 dia' : `há ${dias} dias`;
+  return dias === 0 ? 'desde hoje' : `há ${quantos(dias, 'dia', 'dias')}`;
 }
 
 /** Uma lista da fila Classificar documentos, com seleção para o lote e ação por item. */
@@ -34,7 +33,6 @@ export function ListaFila<T extends ItemDaFila>({
   vazio,
   itemLabel,
   colunas,
-  motivos,
   pagina,
   isError,
   selecionados,
@@ -64,7 +62,7 @@ export function ListaFila<T extends ItemDaFila>({
           selected: selecionados,
           onChange: onSelecionar,
           allLabel: rotuloTodos,
-          disabledReason: ({ impedimento }) => (impedimento === null ? undefined : motivos[impedimento]),
+          disabledReason: ({ impedimento }) => (impedimento === null ? undefined : MOTIVO_DO_IMPEDIMENTO[impedimento]),
         }}
         actions={(item) => [
           item.impedimento === null && { label: 'Classificar', onSelect: () => onClassificar(item) },

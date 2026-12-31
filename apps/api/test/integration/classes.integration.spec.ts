@@ -2,20 +2,17 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import * as request from 'supertest';
 import { ConfigModule } from '@nestjs/config';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
-import { Department } from '@ged/database';
+import { Department, Perfil, User, UserDepartment } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ClassesController } from '@/modules/classes/classes.controller';
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
@@ -27,6 +24,8 @@ import {
   InMemoryClasseRepository,
   InMemoryTemporalidadeRepository,
 } from '../fakes/classes.fakes';
+import { contaDoToken } from '../fakes/acesso.fakes';
+import { BancoFalso } from '../fakes/banco.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT_A = '11111111-1111-4111-8111-111111111111';
@@ -37,12 +36,18 @@ describe('ClassesController (integration)', () => {
   let jwtService: JwtService;
   let classes: InMemoryClasseRepository;
   let temporalidades: InMemoryTemporalidadeRepository;
-  let hasPermission: jest.Mock;
   let modoAtual: 'RED' | 'GED';
-  let departamentosDoUsuario: string[];
+  let banco: BancoFalso;
+  let perfilDaGestora: Perfil;
 
-  function token(role: 'ADMIN' | 'VIEWER' = 'ADMIN'): string {
-    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role })}`;
+  /** `gestora` mantém o plano; `leitora` só tem os departamentos que o teste der. */
+  function token(quem: 'gestora' | 'leitora' = 'gestora'): string {
+    return `Bearer ${jwtService.sign({ sub: quem, email: 'u@ged.local' })}`;
+  }
+
+  function darALeitora(departamentoId: string): void {
+    const perfil = banco.inserir(Perfil, { nome: 'Consulta', escopo: 'DEPARTAMENTO', permissoes: ['VISUALIZAR'] });
+    banco.inserir(UserDepartment, { usuarioId: 'leitora', departamentoId, perfilId: perfil.id });
   }
 
   function http(): ReturnType<typeof request> {
@@ -73,12 +78,18 @@ describe('ClassesController (integration)', () => {
       .expect(201);
   }
 
+  const inativos: string[] = [];
   beforeEach(async () => {
+    inativos.length = 0;
     classes = new InMemoryClasseRepository();
     temporalidades = new InMemoryTemporalidadeRepository();
-    hasPermission = jest.fn().mockResolvedValue(false);
     modoAtual = 'GED';
-    departamentosDoUsuario = [];
+    banco = new BancoFalso();
+    perfilDaGestora = banco.inserir(Perfil, {
+      nome: 'Gestora do plano', escopo: 'EMPRESA', permissoes: ['GERENCIAR_CLASSIFICACAO'],
+    });
+    banco.inserir(User, { id: 'gestora', isActive: true, perfilEmpresaId: perfilDaGestora.id });
+    banco.inserir(User, { id: 'leitora', isActive: true, perfilEmpresaId: null });
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [
@@ -95,25 +106,20 @@ describe('ClassesController (integration)', () => {
         {
           provide: getRepositoryToken(Department),
           useValue: {
+            // DEPT_B pode ser inativado num teste.
+            existsBy: jest.fn(({ id }: { id: { value: string[] } }) =>
+              Promise.resolve(id.value.some((um) => inativos.includes(um))),
+            ),
             count: jest.fn(({ where }: { where: { id: { value: string[] } } }) =>
               Promise.resolve(where.id.value.filter((id) => [DEPT_A, DEPT_B].includes(id)).length),
             ),
           },
         },
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission } },
-        {
-          provide: UserDepartmentsService,
-          useValue: {
-            findByUserId: jest.fn(() =>
-              Promise.resolve(departamentosDoUsuario.map((departamentoId) => ({ departamentoId }))),
-            ),
-          },
-        },
+        { provide: getDataSourceToken(), useValue: banco.dataSource },
         JwtStrategy,
+        contaDoToken,
         Reflector,
-        RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -231,6 +237,22 @@ describe('ClassesController (integration)', () => {
         .expect(404);
     });
 
+    it('should not restrict a Classe to an inactive departamento, but keep the one it already has', async () => {
+      const classe = await criarClasse({ codigo: '010', nome: 'Geral', departamentoIds: [DEPT_B] });
+      inativos.push(DEPT_B);
+
+      await http()
+        .post('/classes')
+        .set('Authorization', token())
+        .send({ codigo: '020', nome: 'Nova', departamentoIds: [DEPT_B] })
+        .expect(400);
+      await http()
+        .patch(`/classes/${classe.id}`)
+        .set('Authorization', token())
+        .send({ nome: 'Outra', departamentoIds: [DEPT_A, DEPT_B] })
+        .expect(200);
+    });
+
     it('should update nome and replace the department restriction', async () => {
       const classe = await criarClasse({ codigo: '010', nome: 'Geral', departamentoIds: [DEPT_A] });
 
@@ -243,6 +265,19 @@ describe('ClassesController (integration)', () => {
       expect(body.data).toEqual(
         expect.objectContaining({ codigo: '010', nome: 'Administração geral', departamentoIds: [] }),
       );
+    });
+
+    it('should answer 400 when the list of departamentos is null, and keep the restriction', async () => {
+      const classe = await criarClasse({ codigo: '010', nome: 'Geral', departamentoIds: [DEPT_A] });
+
+      await http()
+        .patch(`/classes/${classe.id}`)
+        .set('Authorization', token())
+        .send({ departamentoIds: null })
+        .expect(400);
+
+      const { body } = await http().get(`/classes/${classe.id}`).set('Authorization', token()).expect(200);
+      expect(body.data.departamentoIds).toEqual([DEPT_A]);
     });
 
     it('should reject moving a Classe under one of its descendants', async () => {
@@ -328,7 +363,7 @@ describe('ClassesController (integration)', () => {
           baseLegal: 'Lei 8.159/91',
           observacao: 'Prazo contado após aprovação das contas',
           vigenteDesde: '2026-02-01',
-          criadoPor: 'user-uuid-1',
+          criadoPor: 'gestora',
         }),
       );
     });
@@ -471,7 +506,7 @@ describe('ClassesController (integration)', () => {
 
       await http()
         .get(`/classes/${folha.id}/temporalidades`)
-        .set('Authorization', token('VIEWER'))
+        .set('Authorization', token('leitora'))
         .expect(200);
     });
 
@@ -511,11 +546,11 @@ describe('ClassesController (integration)', () => {
       const deB = await criarClasse({ codigo: '030', nome: 'Financeiro', departamentoIds: [DEPT_B] });
       await publicar(deA.id);
       await publicar(deB.id);
-      departamentosDoUsuario = [DEPT_A];
+      darALeitora(DEPT_A);
 
       const { body } = await http()
         .get('/classes/temporalidades-vigentes')
-        .set('Authorization', token('VIEWER'))
+        .set('Authorization', token('leitora'))
         .expect(200);
 
       expect(body.data.map((t: { classeId: string }) => t.classeId)).toEqual([deA.id]);
@@ -579,9 +614,9 @@ describe('ClassesController (integration)', () => {
 
     it('should list for a non-privileged user only unrestricted Classes and those of their departments', async () => {
       await planoComRestricoes();
-      departamentosDoUsuario = [DEPT_A];
+      darALeitora(DEPT_A);
 
-      const { body } = await http().get('/classes').set('Authorization', token('VIEWER')).expect(200);
+      const { body } = await http().get('/classes').set('Authorization', token('leitora')).expect(200);
 
       expect(body.data.map((c: { codigo: string }) => c.codigo)).toEqual(['010', '020']);
     });
@@ -589,42 +624,47 @@ describe('ClassesController (integration)', () => {
     it('should list only unrestricted Classes for a user without departments', async () => {
       await planoComRestricoes();
 
-      const { body } = await http().get('/classes').set('Authorization', token('VIEWER')).expect(200);
+      const { body } = await http().get('/classes').set('Authorization', token('leitora')).expect(200);
 
       expect(body.data.map((c: { codigo: string }) => c.codigo)).toEqual(['010']);
     });
 
-    it('should let a privileged user see every Classe', async () => {
-      await planoComRestricoes();
+    it.each(['GERENCIAR_CLASSIFICACAO', 'ACESSAR_TODOS_DEPARTAMENTOS'] as const)(
+      'should let a person with %s see every Classe, without any departamento',
+      async (permissao) => {
+        const { deB } = await planoComRestricoes();
+        perfilDaGestora.permissoes = [permissao];
 
-      const { body } = await http().get('/classes').set('Authorization', token('ADMIN')).expect(200);
+        const { body } = await http().get('/classes').set('Authorization', token()).expect(200);
 
-      expect(body.data).toHaveLength(3);
-    });
+        expect(body.data).toHaveLength(3);
+        await http().get(`/classes/${deB.id}`).set('Authorization', token()).expect(200);
+      },
+    );
 
     it('should reject filtering by a department outside the user scope', async () => {
       await planoComRestricoes();
-      departamentosDoUsuario = [DEPT_A];
+      darALeitora(DEPT_A);
 
       await http()
         .get(`/classes?departamentoId=${DEPT_B}`)
-        .set('Authorization', token('VIEWER'))
+        .set('Authorization', token('leitora'))
         .expect(403);
     });
 
     it('should return 404 for a restricted Classe and its Temporalidades outside the user scope', async () => {
       const { deA, deB } = await planoComRestricoes();
-      departamentosDoUsuario = [DEPT_A];
+      darALeitora(DEPT_A);
 
-      await http().get(`/classes/${deB.id}`).set('Authorization', token('VIEWER')).expect(404);
+      await http().get(`/classes/${deB.id}`).set('Authorization', token('leitora')).expect(404);
       await http()
         .get(`/classes/${deB.id}/temporalidades`)
-        .set('Authorization', token('VIEWER'))
+        .set('Authorization', token('leitora'))
         .expect(404);
-      await http().get(`/classes/${deA.id}`).set('Authorization', token('VIEWER')).expect(200);
+      await http().get(`/classes/${deA.id}`).set('Authorization', token('leitora')).expect(200);
       await http()
         .get(`/classes/${deA.id}/temporalidades`)
-        .set('Authorization', token('VIEWER'))
+        .set('Authorization', token('leitora'))
         .expect(200);
     });
   });
@@ -654,32 +694,22 @@ describe('ClassesController (integration)', () => {
   });
 
   describe('Permissões', () => {
-    it('should forbid publishing a Temporalidade without DOCUMENT_SERIES_MANAGE', async () => {
+    it('should forbid publishing a Temporalidade without GERENCIAR_CLASSIFICACAO', async () => {
       const folha = await criarClasse({ codigo: '010', nome: 'Geral' });
 
       await http()
         .post(`/classes/${folha.id}/temporalidades`)
-        .set('Authorization', token('VIEWER'))
+        .set('Authorization', token('leitora'))
         .send(temporalidadeValida)
         .expect(403);
     });
 
-    it('should forbid creating a Classe without DOCUMENT_SERIES_MANAGE', async () => {
+    it('should forbid creating a Classe without GERENCIAR_CLASSIFICACAO', async () => {
       await http()
         .post('/classes')
-        .set('Authorization', token('VIEWER'))
+        .set('Authorization', token('leitora'))
         .send({ codigo: '010', nome: 'Geral' })
         .expect(403);
-    });
-
-    it('should allow a VIEWER with DOCUMENT_SERIES_MANAGE to create a Classe', async () => {
-      hasPermission.mockResolvedValue(true);
-
-      await http()
-        .post('/classes')
-        .set('Authorization', token('VIEWER'))
-        .send({ codigo: '010', nome: 'Geral' })
-        .expect(201);
     });
   });
 });

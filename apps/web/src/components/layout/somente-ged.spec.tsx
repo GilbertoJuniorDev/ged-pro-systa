@@ -30,7 +30,7 @@ describe('SomenteGed', () => {
     );
 
     expect(Pagina).not.toHaveBeenCalled();
-    expect(screen.getByText('Disponível apenas no modo GED')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveTextContent('Disponível apenas no modo GED');
     expect(screen.getByRole('link', { name: 'Ir para o Acervo' })).toHaveAttribute(
       'href',
       '/documents',

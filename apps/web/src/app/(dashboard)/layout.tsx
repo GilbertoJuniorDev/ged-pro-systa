@@ -1,20 +1,12 @@
 import { redirect } from 'next/navigation';
-import {
-  canWorkWithoutDepartment,
-  DEPARTMENT_SELECTION_ROUTE,
-  findActiveDepartment,
-} from '@/lib/active-department';
+import { DEPARTMENT_SELECTION_ROUTE } from '@/lib/active-department';
 import { auth } from '@/lib/auth';
+import { perfilAoAbrir } from '@/lib/perfil-ao-abrir';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
+import { PerfilProvider } from '@/providers/perfil-provider';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
-}
-
-interface SessionUser {
-  name?: string | null;
-  email?: string | null;
-  role?: string;
 }
 
 export default async function DashboardLayout({ children }: DashboardLayoutProps) {
@@ -24,18 +16,21 @@ export default async function DashboardLayout({ children }: DashboardLayoutProps
     redirect('/login');
   }
 
-  // Por rota quem decide é o middleware; aqui, o caso em que nenhuma tela pode abrir.
-  if (!findActiveDepartment(session.user) && !canWorkWithoutDepartment(session.user)) {
+  // Por rota quem decide é o middleware, também para quem não tem departamento; aqui, o caso em que nenhuma
+  // tela pode abrir: há departamentos, e nenhum escolhido.
+  if (!session.user.departamentoAtivo && session.user.temDepartamentos) {
     redirect(DEPARTMENT_SELECTION_ROUTE);
   }
 
-  const user: SessionUser = {
-    name: session.user?.name,
-    email: session.user?.email,
-    role: (session.user as unknown as { role?: string })?.role,
-  };
+  // Só ao abrir a página: navegar entre as telas não passa de novo por aqui, e o `PerfilProvider` o
+  // mantém em dia. Sem resposta, a tela abre assim mesmo e o navegador tenta ler.
+  const perfil = await perfilAoAbrir(session.user.accessToken);
+
+  const { name, email, superAdmin } = session.user;
 
   return (
-    <DashboardShell user={user}>{children}</DashboardShell>
+    <PerfilProvider inicial={perfil}>
+      <DashboardShell user={{ name, email, superAdmin }}>{children}</DashboardShell>
+    </PerfilProvider>
   );
 }

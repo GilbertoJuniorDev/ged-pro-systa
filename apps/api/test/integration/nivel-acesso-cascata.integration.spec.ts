@@ -11,21 +11,21 @@ import { Department } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ArquivosController } from '@/modules/arquivos/arquivos.controller';
 import { ArquivosService, ARQUIVO_REPOSITORY } from '@/modules/arquivos/arquivos.service';
 import { CreateArquivoUseCase } from '@/modules/arquivos/use-cases/create-arquivo.use-case';
 import { DossiesController } from '@/modules/dossies/dossies.controller';
 import { DossiesService, DOSSIE_REPOSITORY } from '@/modules/dossies/dossies.service';
+import { AtualizarArquivoUseCase } from '@/modules/arquivos/use-cases/atualizar-arquivo.use-case';
+import { AtualizarDossieUseCase } from '@/modules/dossies/use-cases/atualizar-dossie.use-case';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ClassesService } from '@/modules/classes/classes.service';
 import { EnderecamentoService } from '@/modules/enderecamento/enderecamento.service';
+import { contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT_ID = '0b9a2f7e-3c1d-4e5f-8a6b-7c8d9e0f1a2b';
@@ -111,18 +111,13 @@ describe('Nível de acesso em cascata (integration)', () => {
   const banco = new BancoEmMemoria();
   const auditLogs = { log: jest.fn().mockResolvedValue({}) };
 
-  const permissoesDoViewer = new Set(['ARQUIVOS_MANAGE', 'DOSSIES_MANAGE']);
-  const permissionChecker = {
-    hasPermission: jest.fn((_userId: string, nome: string) => Promise.resolve(permissoesDoViewer.has(nome))),
-  };
-
   function makeToken(): string {
-    return jwtService.sign({ sub: 'admin-1', email: 'admin@ged.local', role: 'ADMIN' });
+    return jwtService.sign({ sub: 'admin-1', email: 'admin@ged.local' });
   }
 
   /** Gestor de arquivos/dossiês sem a permissão de gerenciar nível de acesso. */
   function makeViewerToken(): string {
-    return jwtService.sign({ sub: 'viewer-1', email: 'viewer@ged.local', role: 'VIEWER' });
+    return jwtService.sign({ sub: 'viewer-1', email: 'viewer@ged.local' });
   }
 
   function criarArquivo(nivelAcesso: NivelAcesso, id = ARQUIVO_1): void {
@@ -190,9 +185,11 @@ describe('Nível de acesso em cascata (integration)', () => {
         return Promise.resolve(Array.isArray(dados) ? salvas : salvas[0]);
       }),
     };
+    // Uma transação dentro da outra é a mesma.
+    Object.assign(manager, { transaction: (trabalho: (m: object) => Promise<unknown>) => trabalho(manager) });
     const dataSource = {
       manager,
-      transaction: jest.fn((trabalho: (m: typeof manager) => Promise<unknown>) => trabalho(manager)),
+      transaction: jest.fn((trabalho: (m: object) => Promise<unknown>) => trabalho(manager)),
     };
 
     const arquivoRepository = {
@@ -203,9 +200,9 @@ describe('Nível de acesso em cascata (integration)', () => {
         return Promise.resolve(banco.buscar('Arquivo', { id })[0]);
       }),
       delete: jest.fn(),
-      findDepartamentoIds: jest.fn().mockResolvedValue([]),
-      findDepartamentoIdsByArquivos: jest.fn().mockResolvedValue(new Map()),
-      syncDepartamentos: jest.fn().mockResolvedValue(undefined),
+      findAdicionais: jest.fn().mockResolvedValue([]),
+      findAdicionaisByArquivos: jest.fn().mockResolvedValue(new Map()),
+      syncAdicionais: jest.fn().mockResolvedValue(undefined),
       countDossiesByArquivo: jest.fn().mockResolvedValue(new Map()),
     };
     const dossieRepository = {
@@ -232,6 +229,8 @@ describe('Nível de acesso em cascata (integration)', () => {
       providers: [
         ArquivosService,
         DossiesService,
+        AtualizarArquivoUseCase,
+        AtualizarDossieUseCase,
         NivelAcessoCascataService,
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         // Classe fora do escopo deste teste (coberta em classificacao-documentos-dossies).
@@ -245,16 +244,9 @@ describe('Nível de acesso em cascata (integration)', () => {
           useValue: { findOne: jest.fn().mockResolvedValue({ id: DEPT_ID }), find: jest.fn() },
         },
         { provide: getDataSourceToken(), useValue: dataSource },
-        // O VIEWER dos testes de permissão é do departamento dono: o 403 vem da falta de permissão.
-        {
-          provide: UserDepartmentsService,
-          useValue: { findByUserId: jest.fn().mockResolvedValue([{ departamentoId: DEPT_ID }]) },
-        },
         { provide: AuditLogsService, useValue: auditLogs },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: permissionChecker },
-        RolesGuard,
-        PermissionsGuard,
         JwtStrategy,
+        contaDoTokenEm((sub) => (sub === 'viewer-1' ? [DEPT_ID] : 'TODOS'), () => ['VISUALIZAR', 'GERENCIAR_ARQUIVOS', 'GERENCIAR_DOSSIES']),
         Reflector,
         { provide: APP_GUARD, useFactory: (r: Reflector) => new JwtAuthGuard(r), inject: [Reflector] },
       ],
@@ -342,7 +334,7 @@ describe('Nível de acesso em cascata (integration)', () => {
   });
 
   describe('permissão de gerenciar nível de acesso', () => {
-    const MENSAGEM = 'Você não tem permissão para gerenciar o nível de acesso';
+    const RECUSA = 'Você não tem permissão para gerenciar o nível de acesso deste';
 
     it('should refuse raising an arquivo level without the permission and change nothing', async () => {
       criarArquivo('PUBLICO');
@@ -355,7 +347,7 @@ describe('Nível de acesso em cascata (integration)', () => {
         .send({ nome: 'Novo nome', nivelAcesso: 'SIGILOSO' })
         .expect(403);
 
-      expect(body.error.message).toBe(MENSAGEM);
+      expect(body.error.message).toBe(`${RECUSA} arquivo`);
       expect(banco.buscar('Arquivo', { id: ARQUIVO_1 })[0]).toEqual(
         expect.objectContaining({ nome: 'Arquivo de contratos', nivelAcesso: 'PUBLICO' }),
       );
@@ -373,7 +365,7 @@ describe('Nível de acesso em cascata (integration)', () => {
         .send({ nome: 'Outro nome', nivelAcesso: 'SIGILOSO' })
         .expect(403);
 
-      expect(body.error.message).toBe(MENSAGEM);
+      expect(body.error.message).toBe(`${RECUSA} dossiê`);
       expect(banco.buscar('Dossie', { id: 'dossie-1' })[0]).toEqual(
         expect.objectContaining({ nome: 'Dossiê dossie-1', nivelAcesso: 'RESTRITO' }),
       );
@@ -387,7 +379,7 @@ describe('Nível de acesso em cascata (integration)', () => {
         .send({ nome: 'Contratos', departamentoId: DEPT_ID, nivelAcesso: 'SIGILOSO' })
         .expect(403);
 
-      expect(body.error.message).toBe(MENSAGEM);
+      expect(body.error.message).toBe(`${RECUSA} dossiê`);
       expect(banco.tabelas.Dossie).toHaveLength(0);
     });
 
@@ -540,7 +532,7 @@ describe('Nível de acesso em cascata (integration)', () => {
     it('should drop department grants and grant the author when a document becomes Sigiloso', async () => {
       criarDossie('dossie-1', 'RESTRITO', null);
       criarDocumento('doc-restrito', 'RESTRITO', 'dossie-1');
-      banco.tabelas.DocumentAccessDepartment.push({ id: 'g-1', documentId: 'doc-restrito', departamentoId: 'dept-2' });
+      banco.tabelas.DocumentAccessDepartment.push({ id: 'g-1', documentId: 'doc-restrito', departamentoId: 'dept-2', departamento: { nome: 'RH' } });
 
       await request(app.getHttpServer())
         .patch('/dossies/dossie-1')

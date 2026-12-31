@@ -1,4 +1,4 @@
-import type { ModoUso } from '@ged/types';
+import { ESCOPO, nomeDaPermissao, PERMISSOES, type ModoUso } from '@ged/types';
 import { NIVEL_ACESSO_LABEL } from '@/components/documents/nivel-acesso-badge';
 import { COLOR_LABELS, ICON_OPTIONS } from '@/components/departments/department-options';
 import {
@@ -8,10 +8,9 @@ import {
 } from '@/components/admin/plano-classificacao/plano-classificacao-labels';
 import { NIVEL_ENDERECAMENTO_LABEL, SUPORTE_ARQUIVO_LABEL } from '@/lib/enderecamento';
 import { FASE_LABEL } from '@/lib/fases';
-import { permissionLabel } from '@/lib/permission-labels';
-import { ROLE_LABELS } from '@/lib/role-labels';
 import { formatarDataCivil } from '@/lib/utils';
 import { itemLabel } from './audit-vocabulary';
+import { PAPEIS_ANTIGOS, permissaoAntiga } from './modelo-antigo';
 
 type Escrever = (valor: string, modoUso: ModoUso) => string;
 
@@ -36,6 +35,12 @@ const data: Escrever = (valor) => {
     : valor;
 };
 
+/** De um perfil. Um código que não existe mais aparece como foi gravado. */
+const permissao: Escrever = (valor, modoUso) => {
+  const conhecida = PERMISSOES.find(({ codigo }) => codigo === valor);
+  return conhecida ? nomeDaPermissao(conhecida.codigo, modoUso) : valor;
+};
+
 const dinheiro: Escrever = (valor) =>
   /^\d+(\.\d+)?$/.test(valor)
     ? Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -54,10 +59,16 @@ const TIPOS = {
 
 const CAMPOS: Readonly<Record<string, Campo>> = {
   id: { label: 'ID' },
-  nome: { label: 'Nome' },
+  // O nome de uma permissão do modelo antigo era o código dela.
+  nome: { label: 'Nome', escrever: permissaoAntiga },
   name: { label: 'Nome' },
+  sobrenome: { label: 'Sobrenome' },
+  cpf: { label: 'CPF' },
+  // O cadastro não guarda mais estes dois; registros antigos podem citá-los.
+  dataNascimento: { label: 'Data de nascimento', escrever: data },
+  sexo: { label: 'Sexo', escrever: opcoes({ M: 'Masculino', F: 'Feminino', O: 'Outro' }) },
   email: { label: 'E-mail' },
-  role: { label: 'Função', escrever: opcoes(ROLE_LABELS) },
+  role: { label: 'Função', escrever: opcoes(PAPEIS_ANTIGOS) },
   isActive: { label: 'Ativo' },
   descricao: { label: 'Descrição' },
   observacao: { label: 'Observação' },
@@ -68,14 +79,23 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
   createdAt: { label: 'Criado em', escrever: data },
   criadoPor: { label: 'Criado por (ID)' },
   usuarioId: { label: 'Usuário (ID)' },
-  permissaoId: { label: 'Permissão (ID)' },
-  permissaoNome: {
-    label: 'Permissão',
-    escrever: (nome, modoUso) => `${permissionLabel(nome, null, modoUso).label} (${nome})`,
+  perfil: { label: 'Perfil' },
+  perfilId: { label: 'Perfil (ID)' },
+  escopo: {
+    label: 'Tipo de perfil',
+    escrever: opcoes({ [ESCOPO.EMPRESA]: 'Da empresa', [ESCOPO.DEPARTAMENTO]: 'Do departamento' }),
   },
+  permissoes: { label: 'Permissões', escrever: permissao },
+  perfilEmpresa: { label: 'Perfil da empresa' },
+  perfisPorDepartamento: { label: 'Perfis nos departamentos' },
+  departamento: { label: 'Departamento' },
+  permissaoId: { label: 'Permissão (ID)' },
+  permissaoNome: { label: 'Permissão', escrever: permissaoAntiga },
   moduloId: { label: 'Módulo (ID)' },
+  moduloNome: { label: 'Módulo' },
   departamentoId: { label: 'Departamento (ID)' },
   departamentoIds: { label: 'Departamentos (IDs)' },
+  departamentosAdicionais: { label: 'Departamentos adicionais' },
   icone: {
     label: 'Ícone',
     escrever: opcoes(Object.fromEntries(Object.entries(ICON_OPTIONS).map(([icone, { label }]) => [icone, label]))),
@@ -153,6 +173,9 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
   heroTitle: { label: 'Título do Portal' },
   heroSubtitle: { label: 'Subtítulo do Portal' },
   footerMessage: { label: 'Mensagem do rodapé' },
+
+  // Configurações do sistema
+  error_alert_email: { label: 'E-mail dos alertas de erro' },
 };
 
 /** A API não grava segredos hoje. Se um dia gravar, o valor não chega à tela. */

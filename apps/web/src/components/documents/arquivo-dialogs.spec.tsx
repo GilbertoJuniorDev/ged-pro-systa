@@ -3,10 +3,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
+import { ACOES_NO_ARQUIVO, type AcaoNoArquivo, type MeResponseDto } from '@ged/types';
 import type { ArquivoDto } from '@/types';
 import { apiClient } from '@/lib/api-client';
 import { CreateArquivoDialog } from './create-arquivo-dialog';
 import { EditArquivoDialog } from './edit-arquivo-dialog';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 // As janelas e os hooks de verdade: só a sessão e a rede são simuladas.
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -25,19 +27,21 @@ const SALA = { id: 'b7f1a1de-0000-4000-8000-000000000006', nome: 'Sala 2', nivel
 
 const ARQUIVO: ArquivoDto = {
   id: 'a1', codigo: 'RH-2025-003', ano: 2025, sequencia: 3, nome: 'Admissões', descricao: null, departamentoId: RH.id, departamentoNome: RH.nome,
-  departamentoIds: [FIN.id], status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'FISICO', enderecamentoId: SALA.id,
-  responsavel: MARIA, dataAbertura: '2025-01-02', dataEncerramento: null, encerradoPorId: null, dossiesCount: 0, temDossies: false, ...DATAS,
+  departamentosAdicionais: [{ departamentoId: FIN.id, nome: FIN.nome, tipo: 'EDICAO' }], status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'FISICO', enderecamentoId: SALA.id,
+  responsavel: MARIA, dataAbertura: '2025-01-02', dataEncerramento: null, encerradoPorId: null, dossiesCount: 0, temDossies: false,
+  acoes: ACOES_NO_ARQUIVO, ...DATAS,
 };
 
 const api = jest.mocked(apiClient);
 let respostas: Record<string, unknown>;
+let perfil: MeResponseDto;
 
 function entrar(user: Record<string, unknown> = {}): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        id: MARIA.id, sub: MARIA.id, role: 'ADMIN', accessToken: 't', modoUso: 'GED',
-        departamentos: [FIN, RH], selectedDepartmentId: FIN.id, ...user,
+        id: MARIA.id, permissoesDaEmpresa: ['ACESSAR_TODOS_DEPARTAMENTOS'], accessToken: 't',
+        modoUso: 'GED', departamentoAtivo: FIN, ...user,
       },
     },
     status: 'authenticated',
@@ -46,7 +50,7 @@ function entrar(user: Record<string, unknown> = {}): void {
 
 async function abrir(janela: ReactElement): Promise<void> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}>{janela}</QueryClientProvider>);
+  render(<QueryClientProvider client={client}>{janela}</QueryClientProvider>, comPerfil(perfil));
   await waitFor(() => expect(client.isFetching()).toBe(0));
 }
 
@@ -56,6 +60,8 @@ const escolher = (campo: string, opcao: string) => {
 };
 const nomear = () => fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: 'Contratos' } });
 const enviar = (nome: string) => fireEvent.click(screen.getByRole('button', { name: nome }));
+const tipoDe = (departamento: string, tipo: string) =>
+  within(screen.getByRole('group', { name: `Tipo de acesso de ${departamento}` })).getByRole('radio', { name: tipo });
 const secao = (nome: string) => within(screen.getByRole('group', { name: nome }));
 
 async function criar(): Promise<unknown> {
@@ -76,9 +82,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   Element.prototype.scrollIntoView = jest.fn();
   entrar();
+  perfil = perfilCom([{ ...FIN, sigla: 'FIN' }, { ...RH, sigla: 'RH' }]);
   respostas = {
-    '/departments': [FIN, RH, JUR],
-    '/auth/me': { departamentos: [{ ...FIN, sigla: 'FIN' }, { ...RH, sigla: 'RH' }] },
+    '/arquivos/departamentos': [FIN, RH, JUR],
     '/enderecamentos': [SEDE, SALA],
     '/arquivos/responsaveis': [MARIA],
   };
@@ -103,7 +109,7 @@ describe('Novo Arquivo', () => {
     expect(identificacao.getByLabelText('Data de abertura')).toHaveTextContent('15/06/2026');
     const acesso = secao('Acesso');
     expect(acesso.getByLabelText('Nível de acesso')).toHaveTextContent('Restrito (padrão)');
-    expect(acesso.getByLabelText('Setores adicionais com acesso')).toBeInTheDocument();
+    expect(acesso.getByLabelText('Departamentos adicionais com acesso')).toBeInTheDocument();
     const guarda = secao('Suporte e localização');
     expect(guarda.getByLabelText('Suporte')).toHaveTextContent('Físico');
     expect(guarda.getByLabelText('Localização física')).toBeInTheDocument();
@@ -113,7 +119,7 @@ describe('Novo Arquivo', () => {
     await abrir(<CreateArquivoDialog onClose={jest.fn()} />);
 
     expect(screen.getByText('Financeiro')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Departamento/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Departamento(?!s adicionais)/ })).not.toBeInTheDocument();
   });
 
   it('should preview the code up to the year, and say the number comes on creation', async () => {
@@ -132,8 +138,8 @@ describe('Novo Arquivo', () => {
     expect(await criar()).toMatchObject({ dataAbertura: '2026-12-31' });
   });
 
-  it('should explain the code without a sigla when it cannot be read', async () => {
-    delete respostas['/auth/me'];
+  it('should explain the code without a sigla when the perfil does not bring it', async () => {
+    perfil = perfilCom([RH]);
     await abrir(<CreateArquivoDialog onClose={jest.fn()} />);
 
     expect(screen.getByText('Sigla do departamento, ano e número')).toBeInTheDocument();
@@ -184,6 +190,74 @@ describe('Novo Arquivo', () => {
   });
 });
 
+describe('Novo Arquivo de quem só gerencia os Arquivos do departamento', () => {
+  beforeEach(() => {
+    entrar({ permissoesDaEmpresa: [] });
+    perfil = perfilCom([{ ...FIN, permissoes: ['VISUALIZAR', 'GERENCIAR_ARQUIVOS'] }]);
+  });
+
+  it('should offer every active departamento to share the Arquivo with', async () => {
+    await abrir(<CreateArquivoDialog onClose={jest.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Departamentos adicionais com acesso' }));
+
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Recursos Humanos', 'Jurídico']);
+  });
+
+  it('should send each one with its type, Leitura unless another is chosen', async () => {
+    await abrir(<CreateArquivoDialog onClose={jest.fn()} />);
+    escolher('Departamentos adicionais com acesso', 'Recursos Humanos');
+    fireEvent.click(screen.getByRole('option', { name: 'Jurídico' }));
+    fireEvent.click(tipoDe('Jurídico', 'Edição'));
+
+    expect(await criar()).toMatchObject({
+      departamentosAdicionais: [
+        { departamentoId: RH.id, tipo: 'LEITURA' },
+        { departamentoId: JUR.id, tipo: 'EDICAO' },
+      ],
+    });
+  });
+
+  it('should say the Nível de acesso it takes, with no way to choose it, and send none', async () => {
+    await abrir(<CreateArquivoDialog onClose={jest.fn()} />);
+
+    expect(secao('Acesso').getByText('Restrito (padrão)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nível de acesso' })).not.toBeInTheDocument();
+    expect(await criar()).toMatchObject({ nivelAcesso: undefined });
+  });
+});
+
+describe('Editar Arquivo conforme o que a pessoa pode nele', () => {
+  const comAcoes = (...acoes: AcaoNoArquivo[]): ArquivoDto => ({ ...ARQUIVO, acoes });
+  const enviado = async (): Promise<unknown> => JSON.parse(JSON.stringify(await salvar()));
+
+  it('should only show the level and the departamentos to who manages it from an additional departamento', async () => {
+    await abrir(<EditArquivoDialog arquivo={comAcoes('GERENCIAR_ARQUIVOS')} onClose={jest.fn()} />);
+
+    const acesso = secao('Acesso');
+    expect(acesso.getByText('Restrito')).toBeInTheDocument();
+    expect(acesso.getByText('Financeiro: Edição')).toBeInTheDocument();
+    expect(acesso.queryByRole('radio')).not.toBeInTheDocument();
+    expect(acesso.queryByRole('button')).not.toBeInTheDocument();
+    nomear();
+    expect(await enviado()).toEqual({
+      nome: 'Contratos', descricao: null, enderecamentoId: SALA.id, suporte: 'FISICO', dataAbertura: '2025-01-02',
+    });
+  });
+
+  it('should let who only manages the level change just that', async () => {
+    await abrir(<EditArquivoDialog arquivo={comAcoes('GERENCIAR_NIVEL_ACESSO')} onClose={jest.fn()} />);
+
+    expect(screen.getByText('Admissões')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Suporte e localização' })).not.toBeInTheDocument();
+    escolher('Nível de acesso', 'Sigiloso');
+    expect(await enviado()).toEqual({ nivelAcesso: 'SIGILOSO' });
+    const pedidos = api.get.mock.calls.map(([caminho]) => caminho);
+    expect(pedidos).not.toContain('/arquivos/responsaveis');
+    expect(pedidos).not.toContain('/arquivos/departamentos');
+  });
+});
+
 describe('Editar Arquivo de outro departamento', () => {
   it.each([
     ['listed', MARIA, 'Maria'],
@@ -196,7 +270,7 @@ describe('Editar Arquivo de outro departamento', () => {
     nomear();
     expect(await salvar()).toEqual({
       nome: 'Contratos', descricao: null, enderecamentoId: SALA.id, suporte: 'FISICO',
-      dataAbertura: '2025-01-02', departamentoIds: [FIN.id], nivelAcesso: 'RESTRITO',
+      dataAbertura: '2025-01-02', departamentosAdicionais: [{ departamentoId: FIN.id, tipo: 'EDICAO' }], nivelAcesso: 'RESTRITO',
     });
   });
 
@@ -209,7 +283,7 @@ describe('Editar Arquivo de outro departamento', () => {
   it('should show the refusal of the API and stay open', async () => {
     const onClose = jest.fn();
     api.patch.mockRejectedValue(new Error('Um ou mais departamentos vinculados não foram encontrados'));
-    await abrir(<EditArquivoDialog arquivo={{ ...ARQUIVO, departamentoIds: ['nao-e-uuid'] }} onClose={onClose} />);
+    await abrir(<EditArquivoDialog arquivo={{ ...ARQUIVO, departamentosAdicionais: [{ departamentoId: 'nao-e-uuid', nome: 'X', tipo: 'LEITURA' }] }} onClose={onClose} />);
     nomear();
     await salvar();
 
@@ -227,7 +301,7 @@ describe('Editar Arquivo de outro departamento', () => {
     expect(screen.queryByText(/Código a ser gerado/)).not.toBeInTheDocument();
     nomear();
     const enviado = await salvar();
-    expect(enviado).toMatchObject({ nome: 'Contratos', departamentoIds: [FIN.id], enderecamentoId: SALA.id });
+    expect(enviado).toMatchObject({ nome: 'Contratos', departamentosAdicionais: [{ departamentoId: FIN.id, tipo: 'EDICAO' }], enderecamentoId: SALA.id });
     expect(enviado).not.toHaveProperty('departamentoId');
   });
 
@@ -248,17 +322,26 @@ describe('Editar Arquivo de outro departamento', () => {
     expect(await salvar()).toMatchObject({ enderecamentoId: SALA.id });
   });
 
-  it('should keep, and count, the setores the person has no access to', async () => {
-    entrar({ role: 'VIEWER' });
+  it('should change the type of a departamento, saying what each one allows', async () => {
+    await abrir(<EditArquivoDialog arquivo={ARQUIVO} onClose={jest.fn()} />);
+
+    expect(screen.getByText(/^Leitura: só ver\. Edição: também/)).toBeInTheDocument();
+    fireEvent.click(tipoDe('Financeiro', 'Leitura'));
+    expect(await salvar()).toMatchObject({ departamentosAdicionais: [{ departamentoId: FIN.id, tipo: 'LEITURA' }] });
+  });
+
+  it('should keep, by name, the departamentos that are no longer active', async () => {
+    const DESATIVADO = { departamentoId: JUR.id, nome: JUR.nome, tipo: 'LEITURA' as const };
+    respostas['/arquivos/departamentos'] = [FIN, RH];
     await abrir(
-      <EditArquivoDialog arquivo={{ ...ARQUIVO, departamentoIds: [FIN.id, JUR.id] }} onClose={jest.fn()} />,
+      <EditArquivoDialog arquivo={{ ...ARQUIVO, departamentosAdicionais: [...ARQUIVO.departamentosAdicionais, DESATIVADO] }} onClose={jest.fn()} />,
     );
 
-    const setores = screen.getByLabelText('Setores adicionais com acesso');
-    expect(setores).toHaveTextContent('Financeiro');
-    expect(screen.getByText(/Mais 1 setor a que você não tem acesso/)).toBeInTheDocument();
-    fireEvent.click(setores);
+    const adicionais = screen.getByLabelText('Departamentos adicionais com acesso');
+    expect(adicionais).toHaveTextContent('Financeiro');
+    expect(screen.getByText('Jurídico').closest('li')).toHaveTextContent('Desativado');
+    fireEvent.click(adicionais);
     fireEvent.click(screen.getByRole('button', { name: 'Limpar seleção' }));
-    expect(await salvar()).toMatchObject({ departamentoIds: [JUR.id] });
+    expect(await salvar()).toMatchObject({ departamentosAdicionais: [{ departamentoId: JUR.id, tipo: 'LEITURA' }] });
   });
 });

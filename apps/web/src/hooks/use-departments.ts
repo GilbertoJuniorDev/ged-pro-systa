@@ -3,9 +3,15 @@
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '../lib/api-client';
-import { fetchDepartmentDetails, type DepartmentDetails } from '../lib/department-details';
-import { useAuth } from './use-auth';
+import { apiClient, type ApiError } from '../lib/api-client';
+import type {
+  DepartamentoDoUsuarioDto,
+  DepartamentoEmUsoDetails,
+  PermissaoDaEmpresa,
+  ResponsavelDoDepartamentoDto,
+} from '@ged/types';
+import { usePerfil } from './use-perfil';
+import { usePermissions } from './use-permissions';
 import type { DepartmentDto, DepartmentListItemDto, UpsertDepartmentInput } from '../types';
 
 export type CreateDepartmentPayload = UpsertDepartmentInput;
@@ -39,20 +45,47 @@ export function useDepartments(enabled: boolean = true) {
   });
 }
 
-/**
- * Sigla, ícone e cor dos departamentos do usuário, por id: uma consulta só para todas as telas.
- * Enquanto carrega, ou se falhar, não há detalhes, e `DepartmentIcon` mostra o ícone neutro.
- */
-export function useDepartmentDetails(): (id: string | undefined) => DepartmentDetails | undefined {
-  const { user } = useAuth();
-  const { data } = useQuery({
-    // Sob 'departments': quem grava um departamento já relê esta consulta também.
-    queryKey: ['departments', 'mine', user?.sub],
-    queryFn: ({ signal }) => fetchDepartmentDetails(user?.accessToken, signal),
-    enabled: !!user?.accessToken,
-  });
+/** As pessoas que podem ser Responsável por um departamento: só as ativas. */
+export function useResponsaveisDeDepartamento() {
+  const { data: session } = useSession();
 
-  return (id) => data?.find((department) => department.id === id);
+  return useQuery({
+    queryKey: ['departments', 'responsaveis'],
+    queryFn: () =>
+      apiClient.get<Pick<ResponsavelDoDepartamentoDto, 'id' | 'nome'>[]>('/departments/responsaveis', {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
+  });
+}
+
+/** Verdadeiro se a remoção foi recusada porque o departamento está em uso. */
+export function departamentoEmUso(error: unknown): error is ApiError {
+  const { statusCode, details } = (error ?? {}) as Partial<ApiError>;
+  return statusCode === 409 && Array.isArray((details as Partial<DepartamentoEmUsoDetails> | undefined)?.usos);
+}
+
+/** As que abrem `GET /departments` na API: basta uma. */
+const LISTAM_DEPARTAMENTOS = [
+  'GERENCIAR_DEPARTAMENTOS',
+  'GERENCIAR_USUARIOS_PERFIS',
+  'GERENCIAR_CLASSIFICACAO',
+  'ACESSAR_TODOS_DEPARTAMENTOS',
+] as const satisfies readonly PermissaoDaEmpresa[];
+
+/** Todos os departamentos, com os inativos, para quem pode listá-los; para os demais, nada. */
+export function useAllDepartments() {
+  const { temNaEmpresa } = usePermissions();
+  return useDepartments(LISTAM_DEPARTAMENTOS.some(temNaEmpresa));
+}
+
+/**
+ * Um departamento do usuário, por id, com sigla, ícone, cor, perfil e permissões. Enquanto o perfil
+ * carrega, ou se falhar, não há detalhes, e `DepartmentIcon` mostra o ícone neutro.
+ */
+export function useDepartmentDetails(): (id: string | undefined) => DepartamentoDoUsuarioDto | undefined {
+  const { perfil } = usePerfil();
+  return (id) => perfil?.departamentos.find((department) => department.id === id);
 }
 
 export function useCreateDepartment() {
@@ -109,6 +142,8 @@ export function useDeleteDepartment() {
       toast.success('Departamento removido com sucesso!');
     },
     onError: (err) => {
+      // Em uso, a tela explica e oferece inativar.
+      if (departamentoEmUso(err)) return;
       const message = err instanceof Error ? err.message : 'Erro ao remover departamento';
       toast.error(message);
     },

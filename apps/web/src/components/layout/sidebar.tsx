@@ -13,7 +13,7 @@ interface SidebarProps {
   readonly user: {
     readonly name?: string | null;
     readonly email?: string | null;
-    readonly role?: string;
+    readonly superAdmin?: boolean;
   };
   /** Gaveta aberta (só abaixo de 1024 px). */
   readonly isOpen: boolean;

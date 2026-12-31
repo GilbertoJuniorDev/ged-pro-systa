@@ -28,8 +28,7 @@ export class User {
   @Column({ name: 'password_hash', select: false })  // coluna snake_case; segredo não-selecionável
   passwordHash: string;
 
-  @Column({ type: 'enum', enum: ROLE, default: ROLE.VIEWER })  // ROLE = const object de @ged/types
-  role: Role;
+  @Column({ name: 'is_active', default: true }) isActive: boolean;
 
   @CreateDateColumn({ name: 'created_at' }) createdAt: Date;
   @UpdateDateColumn({ name: 'updated_at' }) updatedAt: Date;
@@ -40,8 +39,9 @@ export class User {
 ```
 
 - Colunas camelCase no TS ↔ snake_case no banco via `@Column({ name })`.
-- **Sem `enum` nativo** — usar `const object + as const + type` exportado de `@ged/types` (ex.: `ROLE`/`Role`).
+- **Sem `enum` nativo** — usar `const object + as const + type` exportado de `@ged/types` (ex.: `MODO_USO`/`ModoUso`).
 - Colunas sensíveis (`passwordHash`, tokens): `select: false`.
+- Coluna que nenhuma gravação pela entidade pode mudar: `insert: false, update: false` (`User.superAdmin`).
 - Relações via referência string (`@OneToMany('Entity', 'campo')`) para evitar imports circulares.
 
 Nota: o `ErrorLog` (Mongo/Mongoose, `@Schema`/`@Prop`, TTL 30 dias) vive na API, não aqui — este pacote é só Postgres/TypeORM.

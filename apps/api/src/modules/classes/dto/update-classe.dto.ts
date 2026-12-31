@@ -8,6 +8,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { SeVeio } from '../../../common/validators/se-veio';
 
 export class UpdateClasseDto {
   @IsOptional()
@@ -37,7 +38,7 @@ export class UpdateClasseDto {
   readonly classeMaeId?: string | null;
 
   // Substitui a restrição; [] = vale para todos os departamentos.
-  @IsOptional()
+  @SeVeio()
   @IsArray()
   @ArrayUnique()
   @IsUUID('4', { each: true })

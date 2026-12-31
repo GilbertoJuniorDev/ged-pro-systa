@@ -1,3 +1,4 @@
+import { ACOES_NO_ARQUIVO } from '@ged/types';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ArquivoDto, EnderecamentoDto, NivelEnderecamento } from '@/types';
 import { EnderecamentoPageClient } from './enderecamento-page-client';
@@ -45,7 +46,8 @@ function arquivo(id: string, codigo: string, nome: string, enderecamentoId: stri
     departamentoId: 'dept',
     departamentoNome: 'Financeiro',
     temDossies: false,
-    departamentoIds: [],
+    acoes: ACOES_NO_ARQUIVO,
+    departamentosAdicionais: [],
     dossiesCount: 0,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',

@@ -9,7 +9,7 @@ jest.mock('next/navigation', () => ({
 
 jest.mock('next-auth/react', () => ({
   useSession: jest.fn().mockReturnValue({
-    data: { user: { role: 'ADMIN', accessToken: 'test-token' } },
+    data: { user: { accessToken: 'test-token' } },
     status: 'authenticated',
   }),
 }));
@@ -19,15 +19,17 @@ jest.mock('../../hooks/use-create-user', () => ({
 }));
 
 jest.mock('../../hooks/use-departments', () => ({
-  useDepartments: jest.fn().mockReturnValue({ data: [] }),
+  useDepartments: jest.fn().mockReturnValue({ data: [{ id: 'rh', nome: 'RH', isActive: true }] }),
 }));
 
-jest.mock('../../hooks/use-modules', () => ({
-  useModules: jest.fn().mockReturnValue({ data: [] }),
-}));
-
-jest.mock('../../hooks/use-permission-management', () => ({
-  usePermissionsManagement: jest.fn().mockReturnValue({ data: [] }),
+jest.mock('../../hooks/use-perfis', () => ({
+  usePerfis: jest.fn().mockReturnValue({
+    data: [
+      { id: 'auditor', nome: 'Auditor', escopo: 'EMPRESA', descricao: null, permissoes: ['CONSULTAR_AUDITORIA'] },
+      { id: 'consulta', nome: 'Consulta', escopo: 'DEPARTAMENTO', descricao: null, permissoes: ['VISUALIZAR'] },
+    ],
+  }),
+  useConcessao: jest.fn().mockReturnValue({ data: { empresa: {}, departamentos: {}, demaisDepartamentos: {} } }),
 }));
 
 const mockPush = jest.fn();
@@ -42,62 +44,26 @@ function setup() {
 }
 
 function fillValidForm(overrides?: Partial<{
-  email: string; password: string; confirmPassword: string;
-  role: string; nome: string; sobrenome: string; cpf: string;
-  dataNascimento: string; sexo: string;
+  email: string;
+  nome: string; sobrenome: string; cpf: string;
 }>) {
   const data = {
     email: 'ana@test.com',
-    password: 'Password123',
-    confirmPassword: 'Password123',
-    role: 'VIEWER',
     nome: 'Ana',
     sobrenome: 'Souza',
-    cpf: '12345678901',
-    dataNascimento: '1990-05-15',
-    sexo: 'F',
+    cpf: '52998224725',
     ...overrides,
   };
 
   fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: data.email } });
-  fireEvent.change(screen.getByLabelText('Senha'), { target: { value: data.password } });
-  fireEvent.change(screen.getByLabelText('Confirmar senha'), { target: { value: data.confirmPassword } });
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: data.nome } });
   fireEvent.change(screen.getByLabelText('Sobrenome'), { target: { value: data.sobrenome } });
   fireEvent.change(screen.getByLabelText(/CPF/), { target: { value: data.cpf } });
-  setDataNascimento(data.dataNascimento);
-  setSexo(data.sexo);
 }
 
-/** dataNascimento no formato YYYY-MM-DD */
-function setDataNascimento(dataNascimento: string) {
-  const [year, month, day] = dataNascimento.split('-').map(Number);
-  const MONTHS_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-
-  fireEvent.click(screen.getByLabelText('Data de nascimento'));
-  const toggleView = screen.getByLabelText('Alternar visualização do calendário');
-  fireEvent.click(toggleView); // days -> months
-  fireEvent.click(toggleView); // months -> years
-
-  // O range de anos exibido é centrado no ano atual — navega até o ano alvo entrar no range.
-  for (let guard = 0; guard < 30; guard++) {
-    const [rangeStart, rangeEnd] = (screen.getByText(/^\d{4}\s+–\s+\d{4}$/).textContent ?? '')
-      .split('–')
-      .map((s) => Number(s.trim()));
-    if (year >= rangeStart && year <= rangeEnd) break;
-    fireEvent.click(screen.getByLabelText(year < rangeStart ? 'Anterior' : 'Próximo'));
-  }
-
-  fireEvent.click(screen.getByRole('button', { name: String(year) }));
-  fireEvent.click(screen.getByRole('button', { name: MONTHS_SHORT[month - 1] }));
-  fireEvent.click(screen.getByRole('button', { name: String(day) }));
-}
-
-function setSexo(sexo: string) {
-  const SEXO_LABELS: Record<string, string> = { M: 'Masculino', F: 'Feminino', O: 'Outro' };
-  fireEvent.click(screen.getByLabelText('Sexo'));
-  fireEvent.click(screen.getByRole('option', { name: SEXO_LABELS[sexo] }));
-}
+beforeAll(() => {
+  Element.prototype.scrollIntoView ??= jest.fn();
+});
 
 describe('CreateUserForm', () => {
   beforeEach(() => {
@@ -110,14 +76,14 @@ describe('CreateUserForm', () => {
 
     expect(screen.queryByLabelText('Nome completo')).not.toBeInTheDocument();
     expect(screen.getByLabelText('E-mail')).toBeInTheDocument();
-    expect(screen.getByLabelText('Senha')).toBeInTheDocument();
-    expect(screen.getByLabelText('Confirmar senha')).toBeInTheDocument();
-    expect(screen.getByLabelText('Função')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/senha/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/recebe neste e-mail um Convite para criar a própria senha/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Função')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Nome')).toBeInTheDocument();
     expect(screen.getByLabelText('Sobrenome')).toBeInTheDocument();
     expect(screen.getByLabelText(/CPF/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Data de nascimento')).toBeInTheDocument();
-    expect(screen.getByLabelText('Sexo')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Data de nascimento')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Sexo')).not.toBeInTheDocument();
   });
 
   it('should call mutateAsync with full payload including pessoaFisica on valid submit', async () => {
@@ -131,28 +97,84 @@ describe('CreateUserForm', () => {
       expect(mockMutateAsync).toHaveBeenCalledWith({
         name: 'Ana Souza',
         email: 'ana@test.com',
-        password: 'Password123',
-        role: 'VIEWER',
         pessoaFisica: {
           nome: 'Ana',
           sobrenome: 'Souza',
-          cpf: '12345678901',
-          dataNascimento: '1990-05-15',
-          sexo: 'F',
+          cpf: '52998224725',
         },
+        perfilEmpresaId: null,
+        departamentos: [],
       });
     });
   });
 
-  it('should show validation error when passwords do not match', async () => {
+  it('should refuse a name longer than 120 characters, saying so', async () => {
     render(<CreateUserForm />);
-    fillValidForm({ confirmPassword: 'DifferentPass' });
+    fillValidForm();
+    // 116 + espaço + "Souza" passam do limite, mesmo com cada parte dentro dele.
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'a'.repeat(116) } });
 
     fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
 
-    await waitFor(() => {
-      expect(screen.getByText('As senhas não coincidem')).toBeInTheDocument();
-    });
+    expect(await screen.findByText('O nome completo pode ter até 120 caracteres')).toBeInTheDocument();
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('should create a person with the perfis chosen', async () => {
+    mockMutateAsync.mockResolvedValue({});
+    render(<CreateUserForm />);
+    fillValidForm();
+    for (const [campo, perfil] of [['Perfil da empresa', 'Auditor'], ['RH', 'Consulta']]) {
+      fireEvent.click(screen.getByLabelText(campo));
+      fireEvent.click(screen.getByRole('option', { name: perfil }));
+    }
+
+    fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
+
+    await waitFor(() =>
+      expect(mockMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          perfilEmpresaId: 'auditor',
+          departamentos: [{ departamentoId: 'rh', perfilId: 'consulta' }],
+        }),
+      ),
+    );
+  });
+
+  it('should keep what was typed when the registration is refused', async () => {
+    mockMutateAsync.mockRejectedValue(new Error('E-mail já cadastrado')); // o hook mostra o aviso
+    render(<CreateUserForm />);
+    fillValidForm();
+
+    fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
+
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /criar usuário/i })).toBeEnabled());
+    expect(screen.getByLabelText('E-mail')).toHaveValue('ana@test.com');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('should create a person without CPF', async () => {
+    mockMutateAsync.mockResolvedValue({});
+    render(<CreateUserForm />);
+    fillValidForm({ cpf: '' });
+
+    fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
+
+    await waitFor(() =>
+      expect(mockMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ pessoaFisica: { nome: 'Ana', sobrenome: 'Souza', cpf: null } }),
+      ),
+    );
+  });
+
+  it('should show validation error when the CPF check digits are wrong', async () => {
+    render(<CreateUserForm />);
+    fillValidForm({ cpf: '12345678901' });
+
+    fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
+
+    expect(await screen.findByText('CPF inválido')).toBeInTheDocument();
     expect(mockMutateAsync).not.toHaveBeenCalled();
   });
 
@@ -220,8 +242,6 @@ describe('CreateUserForm', () => {
 
     // Only fill access fields, skip pessoa fisica
     fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'ana@test.com' } });
-    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'Password123' } });
-    fireEvent.change(screen.getByLabelText('Confirmar senha'), { target: { value: 'Password123' } });
 
     fireEvent.click(screen.getByRole('button', { name: /criar usuário/i }));
 

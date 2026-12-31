@@ -1,9 +1,12 @@
 import { anoNoFusoDaInstancia } from '@ged/utils';
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, In } from 'typeorm';
-import { Arquivo, ArquivoDepartment, Department, NIVEL_ACESSO } from '@ged/database';
+import { DataSource } from 'typeorm';
+import { Arquivo, ArquivoDepartment, NIVEL_ACESSO } from '@ged/database';
 import type { NivelAcesso, SuporteArquivo } from '@ged/database';
+import { codigoPg, VIOLACAO_DE_UNICIDADE } from '../../../common/database/codigo-pg';
+import { exigirDestino, exigirDestinos } from '../../acesso/departamento-de-destino';
+import type { AdicionalNoAcesso } from '../../acesso/departamentos-adicionais';
 import { formatArquivoCodigo } from '../arquivo-codigo';
 
 export interface CreateArquivoData {
@@ -14,13 +17,14 @@ export interface CreateArquivoData {
   readonly responsavelId: string | null;
   readonly dataAbertura: string;
   readonly departamentoId: string;
-  readonly departamentoIds?: readonly string[];
+  // Sem repetir e sem o dono.
+  readonly departamentosAdicionais: readonly AdicionalNoAcesso[];
   readonly nivelAcesso?: NivelAcesso;
 }
 
 // A alocação de sequência corre dentro da transação, atrás de um advisory lock por
 // departamento+ano — serializa criações concorrentes no mesmo par sem lockar a tabela
-// inteira. O retry cobre apenas o caso residual de violação de unicidade (23505).
+// inteira. O retry cobre apenas o caso residual de violação de unicidade.
 const MAX_RETRIES = 3;
 
 @Injectable()
@@ -31,30 +35,16 @@ export class CreateArquivoUseCase {
   ) {}
 
   async execute(data: CreateArquivoData): Promise<Arquivo> {
-    const departamento = await this.dataSource.manager.findOne(Department, {
-      where: { id: data.departamentoId },
-    });
-    if (!departamento) {
-      throw new BadRequestException('Departamento não encontrado');
-    }
-
-    const departamentoIds = [...new Set(data.departamentoIds ?? [])].filter(
-      (id) => id !== data.departamentoId,
-    );
-    if (departamentoIds.length > 0) {
-      const found = await this.dataSource.manager.findBy(Department, { id: In(departamentoIds) });
-      if (found.length !== departamentoIds.length) {
-        throw new BadRequestException(
-          'Um ou mais departamentos vinculados não foram encontrados',
-        );
-      }
-    }
-
+    const departamentoIds = data.departamentosAdicionais.map((adicional) => adicional.departamentoId);
     const ano = anoNoFusoDaInstancia();
 
     for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
       try {
         return await this.dataSource.transaction(async (manager) => {
+          // Travados até gravar: a sigla do código também não muda no meio.
+          const { sigla } = await exigirDestino(manager, data.departamentoId);
+          await exigirDestinos(manager, departamentoIds);
+
           await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
             `arquivos:${data.departamentoId}:${ano}`,
           ]);
@@ -68,7 +58,7 @@ export class CreateArquivoUseCase {
             .andWhere('arquivo.ano = :ano', { ano })
             .getRawOne<{ max: number | null }>();
           const sequencia = (raw?.max ?? 0) + 1;
-          const codigo = formatArquivoCodigo(departamento.sigla, ano, sequencia);
+          const codigo = formatArquivoCodigo(sigla, ano, sequencia);
 
           const arquivo = manager.create(Arquivo, {
             codigo,
@@ -86,8 +76,8 @@ export class CreateArquivoUseCase {
           const saved = await manager.save(Arquivo, arquivo);
 
           if (departamentoIds.length > 0) {
-            const rows = departamentoIds.map((departamentoId) =>
-              manager.create(ArquivoDepartment, { arquivoId: saved.id, departamentoId }),
+            const rows = data.departamentosAdicionais.map(({ departamentoId, tipo }) =>
+              manager.create(ArquivoDepartment, { arquivoId: saved.id, departamentoId, tipo }),
             );
             await manager.save(ArquivoDepartment, rows);
           }
@@ -95,7 +85,7 @@ export class CreateArquivoUseCase {
           return saved;
         });
       } catch (error) {
-        const isUniqueViolation = (error as { code?: string }).code === '23505';
+        const isUniqueViolation = codigoPg(error) === VIOLACAO_DE_UNICIDADE;
         if (isUniqueViolation && attempt < MAX_RETRIES - 1) {
           continue;
         }

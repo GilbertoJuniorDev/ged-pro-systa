@@ -7,11 +7,10 @@ import {
   Document,
   Dossie,
   Enderecamento,
-  ROLE,
   User,
+  UserDepartment,
 } from '@ged/database';
-import type { Role } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import { PERFIL_PRONTO, type JwtPayload } from '@ged/types';
 import { ArquivosRepository } from '@/modules/arquivos/arquivos.repository';
 import { ArquivosService, type ArquivoListFilter } from '@/modules/arquivos/arquivos.service';
 import { DossiesRepository } from '@/modules/dossies/dossies.repository';
@@ -19,6 +18,8 @@ import { DossiesService } from '@/modules/dossies/dossies.service';
 import type { DossieQueryFilter } from '@/modules/dossies/interfaces/dossie-repository.interface';
 import { EnderecamentoRepository } from '@/modules/enderecamento/enderecamento.repository';
 import { EnderecamentoService } from '@/modules/enderecamento/enderecamento.service';
+import { acessoDoToken } from '../fakes/acesso.fakes';
+import { tornarSuperAdmin } from './super-admin';
 import { createTestDataSource } from './test-database';
 
 // A lista, o total e cada indicador, pelo serviço e contra Postgres real, para cada papel: o
@@ -44,13 +45,20 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     await dataSource?.destroy();
   });
 
-  const usuario = (role: Role, sub: string): JwtPayload => ({ sub, email: 'x@teste.local', role });
-  const PAPEIS = [
-    ['SUPER_ADMIN', () => usuario(ROLE.SUPER_ADMIN, 'super')],
-    ['ADMIN', () => usuario(ROLE.ADMIN, 'admin')],
-    ['VIEWER do departamento', () => usuario(ROLE.VIEWER, 'do-fin')],
-    ['VIEWER de outro departamento', () => usuario(ROLE.VIEWER, 'do-rh')],
-    ['VIEWER sem departamento', () => usuario(ROLE.VIEWER, 'sem')],
+  const ID = {
+    super: '00000000-0000-4000-8000-000000000001',
+    admin: '00000000-0000-4000-8000-000000000002',
+    'do-fin': '00000000-0000-4000-8000-000000000003',
+    'do-rh': '00000000-0000-4000-8000-000000000004',
+    sem: '00000000-0000-4000-8000-000000000005',
+  } as const;
+  const usuario = (quem: keyof typeof ID): JwtPayload => ({ sub: ID[quem], email: 'x@teste.local', superAdmin: quem === 'super' });
+  const PESSOAS = [
+    ['Super Admin', () => usuario('super')],
+    ['Administrador', () => usuario('admin')],
+    ['usuário do departamento', () => usuario('do-fin')],
+    ['usuário de outro departamento', () => usuario('do-rh')],
+    ['usuário sem departamento', () => usuario('sem')],
   ] as const;
 
   let sequencia = 0;
@@ -99,10 +107,9 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     await dossie('Admissão 1', rh, { arquivoId: doRhLiberado });
     await dossie('Admissão 2', rh, { arquivoId: doRhLiberado, status: 'ENCERRADO' });
 
-    const departamentos: Record<string, string[]> = { 'do-fin': [fin], 'do-rh': [rh] };
-    const userDepartments = {
-      findByUserId: (id: string) =>
-        Promise.resolve((departamentos[id] ?? []).map((departamentoId) => ({ departamentoId }))),
+    const departamentos: Record<string, string[]> = { [ID['do-fin']]: [fin], [ID['do-rh']]: [rh] };
+    const conta = {
+      acesso: (quem: JwtPayload) => Promise.resolve(acessoDoToken(quem, quem.sub === ID.admin ? 'TODOS' : (departamentos[quem.sub] ?? []))),
     } as never;
     // Só o que lista, indicadores e remoção usam; as demais dependências não participam.
     const naoUsado = {} as never;
@@ -111,12 +118,13 @@ describe('Arquivos e Dossiês (Postgres)', () => {
       new ArquivosRepository(
         repo(Arquivo), repo(ArquivoDepartment), repo(Dossie), repo(Document), repo(User),
       ),
-      naoUsado, userDepartments, naoUsado, naoUsado, naoUsado,
+      naoUsado, naoUsado, naoUsado, naoUsado,
       new EnderecamentoService(new EnderecamentoRepository(repo(Enderecamento), repo(Arquivo))),
+      conta,
     );
     dossies = new DossiesService(
       new DossiesRepository(repo(Dossie), repo(Document)),
-      naoUsado, naoUsado, userDepartments, naoUsado, naoUsado, naoUsado, naoUsado,
+      naoUsado, naoUsado, naoUsado, naoUsado, naoUsado, conta,
     );
   });
 
@@ -128,14 +136,15 @@ describe('Arquivos e Dossiês (Postgres)', () => {
   describe('Indicadores de Arquivos', () => {
     // total/abertos/encerrados/confidenciais de: sem departamento, FIN ativo, RH ativo.
     const ESPERADO: Record<string, readonly [string, string, string]> = {
-      SUPER_ADMIN: ['5/3/2/3', '4/2/2/2', '2/2/0/1'],
-      ADMIN: ['5/3/2/3', '4/2/2/2', '2/2/0/1'],
-      'VIEWER do departamento': ['4/2/2/2', '4/2/2/2', '0/0/0/0'],
-      'VIEWER de outro departamento': ['2/2/0/1', '0/0/0/0', '2/2/0/1'],
-      'VIEWER sem departamento': ['0/0/0/0', '0/0/0/0', '0/0/0/0'],
+      'Super Admin': ['5/3/2/3', '4/2/2/2', '2/2/0/1'],
+      Administrador: ['5/3/2/3', '4/2/2/2', '2/2/0/1'],
+      // O do RH liberado ao Financeiro é dos dois: filtrar por um deles só reduz o que cada pessoa já vê.
+      'usuário do departamento': ['4/2/2/2', '4/2/2/2', '1/1/0/0'],
+      'usuário de outro departamento': ['2/2/0/1', '1/1/0/0', '2/2/0/1'],
+      'usuário sem departamento': ['0/0/0/0', '0/0/0/0', '0/0/0/0'],
     };
 
-    it.each(PAPEIS)('should match the lists each indicator opens, for %s', async (papel, quem) => {
+    it.each(PESSOAS)('should match the lists each indicator opens, for %s', async (nome, quem) => {
       const filtros = (): readonly ArquivoListFilter[] => [
         {},
         { search: 'contrat' },
@@ -150,7 +159,7 @@ describe('Arquivos e Dossiês (Postgres)', () => {
         const base: ArquivoListFilter = departamentoId ? { departamentoId } : {};
         const geral = await arquivos.indicadores(base, quem());
         expect([geral.total, geral.abertos, geral.encerrados, geral.confidenciais].join('/')).toBe(
-          ESPERADO[papel]?.[indice],
+          ESPERADO[nome]?.[indice],
         );
         for (const extra of filtros()) {
           const filtro = { ...base, ...extra };
@@ -173,9 +182,9 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     });
 
     it('should name the owner departamento of an Arquivo shared with the user', async () => {
-      const { data } = await arquivos.findAll({ departamentoId: fin, search: 'Admiss' }, usuario(ROLE.VIEWER, 'do-fin'));
+      const { data } = await arquivos.findAll({ departamentoId: fin, search: 'Admiss' }, usuario('do-fin'));
       expect(data.map((a) => a.departamento.nome)).toEqual(['RH de teste']);
-      expect((await arquivos.findOne(doRhLiberado, usuario(ROLE.VIEWER, 'do-fin'))).departamento.nome).toBe('RH de teste');
+      expect((await arquivos.findOne(doRhLiberado, usuario('do-fin'))).departamento.nome).toBe('RH de teste');
     });
   });
 
@@ -186,13 +195,13 @@ describe('Arquivos e Dossiês (Postgres)', () => {
         return [doFin, doRhLiberado, doRh].map((id) => mapa.get(id));
       };
 
-      expect(await contagem(usuario(ROLE.ADMIN, 'admin'))).toEqual([
+      expect(await contagem(usuario('admin'))).toEqual([
         { visiveis: 2, temDossies: true },
         { visiveis: 2, temDossies: true },
         undefined,
       ]);
       // O Arquivo do RH foi liberado ao Financeiro; os Dossiês dele, não.
-      expect(await contagem(usuario(ROLE.VIEWER, 'do-fin'))).toEqual([
+      expect(await contagem(usuario('do-fin'))).toEqual([
         { visiveis: 2, temDossies: true },
         { visiveis: 0, temDossies: true },
         undefined,
@@ -200,7 +209,7 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     });
 
     it('should match the list of the Departamento ativo, when one is given', async () => {
-      for (const [, quem] of PAPEIS) {
+      for (const [, quem] of PESSOAS) {
         for (const departamentoId of [fin, rh]) {
           const ids = [doFin, doRhLiberado, doRh];
           const mapa = await arquivos.countDossiesByArquivo(ids, quem(), departamentoId);
@@ -212,12 +221,12 @@ describe('Arquivos e Dossiês (Postgres)', () => {
           expect(ids.map((id) => mapa.get(id)?.temDossies ?? false)).toEqual([true, true, false]);
         }
       }
-      const admin = usuario(ROLE.ADMIN, 'admin');
+      const admin = usuario('admin');
       expect((await arquivos.countDossiesByArquivo([doRhLiberado], admin, fin)).get(doRhLiberado)?.visiveis).toBe(0);
       expect((await arquivos.countDossiesByArquivo([doRhLiberado], admin, rh)).get(doRhLiberado)?.visiveis).toBe(2);
     });
 
-    it('should refuse to remove an Arquivo with Dossiês the user cannot see, and remove an empty one', async () => {
+    it('should refuse to remove an Arquivo with Dossiês or shared by another departamento, and remove an empty one', async () => {
       const tentar = async (id: string, quem: JwtPayload): Promise<void> => {
         await manager.query('SAVEPOINT remocao'); // o erro da FK aborta a transação do teste
         try {
@@ -228,11 +237,14 @@ describe('Arquivos e Dossiês (Postgres)', () => {
         }
       };
 
-      await expect(tentar(doRhLiberado, usuario(ROLE.VIEWER, 'do-fin'))).rejects.toThrow(
+      await expect(tentar(doRhLiberado, usuario('do-fin'))).rejects.toThrow(
+        'Só quem gerencia os arquivos do departamento dono pode remover este arquivo',
+      );
+      await expect(tentar(doRhLiberado, usuario('do-rh'))).rejects.toThrow(
         'Este Arquivo tem Dossiês. Mova ou remova os Dossiês antes.',
       );
-      await expect(tentar(doFin, usuario(ROLE.ADMIN, 'admin'))).rejects.toThrow('Este Arquivo tem Dossiês');
-      await tentar(doRh, usuario(ROLE.VIEWER, 'do-rh'));
+      await expect(tentar(doFin, usuario('admin'))).rejects.toThrow('Este Arquivo tem Dossiês');
+      await tentar(doRh, usuario('do-rh'));
       expect(await manager.countBy(Arquivo, { id: doRh })).toBe(0);
     });
   });
@@ -240,14 +252,14 @@ describe('Arquivos e Dossiês (Postgres)', () => {
   describe('Indicadores de Dossiês', () => {
     const ESPERADO: Record<string, readonly [string, string, string]> = {
       // total/abertos/encerrados
-      SUPER_ADMIN: ['5/3/2', '3/2/1', '2/1/1'],
-      ADMIN: ['5/3/2', '3/2/1', '2/1/1'],
-      'VIEWER do departamento': ['3/2/1', '3/2/1', '0/0/0'],
-      'VIEWER de outro departamento': ['2/1/1', '0/0/0', '2/1/1'],
-      'VIEWER sem departamento': ['0/0/0', '0/0/0', '0/0/0'],
+      'Super Admin': ['5/3/2', '3/2/1', '2/1/1'],
+      Administrador: ['5/3/2', '3/2/1', '2/1/1'],
+      'usuário do departamento': ['3/2/1', '3/2/1', '0/0/0'],
+      'usuário de outro departamento': ['2/1/1', '0/0/0', '2/1/1'],
+      'usuário sem departamento': ['0/0/0', '0/0/0', '0/0/0'],
     };
 
-    it.each(PAPEIS)('should match the lists each indicator opens, for %s', async (papel, quem) => {
+    it.each(PESSOAS)('should match the lists each indicator opens, for %s', async (nome, quem) => {
       const filtros = (): readonly DossieQueryFilter[] => [
         {},
         { search: 'contrato' },
@@ -259,7 +271,7 @@ describe('Arquivos e Dossiês (Postgres)', () => {
       for (const [indice, departamentoId] of [undefined, fin, rh].entries()) {
         const base: DossieQueryFilter = departamentoId ? { departamentoId } : {};
         const geral = await dossies.indicadores(base, quem());
-        expect([geral.total, geral.abertos, geral.encerrados].join('/')).toBe(ESPERADO[papel]?.[indice]);
+        expect([geral.total, geral.abertos, geral.encerrados].join('/')).toBe(ESPERADO[nome]?.[indice]);
 
         for (const extra of filtros()) {
           const filtro = { ...base, ...extra };
@@ -281,13 +293,13 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     });
 
     it('should tell that Classe is used only by Dossiês the user can open, whatever the filters', async () => {
-      const usa = async (filtro: DossieQueryFilter, sub: string, role: Role = ROLE.VIEWER) =>
-        (await dossies.indicadores(filtro, usuario(role, sub))).usaClasse;
+      const usa = async (filtro: DossieQueryFilter, quem: keyof typeof ID) =>
+        (await dossies.indicadores(filtro, usuario(quem))).usaClasse;
 
       expect(await usa({ departamentoId: fin, search: 'Avulso' }, 'do-fin')).toBe(true);
       expect(await usa({ departamentoId: rh }, 'do-rh')).toBe(false);
       expect(await usa({}, 'do-rh')).toBe(false);
-      expect(await usa({ departamentoId: rh }, 'admin', ROLE.ADMIN)).toBe(false);
+      expect(await usa({ departamentoId: rh }, 'admin')).toBe(false);
     });
 
     it('should bring the Arquivo of each listed Dossiê, except one the user cannot open', async () => {
@@ -296,12 +308,49 @@ describe('Arquivos e Dossiês (Postgres)', () => {
       const nomes = async (quem: JwtPayload) =>
         (await dossies.findAll({ departamentoId: fin }, quem)).data.map((d) => [d.nome, d.arquivo?.nome ?? null]);
 
-      expect(await nomes(usuario(ROLE.ADMIN, 'admin'))).toEqual([
+      expect(await nomes(usuario('admin'))).toEqual([
         ['Avulso', null], ['Contrato 1', 'Contratos'], ['Contrato 2', 'Contratos'], ['Cruzado', 'Folha'],
       ]);
-      expect(await nomes(usuario(ROLE.VIEWER, 'do-fin'))).toEqual([
+      expect(await nomes(usuario('do-fin'))).toEqual([
         ['Avulso', null], ['Contrato 1', 'Contratos'], ['Contrato 2', 'Contratos'], ['Cruzado', null],
       ]);
     });
+  });
+
+  it('should offer as Responsável who has a perfil in the departamentos and who reaches all of them', async () => {
+    const pessoa = async (name: string, dados: Partial<User> = {}, departamentoId?: string): Promise<string> => {
+      const { id } = await manager.save(User, { name, email: `${name}@teste.local`, passwordHash: 'x', ...dados });
+      if (departamentoId) {
+        await manager.save(UserDepartment, { usuarioId: id, departamentoId, perfilId: PERFIL_PRONTO.CONSULTA });
+      }
+      return id;
+    };
+    const administra = { perfilEmpresaId: PERFIL_PRONTO.ADMINISTRADOR };
+    const bia = await pessoa('bia', {}, fin);
+    const ada = await pessoa('ada', administra);
+    await pessoa('auditora', { perfilEmpresaId: PERFIL_PRONTO.AUDITOR });
+    await pessoa('do rh', {}, rh);
+    await pessoa('inativa', { ...administra, isActive: false });
+    const suprema = await pessoa('suprema', administra);
+    await tornarSuperAdmin(manager, suprema);
+    const repositorio = new ArquivosRepository(
+      manager.getRepository(Arquivo),
+      manager.getRepository(ArquivoDepartment),
+      manager.getRepository(Dossie),
+      manager.getRepository(Document),
+      manager.getRepository(User),
+    );
+
+    const oferecidos = async (comSuperAdmin: boolean) =>
+      (await repositorio.findResponsaveisDisponiveis([fin], comSuperAdmin))
+        // O banco de teste pode ter outras pessoas.
+        .filter(({ nome }) => /^(ada|auditora|bia|do rh|inativa|suprema)$/.test(nome));
+
+    const daEmpresa = [{ id: ada, nome: 'ada' }, { id: bia, nome: 'bia' }];
+    expect(await oferecidos(false)).toEqual(daEmpresa);
+    expect(await oferecidos(true)).toEqual([...daEmpresa, { id: suprema, nome: 'suprema' }]);
+    expect(await repositorio.findResponsavel(ada, [fin], false)).toEqual({ id: ada, nome: 'ada' });
+    expect(await repositorio.findResponsavel(suprema, [fin], false)).toBeNull();
+    expect(await repositorio.findResponsavel(suprema, null, true)).toEqual({ id: suprema, nome: 'suprema' });
   });
 });

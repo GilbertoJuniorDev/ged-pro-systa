@@ -4,7 +4,6 @@ import { useState, type ReactNode } from 'react';
 import { Lock, LockOpen } from 'lucide-react';
 import { ARQUIVO_STATUS, type ArquivoDto } from '@/types';
 import { useDeleteArquivo, useEncerrarArquivo, useReabrirArquivo } from '@/hooks/use-arquivos';
-import { usePermissions } from '@/hooks/use-permissions';
 import { tituloDoArquivo } from '@/lib/arquivos';
 import type { MenuAction } from '@/components/ui/action-menu';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -29,23 +28,23 @@ export function useArquivoAcoes({ onRemovido }: { readonly onRemovido?: () => vo
   readonly acoes: (arquivo: ArquivoDto, abrir?: string) => (MenuAction | false)[];
   readonly janela: ReactNode;
 } {
-  const podeGerir = usePermissions().hasPermission('ARQUIVOS_MANAGE');
   const [aberta, setAberta] = useState<{ readonly tipo: Janela; readonly arquivo: ArquivoDto } | null>(null);
 
   function acoes(arquivo: ArquivoDto, abrir?: string): (MenuAction | false)[] {
     const em = (tipo: Janela) => () => setAberta({ tipo, arquivo });
+    const podeGerir = arquivo.acoes.includes('GERENCIAR_ARQUIVOS');
     const isAberto = arquivo.status === ARQUIVO_STATUS.ABERTO;
     return rowActions({
       abrir,
-      // A API recusa alterar um Arquivo encerrado.
-      editar: podeGerir && isAberto && em('editar'),
+      // A API recusa alterar um Arquivo encerrado. Quem não o gerencia abre a edição só com o Nível de acesso.
+      editar: (podeGerir || arquivo.acoes.includes('GERENCIAR_NIVEL_ACESSO')) && isAberto && em('editar'),
       outras: [
         podeGerir &&
           (isAberto
             ? { label: 'Encerrar', icon: Lock, onSelect: em('encerrar') }
             : { label: 'Reabrir', icon: LockOpen, onSelect: em('reabrir') }),
       ],
-      excluir: podeGerir && {
+      excluir: arquivo.acoes.includes('REMOVER') && {
         label: 'Remover',
         onSelect: em('remover'),
         disabledReason: motivoParaNaoRemover(arquivo),

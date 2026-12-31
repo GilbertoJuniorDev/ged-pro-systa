@@ -20,17 +20,17 @@ import {
   NIVEL_ACESSO,
 } from '@ged/database';
 import type { EventoInicio, ModoUso } from '@ged/database';
+import type { DepartamentoAdicionalDto } from '@ged/types';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
+import { AtualizarArquivoUseCase } from '@/modules/arquivos/use-cases/atualizar-arquivo.use-case';
+import { AtualizarDossieUseCase } from '@/modules/dossies/use-cases/atualizar-dossie.use-case';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
@@ -61,6 +61,7 @@ import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-docu
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
+import { contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -166,6 +167,10 @@ class InMemoryDossieRepository implements IDossieRepository {
     throw new Error('not used');
   }
 
+  async temDocumentoOculto(): Promise<boolean> {
+    return false;
+  }
+
   async temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
     return [...this.banco.documents.values()].some(
       (d) => d.dossieId === id && d.fase !== DOCUMENT_FASE.CORRENTE,
@@ -234,15 +239,15 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     this.banco.arquivos.delete(id);
   }
 
-  async findDepartamentoIds(): Promise<string[]> {
+  async findAdicionais(): Promise<DepartamentoAdicionalDto[]> {
     return [];
   }
 
-  async findDepartamentoIdsByArquivos(): Promise<Map<string, string[]>> {
+  async findAdicionaisByArquivos(): Promise<Map<string, DepartamentoAdicionalDto[]>> {
     return new Map();
   }
 
-  async syncDepartamentos(): Promise<void> {
+  async syncAdicionais(): Promise<void> {
     return undefined;
   }
 
@@ -273,6 +278,10 @@ class InMemoryArquivoRepository implements IArquivoRepository {
       dataEncerramento: encerramento.dataEncerramento,
       encerradoPorId: encerramento.encerradoPorId,
     });
+  }
+
+  async temDocumentoOculto(): Promise<boolean> {
+    return false;
   }
 
   async temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
@@ -317,12 +326,12 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
   let auditLog: jest.Mock;
 
   function token(): string {
-    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local' })}`;
   }
 
-  // VIEWER com as permissões de gestão, mas sem departamento: não enxerga o Dossiê nem o Arquivo.
+  // usuário com as permissões de gestão, mas sem departamento: não enxerga o Dossiê nem o Arquivo.
   function tokenViewerSemAcesso(): string {
-    return `Bearer ${jwtService.sign({ sub: 'viewer-uuid', email: 'v@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'viewer-uuid', email: 'v@ged.local' })}`;
   }
 
   function http(): ReturnType<typeof request> {
@@ -485,10 +494,7 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
         },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
-          useValue: {
-            find: jest.fn().mockResolvedValue([]),
-            exists: jest.fn().mockResolvedValue(false),
-          },
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         {
           provide: getRepositoryToken(DocumentAccessUser),
@@ -499,11 +505,8 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
         { provide: UploadDocumentUseCase, useValue: { execute: jest.fn() } },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: { execute: jest.fn() } },
         { provide: AuditLogsService, useValue: { log: auditLog } },
-        {
-          provide: USER_PERMISSIONS_SERVICE,
-          useValue: { hasPermission: jest.fn().mockResolvedValue(true) },
-        },
-        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn().mockResolvedValue([]) } },
+        AtualizarArquivoUseCase,
+        AtualizarDossieUseCase,
         { provide: NivelAcessoCascataService, useValue: {} },
         {
           provide: ModoUsoService,
@@ -512,9 +515,8 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
           },
         },
         JwtStrategy,
+        contaDoTokenEm((sub) => (sub === 'viewer-uuid' ? [] : 'TODOS')),
         Reflector,
-        RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -864,7 +866,7 @@ describe('Encerrar e reabrir Dossiê e Arquivo (integration)', () => {
       dossie({ arquivoId: ARQUIVO_ID });
       documento();
 
-      const { body } = await http().get(`/documents?page=1`).set('Authorization', token()).expect(200);
+      const { body } = await http().get(`/documents?departamentoId=${DEPT}`).set('Authorization', token()).expect(200);
 
       expect(body.data.data[0].situacao).toBe('ARQUIVADO');
     });

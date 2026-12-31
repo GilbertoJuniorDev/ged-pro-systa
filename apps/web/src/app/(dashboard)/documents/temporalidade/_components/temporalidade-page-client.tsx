@@ -19,7 +19,7 @@ export function TemporalidadePageClient({ classeInicial }: { readonly classeInic
   const router = useRouter();
   const classes = useClasses();
   const vigentes = useTemporalidadesVigentes();
-  const podeEditar = usePermissions().hasPermission(PERMISSAO_GERIR_PLANO);
+  const podeEditar = usePermissions().temNaEmpresa(PERMISSAO_GERIR_PLANO);
   const [busca, setBusca] = useState('');
   const [page, setPage] = useState(1);
   const [abertaId, setAbertaId] = useState<string | null>(classeInicial ?? null);

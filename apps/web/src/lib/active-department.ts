@@ -1,34 +1,30 @@
-import { ROLE } from '@ged/types';
 import type { DepartmentDto } from '@ged/types';
+import { abreConfiguracoes, type QuemAbre } from './route-access';
 
-/**
- * Departamento da sessão: só os ativos a que o usuário tem acesso (`GET /auth/me`). Não acrescente
- * campos: a lista vai no cookie, que tem limite de tamanho (ver `session-profile.spec.ts`). O resto
- * vem de `useDepartmentDetails` ou, no servidor, de `fetchDepartmentDetails`.
- */
+/** O que a sessão guarda do departamento escolhido. O resto vem do perfil do usuário (`usePerfil`). */
 export type SessionDepartment = Pick<DepartmentDto, 'id' | 'nome'>;
 
 /** O que a sessão guarda sobre o Departamento ativo. */
-export interface DepartmentSelection {
-  readonly role?: string;
-  readonly departamentos?: readonly SessionDepartment[];
-  readonly selectedDepartmentId?: string | null;
-}
-
-/** O departamento escolhido, se o usuário ainda tem acesso a ele. */
-export function findActiveDepartment(session: DepartmentSelection): SessionDepartment | null {
-  return session.departamentos?.find(({ id }) => id === session.selectedDepartmentId) ?? null;
+export interface DepartmentSelection extends QuemAbre {
+  /** Sem ele, a pessoa ainda não escolheu ou perdeu o que tinha. */
+  readonly departamentoAtivo?: SessionDepartment | null;
+  /** Há ao menos um departamento em que a pessoa pode trabalhar. */
+  readonly temDepartamentos?: boolean;
+  /** Há departamento inativo cujos itens a pessoa vê. */
+  readonly veDepartamentoInativo?: boolean;
 }
 
 /**
- * Escolha válida para a lista atual: a pedida, se o acesso continua; senão o único
- * departamento, que dispensa a seleção; senão nenhuma.
+ * O primeiro destes ids que a pessoa ainda tem; senão o único departamento, que dispensa a
+ * seleção; senão nenhum.
  */
-export function resolveSelection(session: DepartmentSelection): string | null {
-  const active = findActiveDepartment(session);
-  if (active) return active.id;
-  const [only, ...others] = session.departamentos ?? [];
-  return only && others.length === 0 ? only.id : null;
+export function chooseDepartment(
+  departamentos: readonly SessionDepartment[],
+  ...ids: readonly unknown[]
+): SessionDepartment | null {
+  const chosen = ids.flatMap((id) => departamentos.find((departamento) => departamento.id === id) ?? [])[0];
+  const department = chosen ?? (departamentos.length === 1 ? departamentos[0] : undefined);
+  return department ? { id: department.id, nome: department.nome } : null;
 }
 
 export const DEPARTMENT_SELECTION_ROUTE = '/selecionar-departamento';
@@ -49,15 +45,36 @@ export function isSettingsPath(pathname: string): boolean {
   );
 }
 
-/** Administrador de uma instância ainda sem departamentos: precisa chegar às Configurações. */
-export function canWorkWithoutDepartment({ role, departamentos }: DepartmentSelection): boolean {
-  return (role === ROLE.ADMIN || role === ROLE.SUPER_ADMIN) && (departamentos ?? []).length === 0;
+/**
+ * Quem não tem departamento e cuida das Configurações precisa chegar a elas: numa instância ainda
+ * sem departamentos, ou com um perfil da empresa e nenhum de departamento.
+ */
+export function canWorkWithoutDepartment(session: DepartmentSelection): boolean {
+  return session.temDepartamentos !== true && abreConfiguracoes(session);
+}
+
+const DOCUMENTO_ROUTE = /^\/documents\/[0-9a-f]{8}-[0-9a-f-]{27}$/i;
+
+/**
+ * O link de um item, para quem não tem departamento em que trabalhar: abre sem Departamento ativo. O de um
+ * Documento, sempre: a pessoa pode ter sido liberada para ele, e quem diz é a API. O de um Dossiê ou Arquivo, só
+ * para quem tem os de um departamento inativo.
+ */
+export function abreLinkSemDepartamento(session: DepartmentSelection, pathname: string, search: URLSearchParams): boolean {
+  if (session.departamentoAtivo || session.temDepartamentos === true) return false;
+  if (DOCUMENTO_ROUTE.test(pathname)) return true;
+  return session.veDepartamentoInativo === true && pathname === '/documents' && ['dossie', 'arquivo'].some((item) => search.get(item));
 }
 
 /** A tela exige um Departamento ativo que a sessão não tem? */
-export function needsDepartmentSelection(session: DepartmentSelection, pathname: string): boolean {
-  if (pathname === DEPARTMENT_SELECTION_ROUTE || findActiveDepartment(session)) return false;
-  return !(canWorkWithoutDepartment(session) && isSettingsPath(pathname));
+export function needsDepartmentSelection(
+  session: DepartmentSelection,
+  pathname: string,
+  search: URLSearchParams,
+): boolean {
+  if (pathname === DEPARTMENT_SELECTION_ROUTE || session.departamentoAtivo) return false;
+  if (canWorkWithoutDepartment(session) && isSettingsPath(pathname)) return false;
+  return !abreLinkSemDepartamento(session, pathname, search);
 }
 
 /**
@@ -66,7 +83,7 @@ export function needsDepartmentSelection(session: DepartmentSelection, pathname:
  */
 export function pathAfterDepartmentSwitch(pathname: string, search: URLSearchParams): string {
   if (isSettingsPath(pathname)) return search.size > 0 ? `${pathname}?${search}` : pathname;
-  if (/^\/documents\/[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(pathname)) return '/documents';
+  if (DOCUMENTO_ROUTE.test(pathname)) return '/documents';
   if (pathname !== '/documents') return pathname;
 
   const kept = new URLSearchParams();

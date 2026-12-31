@@ -83,6 +83,8 @@ Em `apps/web/visual-results/` (ignorada no git):
   barra lateral (veja `barra-lateral.e2e.spec.ts`), menu de ações e espera, vazio e erro das
   tabelas (veja `tabelas-admin.e2e.spec.ts`), outros menus abertos, foco e hover;
 - a troca de departamento pela Tarja (veja `tarja.e2e.spec.ts`);
+- o aviso "Não foi possível carregar os seus departamentos", na seleção e nas telas de trabalho, que só
+  aparece com a API parada: confira à mão se mudar `falha-no-perfil.tsx`;
 - Aparência com Logos enviados, aviso de contraste e falha parcial (veja `aparencia.e2e.spec.ts`, que
   mede e grava os prints desses estados);
 - as telas de entrada com Paleta extrema, Logos enviados, erro nos campos, recuperação de senha e teclado
@@ -97,12 +99,18 @@ Em `apps/web/visual-results/` (ignorada no git):
   `dashboard-graficos.e2e.spec.ts`, que mede e grava os prints desses casos);
 - a confirmação da troca de RED para GED e o Sobre de quem não é Super Admin (veja
   `empresa-sobre.e2e.spec.ts`, que mede e grava os prints desses estados);
-- o cadastro de usuário em RED e GED, as permissões de um usuário, a lista com todos os departamentos e o
-  registro da Auditoria aberto (veja `usuarios-auditoria.e2e.spec.ts`, que mede e grava os prints desses estados);
+- o cadastro de usuário em RED e GED, os perfis de uma pessoa (dados, trocados, sem poder ser dados e os
+  próprios), a lista com todos os departamentos e o registro da Auditoria aberto (veja `usuarios-auditoria.e2e.spec.ts`, que mede e grava os prints desses estados);
+- criar e editar um perfil em RED e GED, as ações com o motivo de não poder e a troca de modo com perfis que
+  guardam permissões do GED (veja `perfis.e2e.spec.ts`, que mede e grava os prints desses estados);
 - o Protocolo preenchido, enviando, com falha, com campos a corrigir e o comprovante (veja
   `protocolo.e2e.spec.ts`, que mede e grava os prints desses estados);
 - o Detalhe do Documento nas Fases Intermediária e Permanente, com exclusão pendente, de outro departamento e
   não encontrado (veja `detalhe-documento.e2e.spec.ts`, que mede e grava os prints desses estados);
+- mudar um Documento de departamento e torná-lo Sigiloso, com quem vai poder abri-lo (veja
+  `acesso-ao-documento.e2e.spec.ts`, que mede e grava os prints dessas janelas);
+- as filas de quem tem uma permissão só, com os itens que a pessoa vê e não pode tratar, e a janela "Definir
+  categoria" (veja `gestao-por-permissao.e2e.spec.ts`, que mede e grava os prints desses estados);
 - ícones e cores dos departamentos: uma instância recém-semeada só tem os neutros. Cadastro, seleção
   com busca, Tarja aberta e inativação são medidos em `departamentos.e2e.spec.ts`, que cria e apaga
   os próprios departamentos.
@@ -129,3 +137,7 @@ Aparência, que agora só desviam. Continuam 43.
 
 No #72, `/admin/sobre` saiu (só desvia para `/sobre`) e a aba `/admin/empresa?aba=modo-uso` entrou.
 Continuam 43.
+
+No #80, `/admin/perfis` entrou. São 44 telas.
+
+No #83, `/admin/modulos` e `/admin/permissoes` saíram: só desviam para `/admin/perfis`. São 42 telas.

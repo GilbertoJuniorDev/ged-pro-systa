@@ -1,3 +1,4 @@
+import { ACOES_NO_ARQUIVO, ACOES_NO_DOSSIE } from '@ged/types';
 import type { ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -9,6 +10,7 @@ import { ExclusoesPendentesPageClient } from '@/app/(dashboard)/documents/exclus
 import { LixeiraPageClient } from '@/app/(dashboard)/documents/lixeira/_components/lixeira-page-client';
 import { TiposDocumentaisAdmin } from '@/components/admin/tipos-documentais/tipos-documentais-admin';
 import { DocumentsExplorer } from './explorer/documents-explorer';
+import { comPerfil, perfilCom } from '../../../test/perfil';
 
 let busca = '';
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
@@ -26,21 +28,21 @@ jest.mock('@/lib/api-client', () => ({
 const api = jest.mocked(apiClient);
 const DATAS = { createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' };
 const ARQUIVO = {
-  id: 'a1', codigo: 'FIN-2026-001', ano: 2026, nome: 'Contratos', descricao: null, departamentoId: 'dep', departamentoNome: 'Financeiro', departamentoIds: [],
+  id: 'a1', codigo: 'FIN-2026-001', ano: 2026, nome: 'Contratos', descricao: null, departamentoId: 'dep', departamentoNome: 'Financeiro', departamentosAdicionais: [],
   status: 'ABERTO', nivelAcesso: 'RESTRITO', suporte: 'FISICO', enderecamentoId: null, responsavel: null,
-  dataAbertura: '2026-01-02', dataEncerramento: null, dossiesCount: 0, temDossies: false, ...DATAS,
+  dataAbertura: '2026-01-02', dataEncerramento: null, dossiesCount: 0, temDossies: false, acoes: ACOES_NO_ARQUIVO, ...DATAS,
 };
 const DOSSIE = {
   id: 'd1', nome: 'Processo 1', descricao: null, status: 'ABERTO' as const, dataAbertura: '2026-01-02', dataEncerramento: null,
   departamentoId: 'dep', arquivoId: null, nivelAcesso: 'RESTRITO', interessadoNome: null, interessadoDocumento: null,
-  classeId: null, temporalidadeId: null, documentsCount: 0, ...DATAS,
+  classeId: null, temporalidadeId: null, documentsCount: 0, acoes: ACOES_NO_DOSSIE, ...DATAS,
 };
 const DOCUMENTO = {
   id: 'doc-1', nome: 'Contrato', descricao: null, validade: null, nivelAcesso: 'PUBLICO', departamentoId: 'dep', classeId: null,
   classe: null, dossieId: null, numeroProtocolo: '2026/000001', hashSha256: null, dataDocumento: '2026-01-01', origem: null,
   tipoDocumental: null, interessadoNome: null, interessadoDocumento: null, fase: 'CORRENTE', faseDesde: '2026-01-01',
-  arquivoNome: 'c.pdf', arquivoMimeType: 'application/pdf', arquivoTamanho: 10, isActive: true, acessoDepartamentoIds: [],
-  acessoUsuarioIds: [], podeAlterar: true, excluidoEm: '2026-06-01T12:00:00Z',
+  arquivoNome: 'c.pdf', arquivoMimeType: 'application/pdf', arquivoTamanho: 10, isActive: true, departamentosAdicionais: [],
+  acessoUsuarioIds: [], acoes: ['EXCLUIR', 'GERENCIAR_LIXEIRA', 'APROVAR_EXCLUSAO'], excluidoEm: '2026-06-01T12:00:00Z',
   exclusaoPendente: { solicitadaEm: '2026-06-01T12:00:00Z', solicitadaPor: 'outro', motivo: 'Duplicado' }, ...DATAS,
 };
 const TIPO = { id: 't1', nome: 'Ofício', descricao: null, isActive: true, ...DATAS };
@@ -110,14 +112,16 @@ const CASOS: readonly Caso[] = [
   },
 ];
 
+const DEPARTAMENTO = { id: 'dep', nome: 'Financeiro' };
+
 beforeEach(() => {
   jest.resetAllMocks();
   Element.prototype.scrollIntoView = jest.fn();
   jest.mocked(useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        id: 'eu', role: 'SUPER_ADMIN', accessToken: 'token',
-        departamentos: [{ id: 'dep', nome: 'Financeiro' }], selectedDepartmentId: 'dep',
+        id: 'eu', superAdmin: true, accessToken: 'token',
+        departamentoAtivo: DEPARTAMENTO,
       },
     },
     status: 'authenticated',
@@ -129,7 +133,7 @@ it.each(CASOS)('should stay open when the request fails, and close when it works
   busca = caso.busca ?? '';
   api[caso.metodo].mockRejectedValueOnce(new Error('Falha simulada')).mockResolvedValueOnce(undefined);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}>{caso.tela}</QueryClientProvider>);
+  render(<QueryClientProvider client={client}>{caso.tela}</QueryClientProvider>, comPerfil(perfilCom([DEPARTAMENTO])));
 
   if (caso.menu) fireEvent.click((await screen.findAllByRole('button', { name: caso.menu }))[0] as HTMLElement);
   const papel = caso.menu ? 'menuitem' : 'button';

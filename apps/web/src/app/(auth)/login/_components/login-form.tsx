@@ -7,7 +7,10 @@ import { z } from 'zod';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { SENHA_MIN } from '@ged/types';
+import { FALHA_NO_LOGIN, mensagemDaFalhaNoLogin } from '@/lib/falha-no-login';
 import { rememberedDepartments } from '@/lib/last-department';
+import { SENHA_CURTA } from '@/lib/senha-nova';
 import type { LoginFormData } from '@/types';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AUTH_TEXT_ACTION, AuthHeading, AuthSubmit } from '../../_components/auth-actions';
@@ -15,7 +18,7 @@ import { AuthField, PasswordField } from '../../_components/auth-field';
 
 const loginSchema = z.object({
   email: z.string().email('E-mail inválido'),
-  password: z.string().min(8, 'A senha deve ter pelo menos 8 caracteres'),
+  password: z.string().min(SENHA_MIN, SENHA_CURTA),
   rememberMe: z.boolean(),
 });
 
@@ -51,9 +54,10 @@ export function LoginForm({ onForgotPassword, focusForgotPassword = false }: Log
         rememberMe: String(data.rememberMe),
         lastDepartments: rememberedDepartments(),
         redirect: false,
-      });
+        // Sem resposta nem do servidor web.
+      }).catch(() => ({ error: 'network', code: FALHA_NO_LOGIN.INDISPONIVEL }));
       if (result?.error) {
-        toast.error('Credenciais inválidas. Verifique seu e-mail e senha.');
+        toast.error(mensagemDaFalhaNoLogin(result.code));
       } else {
         // Sem um departamento já resolvido, o middleware leva à seleção.
         router.push('/');

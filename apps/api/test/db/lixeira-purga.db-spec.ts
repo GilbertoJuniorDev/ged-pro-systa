@@ -151,7 +151,7 @@ describe('Purga da Lixeira e restauração (Postgres)', () => {
   it('should tell that the Documento left the Lixeira when the purga ends first', async () => {
     const { id } = await vencido();
     await outraConexao.startTransaction();
-    expect(await naOutraConexao().apagarSeExpirado(id, LIMITE)).toBe(true);
+    expect(await naOutraConexao().apagarSeExpirado(id, LIMITE)).toBe('RESTRITO');
 
     const restaurado = repository.restaurarDaLixeira(id);
     await ateEsperarPelaOutraConexao();
@@ -159,6 +159,14 @@ describe('Purga da Lixeira e restauração (Postgres)', () => {
 
     expect(await restaurado).toBeNull();
     expect(await repository.findById(id)).toBeNull();
+  });
+
+  it('should tell the Nível de acesso the Documento has when it is deleted', async () => {
+    const { id } = await vencido();
+    await repository.update(id, { nivelAcesso: 'SIGILOSO' });
+
+    expect(await repository.apagarSeExpirado(id, LIMITE)).toBe('SIGILOSO');
+    expect(await repository.apagarSeExpirado(id, LIMITE)).toBeNull();
   });
 
   it('should restore the Documento as it was, once', async () => {

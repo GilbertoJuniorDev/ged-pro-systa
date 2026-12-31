@@ -11,12 +11,12 @@ import { TransformInterceptor } from '@/common/interceptors/transform.intercepto
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { CompanyService } from '@/modules/company/company.service';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { ModoUsoController } from '@/modules/modo-uso/modo-uso.controller';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
 import { PublicModoUsoController } from '@/modules/public/public-modo-uso.controller';
 import { SomenteGed } from '@/modules/modo-uso/exige-modo-uso.decorator';
+import { bancoComPermissoes, contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 
@@ -50,7 +50,7 @@ describe('Modo de uso (integration)', () => {
   let mockCompanyService: { findSingletonOrNull: jest.Mock };
 
   function makeToken(): string {
-    return jwtService.sign({ sub: 'user-uuid-1', email: 'user@ged.local', role: 'VIEWER' });
+    return jwtService.sign({ sub: 'user-uuid-1', email: 'user@ged.local' });
   }
 
   function emModo(modoUso: 'RED' | 'GED', modoAlteradoEm: Date | null = null): void {
@@ -71,8 +71,9 @@ describe('Modo de uso (integration)', () => {
         ModoUsoService,
         { provide: CompanyService, useValue: mockCompanyService },
         { provide: AuditLogsService, useValue: { log: jest.fn() } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn() } },
+        bancoComPermissoes({}),
         JwtStrategy,
+        contaDoToken,
         Reflector,
         { provide: APP_GUARD, useFactory: (r: Reflector) => new JwtAuthGuard(r), inject: [Reflector] },
         { provide: APP_GUARD, useClass: ModoUsoGuard },

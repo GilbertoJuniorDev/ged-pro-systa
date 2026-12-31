@@ -9,7 +9,7 @@ import { CreateArquivoDialog } from '@/components/documents/create-arquivo-dialo
 import { ExplorerSearch } from '@/components/documents/explorer/explorer-search';
 
 export function ArquivosPageClient() {
-  const { hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   const [showCreate, setShowCreate] = useState(false);
 
   return (
@@ -30,7 +30,7 @@ export function ArquivosPageClient() {
             Abrir no Acervo
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-          {hasPermission('ARQUIVOS_MANAGE') && (
+          {temNoDepartamento('GERENCIAR_ARQUIVOS') && (
             <button
               type="button"
               onClick={() => setShowCreate(true)}

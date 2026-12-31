@@ -52,7 +52,7 @@ let classes: ClasseDto[];
 
 function entrar(user: Record<string, unknown> = {}): void {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { role: 'ADMIN', modoUso: 'GED', accessToken: 'token', ...user } },
+    data: { user: { permissoesDaEmpresa: ['GERENCIAR_CLASSIFICACAO'], modoUso: 'GED', accessToken: 'token', ...user } },
   });
 }
 
@@ -188,7 +188,7 @@ it('should require the base legal for Eliminação, and never take an empty praz
 });
 
 it('should let someone without the permission read everything and change nothing', async () => {
-  entrar({ role: 'VIEWER', permissoes: [] });
+  entrar({ permissoesDaEmpresa: [] });
   await abrir();
 
   expect(screen.queryByRole('button', { name: /prazos/i })).not.toBeInTheDocument();

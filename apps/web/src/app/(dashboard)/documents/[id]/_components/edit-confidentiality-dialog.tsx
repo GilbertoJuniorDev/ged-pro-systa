@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { DocumentDto } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
-import { usePermissions } from '@/hooks/use-permissions';
+import { adicionaisParaEnviar } from '@/lib/departamentos-adicionais';
 import { Dialog } from '@/components/ui/dialog';
 import { ConfidentialitySection } from '@/components/documents/confidentiality-section';
 import { confidentialitySchema } from '@/components/documents/confidentiality-schema';
@@ -23,8 +23,6 @@ interface EditConfidentialityDialogProps {
 
 export function EditConfidentialityDialog({ document, onClose }: EditConfidentialityDialogProps) {
   const updateDocument = useUpdateDocument();
-  const { hasPermission } = usePermissions();
-  const canManageConfidentiality = hasPermission('DOCUMENTS_MANAGE_CONFIDENTIALITY');
 
   const {
     control,
@@ -35,7 +33,7 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
     defaultValues: {
       confidentiality: {
         nivelAcesso: document.nivelAcesso,
-        accessDepartamentoIds: [...document.acessoDepartamentoIds],
+        departamentosAdicionais: [...document.departamentosAdicionais],
         accessUserIds: [...document.acessoUsuarioIds],
         exigeCadastro: document.exigeCadastro,
         destaque: document.destaque,
@@ -49,7 +47,7 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
         id: document.id,
         payload: {
           nivelAcesso: data.confidentiality.nivelAcesso,
-          accessDepartamentoIds: data.confidentiality.accessDepartamentoIds,
+          departamentosAdicionais: adicionaisParaEnviar(data.confidentiality.departamentosAdicionais),
           accessUserIds: data.confidentiality.accessUserIds,
           exigeCadastro: data.confidentiality.exigeCadastro,
           destaque: data.confidentiality.destaque,
@@ -77,7 +75,13 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
           <ConfidentialitySection
             value={field.value}
             onChange={field.onChange}
-            canManage={canManageConfidentiality}
+            canManage={document.acoes.includes('GERENCIAR_NIVEL_ACESSO')}
+            departamentoId={document.departamentoId}
+            autor={
+              document.protocoladoPorId && document.protocoladoPor
+                ? { id: document.protocoladoPorId, nome: document.protocoladoPor }
+                : undefined
+            }
             errors={{
               nivelAcesso: errors.confidentiality?.nivelAcesso?.message,
               accessUserIds: errors.confidentiality?.accessUserIds?.message,

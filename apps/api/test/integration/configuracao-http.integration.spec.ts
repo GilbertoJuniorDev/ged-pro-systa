@@ -186,7 +186,7 @@ describe('Configuração HTTP (integration)', () => {
       expect(permitida.headers['access-control-allow-credentials']).toBe('true');
 
       const outra = await baixar().set('Origin', 'http://outra-origem.test');
-      expect(outra.status).toBe(500);
+      expect(outra.status).toBe(403);
       expect(outra.headers['access-control-allow-origin']).toBeUndefined();
     });
 

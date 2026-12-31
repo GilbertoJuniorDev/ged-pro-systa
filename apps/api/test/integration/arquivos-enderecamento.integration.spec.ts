@@ -7,21 +7,21 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { ARQUIVO_STATUS, type Arquivo, Department, NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@ged/database';
+import type { DepartamentoAdicionalDto, PermissaoDoDepartamento } from '@ged/types';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
+import { AtualizarArquivoUseCase } from '@/modules/arquivos/use-cases/atualizar-arquivo.use-case';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '@/modules/classes/classes.service';
+import { podeNoArquivo } from '@/modules/acesso/acesso-ao-arquivo-e-dossie';
 import { ArquivosController } from '@/modules/arquivos/arquivos.controller';
 import { ArquivosService, ARQUIVO_REPOSITORY } from '@/modules/arquivos/arquivos.service';
 import type {
-  ArquivoQueryFilter,
+  ConsultaDeArquivos,
   DossiesNoArquivo,
   IArquivoRepository,
   PaginatedArquivos,
@@ -37,6 +37,7 @@ import {
   ENDERECAMENTO_REPOSITORY,
 } from '@/modules/enderecamento/enderecamento.service';
 import { InMemoryEnderecamentoRepository } from '../fakes/enderecamento.fakes';
+import { bancoComPermissoes, contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT_A = '11111111-1111-4111-8111-111111111111';
@@ -77,10 +78,10 @@ function disponivel(usuario: Usuario, departamentoIds: readonly string[] | null)
 class InMemoryArquivoRepository implements IArquivoRepository {
   readonly rows = new Map<string, ArquivoRow>();
 
-  async findAll(filter: ArquivoQueryFilter): Promise<PaginatedArquivos> {
+  async findAll(filter: ConsultaDeArquivos): Promise<PaginatedArquivos> {
     const data = [...this.rows.values()].filter((a) => {
       if (filter.departamentoId && a.departamentoId !== filter.departamentoId) return false;
-      if (filter.allowedDepartamentoIds && !filter.allowedDepartamentoIds.includes(a.departamentoId)) {
+      if (!podeNoArquivo(filter.acesso, 'VISUALIZAR', { departamentoId: a.departamentoId, departamentosAdicionais: [] })) {
         return false;
       }
       if (filter.status && a.status !== filter.status) return false;
@@ -93,7 +94,7 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     return { data, total: data.length, page: filter.page ?? 1, limit: filter.limit ?? 20 };
   }
 
-  async count(filter: ArquivoQueryFilter): Promise<number> {
+  async count(filter: ConsultaDeArquivos): Promise<number> {
     return (await this.findAll(filter)).total;
   }
 
@@ -118,15 +119,15 @@ class InMemoryArquivoRepository implements IArquivoRepository {
     this.rows.delete(id);
   }
 
-  async findDepartamentoIds(): Promise<string[]> {
+  async findAdicionais(): Promise<DepartamentoAdicionalDto[]> {
     return [];
   }
 
-  async findDepartamentoIdsByArquivos(): Promise<Map<string, string[]>> {
+  async findAdicionaisByArquivos(): Promise<Map<string, DepartamentoAdicionalDto[]>> {
     return new Map();
   }
 
-  async syncDepartamentos(): Promise<void> {}
+  async syncAdicionais(): Promise<void> {}
 
   async countDossiesByArquivo(): Promise<Map<string, DossiesNoArquivo>> {
     return new Map();
@@ -141,6 +142,10 @@ class InMemoryArquivoRepository implements IArquivoRepository {
   }
 
   async temDocumentoForaDaFaseCorrente(): Promise<boolean> {
+    return false;
+  }
+
+  async temDocumentoOculto(): Promise<boolean> {
     return false;
   }
 
@@ -172,16 +177,17 @@ describe('Arquivo no Endereçamento (integration)', () => {
   let jwtService: JwtService;
   let arquivos: InMemoryArquivoRepository;
   let enderecamentos: InMemoryEnderecamentoRepository;
-  let hasPermission: jest.Mock;
+  // O que o perfil do usuário no departamento A permite; sem dizer, tudo.
+  let permissoes: readonly PermissaoDoDepartamento[] | undefined;
   let seq: number;
 
   function tokenAdmin(): string {
-    return `Bearer ${jwtService.sign({ sub: ADMIN_ID, email: 'a@ged.local', role: 'ADMIN' })}`;
+    return `Bearer ${jwtService.sign({ sub: ADMIN_ID, email: 'a@ged.local' })}`;
   }
 
-  // VIEWER do departamento A com ARQUIVOS_MANAGE.
+  // usuário que gerencia os Arquivos do departamento A.
   function tokenViewer(): string {
-    return `Bearer ${jwtService.sign({ sub: VIEWER_ID, email: 'v@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: VIEWER_ID, email: 'v@ged.local' })}`;
   }
 
   function http(): ReturnType<typeof request> {
@@ -246,9 +252,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
     seq = 0;
     arquivos = new InMemoryArquivoRepository();
     enderecamentos = new InMemoryEnderecamentoRepository();
-    hasPermission = jest.fn((_userId: string, nome: string) =>
-      Promise.resolve(nome === 'ARQUIVOS_MANAGE'),
-    );
+    permissoes = undefined;
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [
@@ -265,24 +269,25 @@ describe('Arquivo no Endereçamento (integration)', () => {
         { provide: CreateArquivoUseCase, useValue: createArquivoUseCase },
         { provide: getRepositoryToken(Department), useValue: { find: jest.fn().mockResolvedValue([]) } },
         {
+          provide: AtualizarArquivoUseCase,
+          useFactory: (repositorio: IArquivoRepository, cascata: NivelAcessoCascataService) =>
+            new AtualizarArquivoUseCase(
+              { transaction: (escrever: (manager: object) => unknown) => escrever({ findOne: () => Promise.resolve({}) }) } as never,
+              repositorio,
+              cascata,
+            ),
+          inject: [ARQUIVO_REPOSITORY, NivelAcessoCascataService],
+        },
+        {
           provide: NivelAcessoCascataService,
-          useValue: { assertPodeGerenciar: jest.fn(), aplicarAoArquivo: jest.fn() },
+          useValue: { aplicarAoArquivo: jest.fn() },
         },
         { provide: ClassesService, useValue: {} },
         { provide: AuditLogsService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission } },
-        {
-          provide: UserDepartmentsService,
-          useValue: {
-            findByUserId: jest.fn((userId: string) =>
-              Promise.resolve(userId === VIEWER_ID ? [{ departamentoId: DEPT_A }] : []),
-            ),
-          },
-        },
         JwtStrategy,
+        contaDoTokenEm((sub) => (sub === VIEWER_ID ? [DEPT_A] : 'TODOS'), () => permissoes),
+        bancoComPermissoes({ [ADMIN_ID]: ['GERENCIAR_ENDERECAMENTO_TIPOS'], [VIEWER_ID]: ['GERENCIAR_ENDERECAMENTO_TIPOS'], [MARIA_ID]: [] }),
         Reflector,
-        RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -414,7 +419,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
       expect(body.data.map((r: { id: string }) => r.id).sort()).toEqual([MARIA_ID, VIEWER_ID].sort());
       expect(body.data).toContainEqual({ id: MARIA_ID, nome: 'Maria Souza' });
 
-      hasPermission.mockResolvedValue(false);
+      permissoes = ['VISUALIZAR'];
       await http().get('/arquivos/responsaveis').set('Authorization', tokenViewer()).expect(403);
     });
 
@@ -461,25 +466,25 @@ describe('Arquivo no Endereçamento (integration)', () => {
   });
 
   describe('o que está guardado num local', () => {
-    it('should list the Arquivos stored in the local and in all its sublocais', async () => {
+    it('should list the Arquivos stored in the local and in all its sublocais, of every departamento', async () => {
       const sede = await local('PREDIO', 'Sede');
       const sala = await local('SALA', 'Sala 1', sede);
       const caixa = await local('CAIXA', 'Caixa 1', sala);
       const anexo = await local('PREDIO', 'Anexo');
       const naSala = arquivo({ enderecamentoId: sala });
-      const naCaixa = arquivo({ enderecamentoId: caixa });
+      const naCaixa = arquivo({ enderecamentoId: caixa, departamentoId: DEPT_B });
       arquivo({ enderecamentoId: anexo });
       arquivo();
 
       const { body } = await http()
-        .get(`/arquivos?enderecamentoId=${sede}`)
+        .get(`/arquivos/no-local/${sede}?limit=100`)
         .set('Authorization', tokenAdmin())
         .expect(200);
 
       expect(body.data.data.map((a: { id: string }) => a.id).sort()).toEqual([naSala.id, naCaixa.id].sort());
 
       const daCaixa = await http()
-        .get(`/arquivos?enderecamentoId=${caixa}`)
+        .get(`/arquivos/no-local/${caixa}`)
         .set('Authorization', tokenAdmin())
         .expect(200);
       expect(daCaixa.body.data.data.map((a: { id: string }) => a.id)).toEqual([naCaixa.id]);
@@ -491,7 +496,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
       arquivo({ enderecamentoId: sala, departamentoId: DEPT_B });
 
       const { body } = await http()
-        .get(`/arquivos?enderecamentoId=${sala}`)
+        .get(`/arquivos/no-local/${sala}`)
         .set('Authorization', tokenViewer())
         .expect(200);
 
@@ -506,7 +511,7 @@ describe('Arquivo no Endereçamento (integration)', () => {
       arquivo({ enderecamentoId: sala, departamentoId: DEPT_B });
       arquivo();
       const totais = (query: string) =>
-        http().get(`/arquivos/indicadores?enderecamentoId=${sala}${query}`).set('Authorization', tokenViewer());
+        http().get(`/arquivos/indicadores?departamentoId=${DEPT_A}&enderecamentoId=${sala}${query}`).set('Authorization', tokenViewer());
 
       expect((await totais('').expect(200)).body.data).toEqual({
         total: 3, abertos: 2, encerrados: 1, confidenciais: 2,
@@ -520,9 +525,30 @@ describe('Arquivo no Endereçamento (integration)', () => {
 
     it('should answer 404 for an unknown local', async () => {
       await http()
-        .get(`/arquivos?enderecamentoId=${INEXISTENTE}`)
+        .get(`/arquivos/no-local/${INEXISTENTE}`)
         .set('Authorization', tokenAdmin())
         .expect(404);
+    });
+
+    it('should be the same filter in the list of a departamento', async () => {
+      const sala = await local('SALA', 'Sala 1');
+      const meu = arquivo({ enderecamentoId: sala });
+      arquivo({ enderecamentoId: sala, departamentoId: DEPT_B });
+      arquivo();
+
+      const { body } = await http()
+        .get(`/arquivos?departamentoId=${DEPT_A}&enderecamentoId=${sala}`)
+        .set('Authorization', tokenAdmin())
+        .expect(200);
+
+      expect(body.data.data.map((a: { id: string }) => a.id)).toEqual([meu.id]);
+    });
+
+    it('should be for who manages the Endereçamento', async () => {
+      const sala = await local('SALA', 'Sala 1');
+      const maria = `Bearer ${jwtService.sign({ sub: MARIA_ID, email: 'maria@ged.local' })}`;
+
+      await http().get(`/arquivos/no-local/${sala}`).set('Authorization', maria).expect(403);
     });
   });
 

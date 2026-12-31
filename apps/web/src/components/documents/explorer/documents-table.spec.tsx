@@ -19,7 +19,7 @@ jest.mock('@/hooks/use-explorer-params', () => ({
 }));
 
 jest.mock('@/hooks/use-permissions', () => ({
-  usePermissions: () => ({ hasPermission: (nome: string) => mockPermissoes.includes(nome) }),
+  usePermissions: () => ({ temNoDepartamento: (codigo: string) => mockPermissoes.includes(codigo) }),
 }));
 
 jest.mock('../excluir-documento-dialog', () => ({ ExcluirDocumentoDialog: () => null }));
@@ -27,7 +27,7 @@ jest.mock('../edit-document-classification-dialog', () => ({ EditDocumentClassif
 jest.mock('../classificar-dialog', () => ({ ClassificarDialog: () => null }));
 
 const CLASSE = { id: 'c1', codigo: '010', nome: 'Pessoal' };
-const TODAS = ['DOCUMENTS_EDIT', 'DOCUMENTS_DELETE', 'DOCUMENTS_CLASSIFY'] as const;
+const TODAS = ['BAIXAR', 'EDITAR_DOCUMENTOS', 'MUDAR_DEPARTAMENTO', 'EXCLUIR', 'CLASSIFICAR'] as const;
 
 function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
   return {
@@ -36,7 +36,7 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     descricao: null,
     validade: null,
     vencido: false,
-    podeAlterar: true,
+    acoes: ['BAIXAR'],
     nivelAcesso: 'RESTRITO',
     departamentoId: 'dept-1',
     classeId: null,
@@ -57,7 +57,7 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     isActive: true,
     destaque: false,
     exigeCadastro: false,
-    acessoDepartamentoIds: [],
+    departamentosAdicionais: [],
     acessoUsuarioIds: [],
     exclusaoPendente: null,
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -106,6 +106,16 @@ describe('DocumentsTable — colunas', () => {
     expect(screen.getByText('Sem categoria')).toBeInTheDocument();
   });
 
+  it.each([true, false])('diz por escrito quem compartilhou o Documento, e nada no que é do departamento (RED: %s)', (red) => {
+    mockIsRed = red;
+    const { unmount } = renderTable(documento({ compartilhadoPor: 'Recursos Humanos' }));
+    expect(screen.getByRole('row', { name: /Contrato.*Compartilhado por Recursos Humanos/ })).toBeInTheDocument();
+    unmount();
+
+    renderTable(documento({ compartilhadoPor: null }));
+    expect(screen.queryByText(/Compartilhado/)).not.toBeInTheDocument();
+  });
+
   it('mostra a Validade no dia gravado, e o selo Vencido só quando a API diz', () => {
     const { unmount } = renderTable(documento({ validade: '2026-03-01', vencido: true }));
     expect(screen.getByText('01/03/2026')).toBeInTheDocument();
@@ -133,37 +143,51 @@ describe('DocumentsTable — colunas', () => {
 
 describe('DocumentsTable — menu da linha', () => {
   it('oferece Abrir, Baixar, Editar e o pedido de exclusão, sem Mover nem Renovar', () => {
-    mockPermissoes = TODAS;
-    renderTable(documento());
+    renderTable(documento({ acoes: TODAS }));
     expect(acoes()).toEqual(['Abrir', 'Baixar', 'Editar', 'Pedir exclusão']);
   });
 
   it('exclui direto no RED', () => {
     mockIsRed = true;
-    mockPermissoes = TODAS;
-    renderTable(documento());
+    renderTable(documento({ acoes: TODAS }));
     expect(acoes()).toEqual(['Abrir', 'Baixar', 'Editar', 'Excluir']);
   });
 
   it.each([
-    ['sem as permissões', [], documento()],
-    ['com as permissões, mas sem alcance sobre este documento', TODAS, documento({ podeAlterar: false })],
-    ['quando a API não diz se pode', TODAS, documento({ podeAlterar: undefined })],
-  ])('só abre e baixa %s', (_caso, permissoes, doc) => {
-    mockPermissoes = permissoes;
-    renderTable(doc);
+    ['GED', false, 'Alterar classificação'],
+    ['RED', true, 'Definir categoria'],
+  ])('a quem só classifica, oferece mudar a Classe do avulso no %s, e nada em Dossiê', (_modo, isRed, acao) => {
+    mockIsRed = isRed;
+    const { unmount } = renderTable(documento({ acoes: ['BAIXAR', 'CLASSIFICAR'], classe: CLASSE }));
+    expect(acoes()).toEqual(['Abrir', 'Baixar', acao]);
+    unmount();
+
+    renderTable(documento({ acoes: ['BAIXAR', 'CLASSIFICAR'], dossieId: 'd1' }));
+    expect(acoes()).toEqual(['Abrir', 'Baixar']);
+  });
+
+  it('só abre e baixa o que a API só deixa baixar, mesmo com as permissões no Departamento ativo', () => {
+    mockPermissoes = TODAS;
+    renderTable(documento());
     expect(acoes()).toEqual(['Abrir', 'Baixar']);
     expect(screen.queryByRole('button', { name: /^Classificar/ })).not.toBeInTheDocument();
   });
 
+  it('não oferece Baixar quando a API não permite', () => {
+    mockPermissoes = ['BAIXAR'];
+    renderTable(documento({ acoes: [] }));
+    // Com uma ação só, a linha traz o atalho no lugar do menu.
+    expect(screen.getByRole('link', { name: 'Abrir: Contrato' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Baixar|Ações/ })).not.toBeInTheDocument();
+  });
+
   it('não oferece nova exclusão com um pedido pendente', () => {
-    mockPermissoes = TODAS;
     const exclusaoPendente = {
       solicitadaEm: '2026-12-10T12:00:00.000Z',
       solicitadaPor: 'user-1',
       motivo: 'Protocolado por erro',
     };
-    renderTable(documento({ exclusaoPendente }));
+    renderTable(documento({ acoes: TODAS, exclusaoPendente }));
     expect(screen.getByText('Exclusão pendente')).toBeInTheDocument();
     expect(acoes()).toEqual(['Abrir', 'Baixar', 'Editar']);
   });
@@ -173,19 +197,28 @@ describe('DocumentsTable — pendência de Classe', () => {
   const classificar = () => screen.queryByRole('button', { name: 'Classificar: Contrato' });
 
   it('oferece Classificar no avulso sem Classe do GED', () => {
-    mockPermissoes = TODAS;
-    renderTable(documento());
+    renderTable(documento({ acoes: ['CLASSIFICAR'] }));
+    expect(classificar()).toBeInTheDocument();
+  });
+
+  it('sem departamento, só a quem pode dá-lo a um e protocola no Departamento ativo', () => {
+    const semDepartamento = documento({ departamentoId: null, acoes: TODAS });
+    const { unmount } = renderTable(semDepartamento);
+    expect(classificar()).not.toBeInTheDocument();
+    unmount();
+
+    mockPermissoes = ['PROTOCOLAR'];
+    renderTable(semDepartamento);
     expect(classificar()).toBeInTheDocument();
   });
 
   it.each([
-    ['já classificado', documento({ classe: CLASSE }), false],
-    ['em Dossiê', documento({ dossieId: 'd1' }), false],
-    ['fora da Fase Corrente', documento({ fase: 'PERMANENTE' }), false],
-    ['no RED', documento(), true],
+    ['já classificado', documento({ acoes: TODAS, classe: CLASSE }), false],
+    ['em Dossiê', documento({ acoes: TODAS, dossieId: 'd1' }), false],
+    ['fora da Fase Corrente', documento({ acoes: TODAS, fase: 'PERMANENTE' }), false],
+    ['no RED', documento({ acoes: TODAS }), true],
   ])('não oferece quando está %s', (_caso, doc, isRed) => {
     mockIsRed = isRed;
-    mockPermissoes = TODAS;
     renderTable(doc, { usaClasse: true });
     expect(classificar()).not.toBeInTheDocument();
   });

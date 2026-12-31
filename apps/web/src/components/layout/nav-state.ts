@@ -1,4 +1,4 @@
-import { MODO_USO, type Role } from '@ged/types';
+import { MODO_USO, type PermissaoDoDepartamento } from '@ged/types';
 import type { NavItem } from './sidebar-nav-items';
 
 export type NavLinkItem = NavItem & { readonly href: string };
@@ -19,24 +19,17 @@ export interface NavPresentationProps {
 
 /** O que se sabe de quem está usando, para decidir os itens que a pessoa pode abrir. */
 export interface NavAccess {
-  readonly role?: string;
-  readonly hasModuleAccess: (slug: string) => boolean;
-  readonly hasPermission: (name: string) => boolean;
+  readonly podeAbrir: (href: string) => boolean;
+  readonly temNoDepartamento: (codigo: PermissaoDoDepartamento) => boolean;
   readonly permite: (modos: NavItem['requiredModo']) => boolean;
-}
-
-function matchesRole(required: Role | readonly Role[], role?: string): boolean {
-  const allowed: readonly string[] = typeof required === 'string' ? [required] : required;
-  return role != null && allowed.includes(role);
 }
 
 /** Só os itens que a pessoa pode abrir, com o nome do modo em uso; um grupo sem página própria some quando fica vazio. */
 export function filterNavItems(items: readonly NavItem[], access: NavAccess): NavItem[] {
   return items.flatMap((item) => {
     const isVisible =
-      (item.moduloSlug == null || access.hasModuleAccess(item.moduloSlug)) &&
-      (item.requiredRole == null || matchesRole(item.requiredRole, access.role)) &&
-      (item.requiredPermission == null || access.hasPermission(item.requiredPermission)) &&
+      (item.href == null || access.podeAbrir(item.href)) &&
+      (item.requiredPermission == null || access.temNoDepartamento(item.requiredPermission)) &&
       access.permite(item.requiredModo);
     if (!isVisible) return [];
     if (item.noRed && access.permite(MODO_USO.RED)) return [{ ...item, ...item.noRed }];

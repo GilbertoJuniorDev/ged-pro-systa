@@ -53,6 +53,14 @@ import { AddIconeCorToDepartments1782950507000 } from './1782950507000-AddIconeC
 import { AddSemClasseDesdeToDocuments1782950520000 } from './1782950520000-AddSemClasseDesdeToDocuments';
 import { AddLogoEscuroToAppearance1782950524000 } from './1782950524000-AddLogoEscuroToAppearance';
 import { CorrigirNomesComAcento1782950525000 } from './1782950525000-CorrigirNomesComAcento';
+import { CreatePerfis1782951080000 } from './1782951080000-CreatePerfis';
+import { CpfOpcional1782951081000 } from './1782951081000-CpfOpcional';
+import { LeituraOuEdicao1782951090000 } from './1782951090000-LeituraOuEdicao';
+import { RegrasDoDepartamento1782951092000 } from './1782951092000-RegrasDoDepartamento';
+import { SessaoDoRefreshToken1782951093000 } from './1782951093000-SessaoDoRefreshToken';
+import { ConviteEUltimoAcesso1782951094000 } from './1782951094000-ConviteEUltimoAcesso';
+import { NivelAcessoNaAuditoria1782951095000 } from './1782951095000-NivelAcessoNaAuditoria';
+import { RemoverModeloAntigo1782951096000 } from './1782951096000-RemoverModeloAntigo';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -117,6 +125,14 @@ const dataSource = new DataSource({
     AddSemClasseDesdeToDocuments1782950520000,
     AddLogoEscuroToAppearance1782950524000,
     CorrigirNomesComAcento1782950525000,
+    CreatePerfis1782951080000,
+    CpfOpcional1782951081000,
+    LeituraOuEdicao1782951090000,
+    RegrasDoDepartamento1782951092000,
+    SessaoDoRefreshToken1782951093000,
+    ConviteEUltimoAcesso1782951094000,
+    NivelAcessoNaAuditoria1782951095000,
+    RemoverModeloAntigo1782951096000,
   ],
   migrationsTableName: 'migrations',
 });
@@ -124,6 +140,15 @@ const dataSource = new DataSource({
 async function runMigrations(): Promise<void> {
   console.log('Connecting to database...');
   await dataSource.initialize();
+
+  // `db:migrate:revert`: desfaz só a última, na própria transação.
+  if (process.argv[2] === 'revert') {
+    console.log('Reverting the last migration...');
+    await dataSource.undoLastMigration({ transaction: 'each' });
+    await dataSource.destroy();
+    console.log('Done.');
+    return;
+  }
 
   console.log('Running pending migrations...');
   const ran = await runMigrationsWithLock(dataSource);

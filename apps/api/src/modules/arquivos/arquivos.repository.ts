@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Repository, type EntityManager } from 'typeorm';
 import {
   ARQUIVO_STATUS,
   Arquivo,
@@ -11,10 +11,16 @@ import {
   Dossie,
   User,
 } from '@ged/database';
+import type { DepartamentoAdicionalDto } from '@ged/types';
+import { alcancaUmDosDepartamentosSql, type Acesso } from '../acesso/acesso';
+import { dossiesVisiveisSql } from '../acesso/acesso-ao-arquivo-e-dossie';
+import { documentosVisiveisSql } from '../acesso/acesso-ao-documento';
+import { exigirDestinos } from '../acesso/departamento-de-destino';
+import { adicionaisPorNome, queEntram, type AdicionalNoAcesso } from '../acesso/departamentos-adicionais';
 import { aplicarFiltroDeArquivos } from './filtro-arquivos';
 import type {
   IArquivoRepository,
-  ArquivoQueryFilter,
+  ConsultaDeArquivos,
   DossieDoArquivo,
   DossiesNoArquivo,
   EncerramentoArquivo,
@@ -24,6 +30,7 @@ import type {
 } from './interfaces/arquivo-repository.interface';
 
 const RELACOES = { responsavel: true, departamento: true } as const;
+const SEM_SUPER_ADMIN = '(:comSuperAdmin OR usuario.superAdmin = false)';
 
 @Injectable()
 export class ArquivosRepository implements IArquivoRepository {
@@ -40,7 +47,7 @@ export class ArquivosRepository implements IArquivoRepository {
     private readonly userRepo: Repository<User>,
   ) {}
 
-  async findAll(filter: ArquivoQueryFilter): Promise<PaginatedArquivos> {
+  async findAll(filter: ConsultaDeArquivos): Promise<PaginatedArquivos> {
     const page = filter.page ?? 1;
     const limit = Math.min(filter.limit ?? 20, 100);
     const skip = (page - 1) * limit;
@@ -59,7 +66,7 @@ export class ArquivosRepository implements IArquivoRepository {
     return { data, total, page, limit };
   }
 
-  count(filter: ArquivoQueryFilter): Promise<number> {
+  count(filter: ConsultaDeArquivos): Promise<number> {
     const qb = this.repo.createQueryBuilder('arquivo');
     aplicarFiltroDeArquivos(qb, filter);
     return qb.getCount();
@@ -80,59 +87,49 @@ export class ArquivosRepository implements IArquivoRepository {
     return rows.map(({ id }) => id);
   }
 
-  async update(id: string, data: UpdateArquivoData): Promise<Arquivo> {
-    await this.repo.update(id, data);
-    return this.repo.findOneOrFail({ where: { id }, relations: RELACOES });
+  async update(id: string, data: UpdateArquivoData, manager: EntityManager = this.repo.manager): Promise<Arquivo> {
+    await manager.update(Arquivo, id, data);
+    return manager.findOneOrFail(Arquivo, { where: { id }, relations: RELACOES });
   }
 
   async delete(id: string): Promise<void> {
     await this.repo.delete(id);
   }
 
-  async findDepartamentoIds(arquivoId: string): Promise<string[]> {
-    const rows = await this.arquivoDepartmentRepo.find({ where: { arquivoId } });
-    return rows.map((row) => row.departamentoId);
+  async findAdicionais(arquivoId: string): Promise<DepartamentoAdicionalDto[]> {
+    return (await this.findAdicionaisByArquivos([arquivoId])).get(arquivoId) ?? [];
   }
 
-  async findDepartamentoIdsByArquivos(
+  async findAdicionaisByArquivos(
     arquivoIds: readonly string[],
-  ): Promise<Map<string, string[]>> {
+  ): Promise<Map<string, DepartamentoAdicionalDto[]>> {
     if (arquivoIds.length === 0) {
       return new Map();
     }
     const rows = await this.arquivoDepartmentRepo.find({
       where: { arquivoId: In([...arquivoIds]) },
+      relations: { departamento: true },
     });
-    const map = new Map<string, string[]>();
-    for (const row of rows) {
-      const list = map.get(row.arquivoId);
-      if (list) {
-        list.push(row.departamentoId);
-      } else {
-        map.set(row.arquivoId, [row.departamentoId]);
-      }
-    }
-    return map;
+    return new Map(
+      arquivoIds.map((id) => [id, adicionaisPorNome(rows.filter(({ arquivoId }) => arquivoId === id))]),
+    );
   }
 
   async countDossiesByArquivo(
     arquivoIds: readonly string[],
-    allowedDepartamentoIds: readonly string[] | null,
+    acesso: Acesso,
+    departamentoId?: string,
   ): Promise<Map<string, DossiesNoArquivo>> {
     if (arquivoIds.length === 0) {
       return new Map();
     }
+    const { sql, parametros } = dossiesVisiveisSql(acesso);
+    const noDepartamento = departamentoId === undefined ? 'TRUE' : 'dossie.departamento_id = :departamentoId';
     const rows = await this.dossieRepo
       .createQueryBuilder('dossie')
       .select('dossie.arquivo_id', 'arquivoId')
-      .addSelect(
-        'COUNT(*) FILTER (WHERE :todos OR dossie.departamento_id = ANY(:allowedDepartamentoIds))',
-        'visiveis',
-      )
-      .setParameters({
-        todos: allowedDepartamentoIds === null,
-        allowedDepartamentoIds: [...(allowedDepartamentoIds ?? [])],
-      })
+      .addSelect(`COUNT(*) FILTER (WHERE ${sql} AND ${noDepartamento})`, 'visiveis')
+      .setParameters({ ...parametros, departamentoId })
       .where('dossie.arquivo_id = ANY(:arquivoIds)', { arquivoIds: [...arquivoIds] })
       .groupBy('dossie.arquivo_id')
       .getRawMany<{ arquivoId: string; visiveis: string }>();
@@ -174,19 +171,24 @@ export class ArquivosRepository implements IArquivoRepository {
       .getExists();
   }
 
+  temDocumentoOculto(arquivoId: string, acesso: Acesso): Promise<boolean> {
+    const { sql, parametros } = documentosVisiveisSql(acesso);
+    return this.documentRepo
+      .createQueryBuilder('document')
+      .innerJoin('document.dossie', 'dossie')
+      .where('dossie.arquivo_id = :arquivoId', { arquivoId })
+      // Sem departamento, a condição pode dar nulo, que também é não ver.
+      .andWhere(`(${sql}) IS NOT TRUE`, parametros)
+      .getExists();
+  }
+
   private responsaveisQuery(departamentoIds: readonly string[] | null) {
     const qb = this.userRepo
       .createQueryBuilder('usuario')
       .select(['usuario.id', 'usuario.name'])
       .where('usuario.isActive = true');
     if (departamentoIds !== null) {
-      qb.andWhere(
-        `EXISTS (
-          SELECT 1 FROM user_departments ud
-          WHERE ud.usuario_id = usuario.id AND ud.departamento_id = ANY(:departamentoIds)
-        )`,
-        { departamentoIds: [...departamentoIds] },
-      );
+      qb.andWhere(alcancaUmDosDepartamentosSql('usuario', 'departamentoIds'), { departamentoIds: [...departamentoIds] });
     }
     return qb;
   }
@@ -194,8 +196,10 @@ export class ArquivosRepository implements IArquivoRepository {
   async findResponsavel(
     id: string,
     departamentoIds: readonly string[] | null,
+    comSuperAdmin: boolean,
   ): Promise<ResponsavelArquivo | null> {
     const user = await this.responsaveisQuery(departamentoIds)
+      .andWhere(SEM_SUPER_ADMIN, { comSuperAdmin })
       .andWhere('usuario.id = :id', { id })
       .getOne();
     return user ? { id: user.id, nome: user.name } : null;
@@ -203,19 +207,26 @@ export class ArquivosRepository implements IArquivoRepository {
 
   async findResponsaveisDisponiveis(
     departamentoIds: readonly string[] | null,
+    comSuperAdmin: boolean,
   ): Promise<ResponsavelArquivo[]> {
     const users = await this.responsaveisQuery(departamentoIds)
+      .andWhere(SEM_SUPER_ADMIN, { comSuperAdmin })
       .orderBy('usuario.name', 'ASC')
       .getMany();
     return users.map((user) => ({ id: user.id, nome: user.name }));
   }
 
-  async syncDepartamentos(arquivoId: string, departamentoIds: readonly string[]): Promise<void> {
-    await this.arquivoDepartmentRepo.manager.transaction(async (manager) => {
+  async syncAdicionais(
+    arquivoId: string,
+    adicionais: readonly AdicionalNoAcesso[],
+    nesta: EntityManager = this.repo.manager,
+  ): Promise<void> {
+    await nesta.transaction(async (manager) => {
+      await exigirDestinos(manager, queEntram(adicionais, await manager.findBy(ArquivoDepartment, { arquivoId })));
       await manager.delete(ArquivoDepartment, { arquivoId });
-      if (departamentoIds.length === 0) return;
-      const rows = departamentoIds.map((departamentoId) =>
-        manager.create(ArquivoDepartment, { arquivoId, departamentoId }),
+      if (adicionais.length === 0) return;
+      const rows = adicionais.map(({ departamentoId, tipo }) =>
+        manager.create(ArquivoDepartment, { arquivoId, departamentoId, tipo }),
       );
       await manager.save(ArquivoDepartment, rows);
     });

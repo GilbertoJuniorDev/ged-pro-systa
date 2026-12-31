@@ -78,6 +78,36 @@ _Avoid_: Departamento atual, filtro de departamento
 A faixa no topo das telas internas que mostra o Departamento ativo e o Modo de uso, e permite trocar de departamento.
 _Avoid_: Banner, cabeçalho, barra superior
 
+### Pessoas e acesso
+
+**Perfil**:
+Conjunto nomeado de permissões que um usuário recebe; é da empresa ou do departamento.
+_Avoid_: Função, papel, cargo, "Meu perfil" (a tela com os dados da pessoa é Minha conta)
+
+**Perfil da empresa**:
+Perfil que vale para a instância inteira, como Administrador e Auditor.
+_Avoid_: Perfil global, administrador do departamento
+
+**Perfil do departamento**:
+Perfil que um usuário tem em um departamento e que só vale nele, como Gestor documental, Protocolista e Consulta.
+_Avoid_: Vínculo, acesso ao departamento
+
+**Super Admin**:
+A conta da Systa em uma instância: tem acesso a tudo, menos aos Sigilosos sem liberação, e não recebe perfis.
+_Avoid_: Administrador (é um Perfil da empresa), admin do sistema
+
+**Departamento adicional**:
+Departamento que não é dono de um Arquivo ou Documento, mas tem acesso a ele, de Leitura ou de Edição.
+_Avoid_: Setor adicional, departamento vinculado
+
+**Departamento inativo**:
+Departamento retirado de uso: não pode ser escolhido nem recebe itens, e o que ele guarda fica só para leitura.
+_Avoid_: Departamento removido; "departamento ativo" como o oposto dele (Departamento ativo é o escolhido na Tarja)
+
+**Convite**:
+Mensagem com que um usuário novo recebe o acesso e cria a própria senha.
+_Avoid_: Senha provisória, cadastro inicial
+
 ### Classificação e ciclo de vida
 
 **Plano de Classificação**:

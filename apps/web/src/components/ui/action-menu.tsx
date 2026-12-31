@@ -46,14 +46,7 @@ function MenuItem({ action, onDone }: { readonly action: MenuAction; readonly on
   const content = (
     <>
       {Icon && <Icon className="size-4 shrink-0" aria-hidden="true" />}
-      <span className="min-w-0">
-        {label}
-        {isDisabled && (
-          <span id={reasonId} className="block text-xs">
-            {disabledReason}
-          </span>
-        )}
-      </span>
+      <span className="min-w-0">{label}</span>
     </>
   );
 
@@ -64,7 +57,7 @@ function MenuItem({ action, onDone }: { readonly action: MenuAction; readonly on
       </Link>
     );
   }
-  return (
+  const button = (
     <button
       type="button"
       role="menuitem"
@@ -81,6 +74,17 @@ function MenuItem({ action, onDone }: { readonly action: MenuAction; readonly on
     >
       {content}
     </button>
+  );
+  if (!isDisabled) return button;
+  // O motivo fica ao lado do botão, e não dentro: o que se lê nele é o nome da ação, e o motivo a
+  // descreve. `span`, sem papel próprio, porque um menu só tem itens.
+  return (
+    <div role="none">
+      {button}
+      <span id={reasonId} className={cn('-mt-2 block px-3 pb-2 text-xs text-muted-foreground', Icon && 'pl-9.5')}>
+        {disabledReason}
+      </span>
+    </div>
   );
 }
 

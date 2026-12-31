@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
+import { avisarDoConvite } from '../lib/aviso-do-convite';
 import type { UserDto, UpdateUserPayload } from '../types';
 
 export function useUsers() {
@@ -78,5 +79,23 @@ export function useDeleteUser() {
       const message = err instanceof Error ? err.message : 'Erro ao excluir usuário';
       toast.error(message);
     },
+  });
+}
+
+export function useReenviarConvite() {
+  const { data: session } = useSession();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiClient.post<UserDto>(`/users/${id}/convite`, undefined, {
+        token: session?.user?.accessToken,
+      }),
+    onSuccess: (user) => avisarDoConvite('O link anterior deixou de valer.', user),
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : 'Erro ao reenviar o Convite');
+    },
+    // Também na recusa: a pessoa pode ter acabado de aceitar.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
   });
 }

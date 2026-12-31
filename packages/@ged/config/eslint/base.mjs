@@ -63,7 +63,7 @@ export function createBaseConfig(dirname) {
           {
             selector: 'TSEnumDeclaration',
             message:
-              'Proibido usar enum nativo. Use `const ROLE = { ... } as const` + `type Role = typeof ROLE[keyof typeof ROLE]`.',
+              'Proibido usar enum nativo. Use `const MODO_USO = { ... } as const` + `type ModoUso = (typeof MODO_USO)[keyof typeof MODO_USO]`.',
           },
         ],
       },

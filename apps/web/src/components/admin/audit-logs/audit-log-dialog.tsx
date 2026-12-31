@@ -4,10 +4,14 @@ import { useId, type ReactNode } from 'react';
 import type { AuditLogDto } from '@/types';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { Dialog } from '@/components/ui/dialog';
+import { InfoNote } from '@/components/ui/info-note';
 import { ListTable } from '@/components/ui/list-table';
 import { separarAlteracoes } from './audit-changes';
 import { campoLabel, valorLabel } from './audit-fields';
 import { acaoLabel, itemLabel } from './audit-vocabulary';
+
+/** No lugar do que identifica um Documento que a pessoa não pode abrir. A API não manda o resto. */
+export const ITEM_SIGILOSO = 'Item sigiloso';
 
 interface Props {
   readonly log: AuditLogDto;
@@ -37,12 +41,18 @@ export function AuditLogDialog({ log, onClose }: Props) {
       }
       onClose={onClose}
     >
+      {log.itemSigiloso && (
+        <InfoNote>
+          <p className="font-medium">{ITEM_SIGILOSO}</p>
+          <p>Você não pode abrir este documento. O ID dele e o que o registro guarda ficam ocultos.</p>
+        </InfoNote>
+      )}
       {alterados.length > 0 && (
         <Secao titulo="Alterações">
           <ListTable
             label="Alterações"
             columns={[
-              { header: 'Campo', cell: ({ campo }) => campoLabel(campo), className: 'wrap-anywhere' },
+              { header: 'Campo', cell: ({ campo }) => campoLabel(campo), className: 'wrap-break-word' },
               {
                 header: 'Valor antigo',
                 cell: ({ campo, antes }) => lado(campo, antes, log.dadosAnteriores),
@@ -61,7 +71,7 @@ export function AuditLogDialog({ log, onClose }: Props) {
           />
         </Secao>
       )}
-      {alterados.length === 0 && (
+      {alterados.length === 0 && !log.itemSigiloso && (
         <p className="text-sm text-muted-foreground">
           {iguais.length > 0 ? 'Nenhum campo mudou.' : 'Este registro não guarda alterações de campos.'}
         </p>
@@ -81,8 +91,10 @@ export function AuditLogDialog({ log, onClose }: Props) {
 
       <Secao titulo="Dados do registro">
         <dl className="space-y-2">
+          <Dado nome="Feito por">{log.usuarioNome}</Dado>
+          {log.pessoaNome && <Dado nome="Usuário afetado">{log.pessoaNome}</Dado>}
           <Dado nome="Tipo de item">{log.entidade && itemLabel(log.entidade)}</Dado>
-          <Dado nome="ID do item">{log.entidadeId}</Dado>
+          <Dado nome="ID do item">{log.itemSigiloso ? ITEM_SIGILOSO : log.entidadeId}</Dado>
           <Dado nome="ID do usuário">{log.usuarioId}</Dado>
           <Dado nome="Endereço IP">{log.ipCliente}</Dado>
           <Dado nome="Navegador">{log.userAgent}</Dado>

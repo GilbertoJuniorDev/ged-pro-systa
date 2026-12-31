@@ -1,187 +1,101 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { NIVEL_ACESSO, ROLE } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
-import { ApplyDocumentConfidentialityUseCase } from './apply-document-confidentiality.use-case';
-import type { UserPermissionsService } from '../../user-permissions/user-permissions.service';
+import { BadRequestException } from '@nestjs/common';
+import { Department, DocumentAccessDepartment, DocumentAccessUser, NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
+import type { TipoDeAcesso } from '@ged/types';
+import { BancoFalso } from '../../../../test/fakes/banco.fakes';
+import {
+  ApplyDocumentConfidentialityUseCase,
+  type ApplyConfidentialityInput,
+} from './apply-document-confidentiality.use-case';
 
-const makeUser = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
-  sub: 'user-1',
-  email: 'user@ged.local',
-  role: ROLE.VIEWER,
-  ...overrides,
-});
+const documentId = 'doc-1';
+const actingUser = { sub: 'quem-altera', email: 'user@ged.local', superAdmin: false };
 
 describe('ApplyDocumentConfidentialityUseCase', () => {
-  let useCase: ApplyDocumentConfidentialityUseCase;
-  let userPermissionsService: jest.Mocked<Pick<UserPermissionsService, 'hasPermission'>>;
-  let manager: {
-    find: jest.Mock;
-    delete: jest.Mock;
-    create: jest.Mock;
-    save: jest.Mock;
-  };
+  let banco: BancoFalso;
 
   beforeEach(() => {
-    userPermissionsService = { hasPermission: jest.fn().mockResolvedValue(false) };
-    useCase = new ApplyDocumentConfidentialityUseCase(
-      userPermissionsService as unknown as UserPermissionsService,
-    );
-    manager = {
-      find: jest.fn().mockResolvedValue([]),
-      delete: jest.fn(),
-      create: jest.fn((_entity, data) => data),
-      save: jest.fn(),
-    };
+    banco = new BancoFalso();
+    for (const id of ['dono', 'rh', 'compras']) banco.inserir(Department, { id, nome: id, isActive: true });
   });
 
-  it('a VIEWER without the permission requesting anything beyond RESTRITO throws ForbiddenException and touches no grant tables', async () => {
-    await expect(
-      useCase.execute(
-        {
-          documentId: 'doc-1',
-          requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
-          requestedAccessDepartamentoIds: ['dept-9'],
-          requestedAccessUserIds: ['user-9'],
-          actingUser: makeUser({ role: ROLE.VIEWER }),
-        },
-        manager as never,
-      ),
-    ).rejects.toThrow(
-      new ForbiddenException(
-        'Você não tem permissão para gerenciar o nível de acesso deste documento',
-      ),
-    );
-    expect(manager.find).not.toHaveBeenCalled();
-    expect(manager.delete).not.toHaveBeenCalled();
-    expect(manager.save).not.toHaveBeenCalled();
-  });
-
-  it('a caller with no permission requesting nothing beyond the default (nivelAcesso undefined, no grants) succeeds at RESTRITO without a permission check', async () => {
-    const result = await useCase.execute(
+  const aplicar = (
+    nivelAtual: NivelAcesso | null,
+    pedido: Partial<ApplyConfidentialityInput>,
+  ): Promise<{ nivelAcesso: NivelAcesso }> =>
+    new ApplyDocumentConfidentialityUseCase().execute(
       {
-        documentId: 'doc-1',
+        documentId,
+        departamentoId: 'dono',
+        nivelAtual,
         requestedNivelAcesso: undefined,
-        requestedAccessDepartamentoIds: undefined,
+        requestedAdicionais: undefined,
         requestedAccessUserIds: undefined,
-        actingUser: makeUser({ role: ROLE.VIEWER }),
+        actingUser,
+        ...pedido,
       },
-      manager as never,
+      banco.manager,
     );
+  const compartilhado = (tipos: Record<string, TipoDeAcesso>): void => {
+    for (const [departamentoId, tipo] of Object.entries(tipos)) {
+      banco.inserir(DocumentAccessDepartment, { documentId, departamentoId, tipo });
+    }
+  };
+  const adicionais = (): Record<string, TipoDeAcesso> =>
+    Object.fromEntries(banco.linhas(DocumentAccessDepartment).map(({ departamentoId, tipo }) => [departamentoId, tipo]));
+  const pessoas = (): string[] => banco.linhas(DocumentAccessUser).map(({ usuarioId }) => usuarioId).sort();
 
-    expect(result.nivelAcesso).toBe(NIVEL_ACESSO.RESTRITO);
-    expect(userPermissionsService.hasPermission).not.toHaveBeenCalled();
+  it('should be Restrito, shared with nobody, when a new Documento says nothing', async () => {
+    expect(await aplicar(null, {})).toEqual({ nivelAcesso: NIVEL_ACESSO.RESTRITO });
+    expect(adicionais()).toEqual({});
   });
 
-  it('an ADMIN can set PUBLICO with no grants required', async () => {
-    const result = await useCase.execute(
-      {
-        documentId: 'doc-1',
-        requestedNivelAcesso: NIVEL_ACESSO.PUBLICO,
-        requestedAccessDepartamentoIds: undefined,
-        requestedAccessUserIds: undefined,
-        actingUser: makeUser({ role: ROLE.ADMIN }),
-      },
-      manager as never,
-    );
-
-    expect(result.nivelAcesso).toBe(NIVEL_ACESSO.PUBLICO);
-  });
-
-  it('an ADMIN setting SIGILOSO with no accessUserIds throws BadRequestException', async () => {
-    await expect(
-      useCase.execute(
-        {
-          documentId: 'doc-1',
-          requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
-          requestedAccessDepartamentoIds: undefined,
-          requestedAccessUserIds: [],
-          actingUser: makeUser({ role: ROLE.ADMIN }),
-        },
-        manager as never,
-      ),
-    ).rejects.toThrow(
-      new BadRequestException('Documentos sigilosos exigem ao menos um usuário com acesso'),
-    );
-  });
-
-  it('SIGILOSO auto-includes the acting user in accessUserIds', async () => {
-    await useCase.execute(
-      {
-        documentId: 'doc-1',
-        requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
-        requestedAccessDepartamentoIds: undefined,
-        requestedAccessUserIds: ['other-user'],
-        actingUser: makeUser({ sub: 'acting-user', role: ROLE.ADMIN }),
-      },
-      manager as never,
-    );
-
-    const savedRows = manager.save.mock.calls[0][1] as Array<{ usuarioId: string }>;
-    expect(savedRows.map((r) => r.usuarioId).sort()).toEqual(['acting-user', 'other-user']);
-  });
-
-  it('a VIEWER with the granted permission can manage confidentiality', async () => {
-    userPermissionsService.hasPermission.mockResolvedValue(true);
-
-    const result = await useCase.execute(
-      {
-        documentId: 'doc-1',
-        requestedNivelAcesso: NIVEL_ACESSO.RESTRITO,
-        requestedAccessDepartamentoIds: ['dept-2'],
-        requestedAccessUserIds: undefined,
-        actingUser: makeUser({ sub: 'viewer-1', role: ROLE.VIEWER }),
-      },
-      manager as never,
-    );
-
-    expect(userPermissionsService.hasPermission).toHaveBeenCalledWith(
-      'viewer-1',
-      'DOCUMENTS_MANAGE_CONFIDENTIALITY',
-    );
-    expect(result.nivelAcesso).toBe(NIVEL_ACESSO.RESTRITO);
-  });
-
-  it('switching to PUBLICO clears any existing department/user grants', async () => {
-    manager.find.mockImplementation((entity: { name: string }) => {
-      if (entity.name === 'DocumentAccessDepartment') {
-        return Promise.resolve([{ departamentoId: 'dept-1' }]);
-      }
-      return Promise.resolve([]);
+  it('should share in Leitura when the type is not informed, and never with the owner', async () => {
+    await aplicar(null, {
+      requestedAdicionais: [
+        { departamentoId: 'RH' }, { departamentoId: 'compras', tipo: 'EDICAO' }, { departamentoId: 'dono', tipo: 'EDICAO' },
+      ],
     });
 
-    await useCase.execute(
-      {
-        documentId: 'doc-1',
-        requestedNivelAcesso: NIVEL_ACESSO.PUBLICO,
-        requestedAccessDepartamentoIds: undefined,
-        requestedAccessUserIds: undefined,
-        actingUser: makeUser({ role: ROLE.ADMIN }),
-      },
-      manager as never,
-    );
-
-    expect(manager.delete).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'DocumentAccessDepartment' }),
-      { documentId: 'doc-1' },
-    );
+    expect(adicionais()).toEqual({ rh: 'LEITURA', compras: 'EDICAO' });
   });
 
-  it('requestedNivelAcesso undefined on update leaves the level unchanged (returns RESTRITO default only as the no-op signal for the caller to skip)', async () => {
-    // When nothing is requested (update without touching confidentiality), the use-case
-    // still needs a level to return the grant-sync no-op cleanly — the caller (documents.service.ts)
-    // only invokes this use-case at all when at least one of nivelAcesso/accessUserIds/
-    // accessDepartamentoIds is present in the update payload (see Task 6).
-    const result = await useCase.execute(
-      {
-        documentId: 'doc-1',
-        requestedNivelAcesso: undefined,
-        requestedAccessDepartamentoIds: ['dept-1'],
-        requestedAccessUserIds: undefined,
-        actingUser: makeUser({ role: ROLE.ADMIN }),
-      },
-      manager as never,
-    );
+  it('should leave as it is what the pedido does not say, at the same level', async () => {
+    compartilhado({ rh: 'EDICAO' });
 
-    expect(result.nivelAcesso).toBe(NIVEL_ACESSO.RESTRITO);
+    await aplicar(NIVEL_ACESSO.RESTRITO, { requestedAccessUserIds: ['alguem'] });
+    await aplicar(NIVEL_ACESSO.RESTRITO, { requestedNivelAcesso: NIVEL_ACESSO.RESTRITO });
+    expect(adicionais()).toEqual({ rh: 'EDICAO' });
+
+    await aplicar(NIVEL_ACESSO.RESTRITO, { requestedAdicionais: [{ departamentoId: 'rh' }, { departamentoId: 'compras' }] });
+    expect(adicionais()).toEqual({ rh: 'EDICAO', compras: 'LEITURA' });
+  });
+
+  it('should change the type of one, and take out the ones not sent', async () => {
+    compartilhado({ rh: 'EDICAO', compras: 'LEITURA' });
+
+    await aplicar(NIVEL_ACESSO.RESTRITO, { requestedAdicionais: [{ departamentoId: 'rh', tipo: 'LEITURA' }] });
+
+    expect(adicionais()).toEqual({ rh: 'LEITURA' });
+  });
+
+  it('should start the releases over when the level changes', async () => {
+    compartilhado({ rh: 'LEITURA' });
+
+    await aplicar(NIVEL_ACESSO.RESTRITO, { requestedNivelAcesso: NIVEL_ACESSO.PUBLICO });
+
+    expect(adicionais()).toEqual({});
+  });
+
+  it('should ask for someone to open a Sigiloso, and include who raised it', async () => {
+    const sigiloso = { requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO };
+    const recusa = new BadRequestException('Documentos sigilosos exigem ao menos um usuário com acesso');
+
+    await expect(aplicar(NIVEL_ACESSO.RESTRITO, sigiloso)).rejects.toThrow(recusa);
+    await aplicar(NIVEL_ACESSO.RESTRITO, { ...sigiloso, requestedAccessUserIds: ['outra'] });
+    expect(pessoas()).toEqual(['outra', 'quem-altera']);
+
+    await aplicar(NIVEL_ACESSO.SIGILOSO, sigiloso);
+    expect(pessoas()).toEqual(['outra', 'quem-altera']);
+    await expect(aplicar(NIVEL_ACESSO.SIGILOSO, { requestedAccessUserIds: [] })).rejects.toThrow(recusa);
   });
 });

@@ -15,7 +15,6 @@ jest.mock('@/hooks/use-exclusao-pendente', () => ({
 }));
 
 jest.mock('@/hooks/use-permissions', () => ({
-  isFullAccessRole: (role?: string) => role === 'ADMIN' || role === 'SUPER_ADMIN',
   usePermissions: jest.fn(),
 }));
 
@@ -24,11 +23,11 @@ jest.mock('@/hooks/use-modo-uso', () => ({
 }));
 
 jest.mock('@/hooks/use-departments', () => ({
-  useDepartments: jest.fn().mockReturnValue({ data: [{ id: 'dept-1', nome: 'Financeiro' }] }),
+  useAllDepartments: jest.fn().mockReturnValue({ data: [{ id: 'dept-1', nome: 'Financeiro' }] }),
 }));
 
 jest.mock('@/hooks/use-auth', () => ({
-  useAuth: jest.fn().mockReturnValue({ user: { id: 'eu', role: 'ADMIN', selectedDepartmentId: 'dept-1', departamentos: [{ id: 'dept-1', nome: 'Financeiro' }] } }),
+  useAuth: jest.fn().mockReturnValue({ user: { id: 'eu', departamentoAtivo: { id: 'dept-1', nome: 'Financeiro' } } }),
 }));
 
 /** As ações ficam no menu da linha. */
@@ -66,7 +65,7 @@ function pedido(overrides: Partial<DocumentDto> = {}): DocumentDto {
     isActive: true,
     destaque: false,
     exigeCadastro: false,
-    acessoDepartamentoIds: [],
+    departamentosAdicionais: [],
     acessoUsuarioIds: [],
     exclusaoPendente: {
       solicitadaEm: '2026-12-10T12:00:00.000Z',
@@ -75,12 +74,13 @@ function pedido(overrides: Partial<DocumentDto> = {}): DocumentDto {
     },
     createdAt: '2026-12-01T12:00:00.000Z',
     updatedAt: '2026-12-01T12:00:00.000Z',
+    acoes: ['APROVAR_EXCLUSAO'],
     ...overrides,
   };
 }
 
 function comPermissao(permitido: boolean): void {
-  (usePermissions as jest.Mock).mockReturnValue({ hasPermission: () => permitido });
+  (usePermissions as jest.Mock).mockReturnValue({ temNoDepartamento: () => permitido, temNaEmpresa: () => false });
 }
 
 function listar(itens: DocumentDto[]): void {
@@ -164,13 +164,23 @@ describe('ExclusoesPendentesPageClient', () => {
   });
 
   it('não deixa decidir o próprio pedido', () => {
-    listar([pedido({ exclusaoPendente: { solicitadaEm: '2026-12-10T12:00:00.000Z', solicitadaPor: 'eu', motivo: 'Erro' } })]);
+    listar([pedido({ acoes: ['EXCLUIR'], exclusaoPendente: { solicitadaEm: '2026-12-10T12:00:00.000Z', solicitadaPor: 'eu', motivo: 'Erro' } })]);
 
     render(<ExclusoesPendentesPageClient />);
 
     const linha = screen.getByRole('row', { name: /Contrato de locação/ });
     expect(within(linha).queryByRole('button')).not.toBeInTheDocument();
     expect(linha).toHaveTextContent('Seu pedido: outro usuário decide');
+  });
+
+  it('o pedido que a pessoa vê e não pode decidir aparece sem ações, e diz por quê', () => {
+    listar([pedido({ acoes: ['BAIXAR'] })]);
+
+    render(<ExclusoesPendentesPageClient />);
+
+    const linha = screen.getByRole('row', { name: /Contrato de locação/ });
+    expect(within(linha).queryByRole('button')).not.toBeInTheDocument();
+    expect(linha).toHaveTextContent('Você não pode decidir este pedido.');
   });
 
   it('diz o erro no lugar da lista, com a busca ainda à mão', () => {

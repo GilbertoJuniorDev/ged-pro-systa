@@ -26,12 +26,9 @@ import { Public } from '../../common/decorators/public.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import type { JwtPayload, MeResponseDto } from '@ged/types';
-import { UserPermissionsService } from '../user-permissions/user-permissions.service';
+import { ContaAtualService } from '../acesso/conta-atual.service';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
-import { DepartmentsService } from '../departments/departments.service';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
-import { PRIVILEGED_ROLES } from '../documents/access-scope';
 
 @ApiTags('auth')
 @UseGuards(JwtAuthGuard)
@@ -39,10 +36,8 @@ import { PRIVILEGED_ROLES } from '../documents/access-scope';
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
-    private readonly userPermissionsService: UserPermissionsService,
+    private readonly contaAtual: ContaAtualService,
     private readonly auditLogsService: AuditLogsService,
-    private readonly departmentsService: DepartmentsService,
-    private readonly userDepartmentsService: UserDepartmentsService,
     private readonly modoUsoService: ModoUsoService,
   ) {}
 
@@ -55,16 +50,15 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Login realizado com sucesso' })
   @ApiResponse({ status: 401, description: 'Credenciais inválidas' })
   async login(@Req() req: HttpRequest, @Body() dto: LoginDto) {
-    const user = await this.authService.validateUser(dto.email, dto.password);
-    if (!user) {
+    const result = await this.authService.login(dto.email, dto.password, dto.rememberMe ?? false);
+    if (!result) {
       throw new UnauthorizedException('Credenciais inválidas');
     }
-    const result = await this.authService.login(user, dto.rememberMe ?? false);
     void this.auditLogsService.log({
-      usuarioId: user.id,
+      usuarioId: result.user.id,
       acao: 'LOGIN',
       entidade: 'User',
-      entidadeId: user.id,
+      entidadeId: result.user.id,
       ipCliente: req.ip ?? null,
       userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
     });
@@ -81,22 +75,21 @@ export class AuthController {
     return this.authService.refreshTokens(dto.refreshToken);
   }
 
+  // Quem sai depois de uma pausa já não tem o token de acesso em dia: a prova é o refresh token.
+  @Public()
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'Encerrar sessão e invalidar refresh token' })
+  @ApiOperation({ summary: 'Encerrar a sessão e todos os tokens dela' })
   @ApiResponse({ status: 204, description: 'Logout realizado com sucesso' })
-  async logout(
-    @Req() req: HttpRequest,
-    @CurrentUser() user: JwtPayload,
-    @Body() dto: RefreshTokenDto,
-  ): Promise<void> {
-    await this.authService.logout(user.sub, dto.refreshToken);
+  @ApiResponse({ status: 401, description: 'Refresh token inválido ou expirado' })
+  async logout(@Req() req: HttpRequest, @Body() dto: RefreshTokenDto): Promise<void> {
+    const usuarioId = await this.authService.logout(dto.refreshToken);
+    if (!usuarioId) return;
     void this.auditLogsService.log({
-      usuarioId: user.sub,
+      usuarioId,
       acao: 'LOGOUT',
       entidade: 'User',
-      entidadeId: user.sub,
+      entidadeId: usuarioId,
       ipCliente: req.ip ?? null,
       userAgent: (req.headers['user-agent'] as string | undefined) ?? null,
     });
@@ -107,42 +100,10 @@ export class AuthController {
   @ApiOperation({ summary: 'Retornar dados do usuário autenticado' })
   @ApiResponse({ status: 200, description: 'Dados do usuário autenticado' })
   async me(@CurrentUser() user: JwtPayload): Promise<MeResponseDto> {
-    const ups = await this.userPermissionsService.findByUserId(user.sub);
-
-    const permissoes = ups
-      .map((up) => (up as unknown as { permissao?: { nome?: string } }).permissao?.nome)
-      .filter((nome): nome is string => typeof nome === 'string');
-
-    const moduloSlugs = [
-      ...new Set(
-        ups
-          .map(
-            (up) =>
-              (up as unknown as { permissao?: { modulo?: { slug?: string } } }).permissao?.modulo
-                ?.slug,
-          )
-          .filter((slug): slug is string => typeof slug === 'string'),
-      ),
-    ];
-
-    // Departamentos que podem ser o Departamento ativo: só os ativos. Papéis privilegiados já
-    // têm acesso irrestrito na API, então recebem todos; os demais, os seus vínculos.
-    const disponiveis = PRIVILEGED_ROLES.includes(user.role)
-      ? await this.departmentsService.findAllActive()
-      : (await this.userDepartmentsService.findByUserId(user.sub))
-          .map((ud) => ud.departamento)
-          .filter((departamento) => departamento.isActive);
-    const departamentos = disponiveis.map(({ id, nome, sigla, icone, cor }) => ({
-      id,
-      nome,
-      sigla,
-      icone,
-      cor,
-    }));
-
+    const { sub, email, superAdmin } = user;
+    const perfil = await this.contaAtual.perfil(sub);
     const { modoUso } = await this.modoUsoService.obterModoAtual();
-
-    return { ...user, permissoes, modulos: moduloSlugs, departamentos, modoUso };
+    return { sub, email, superAdmin, ...perfil, modoUso };
   }
 
   @Public()
@@ -155,8 +116,8 @@ export class AuthController {
     description:
       'Se o e-mail estiver cadastrado, um link de redefinição será enviado',
   })
-  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ message: string }> {
-    await this.authService.forgotPassword(dto.email);
+  forgotPassword(@Body() dto: ForgotPasswordDto): { message: string } {
+    this.authService.forgotPassword(dto.email);
     return {
       message:
         'Se o e-mail informado estiver cadastrado, você receberá as instruções em breve.',

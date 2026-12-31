@@ -12,13 +12,13 @@ jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn() } }));
 
 const api = jest.mocked(apiClient);
 const REGISTRO: AuditLogDto = {
-  id: 'log-1', usuarioId: 'u1', acao: 'ATUALIZAR_USUARIO', entidade: 'User', entidadeId: 'u2', ipCliente: '10.0.0.1',
-  userAgent: 'Firefox', dadosAnteriores: null, dadosNovos: null, createdAt: '2026-06-15T12:00:00Z',
+  id: 'log-1', usuarioId: 'u1', usuarioNome: 'Ana Lima', acao: 'ATUALIZAR_USUARIO', entidade: 'User', entidadeId: 'u2', pessoaNome: 'Beto Reis', ipCliente: '10.0.0.1',
+  userAgent: 'Firefox', dadosAnteriores: null, dadosNovos: null, itemSigiloso: false, createdAt: '2026-06-15T12:00:00Z',
 };
 
 async function listar(registro: Partial<AuditLogDto>, modoUso = 'GED'): Promise<void> {
   jest.mocked(useSession as jest.Mock).mockReturnValue({
-    data: { user: { id: 'admin', role: 'SUPER_ADMIN', modoUso, accessToken: 't' } },
+    data: { user: { id: 'admin', superAdmin: true, modoUso, accessToken: 't' } },
   });
   api.get.mockResolvedValue({ data: [{ ...REGISTRO, ...registro }], total: 1, page: 1, limit: 20 });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -53,6 +53,8 @@ beforeEach(() => jest.resetAllMocks());
 describe('ações', () => {
   it.each([
     ['LOGIN', 'Entrou no sistema'],
+    ['REENVIAR_CONVITE', 'Reenviou Convite a usuário'],
+    ['ACEITAR_CONVITE', 'Aceitou o Convite e criou a senha'],
     ['CRIAR_DOSSIE', 'Criou Dossiê'],
     ['system_appearance.colors_updated', 'Alterou cores do Sistema'],
     ['PURGAR_DOCUMENTO', 'Apagou Documento de vez da Lixeira'],
@@ -88,6 +90,28 @@ describe('ações', () => {
   });
 });
 
+describe('as pessoas', () => {
+  const celula = (i: number) => screen.getAllByRole('cell')[i]?.lastElementChild;
+
+  it('should name who acted and the affected person in the list, and keep their IDs in the details', async () => {
+    const janela = await abrir({ acao: 'CONCEDER_PERFIL' });
+    expect(celula(3)).toHaveTextContent(/^Beto Reis$/);
+    expect(celula(4)).toHaveTextContent(/^Ana Lima$/);
+    const dados = within(janela).getByRole('region', { name: 'Dados do registro' });
+    expect(dados).toHaveTextContent('Feito porAna Lima');
+    expect(dados).toHaveTextContent('Usuário afetadoBeto Reis');
+    expect(dados).toHaveTextContent('ID do itemu2');
+    expect(dados).toHaveTextContent('ID do usuáriou1');
+  });
+
+  it('should show the ID where no name was kept', async () => {
+    const janela = await abrir({ usuarioNome: null, pessoaNome: null });
+    expect(celula(3)).toHaveTextContent(/^u2$/);
+    expect(celula(4)).toHaveTextContent(/^u1$/);
+    expect(janela).not.toHaveTextContent('Usuário afetado');
+  });
+});
+
 it('should search by the code and clear what was typed', async () => {
   await listar({});
   const codigo = screen.getByLabelText('Código da ação');
@@ -99,6 +123,41 @@ it('should search by the code and clear what was typed', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Limpar' }));
   expect(codigo).toHaveValue('');
+});
+
+describe('item sigiloso', () => {
+  // Como a API o manda: sem o id e sem os valores.
+  const OCULTO = {
+    acao: 'EXCLUIR_DOCUMENTO', entidade: 'Document', entidadeId: null, pessoaNome: null, dadosAnteriores: null, dadosNovos: null, itemSigiloso: true,
+  };
+
+  it('should say it in the list, to who sees it and to who hears it', async () => {
+    await listar(OCULTO);
+    const celulas = screen.getAllByRole('cell');
+    expect(celulas[3]?.lastElementChild).toHaveTextContent(/^Item sigiloso$/);
+    expect(celulas[6]?.lastElementChild).toHaveTextContent(/^Ocultas$/);
+    expect(screen.getByRole('button', { name: /Enviou Documento à Lixeira, item sigiloso$/ })).toBeInTheDocument();
+  });
+
+  it('should explain it in the details, and keep who, what and when', async () => {
+    const janela = await abrir(OCULTO);
+    expect(janela).toHaveTextContent(
+      'Item sigilosoVocê não pode abrir este documento. O ID dele e o que o registro guarda ficam ocultos.',
+    );
+    expect(within(janela).queryByText('Este registro não guarda alterações de campos.')).not.toBeInTheDocument();
+    expect(within(janela).queryByRole('table')).not.toBeInTheDocument();
+    const dados = within(janela).getByRole('region', { name: 'Dados do registro' });
+    expect(dados).toHaveTextContent('ID do itemItem sigiloso');
+    expect(dados).toHaveTextContent('ID do usuáriou1');
+    expect(dados).toHaveTextContent('Endereço IP10.0.0.1');
+    expect(janela).toHaveAccessibleDescription(/Enviou Documento à Lixeira.*2026/);
+  });
+
+  it('should not say it of an item that is not hidden', async () => {
+    const janela = await abrir({ entidade: 'Document', entidadeId: null });
+    expect(document.body).not.toHaveTextContent(/sigiloso/i);
+    expect(within(janela).getByText('Este registro não guarda alterações de campos.')).toBeInTheDocument();
+  });
 });
 
 describe('alterações', () => {
@@ -117,6 +176,18 @@ describe('alterações', () => {
     ]);
     const iguais = within(janela).getByRole('region', { name: 'Sem alteração' });
     expect(iguais).toHaveTextContent('NomeContrato');
+  });
+
+  it('should show the departamentos adicionais by name, with the type of each', async () => {
+    const janela = await abrir({
+      acao: 'ATUALIZAR_ARQUIVO',
+      entidade: 'Arquivo',
+      dadosAnteriores: { departamentosAdicionais: ['Recursos Humanos: Leitura'] },
+      dadosNovos: { departamentosAdicionais: ['Jurídico: Leitura', 'Recursos Humanos: Edição'] },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['Departamentos adicionais', 'Recursos Humanos: Leitura', 'Jurídico: Leitura, Recursos Humanos: Edição'],
+    ]);
   });
 
   it('should tell a field that was not recorded from an empty one', async () => {
@@ -139,6 +210,19 @@ describe('alterações', () => {
     expect(alteracoes(janela)).toEqual([
       ['Situação', '—', 'Em teste'],
       ['Valor', '—', 'R$\u00a01.500,00'],
+    ]);
+  });
+
+  // Data de nascimento e sexo saíram do cadastro (#81), mas não do que já foi registrado.
+  it('should open an old record that mentions fields the system no longer keeps', async () => {
+    const janela = await abrir({
+      dadosAnteriores: { cpf: null, dataNascimento: '1990-05-15', sexo: 'F' },
+      dadosNovos: { cpf: '52998224725', dataNascimento: '1990-05-16T00:00:00.000Z', sexo: 'O' },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['CPF', 'Vazio', '52998224725'],
+      ['Data de nascimento', '15/05/1990', '16/05/1990'],
+      ['Sexo', 'Feminino', 'Outro'],
     ]);
   });
 
@@ -171,6 +255,14 @@ describe('alterações', () => {
     expect(exclusao?.[2]).toMatch(/^1[45]\/07\/2026.*\d{2}:30/);
   });
 
+  it('should tell what a system setting was and is', async () => {
+    const janela = await abrir({
+      acao: 'ATUALIZAR_CONFIGURACAO', entidade: 'SystemSetting', entidadeId: 'error_alert_email',
+      dadosAnteriores: { error_alert_email: null }, dadosNovos: { error_alert_email: 'ti@ged.local' },
+    });
+    expect(alteracoes(janela)).toEqual([['E-mail dos alertas de erro', 'Vazio', 'ti@ged.local']]);
+  });
+
   it('should never show secrets, at any depth, but say that they changed', async () => {
     const janela = await abrir({
       dadosAnteriores: { passwordHash: '$2b$10$antigo', conta: { refreshToken: 'abc123' }, senha: null },
@@ -193,6 +285,48 @@ describe('alterações', () => {
     const dadosNovos = { permissaoNome: 'DOCUMENT_SERIES_MANAGE' };
     const janela = await abrir({ acao: 'ASSIGN_PERMISSION', dadosNovos }, 'RED');
     expect(alteracoes(janela)).toEqual([['Permissão', '—', 'Gerenciar categorias (DOCUMENT_SERIES_MANAGE)']]);
+  });
+
+  it('should still tell what the records from before the perfis say', async () => {
+    const papel = await abrir({ acao: 'ATUALIZAR_USUARIO', dadosAnteriores: { role: 'MANAGER' }, dadosNovos: { role: 'ADMIN' } });
+    expect(alteracoes(papel)).toEqual([['Função', 'Gerente', 'Admin']]);
+  });
+
+  it.each([
+    ['REVOKE_PERMISSION', 'UserPermission', 'Retirou permissão de usuário', { permissaoNome: 'DOCUMENTS_EDIT' },
+      ['Permissão', 'Editar documentos (DOCUMENTS_EDIT)', '—']],
+    ['DELETE_PERMISSION', 'Permission', 'Removeu permissão', { nome: 'LOGS_VIEW' }, ['Nome', 'Ver logs do sistema (LOGS_VIEW)', '—']],
+    ['DELETE_PERMISSION', 'Permission', 'Removeu permissão', { nome: 'RELATORIOS' }, ['Nome', 'RELATORIOS', '—']],
+    ['DELETE_PERMISSION', 'Permission', 'Removeu permissão', { moduloNome: 'Documentos' }, ['Módulo', 'Documentos', '—']],
+  ])('should name what %s of %s took away', async (acao, entidade, nome, dadosAnteriores, esperado) => {
+    const janela = await abrir({ acao, entidade, dadosAnteriores, dadosNovos: null });
+    expect(alteracoes(janela)).toEqual([esperado]);
+    expect(janela).toHaveAccessibleDescription(new RegExp(nome));
+  });
+
+  it('should tell what a perfil allowed before and after, in the words of the mode', async () => {
+    const janela = await abrir({
+      acao: 'ATUALIZAR_PERFIL', entidade: 'Perfil',
+      dadosAnteriores: { nome: 'Gestor', escopo: 'DEPARTAMENTO', permissoes: ['VISUALIZAR', 'CLASSIFICAR', 'APROVAR_EXCLUSAO'] },
+      dadosNovos: { nome: 'Gestão', escopo: 'DEPARTAMENTO', permissoes: ['VISUALIZAR', 'PERMISSAO_ANTIGA'] },
+    }, 'RED');
+    expect(alteracoes(janela)).toEqual([
+      ['Nome', 'Gestor', 'Gestão'],
+      ['Permissões', 'Visualizar, Definir categoria, Aprovar exclusão (só no GED)', 'Visualizar, PERMISSAO_ANTIGA'],
+    ]);
+    expect(janela).toHaveTextContent('Do departamento');
+    expect(janela).toHaveAccessibleDescription(/Alterou perfil/);
+  });
+
+  it('should tell the perfis a removed person had', async () => {
+    const janela = await abrir({
+      acao: 'DELETAR_USUARIO', dadosNovos: null,
+      dadosAnteriores: { perfilEmpresa: 'Auditor', perfisPorDepartamento: ['Financeiro: Consulta', 'RH: Gestor documental'] },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['Perfil da empresa', 'Auditor', '—'],
+      ['Perfis nos departamentos', 'Financeiro: Consulta, RH: Gestor documental', '—'],
+    ]);
   });
 
   it('should count the changed fields in the list', async () => {

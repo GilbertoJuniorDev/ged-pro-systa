@@ -1,14 +1,18 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { ROLE } from '@ged/database';
 import type { Department } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
+import { PermissaoDaEmpresaGuard } from '../acesso/exige-permissao';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { DepartmentsController } from './departments.controller';
 import { DepartmentsService, DEPARTMENT_REPOSITORY } from './departments.service';
 import type { CreateDepartmentDto } from './dto/create-department.dto';
 import type { UpdateDepartmentDto } from './dto/update-department.dto';
+import { contaDoToken } from '../../../test/fakes/acesso.fakes';
+import { getDataSourceToken } from '@nestjs/typeorm';
+import { AtualizarDepartamentoUseCase } from './use-cases/atualizar-departamento.use-case';
+import { RemoverDepartamentoUseCase } from './use-cases/remover-departamento.use-case';
 
 const makeDepartment = (overrides: Partial<Department> = {}): Department =>
   ({
@@ -28,7 +32,7 @@ const makeDepartment = (overrides: Partial<Department> = {}): Department =>
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'admin-uuid',
   email: 'admin@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 
@@ -46,12 +50,9 @@ describe('DepartmentsController', () => {
   beforeEach(async () => {
     const mockRepository = {
       findAllComContagens: jest.fn(),
-      findAllActive: jest.fn(),
       findById: jest.fn(),
       findByName: jest.fn(),
       create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
     };
 
     auditLogsService = {
@@ -64,8 +65,15 @@ describe('DepartmentsController', () => {
         DepartmentsService,
         { provide: DEPARTMENT_REPOSITORY, useValue: mockRepository },
         { provide: AuditLogsService, useValue: auditLogsService },
+        contaDoToken,
+        { provide: AtualizarDepartamentoUseCase, useValue: { execute: jest.fn() } },
+        { provide: RemoverDepartamentoUseCase, useValue: { execute: jest.fn() } },
+        { provide: getDataSourceToken(), useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideGuard(PermissaoDaEmpresaGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get(DepartmentsController);
     departmentsService = module.get(DepartmentsService) as jest.Mocked<DepartmentsService>;
@@ -73,20 +81,20 @@ describe('DepartmentsController', () => {
 
   describe('findAll', () => {
     it('should return list of departments as DepartmentResponseDto', async () => {
-      const contagens = { usuariosCount: 2, documentosCount: 5 };
+      const contagens = { usuariosCount: 2, documentosCount: 5, siglaBloqueada: false };
       const departments = [
         { ...makeDepartment(), ...contagens },
         { ...makeDepartment({ id: 'dept-2', nome: 'RH' }), ...contagens },
       ];
       jest.spyOn(departmentsService, 'findAll').mockResolvedValue(departments);
 
-      const result = await controller.findAll();
+      const result = await controller.findAll(makeJwtPayload());
 
       expect(result).toHaveLength(2);
       expect(result[0]).toEqual(
         expect.objectContaining({ id: 'dept-1', nome: 'Financeiro' }),
       );
-      expect(departmentsService.findAll).toHaveBeenCalledTimes(1);
+      expect(departmentsService.findAll).toHaveBeenCalledWith(makeJwtPayload());
     });
   });
 

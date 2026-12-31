@@ -7,11 +7,14 @@ const ACOES: Readonly<Record<AuditAction, string>> = {
   CRIAR_USUARIO: 'Criou usuário',
   ATUALIZAR_USUARIO: 'Alterou usuário',
   DELETAR_USUARIO: 'Excluiu usuário',
-  ASSIGN_PERMISSION: 'Deu permissão a usuário',
-  REVOKE_PERMISSION: 'Retirou permissão de usuário',
-  CREATE_PERMISSION: 'Criou permissão',
-  UPDATE_PERMISSION: 'Alterou permissão',
-  DELETE_PERMISSION: 'Removeu permissão',
+  REENVIAR_CONVITE: 'Reenviou Convite a usuário',
+  ACEITAR_CONVITE: 'Aceitou o Convite e criou a senha',
+  CONCEDER_PERFIL: 'Deu perfil a usuário',
+  TROCAR_PERFIL: 'Trocou perfil de usuário',
+  RETIRAR_PERFIL: 'Retirou perfil de usuário',
+  CRIAR_PERFIL: 'Criou perfil',
+  ATUALIZAR_PERFIL: 'Alterou perfil',
+  REMOVER_PERFIL: 'Removeu perfil',
   CRIAR_DEPARTAMENTO: 'Criou departamento',
   ATUALIZAR_DEPARTAMENTO: 'Alterou departamento',
   DELETAR_DEPARTAMENTO: 'Removeu departamento',
@@ -75,10 +78,16 @@ const ACOES: Readonly<Record<AuditAction, string>> = {
   'portal_appearance.updated': 'Alterou cores e textos do Portal',
   'portal_appearance.logo_updated': 'Alterou Logo do Portal',
   'portal_appearance.logo_removed': 'Removeu Logo do Portal',
+  ATUALIZAR_CONFIGURACAO: 'Alterou configuração do sistema',
 };
 
 /** Nomes que versões antigas gravaram e que continuam nos registros delas. */
 const ACOES_ANTIGAS: Readonly<Record<string, string>> = {
+  ASSIGN_PERMISSION: 'Deu permissão a usuário',
+  REVOKE_PERMISSION: 'Retirou permissão de usuário',
+  CREATE_PERMISSION: 'Criou permissão',
+  UPDATE_PERMISSION: 'Alterou permissão',
+  DELETE_PERMISSION: 'Removeu permissão',
   ATRIBUIR_PERMISSAO: 'Deu permissão a usuário',
   REVOGAR_PERMISSAO: 'Retirou permissão de usuário',
   CRIAR_PERMISSAO: 'Criou permissão',
@@ -92,8 +101,7 @@ const ACOES_ANTIGAS: Readonly<Record<string, string>> = {
 
 const ITENS: Readonly<Record<AuditEntity, string>> = {
   User: 'Usuário',
-  UserPermission: 'Permissão de usuário',
-  Permission: 'Permissão',
+  Perfil: 'Perfil',
   Department: 'Departamento',
   Document: 'Documento',
   Dossie: 'Dossiê',
@@ -110,9 +118,12 @@ const ITENS: Readonly<Record<AuditEntity, string>> = {
   subscription: 'Assinatura',
   appearance_settings: 'Aparência do Sistema',
   portal_appearances: 'Aparência do Portal',
+  SystemSetting: 'Configuração do sistema',
 };
 
 const ITENS_ANTIGOS: Readonly<Record<string, string>> = {
+  UserPermission: 'Permissão de usuário',
+  Permission: 'Permissão',
   Permissao: 'Permissão',
   UsuarioPermissao: 'Permissão de usuário',
   DocumentSeries: 'Série documental',

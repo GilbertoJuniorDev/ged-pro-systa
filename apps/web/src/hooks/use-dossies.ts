@@ -2,7 +2,7 @@
 
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
 import type {
   DossieDto,
@@ -14,6 +14,7 @@ import type {
   UpsertDossieInput,
 } from '../types';
 import { invalidarAcervo } from './invalidar-acervo';
+import { anterioresDoDepartamento, type NoDepartamento } from './no-departamento-ativo';
 
 export type CreateDossiePayload = UpsertDossieInput;
 
@@ -28,7 +29,7 @@ export interface UpdateDossiePayload {
   interessadoDocumento?: string | null;
 }
 
-function buildQueryString(query: DossieQuery): string {
+function buildQueryString(query: Partial<NoDepartamento<DossieQuery>>): string {
   const params = new URLSearchParams();
   if (query.departamentoId) params.set('departamentoId', query.departamentoId);
   if (query.arquivoId) params.set('arquivoId', query.arquivoId);
@@ -43,7 +44,7 @@ function buildQueryString(query: DossieQuery): string {
   return qs ? `?${qs}` : '';
 }
 
-export function useDossies(query: DossieQuery = {}, { enabled = true } = {}) {
+export function useDossies(query: NoDepartamento<DossieQuery>, { enabled = true } = {}) {
   const { data: session } = useSession();
 
   return useQuery({
@@ -52,12 +53,26 @@ export function useDossies(query: DossieQuery = {}, { enabled = true } = {}) {
       apiClient.get<PaginatedResult<DossieDto>>(`/dossies${buildQueryString(query)}`, {
         token: session?.user?.accessToken,
       }),
-    enabled: enabled && !!session?.user?.accessToken,
+    enabled: enabled && !!session?.user?.accessToken && !!query.departamentoId,
+  });
+}
+
+/** Os Dossiês de um Arquivo, seja qual for o departamento dele: não é a lista do Departamento ativo. */
+export function useDossiesDoArquivo(arquivoId: string, filtro: Pick<DossieQuery, 'search' | 'page' | 'limit'>) {
+  const { data: session } = useSession();
+
+  return useQuery({
+    queryKey: ['dossies', 'do-arquivo', arquivoId, filtro],
+    queryFn: () =>
+      apiClient.get<PaginatedResult<DossieDto>>(`/dossies/do-arquivo/${arquivoId}${buildQueryString(filtro)}`, {
+        token: session?.user?.accessToken,
+      }),
+    enabled: !!session?.user?.accessToken,
   });
 }
 
 // Totais gerais dos mesmos filtros da lista, sem a página.
-export function useDossiesIndicadores(query: Omit<DossieQuery, 'page' | 'limit'>) {
+export function useDossiesIndicadores(query: NoDepartamento<Omit<DossieQuery, 'page' | 'limit'>>) {
   const { data: session } = useSession();
 
   return useQuery({
@@ -66,8 +81,8 @@ export function useDossiesIndicadores(query: Omit<DossieQuery, 'page' | 'limit'>
       apiClient.get<DossiesIndicadoresDto>(`/dossies/indicadores${buildQueryString(query)}`, {
         token: session?.user?.accessToken,
       }),
-    enabled: !!session?.user?.accessToken,
-    placeholderData: keepPreviousData,
+    enabled: !!session?.user?.accessToken && !!query.departamentoId,
+    placeholderData: anterioresDoDepartamento(query.departamentoId),
   });
 }
 

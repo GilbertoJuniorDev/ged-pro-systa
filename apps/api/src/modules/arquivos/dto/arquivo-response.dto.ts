@@ -1,11 +1,13 @@
+import type { AcaoNoArquivo, DepartamentoAdicionalDto } from '@ged/types';
 import type { Arquivo, ArquivoStatus, NivelAcesso, SuporteArquivo } from '@ged/database';
 import type { DossiesNoArquivo, ResponsavelArquivo } from '../interfaces/arquivo-repository.interface';
 
 export interface ArquivoResponseInput {
   readonly arquivo: Arquivo;
-  readonly departamentoIds: string[];
+  readonly departamentosAdicionais: readonly DepartamentoAdicionalDto[];
   // Ausente = nenhum Dossiê.
   readonly dossies: DossiesNoArquivo | undefined;
+  readonly acoes: readonly AcaoNoArquivo[];
 }
 
 // Coluna date: o Postgres devolve 'YYYY-MM-DD'; em memória pode chegar Date.
@@ -30,13 +32,16 @@ export class ArquivoResponseDto {
   readonly dataAbertura: string;
   readonly departamentoId: string;
   readonly departamentoNome: string;
-  readonly departamentoIds: string[];
+  readonly departamentosAdicionais: readonly DepartamentoAdicionalDto[];
   readonly dossiesCount: number;
   readonly temDossies: boolean;
+  // O que quem pediu pode fazer nele.
+  readonly acoes: readonly AcaoNoArquivo[];
+  readonly departamentoInativo: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 
-  constructor({ arquivo, departamentoIds, dossies }: ArquivoResponseInput) {
+  constructor({ arquivo, departamentosAdicionais, dossies, acoes }: ArquivoResponseInput) {
     this.id = arquivo.id;
     this.codigo = arquivo.codigo;
     this.ano = arquivo.ano;
@@ -55,9 +60,11 @@ export class ArquivoResponseDto {
     this.dataAbertura = dataIso(arquivo.dataAbertura);
     this.departamentoId = arquivo.departamentoId;
     this.departamentoNome = arquivo.departamento.nome;
-    this.departamentoIds = departamentoIds;
+    this.departamentosAdicionais = departamentosAdicionais;
     this.dossiesCount = dossies?.visiveis ?? 0;
     this.temDossies = dossies?.temDossies ?? false;
+    this.acoes = acoes;
+    this.departamentoInativo = arquivo.departamento.isActive === false;
     this.createdAt = arquivo.createdAt;
     this.updatedAt = arquivo.updatedAt;
   }

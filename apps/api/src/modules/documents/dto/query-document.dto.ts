@@ -8,19 +8,22 @@ import {
 } from '@ged/database';
 import { FILTRO_VALIDADE, type FiltroValidade } from '@ged/types';
 import { OmitType } from '@nestjs/swagger';
+import { NoDepartamentoDto } from '../../acesso/dto/no-departamento.dto';
 import { toBoolean } from '../../../common/transforms/to-boolean';
 import { toList } from '../../../common/transforms/to-list';
 
-export class QueryDocumentDto {
-  @IsOptional()
-  @IsUUID()
-  readonly departamentoId?: string;
-
-  // Com departamentoId: traz também os documentos sem departamento que o usuário pode ver.
+export class QueryDocumentDto extends NoDepartamentoDto {
+  // Traz também os documentos sem departamento que o usuário pode ver.
   @IsOptional()
   @Transform(toBoolean)
   @IsBoolean()
   readonly incluirSemDepartamento?: boolean;
+
+  // Sem os compartilhados com o departamento: a lista de Transferências.
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  readonly soDoDono?: boolean;
 
   @IsOptional()
   @IsUUID()

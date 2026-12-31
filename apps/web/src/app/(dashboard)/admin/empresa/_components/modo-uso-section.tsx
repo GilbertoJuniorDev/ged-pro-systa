@@ -8,14 +8,12 @@ import { useModoUso, useTrocarModoUso } from '@/hooks/use-modo-uso';
 import { usePermissions } from '@/hooks/use-permissions';
 import { cn } from '@/lib/utils';
 import { MODOS, MUDANCAS_PARA_GED } from './modos';
-
-/** Permissão "trocar modo de uso" (espelha `PERMISSAO_TROCAR_MODO_USO` da API). */
-const PERMISSAO_TROCAR_MODO_USO = 'MODO_USO_CHANGE';
+import { PerfisARever } from './perfis-a-rever';
 
 const AVISO_DA_TROCA =
   'A troca vale para toda a empresa assim que for confirmada. Dossiês e Documentos avulsos sem ' +
-  'Classe entram na fila Classificar documentos. Depois, a volta para o RED não pode ser feita por ' +
-  'esta tela.';
+  'Classe entram na fila Classificar documentos. As permissões do GED guardadas nos perfis passam a ' +
+  'valer. Depois, a volta para o RED não pode ser feita por esta tela.';
 
 /** Aba Modo de uso: RED e GED comparados, o atual marcado e a troca de RED para GED. */
 export function ModoUsoSection() {
@@ -70,7 +68,7 @@ export function ModoUsoSection() {
 }
 
 function TrocaParaGed() {
-  const { hasPermission } = usePermissions();
+  const { temNaEmpresa } = usePermissions();
   const trocar = useTrocarModoUso();
   const [confirmando, setConfirmando] = useState(false);
 
@@ -82,7 +80,7 @@ function TrocaParaGed() {
       <h2 id="modo-mudancas" className="font-semibold text-foreground">
         O que muda ao trocar para GED
       </h2>
-      <dl className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6">
+      <dl className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
         {MUDANCAS_PARA_GED.map(({ titulo, texto }) => (
           <div key={titulo}>
             <dt className="text-sm font-semibold text-foreground">{titulo}</dt>
@@ -90,11 +88,12 @@ function TrocaParaGed() {
           </div>
         ))}
       </dl>
+      {temNaEmpresa('GERENCIAR_USUARIOS_PERFIS') && <PerfisARever />}
       <p className="mt-4 text-sm text-foreground">
         Depois da troca, a volta para o RED não pode ser feita por esta tela.
       </p>
 
-      {hasPermission(PERMISSAO_TROCAR_MODO_USO) && (
+      {temNaEmpresa('TROCAR_MODO_USO') && (
         <div className="mt-6 flex justify-end">
           <button
             type="button"

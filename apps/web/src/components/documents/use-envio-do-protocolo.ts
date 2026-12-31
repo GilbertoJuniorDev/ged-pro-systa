@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import type { DocumentoProtocoladoDto } from '@/types';
 import { useUploadDocument } from '@/hooks/use-documents';
 import { ApiError } from '@/lib/api-client';
+import { adicionaisParaEnviar } from '@/lib/departamentos-adicionais';
 import { EnvioIds } from '@/lib/envio-id';
 import { somenteDigitos } from './interessado-fields';
 import type { UploadDocumentFormData } from './upload-document-schema';
@@ -15,7 +16,7 @@ export function useEnvioDoProtocolo(onRegistrado: (documento: DocumentoProtocola
   const [envioIds] = useState(() => new EnvioIds());
   const enviando = useRef(false);
 
-  function enviar(file: File, data: UploadDocumentFormData, departamentoId: string | undefined): void {
+  function enviar(file: File, data: UploadDocumentFormData, departamentoId: string): void {
     // O segundo clique chega antes de o botão ser desabilitado.
     if (enviando.current) return;
     enviando.current = true;
@@ -33,7 +34,7 @@ export function useEnvioDoProtocolo(onRegistrado: (documento: DocumentoProtocola
         dossieId: data.avulso ? undefined : data.dossieId,
         destaque: data.confidentiality.destaque,
         exigeCadastro: data.confidentiality.exigeCadastro,
-        accessDepartamentoIds: data.confidentiality.accessDepartamentoIds,
+        departamentosAdicionais: adicionaisParaEnviar(data.confidentiality.departamentosAdicionais),
         accessUserIds: data.confidentiality.accessUserIds,
         dataDocumento: data.protocolo.dataDocumento,
         origem: data.protocolo.origem,

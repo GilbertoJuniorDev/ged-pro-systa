@@ -14,6 +14,7 @@ const mockedUseSearchParams = useSearchParams as jest.Mock;
 
 const push = jest.fn();
 const replace = jest.fn();
+const replaceState = jest.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
 
 function setup(search: string): void {
   mockedUseRouter.mockReturnValue({ push, replace });
@@ -138,7 +139,7 @@ describe('useExplorerParams — setParams', () => {
 
     result.current.setParams({ q: 'contrato' });
 
-    expect(replace).toHaveBeenCalledWith('/documents?q=contrato', { scroll: false });
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/documents?q=contrato');
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -148,7 +149,7 @@ describe('useExplorerParams — setParams', () => {
 
     result.current.setParams({ q: '', page: 1, view: 'arquivos', avulsos: 'documentos' });
 
-    expect(replace).toHaveBeenCalledWith('/documents', { scroll: false });
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/documents');
   });
 
   it('pushes when explicitly asked to', () => {
@@ -158,7 +159,7 @@ describe('useExplorerParams — setParams', () => {
     result.current.setParams({ status: 'ABERTO' }, { mode: 'push' });
 
     expect(push).toHaveBeenCalledWith('/documents?status=ABERTO');
-    expect(replace).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
   });
 });
 
@@ -169,7 +170,7 @@ describe('useExplorerParams — old link with ?depto=', () => {
 
     expect(result.current.params).not.toHaveProperty('depto');
     result.current.setParams({ page: 2 });
-    expect(replace).toHaveBeenCalledWith('/documents?view=documentos&page=2', { scroll: false });
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/documents?view=documentos&page=2');
   });
 });
 

@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import { Building2, Pencil, Trash2 } from 'lucide-react';
 import type { DepartmentListItemDto } from '@/types';
-import { useDepartments, useDeleteDepartment } from '@/hooks/use-departments';
+import { useDepartments } from '@/hooks/use-departments';
 import { DepartmentIcon } from '@/components/departments/department-icon';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ListTable } from '@/components/ui/list-table';
 import { AtivoBadge } from '../ativo-badge';
 import { EditDepartamentoDialog } from './edit-departamento-dialog';
+import { RemoverDepartamento } from './remover-departamento';
 
 interface StatTileProps {
   label: string;
@@ -27,7 +27,6 @@ function StatTile({ label, value, accent }: StatTileProps) {
 
 export function DepartamentoList() {
   const { data: departamentos, isError } = useDepartments();
-  const deleteDepartamento = useDeleteDepartment();
   const [editTarget, setEditTarget] = useState<DepartmentListItemDto | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DepartmentListItemDto | null>(null);
 
@@ -58,6 +57,11 @@ export function DepartamentoList() {
             ),
           },
           { header: 'Sigla', cell: (d) => d.sigla, className: 'font-mono' },
+          {
+            header: 'Responsável',
+            cell: ({ responsavel }) =>
+              responsavel ? `${responsavel.nome}${responsavel.ativo ? '' : ' (inativo)'}` : '—',
+          },
           {
             header: 'Usuários',
             cell: (d) => d.usuariosCount.toLocaleString('pt-BR'),
@@ -93,21 +97,7 @@ export function DepartamentoList() {
       )}
 
       {deleteTarget && (
-        <ConfirmDialog
-          title="Remover departamento?"
-          description={
-            <>
-              O departamento <span className="font-medium text-foreground">&quot;{deleteTarget.nome}&quot;</span> será removido.
-              Usuários vinculados perderão o vínculo com este departamento.
-            </>
-          }
-          confirmLabel="Remover"
-          pendingLabel="Removendo…"
-          tone="danger"
-          isPending={deleteDepartamento.isPending}
-          onConfirm={() => deleteDepartamento.mutate(deleteTarget.id, { onSuccess: () => setDeleteTarget(null) })}
-          onCancel={() => setDeleteTarget(null)}
-        />
+        <RemoverDepartamento departamento={deleteTarget} onClose={() => setDeleteTarget(null)} />
       )}
     </>
   );

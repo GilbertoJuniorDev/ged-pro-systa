@@ -20,12 +20,9 @@ import {
 } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
@@ -61,9 +58,11 @@ import {
   pdf,
   zip,
 } from '../fixtures/conteudos';
+import { contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
+const OUTRO_DEPT = '11111111-1111-4111-8111-222222222222';
 const CONTEUDO = pdf('conteúdo do contrato');
 const SHA256_CONTEUDO = createHash('sha256').update(CONTEUDO).digest('hex');
 // CPF/CNPJ com dígitos verificadores válidos (gerados para teste).
@@ -132,6 +131,7 @@ function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
       const current = banco.documents.get(id);
       if (current) banco.documents.set(id, { ...current, ...data });
     },
+    find: async () => [{ id: DEPT, isActive: true }],
     findOne: async (_entity: unknown, { where }: { where: { id: string } }) =>
       banco.carregarDocumento(where.id),
     findOneOrFail: async (_entity: unknown, { where }: { where: { id: string } }) =>
@@ -146,14 +146,15 @@ describe('Protocolar (integration)', () => {
   let banco: Banco;
   let oficioId: string;
   let auditoria: { log: jest.Mock };
-  let departamentosDoUsuario: jest.Mock;
   let guardados: Buffer[];
   let apagarDoStorage: jest.Mock;
   let antesDeGuardar: () => Promise<void>;
   let applyConfidentiality: { execute: jest.Mock };
+  // Onde a pessoa tem perfil agora.
+  let alcance: 'TODOS' | string[];
 
-  function token(sub = 'user-uuid-1', role = 'ADMIN'): string {
-    return `Bearer ${jwtService.sign({ sub, email: 'u@ged.local', role })}`;
+  function token(sub = 'user-uuid-1'): string {
+    return `Bearer ${jwtService.sign({ sub, email: 'u@ged.local' })}`;
   }
 
   function protocolar(
@@ -167,6 +168,7 @@ describe('Protocolar (integration)', () => {
       .set('Authorization', token())
       .attach('arquivo', conteudo, { filename: nomeDoConteudo, contentType });
     const todos: Record<string, string> = {
+      departamentoId: DEPT,
       origem: 'NATO_DIGITAL',
       tipoDocumentalId: oficioId,
       ...campos,
@@ -176,10 +178,10 @@ describe('Protocolar (integration)', () => {
   }
 
   beforeEach(async () => {
+    alcance = 'TODOS';
     banco = new Banco();
     oficioId = (await banco.tiposDocumentais.create({ nome: 'Ofício' })).id;
     auditoria = { log: jest.fn().mockResolvedValue(undefined) };
-    departamentosDoUsuario = jest.fn().mockResolvedValue([]);
     guardados = [];
     antesDeGuardar = () => Promise.resolve();
     apagarDoStorage = jest.fn().mockResolvedValue(undefined);
@@ -234,23 +236,20 @@ describe('Protocolar (integration)', () => {
         { provide: getRepositoryToken(Dossie), useValue: { findOne: jest.fn() } },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
-          useValue: { find: jest.fn().mockResolvedValue([]), exists: jest.fn().mockResolvedValue(false) },
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         {
           provide: getRepositoryToken(DocumentAccessUser),
-          useValue: { find: jest.fn().mockResolvedValue([]), exists: jest.fn().mockResolvedValue(false) },
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         { provide: getDataSourceToken(), useValue: fakeDataSource(banco) },
         { provide: STORAGE_SERVICE, useValue: storage },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
         { provide: AuditLogsService, useValue: auditoria },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: { hasPermission: jest.fn().mockResolvedValue(true) } },
-        { provide: UserDepartmentsService, useValue: { findByUserId: departamentosDoUsuario } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
         JwtStrategy,
+        contaDoTokenEm(() => alcance),
         Reflector,
-        RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -490,7 +489,7 @@ describe('Protocolar (integration)', () => {
       banco.documents.set(id, { ...banco.documents.get(id), excluidoEm: new Date() });
 
       const { body } = await protocolar({ envioId: ENVIO }).expect(409);
-      expect(JSON.stringify(body)).toContain('Lixeira');
+      expect(body.error.message).toBe('Este documento já foi protocolado e está na Lixeira');
     });
 
     it.each([
@@ -501,9 +500,9 @@ describe('Protocolar (integration)', () => {
       const { id, numeroProtocolo } = primeira.data;
       banco.documents.set(id, { ...banco.documents.get(id), departamentoId: DEPT, excluidoEm });
 
-      const { body } = await protocolar({ envioId: ENVIO })
-        .set('Authorization', token('user-uuid-1', 'VIEWER'))
-        .expect(404);
+      alcance = [OUTRO_DEPT];
+
+      const { body } = await protocolar({ envioId: ENVIO, departamentoId: OUTRO_DEPT }).expect(404);
       expect(JSON.stringify(body)).not.toContain(numeroProtocolo);
     });
 
@@ -660,6 +659,7 @@ describe('Protocolar (integration)', () => {
       .post('/documents')
       .set('Authorization', token())
       .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' })
+      .field('departamentoId', DEPT)
       .field('tipoDocumentalId', oficioId)
       .expect(400);
   });
@@ -680,6 +680,7 @@ describe('Protocolar (integration)', () => {
       .post('/documents')
       .set('Authorization', token())
       .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' })
+      .field('departamentoId', DEPT)
       .field('origem', 'NATO_DIGITAL')
       .expect(400);
 

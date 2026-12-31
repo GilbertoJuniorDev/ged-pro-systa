@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import { DOSSIE_STATUS, Department, Document, Dossie, NIVEL_ACESSO, ROLE } from '@ged/database';
+import { DOSSIE_STATUS, Department, Document, Dossie, NIVEL_ACESSO } from '@ged/database';
 import { ClassesService } from '../../classes/classes.service';
 import { STORAGE_SERVICE, type IStorageService } from '../../storage/interfaces/storage.interface';
 import { DOCUMENT_REPOSITORY } from '../interfaces/document-repository.interface';
@@ -18,6 +18,7 @@ import { PROTOCOLO_REPOSITORY } from '../protocolo/protocolo.repository';
 import type { JwtPayload } from '@ged/types';
 import { ModoUsoService } from '../../modo-uso/modo-uso.service';
 import { TiposDocumentaisService } from '../../tipos-documentais/tipos-documentais.service';
+import { contaDoToken } from '../../../../test/fakes/acesso.fakes';
 
 // Modo RED: Classe opcional. A obrigatoriedade no GED é coberta em
 // test/integration/classificar-documentos.integration.spec.ts.
@@ -26,7 +27,7 @@ const modoRed = { permite: jest.fn(async (modos: readonly string[]) => modos.inc
 const makeJwtPayload = (overrides: Partial<JwtPayload> = {}): JwtPayload => ({
   sub: 'user-1',
   email: 'user@ged.local',
-  role: ROLE.ADMIN,
+  superAdmin: false,
   ...overrides,
 });
 
@@ -78,6 +79,7 @@ describe('UploadDocumentUseCase', () => {
   let dossieRepo: jest.Mocked<Repository<Dossie>>;
   let applyConfidentiality: jest.Mocked<Pick<ApplyDocumentConfidentialityUseCase, 'execute'>>;
   let manager: {
+    find: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
@@ -110,6 +112,7 @@ describe('UploadDocumentUseCase', () => {
     dossieRepo = { findOne: jest.fn() } as unknown as jest.Mocked<Repository<Dossie>>;
 
     manager = {
+      find: jest.fn().mockResolvedValue([{ id: 'dept-1', isActive: true }]),
       create: jest.fn((_entity: unknown, data: unknown) => data),
       save: jest.fn(),
       update: jest.fn(),
@@ -136,6 +139,7 @@ describe('UploadDocumentUseCase', () => {
         { provide: getDataSourceToken(), useValue: dataSource },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: applyConfidentiality },
         { provide: PROTOCOLO_REPOSITORY, useValue: { proximaSequencia: jest.fn().mockResolvedValue(1) } },
+        contaDoToken,
       ],
     }).compile();
 
@@ -265,8 +269,9 @@ describe('UploadDocumentUseCase', () => {
     });
   });
 
-  describe('upload apenas para o repositório', () => {
+  describe('upload sem nome ou sem Classe', () => {
     beforeEach(() => {
+      departmentRepo.findOne.mockResolvedValue(makeDepartment());
       manager.save.mockResolvedValue({ id: 'doc-1' });
       applyConfidentiality.execute.mockResolvedValue({
         nivelAcesso: NIVEL_ACESSO.RESTRITO,
@@ -275,17 +280,16 @@ describe('UploadDocumentUseCase', () => {
       storageService.save.mockResolvedValue({ chave: 'drive-file-id', tamanho: 8 });
     });
 
-    it('creates the document with null departamentoId/classeId without consulting the FK repositories', async () => {
+    it('creates the document without Classe, without consulting the Plano de Classificação', async () => {
       await useCase.execute(
-        makeUploadData({ departamentoId: undefined, classeId: undefined }),
+        makeUploadData({ classeId: undefined }),
         makeFile(),
       );
 
-      expect(departmentRepo.findOne).not.toHaveBeenCalled();
       expect(classesService.resolverClassificacao).not.toHaveBeenCalled();
       expect(manager.create).toHaveBeenCalledWith(
         Document,
-        expect.objectContaining({ departamentoId: null, classeId: null, temporalidadeId: null }),
+        expect.objectContaining({ departamentoId: 'dept-1', classeId: null, temporalidadeId: null }),
       );
     });
 
@@ -293,7 +297,7 @@ describe('UploadDocumentUseCase', () => {
       const actingUser = makeJwtPayload({ sub: 'uploader-1' });
 
       await useCase.execute(
-        makeUploadData({ departamentoId: undefined, classeId: undefined, actingUser }),
+        makeUploadData({ classeId: undefined, actingUser }),
         makeFile(),
       );
 
@@ -305,7 +309,7 @@ describe('UploadDocumentUseCase', () => {
 
     it('derives nome from the uploaded file name (without extension) when nome is omitted', async () => {
       await useCase.execute(
-        makeUploadData({ nome: undefined, departamentoId: undefined, classeId: undefined }),
+        makeUploadData({ nome: undefined, classeId: undefined }),
         makeFile({ originalname: 'Relatório Financeiro.pdf' }),
       );
 
@@ -317,7 +321,7 @@ describe('UploadDocumentUseCase', () => {
 
     it('keeps the explicit nome when provided', async () => {
       await useCase.execute(
-        makeUploadData({ nome: 'Nome escolhido', departamentoId: undefined, classeId: undefined }),
+        makeUploadData({ nome: 'Nome escolhido', classeId: undefined }),
         makeFile({ originalname: 'arquivo-original.pdf' }),
       );
 
@@ -325,27 +329,6 @@ describe('UploadDocumentUseCase', () => {
         Document,
         expect.objectContaining({ nome: 'Nome escolhido' }),
       );
-    });
-
-    it('throws BadRequestException when classeId is provided without departamentoId', async () => {
-      await expect(
-        useCase.execute(makeUploadData({ departamentoId: undefined }), makeFile()),
-      ).rejects.toThrow(
-        new BadRequestException('Informe o departamento ao classificar o documento'),
-      );
-      expect(storageService.save).not.toHaveBeenCalled();
-    });
-
-    it('throws BadRequestException when dossieId is provided without departamentoId', async () => {
-      await expect(
-        useCase.execute(
-          makeUploadData({ departamentoId: undefined, classeId: undefined, dossieId: 'dossie-1' }),
-          makeFile(),
-        ),
-      ).rejects.toThrow(
-        new BadRequestException('Informe o departamento ao vincular o documento a um dossiê'),
-      );
-      expect(storageService.save).not.toHaveBeenCalled();
     });
   });
 
@@ -507,8 +490,10 @@ describe('UploadDocumentUseCase', () => {
       expect(applyConfidentiality.execute).toHaveBeenCalledWith(
         {
           documentId: 'doc-1',
+          departamentoId: data.departamentoId,
+          nivelAtual: null,
           requestedNivelAcesso: NIVEL_ACESSO.SIGILOSO,
-          requestedAccessDepartamentoIds: undefined,
+          requestedAdicionais: undefined,
           requestedAccessUserIds: ['other-user'],
           actingUser,
         },

@@ -15,7 +15,7 @@ const TELAS = [
   '/documents/exclusoes-pendentes', '/documents/lixeira', '/documents/classificacao', '/documents/temporalidade',
   '/configuracoes', '/admin/tipos-documentais', '/admin/enderecamento', '/admin/departamentos', '/admin/users',
   '/admin/users/new', '/admin/aparencia', '/admin/empresa', '/admin/empresa?aba=modo-uso', '/admin/audit-logs',
-  '/admin/modulos', '/admin/permissoes', '/admin/assinatura', '/admin/logs', '/sobre', '/portal',
+  '/admin/perfis', '/admin/assinatura', '/admin/logs', '/sobre', '/portal',
 ] as const;
 const LIMITE = 150;
 const MARCA_DE_ERRO = '[erro da página]';
@@ -31,7 +31,10 @@ function defeitos(): Promise<readonly string[] | null> {
     const alvo = document.activeElement;
     if (!(alvo instanceof HTMLElement) || alvo === document.body || alvo.dataset['visitado']) return null;
     alvo.dataset['visitado'] = 'sim';
-    await Promise.allSettled(document.getAnimations().map((a) => (a.effect?.getTiming().iterations === Infinity ? null : a.finished)));
+    // Direto ao estado final: esperar cada transição custava 150 ms por parada. As que não têm fim seguem.
+    for (const animacao of document.getAnimations()) {
+      if (animacao.effect?.getComputedTiming().endTime !== Infinity) animacao.finish();
+    }
 
     // O anel pode estar no próprio elemento ou na caixa que ele cobre (campo de arquivo, caixa de seleção).
     const temAnel = (el: Element | null | undefined): boolean => {

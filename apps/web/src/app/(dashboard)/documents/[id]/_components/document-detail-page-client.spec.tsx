@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
+import type { PermissaoDoDepartamento } from '@ged/types';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { retryUnlessRefused } from '@/lib/query-retry';
 import { DocumentDetailPageClient } from './document-detail-page-client';
+import { comPerfil, perfilCom } from '../../../../../../test/perfil';
 
 // A tela e os hooks de verdade: só a sessão, a navegação e a rede são simuladas.
 const push = jest.fn();
@@ -25,7 +27,7 @@ const DOCUMENTO = {
   tipoDocumentalId: 't1', tipoDocumental: { id: 't1', nome: 'Ofício' }, interessadoNome: 'Maria da Silva',
   interessadoDocumento: '52998224725', arquivoNome: 'c.pdf', arquivoMimeType: 'application/pdf', arquivoTamanho: 2048,
   createdAt: '2026-01-05T02:30:00Z', updatedAt: '2026-02-06T15:00:00Z', exclusaoPendente: null as object | null,
-  acessoDepartamentoIds: [] as string[], acessoUsuarioIds: [] as string[], podeAlterar: true, protocoladoPor: 'Ana Souza',
+  departamentosAdicionais: [] as object[], acessoUsuarioIds: [] as string[], acoes: ['BAIXAR'], protocoladoPor: 'Ana Souza',
   fase: 'CORRENTE', faseDesde: '2026-01-05', temporalidadeId: 'tt', vencimentoCorrente: '2031-01-02',
   vencimentoIntermediario: null, destinacao: 'ELIMINACAO', aptoTransferencia: false, aguardandoDestinacao: false,
 };
@@ -35,7 +37,9 @@ const LOCAIS = [
   { id: 'l1', nivel: 'PREDIO', nome: 'Sede', paiId: null },
   { id: 'l2', nivel: 'CAIXA', nome: 'Caixa 7', paiId: 'l1' },
 ];
-const TODAS = ['DOCUMENTS_EDIT', 'DOCUMENTS_DELETE', 'DOCUMENTS_MANAGE_CONFIDENTIALITY'];
+const TODAS: readonly PermissaoDoDepartamento[] = [
+  'EDITAR_DOCUMENTOS', 'EXCLUIR', 'GERENCIAR_NIVEL_ACESSO', 'CLASSIFICAR', 'TRANSFERIR_RECOLHER',
+];
 const erro = (status: number) => new ApiError('Falhou', status, 'X');
 
 const api = jest.mocked(apiClient);
@@ -44,7 +48,7 @@ interface Opcoes {
   readonly documento?: Partial<typeof DOCUMENTO> | Record<string, unknown> | ApiError;
   readonly dossie?: Partial<typeof DOSSIE> | ApiError;
   readonly arquivo?: ApiError;
-  readonly permissoes?: readonly string[];
+  readonly permissoes?: readonly PermissaoDoDepartamento[];
   readonly modoUso?: 'RED' | 'GED';
 }
 
@@ -52,7 +56,7 @@ function abrir({ documento = {}, dossie = {}, arquivo, permissoes = [], modoUso 
   (useSession as jest.Mock).mockReturnValue({
     data: {
       user: {
-        id: 'u1', role: 'VIEWER', accessToken: 't', modoUso, permissoes, departamentos: [FIN, RH], selectedDepartmentId: FIN.id,
+        id: 'u1', accessToken: 't', modoUso, departamentoAtivo: FIN,
       },
     },
     status: 'authenticated',
@@ -62,7 +66,6 @@ function abrir({ documento = {}, dossie = {}, arquivo, permissoes = [], modoUso 
     '/dossies/d1': dossie instanceof ApiError ? dossie : { ...DOSSIE, ...dossie },
     '/arquivos/a1': arquivo ?? ARQUIVO,
     '/enderecamentos': LOCAIS,
-    '/auth/me': { departamentos: [] },
   };
   api.get.mockImplementation(async (path: string) => {
     const resposta = respostas[path] ?? respostas[path.split('?')[0] ?? ''] ?? (path.includes('?') ? { data: [], total: 0, page: 1, limit: 20 } : []);
@@ -73,6 +76,7 @@ function abrir({ documento = {}, dossie = {}, arquivo, permissoes = [], modoUso 
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: retryUnlessRefused } } })}>
       <DocumentDetailPageClient id="doc-1" />
     </QueryClientProvider>,
+    comPerfil(perfilCom([{ ...FIN, permissoes }, RH])),
   );
 }
 
@@ -86,7 +90,7 @@ const trilha = () =>
   within(screen.getByRole('navigation', { name: 'Trilha de navegação' }))
     .getAllByRole('listitem')
     .map((item) => [item.textContent, item.querySelector('a')?.getAttribute('href') ?? null]);
-const botoes = () => within(screen.getByRole('group', { name: 'Ações do documento' })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+const botoes = () => within(screen.getByRole('group', { name: 'Ações do documento' })).queryAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
 
 beforeEach(() => jest.resetAllMocks());
 
@@ -139,14 +143,34 @@ describe('Metadados', () => {
     expect(await campo('Validade')).toHaveTextContent('Vencido');
   });
 
-  it('should name who else can see it', async () => {
-    abrir({ documento: { acessoDepartamentoIds: [RH.id, 'desconhecido'] } });
+  it('should name the departamentos adicionais and the type of each, also those not of the person', async () => {
+    abrir({
+      documento: {
+        departamentosAdicionais: [
+          { departamentoId: 'jur', nome: 'Jurídico', tipo: 'EDICAO' },
+          { departamentoId: RH.id, nome: RH.nome, tipo: 'LEITURA' },
+        ],
+      },
+    });
 
-    expect(await campo('Nível de acesso')).toHaveTextContent('RestritoTambém visível para: Recursos Humanos');
+    const itens = within(await campo('Departamentos adicionais')).getAllByRole('listitem');
+    expect(itens.map((item) => item.textContent)).toEqual(['JurídicoEdição', 'Recursos HumanosLeitura']);
+  });
+
+  it.each([
+    ['RESTRITO', 'Nenhum'],
+    ['PUBLICO', undefined],
+    ['SIGILOSO', undefined],
+  ])('should say there are none only in the level that can have them: %s', async (nivelAcesso, texto) => {
+    abrir({ documento: { nivelAcesso } });
+    await campo('Nível de acesso');
+
+    const rotulo = screen.queryByText('Departamentos adicionais', { selector: 'dt' });
+    expect(rotulo?.nextElementSibling?.textContent).toBe(texto);
   });
 
   it('should name a departamento that is not of the person', async () => {
-    abrir({ documento: { departamentoId: 'jur', departamentoNome: 'Jurídico', podeAlterar: false } });
+    abrir({ documento: { departamentoId: 'jur', departamentoNome: 'Jurídico' } });
 
     expect(await campo('Departamento')).toHaveTextContent('Jurídico');
   });
@@ -198,7 +222,7 @@ describe('trilha e localização', () => {
   });
 
   it('should name neither the Dossiê nor the Arquivo when the person cannot open them', async () => {
-    abrir({ documento: { podeAlterar: false }, dossie: erro(404) });
+    abrir({ dossie: erro(404) });
 
     await waitFor(async () => expect(await campo('Dossiê')).toHaveTextContent('Em um Dossiê a que você não tem acesso'));
     expect(await campo('Localização')).toHaveTextContent('Depende do Dossiê, a que você não tem acesso');
@@ -217,14 +241,22 @@ describe('trilha e localização', () => {
 });
 
 describe('ações', () => {
-  it('should always offer Baixar, and nothing else without permission', async () => {
+  const TUDO = ['BAIXAR', 'EDITAR_DOCUMENTOS', 'GERENCIAR_NIVEL_ACESSO', 'EXCLUIR'];
+
+  it('should offer Baixar to who can download, and nothing else without permission', async () => {
     abrir();
     await campo('Classe');
     expect(botoes()).toEqual(['Baixar']);
   });
 
+  it('should hide Baixar when the API does not allow it', async () => {
+    abrir({ permissoes: ['BAIXAR'], documento: { acoes: [] } });
+    await campo('Classe');
+    expect(botoes()).toEqual([]);
+  });
+
   it('should offer every action to who can change the document, with Excluir inside the menu', async () => {
-    abrir({ permissoes: TODAS, modoUso: 'RED' });
+    abrir({ modoUso: 'RED', documento: { acoes: TUDO } });
     await campo('Categoria');
 
     expect(botoes()).toEqual(['Baixar', 'Alterar nível de acesso', 'Alterar classificação', 'Ações de Contrato']);
@@ -235,7 +267,7 @@ describe('ações', () => {
   });
 
   it('should ask for the exclusion in GED', async () => {
-    abrir({ permissoes: TODAS });
+    abrir({ documento: { acoes: ['EXCLUIR'] } });
     await campo('Classe');
 
     fireEvent.click(screen.getByRole('button', { name: 'Ações de Contrato' }));
@@ -243,8 +275,32 @@ describe('ações', () => {
     expect(screen.getByRole('dialog', { name: 'Pedir exclusão do documento?' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['EDITAR_DOCUMENTOS', 'Alterar classificação'],
+    ['GERENCIAR_NIVEL_ACESSO', 'Alterar nível de acesso'],
+  ])('should offer what the API allows (%s), whatever the perfil in the active departamento', async (acao, botao) => {
+    abrir({ documento: { acoes: [acao] } });
+    await campo('Classe');
+    expect(botoes()).toEqual([botao]);
+  });
+
+  it.each([
+    ['GED', 'Classe', 'Alterar classificação'],
+    ['RED', 'Categoria', 'Definir categoria'],
+  ] as const)('should let who only classifies change the Classe of a document outside a Dossiê, in %s', async (modoUso, rotulo, botao) => {
+    abrir({ modoUso, documento: { acoes: ['CLASSIFICAR'], dossieId: null } });
+    await campo(rotulo);
+    expect(botoes()).toEqual([botao]);
+  });
+
+  it('should not offer that on a document in a Dossiê, which uses the Classe of the Dossiê', async () => {
+    abrir({ documento: { acoes: ['CLASSIFICAR'] } });
+    await campo('Classe');
+    expect(botoes()).toEqual([]);
+  });
+
   it('should offer only Baixar on a document that the person can see but not change', async () => {
-    abrir({ permissoes: [...TODAS, 'DOCUMENTS_CLASSIFY'], documento: { podeAlterar: false } });
+    abrir({ permissoes: TODAS });
     await campo('Classe');
 
     expect(botoes()).toEqual(['Baixar']);
@@ -256,8 +312,7 @@ describe('ações', () => {
     ['outro', ['Baixar']],
   ])('should let only who asked cancel a pending exclusion (%s), and tell its reason', async (solicitadaPor, esperado) => {
     abrir({
-      permissoes: ['DOCUMENTS_DELETE'],
-      documento: { exclusaoPendente: { solicitadaEm: '2026-03-04T15:00:00Z', solicitadaPor, motivo: 'Duplicado' } },
+      documento: { acoes: ['BAIXAR', 'EXCLUIR'], exclusaoPendente: { solicitadaEm: '2026-03-04T15:00:00Z', solicitadaPor, motivo: 'Duplicado' } },
     });
     await campo('Classe');
 
@@ -268,7 +323,7 @@ describe('ações', () => {
 
   it('should transfer from the Ciclo de vida, keeping the confirmation open if it fails', async () => {
     api.patch.mockRejectedValueOnce(erro(409)).mockResolvedValueOnce({});
-    abrir({ permissoes: ['DOCUMENTS_EDIT'] });
+    abrir({ documento: { acoes: ['TRANSFERIR_RECOLHER'] } });
     fireEvent.click(await screen.findByRole('button', { name: 'Transferir' }));
     const janela = screen.getByRole('dialog', { name: 'Transferir documento?' });
     const confirmar = within(janela).getByRole('button', { name: 'Transferir' });

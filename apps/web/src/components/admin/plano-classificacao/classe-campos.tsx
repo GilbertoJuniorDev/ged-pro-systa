@@ -4,9 +4,8 @@ import { useId } from 'react';
 import { Controller } from 'react-hook-form';
 import type { ClasseDto } from '@/types';
 import { useDepartmentName } from '@/hooks/use-active-department';
-import { useAuth } from '@/hooks/use-auth';
 import { useDepartments } from '@/hooks/use-departments';
-import { isFullAccessRole } from '@/hooks/use-permissions';
+import { usePermissions } from '@/hooks/use-permissions';
 import { rotuloClasse } from '@/lib/classes';
 import { Combobox } from '@/components/ui/combobox';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
@@ -79,17 +78,19 @@ export function ClasseCampos({ form, classes, classe }: Props) {
   );
 }
 
-/** Só o administrador lê a lista de departamentos; os outros veem os que a Classe já tem. */
+/** Só quem mantém o plano lê a lista de departamentos; os outros veem os que a Classe já tem. */
 function DepartamentosDaClasse({ values, iniciais, onChange }: {
   readonly values: readonly string[];
   readonly iniciais: readonly string[];
   readonly onChange: (values: string[]) => void;
 }) {
-  const { user } = useAuth();
-  const { data } = useDepartments(isFullAccessRole(user?.role));
+  const { data } = useDepartments(usePermissions().temNaEmpresa('GERENCIAR_CLASSIFICACAO'));
   const nomeDe = useDepartmentName();
+  // Um inativo não entra numa Classe: aparece só na que já o tem.
   const options = data
-    ? data.map((d) => ({ value: d.id, label: d.nome }))
+    ? data
+        .filter((d) => d.isActive || iniciais.includes(d.id))
+        .map((d) => ({ value: d.id, label: d.isActive ? d.nome : `${d.nome} (inativo)` }))
     : iniciais.map((id) => ({ value: id, label: nomeDe(id) ?? FORA_DO_ACESSO }));
   return <MultiCombobox values={values} onValuesChange={onChange} options={options} placeholder="Todos os departamentos" />;
 }

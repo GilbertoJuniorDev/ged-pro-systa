@@ -3,11 +3,13 @@ mode: agent
 description: Plano completo de implementação de Permissões Granulares, PessoaFisica e AuditLog no GED Pro
 ---
 
+> **Histórico.** Papéis (`role`), `@Roles`, módulos e permissões por pessoa não existem mais: o acesso vem dos perfis ([ADR 0006](../../docs/adr/0006-permissoes-por-perfil-e-departamento.md)).
+
 # Plano de Implementação — Permissões, PessoaFisica e AuditLog
 
 ## Contexto e Decisões
 
-- **PessoaFisica**: nome, sobrenome, cpf (único), dataNascimento, sexo (M/F/O) + relações 1:N para `enderecos` e `telefones`
+- **PessoaFisica**: nome, sobrenome, cpf (opcional, único) + relações 1:N para `enderecos` e `telefones`
 - **Permissões**: livres — admin cadastra nome + descrição; não há ações pré-definidas
 - **Grupos**: fora do escopo desta fase
 - **Roles vs Permissões**: `ADMIN` tem bypass total via role; `MANAGER` e `VIEWER` passam pelo `PermissionsGuard`
@@ -47,7 +49,7 @@ Exportar todas as 6 novas entidades + seus const objects de enum.
 
 Adicionar interfaces:
 - `PermissaoDto` — `{ id, nome, descricao, createdAt }`
-- `PessoaFisicaDto` — `{ id, userId, nome, sobrenome, cpf, dataNascimento, sexo }`
+- `PessoaFisicaDto` — `{ id, userId, nome, sobrenome, cpf }`
 - `EnderecoDto` — `{ id, pessoaFisicaId, tipo, logradouro, numero, complemento, bairro, cidade, estado, cep }`
 - `TelefoneDto` — `{ id, pessoaFisicaId, tipo, numero }`
 - `AuditLogDto` — `{ id, usuarioId, acao, entidade, entidadeId, ipCliente, userAgent, createdAt }`

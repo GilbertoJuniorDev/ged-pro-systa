@@ -1,21 +1,13 @@
-import { IsArray, IsIn, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
-import { ROLE } from '@ged/database';
-import type { Role } from '@ged/types';
+import { IsString, MaxLength, MinLength } from 'class-validator';
+import { SeVeio } from '../../../common/validators/se-veio';
+import { NOME_PESSOA_MAX, type UpdateUserPayload } from '@ged/types';
+import { PerfisDoUsuarioDto } from './perfis-do-usuario.dto';
 
-const ALLOWED_ROLES = [ROLE.ADMIN, ROLE.VIEWER] as const;
-
-export class UpdateUserDto {
-  @IsOptional()
+export class UpdateUserDto extends PerfisDoUsuarioDto implements UpdateUserPayload {
+  // Pode faltar, mas não ser nulo.
+  @SeVeio()
   @IsString()
   @MinLength(2)
+  @MaxLength(NOME_PESSOA_MAX)
   readonly name?: string;
-
-  @IsOptional()
-  @IsIn(ALLOWED_ROLES)
-  readonly role?: Role;
-
-  @IsOptional()
-  @IsArray()
-  @IsUUID('4', { each: true })
-  readonly departamentoIds?: string[];
 }

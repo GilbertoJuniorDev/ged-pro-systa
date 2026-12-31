@@ -18,9 +18,11 @@ function formatarData(iso: string): string {
   return new Date(iso).toLocaleDateString('pt-BR');
 }
 
+const podeRestaurar = ({ acoes }: DocumentoNaLixeiraDto): boolean => acoes.includes('GERENCIAR_LIXEIRA');
+
 export function LixeiraPageClient() {
-  const { hasPermission } = usePermissions();
-  const podeExcluir = hasPermission('DOCUMENTS_DELETE');
+  const { temNoDepartamento } = usePermissions();
+  const podeGerenciar = temNoDepartamento('GERENCIAR_LIXEIRA');
   const { departmentId } = useActiveDepartment();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -31,7 +33,7 @@ export function LixeiraPageClient() {
     search: search || undefined,
     page,
     limit: PAGE_LIMIT,
-    enabled: podeExcluir,
+    enabled: podeGerenciar,
   });
   const nomeDepartamento = useDepartmentName();
   const restaurar = useRestaurarDocumento();
@@ -46,7 +48,7 @@ export function LixeiraPageClient() {
         </p>
       </div>
 
-      {!podeExcluir ? (
+      {!podeGerenciar ? (
         <EmptyState title="Você não tem permissão para ver a Lixeira." />
       ) : (
         <>
@@ -67,7 +69,10 @@ export function LixeiraPageClient() {
                 header: 'Documento',
                 cell: (doc) => doc.nome,
                 note: (doc) => (
-                  <span className="text-xs font-normal text-muted-foreground">{doc.numeroProtocolo}</span>
+                  <span className="flex flex-col text-xs font-normal text-muted-foreground">
+                    <span>{doc.numeroProtocolo}</span>
+                    {!podeRestaurar(doc) && <span>Você não pode restaurar este documento.</span>}
+                  </span>
                 ),
               },
               {
@@ -92,7 +97,9 @@ export function LixeiraPageClient() {
                 ? { title: 'Nenhum documento encontrado na Lixeira.' }
                 : { title: 'A Lixeira está vazia' }
             }
-            actions={(doc) => [{ label: 'Restaurar', onSelect: () => setRestaurarAlvo(doc) }]}
+            actions={(doc) => [
+              podeRestaurar(doc) && { label: 'Restaurar', onSelect: () => setRestaurarAlvo(doc) },
+            ]}
           />
           <Pagination
             total={data?.total ?? 0}

@@ -16,11 +16,13 @@ import {
   type NivelAcesso,
   type OrigemDocumento,
 } from '@ged/database';
+import { DepartamentosAdicionais, type DepartamentoAdicionalPedidoDto } from '../../acesso/dto/departamento-adicional.dto';
+import { NoDepartamentoDto } from '../../acesso/dto/no-departamento.dto';
 import { toBoolean } from '../../../common/transforms/to-boolean';
 import { emptyToUndefined } from '../../../common/transforms/empty-to-undefined';
 import { IsCpfOuCnpj, somenteDigitos } from '../../../common/validators/cpf-cnpj';
 
-export class CreateDocumentDto {
+export class CreateDocumentDto extends NoDepartamentoDto {
   // Gerado por quem envia e repetido ao tentar de novo: o mesmo envio registra um Documento só.
   // O id do Documento sai dele e de quem envia (ver idDoEnvio).
   @IsOptional()
@@ -51,20 +53,14 @@ export class CreateDocumentDto {
   @IsOptional()
   @Transform(emptyToUndefined)
   @IsUUID()
-  readonly departamentoId?: string;
-
-  @IsOptional()
-  @Transform(emptyToUndefined)
-  @IsUUID()
   readonly classeId?: string;
 
   @IsOptional()
   @IsUUID()
   readonly dossieId?: string | null;
 
-  @IsOptional()
-  @IsUUID('all', { each: true })
-  readonly accessDepartamentoIds?: string[];
+  @DepartamentosAdicionais()
+  readonly departamentosAdicionais?: DepartamentoAdicionalPedidoDto[];
 
   @IsOptional()
   @IsUUID('all', { each: true })

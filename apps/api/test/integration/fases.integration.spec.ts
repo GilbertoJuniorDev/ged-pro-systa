@@ -20,14 +20,12 @@ import type { DestinacaoFinal, ModoUso } from '@ged/database';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ModoUsoGuard } from '@/modules/modo-uso/modo-uso.guard';
+import { AtualizarDossieUseCase } from '@/modules/dossies/use-cases/atualizar-dossie.use-case';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService, CLASSE_REPOSITORY } from '@/modules/classes/classes.service';
 import { TEMPORALIDADE_REPOSITORY } from '@/modules/classes/temporalidades.service';
@@ -50,6 +48,7 @@ import { UploadDocumentUseCase } from '@/modules/documents/use-cases/upload-docu
 import { ApplyDocumentConfidentialityUseCase } from '@/modules/documents/use-cases/apply-document-confidentiality.use-case';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { InMemoryClasseRepository, InMemoryTemporalidadeRepository } from '../fakes/classes.fakes';
+import { contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DEPT = '11111111-1111-4111-8111-111111111111';
@@ -137,6 +136,10 @@ class InMemoryDossieRepository implements IDossieRepository {
     }
   }
 
+  async temDocumentoOculto(): Promise<boolean> {
+    return false;
+  }
+
   async temDocumentoForaDaFaseCorrente(id: string): Promise<boolean> {
     return [...this.banco.documents.values()].some(
       (d) => d.dossieId === id && d.fase !== DOCUMENT_FASE.CORRENTE,
@@ -200,12 +203,12 @@ describe('Fases do Documento (integration)', () => {
   let auditLog: jest.Mock;
 
   function token(): string {
-    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'user-uuid-1', email: 'u@ged.local' })}`;
   }
 
-  // VIEWER com a permissão de editar, mas sem departamento: não enxerga documento Restrito.
+  // usuário com a permissão de editar, mas sem departamento: não enxerga documento Restrito.
   function tokenViewerSemAcesso(): string {
-    return `Bearer ${jwtService.sign({ sub: 'viewer-uuid', email: 'v@ged.local', role: 'VIEWER' })}`;
+    return `Bearer ${jwtService.sign({ sub: 'viewer-uuid', email: 'v@ged.local' })}`;
   }
 
   function http(): ReturnType<typeof request> {
@@ -340,10 +343,7 @@ describe('Fases do Documento (integration)', () => {
         },
         {
           provide: getRepositoryToken(DocumentAccessDepartment),
-          useValue: {
-            find: jest.fn().mockResolvedValue([]),
-            exists: jest.fn().mockResolvedValue(false),
-          },
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         {
           provide: getRepositoryToken(DocumentAccessUser),
@@ -354,11 +354,7 @@ describe('Fases do Documento (integration)', () => {
         { provide: UploadDocumentUseCase, useValue: { execute: jest.fn() } },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: { execute: jest.fn() } },
         { provide: AuditLogsService, useValue: { log: auditLog } },
-        {
-          provide: USER_PERMISSIONS_SERVICE,
-          useValue: { hasPermission: jest.fn().mockResolvedValue(true) },
-        },
-        { provide: UserDepartmentsService, useValue: { findByUserId: jest.fn().mockResolvedValue([]) } },
+        AtualizarDossieUseCase,
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         {
           provide: ModoUsoService,
@@ -367,9 +363,8 @@ describe('Fases do Documento (integration)', () => {
           },
         },
         JwtStrategy,
+        contaDoTokenEm((sub) => (sub === 'viewer-uuid' ? [] : 'TODOS')),
         Reflector,
-        RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -611,7 +606,7 @@ describe('Fases do Documento (integration)', () => {
       ['recolher', DOCUMENT_FASE.INTERMEDIARIA],
       ['adotar-temporalidade-vigente', DOCUMENT_FASE.CORRENTE],
     ])(
-      'should answer 404 and change nothing on PATCH /documents/:id/%s for a Público document of another departamento',
+      'should answer 403 and change nothing on PATCH /documents/:id/%s for a Público document of another departamento',
       async (acao, fase) => {
         const { classeId, temporalidadeId } = await classeComTemporalidade('010.1', 'GUARDA_PERMANENTE');
         documento({ classeId, temporalidadeId, fase, nivelAcesso: NIVEL_ACESSO.PUBLICO });
@@ -622,7 +617,7 @@ describe('Fases do Documento (integration)', () => {
         await http()
           .patch(`/documents/${DOC_ID}/${acao}`)
           .set('Authorization', tokenViewerSemAcesso())
-          .expect(404);
+          .expect(403);
 
         expect(banco.documents.get(DOC_ID)).toEqual(antes);
         expect(auditLog).not.toHaveBeenCalled();
@@ -669,7 +664,7 @@ describe('Fases do Documento (integration)', () => {
       documento({ classeId, temporalidadeId });
 
       const unico = await http().get(`/documents/${DOC_ID}`).set('Authorization', token()).expect(200);
-      const lista = await http().get('/documents').set('Authorization', token()).expect(200);
+      const lista = await http().get(`/documents?departamentoId=${DEPT}`).set('Authorization', token()).expect(200);
 
       for (const doc of [unico.body.data, lista.body.data.data[0]]) {
         expect(doc).toEqual(expect.objectContaining({ id: DOC_ID, classeId }));

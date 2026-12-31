@@ -1,9 +1,11 @@
 import { render, screen, within } from '@testing-library/react';
+import type { PermissaoDoDepartamento } from '@ged/types';
 import type { DashboardSummaryGedDto, DashboardSummaryRedDto } from '@/types';
 import { useDashboardSummary } from '@/hooks/use-dashboard';
 import { useDocuments } from '@/hooks/use-documents';
 import { useSession } from 'next-auth/react';
 import { DashboardOverview } from './dashboard-overview';
+import { comPerfil, perfilCom, TUDO_NO_DEPARTAMENTO } from '../../../test/perfil';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('@/hooks/use-dashboard', () => ({
@@ -73,13 +75,18 @@ const resumoGed: DashboardSummaryGedDto = {
   documentosSemClasse: 0,
 };
 
-function renderizarCom(resumo: DashboardSummaryRedDto | DashboardSummaryGedDto) {
-  mockUseDashboardSummary.mockReturnValue({ isPending: false, isError: false, data: resumo });
-  render(<DashboardOverview />);
-}
+const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 
-function entrarCom(user: Record<string, unknown>) {
-  (useSession as jest.Mock).mockReturnValue({ data: { user }, status: 'authenticated' });
+/** O que a pessoa pode no Financeiro; nulo se não tem perfil nele. */
+let permissoes: readonly PermissaoDoDepartamento[] | null;
+
+function renderizarCom(resumo: DashboardSummaryRedDto | DashboardSummaryGedDto) {
+  (useSession as jest.Mock).mockReturnValue({
+    data: { user: { departamentoAtivo: permissoes && FIN } },
+    status: 'authenticated',
+  });
+  mockUseDashboardSummary.mockReturnValue({ isPending: false, isError: false, data: resumo });
+  render(<DashboardOverview />, comPerfil(perfilCom(permissoes ? [{ ...FIN, permissoes }] : [])));
 }
 
 const cartao = (nome: string) => screen.getByRole('listitem', { name: nome });
@@ -89,7 +96,7 @@ const atalho = (nome: string) => within(cartao(nome)).queryByRole('link')?.getAt
 
 describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
   beforeEach(() => {
-    entrarCom({ role: 'ADMIN' });
+    permissoes = TUDO_NO_DEPARTAMENTO;
     (useDocuments as jest.Mock).mockReturnValue({ data: undefined, isLoading: false, isError: false });
   });
 
@@ -173,17 +180,18 @@ describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
   });
 
   it('só oferece o atalho a quem abre a tela', () => {
-    entrarCom({ role: 'VIEWER', modulos: ['documentos'], permissoes: [] });
+    permissoes = ['VISUALIZAR'];
     renderizarCom(resumoGed);
 
-    // A fila exige DOCUMENTS_CLASSIFY; o número continua.
+    // As filas exigem CLASSIFICAR e TRANSFERIR_RECOLHER; os números continuam.
     expect(cartao('Pendentes de classificação')).toHaveTextContent('5');
     expect(atalho('Pendentes de classificação')).toBeNull();
-    expect(atalho('Aptos para transferência')).not.toBeNull();
+    expect(cartao('Aptos para transferência')).toHaveTextContent('3');
+    expect(atalho('Aptos para transferência')).toBeNull();
   });
 
-  it('não oferece atalho nenhum a quem não tem o módulo Documentos', () => {
-    entrarCom({ role: 'VIEWER', modulos: [], permissoes: ['DOCUMENTS_CLASSIFY'] });
+  it('não oferece atalho nenhum a quem não abre o Acervo', () => {
+    permissoes = null;
     renderizarCom(resumoGed);
 
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
@@ -199,11 +207,8 @@ describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
     expect(screen.queryByText('Gráfico de Fase')).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['without the documentos module', { modulos: [], permissoes: ['DOCUMENTS_CREATE'] }],
-    ['without the permission to register', { modulos: ['documentos'], permissoes: [] }],
-  ])('should not invite to register a document %s', (_case, acesso) => {
-    entrarCom({ role: 'VIEWER', ...acesso });
+  it('should not invite to register a document without the permission to register', () => {
+    permissoes = ['VISUALIZAR'];
     renderizarCom({ ...resumoGed, totalDocumentos: 0 });
 
     expect(screen.getByText('Nenhum documento neste departamento ainda')).toBeInTheDocument();
@@ -211,11 +216,11 @@ describe('DashboardOverview — KPIs conforme o Modo de uso', () => {
     expect(screen.queryByText(/Protocole/)).not.toBeInTheDocument();
   });
 
-  it.each([
-    [['documentos'], 'com'],
-    [[], 'sem'],
-  ])('should link the recent documents only when the person opens Documentos: %j', (modulos, esperado) => {
-    entrarCom({ role: 'VIEWER', modulos, permissoes: [] });
+  it.each<[readonly PermissaoDoDepartamento[] | null, string]>([
+    [['VISUALIZAR'], 'com'],
+    [null, 'sem'],
+  ])('should link the recent documents only when the person opens the Acervo: %j', (permitidas, esperado) => {
+    permissoes = permitidas;
     renderizarCom(resumoGed);
 
     expect(screen.getByText(`Recentes ${esperado} link`)).toBeInTheDocument();

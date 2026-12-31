@@ -47,7 +47,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2026-06-16T01:30:00Z'), advanceTimers: true });
   jest.resetAllMocks();
   (useSession as jest.Mock).mockReturnValue({
-    data: { user: { id: 'admin', role: 'SUPER_ADMIN', accessToken: 'token' } },
+    data: { user: { id: 'admin', superAdmin: true, accessToken: 'token' } },
   });
 });
 

@@ -21,12 +21,9 @@ import {
 } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
-import { PermissionsGuard, USER_PERMISSIONS_SERVICE } from '@/common/guards/permissions.guard';
 import { AllExceptionsFilter } from '@/common/filters/all-exceptions.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
-import { UserDepartmentsService } from '@/modules/user-departments/user-departments.service';
 import { ErrorLogsService } from '@/modules/error-logs/error-logs.service';
 import { ModoUsoService } from '@/modules/modo-uso/modo-uso.service';
 import { ClassesService } from '@/modules/classes/classes.service';
@@ -40,6 +37,7 @@ import { PublicDocumentsRepository } from '@/modules/public/public-documents.rep
 import { PublicDocumentsService } from '@/modules/public/public-documents.service';
 import { STORAGE_SERVICE } from '@/modules/storage/interfaces/storage.interface';
 import { type StorageDeTeste, storageComServidor } from '../fakes/storage.fakes';
+import { contaDoToken } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const DOC_ID = '33333333-3333-4333-8333-333333333333';
@@ -140,15 +138,12 @@ describe('Download do Conteúdo (integration)', () => {
         { provide: UploadDocumentUseCase, useValue: {} },
         { provide: ApplyDocumentConfidentialityUseCase, useValue: {} },
         { provide: AuditLogsService, useValue: {} },
-        { provide: USER_PERMISSIONS_SERVICE, useValue: {} },
-        { provide: UserDepartmentsService, useValue: { findByUserId: () => Promise.resolve([]) } },
         { provide: ModoUsoService, useValue: { permite: () => Promise.resolve(true) } },
         { provide: ErrorLogsService, useValue: errorLog },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
         JwtStrategy,
+        contaDoToken,
         Reflector,
-        RolesGuard,
-        PermissionsGuard,
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -166,7 +161,7 @@ describe('Download do Conteúdo (integration)', () => {
     baseUrl = `http://127.0.0.1:${endereco.port}`;
     tokenDeLogin = moduleRef
       .get(JwtService)
-      .sign({ sub: 'user-uuid-1', email: 'u@ged.local', role: 'ADMIN' });
+      .sign({ sub: 'user-uuid-1', email: 'u@ged.local' });
   });
 
   beforeEach(() => {

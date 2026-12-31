@@ -16,11 +16,9 @@ import {
   type DocumentFase,
   type ModoUso,
   type NivelAcesso,
-  type Role,
 } from '@ged/database';
 import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
-import { RolesGuard } from '@/common/guards/roles.guard';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
@@ -33,7 +31,6 @@ import { DashboardService } from '@/modules/dashboard/dashboard.service';
 import {
   DASHBOARD_REPOSITORY,
   type DashboardClasseCounts,
-  type DashboardDepartamentoCountRow,
   type DashboardDestinacaoFinalCounts,
   type DashboardDocumentosPorMesRow,
   type DashboardFaseCounts,
@@ -47,6 +44,7 @@ import {
   ESTADO_CICLO_DE_VIDA,
   type TemporalidadeAplicada,
 } from '@/modules/documents/ciclo-de-vida';
+import { acessoDoToken, bancoComPermissoes, contaDoTokenEm } from '../fakes/acesso.fakes';
 
 const JWT_SECRET = 'test-jwt-secret-key-32-characters!!';
 const MEU = '5b0f8a52-6f0e-4c8e-9d0c-0c3f3f7a1a01';
@@ -116,6 +114,15 @@ class InMemoryDashboardRepository implements IDashboardRepository {
   countTotal(filtro: DashboardFiltro): Promise<number> {
     this.filtros.push(filtro);
     return Promise.resolve(this.documentos.length);
+  }
+
+  // As pendências da seleção não passam por aqui: provam-se em test/db.
+  countVencidosPorDepartamento(): Promise<ReadonlyMap<string, number>> {
+    return Promise.resolve(new Map());
+  }
+
+  countPendentesClassificacaoPorDepartamento(): Promise<ReadonlyMap<string, number>> {
+    return Promise.resolve(new Map());
   }
 
   countArquivos(_filtro: DashboardFiltro): Promise<number> {
@@ -202,19 +209,9 @@ class InMemoryDashboardRepository implements IDashboardRepository {
   ): Promise<DashboardDocumentosPorMesRow[]> {
     return Promise.resolve([]);
   }
-
-  countPorDepartamento(): Promise<DashboardDepartamentoCountRow[]> {
-    return Promise.resolve([]);
-  }
-
-  countUsuariosAtivos(): Promise<number> {
-    return Promise.resolve(0);
-  }
-
-  countDepartamentos(): Promise<number> {
-    return Promise.resolve(0);
-  }
 }
+
+type Quem = 'administrador' | 'systa' | 'usuario';
 
 describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
   let app: INestApplication;
@@ -222,8 +219,8 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
   let repo: InMemoryDashboardRepository;
   let modoUso: ModoUso;
 
-  function resumo(role: Role = 'ADMIN', query: Record<string, string> = {}): request.Test {
-    const token = jwtService.sign({ sub: 'u-1', email: 'u@ged.local', role });
+  function resumo(quem: Quem = 'administrador', query: Record<string, string> = { departamentoId: MEU }): request.Test {
+    const token = jwtService.sign({ sub: quem, email: 'u@ged.local' });
     return request(app.getHttpServer())
       .get('/dashboard/summary')
       .query(query)
@@ -265,8 +262,9 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
           },
         },
         JwtStrategy,
+        contaDoTokenEm((sub) => (sub === 'usuario' ? [MEU] : sub === 'systa' ? 'SUPER_ADMIN' : 'TODOS')),
         Reflector,
-        RolesGuard,
+        bancoComPermissoes({}),
         {
           provide: APP_GUARD,
           useFactory: (reflector: Reflector) => new JwtAuthGuard(reflector),
@@ -387,34 +385,37 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
   });
 
   describe('Departamento ativo', () => {
-    it.each(['ADMIN', 'SUPER_ADMIN', 'VIEWER'] as const)('should count only the departamento asked by %s', async (role) => {
-      await resumo(role, { departamentoId: MEU }).expect(200);
+    it.each(['administrador', 'systa', 'usuario'] as const)('should count only the departamento asked by %s', async (quem) => {
+      await resumo(quem, { departamentoId: MEU }).expect(200);
 
       expect(repo.filtros).toEqual([expect.objectContaining({ departamentoId: MEU })]);
     });
 
     it('should refuse a departamento out of the reach of the user', async () => {
-      const { body } = await resumo('VIEWER', { departamentoId: OUTRO }).expect(403);
+      const { body } = await resumo('usuario', { departamentoId: OUTRO }).expect(403);
 
       expect(body.error.message).toBe('Você não tem acesso a este departamento');
       expect(repo.filtros).toEqual([]);
     });
 
     it('should let an administrator ask for any departamento', async () => {
-      await resumo('ADMIN', { departamentoId: OUTRO }).expect(200);
+      await resumo('administrador', { departamentoId: OUTRO }).expect(200);
     });
 
     it('should refuse a value that is not a departamento id', async () => {
-      await resumo('ADMIN', { departamentoId: 'financeiro' }).expect(400);
+      await resumo('administrador', { departamentoId: 'financeiro' }).expect(400);
     });
 
-    it('should keep counting everything the user sees without the parameter, adding only new fields', async () => {
+    it('should count in it what the user sees, with the same fields as always', async () => {
       repo.documentos = [documento()];
 
-      const { body } = await resumo('VIEWER').expect(200);
+      const { body } = await resumo('usuario').expect(200);
 
       expect(repo.filtros).toEqual([
-        { accessScope: { userId: 'u-1', userDepartamentoIds: [MEU] }, departamentoId: undefined },
+        {
+          acesso: acessoDoToken({ sub: 'usuario', email: 'u@ged.local', superAdmin: false }, [MEU]),
+          departamentoId: MEU,
+        },
       ]);
       const {
         armazenamentoEmpresa,
@@ -443,7 +444,7 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
     });
 
     it('should tell a user who is not an administrator only used and contracted storage, never plan or price', async () => {
-      const { text } = await resumo('VIEWER', { departamentoId: MEU }).expect(200);
+      const { text } = await resumo('usuario', { departamentoId: MEU }).expect(200);
 
       expect(text).not.toMatch(/plan|990/i);
     });

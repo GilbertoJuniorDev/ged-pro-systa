@@ -8,10 +8,9 @@ import { DatabaseModule } from './database/database.module';
 import { MongoDatabaseModule } from './database/mongo-database.module';
 import { UsersModule } from './modules/users/users.module';
 import { AuthModule } from './modules/auth/auth.module';
-import { ModulesModule } from './modules/modules/modules.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
-import { PermissionsModule } from './modules/permissions/permissions.module';
-import { UserPermissionsModule } from './modules/user-permissions/user-permissions.module';
+import { AcessoModule } from './modules/acesso/acesso.module';
+import { PerfisModule } from './modules/perfis/perfis.module';
 import { PhysicalPersonModule } from './modules/physical-person/physical-person.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { ErrorLogsModule } from './modules/error-logs/error-logs.module';
@@ -34,7 +33,6 @@ import { ModoUsoModule } from './modules/modo-uso/modo-uso.module';
 import { ModoUsoGuard } from './modules/modo-uso/modo-uso.guard';
 import { limitesDeRequisicao } from './config/limites-de-requisicao';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
-import { PermissionsGuard } from './common/guards/permissions.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 @Module({
@@ -52,10 +50,9 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     MongoDatabaseModule,
     UsersModule,
     AuthModule,
-    ModulesModule,
     DepartmentsModule,
-    PermissionsModule,
-    UserPermissionsModule,
+    AcessoModule,
+    PerfisModule,
     PhysicalPersonModule,
     AuditLogsModule,
     ErrorLogsModule,
@@ -94,7 +91,6 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
       provide: APP_FILTER,
       useClass: AllExceptionsFilter,
     },
-    PermissionsGuard,
   ],
 })
 export class AppModule {}

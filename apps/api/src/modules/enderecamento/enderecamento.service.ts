@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { NivelEnderecamento } from '@ged/database';
+import { codigoPg, VIOLACAO_DE_CHAVE_ESTRANGEIRA, VIOLACAO_DE_UNICIDADE } from '../../common/database/codigo-pg';
 import type {
   EnderecamentoRecord,
   IEnderecamentoRepository,
@@ -27,11 +28,6 @@ export interface CreateEnderecamentoInput {
 export interface UpdateEnderecamentoInput {
   readonly nome?: string;
   readonly paiId?: string | null;
-}
-
-function codigoPg(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined;
-  return typeof error.code === 'string' ? error.code : undefined;
 }
 
 @Injectable()
@@ -101,7 +97,7 @@ export class EnderecamentoService {
     try {
       await this.repository.delete(id);
     } catch (error) {
-      if (codigoPg(error) === '23503') {
+      if (codigoPg(error) === VIOLACAO_DE_CHAVE_ESTRANGEIRA) {
         throw new ConflictException('Não é possível remover: o local está em uso');
       }
       throw error;
@@ -137,7 +133,7 @@ export class EnderecamentoService {
     try {
       return await operacao();
     } catch (error) {
-      if (codigoPg(error) === '23505') {
+      if (codigoPg(error) === VIOLACAO_DE_UNICIDADE) {
         throw new ConflictException('Já existe um local com esse nome neste nível');
       }
       throw error;

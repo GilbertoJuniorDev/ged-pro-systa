@@ -1,7 +1,6 @@
 'use client';
 
 // Endereçamento: locais físicos onde os Arquivos ficam guardados.
-// (Não confundir com use-enderecos.ts, que são endereços de pessoas.)
 import { toast } from 'sonner';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

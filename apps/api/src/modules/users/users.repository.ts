@@ -2,11 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '@ged/database';
-import type {
-  IUserRepository,
-  CreateUserData,
-  UpdateUserData,
-} from './interfaces/user-repository.interface';
+import type { IUserRepository } from './interfaces/user-repository.interface';
 
 @Injectable()
 export class UsersRepository implements IUserRepository {
@@ -15,42 +11,28 @@ export class UsersRepository implements IUserRepository {
     private readonly repo: Repository<User>,
   ) {}
 
-  findByEmail(email: string): Promise<User | null> {
-    return this.repo
+  /**
+   * Sem distinguir maiúsculas. Contas antigas cujos e-mails só diferem por elas continuam separadas:
+   * vale a que está escrita como o e-mail digitado, e nenhuma quando ele não é igual a nenhum deles.
+   */
+  async findByEmail(email: string): Promise<User | null> {
+    const contas = await this.repo
       .createQueryBuilder('user')
       .addSelect('user.passwordHash')
-      .where('user.email = :email', { email })
-      .getOne();
+      .where('LOWER(user.email) = LOWER(:email)', { email })
+      .getMany();
+    return contas.find((conta) => conta.email === email) ?? (contas.length === 1 ? (contas[0] ?? null) : null);
   }
 
   findById(id: string): Promise<User | null> {
-    return this.repo.findOne({ where: { id } });
+    return this.repo.findOne({ where: { id }, relations: { perfilEmpresa: true } });
   }
 
   findAll(): Promise<User[]> {
-    return this.repo.find({ order: { createdAt: 'DESC' } });
+    return this.repo.find({ order: { createdAt: 'DESC' }, relations: { perfilEmpresa: true } });
   }
 
-  async create(data: CreateUserData): Promise<User> {
-    const user = this.repo.create(data);
-    return this.repo.save(user);
-  }
-
-  async updatePassword(id: string, passwordHash: string): Promise<void> {
-    await this.repo.update(id, { passwordHash });
-  }
-
-  async update(id: string, data: UpdateUserData): Promise<User> {
-    await this.repo.update(id, data);
-    return this.repo.findOneOrFail({ where: { id } });
-  }
-
-  async remove(id: string): Promise<void> {
-    await this.repo.delete(id);
-  }
-
-  async setActive(id: string, isActive: boolean): Promise<User> {
-    await this.repo.update(id, { isActive });
-    return this.repo.findOneOrFail({ where: { id } });
+  async registrarAcesso(id: string): Promise<void> {
+    await this.repo.update({ id }, { ultimoAcessoEm: new Date() });
   }
 }

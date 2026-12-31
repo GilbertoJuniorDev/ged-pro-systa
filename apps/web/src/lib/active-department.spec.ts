@@ -1,55 +1,71 @@
-import {
-  findActiveDepartment,
-  needsDepartmentSelection,
-  pathAfterDepartmentSwitch,
-  resolveSelection,
-} from './active-department';
+import { chooseDepartment, needsDepartmentSelection, pathAfterDepartmentSwitch } from './active-department';
 
 const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 const RH = { id: 'dept-rh', nome: 'Recursos Humanos' };
 
-describe('findActiveDepartment', () => {
-  it('should return the selected department while the user has access to it', () => {
-    expect(findActiveDepartment({ departamentos: [FIN, RH], selectedDepartmentId: RH.id })).toBe(RH);
+describe('chooseDepartment', () => {
+  it.each([
+    ['take the requested one', [FIN, RH], [RH.id, FIN.id], RH],
+    ['fall back to the current one', [FIN, RH], ['dept-alheio', FIN.id], FIN],
+    ['drop a choice that lost access', [FIN, RH], ['dept-antigo'], null],
+    ['enter the only departamento', [FIN], [undefined], FIN],
+    ['move to the only one left', [FIN], [RH.id], FIN],
+    ['choose nothing when there is none', [], [FIN.id], null],
+  ])('should %s', (_case, departamentos, ids, expected) => {
+    expect(chooseDepartment(departamentos, ...ids)).toEqual(expected);
   });
 
-  it.each([
-    ['was inactivated or unlinked', { departamentos: [FIN], selectedDepartmentId: RH.id }],
-    ['was never chosen', { departamentos: [FIN, RH], selectedDepartmentId: null }],
-    ['comes from a session without departments', { selectedDepartmentId: RH.id }],
-  ])('should return null when the department %s', (_case, session) => {
-    expect(findActiveDepartment(session)).toBeNull();
-  });
-});
-
-describe('resolveSelection', () => {
-  it.each([
-    ['keep a valid choice', [FIN, RH], RH.id, RH.id],
-    ['drop a choice that lost access', [FIN, RH], 'dept-antigo', null],
-    ['enter the only department', [FIN], undefined, FIN.id],
-    ['move to the only one left', [FIN], RH.id, FIN.id],
-    ['choose nothing when there is none', [], FIN.id, null],
-  ])('should %s', (_case, departamentos, selectedDepartmentId, expected) => {
-    expect(resolveSelection({ departamentos, selectedDepartmentId })).toBe(expected);
+  it('should take only what the session keeps', () => {
+    const completo = { ...FIN, sigla: 'FIN', perfil: null, permissoes: ['VISUALIZAR'] };
+    expect(chooseDepartment([completo], FIN.id)).toEqual(FIN);
   });
 });
 
 describe('needsDepartmentSelection', () => {
-  const many = { departamentos: [FIN, RH], selectedDepartmentId: null };
-  const none = { departamentos: [], selectedDepartmentId: null };
+  const many = { departamentoAtivo: null, temDepartamentos: true };
+  const none = { departamentoAtivo: null, temDepartamentos: false };
+  const permissoesDaEmpresa = ['GERENCIAR_DEPARTAMENTOS'];
 
   it.each([
-    ['USER with a valid choice', { role: 'VIEWER', ...many, selectedDepartmentId: FIN.id }, '/documents', false],
-    ['ADMIN without a choice (old admin view)', { role: 'ADMIN', ...many }, '/', true],
-    ['ADMIN without a choice, in Configurações', { role: 'ADMIN', ...many }, '/admin/users', true],
-    ['the selection itself', { role: 'VIEWER', ...none }, '/selecionar-departamento', false],
-    ['VIEWER without departments', { role: 'VIEWER', ...none }, '/sobre', true],
-    ['ADMIN without departments, in a work screen', { role: 'ADMIN', ...none }, '/documents', true],
-    ['ADMIN without departments, in Configurações', { role: 'ADMIN', ...none }, '/admin/departamentos', false],
-    ['SUPER_ADMIN without departments, in Sobre', { role: 'SUPER_ADMIN', ...none }, '/sobre', false],
-    ['a path that only looks like Configurações', { role: 'ADMIN', ...none }, '/administrar', true],
+    ['who has a valid choice', { departamentoAtivo: FIN, temDepartamentos: true }, '/documents', false],
+    ['an Administrador without a choice', { permissoesDaEmpresa, ...many }, '/', true],
+    ['an Administrador without a choice, in Configurações', { permissoesDaEmpresa, ...many }, '/admin/users', true],
+    ['the selection itself', { ...none }, '/selecionar-departamento', false],
+    ['a common user without departments', { ...none }, '/sobre', true],
+    ['an Administrador without departments, in a work screen', { permissoesDaEmpresa, ...none }, '/documents', true],
+    ['an Administrador without departments, in Configurações', { permissoesDaEmpresa, ...none }, '/admin/departamentos', false],
+    ['who only manages departamentos, in Configurações', { permissoesDaEmpresa, ...none }, '/admin/departamentos', false],
+    ['who only manages departamentos, in a work screen', { permissoesDaEmpresa, ...none }, '/', true],
+    ['who has a perfil da empresa that opens no screen', { permissoesDaEmpresa: ['ACESSAR_TODOS_DEPARTAMENTOS'], ...none }, '/configuracoes', true],
+    ['who only reads the Auditoria', { permissoesDaEmpresa: ['CONSULTAR_AUDITORIA'], ...none }, '/admin/audit-logs', false],
+    ['the Super Admin without departments, in Sobre', { superAdmin: true, ...none }, '/sobre', false],
+    ['a path that only looks like Configurações', { permissoesDaEmpresa, ...none }, '/administrar', true],
   ])('%s', (_case, session, pathname, expected) => {
-    expect(needsDepartmentSelection(session, pathname)).toBe(expected);
+    expect(needsDepartmentSelection(session, pathname, new URLSearchParams())).toBe(expected);
+  });
+});
+
+describe('needsDepartmentSelection, without a departamento to work in', () => {
+  const documento = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+  const soInativo = { departamentoAtivo: null, temDepartamentos: false, veDepartamentoInativo: true };
+  const semPerfil = { ...soInativo, veDepartamentoInativo: false };
+
+  it.each([
+    ['open a Documento by link', soInativo, `/documents/${documento}`, false],
+    ['open a Dossiê by link', soInativo, '/documents?dossie=d1', false],
+    ['open an Arquivo by link', soInativo, '/documents?arquivo=a1&page=2', false],
+    ['not open a list', soInativo, '/documents?view=dossies', true],
+    ['not open the Acervo with an empty item', soInativo, '/documents?dossie=', true],
+    ['not open the other screens under Documentos', soInativo, '/documents/upload?dossie=d1', true],
+    ['not open the Dashboard', soInativo, '/?dossie=d1', true],
+    ['choose first when there is one to work in', { ...soInativo, temDepartamentos: true }, `/documents/${documento}`, true],
+    ['open a Documento by link without any perfil, for the API to decide', semPerfil, `/documents/${documento}`, false],
+    ['not open a Dossiê without any perfil', semPerfil, '/documents?dossie=d1', true],
+    ['not open an Arquivo without any perfil', semPerfil, '/documents?arquivo=a1', true],
+    ['not open the Lixeira without any perfil', semPerfil, '/documents/lixeira', true],
+  ])('should %s', (_caso, session, path, expected) => {
+    const { pathname, searchParams } = new URL(path, 'http://ged.local');
+    expect(needsDepartmentSelection(session, pathname, searchParams)).toBe(expected);
   });
 });
 

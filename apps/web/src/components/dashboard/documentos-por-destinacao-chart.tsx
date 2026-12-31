@@ -6,6 +6,7 @@ import { DESTINACAO_FINAL } from '@ged/types';
 import type { DashboardDestinacaoFinalCounts } from '@ged/types';
 import { DESTINACAO_LABEL } from '@/components/admin/plano-classificacao/plano-classificacao-labels';
 import { usePermissions } from '@/hooks/use-permissions';
+import { quantos } from '@/lib/quantos';
 import { BarList } from './bar-list';
 import { ChartCard } from './chart-card';
 import { FILA_CLASSIFICAR } from './fila-classificar';
@@ -54,9 +55,9 @@ interface ForaDoGraficoProps {
 
 // Duas contas diferentes, cada uma com a sua unidade: um Dossiê na fila pode ter vários documentos.
 function ForaDoGrafico({ documentos, itensSemClasse }: ForaDoGraficoProps) {
-  const { hasModuleAccess, hasPermission } = usePermissions();
+  const { temNoDepartamento } = usePermissions();
   if (documentos === 0 && itensSemClasse === 0) return null;
-  const abreFila = hasModuleAccess('documentos') && hasPermission(FILA_CLASSIFICAR.permissao);
+  const abreFila = temNoDepartamento('VISUALIZAR') && temNoDepartamento(FILA_CLASSIFICAR.permissao);
 
   return (
     <div className="mt-5 space-y-1 border-t border-border pt-4 text-sm text-muted-foreground">
@@ -69,7 +70,7 @@ function ForaDoGrafico({ documentos, itensSemClasse }: ForaDoGraficoProps) {
       )}
       {itensSemClasse > 0 && (
         <p>
-          {itensSemClasse === 1 ? '1 item' : `${itensSemClasse.toLocaleString('pt-BR')} itens`} sem Classe na fila
+          {quantos(itensSemClasse, 'item', 'itens')} sem Classe na fila
           (Dossiês e documentos avulsos).{' '}
           {abreFila && (
             <Link

@@ -2,12 +2,13 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
-import { MODO_USO } from '@ged/types';
+import { expect, test, type BrowserContext, type Locator, type Page, type Request } from '@playwright/test';
+import { MODO_USO, PERFIL_PRONTO, type DepartmentListItemDto, type UserDto } from '@ged/types';
 import { THEME_MODES } from '@ged/utils';
 
 import { pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
+import { darPerfis } from './support/perfis';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
 import { measureOverflow } from './support/visual-layout';
@@ -15,9 +16,9 @@ import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
 
 /**
- * Usuários e Auditoria com cliques reais, pelo Super Admin. O teste muda o próprio nome, uma
- * permissão de outro usuário (`E2E_USER_EMAIL`) e o Modo de uso, e devolve os três no fim, mesmo
- * com falha. Ficam só os registros de Auditoria desses atos. Faz um login.
+ * Usuários e Auditoria com cliques reais, pelo Super Admin. O teste muda o próprio nome, os perfis
+ * de outro usuário (`E2E_USER_EMAIL`) e o Modo de uso, e devolve os três no fim, mesmo com falha.
+ * Precisa de dois departamentos ativos. Ficam só os registros de Auditoria desses atos. Faz um login.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -25,27 +26,17 @@ test.describe.configure({ mode: 'serial' });
 const OUTRO_EMAIL = process.env['E2E_USER_EMAIL'] ?? '';
 const CODIGO = /\b[A-Z]+_[A-Z_]+\b|\b[a-z_]+\.[a-z_]+ed\b|AlertTriangle|FileText/;
 
-interface Usuario {
-  readonly id: string;
-  readonly name: string;
-  readonly email: string;
-  readonly role: string;
-  readonly departamentoIds: readonly string[];
-}
-
 let context: BrowserContext;
 let page: Page;
 let modo: ModeSwitcher | undefined;
 let apiUrl = '';
-let eu: Usuario;
-let outro: Usuario;
+let eu: UserDto;
+let outro: UserDto;
+let ativos: readonly DepartmentListItemDto[] = [];
 const desfazer: (() => Promise<unknown>)[] = [];
 
 const pedir = <T>(method: string, rota: string, data?: unknown): Promise<T> =>
   pedirPelaSessao<T>(context, apiUrl + rota, { method, data });
-
-const permissoesDe = async (id: string) =>
-  (await pedir<readonly { permissaoId: string }[]>('GET', `/users/${id}/permissions`)).map((p) => p.permissaoId).sort();
 
 const linhaDe = (nome: string) =>
   page.getByRole('table', { name: 'Usuários do sistema' }).getByRole('row').filter({ hasText: nome });
@@ -99,7 +90,7 @@ test.beforeAll(async ({ browser }) => {
   modo = createModeSwitcher(conexao, ORIGINAL_MODE_FILE);
   await modo.restore();
 
-  const usuarios = await pedir<readonly Usuario[]>('GET', '/users');
+  const usuarios = await pedir<readonly UserDto[]>('GET', '/users');
   const achar = (email: string | undefined) => {
     const usuario = usuarios.find((u) => u.email === email);
     if (!usuario) throw new Error(`Usuário ${email} não encontrado.`);
@@ -107,6 +98,8 @@ test.beforeAll(async ({ browser }) => {
   };
   eu = achar(process.env['SEED_ADMIN_EMAIL']);
   outro = achar(OUTRO_EMAIL);
+  ativos = (await pedir<readonly DepartmentListItemDto[]>('GET', '/departments')).filter((d) => d.isActive);
+  if (ativos.length < 2) throw new Error('O teste precisa de dois departamentos ativos.');
 });
 
 test.afterAll(async () => {
@@ -118,58 +111,155 @@ test.afterAll(async () => {
   }
 });
 
+/** Um campo de perfil, pelo nome do lugar, e a opção dele. */
+const campo = (escopo: Page | Locator, lugar: string) => escopo.getByRole('button', { name: lugar, exact: true });
+async function escolher(escopo: Page | Locator, lugar: string, perfil: string): Promise<void> {
+  await campo(escopo, lugar).click();
+  await escopo.getByRole('option', { name: perfil, exact: true }).click();
+}
+
 for (const modoUso of [MODO_USO.RED, MODO_USO.GED]) {
-  test(`${modoUso}: o cadastro mostra ícones e permissões com nomes legíveis`, async () => {
+  test(`${modoUso}: o cadastro mostra o que cada perfil permite, com as palavras do modo`, async () => {
     test.setTimeout(240_000);
     await passarAoModo(context, modo, modoUso);
     await page.goto('/admin/users/new');
-    const documentos = page.getByRole('group', { name: 'Documentos' });
-    await expect(documentos.locator('svg').first()).toBeVisible();
-    const protocolar = documentos.getByRole('checkbox', { name: /^Protocolar documentos/ });
-    await protocolar.click();
-    await expect(protocolar).toBeChecked();
-    await documentos.getByRole('checkbox', { name: 'Todos' }).click();
-    await expect(documentos.getByRole('checkbox', { checked: false })).toHaveCount(0);
+    await escolher(page, 'Perfil da empresa', 'Auditor');
+    await expect(page.getByText('Permite: Consultar Auditoria.')).toBeVisible();
+    await escolher(page, ativos[0].nome, 'Gestor documental');
+    const resumo = page.getByRole('listitem').filter({ has: campo(page, ativos[0].nome) });
+    await expect(resumo).toContainText(modoUso === MODO_USO.RED ? 'Definir categoria' : 'Classificar');
+    await expect(resumo.getByText('Transferir e recolher')).toHaveCount(modoUso === MODO_USO.RED ? 0 : 1);
 
     await expect(page.locator('main')).not.toContainText(CODIGO);
-    if (modoUso === MODO_USO.RED) {
-      await expect(page.locator('main')).not.toContainText(/Temporalidade|Plano de Classificação/);
-      await expect(documentos.getByText('Gerenciar categorias')).toBeVisible();
-    } else {
-      await expect(documentos.getByText('Gerenciar Plano de Classificação')).toBeVisible();
-    }
-    await documentos.scrollIntoViewIfNeeded();
+    await campo(page, ativos[1].nome).scrollIntoViewIfNeeded();
     await medir(`cadastro-${modoUso.toLowerCase()}`);
   });
 }
 
-test('a janela de permissões grava cada clique e volta ao que era', async () => {
+test('um cadastro recusado avisa e mantém o que foi digitado, sem erro solto na página', async () => {
+  test.setTimeout(120_000);
+  const erros: string[] = [];
+  const anotar = (erro: Error) => erros.push(erro.message);
+  page.on('pageerror', anotar);
+  await page.goto('/admin/users/new');
+  await page.getByLabel('Nome', { exact: true }).fill('Repetida');
+  await page.getByLabel('Sobrenome').fill('de Teste');
+  await page.getByLabel('E-mail').fill(outro.email);
+  await escolher(page, ativos[0].nome, 'Consulta');
+  await page.getByRole('button', { name: 'Criar Usuário' }).click();
+
+  await expect(page.locator('[data-sonner-toast]').first()).toContainText(/e-mail/i);
+  await expect(page.getByLabel('E-mail')).toHaveValue(outro.email);
+  await expect(campo(page, ativos[0].nome)).toContainText('Consulta');
+  expect(erros).toEqual([]);
+  page.off('pageerror', anotar);
+});
+
+test('dar, trocar e retirar perfis pela janela vale na hora e fica na Auditoria', async () => {
   test.setTimeout(240_000);
-  const antes = await permissoesDe(outro.id);
-  desfazer.push(async () => {
-    const agora = await permissoesDe(outro.id);
-    for (const id of agora.filter((p) => !antes.includes(p))) await pedir('DELETE', `/users/${outro.id}/permissions/${id}`);
-    for (const permissaoId of antes.filter((p) => !agora.includes(p))) {
-      await pedir('POST', `/users/${outro.id}/permissions`, { permissaoId });
-    }
-  });
+  const [primeiro, segundo] = ativos;
+  desfazer.push(
+    await darPerfis(pedir, outro.email, {
+      perfilEmpresaId: null,
+      departamentos: [{ departamentoId: primeiro.id, perfilId: PERFIL_PRONTO.CONSULTA }],
+    }),
+  );
   await page.goto('/admin/users');
-  await acaoDe(outro.name, 'Gerenciar permissões');
-  const janela = page.getByRole('dialog', { name: 'Permissões' });
-  const caixa = janela.getByRole('checkbox', { name: /^Ver configurações/ });
-  const marcada = await caixa.isChecked();
+  await acaoDe(outro.name, 'Editar usuário');
+  const janela = page.getByRole('dialog', { name: 'Editar Usuário' });
+  await escolher(janela, 'Perfil da empresa', 'Auditor');
+  await escolher(janela, primeiro.nome, 'Protocolista');
+  await escolher(janela, segundo.nome, 'Consulta');
+  await medir('perfis', janela.locator('[data-dialog-body]'));
+  await janela.getByRole('button', { name: 'Salvar' }).click();
+  await expect(janela).toHaveCount(0);
+  await expect(linhaDe(outro.name)).toContainText('Auditor');
+  await expect(linhaDe(outro.name)).toContainText(`${primeiro.nome}: Protocolista`);
+  await expect(linhaDe(outro.name)).toContainText(`${segundo.nome}: Consulta`);
 
-  await caixa.click();
-  await expect(caixa).toBeChecked({ checked: !marcada });
-  await expect(caixa).toBeEnabled();
-  await caixa.click();
-  await expect(caixa).toBeChecked({ checked: marcada });
-  await expect(caixa).toBeEnabled();
-  expect(await permissoesDe(outro.id)).toEqual(antes);
+  // Pela tela de detalhe, retirar.
+  await page.goto(`/admin/users/${outro.id}`);
+  await page.getByRole('button', { name: 'Perfis', exact: true }).click();
+  await escolher(page, 'Perfil da empresa', 'Nenhum');
+  await escolher(page, segundo.nome, 'Sem acesso');
+  await page.getByRole('button', { name: 'Salvar perfis' }).click();
+  await expect(page.getByText('Usuário atualizado com sucesso!').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Salvar perfis' })).toBeDisabled();
+  const depois = await pedir<UserDto>('GET', `/users/${outro.id}`);
+  expect([depois.perfilEmpresa, depois.departamentos]).toEqual([
+    null,
+    [{ departamentoId: primeiro.id, perfil: { id: PERFIL_PRONTO.PROTOCOLISTA, nome: 'Protocolista' } }],
+  ]);
+  await medir('aba-perfis');
 
-  await expect(janela).not.toContainText(CODIGO);
-  await medir('permissoes', janela.locator('[data-dialog-body]'));
+  await page.goto('/admin/audit-logs');
+  const registros = page.getByRole('table', { name: 'Registros de auditoria' });
+  for (const ato of ['Deu perfil a usuário', 'Trocou perfil de usuário', 'Retirou perfil de usuário']) {
+    await expect(registros.getByRole('row').filter({ hasText: ato }).first()).toBeVisible();
+  }
+  const troca = registros.getByRole('row').filter({ hasText: 'Trocou perfil de usuário' }).first();
+  await expect(troca.getByRole('cell').nth(3)).toContainText(outro.name);
+  await expect(troca.getByRole('cell').nth(4)).toContainText(eu.name);
+  await troca.getByText('Trocou perfil de usuário', { exact: true }).last().click();
+  const registro = page.getByRole('dialog', { name: 'Detalhes do registro' });
+  await expect(registro.getByRole('table', { name: 'Alterações' })).toContainText('Consulta');
+  await expect(registro.getByRole('table', { name: 'Alterações' })).toContainText('Protocolista');
+  await expect(registro).toContainText(primeiro.nome);
   await page.keyboard.press('Escape');
+});
+
+test('a ficha da pessoa pede só os dados pessoais, sem endereços nem telefones', async () => {
+  test.setTimeout(240_000);
+  const pedidos: string[] = [];
+  const anotar = (pedido: Request) => pedidos.push(new URL(pedido.url()).pathname);
+  page.on('request', anotar);
+  await page.goto(`/admin/users/${outro.id}`);
+  await expect(page.getByRole('heading', { name: 'Dados Pessoais' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('main')).not.toContainText(/endereço|telefone/i);
+  expect(pedidos.filter((rota) => /address|phone|endereco|telefone/.test(rota))).toEqual([]);
+  page.off('request', anotar);
+  await medir('dados-pessoais');
+});
+
+test('o que não se pode dar nem retirar aparece desabilitado, com o motivo', async () => {
+  test.setTimeout(240_000);
+  // Com os perfis prontos, um Administrador pode dar todos: a falta vem só na resposta.
+  await page.route(/\/perfis\/concessao$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          headers: { 'access-control-allow-origin': '*' },
+          json: {
+            success: true,
+            data: {
+              empresa: { [PERFIL_PRONTO.ADMINISTRADOR]: ['ACESSAR_TODOS_DEPARTAMENTOS', 'EDITAR_CONFIGURACOES'] },
+              departamentos: { [ativos[1].id]: {} },
+              demaisDepartamentos: {
+                [PERFIL_PRONTO.PROTOCOLISTA]: ['EXCLUIR'],
+                [PERFIL_PRONTO.GESTOR_DOCUMENTAL]: ['EXCLUIR', 'CLASSIFICAR', 'GERENCIAR_NIVEL_ACESSO', 'ACESSAR_SIGILOSOS'],
+              },
+            },
+          },
+        })
+      : route.fallback(),
+  );
+  await page.goto('/admin/users');
+  await acaoDe(outro.name, 'Editar usuário');
+  const janela = page.getByRole('dialog', { name: 'Editar Usuário' });
+  // O perfil gravado no primeiro departamento é o Protocolista, que não pode ser retirado.
+  await expect(campo(janela, ativos[0].nome)).toBeDisabled();
+  await expect(janela).toContainText('Só muda este perfil quem tem as permissões dele. Você não tem "Excluir".');
+
+  await campo(janela, 'Perfil da empresa').click();
+  const administrador = janela.getByRole('option', { name: /^Administrador/ });
+  await expect(administrador).toContainText('Você não tem "Acessar todos os departamentos"');
+  await administrador.click({ force: true });
+  await expect(administrador).toBeVisible(); // não escolheu nem fechou
+  await medir('sem-poder-dar', janela.locator('[data-dialog-body]'));
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(janela).toHaveCount(0);
+  await page.unroute(/\/perfis\/concessao$/);
 });
 
 test('a lista reconhece quem entrou, que muda o próprio nome mas não se desativa nem se exclui', async () => {
@@ -185,6 +275,8 @@ test('a lista reconhece quem entrou, que muda o próprio nome mas não se desati
   const novo = `${eu.name} E2E`;
   await page.getByRole('menuitem', { name: 'Editar usuário' }).click();
   const janela = page.getByRole('dialog', { name: 'Editar Usuário' });
+  await expect(campo(janela, 'Perfil da empresa')).toBeDisabled();
+  await expect(janela).toContainText('O Super Admin é da Systa: tem acesso a tudo e não recebe perfis.');
   await janela.getByLabel('Nome completo').fill(novo);
   await janela.getByRole('button', { name: 'Salvar' }).click();
   await expect(janela).toHaveCount(0);
@@ -203,16 +295,13 @@ test('a lista reconhece quem entrou, que muda o próprio nome mas não se desati
 
 test('a lista mostra os departamentos, com os demais a pedido', async () => {
   test.setTimeout(240_000);
-  const departamentos = await pedir<readonly { id: string; nome: string }[]>('GET', '/departments');
   await page.goto('/admin/users');
-  for (const { nome } of departamentos.filter(({ id }) => outro.departamentoIds.includes(id))) {
-    await expect(linhaDe(outro.name)).toContainText(nome);
-  }
+  await expect(linhaDe(outro.name)).toContainText(`${ativos[0].nome}: Protocolista`);
   await expect(linhaDe('(você)')).toContainText('Todos');
 
   // Um usuário com muitos departamentos, um deles inativo e de nome longo: só na resposta.
   const muitos = Array.from({ length: 6 }, (_, i) => ({
-    ...departamentos[0], id: `d${i}`, isActive: i !== 0, nome: i === 0 ? `Almoxarifado ${'central'.repeat(6)}` : `Setor ${i}`,
+    ...ativos[0], id: `d${i}`, isActive: i !== 0, nome: i === 0 ? `Almoxarifado ${'central'.repeat(6)}` : `Setor ${i}`,
   }));
   const headers = { 'access-control-allow-origin': '*' };
   await page.route(/:\d+\/departments$/, (route) =>
@@ -222,7 +311,20 @@ test('a lista mostra os departamentos, com os demais a pedido', async () => {
     route.request().method() === 'GET'
       ? route.fulfill({
           headers,
-          json: { success: true, data: [eu, { ...outro, isActive: true, departamentoIds: muitos.map(({ id }) => id) }] },
+          json: {
+            success: true,
+            data: [
+              eu,
+              {
+                ...outro,
+                isActive: true,
+                departamentos: muitos.map(({ id }) => ({
+                  departamentoId: id,
+                  perfil: { id: PERFIL_PRONTO.GESTOR_DOCUMENTAL, nome: 'Gestor documental' },
+                })),
+              },
+            ],
+          },
         })
       : route.fallback(),
   );
@@ -251,12 +353,12 @@ test('a Auditoria mostra em português o que acabou de ser feito, e o que mudou 
   const mudanca = janela.getByRole('table', { name: 'Alterações' }).locator('tbody').getByRole('row');
   await expect(mudanca).toHaveCount(1);
   await expect(mudanca.getByRole('cell')).toHaveText([/Nome$/, new RegExp(`${eu.name} E2E$`), new RegExp(`${eu.name}$`)]);
-  await expect(janela.getByRole('region', { name: 'Sem alteração' })).toContainText('Super Admin');
+  await expect(janela.getByRole('region', { name: 'Sem alteração' })).toContainText(eu.email);
   await medir('registro', janela.locator('[data-dialog-body]'));
   await page.keyboard.press('Escape');
 
-  await page.getByLabel('Código da ação').fill('REVOKE_PERMISSION');
+  await page.getByLabel('Código da ação').fill('RETIRAR_PERFIL');
   await page.getByRole('button', { name: 'Filtrar' }).click();
-  await expect(registros.locator('tbody').getByRole('row').first()).toContainText('Retirou permissão de usuário');
+  await expect(registros.locator('tbody').getByRole('row').first()).toContainText('Retirou perfil de usuário');
   await expect(registros.getByRole('row').filter({ hasText: 'Entrou no sistema' })).toHaveCount(0);
 });

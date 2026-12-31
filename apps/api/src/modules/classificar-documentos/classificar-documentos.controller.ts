@@ -3,12 +3,12 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import type { AuditAction, JwtPayload, SituacaoNaFila } from '@ged/types';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
+import { ExigeDepartamento } from '../acesso/exige-departamento';
+import { adicionaisNaAuditoria } from '../acesso/departamentos-adicionais';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import type { ItemAuditado } from '../audit-logs/dto/create-audit-log.dto';
 import { DossiesService } from '../dossies/dossies.service';
 import { DossieResponseDto } from '../dossies/dto/dossie-response.dto';
 import { DocumentsService } from '../documents/documents.service';
@@ -31,9 +31,8 @@ interface Pagina<T> {
 @ApiTags('classificar-documentos')
 @ApiBearerAuth()
 @Controller('classificar-documentos')
-@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard)
 @SomenteGed()
-@Permissions('DOCUMENTS_CLASSIFY')
 export class ClassificarDocumentosController {
   constructor(
     private readonly classificarDocumentosService: ClassificarDocumentosService,
@@ -43,9 +42,11 @@ export class ClassificarDocumentosController {
   ) {}
 
   @Get('dossies')
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'List Dossiês without Classe (fila Classificar documentos)' })
   @ApiResponse({ status: 200, description: 'Dossiês na fila' })
-  @ApiResponse({ status: 403, description: 'Modo RED or missing permission' })
+  @ApiResponse({ status: 400, description: 'Without the departamento' })
+  @ApiResponse({ status: 403, description: 'Modo RED, no access to the departamento or missing permission' })
   async listarDossies(
     @Query() query: QueryFilaDto,
     @CurrentUser() user: JwtPayload,
@@ -54,13 +55,16 @@ export class ClassificarDocumentosController {
       query,
       user,
     );
-    const counts = await this.dossiesService.countDocumentsByDossie(
-      data.map(({ item }) => item.id),
-      user,
-    );
+    const [counts, acoesDe] = await Promise.all([
+      this.dossiesService.countDocumentsByDossie(
+        data.map(({ item }) => item.id),
+        user,
+      ),
+      this.dossiesService.acoesPara(user),
+    ]);
     return {
       data: data.map(({ item, impedimento, diasSemClasse }) => ({
-        ...new DossieResponseDto({ ...item, documentsCount: counts.get(item.id) ?? 0 }),
+        ...new DossieResponseDto({ ...item, documentsCount: counts.get(item.id) ?? 0, acoes: acoesDe(item) }),
         impedimento,
         diasSemClasse,
       })),
@@ -71,9 +75,11 @@ export class ClassificarDocumentosController {
   }
 
   @Get('documentos')
+  @ExigeDepartamento()
   @ApiOperation({ summary: 'List Documentos avulsos without Classe (fila Classificar documentos)' })
   @ApiResponse({ status: 200, description: 'Documentos na fila' })
-  @ApiResponse({ status: 403, description: 'Modo RED or missing permission' })
+  @ApiResponse({ status: 400, description: 'Without the departamento' })
+  @ApiResponse({ status: 403, description: 'Modo RED, no access to the departamento or missing permission' })
   async listarDocumentos(
     @Query() query: QueryFilaDocumentosDto,
     @CurrentUser() user: JwtPayload,
@@ -97,42 +103,49 @@ export class ClassificarDocumentosController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Classify Dossiês and Documentos avulsos in lote' })
-  @ApiResponse({ status: 201, description: 'Itens classificados' })
+  @ApiResponse({ status: 201, description: 'Itens classificados, e os que ficaram de fora com o motivo' })
   @ApiResponse({ status: 400, description: 'Classe inválida/indisponível ou lote vazio' })
-  @ApiResponse({ status: 409, description: 'Item fora da fila' })
+  @ApiResponse({ status: 403, description: 'Modo RED, or no item may be classified by the user' })
+  @ApiResponse({ status: 404, description: 'No item is visible to the user' })
+  @ApiResponse({ status: 409, description: 'No item can be classified' })
   async classificar(
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Body() dto: ClassificarDocumentosDto,
   ): Promise<ClassificacaoEmLoteResponseDto> {
-    const { dossies, documentos } = await this.classificarDocumentosService.classificar(
+    const { dossies, documentos, itensNaoClassificados } = await this.classificarDocumentosService.classificar(
       dto,
       currentUser,
     );
-    const auditar = (entidade: 'Dossie' | 'Document', acao: AuditAction) => (item: ItemClassificado) =>
+    const auditar = (acao: AuditAction, item: ItemClassificado, auditado: ItemAuditado) =>
       void this.auditLogsService.log({
         usuarioId: currentUser.sub,
         acao,
-        entidade,
+        ...auditado,
         entidadeId: item.depois.id,
         dadosAnteriores: {
           classeId: item.antes.classeId,
           temporalidadeId: item.antes.temporalidadeId,
           departamentoId: item.antes.departamentoId,
+          ...(item.adicionais && { departamentosAdicionais: adicionaisNaAuditoria(item.adicionais.antes) }),
         },
         dadosNovos: {
           classeId: item.depois.classeId,
           temporalidadeId: item.depois.temporalidadeId,
           departamentoId: item.depois.departamentoId,
+          ...(item.adicionais && { departamentosAdicionais: adicionaisNaAuditoria(item.adicionais.depois) }),
         },
         ipCliente: req.ip ?? null,
         userAgent: req.headers['user-agent'] ?? null,
       });
-    dossies.forEach(auditar('Dossie', 'CLASSIFICAR_DOSSIE'));
-    documentos.forEach(auditar('Document', 'CLASSIFICAR_DOCUMENTO'));
+    dossies.forEach((item) => auditar('CLASSIFICAR_DOSSIE', item, { entidade: 'Dossie' }));
+    documentos.forEach((item) =>
+      auditar('CLASSIFICAR_DOCUMENTO', item, { entidade: 'Document', nivelAcesso: item.depois.nivelAcesso }),
+    );
     return new ClassificacaoEmLoteResponseDto({
       dossiesClassificados: dossies.length,
       documentosClassificados: documentos.length,
+      itensNaoClassificados,
     });
   }
 }

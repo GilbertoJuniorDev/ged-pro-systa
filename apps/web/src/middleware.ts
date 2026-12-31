@@ -1,6 +1,7 @@
 import { auth } from '@/lib/auth';
 import { NextResponse, type NextRequest } from 'next/server';
-import { DEPARTMENT_SELECTION_ROUTE, needsDepartmentSelection } from '@/lib/active-department';
+import { abreLinkSemDepartamento, DEPARTMENT_SELECTION_ROUTE, needsDepartmentSelection } from '@/lib/active-department';
+import { podeAbrirRota } from '@/lib/route-access';
 import { SESSION_ERROR, SESSION_EXPIRED_ROUTE } from '@/lib/session-expiry';
 
 const PUBLIC_ROUTES = ['/login', '/reset-password'];
@@ -8,22 +9,18 @@ const PUBLIC_ROUTES = ['/login', '/reset-password'];
 // PUBLIC_ROUTES), e tratado à parte porque, ao contrário de /login e /reset-password,
 // usuários já logados NÃO devem ser redirecionados para fora dele.
 const PORTAL_ROUTE_PREFIX = '/portal';
-const ADMIN_ROUTES_PREFIX = '/admin';
-const SUPER_ADMIN_ROUTES_PREFIX = [
-  '/admin/modulos',
-  '/admin/permissoes',
-  '/admin/audit-logs',
-  '/admin/assinatura',
-  '/admin/logs',
-];
+// O link de um Convite: abre para qualquer um, também com outra pessoa logada neste navegador.
+const CONVITE_ROUTE = '/convite';
 
 /**
- * Endereços que mudaram de lugar. O desvio vem depois das regras de acesso: quem não abria o
- * endereço antigo continua sem abrir. Nenhum destino é, ele mesmo, um endereço antigo.
+ * Endereços que mudaram de lugar. Abre o antigo quem abre o novo. Nenhum destino é, ele mesmo, um
+ * endereço antigo.
  */
 const MOVED_ROUTES: Readonly<Record<string, string>> = {
   '/admin/aparencia-portal': '/admin/aparencia?aba=portal',
   '/admin/aparencia-sistema': '/admin/aparencia',
+  '/admin/modulos': '/admin/perfis',
+  '/admin/permissoes': '/admin/perfis',
   '/admin/settings': '/configuracoes',
   '/admin/plano-classificacao': '/documents/classificacao',
   '/admin/sobre': '/sobre',
@@ -45,15 +42,6 @@ function movedTarget(nextUrl: NextRequest['nextUrl']): NextRequest['nextUrl'] | 
   return target;
 }
 
-/**
- * Mapeamento de prefixo de rota → slug do módulo exigido.
- * Basta ter qualquer permissão vinculada ao módulo para o acesso ser liberado.
- * ADMIN sempre bypassa essa checagem.
- */
-const MODULE_ROUTES: ReadonlyArray<readonly [string, string]> = [
-  ['/documents', 'documentos'],
-];
-
 export default auth((req) => {
   const { nextUrl, auth: session } = req;
   const isPublicRoute = PUBLIC_ROUTES.includes(nextUrl.pathname);
@@ -64,11 +52,12 @@ export default auth((req) => {
   // da contagem regressiva. Por isso é isenta, e não entra em PUBLIC_ROUTES: o bounce
   // `session && isPublicRoute -> /` criaria loop com o redirect logo abaixo.
   const isSessionExpiredRoute = nextUrl.pathname === SESSION_EXPIRED_ROUTE;
-  const isProtectedRoute = !isPublicRoute && !isPortalRoute && !isSessionExpiredRoute;
+  const isConviteRoute = nextUrl.pathname === CONVITE_ROUTE;
+  const isProtectedRoute = !isPublicRoute && !isPortalRoute && !isSessionExpiredRoute && !isConviteRoute;
   // Cookie ainda decodifica, mas o refresh token morreu (ver lib/auth.ts).
   const hasDeadSession = session?.error === SESSION_ERROR.REFRESH_TOKEN;
 
-  if (isSessionExpiredRoute) {
+  if (isSessionExpiredRoute || isConviteRoute) {
     return NextResponse.next();
   }
 
@@ -89,49 +78,25 @@ export default auth((req) => {
   }
 
   // Rota pública própria: liberada para visitantes anônimos E para usuários já logados
-  // (sem bounce para `/`), e isenta do gating de admin/super-admin/módulo abaixo.
+  // (sem bounce para `/`), e isenta das regras de acesso abaixo.
   if (isPortalRoute) {
     return NextResponse.next();
   }
 
+  const target = movedTarget(nextUrl);
+  const { pathname, searchParams } = target ?? nextUrl;
   // Sem Departamento ativo válido (nunca escolhido, inativado ou desvinculado), escolhe-se antes.
-  if (session && needsDepartmentSelection(session.user, nextUrl.pathname)) {
+  if (session && needsDepartmentSelection(session.user, pathname, searchParams)) {
     return NextResponse.redirect(new URL(DEPARTMENT_SELECTION_ROUTE, nextUrl));
   }
 
-  if (session && nextUrl.pathname.startsWith(ADMIN_ROUTES_PREFIX)) {
-    const role = (session.user as { role?: string } | undefined)?.role;
-    if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
-      return NextResponse.redirect(new URL('/', nextUrl));
-    }
+  if (
+    session &&
+    !abreLinkSemDepartamento(session.user, pathname, searchParams) &&
+    !podeAbrirRota(pathname, session.user ?? {})
+  ) {
+    return NextResponse.redirect(new URL('/', nextUrl));
   }
-
-  if (session && SUPER_ADMIN_ROUTES_PREFIX.some((prefix) => nextUrl.pathname === prefix || nextUrl.pathname.startsWith(prefix + '/'))) {
-    const role = (session.user as { role?: string } | undefined)?.role;
-    if (role !== 'SUPER_ADMIN') {
-      return NextResponse.redirect(new URL('/', nextUrl));
-    }
-  }
-
-  if (session) {
-    const role = (session.user as { role?: string } | undefined)?.role;
-    const modulos = (session.user as { modulos?: string[] } | undefined)?.modulos ?? [];
-
-    const requiredModulo = MODULE_ROUTES.find(([prefix]) =>
-      nextUrl.pathname === prefix || nextUrl.pathname.startsWith(prefix + '/'),
-    )?.[1];
-
-    if (
-      requiredModulo &&
-      role !== 'ADMIN' &&
-      role !== 'SUPER_ADMIN' &&
-      !modulos.includes(requiredModulo)
-    ) {
-      return NextResponse.redirect(new URL('/', nextUrl));
-    }
-  }
-
-  const target = movedTarget(nextUrl);
   if (target) return NextResponse.redirect(target);
 
   return NextResponse.next();

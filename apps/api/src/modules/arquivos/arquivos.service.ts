@@ -1,28 +1,59 @@
 import { hojeNoFusoDaInstancia } from '@ged/utils';
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import type { Arquivo, NivelAcesso, SuporteArquivo } from '@ged/database';
 import { ARQUIVO_STATUS, Department, NIVEL_ACESSO, SUPORTE_ARQUIVO } from '@ged/database';
-import type { ArquivosIndicadoresDto, JwtPayload } from '@ged/types';
-import { UserDepartmentsService } from '../user-departments/user-departments.service';
-import { PRIVILEGED_ROLES } from '../documents/access-scope';
+import type {
+  AcaoNoArquivo,
+  ArquivosIndicadoresDto,
+  DepartamentoAdicionalDto,
+  DepartamentoAdicionalInput,
+  JwtPayload,
+} from '@ged/types';
+import {
+  departamentosQueVe,
+  estaInativo,
+  RECUSA_DE_ITEM_NOVO,
+  temEmAlgumDepartamento,
+  type Acesso,
+} from '../acesso/acesso';
+import { codigoPg, VIOLACAO_DE_CHAVE_ESTRANGEIRA } from '../../common/database/codigo-pg';
+import { acoesDoPedido, exigirAcoes, mudaDeNivel, trazDados } from '../acesso/acoes-do-pedido';
+import { acoesNoArquivo, podeNoArquivo, type ArquivoNoAcesso } from '../acesso/acesso-ao-arquivo-e-dossie';
+import { ContaAtualService } from '../acesso/conta-atual.service';
+import {
+  adicionaisPedidos,
+  entraEmInativo,
+  mesmosAdicionais,
+  type AdicionalNoAcesso,
+} from '../acesso/departamentos-adicionais';
 import { NIVEIS_CONFIDENCIAIS } from '../nivel-acesso/nivel-acesso';
-import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '../classes/classes.service';
 import { EnderecamentoService } from '../enderecamento/enderecamento.service';
 import type { AlteracaoNivelAcesso } from '../nivel-acesso/nivel-acesso-cascata.service';
+import { AtualizarArquivoUseCase } from './use-cases/atualizar-arquivo.use-case';
 import { CreateArquivoUseCase } from './use-cases/create-arquivo.use-case';
+import { ARQUIVO_REPOSITORY } from './interfaces/arquivo-repository.interface';
 import type {
   FixacaoTemporalidade,
   IArquivoRepository,
   ArquivoQueryFilter,
+  ConsultaDeArquivos,
+  DepartamentoParaCompartilhar,
   DossiesNoArquivo,
   PaginatedArquivos,
   ResponsavelArquivo,
 } from './interfaces/arquivo-repository.interface';
 
-export const ARQUIVO_REPOSITORY = 'ARQUIVO_REPOSITORY';
+export { ARQUIVO_REPOSITORY };
 
 export interface CreateArquivoInput {
   readonly nome: string;
@@ -34,7 +65,7 @@ export interface CreateArquivoInput {
   // Ausente = hoje.
   readonly dataAbertura?: string;
   readonly departamentoId: string;
-  readonly departamentoIds?: readonly string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly nivelAcesso?: NivelAcesso;
 }
 
@@ -45,11 +76,11 @@ export interface UpdateArquivoInput {
   readonly suporte?: SuporteArquivo;
   readonly responsavelId?: string | null;
   readonly dataAbertura?: string;
-  readonly departamentoIds?: readonly string[];
+  readonly departamentosAdicionais?: readonly DepartamentoAdicionalInput[];
   readonly nivelAcesso?: NivelAcesso;
 }
 
-export interface ArquivoListFilter extends Omit<ArquivoQueryFilter, 'allowedDepartamentoIds' | 'enderecamentoIds'> {
+export interface ArquivoListFilter extends Omit<ArquivoQueryFilter, 'enderecamentoIds'> {
   // Local do Endereçamento: lista o que está guardado nele e nos sublocais.
   readonly enderecamentoId?: string;
 }
@@ -60,6 +91,13 @@ export interface ArquivoAtualizado {
   readonly alteracoesEmCascata: readonly AlteracaoNivelAcesso[];
 }
 
+const RECUSA: Readonly<Record<AcaoNoArquivo, string>> = {
+  GERENCIAR_ARQUIVOS: 'Você não tem permissão para gerenciar os arquivos deste departamento',
+  REMOVER: 'Só quem gerencia os arquivos do departamento dono pode remover este arquivo',
+  MUDAR_DEPARTAMENTOS: 'Só quem gerencia os arquivos do departamento dono pode mudar os departamentos adicionais',
+  GERENCIAR_NIVEL_ACESSO: 'Você não tem permissão para gerenciar o nível de acesso deste arquivo',
+};
+
 @Injectable()
 export class ArquivosService {
   constructor(
@@ -67,49 +105,21 @@ export class ArquivosService {
     private readonly arquivoRepository: IArquivoRepository,
     @InjectRepository(Department)
     private readonly departmentRepository: Repository<Department>,
-    private readonly userDepartmentsService: UserDepartmentsService,
     private readonly createArquivoUseCase: CreateArquivoUseCase,
-    private readonly nivelAcessoCascata: NivelAcessoCascataService,
+    private readonly atualizarArquivoUseCase: AtualizarArquivoUseCase,
     private readonly classesService: ClassesService,
     private readonly enderecamentoService: EnderecamentoService,
+    private readonly contaAtual: ContaAtualService,
   ) {}
 
-  // null = papel privilegiado (sem restrição); caso contrário a lista de departamentoIds
-  // vinculados ao usuário (pode ser vazia).
-  private async resolveAllowedDepartamentos(
-    user: JwtPayload,
-  ): Promise<readonly string[] | null> {
-    if (PRIVILEGED_ROLES.includes(user.role)) {
-      return null;
-    }
-    const departments = await this.userDepartmentsService.findByUserId(user.sub);
-    return departments.map((department) => department.departamentoId);
-  }
-
-  private async assertCanAccess(arquivo: Arquivo, user: JwtPayload): Promise<void> {
-    const allowed = await this.resolveAllowedDepartamentos(user);
-    if (allowed === null) {
-      return;
-    }
-    const vinculados = await this.arquivoRepository.findDepartamentoIds(arquivo.id);
-    const escopo = [arquivo.departamentoId, ...vinculados];
-    if (!allowed.some((id) => escopo.includes(id))) {
-      throw new NotFoundException('Arquivo não encontrado');
-    }
-  }
-
   async findAll(listFilter: ArquivoListFilter, user: JwtPayload): Promise<PaginatedArquivos> {
-    const filter = await this.filtroComAcesso(listFilter, user);
-    return filter
-      ? this.arquivoRepository.findAll(filter)
-      : { data: [], total: 0, page: listFilter.page ?? 1, limit: listFilter.limit ?? 20 };
+    return this.arquivoRepository.findAll(await this.filtroComAcesso(listFilter, user));
   }
 
   // Totais gerais dos filtros da lista (ver ArquivosIndicadoresDto): cada um é a contagem do
   // filtro que a lista recebe quando o usuário o escolhe, então um nunca diverge da outra.
   async indicadores(listFilter: ArquivoListFilter, user: JwtPayload): Promise<ArquivosIndicadoresDto> {
     const filter = await this.filtroComAcesso(listFilter, user);
-    if (!filter) return { total: 0, abertos: 0, encerrados: 0, confidenciais: 0 };
     const [abertos, encerrados, confidenciais] = await Promise.all([
       this.arquivoRepository.count({ ...filter, status: ARQUIVO_STATUS.ABERTO }),
       this.arquivoRepository.count({ ...filter, status: ARQUIVO_STATUS.ENCERRADO }),
@@ -118,26 +128,44 @@ export class ArquivosService {
     return { total: abertos + encerrados, abertos, encerrados, confidenciais };
   }
 
-  // Acrescenta aos filtros o escopo de leitura do usuário: lista e indicadores. null = ele não
-  // vê nenhum Arquivo com estes filtros (sem departamento, ou num que não é dele).
+  // Acrescenta aos filtros quem pede: lista e indicadores só trazem o que a pessoa vê.
   private async filtroComAcesso(
     { enderecamentoId, ...rest }: ArquivoListFilter,
     user: JwtPayload,
-  ): Promise<ArquivoQueryFilter | null> {
-    const filter: ArquivoQueryFilter = enderecamentoId
-      ? { ...rest, enderecamentoIds: await this.enderecamentoService.idsDaSubarvore(enderecamentoId) }
-      : rest;
-    const allowed = await this.resolveAllowedDepartamentos(user);
-    if (allowed === null) return filter;
-    if (allowed.length === 0) return null;
-    if (filter.departamentoId && !allowed.includes(filter.departamentoId)) return null;
-    return { ...filter, allowedDepartamentoIds: allowed };
+  ): Promise<ConsultaDeArquivos> {
+    const [acesso, enderecamentoIds] = await Promise.all([
+      this.contaAtual.acesso(user),
+      enderecamentoId ? this.enderecamentoService.idsDaSubarvore(enderecamentoId) : undefined,
+    ]);
+    return { ...rest, acesso, ...(enderecamentoIds && { enderecamentoIds }) };
   }
 
-  // Leitura e escrita passam pelo escopo de departamento: fora dele o Arquivo "não existe".
+  /** O que a pessoa pode fazer em cada Arquivo, dados os seus departamentos adicionais (`acoes`). */
+  async acoesPara(
+    user: JwtPayload,
+  ): Promise<(arquivo: Arquivo, departamentosAdicionais: readonly AdicionalNoAcesso[]) => readonly AcaoNoArquivo[]> {
+    const acesso = await this.contaAtual.acesso(user);
+    return ({ departamentoId }, departamentosAdicionais) =>
+      acoesNoArquivo(acesso, { departamentoId, departamentosAdicionais });
+  }
+
   async findOne(id: string, user: JwtPayload): Promise<Arquivo> {
+    return this.carregarPara(() => [], id, await this.contaAtual.acesso(user));
+  }
+
+  // Quem não vê recebe 404, como se ele não existisse; quem vê, mas não pode fazer tudo isto, 403.
+  private async carregarPara(
+    acoesDe: (arquivo: Arquivo, departamentosAdicionais: readonly AdicionalNoAcesso[]) => readonly AcaoNoArquivo[],
+    id: string,
+    acesso: Acesso,
+  ): Promise<Arquivo> {
     const arquivo = await this.carregar(id);
-    await this.assertCanAccess(arquivo, user);
+    const { departamentoId } = arquivo;
+    const departamentosAdicionais = await this.arquivoRepository.findAdicionais(arquivo.id);
+    if (!podeNoArquivo(acesso, 'VISUALIZAR', { departamentoId, departamentosAdicionais })) {
+      throw new NotFoundException('Arquivo não encontrado');
+    }
+    exigir(acoesDe(arquivo, departamentosAdicionais), { departamentoId, departamentosAdicionais }, acesso);
     return arquivo;
   }
 
@@ -147,38 +175,49 @@ export class ArquivosService {
     return arquivo;
   }
 
-  // Fora dos papéis privilegiados, só colegas de departamento podem ser responsáveis: a lista
-  // de opções não expõe usuários de outros departamentos.
+  // Quem não acessa todos os departamentos só escolhe entre os colegas dos seus: a lista não expõe
+  // as demais pessoas.
   async findResponsaveisDisponiveis(user: JwtPayload): Promise<ResponsavelArquivo[]> {
-    const allowed = await this.resolveAllowedDepartamentos(user);
-    if (allowed !== null && allowed.length === 0) return [];
-    return this.arquivoRepository.findResponsaveisDisponiveis(allowed);
+    const acesso = await this.acessoDeQuemGerencia(user);
+    return this.arquivoRepository.findResponsaveisDisponiveis(departamentosQueVe(acesso), acesso.superAdmin);
+  }
+
+  // Os ativos, para compartilhar um Arquivo com eles.
+  async findDepartamentosParaCompartilhar(user: JwtPayload): Promise<DepartamentoParaCompartilhar[]> {
+    await this.acessoDeQuemGerencia(user);
+    const departamentos = await this.departmentRepository.find({ where: { isActive: true }, order: { nome: 'ASC' } });
+    return departamentos.map(({ id, nome }) => ({ id, nome }));
+  }
+
+  // As opções dos formulários são de quem gerencia os Arquivos de algum departamento.
+  private async acessoDeQuemGerencia(user: JwtPayload): Promise<Acesso> {
+    const acesso = await this.contaAtual.acesso(user);
+    if (!temEmAlgumDepartamento(acesso, 'GERENCIAR_ARQUIVOS')) {
+      throw new ForbiddenException('Você não tem permissão para gerenciar arquivos');
+    }
+    return acesso;
   }
 
   private async assertLocalEResponsavel(
     data: { readonly enderecamentoId?: string | null; readonly responsavelId?: string | null },
-    user: JwtPayload,
+    acesso: Acesso,
   ): Promise<void> {
     if (data.enderecamentoId) {
       await this.enderecamentoService.assertExiste(data.enderecamentoId);
     }
     if (!data.responsavelId) return;
-    const allowed = await this.resolveAllowedDepartamentos(user);
-    const responsavel =
-      allowed !== null && allowed.length === 0
-        ? null
-        : await this.arquivoRepository.findResponsavel(data.responsavelId, allowed);
-    if (!responsavel) {
+    const { superAdmin } = acesso;
+    if (!(await this.arquivoRepository.findResponsavel(data.responsavelId, departamentosQueVe(acesso), superAdmin))) {
       throw new BadRequestException('Responsável não encontrado, inativo ou fora dos seus departamentos');
     }
   }
 
-  findDepartamentoIds(id: string): Promise<string[]> {
-    return this.arquivoRepository.findDepartamentoIds(id);
+  findAdicionais(id: string): Promise<DepartamentoAdicionalDto[]> {
+    return this.arquivoRepository.findAdicionais(id);
   }
 
-  findDepartamentoIdsByArquivos(ids: readonly string[]): Promise<Map<string, string[]>> {
-    return this.arquivoRepository.findDepartamentoIdsByArquivos(ids);
+  findAdicionaisByArquivos(ids: readonly string[]): Promise<Map<string, DepartamentoAdicionalDto[]>> {
+    return this.arquivoRepository.findAdicionaisByArquivos(ids);
   }
 
   // Com departamento, `visiveis` é o total da lista de Dossiês do Arquivo nesse departamento.
@@ -188,22 +227,32 @@ export class ArquivosService {
     user: JwtPayload,
     departamentoId?: string,
   ): Promise<Map<string, DossiesNoArquivo>> {
-    const allowed = await this.resolveAllowedDepartamentos(user);
-    if (departamentoId === undefined) {
-      return this.arquivoRepository.countDossiesByArquivo(ids, allowed);
-    }
-    const temAcesso = allowed === null || allowed.includes(departamentoId);
-    return this.arquivoRepository.countDossiesByArquivo(ids, temAcesso ? [departamentoId] : []);
+    return this.arquivoRepository.countDossiesByArquivo(ids, await this.contaAtual.acesso(user), departamentoId);
   }
 
-  async create(data: CreateArquivoInput, user: JwtPayload): Promise<Arquivo> {
-    if (data.nivelAcesso !== undefined && data.nivelAcesso !== NIVEL_ACESSO.RESTRITO) {
-      await this.nivelAcessoCascata.assertPodeGerenciar(user);
-    }
+  async create(dados: CreateArquivoInput, user: JwtPayload): Promise<Arquivo> {
+    const { departamentoId } = dados;
+    const data = {
+      ...dados,
+      departamentosAdicionais: adicionaisPedidos(dados.departamentosAdicionais ?? [], departamentoId, []),
+    };
+    const acesso = await this.contaAtual.acesso(user);
+    exigir(
+      acoesDoPedido(
+        [
+          [true, 'GERENCIAR_ARQUIVOS'],
+          [mudaDeNivel(data.nivelAcesso, NIVEL_ACESSO.RESTRITO), 'GERENCIAR_NIVEL_ACESSO'],
+        ],
+        'GERENCIAR_ARQUIVOS',
+      ),
+      { departamentoId, departamentosAdicionais: [] },
+      acesso,
+    );
     const responsavelId = data.responsavelId === undefined ? user.sub : data.responsavelId;
+    assertNadaEntraEmInativo(acesso, data.departamentosAdicionais, []);
     await this.assertLocalEResponsavel(
       { enderecamentoId: data.enderecamentoId, responsavelId },
-      user,
+      acesso,
     );
     const criado = await this.createArquivoUseCase.execute({
       ...data,
@@ -217,64 +266,52 @@ export class ArquivosService {
   }
 
   async update(id: string, data: UpdateArquivoInput, user: JwtPayload): Promise<ArquivoAtualizado> {
-    const current = await this.findOne(id, user);
+    const acesso = await this.contaAtual.acesso(user);
+    // Antes de qualquer escrita: falte uma permissão, nada do pedido é aplicado.
+    const current = await this.carregarPara(
+      (arquivo, adicionais) => acoesExigidas(data, arquivo, adicionais),
+      id,
+      acesso,
+    );
     if (current.status === ARQUIVO_STATUS.ENCERRADO) {
       throw new ConflictException('Arquivo encerrado: reabra o arquivo para alterá-lo');
     }
-    const mudaNivel = data.nivelAcesso !== undefined && data.nivelAcesso !== current.nivelAcesso;
-    if (mudaNivel) {
-      // Antes de qualquer escrita: sem permissão, nada do pedido é aplicado.
-      await this.nivelAcessoCascata.assertPodeGerenciar(user);
-    }
-    await this.assertLocalEResponsavel(data, user);
+    await this.assertLocalEResponsavel(data, acesso);
 
-    const { departamentoIds, nivelAcesso, ...scalar } = data;
+    const { departamentosAdicionais, nivelAcesso, ...scalar } = data;
+    const atuais = await this.arquivoRepository.findAdicionais(current.id);
+    assertNadaEntraEmInativo(acesso, departamentosAdicionais ?? [], atuais);
 
-    if (departamentoIds !== undefined) {
-      const extra = [...new Set(departamentoIds)].filter((depId) => depId !== current.departamentoId);
-      if (extra.length > 0) {
-        const found = await this.departmentRepository.find({ where: { id: In(extra) } });
-        if (found.length !== extra.length) {
-          throw new BadRequestException(
-            'Um ou mais departamentos vinculados não foram encontrados',
-          );
-        }
-      }
-      await this.arquivoRepository.syncDepartamentos(id, extra);
-    }
+    const pedidos =
+      departamentosAdicionais === undefined
+        ? atuais
+        : adicionaisPedidos(departamentosAdicionais ?? [], current.departamentoId, atuais);
+    const subiuOuDesceu = mudaDeNivel(nivelAcesso, current.nivelAcesso);
 
-    const hasScalarChanges = Object.values(scalar).some((value) => value !== undefined);
-    const arquivo = hasScalarChanges
-      ? await this.arquivoRepository.update(id, scalar)
-      : await this.carregar(id);
-
-    if (nivelAcesso === undefined || !mudaNivel) {
-      return { arquivo, alteracoesEmCascata: [] };
-    }
-    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoArquivo(
-      id,
-      nivelAcesso,
-      user,
-    );
-    return { arquivo: await this.carregar(id), alteracoesEmCascata };
+    const { arquivo, alteracoesEmCascata } = await this.atualizarArquivoUseCase.execute(current.id, {
+      dados: trazDados(scalar) ? scalar : undefined,
+      departamentosAdicionais: mesmosAdicionais(pedidos, atuais) ? undefined : pedidos,
+      nivelAcesso: subiuOuDesceu ? nivelAcesso : undefined,
+    });
+    return { arquivo: arquivo && !subiuOuDesceu ? arquivo : await this.carregar(current.id), alteracoesEmCascata };
   }
 
   // Encerrar o Arquivo vale como encerramento dos seus Dossiês ainda abertos: inicia a
   // contagem por ENCERRAMENTO_DOSSIE e fixa nos documentos da Fase Corrente a versão
   // vigente da Temporalidade da Classe de cada Dossiê.
   async encerrar(id: string, user: JwtPayload): Promise<Arquivo> {
-    const current = await this.findOne(id, user);
+    const current = await this.carregarPara(() => ['GERENCIAR_ARQUIVOS'], id, await this.contaAtual.acesso(user));
     if (current.status === ARQUIVO_STATUS.ENCERRADO) {
       throw new ConflictException('Arquivo já está encerrado');
     }
-    const dossies = await this.arquivoRepository.findDossiesAbertos(id);
+    const dossies = await this.arquivoRepository.findDossiesAbertos(current.id);
     const fixacoes: FixacaoTemporalidade[] = [];
     for (const dossie of dossies) {
       if (!dossie.classeId) continue;
       const temporalidadeId = await this.classesService.temporalidadeVigente(dossie.classeId);
       if (temporalidadeId) fixacoes.push({ dossieId: dossie.id, temporalidadeId });
     }
-    return this.arquivoRepository.encerrar(id, {
+    return this.arquivoRepository.encerrar(current.id, {
       dataEncerramento: new Date(),
       encerradoPorId: user.sub,
       fixacoes,
@@ -283,16 +320,15 @@ export class ArquivosService {
 
   // Reabrir cancela a contagem; só vale enquanto todos os documentos estão na Corrente.
   async reabrir(id: string, user: JwtPayload): Promise<Arquivo> {
-    const current = await this.findOne(id, user);
+    const current = await this.carregarPara(() => ['GERENCIAR_ARQUIVOS'], id, await this.contaAtual.acesso(user));
     if (current.status === ARQUIVO_STATUS.ABERTO) {
       throw new ConflictException('Arquivo já está aberto');
     }
-    if (await this.arquivoRepository.temDocumentoForaDaFaseCorrente(id)) {
-      throw new ConflictException(
-        'Só é possível reabrir o Arquivo com todos os documentos na Fase Corrente',
-      );
+    if (await this.arquivoRepository.temDocumentoForaDaFaseCorrente(current.id)) {
+      // Não diz quais nem por quê: podem ser Documentos que a pessoa não vê.
+      throw new ConflictException('Este Arquivo guarda itens que não deixam reabri-lo');
     }
-    return this.arquivoRepository.update(id, {
+    return this.arquivoRepository.update(current.id, {
       status: ARQUIVO_STATUS.ABERTO,
       dataEncerramento: null,
       encerradoPorId: null,
@@ -300,14 +336,54 @@ export class ArquivosService {
   }
 
   async remove(id: string, user: JwtPayload): Promise<void> {
-    await this.findOne(id, user);
+    const acesso = await this.contaAtual.acesso(user);
+    const arquivo = await this.carregarPara(() => ['REMOVER'], id, acesso);
+    if (await this.arquivoRepository.temDocumentoOculto(arquivo.id, acesso)) {
+      throw new ConflictException('Este Arquivo guarda itens que você não pode excluir');
+    }
     try {
-      await this.arquivoRepository.delete(id);
+      await this.arquivoRepository.delete(arquivo.id);
     } catch (error) {
-      if ((error as { code?: string }).code === '23503') {
+      if (codigoPg(error) === VIOLACAO_DE_CHAVE_ESTRANGEIRA) {
         throw new ConflictException('Este Arquivo tem Dossiês. Mova ou remova os Dossiês antes.');
       }
       throw error;
     }
   }
+}
+
+function exigir(acoes: readonly AcaoNoArquivo[], arquivo: ArquivoNoAcesso, acesso: Acesso): void {
+  exigirAcoes(acoes, {
+    pode: (acao) => podeNoArquivo(acesso, acao, arquivo),
+    mensagens: RECUSA,
+    inativo: estaInativo(acesso, arquivo.departamentoId),
+  });
+}
+
+function assertNadaEntraEmInativo(
+  acesso: Acesso,
+  pedidos: readonly DepartamentoAdicionalInput[],
+  atuais: readonly AdicionalNoAcesso[],
+): void {
+  if (entraEmInativo(acesso, pedidos, atuais)) throw new BadRequestException(RECUSA_DE_ITEM_NOVO);
+}
+
+// Cada parte do pedido, a sua permissão. O nível e os departamentos (com o tipo de cada um) enviados como
+// já estão não exigem nada.
+function acoesExigidas(
+  { nivelAcesso, departamentosAdicionais, ...dados }: UpdateArquivoInput,
+  atual: Arquivo,
+  adicionais: readonly AdicionalNoAcesso[],
+): readonly AcaoNoArquivo[] {
+  const mudaDepartamentos =
+    departamentosAdicionais !== undefined &&
+    !mesmosAdicionais(adicionaisPedidos(departamentosAdicionais ?? [], atual.departamentoId, adicionais), adicionais);
+  return acoesDoPedido(
+    [
+      [trazDados(dados), 'GERENCIAR_ARQUIVOS'],
+      [mudaDepartamentos, 'MUDAR_DEPARTAMENTOS'],
+      [mudaDeNivel(nivelAcesso, atual.nivelAcesso), 'GERENCIAR_NIVEL_ACESSO'],
+    ],
+    'GERENCIAR_ARQUIVOS',
+  );
 }

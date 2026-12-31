@@ -1,6 +1,6 @@
-# RED/GED: backlog funcional (para depois da parte visual)
+# RED/GED: backlog funcional
 
-**Situação:** adiado. Começa depois da spec visual. Registrado em 18/12/2026.
+**Situação:** em andamento. A parte visual foi entregue em 24/12/2026 e o bloco 1 também está entregue; os demais aguardam a vez.
 
 **Origem:** *Systa GED Pro: Especificação de ajustes RED e GED v1.0*. Os IDs (AV-01, EL-02...) são os do PDF. O vocabulário é o do [GLOSSARY.md](../../GLOSSARY.md).
 
@@ -16,7 +16,7 @@ A coluna "Hoje" foi conferida por leitura do código na branch `integration/spec
 
 | # | Bloco | Depende de | Por que nesta posição |
 |---|---|---|---|
-| 1 | Perfis e contexto de departamento | nada | Quase todos os outros blocos precisam de permissões por departamento |
+| 1 | Perfis e contexto de departamento (**entregue**) | nada | Quase todos os outros blocos precisam de permissões por departamento |
 | 2 | Auditoria | nada | As ações dos blocos 3 a 6 precisam ficar registradas |
 | 3 | Gestão documental (Avaliação, Recolhimento, Eliminação) | 1, 2 | É o núcleo do GED |
 | 4 | Detalhe do documento e Protocolo | 2 | Visualização e versões precisam de auditoria |
@@ -29,6 +29,8 @@ A coluna "Hoje" foi conferida por leitura do código na branch `integration/spec
 Cada bloco deve virar uma spec própria.
 
 ## 1. Perfis e contexto de departamento
+
+**Entregue.** A coluna "Hoje" desta tabela descreve o sistema antes da entrega. Das permissões de US-04, "montar listagem de eliminação" e "aprovar eliminação" entram com as telas, no bloco 3.
 
 | ID | O que fazer | Hoje |
 |---|---|---|
@@ -47,11 +49,11 @@ Cada bloco deve virar uma spec própria.
 | DP-04 | Responsável pelo departamento | Não há campo |
 | DP-05 | Departamento em uso só pode ser inativado; inativo não aparece na seleção nem recebe documentos | Há inativação; as demais regras estão incompletas |
 
-**Decisões em aberto**
-1. Quais permissões são por departamento e quais são globais?
-2. Como os usuários atuais migram para os perfis?
-3. O Administrador acessa documentos sigilosos automaticamente?
-4. O departamento selecionado limita também os administradores?
+**Decisões tomadas em 24/12/2026** (ver o [ADR 0006](../adr/0006-permissoes-por-perfil-e-departamento.md) e a spec do bloco)
+1. Há perfis da empresa (Administrador, Auditor) e perfis do departamento (Gestor documental, Protocolista, Consulta).
+2. Na migração, Admin vira Administrador e usuário comum vira Consulta em cada departamento que já tem.
+3. Ninguém acessa Sigilosos automaticamente, nem o Administrador nem a Systa.
+4. O Departamento ativo limita as telas de trabalho de todos, inclusive dos administradores.
 
 ## 2. Auditoria
 
@@ -186,6 +188,8 @@ Hoje: não existe nada deste fluxo.
 - **AQ-04:** o PDF só permite encerrar o Arquivo com todos os Dossiês encerrados. Hoje, encerrar o Arquivo encerra também os Dossiês abertos.
 - **DS-02:** o PDF aceita Documento de outra Classe com justificativa. Hoje o Documento sempre usa a Classe do Dossiê.
 
+**Verificar no começo do bloco:** Documento com Categoria no RED, mas sem Temporalidade, não conta prazo depois da troca para GED.
+
 **Decisão em aberto:** quem registra a data em que ocorreu um evento externo, como o trânsito em julgado?
 
 ## 8. Login e conta do usuário
@@ -194,7 +198,7 @@ Hoje: não existe nada deste fluxo.
 |---|---|---|
 | LG-04 | Verificação em duas etapas, obrigatória para administradores | Não existe |
 | LG-05 | Bloqueio temporário da conta após 5 tentativas, com registro na auditoria | Há limite de tentativas, sem bloqueio de conta |
-| MN-10 | Telas "Meu perfil" e "Alterar senha" | Não existem |
+| MN-10 | Telas "Minha conta" ("Meu perfil" no PDF) e "Alterar senha" | Não existem |
 
 **Decisões em aberto**
 1. Segundo fator por aplicativo, e-mail ou ambos? Como recuperar o acesso?
@@ -213,4 +217,4 @@ Hoje: não existe nada deste fluxo.
 1. O console da Systa é outra aplicação ou uma área restrita desta?
 2. A compra é paga no sistema ou só abre um pedido para a Systa?
 3. O que acontece quando o armazenamento contratado acaba?
-4. O PDF supõe SaaS compartilhado (P6); hoje há uma instância por cliente. Qual modelo vale?
+4. ~~SaaS compartilhado ou uma instância por cliente?~~ Uma instalação por empresa ([ADR 0005](../adr/0005-uma-instalacao-por-empresa.md)).

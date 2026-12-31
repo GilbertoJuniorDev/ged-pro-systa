@@ -1,8 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { EVENTO_INICIO, UNIDADE_PRAZO, DESTINACAO_FINAL } from '@ged/database';
 import type { Department } from '@ged/database';
-import type { Repository } from 'typeorm';
-import type { UserDepartmentsService } from '../user-departments/user-departments.service';
+import type { DataSource, Repository } from 'typeorm';
 import { ClassesService } from './classes.service';
 import type { ClasseRecord, IClasseRepository } from './interfaces/classe-repository.interface';
 import type {
@@ -65,7 +64,7 @@ function makeService(): ClassesService {
     classeRepository,
     temporalidadeRepository,
     {} as Repository<Department>,
-    {} as UserDepartmentsService,
+    {} as DataSource,
   );
 }
 
