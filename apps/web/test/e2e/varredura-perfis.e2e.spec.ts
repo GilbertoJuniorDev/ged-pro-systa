@@ -348,7 +348,7 @@ for (const modoUso of [MODO_USO.GED, MODO_USO.RED]) {
     }
     await confereAtos('pro', restrito, ['Baixar', 'Alterar classificação'], [excluir]);
     await confereAtos('con', restrito, ['Baixar'], []);
-    await confereDesvio('aud', `/documents/${restrito.id}`);
+    await confereRecusa('aud', rota, 'Documento não encontrado.');
 
     // Cada perfil que exclui, exclui o seu: no GED pede, no RED manda à Lixeira.
     for (const papel of ['adm', 'ges', 'pro'] as const) {
@@ -511,13 +511,14 @@ for (const modoUso of [MODO_USO.GED, MODO_USO.RED]) {
     expect(await status('con', 'GET', `${rota}/download`)).toBe(200);
     expect(await status('con', 'PATCH', rota, { nome: `${NOME} mudado` })).toBe(403);
     expect(await nomesNaLista(fin.id, 'con')).toContain(`${modoUso} sigiloso`);
-    await confereAtos('con', sigiloso, ['Baixar'], []);
+    // O Auditor, sem departamento, o abre pelo link, só para ler.
+    for (const papel of ['con', 'aud'] as const) await confereAtos(papel, sigiloso, ['Baixar'], []);
 
     expect(await status('ges', 'PATCH', rota, liberar(['ges']))).toBe(200);
     expect(await cadaUm(PAPEIS, 'GET', rota)).toEqual({ ...ninguem, ges: 200 });
     expect(await status('con', 'GET', `${rota}/download`)).toBe(404);
     expect(await status('aud', 'GET', `${rota}/download`)).toBe(404);
-    await confereRecusa('con', rota, 'Documento não encontrado.');
+    for (const papel of ['con', 'aud'] as const) await confereRecusa(papel, rota, 'Documento não encontrado.');
   });
 }
 

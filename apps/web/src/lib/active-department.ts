@@ -55,15 +55,15 @@ export function canWorkWithoutDepartment(session: DepartmentSelection): boolean 
 
 const DOCUMENTO_ROUTE = /^\/documents\/[0-9a-f]{8}-[0-9a-f-]{27}$/i;
 
-/** Sem nenhum em que trabalhar, mas com os itens de um inativo para consultar por link. */
-export function soConsultaInativo(session: DepartmentSelection): boolean {
-  return !session.departamentoAtivo && session.temDepartamentos !== true && session.veDepartamentoInativo === true;
-}
-
-/** O link de um item, para quem só tem os de um departamento inativo: abre sem Departamento ativo. */
-export function abreLinkDeInativo(session: DepartmentSelection, pathname: string, search: URLSearchParams): boolean {
-  if (!soConsultaInativo(session)) return false;
-  return DOCUMENTO_ROUTE.test(pathname) || (pathname === '/documents' && ['dossie', 'arquivo'].some((item) => search.get(item)));
+/**
+ * O link de um item, para quem não tem departamento em que trabalhar: abre sem Departamento ativo. O de um
+ * Documento, sempre: a pessoa pode ter sido liberada para ele, e quem diz é a API. O de um Dossiê ou Arquivo, só
+ * para quem tem os de um departamento inativo.
+ */
+export function abreLinkSemDepartamento(session: DepartmentSelection, pathname: string, search: URLSearchParams): boolean {
+  if (session.departamentoAtivo || session.temDepartamentos === true) return false;
+  if (DOCUMENTO_ROUTE.test(pathname)) return true;
+  return session.veDepartamentoInativo === true && pathname === '/documents' && ['dossie', 'arquivo'].some((item) => search.get(item));
 }
 
 /** A tela exige um Departamento ativo que a sessão não tem? */
@@ -74,7 +74,7 @@ export function needsDepartmentSelection(
 ): boolean {
   if (pathname === DEPARTMENT_SELECTION_ROUTE || session.departamentoAtivo) return false;
   if (canWorkWithoutDepartment(session) && isSettingsPath(pathname)) return false;
-  return !abreLinkDeInativo(session, pathname, search);
+  return !abreLinkSemDepartamento(session, pathname, search);
 }
 
 /**
