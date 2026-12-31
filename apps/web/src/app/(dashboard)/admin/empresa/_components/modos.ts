@@ -3,6 +3,8 @@ import { MODO_USO, PERMISSOES, type ModoUso } from '@ged/types';
 /** As que os perfis guardam no RED sem que apareçam, e que a troca põe em vigor. */
 export const PERMISSOES_SO_DO_GED = PERMISSOES.filter(({ modos }) => !modos.includes(MODO_USO.RED));
 
+const EM_LISTA = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
+
 interface ModoDescrito {
   readonly modo: ModoUso;
   readonly nome: string;
@@ -29,6 +31,7 @@ export const MODOS: readonly ModoDescrito[] = [
     regras: [
       'Classe obrigatória em Dossiês e Documentos avulsos',
       'Fases, prazos de guarda e Destinação',
+      'Avaliação, Transferência, Recolhimento e Eliminação controlada',
       'Exclusão só por erro de protocolo, com aprovação de outra pessoa',
     ],
   },
@@ -53,6 +56,6 @@ export const MUDANCAS_PARA_GED: readonly { readonly titulo: string; readonly tex
   },
   {
     titulo: 'Passa a valer',
-    texto: `Nos perfis que já as têm, ${PERMISSOES_SO_DO_GED.map(({ rotulo }) => `"${rotulo}"`).join(' e ')}. O RED guarda essas permissões sem mostrá-las.`,
+    texto: `Nos perfis que já as têm, ${EM_LISTA.format(PERMISSOES_SO_DO_GED.map(({ rotulo }) => `"${rotulo}"`))}. O RED guarda essas permissões sem mostrá-las.`,
   },
 ];
