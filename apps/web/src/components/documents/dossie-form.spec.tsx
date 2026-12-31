@@ -69,9 +69,9 @@ function entrar(user: Record<string, unknown> = {}): void {
   });
 }
 
-async function abrir(janela: ReactElement, permissoes?: readonly PermissaoDoDepartamento[]): Promise<void> {
+async function abrir(janela: ReactElement, permissoes?: readonly PermissaoDoDepartamento[], outros = [RH]): Promise<void> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}>{janela}</QueryClientProvider>, comPerfil(perfilCom([{ ...FIN, ...(permissoes && { permissoes }) }, RH])));
+  render(<QueryClientProvider client={client}>{janela}</QueryClientProvider>, comPerfil(perfilCom([{ ...FIN, ...(permissoes && { permissoes }) }, ...outros])));
   await waitFor(() => expect(client.isFetching()).toBe(0));
 }
 
@@ -219,9 +219,16 @@ describe('Vincular dossiê, dentro de um Arquivo', () => {
     ['de outro departamento e encerrado', { ...DO_RH, id: ARQUIVO.id, status: 'ENCERRADO' }, /Só Recursos Humanos/],
   ])('should explain why an Arquivo %s takes no Dossiê', async (_, arquivo, motivo) => {
     respostas[`/arquivos/${ARQUIVO.id}`] = arquivo;
-    await abrir(<ArquivoPanel arquivoId={ARQUIVO.id} />);
+    await abrir(<ArquivoPanel arquivoId={ARQUIVO.id} />, undefined, []);
 
     expect(await screen.findByText(motivo)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Vincular dossiê' })).not.toBeInTheDocument();
+  });
+
+  it('should only say whose Arquivo it is to who also has a perfil in the owner', async () => {
+    await abrir(<ArquivoPanel arquivoId={DO_RH.id} />);
+
+    expect(await screen.findByText('Este arquivo é de outro departamento: Recursos Humanos.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Vincular dossiê' })).not.toBeInTheDocument();
   });
 });
