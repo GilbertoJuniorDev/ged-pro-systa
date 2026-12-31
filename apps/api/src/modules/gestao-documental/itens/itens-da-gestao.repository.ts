@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, type EntityManager, type ObjectLiteral } from 'typeorm';
-import { Avaliacao, DESTINACAO_FINAL, DOCUMENT_FASE, Document, Dossie } from '@ged/database';
+import { Avaliacao, DESTINACAO_FINAL, DOCUMENT_FASE, Document, Dossie, NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 import { DECISAO_AVALIACAO, TIPO_ITEM, type ItemRef } from '@ged/types';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
-import type { Acesso } from '../../acesso/acesso';
+import { temNoDepartamento, type Acesso } from '../../acesso/acesso';
 import { arquivosVisiveisSql, podeNoDossie } from '../../acesso/acesso-ao-arquivo-e-dossie';
 import { documentosVisiveisSql } from '../../acesso/acesso-ao-documento';
 import {
@@ -42,10 +42,17 @@ export interface PaginaDeItensDaGestao {
   readonly limit: number;
 }
 
+export interface DocumentoNoRetrato {
+  readonly id: string;
+  readonly nivelAcesso: NivelAcesso;
+}
+
 export interface IItensDaGestaoRepository {
   pagina(consulta: ConsultaDeItens, acesso: Acesso): Promise<PaginaDeItensDaGestao>;
   /** Na ordem pedida. O que não existe, está na Lixeira ou a pessoa não vê fica de fora. */
   carregar(manager: EntityManager, refs: readonly ItemRef[], acesso: Acesso): Promise<ItemDaGestao[]>;
+  /** Dos Documentos guardados na cópia de um ato, os que a pessoa pode ver, também os que já saíram do Acervo. */
+  visiveisNoRetrato(documentos: readonly DocumentoNoRetrato[], departamentoId: string, acesso: Acesso): Promise<ReadonlySet<string>>;
   /** Nada nestes itens muda, nem entra neles, até o fim da transação. Chame antes de `carregar`. */
   travar(manager: EntityManager, refs: readonly ItemRef[]): Promise<void>;
 }
@@ -194,6 +201,24 @@ export class ItensDaGestaoRepository implements IItensDaGestaoRepository {
         classe: documento.dossie ? documento.dossie.classe : documento.classe, documentos: [documento],
       }];
     });
+  }
+
+  async visiveisNoRetrato(
+    documentos: readonly DocumentoNoRetrato[],
+    departamentoId: string,
+    acesso: Acesso,
+  ): Promise<ReadonlySet<string>> {
+    const { sql, parametros } = documentosVisiveisSql(acesso);
+    const linhas = await this.consultar<{ id: string; ve: boolean }>(
+      this.dataSource.manager,
+      `SELECT document.id, (${sql}) IS TRUE AS ve FROM documents document WHERE document.id = ANY(:ids)`,
+      { ...parametros, ids: documentos.map(({ id }) => id) },
+    );
+    const agora = new Map(linhas.map(({ id, ve }) => [id, ve]));
+    // O que saiu do Acervo não tem mais liberações: vale o Nível que tinha no ato.
+    const via = ({ nivelAcesso }: DocumentoNoRetrato): boolean =>
+      nivelAcesso !== NIVEL_ACESSO.SIGILOSO || temNoDepartamento(acesso, 'ACESSAR_SIGILOSOS', departamentoId);
+    return new Set(documentos.filter((documento) => agora.get(documento.id) ?? via(documento)).map(({ id }) => id));
   }
 
   private async visiveis(manager: EntityManager, documentos: readonly Document[], acesso: Acesso): Promise<ReadonlySet<string>> {

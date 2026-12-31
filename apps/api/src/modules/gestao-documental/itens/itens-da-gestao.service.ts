@@ -15,7 +15,13 @@ import { RECUSA_SO_LEITURA, temNoDepartamento, type Acesso } from '../../acesso/
 import { ContaAtualService } from '../../acesso/conta-atual.service';
 import { travarDepartamentos } from '../../acesso/departamento-de-destino';
 import { nomeDoItem, type ItemDaGestao, type PrazoDoItem } from './item-da-gestao';
-import { chaveDe, ITENS_DA_GESTAO_REPOSITORY, type ConsultaDeItens, type IItensDaGestaoRepository } from './itens-da-gestao.repository';
+import {
+  chaveDe,
+  ITENS_DA_GESTAO_REPOSITORY,
+  type ConsultaDeItens,
+  type DocumentoNoRetrato,
+  type IItensDaGestaoRepository,
+} from './itens-da-gestao.repository';
 import { exigirTodos, naoEncontrados, recusado, type ItemRecusado } from './recusa-do-lote';
 
 /** O que uma tela mostra de um item, além do que é igual em todas. */
@@ -65,6 +71,10 @@ export class ItensDaGestaoService {
   async listar(consulta: ConsultaDeItens, acesso: Acesso, naTela: (item: ItemDaGestao) => NaTela): Promise<PaginaDeItens> {
     const { itens, total, page, limit } = await this.repository.pagina(consulta, acesso);
     return { data: itens.map((item) => paraDto(item, naTela(item))), total, page, limit };
+  }
+
+  visiveisNoRetrato(documentos: readonly DocumentoNoRetrato[], departamentoId: string, acesso: Acesso): Promise<ReadonlySet<string>> {
+    return this.repository.visiveisNoRetrato(documentos, departamentoId, acesso);
   }
 
   /** Trava os itens, confere que a pessoa pode agir em todos e grava. Falhou um, nada fica. */

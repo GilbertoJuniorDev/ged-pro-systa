@@ -58,9 +58,12 @@ import { CreateArquivoUseCase } from '@/modules/arquivos/use-cases/create-arquiv
 import { ClassificarDocumentosController } from '@/modules/classificar-documentos/classificar-documentos.controller';
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
 import { ClassificarEmLoteUseCase } from '@/modules/classificar-documentos/use-cases/classificar-em-lote.use-case';
+import { AtosController } from '@/modules/gestao-documental/atos/atos.controller';
+import { AtosService } from '@/modules/gestao-documental/atos/atos.service';
 import { AvaliacaoController } from '@/modules/gestao-documental/avaliacao/avaliacao.controller';
 import { AvaliacaoService } from '@/modules/gestao-documental/avaliacao/avaliacao.service';
 import { ITENS_DA_GESTAO_REPOSITORY, type ConsultaDeItens } from '@/modules/gestao-documental/itens/itens-da-gestao.repository';
+import { NumeracaoRepository } from '@/modules/gestao-documental/numeracao.repository';
 import { ItensDaGestaoService } from '@/modules/gestao-documental/itens/itens-da-gestao.service';
 import { DashboardController } from '@/modules/dashboard/dashboard.controller';
 import { DashboardService } from '@/modules/dashboard/dashboard.service';
@@ -147,6 +150,7 @@ export class AppDeDocumentos {
         DocumentsController,
         ClassificarDocumentosController,
         AvaliacaoController,
+        AtosController,
         DossiesController,
         ArquivosController,
         DashboardController,
@@ -164,6 +168,8 @@ export class AppDeDocumentos {
         ClassificarDocumentosService,
         ClassificarEmLoteUseCase,
         AvaliacaoService,
+        AtosService,
+        NumeracaoRepository,
         ItensDaGestaoService,
         {
           // Quais são os itens, e os atos sobre eles, só o Postgres prova: `test/db`.
@@ -173,6 +179,7 @@ export class AppDeDocumentos {
               this.consultas(consulta);
               return Promise.resolve({ itens: [], total: 0, page: 1, limit: 20 });
             },
+            visiveisNoRetrato: () => Promise.resolve(new Set()),
           },
         },
         DossiesService,

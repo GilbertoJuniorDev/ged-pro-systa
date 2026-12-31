@@ -1,4 +1,6 @@
+import { Ato } from '@ged/database';
 import { AppDeDocumentos } from '../fakes/app-de-documentos';
+import { lerPdf } from '../fakes/texto-do-pdf';
 import { DEPARTAMENTOS } from '../fixtures/acesso-aos-documentos';
 
 const DONO = DEPARTAMENTOS.dono;
@@ -29,9 +31,28 @@ describe('Gestão documental, os pedidos (integration)', () => {
     ['uma data com hora', 'post', '/avaliacao', { itens: ITENS, decisao: 'PRORROGAR', justificativa: 'x', prorrogadoAte: '2099-02-03T10:00:00Z' }],
     ['um campo a mais', 'post', '/avaliacao', { itens: ITENS, decisao: 'ELIMINAR', decididoPor: ID }],
     ['um envio sem motivo', 'post', '/avaliacao/envios', { documentId: ID, motivo: '   ' }],
+    ['atos sem o tipo', ...lista(`/atos?departamentoId=${DONO}`)],
+    ['itens de um tipo de ato que não existe', ...lista(`/atos/itens?departamentoId=${DONO}&tipo=ELIMINACAO`)],
+    ['uma Classe malformada', ...lista(`/atos/itens?departamentoId=${DONO}&tipo=TRANSFERENCIA&classeId=1`)],
+    ['um ato sem itens', 'post', '/atos', { departamentoId: DONO, tipo: 'TRANSFERENCIA', itens: [] }],
+    ['uma justificativa longa demais', 'post', '/atos', { departamentoId: DONO, tipo: 'TRANSFERENCIA', itens: ITENS, justificativa: 'x'.repeat(1001) }],
+    ['um PDF de um id malformado', ...lista('/atos/1/pdf')],
     ['manter um id malformado', 'delete', '/avaliacao/envios/1', {}],
   ] as const)('should answer 400 to %s', async (_caso, metodo, caminho, corpo) => {
     await app.pedir(metodo, caminho, 'gestor no dono').send(corpo).expect(400);
+  });
+
+  it('should deliver the Guia as a PDF file to download', async () => {
+    const ato = app.banco.inserir(Ato, {
+      tipo: 'TRANSFERENCIA', ano: 2026, sequencia: 7, departamentoId: DONO, departamentoNome: 'Financeiro',
+      registradoPorNome: 'Ana', registradoEm: new Date('2026-12-31T12:00:00Z'), itens: [],
+    });
+
+    const { body, headers } = await app.pedir('get', `/atos/${ato.id}/pdf`, 'gestor no dono').responseType('blob').expect(200);
+
+    expect(headers['content-type']).toBe('application/pdf');
+    expect(headers['content-disposition']).toBe('attachment; filename="guia-de-transferencia-07-2026.pdf"');
+    expect(lerPdf(body).texto).toContain('Guia de Transferência nº 07/2026');
   });
 
   it('should exist only in the GED', async () => {
@@ -39,5 +60,6 @@ describe('Gestão documental, os pedidos (integration)', () => {
 
     await app.pedir('get', `/avaliacao?departamentoId=${DONO}&aba=ELIMINACAO`, 'gestor no dono').expect(403);
     await app.pedir('post', '/avaliacao', 'gestor no dono').send({ itens: ITENS, decisao: 'ELIMINAR' }).expect(403);
+    await app.pedir('get', `/atos/${ID}/pdf`, 'gestor no dono').expect(403);
   });
 });
