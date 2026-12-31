@@ -57,12 +57,16 @@ export function ConfidentialitySection({
   const isSigiloso = value.nivelAcesso === NIVEL_ACESSO.SIGILOSO;
 
   // Trocar de nível zera as liberações do anterior e o que é só do Público, como faz a API. O Sigiloso
-  // já nasce com quem não pode ficar de fora por engano: quem o está fechando e quem o protocolou.
+  // já nasce com quem não pode ficar de fora por engano: quem o está fechando, se o perfil não o abre para
+  // ele, e quem o protocolou.
   function handleLevelChange(next: string) {
     if (!isNivelAcesso(next)) return;
     const staysPublico = next === NIVEL_ACESSO.PUBLICO;
     const autorAtivo = opcoes.data?.pessoas.some(({ id }) => id === autor?.id) ?? true;
-    const incluidos = [user?.id, autorAtivo ? autor?.id : undefined].filter((id): id is string => !!id);
+    const euAbro = opcoes.data?.abremSigilosos.some(({ id }) => id === user?.id) ?? false;
+    const incluidos = [user?.id, autorAtivo ? autor?.id : undefined]
+      .filter((id): id is string => !!id)
+      .filter((id) => !(euAbro && id === user?.id));
     onChange({
       ...value,
       nivelAcesso: next,
@@ -85,7 +89,8 @@ export function ConfidentialitySection({
           onValueChange={handleLevelChange}
           options={LEVEL_OPTIONS}
           placeholder="Selecione o nível de acesso"
-          disabled={!canManage}
+          // Só com as opções se sabe quem já abre os Sigilosos.
+          disabled={!canManage || opcoes.isPending}
           error={canManage && !!errors?.nivelAcesso}
         />
         {canManage && errors?.nivelAcesso && (

@@ -131,9 +131,9 @@ export function DocumentsTable({
         actions={(doc) =>
           rowActions({
             abrir: `/documents/${doc.id}`,
-            baixar: doc.acoes?.includes('BAIXAR') &&
+            baixar: doc.acoes.includes('BAIXAR') &&
               (() => downloadDocument.mutate({ id: doc.id, filename: doc.arquivoNome })),
-            editar: doc.acoes?.includes('EDITAR_DOCUMENTOS') && (() => setJanela({ tipo: 'editar', doc })),
+            editar: doc.acoes.includes('EDITAR_DOCUMENTOS') && (() => setJanela({ tipo: 'editar', doc })),
             outras: [
               soMudaAClasse(doc) && {
                 label: rotuloAlterarClassificacao(doc, isGed),
@@ -142,7 +142,7 @@ export function DocumentsTable({
               },
             ],
             // No GED a exclusão direta não existe: o menu pede a exclusão, que outro usuário aprova.
-            excluir: doc.acoes?.includes('EXCLUIR') &&
+            excluir: doc.acoes.includes('EXCLUIR') &&
               !doc.exclusaoPendente && {
                 label: isGed ? 'Pedir exclusão' : 'Excluir',
                 onSelect: () => setJanela({ tipo: 'excluir', doc }),

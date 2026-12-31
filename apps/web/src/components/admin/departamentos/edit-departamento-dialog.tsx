@@ -9,6 +9,7 @@ import { useUpdateDepartment } from '@/hooks/use-departments';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog } from '@/components/ui/dialog';
+import { quantos } from '@/lib/quantos';
 import { DepartamentoFields } from './departamento-fields';
 import { departamentoSchema, type DepartamentoFormData } from './departamento-schema';
 
@@ -116,7 +117,7 @@ export function InativarDescricao({ departamento, isActiveDepartment, hasOther }
   const documentos =
     documentosCount === 0
       ? 'nenhum documento que você possa ver'
-      : `${documentosCount.toLocaleString('pt-BR')} ${documentosCount === 1 ? 'documento' : 'documentos'} que você pode ver`;
+      : `${quantos(documentosCount, 'documento', 'documentos')} que você pode ver`;
 
   return (
     <>

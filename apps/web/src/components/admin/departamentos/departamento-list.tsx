@@ -3,18 +3,12 @@
 import { useState } from 'react';
 import { Building2, Pencil, Trash2 } from 'lucide-react';
 import type { DepartmentListItemDto } from '@/types';
-import { useActiveDepartment } from '@/hooks/use-active-department';
-import {
-  departamentoEmUso,
-  useDeleteDepartment,
-  useDepartments,
-  useUpdateDepartment,
-} from '@/hooks/use-departments';
+import { useDepartments } from '@/hooks/use-departments';
 import { DepartmentIcon } from '@/components/departments/department-icon';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ListTable } from '@/components/ui/list-table';
 import { AtivoBadge } from '../ativo-badge';
-import { EditDepartamentoDialog, InativarDescricao } from './edit-departamento-dialog';
+import { EditDepartamentoDialog } from './edit-departamento-dialog';
+import { RemoverDepartamento } from './remover-departamento';
 
 interface StatTileProps {
   label: string;
@@ -106,66 +100,5 @@ export function DepartamentoList() {
         <RemoverDepartamento departamento={deleteTarget} onClose={() => setDeleteTarget(null)} />
       )}
     </>
-  );
-}
-
-interface RemoverProps {
-  readonly departamento: DepartmentListItemDto;
-  readonly onClose: () => void;
-}
-
-/** Pergunta se remove. Se o departamento está em uso, diz o que há nele e oferece inativar. */
-function RemoverDepartamento({ departamento, onClose }: RemoverProps) {
-  const remove = useDeleteDepartment();
-  const update = useUpdateDepartment();
-  const { departmentId: activeId, departments } = useActiveDepartment();
-  const nome = <span className="font-medium text-foreground">&quot;{departamento.nome}&quot;</span>;
-
-  if (!departamentoEmUso(remove.error)) {
-    return (
-      <ConfirmDialog
-        title="Remover departamento?"
-        description={<>O departamento {nome} será removido.</>}
-        confirmLabel="Remover"
-        pendingLabel="Removendo…"
-        tone="danger"
-        isPending={remove.isPending}
-        onConfirm={() => remove.mutate(departamento.id, { onSuccess: onClose })}
-        onCancel={onClose}
-      />
-    );
-  }
-
-  const recusa = <p className="mb-2">{remove.error.message}</p>;
-  return departamento.isActive ? (
-    <ConfirmDialog
-      title="Inativar em vez de remover?"
-      description={
-        <>
-          {recusa}
-          <InativarDescricao
-            departamento={departamento}
-            isActiveDepartment={departamento.id === activeId}
-            hasOther={departments.some(({ id }) => id !== departamento.id)}
-          />
-        </>
-      }
-      confirmLabel="Inativar"
-      pendingLabel="Inativando…"
-      tone="danger"
-      isPending={update.isPending}
-      onConfirm={() => update.mutate({ id: departamento.id, payload: { isActive: false } }, { onSuccess: onClose })}
-      onCancel={onClose}
-    />
-  ) : (
-    <ConfirmDialog
-      title="Não é possível remover"
-      description={<>{recusa}<p>Ele já está inativo.</p></>}
-      confirmLabel="Entendi"
-      pendingLabel="Entendi"
-      isPending={false}
-      onConfirm={onClose}
-      onCancel={onClose}
-    />
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import type { UseFormReturn } from 'react-hook-form';
+import { CONVITE_VALIDADE_DIAS } from '@ged/types';
 import { InfoNote } from '@/components/ui/info-note';
 import type { CreateUserFormData } from './create-user-schema';
 
@@ -37,7 +38,7 @@ export function CreateUserDadosAcesso({ form }: Props) {
 
       <InfoNote>
         <p>
-          A pessoa recebe neste e-mail um Convite para criar a própria senha. O link vale por 7 dias, uma vez só.
+          A pessoa recebe neste e-mail um Convite para criar a própria senha. O link vale por {CONVITE_VALIDADE_DIAS} dias, uma vez só.
           Confira o endereço: ele não muda depois.
         </p>
       </InfoNote>

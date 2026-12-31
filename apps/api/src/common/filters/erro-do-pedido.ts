@@ -1,6 +1,7 @@
 import { BadRequestException, HttpException } from '@nestjs/common';
 import { Error as MongooseError } from 'mongoose';
 import { QueryFailedError } from 'typeorm';
+import { codigoPg, VIOLACAO_DE_CHAVE_ESTRANGEIRA } from '../database/codigo-pg';
 
 /** Recusas do Postgres ao valor recebido, e não à consulta: a validação da rota o deixou passar. */
 const VALORES_RECUSADOS: ReadonlySet<unknown> = new Set([
@@ -13,7 +14,6 @@ const VALORES_RECUSADOS: ReadonlySet<unknown> = new Set([
   '22P05', // o mesmo, dentro de um JSON
   '23502', // nulo onde não se aceita
 ]);
-const REFERENCIA_QUE_NAO_EXISTE = '23503';
 const VALOR_RECUSADO = 'Um dos valores enviados não é aceito. Confira os dados e tente de novo.';
 
 /**
@@ -37,11 +37,10 @@ function ehErroDoPedido(erro: unknown): erro is Error & { readonly status: numbe
 function recusaDoBanco(erro: unknown): string | undefined {
   if (erro instanceof MongooseError.CastError) return VALOR_RECUSADO;
   if (!(erro instanceof QueryFailedError)) return undefined;
-  const { driverError, query } = erro;
-  const code: unknown = 'code' in driverError ? driverError.code : undefined;
+  const code = codigoPg(erro);
   if (VALORES_RECUSADOS.has(code)) return VALOR_RECUSADO;
   // Num DELETE, o mesmo código diz que o item removido está em uso.
-  if (code === REFERENCIA_QUE_NAO_EXISTE && !query.startsWith('DELETE')) {
+  if (code === VIOLACAO_DE_CHAVE_ESTRANGEIRA && !erro.query.startsWith('DELETE')) {
     return 'Um dos itens escolhidos não existe mais. Atualize a página e tente de novo.';
   }
   return undefined;

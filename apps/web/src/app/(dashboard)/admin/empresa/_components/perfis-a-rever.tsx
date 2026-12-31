@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { InfoNote } from '@/components/ui/info-note';
 import { usePerfis } from '@/hooks/use-perfis';
+import { quantos } from '@/lib/quantos';
 import { PERMISSOES_SO_DO_GED } from './modos';
 
 /** Os perfis em que a troca põe alguma permissão em vigor. No RED, só aqui elas aparecem. */
@@ -30,7 +31,7 @@ export function PerfisARever() {
           {guardadas.map(({ id, nome, pessoas, nomes }) => (
             <li key={id}>
               <span className="font-medium">{nome}</span> (
-              {pessoas === 0 ? 'ninguém' : `${pessoas.toLocaleString('pt-BR')} ${pessoas === 1 ? 'pessoa' : 'pessoas'}`}
+              {pessoas === 0 ? 'ninguém' : quantos(pessoas, 'pessoa', 'pessoas')}
               ): {nomes}
             </li>
           ))}

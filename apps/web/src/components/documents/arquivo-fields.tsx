@@ -3,9 +3,8 @@
 import type { ComponentProps } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import type { ResponsavelArquivoDto } from '@/types';
-import { useDepartamentosParaCompartilhar, useResponsaveisArquivo } from '@/hooks/use-arquivos';
+import { useDepartamentosParaCompartilhar } from '@/hooks/use-arquivos';
 import { useModoUso } from '@/hooks/use-modo-uso';
-import { Combobox } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
 import { FormSection } from '@/components/ui/form-section';
 import { LABEL_CLASS } from '@/components/ui/form-styles';
@@ -15,6 +14,7 @@ import type { ArquivoFormData, LocalSalvo } from './arquivo-form';
 import { DepartamentosAdicionaisField, DepartamentosAdicionaisSomenteLeitura } from './departamentos-adicionais-field';
 import { NivelAcessoField } from './nivel-acesso-field';
 import { NomeDescricaoFields } from './nome-descricao-fields';
+import { ResponsavelField } from './responsavel-field';
 import { SuporteLocalFields } from './suporte-local-fields';
 
 /** O que a pessoa pode mudar; o resto ela só lê. */
@@ -126,43 +126,5 @@ function AdicionaisField(props: AdicionaisFieldProps) {
       departamentos={departamentos}
       explicacao="Leitura: só ver. Edição: também editar, encerrar e reabrir, para quem gerencia os arquivos desse departamento."
     />
-  );
-}
-
-interface ResponsavelFieldProps {
-  readonly form: UseFormReturn<ArquivoFormData>;
-  readonly atual: ResponsavelArquivoDto | null;
-}
-
-/** À parte porque só busca as opções para quem pode editar os dados. */
-function ResponsavelField({ form: { control }, atual }: ResponsavelFieldProps) {
-  const { data: responsaveis = [] } = useResponsaveisArquivo();
-  const foraDaLista = atual && !responsaveis.some((r) => r.id === atual.id);
-
-  return (
-    <div className="min-w-0">
-      <label className={LABEL_CLASS} htmlFor="arquivo-responsavel">
-        Responsável
-      </label>
-      <Controller
-        name="responsavelId"
-        control={control}
-        render={({ field }) => (
-          <Combobox
-            id="arquivo-responsavel"
-            value={field.value}
-            onValueChange={field.onChange}
-            options={[
-              { value: '', label: 'Sem responsável' },
-              ...[...responsaveis, ...(foraDaLista ? [atual] : [])].map((r) => ({
-                value: r.id,
-                label: r.nome,
-              })),
-            ]}
-            placeholder="Selecionar responsável…"
-          />
-        )}
-      />
-    </div>
   );
 }

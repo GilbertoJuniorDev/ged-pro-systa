@@ -6,15 +6,15 @@ import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-depar
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArquivosList } from '../arquivos/arquivos-list';
 import { AvisoDepartamentoInativo } from '../aviso-departamento-inativo';
+import { AvisoOutroDepartamento } from '../aviso-outro-departamento';
 import { ArquivoPanel } from './arquivo-panel';
 import { AvulsosPanel } from './avulsos-panel';
-import { DocumentosGuardados } from './conteudo-de-inativo';
+import { DocumentosGuardados } from './conteudo-guardado';
 import { DocumentsList } from './documents-list';
 import { DossieDocumentsPanel } from './dossie-documents-panel';
 import { DossiesList } from './dossies-list';
 import { ExplorerSearch } from './explorer-search';
 import { ExplorerTabs } from './explorer-tabs';
-import { OutroDepartamentoNotice } from './outro-departamento-notice';
 
 export function DocumentsExplorer() {
   const { params, mode } = useExplorerParams();
@@ -39,7 +39,10 @@ export function DocumentsExplorer() {
             <DocumentosGuardados dossieId={dossie.id} />
           </>
         ) : dossie && dossie.departamentoId !== departmentId ? (
-          <OutroDepartamentoNotice item="Este dossiê" departamentoId={dossie.departamentoId} />
+          <>
+            <AvisoOutroDepartamento item="Este dossiê" departamento={nomeDoDepartamento(dossie.departamentoId)} />
+            <DocumentosGuardados dossieId={dossie.id} />
+          </>
         ) : (
           <DossieDocumentsPanel dossieId={params.dossie} />
         )

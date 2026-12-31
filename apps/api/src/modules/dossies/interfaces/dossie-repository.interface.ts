@@ -1,5 +1,8 @@
+import type { EntityManager } from 'typeorm';
 import type { Dossie, DossieStatus, NivelAcesso } from '@ged/database';
 import type { Acesso } from '../../acesso/acesso';
+
+export const DOSSIE_REPOSITORY = 'DOSSIE_REPOSITORY';
 
 export interface CreateDossieData {
   readonly nome: string;
@@ -60,15 +63,16 @@ export interface IDossieRepository {
   count(filter: ConsultaDeDossies): Promise<number>;
   findById(id: string): Promise<Dossie | null>;
   create(data: CreateDossieData): Promise<Dossie>;
-  update(id: string, data: UpdateDossieData): Promise<Dossie>;
+  // Com `manager`, na transação dele.
+  update(id: string, data: UpdateDossieData, manager?: EntityManager): Promise<Dossie>;
   // Exclui o Dossiê e, na mesma transação, devolve os seus documentos à fila Classificar
   // documentos: sem Dossiê, sem Classe e sem a versão de Temporalidade que vinha dele.
   // `semClasseDesde`: dia em que os documentos perdem a Classe do Dossiê; `null` se ele não tinha.
   delete(id: string, semClasseDesde: Date | null): Promise<void>;
   // Troca a Classe do Dossiê e fixa nos seus documentos a versão de Temporalidade
-  // informada (a vigente da nova Classe), numa única transação. A versão do próprio
+  // informada (a vigente da nova Classe), numa única transação (a de `manager`, se vier). A versão do próprio
   // Dossiê volta a nula: ela só é fixada no encerramento.
-  reclassificar(id: string, classeId: string, temporalidadeId: string | null): Promise<void>;
+  reclassificar(id: string, classeId: string, temporalidadeId: string | null, manager?: EntityManager): Promise<void>;
   // Algum documento do Dossiê já saiu da Fase Corrente (Intermediária ou Permanente)?
   temDocumentoForaDaFaseCorrente(id: string): Promise<boolean>;
   // Algum documento do Dossiê, mesmo na Lixeira, que a pessoa não vê?

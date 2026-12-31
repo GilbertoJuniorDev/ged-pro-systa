@@ -13,6 +13,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { HttpRequest } from '../../common/interfaces/http-request.interface';
 import type { User, UserDepartment } from '@ged/database';
 import type { AuditAction, JwtPayload } from '@ged/types';
@@ -50,6 +51,8 @@ function acaoDaMudanca({ anterior, novo }: MudancaDePerfil): AuditAction {
   return novo === null ? 'RETIRAR_PERFIL' : 'TROCAR_PERFIL';
 }
 
+@ApiTags('users')
+@ApiBearerAuth()
 @Controller('users')
 @ExigePermissao('GERENCIAR_USUARIOS_PERFIS')
 @UseGuards(JwtAuthGuard)
@@ -64,6 +67,9 @@ export class UsersController {
   ) {}
 
   @Get()
+  @ApiOperation({ summary: 'Listar os usuários, com os perfis de cada um' })
+  @ApiResponse({ status: 200, description: 'Usuários' })
+  @ApiResponse({ status: 403, description: 'Falta a permissão "Gerenciar usuários e perfis"' })
   async findAll(@CurrentUser() currentUser: JwtPayload): Promise<UserResponseDto[]> {
     const users = await this.usersService.findAll(currentUser);
     const departmentsByUser = await this.userDepartmentsService.findByUserIds(
@@ -73,6 +79,10 @@ export class UsersController {
   }
 
   @Post()
+  @ApiOperation({ summary: 'Cadastrar um usuário e enviar o Convite' })
+  @ApiResponse({ status: 201, description: 'Usuário criado; `convite` diz se o e-mail saiu' })
+  @ApiResponse({ status: 403, description: 'Falta a quem cadastra uma das permissões dos perfis dados' })
+  @ApiResponse({ status: 409, description: 'Já existe um usuário com o e-mail ou o CPF' })
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Req() req: HttpRequest,
@@ -91,6 +101,11 @@ export class UsersController {
   }
 
   @Post(':id/convite')
+  @ApiOperation({ summary: 'Gerar outro Convite e enviá-lo, no lugar do anterior' })
+  @ApiResponse({ status: 200, description: 'Usuário; `convite` diz se o e-mail saiu' })
+  @ApiResponse({ status: 403, description: 'Falta a permissão, ou uma das permissões dos perfis da pessoa' })
+  @ApiResponse({ status: 404, description: 'Usuário não encontrado' })
+  @ApiResponse({ status: 409, description: 'A pessoa já aceitou o Convite, ou está desativada' })
   @HttpCode(HttpStatus.OK)
   async reenviarConvite(
     @Req() req: HttpRequest,
@@ -103,6 +118,10 @@ export class UsersController {
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Buscar um usuário por ID' })
+  @ApiResponse({ status: 200, description: 'Usuário encontrado' })
+  @ApiResponse({ status: 403, description: 'Falta a permissão "Gerenciar usuários e perfis"' })
+  @ApiResponse({ status: 404, description: 'Usuário não encontrado' })
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: JwtPayload,
@@ -113,6 +132,11 @@ export class UsersController {
   }
 
   @Patch(':id')
+  @ApiOperation({ summary: 'Mudar o nome e os perfis de um usuário' })
+  @ApiResponse({ status: 200, description: 'Usuário atualizado' })
+  @ApiResponse({ status: 403, description: 'Falta a quem altera uma das permissões dos perfis que mudam' })
+  @ApiResponse({ status: 404, description: 'Usuário não encontrado' })
+  @ApiResponse({ status: 409, description: 'A empresa ficaria sem nenhum Administrador ativo' })
   async update(
     @Req() req: HttpRequest,
     @Param('id', ParseUUIDPipe) id: string,
@@ -132,15 +156,36 @@ export class UsersController {
   }
 
   @Patch(':id/status')
+  @ApiOperation({ summary: 'Ativar ou desativar um usuário' })
+  @ApiResponse({ status: 200, description: 'Usuário atualizado' })
+  @ApiResponse({ status: 403, description: 'Falta a permissão, ou uma das permissões dos perfis da pessoa' })
+  @ApiResponse({ status: 404, description: 'Usuário não encontrado' })
+  @ApiResponse({ status: 400, description: 'É a própria conta, ou a de um Super Admin' })
+  @ApiResponse({ status: 409, description: 'A empresa ficaria sem nenhum Administrador ativo' })
   async setActive(
+    @Req() req: HttpRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ToggleUserStatusDto,
     @CurrentUser() currentUser: JwtPayload,
   ): Promise<UserResponseDto> {
-    return this.responder(await this.usersService.setActive(id, dto.isActive, currentUser.sub));
+    const userBefore = await this.usersService.findById(id);
+    const dadosAnteriores = userBefore && dadosAuditados(userBefore);
+    const user = await this.usersService.setActive(id, dto.isActive, currentUser.sub);
+    this.registrar(req, currentUser, user.id, {
+      acao: 'ATUALIZAR_USUARIO',
+      dadosAnteriores,
+      dadosNovos: dadosAuditados(user),
+    });
+    return this.responder(user);
   }
 
   @Delete(':id')
+  @ApiOperation({ summary: 'Excluir um usuário' })
+  @ApiResponse({ status: 204, description: 'Usuário excluído' })
+  @ApiResponse({ status: 403, description: 'Falta a permissão, ou uma das permissões dos perfis da pessoa' })
+  @ApiResponse({ status: 404, description: 'Usuário não encontrado' })
+  @ApiResponse({ status: 400, description: 'É a própria conta, a de um Super Admin ou uma com ações na Auditoria' })
+  @ApiResponse({ status: 409, description: 'A empresa ficaria sem nenhum Administrador ativo' })
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @Req() req: HttpRequest,

@@ -12,25 +12,22 @@ import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { User, RefreshToken, PasswordResetToken } from '@ged/database';
 import type { AuthTokensResponse } from '@ged/types';
+import { CUSTO_DO_BCRYPT } from '../../common/seguranca/custo-do-bcrypt';
+import { resumoDoSegredo } from '../../common/seguranca/resumo-do-segredo';
 import { UsersService } from '../users/users.service';
 import { enderecoDaWeb } from '../../config/endereco-da-web';
 import { codigoDaFalha } from '../mail/codigo-da-falha';
 import { MailService } from '../mail/mail.service';
 
-/** Custo (rounds) do bcrypt para hashes gerados pela aplicação */
-const BCRYPT_ROUNDS = 12;
 /** Resumo de uma senha que ninguém tem: o login confere sempre uma, e demora o mesmo com qualquer e-mail. */
 const SENHA_DE_NINGUEM = '$2b$12$VOyvw48YnkoD1kNU7NsfPeIzLCeYdvEKVKwpy9xyYEyKgy2t2CUDW';
 
 /** Quanto o token já renovado ainda vale, para os pedidos que tinham saído com ele: outra aba, a mesma página. */
 const SOBRA_DO_RENOVADO_MS = 60_000;
 
-/** O banco guarda só isto de cada refresh token e de cada troca de senha. O token não se adivinha: um resumo simples basta. */
-const resumoDoToken = (token: string): string => crypto.createHash('sha256').update(token).digest('hex');
-
 /** O id do token que nasce da renovação deste: um só, seja qual for o pedido que renova. */
 function idDoSeguinte({ token }: RefreshToken): string {
-  const h = resumoDoToken(`seguinte de ${token}`);
+  const h = resumoDoSegredo(`seguinte de ${token}`);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
@@ -115,7 +112,7 @@ export class AuthService {
     { rememberMe, sessaoId = crypto.randomUUID(), id = crypto.randomUUID(), inicio = new Date() }: NovoToken,
   ): Promise<AuthTokensResponse> {
     const { refreshToken, expiresAt } = this.assinar({ userId: user.id, sessaoId, id }, rememberMe, inicio);
-    await manager.save(RefreshToken, { id, sessaoId, token: resumoDoToken(refreshToken), userId: user.id, expiresAt });
+    await manager.save(RefreshToken, { id, sessaoId, token: resumoDoSegredo(refreshToken), userId: user.id, expiresAt });
     return this.tokensDa(user, sessaoId, refreshToken);
   }
 
@@ -155,7 +152,7 @@ export class AuthService {
       const user = await travarPessoa(manager, userId);
       const agora = new Date();
       const tokens = await manager.find(RefreshToken, { where: { userId } });
-      const atual = tokens.find(({ token, expiresAt }) => token === resumoDoToken(refreshToken) && expiresAt > agora);
+      const atual = tokens.find(({ token, expiresAt }) => token === resumoDoSegredo(refreshToken) && expiresAt > agora);
       if (!user || !atual) throw new UnauthorizedException('Refresh token inválido ou expirado');
       if (!user.isActive || user.convitePendente) throw new UnauthorizedException('Usuário inativo');
 
@@ -234,7 +231,7 @@ export class AuthService {
     await this.passwordResetTokenRepo.delete({ userId: user.id });
 
     const rawToken = crypto.randomBytes(32).toString('hex');
-    const tokenHash = resumoDoToken(rawToken);
+    const tokenHash = resumoDoSegredo(rawToken);
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
     const prt = this.passwordResetTokenRepo.create({
@@ -252,10 +249,10 @@ export class AuthService {
 
   async resetPassword(token: string, newPassword: string): Promise<void> {
     const recusa = () => new BadRequestException('Token inválido ou expirado');
-    const pedido = await this.passwordResetTokenRepo.findOne({ where: { tokenHash: resumoDoToken(token) } });
+    const pedido = await this.passwordResetTokenRepo.findOne({ where: { tokenHash: resumoDoSegredo(token) } });
     if (!pedido || pedido.expiresAt < new Date()) throw recusa();
 
-    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    const passwordHash = await bcrypt.hash(newPassword, CUSTO_DO_BCRYPT);
     await this.passwordResetTokenRepo.manager.transaction(async (manager) => {
       await travarPessoa(manager, pedido.userId);
       // Entre pedidos simultâneos, um só ainda acha o token.

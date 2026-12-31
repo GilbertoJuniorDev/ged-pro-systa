@@ -6,6 +6,7 @@ import { DESTINACAO_FINAL } from '@ged/types';
 import type { DashboardDestinacaoFinalCounts } from '@ged/types';
 import { DESTINACAO_LABEL } from '@/components/admin/plano-classificacao/plano-classificacao-labels';
 import { usePermissions } from '@/hooks/use-permissions';
+import { quantos } from '@/lib/quantos';
 import { BarList } from './bar-list';
 import { ChartCard } from './chart-card';
 import { FILA_CLASSIFICAR } from './fila-classificar';
@@ -69,7 +70,7 @@ function ForaDoGrafico({ documentos, itensSemClasse }: ForaDoGraficoProps) {
       )}
       {itensSemClasse > 0 && (
         <p>
-          {itensSemClasse === 1 ? '1 item' : `${itensSemClasse.toLocaleString('pt-BR')} itens`} sem Classe na fila
+          {quantos(itensSemClasse, 'item', 'itens')} sem Classe na fila
           (Dossiês e documentos avulsos).{' '}
           {abreFila && (
             <Link

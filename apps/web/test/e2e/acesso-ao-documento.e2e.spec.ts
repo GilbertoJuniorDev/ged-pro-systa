@@ -178,7 +178,9 @@ test('muda o documento para um departamento em que a pessoa só protocola', asyn
 test('torna Sigiloso dizendo antes quem vai poder abrir', async () => {
   test.setTimeout(180_000);
   const documento = await protocolar(`${NOME} sigilo`);
-  const eu = await pedirPelaSessao<MeResponseDto>(admin, `${apiUrl}/auth/me`, { method: 'GET' });
+  const usuarios = await comoAdmin<UserDto[]>('GET', '/users');
+  const colega = usuarios.find(({ email, isActive, superAdmin }) => isActive && !superAdmin && email !== USUARIO.email);
+  if (!colega) throw new Error('Este e2e precisa de outro usuário ativo que não seja Super Admin.');
   await abrir(documento);
 
   await acao('Alterar nível de acesso').click();
@@ -187,7 +189,7 @@ test('torna Sigiloso dizendo antes quem vai poder abrir', async () => {
   await expect(janela('Alterar nível de acesso')).toContainText(
     'A liberação inclui baixar o documento, mesmo sem a permissão “Baixar”.',
   );
-  await escolher('Usuários com acesso', new RegExp(eu.email));
+  await escolher('Usuários com acesso', `${colega.name} (${colega.email})`);
   await page.keyboard.press('Escape');
   await expect(janela('Alterar nível de acesso')).toContainText('Vão poder abrir este documento: você e ');
   await medir('sigiloso');
@@ -198,6 +200,9 @@ test('torna Sigiloso dizendo antes quem vai poder abrir', async () => {
   await expect(page.getByRole('main')).toContainText('Sigiloso');
   await expect(page.getByRole('main')).toContainText('Também visível para');
   await expect(acao('Alterar nível de acesso')).toBeVisible();
+
+  // A limpeza é do Super Admin, que não abre um Sigiloso para o qual não foi liberado.
+  await pedirPelaSessao(comum, `${apiUrl}/documents/${documento.id}`, { method: 'PATCH', data: { nivelAcesso: 'RESTRITO' } });
 });
 
 test('a liberação de um Sigiloso inclui baixar, e só ele: a pessoa não tem "Baixar" no departamento', async () => {

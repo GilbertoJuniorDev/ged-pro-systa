@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -19,7 +18,8 @@ import {
 } from '@ged/database';
 import { IMPEDIMENTO_CLASSIFICACAO } from '@ged/types';
 import type { AcaoNoDossie, DossiesIndicadoresDto, ImpedimentoClassificacao, JwtPayload } from '@ged/types';
-import { estaInativo, RECUSA_SO_LEITURA, type Acesso } from '../acesso/acesso';
+import { estaInativo, type Acesso } from '../acesso/acesso';
+import { acoesDoPedido, exigirAcoes, mudaDeNivel, trazDados } from '../acesso/acoes-do-pedido';
 import { acoesNoDossie, podeNoArquivo, podeNoDossie } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
@@ -32,8 +32,9 @@ import {
   assertNaoMenosRestritoQueOPai,
   maisRestrito,
 } from '../nivel-acesso/nivel-acesso';
-import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import type { AlteracaoNivelAcesso } from '../nivel-acesso/nivel-acesso-cascata.service';
+import { AtualizarDossieUseCase } from './use-cases/atualizar-dossie.use-case';
+import { DOSSIE_REPOSITORY } from './interfaces/dossie-repository.interface';
 import type {
   IDossieRepository,
   DossieQueryFilter,
@@ -42,7 +43,7 @@ import type {
   UpdateDossieData,
 } from './interfaces/dossie-repository.interface';
 
-export const DOSSIE_REPOSITORY = 'DOSSIE_REPOSITORY';
+export { DOSSIE_REPOSITORY };
 
 // Classe é tratada à parte do update simples: trocar a Classe reclassifica os documentos.
 export interface UpdateDossieInput extends UpdateDossieData {
@@ -72,7 +73,7 @@ export class DossiesService {
     @Inject(ARQUIVO_REPOSITORY)
     private readonly arquivoRepository: IArquivoRepository,
     private readonly classesService: ClassesService,
-    private readonly nivelAcessoCascata: NivelAcessoCascataService,
+    private readonly atualizarDossieUseCase: AtualizarDossieUseCase,
     private readonly modoUsoService: ModoUsoService,
     private readonly contaAtual: ContaAtualService,
   ) {}
@@ -172,11 +173,16 @@ export class DossiesService {
     return this.carregarPara(() => [], id, await this.contaAtual.acesso(user));
   }
 
-  async create(dados: CreateDossieData, user: JwtPayload): Promise<Dossie> {
-    const data = { ...dados, departamentoId: dados.departamentoId.toLowerCase() };
+  async create(data: CreateDossieData, user: JwtPayload): Promise<Dossie> {
     const acesso = await this.contaAtual.acesso(user);
     exigir(
-      ['GERENCIAR_DOSSIES', ...nivelEscolhido(data.nivelAcesso, NIVEL_ACESSO.RESTRITO)],
+      acoesDoPedido(
+        [
+          [true, 'GERENCIAR_DOSSIES'],
+          [mudaDeNivel(data.nivelAcesso, NIVEL_ACESSO.RESTRITO), 'GERENCIAR_NIVEL_ACESSO'],
+        ],
+        'GERENCIAR_DOSSIES',
+      ),
       data.departamentoId,
       acesso,
     );
@@ -238,27 +244,17 @@ export class DossiesService {
     }
     const classificacao = reclassificar
       ? await this.classesService.resolverClassificacao(classeId, current.departamentoId)
-      : null;
+      : undefined;
+    const subiuOuDesceu = nivelAlvo !== current.nivelAcesso;
 
-    let dossie = current;
-    if (classificacao) {
-      await this.dossieRepository.reclassificar(
-        current.id,
-        classificacao.classeId,
-        classificacao.temporalidadeId,
-      );
-    }
-    if (Object.values(dados).some((value) => value !== undefined)) {
-      dossie = await this.dossieRepository.update(current.id, dados);
-    } else if (classificacao) {
-      dossie = await this.carregar(current.id);
-    }
-
-    if (nivelAlvo === current.nivelAcesso) {
-      return { dossie, alteracoesEmCascata: [] };
-    }
-    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoDossie(current.id, nivelAlvo);
-    return { dossie: await this.carregar(current.id), alteracoesEmCascata };
+    const { dossie, alteracoesEmCascata } = await this.atualizarDossieUseCase.execute(current.id, {
+      dados: trazDados(dados) ? dados : undefined,
+      classificacao,
+      nivelAcesso: subiuOuDesceu ? nivelAlvo : undefined,
+    });
+    if (dossie && !subiuOuDesceu) return { dossie, alteracoesEmCascata };
+    const mudou = subiuOuDesceu || classificacao !== undefined;
+    return { dossie: mudou ? await this.carregar(current.id) : current, alteracoesEmCascata };
   }
 
   // Encerrar inicia a contagem por ENCERRAMENTO_DOSSIE e fixa a versão vigente da
@@ -376,13 +372,11 @@ export class DossiesService {
 }
 
 function exigir(acoes: readonly AcaoNoDossie[], departamentoId: string, acesso: Acesso): void {
-  const falta = acoes.find((acao) => !podeNoDossie(acesso, acao, { departamentoId }));
-  if (falta === undefined) return;
-  throw new ForbiddenException(estaInativo(acesso, departamentoId) ? RECUSA_SO_LEITURA : RECUSA[falta]);
-}
-
-function nivelEscolhido(nivel: NivelAcesso | null | undefined, atual: NivelAcesso): readonly AcaoNoDossie[] {
-  return (nivel ?? atual) === atual ? [] : ['GERENCIAR_NIVEL_ACESSO'];
+  exigirAcoes(acoes, {
+    pode: (acao) => podeNoDossie(acesso, acao, { departamentoId }),
+    mensagens: RECUSA,
+    inativo: estaInativo(acesso, departamentoId),
+  });
 }
 
 // Cada parte do pedido, a sua permissão. A Classe e o nível enviados como já estão não exigem nada.
@@ -390,11 +384,12 @@ function acoesExigidas(
   { nivelAcesso, classeId, ...dados }: UpdateDossieInput,
   atual: Dossie,
 ): readonly AcaoNoDossie[] {
-  const edita = Object.values(dados).some((valor) => valor !== undefined);
-  const exigidas: readonly AcaoNoDossie[] = [
-    ...(edita ? (['GERENCIAR_DOSSIES'] as const) : []),
-    ...(classeId !== undefined && classeId !== atual.classeId ? (['CLASSIFICAR'] as const) : []),
-    ...nivelEscolhido(nivelAcesso, atual.nivelAcesso),
-  ];
-  return exigidas.length > 0 ? exigidas : ['GERENCIAR_DOSSIES'];
+  return acoesDoPedido(
+    [
+      [trazDados(dados), 'GERENCIAR_DOSSIES'],
+      [classeId !== undefined && classeId !== atual.classeId, 'CLASSIFICAR'],
+      [mudaDeNivel(nivelAcesso, atual.nivelAcesso), 'GERENCIAR_NIVEL_ACESSO'],
+    ],
+    'GERENCIAR_DOSSIES',
+  );
 }

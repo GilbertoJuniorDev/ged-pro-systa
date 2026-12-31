@@ -1,9 +1,10 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { ARQUIVO_STATUS, Department } from '@ged/database';
 import type { Arquivo } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
+import { AtualizarArquivoUseCase } from './use-cases/atualizar-arquivo.use-case';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '../classes/classes.service';
 import { EnderecamentoService } from '../enderecamento/enderecamento.service';
@@ -82,6 +83,8 @@ describe('ArquivosService', () => {
         { provide: getRepositoryToken(Department), useValue: mockDepartmentRepository },
         contaDoTokenEm((sub) => (sub === 'user-1' ? 'TODOS' : departamentos)),
         { provide: CreateArquivoUseCase, useValue: mockCreateArquivoUseCase },
+        AtualizarArquivoUseCase,
+        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({ findOne: () => Promise.resolve({}) }) } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoArquivo: jest.fn() } },
         { provide: ClassesService, useValue: { temporalidadeVigente: jest.fn() } },
         { provide: EnderecamentoService, useValue: { assertExiste: jest.fn(), idsDaSubarvore: jest.fn() } },
@@ -162,7 +165,7 @@ describe('ArquivosService', () => {
       const result = await service.update('arquivo-1', { nome: 'Novo nome' }, makeJwtPayload());
 
       expect(result).toEqual({ arquivo: updated, alteracoesEmCascata: [] });
-      expect(mockRepository.update).toHaveBeenCalledWith('arquivo-1', { nome: 'Novo nome' });
+      expect(mockRepository.update).toHaveBeenCalledWith('arquivo-1', { nome: 'Novo nome' }, expect.anything());
     });
 
     it('should sync departamentos excluding the owner departamento', async () => {
@@ -175,7 +178,7 @@ describe('ArquivosService', () => {
 
       expect(mockRepository.syncAdicionais).toHaveBeenCalledWith('arquivo-1', [
         { departamentoId: 'dept-2', tipo: 'LEITURA' },
-      ]);
+      ], expect.anything());
     });
   });
 

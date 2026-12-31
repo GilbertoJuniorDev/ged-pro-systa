@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '@/common/guards/jwt-auth.guard';
 import { HttpExceptionFilter } from '@/common/filters/http-exception.filter';
 import { TransformInterceptor } from '@/common/interceptors/transform.interceptor';
 import { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
+import { AtualizarArquivoUseCase } from '@/modules/arquivos/use-cases/atualizar-arquivo.use-case';
 import { NivelAcessoCascataService } from '@/modules/nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '@/modules/classes/classes.service';
 import { podeNoArquivo } from '@/modules/acesso/acesso-ao-arquivo-e-dossie';
@@ -267,6 +268,16 @@ describe('Arquivo no Endereçamento (integration)', () => {
         { provide: ENDERECAMENTO_REPOSITORY, useValue: enderecamentos },
         { provide: CreateArquivoUseCase, useValue: createArquivoUseCase },
         { provide: getRepositoryToken(Department), useValue: { find: jest.fn().mockResolvedValue([]) } },
+        {
+          provide: AtualizarArquivoUseCase,
+          useFactory: (repositorio: IArquivoRepository, cascata: NivelAcessoCascataService) =>
+            new AtualizarArquivoUseCase(
+              { transaction: (escrever: (manager: object) => unknown) => escrever({ findOne: () => Promise.resolve({}) }) } as never,
+              repositorio,
+              cascata,
+            ),
+          inject: [ARQUIVO_REPOSITORY, NivelAcessoCascataService],
+        },
         {
           provide: NivelAcessoCascataService,
           useValue: { aplicarAoArquivo: jest.fn() },

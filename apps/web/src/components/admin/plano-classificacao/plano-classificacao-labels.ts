@@ -1,5 +1,6 @@
 import type { DestinacaoFinal, EventoInicio, UnidadePrazo } from '@/types';
 import { DESTINACAO_FINAL, EVENTO_INICIO, UNIDADE_PRAZO } from '@/types';
+import { quantos } from '@/lib/quantos';
 
 export const UNIDADE_OPTIONS = [
   { value: UNIDADE_PRAZO.MESES, label: 'Meses' },
@@ -23,10 +24,7 @@ export const DESTINACAO_LABEL: Record<DestinacaoFinal, string> = {
 };
 
 export function formatarPrazo(valor: number, unidade: UnidadePrazo): string {
-  if (unidade === UNIDADE_PRAZO.ANOS) {
-    return `${valor} ${valor === 1 ? 'ano' : 'anos'}`;
-  }
-  return `${valor} ${valor === 1 ? 'mês' : 'meses'}`;
+  return unidade === UNIDADE_PRAZO.ANOS ? quantos(valor, 'ano', 'anos') : quantos(valor, 'mês', 'meses');
 }
 
 // Campo de texto opcional do formulário: vazio vira `null` na API.

@@ -22,10 +22,11 @@ import {
   departamentosQueVe,
   estaInativo,
   RECUSA_DE_ITEM_NOVO,
-  RECUSA_SO_LEITURA,
   temEmAlgumDepartamento,
   type Acesso,
 } from '../acesso/acesso';
+import { codigoPg, VIOLACAO_DE_CHAVE_ESTRANGEIRA } from '../../common/database/codigo-pg';
+import { acoesDoPedido, exigirAcoes, mudaDeNivel, trazDados } from '../acesso/acoes-do-pedido';
 import { acoesNoArquivo, podeNoArquivo, type ArquivoNoAcesso } from '../acesso/acesso-ao-arquivo-e-dossie';
 import { ContaAtualService } from '../acesso/conta-atual.service';
 import {
@@ -35,11 +36,12 @@ import {
   type AdicionalNoAcesso,
 } from '../acesso/departamentos-adicionais';
 import { NIVEIS_CONFIDENCIAIS } from '../nivel-acesso/nivel-acesso';
-import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ClassesService } from '../classes/classes.service';
 import { EnderecamentoService } from '../enderecamento/enderecamento.service';
 import type { AlteracaoNivelAcesso } from '../nivel-acesso/nivel-acesso-cascata.service';
+import { AtualizarArquivoUseCase } from './use-cases/atualizar-arquivo.use-case';
 import { CreateArquivoUseCase } from './use-cases/create-arquivo.use-case';
+import { ARQUIVO_REPOSITORY } from './interfaces/arquivo-repository.interface';
 import type {
   FixacaoTemporalidade,
   IArquivoRepository,
@@ -51,7 +53,7 @@ import type {
   ResponsavelArquivo,
 } from './interfaces/arquivo-repository.interface';
 
-export const ARQUIVO_REPOSITORY = 'ARQUIVO_REPOSITORY';
+export { ARQUIVO_REPOSITORY };
 
 export interface CreateArquivoInput {
   readonly nome: string;
@@ -104,7 +106,7 @@ export class ArquivosService {
     @InjectRepository(Department)
     private readonly departmentRepository: Repository<Department>,
     private readonly createArquivoUseCase: CreateArquivoUseCase,
-    private readonly nivelAcessoCascata: NivelAcessoCascataService,
+    private readonly atualizarArquivoUseCase: AtualizarArquivoUseCase,
     private readonly classesService: ClassesService,
     private readonly enderecamentoService: EnderecamentoService,
     private readonly contaAtual: ContaAtualService,
@@ -229,15 +231,20 @@ export class ArquivosService {
   }
 
   async create(dados: CreateArquivoInput, user: JwtPayload): Promise<Arquivo> {
-    const departamentoId = dados.departamentoId.toLowerCase();
+    const { departamentoId } = dados;
     const data = {
       ...dados,
-      departamentoId,
       departamentosAdicionais: adicionaisPedidos(dados.departamentosAdicionais ?? [], departamentoId, []),
     };
     const acesso = await this.contaAtual.acesso(user);
     exigir(
-      ['GERENCIAR_ARQUIVOS', ...nivelEscolhido(data.nivelAcesso, NIVEL_ACESSO.RESTRITO)],
+      acoesDoPedido(
+        [
+          [true, 'GERENCIAR_ARQUIVOS'],
+          [mudaDeNivel(data.nivelAcesso, NIVEL_ACESSO.RESTRITO), 'GERENCIAR_NIVEL_ACESSO'],
+        ],
+        'GERENCIAR_ARQUIVOS',
+      ),
       { departamentoId, departamentosAdicionais: [] },
       acesso,
     );
@@ -275,24 +282,18 @@ export class ArquivosService {
     const atuais = await this.arquivoRepository.findAdicionais(current.id);
     assertNadaEntraEmInativo(acesso, departamentosAdicionais ?? [], atuais);
 
-    if (departamentosAdicionais !== undefined) {
-      const pedidos = adicionaisPedidos(departamentosAdicionais ?? [], current.departamentoId, atuais);
-      if (!mesmosAdicionais(pedidos, atuais)) {
-        await this.arquivoRepository.syncAdicionais(current.id, pedidos);
-      }
-    }
+    const pedidos =
+      departamentosAdicionais === undefined
+        ? atuais
+        : adicionaisPedidos(departamentosAdicionais ?? [], current.departamentoId, atuais);
+    const subiuOuDesceu = mudaDeNivel(nivelAcesso, current.nivelAcesso);
 
-    const hasScalarChanges = Object.values(scalar).some((value) => value !== undefined);
-    const arquivo = hasScalarChanges
-      ? await this.arquivoRepository.update(current.id, scalar)
-      : await this.carregar(current.id);
-
-    const nivelAlvo = nivelAcesso ?? current.nivelAcesso;
-    if (nivelAlvo === current.nivelAcesso) {
-      return { arquivo, alteracoesEmCascata: [] };
-    }
-    const alteracoesEmCascata = await this.nivelAcessoCascata.aplicarAoArquivo(current.id, nivelAlvo);
-    return { arquivo: await this.carregar(current.id), alteracoesEmCascata };
+    const { arquivo, alteracoesEmCascata } = await this.atualizarArquivoUseCase.execute(current.id, {
+      dados: trazDados(scalar) ? scalar : undefined,
+      departamentosAdicionais: mesmosAdicionais(pedidos, atuais) ? undefined : pedidos,
+      nivelAcesso: subiuOuDesceu ? nivelAcesso : undefined,
+    });
+    return { arquivo: arquivo && !subiuOuDesceu ? arquivo : await this.carregar(current.id), alteracoesEmCascata };
   }
 
   // Encerrar o Arquivo vale como encerramento dos seus Dossiês ainda abertos: inicia a
@@ -343,7 +344,7 @@ export class ArquivosService {
     try {
       await this.arquivoRepository.delete(arquivo.id);
     } catch (error) {
-      if ((error as { code?: string }).code === '23503') {
+      if (codigoPg(error) === VIOLACAO_DE_CHAVE_ESTRANGEIRA) {
         throw new ConflictException('Este Arquivo tem Dossiês. Mova ou remova os Dossiês antes.');
       }
       throw error;
@@ -352,9 +353,11 @@ export class ArquivosService {
 }
 
 function exigir(acoes: readonly AcaoNoArquivo[], arquivo: ArquivoNoAcesso, acesso: Acesso): void {
-  const falta = acoes.find((acao) => !podeNoArquivo(acesso, acao, arquivo));
-  if (falta === undefined) return;
-  throw new ForbiddenException(estaInativo(acesso, arquivo.departamentoId) ? RECUSA_SO_LEITURA : RECUSA[falta]);
+  exigirAcoes(acoes, {
+    pode: (acao) => podeNoArquivo(acesso, acao, arquivo),
+    mensagens: RECUSA,
+    inativo: estaInativo(acesso, arquivo.departamentoId),
+  });
 }
 
 function assertNadaEntraEmInativo(
@@ -365,10 +368,6 @@ function assertNadaEntraEmInativo(
   if (entraEmInativo(acesso, pedidos, atuais)) throw new BadRequestException(RECUSA_DE_ITEM_NOVO);
 }
 
-function nivelEscolhido(nivel: NivelAcesso | null | undefined, atual: NivelAcesso): readonly AcaoNoArquivo[] {
-  return (nivel ?? atual) === atual ? [] : ['GERENCIAR_NIVEL_ACESSO'];
-}
-
 // Cada parte do pedido, a sua permissão. O nível e os departamentos (com o tipo de cada um) enviados como
 // já estão não exigem nada.
 function acoesExigidas(
@@ -376,14 +375,15 @@ function acoesExigidas(
   atual: Arquivo,
   adicionais: readonly AdicionalNoAcesso[],
 ): readonly AcaoNoArquivo[] {
-  const edita = Object.values(dados).some((valor) => valor !== undefined);
   const mudaDepartamentos =
     departamentosAdicionais !== undefined &&
     !mesmosAdicionais(adicionaisPedidos(departamentosAdicionais ?? [], atual.departamentoId, adicionais), adicionais);
-  const exigidas: readonly AcaoNoArquivo[] = [
-    ...(edita ? (['GERENCIAR_ARQUIVOS'] as const) : []),
-    ...(mudaDepartamentos ? (['MUDAR_DEPARTAMENTOS'] as const) : []),
-    ...nivelEscolhido(nivelAcesso, atual.nivelAcesso),
-  ];
-  return exigidas.length > 0 ? exigidas : ['GERENCIAR_ARQUIVOS'];
+  return acoesDoPedido(
+    [
+      [trazDados(dados), 'GERENCIAR_ARQUIVOS'],
+      [mudaDepartamentos, 'MUDAR_DEPARTAMENTOS'],
+      [mudaDeNivel(nivelAcesso, atual.nivelAcesso), 'GERENCIAR_NIVEL_ACESSO'],
+    ],
+    'GERENCIAR_ARQUIVOS',
+  );
 }

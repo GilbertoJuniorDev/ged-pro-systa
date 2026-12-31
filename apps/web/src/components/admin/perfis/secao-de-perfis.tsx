@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ListTable } from '@/components/ui/list-table';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { useRemoverPerfil } from '@/hooks/use-perfis';
+import { quantos } from '@/lib/quantos';
 import { motivoParaNaoEditar, motivoParaNaoRemover } from './editar-perfis';
 import { MatrizDePerfis } from './matriz-de-perfis';
 import { PerfilFormDialog } from './perfil-form-dialog';
@@ -74,7 +75,7 @@ export function SecaoDePerfis({ escopo, explicacao, perfis: todos, isError, edic
           {
             header: 'Quem tem',
             cell: ({ pessoas }) =>
-              pessoas === 0 ? 'Ninguém' : `${pessoas.toLocaleString('pt-BR')} ${pessoas === 1 ? 'pessoa' : 'pessoas'}`,
+              pessoas === 0 ? 'Ninguém' : quantos(pessoas, 'pessoa', 'pessoas'),
             align: 'right',
             className: 'tabular-nums whitespace-nowrap',
           },

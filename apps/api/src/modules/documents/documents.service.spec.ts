@@ -175,7 +175,9 @@ describe('DocumentsService', () => {
       update: jest.fn(),
       findOneOrFail: jest.fn(),
       delete: jest.fn(),
-      findOne: jest.fn((_entity: unknown, options: unknown) => dossieRepo.findOne(options as never)),
+      findOne: jest.fn((entity: unknown, options: unknown) =>
+        entity === Document ? documentRepository.findById('doc-1') : dossieRepo.findOne(options as never),
+      ),
     };
     modoUso = { permite: jest.fn().mockResolvedValue(true) };
     dataSource = {
@@ -643,6 +645,8 @@ describe('DocumentsService', () => {
         makeJwtPayload({ sub: 'viewer-1' }),
       );
 
+      expect(manager.update).toHaveBeenCalledWith(Document, 'doc-1', { nome: 'Outro' });
+      expect(classesService.resolverClassificacao).not.toHaveBeenCalled();
     });
 
     it('should refuse with 409 when moving the document into an encerrado Dossiê', async () => {

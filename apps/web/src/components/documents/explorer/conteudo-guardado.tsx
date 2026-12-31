@@ -8,8 +8,8 @@ import { DocumentsTable } from './documents-table';
 import { DossiesTable } from './dossies-table';
 
 /*
- * O que um Dossiê ou Arquivo de um departamento inativo guarda, para quem abre o item por link. Vem do próprio
- * item, e não das listas do Departamento ativo.
+ * O que um Dossiê ou Arquivo de outro departamento, ou de um inativo, guarda, para quem abre o item por link.
+ * Vem do próprio item, e não das listas do Departamento ativo; o que se pode em cada linha está nas `acoes` dela.
  */
 
 const PAGE_LIMIT = 20;

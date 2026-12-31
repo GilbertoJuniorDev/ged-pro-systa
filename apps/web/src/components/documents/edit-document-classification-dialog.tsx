@@ -8,14 +8,13 @@ import type { DocumentDto, UpdateDocumentInput } from '@/types';
 import { useUpdateDocument } from '@/hooks/use-documents';
 import { useActiveDepartment, useDepartmentName } from '@/hooks/use-active-department';
 import { useModoUso } from '@/hooks/use-modo-uso';
-import { useOpcoesDeDossie } from '@/hooks/use-opcoes-do-acervo';
-import { Combobox } from '@/components/ui/combobox';
 import { Dialog } from '@/components/ui/dialog';
 import { InfoNote } from '@/components/ui/info-note';
 import { ClasseField } from './classe-field';
 import { rotuloAlterarClassificacao } from './atos-de-classificacao';
 import { DepartamentoField } from './departamento-field';
 import { DepartamentoDoDocumentoField, useDestinosDoDocumento } from './departamento-do-documento-field';
+import { DossieDoDocumentoField } from './dossie-do-documento-field';
 
 const schema = z.object({
   departamentoId: z.string(),
@@ -37,11 +36,11 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   const { isGed } = useModoUso();
   const rotulo = isGed ? 'Classe' : 'Categoria';
   const nomeDepartamento = useDepartmentName();
-  const podeClassificar = document.acoes?.includes('CLASSIFICAR') === true;
+  const podeClassificar = document.acoes.includes('CLASSIFICAR');
   // Quem só classifica muda a Classe, e nem o departamento nem o Dossiê.
-  const podeEditar = document.acoes?.includes('EDITAR_DOCUMENTOS') === true;
+  const podeEditar = document.acoes.includes('EDITAR_DOCUMENTOS');
   // Quem o edita por um departamento adicional não muda o dono.
-  const podeMudarDepartamento = document.acoes?.includes('MUDAR_DEPARTAMENTO') === true;
+  const podeMudarDepartamento = document.acoes.includes('MUDAR_DEPARTAMENTO');
 
   // Documento ainda sem departamento: sugere o Departamento ativo, se a pessoa pode protocolar nele.
   const vaiReceberDepartamento = document.departamentoId === null && podeMudarDepartamento;
@@ -66,10 +65,8 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
   });
 
   // Documento em Dossiê não tem Classe própria: usa a do Dossiê.
-  const dossieId = watch('dossieId') ?? '';
-  const emDossie = dossieId !== '';
+  const emDossie = (watch('dossieId') ?? '') !== '';
   const departamentoId = watch('departamentoId') || undefined;
-  const dossies = useOpcoesDeDossie({ query: { departamentoId }, value: dossieId });
 
   function onSubmit(data: FormData) {
     if (data.departamentoId === '' && vaiReceberDepartamento && destinos.length > 0) {
@@ -164,38 +161,20 @@ export function EditDocumentClassificationDialog({ document, onClose }: Props) {
         )}
       />
 
-      <div>
-        <label htmlFor="classificacao-dossieId" className="mb-1 block text-sm text-muted-foreground">
-          Dossiê
-        </label>
-        <Controller
-          name="dossieId"
-          control={control}
-          render={({ field }) => (
-            <Combobox
-              id="classificacao-dossieId"
-              value={field.value ?? ''}
-              onValueChange={field.onChange}
-              options={[{ value: '', label: 'Nenhum (avulso)' }, ...dossies.options]}
-              onSearch={dossies.onSearch}
-              placeholder="Nenhum (avulso)"
-              disabled={!podeEditar || dossies.semAcesso}
-            />
-          )}
-        />
-        {!podeEditar ? (
-          <p className="mt-1 text-xs text-muted-foreground">Só muda para quem pode editar este documento.</p>
-        ) : dossies.semAcesso ? (
-          <p className="mt-1 text-xs text-muted-foreground">Só quem vê este dossiê pode tirar o documento dele.</p>
-        ) : (
-          !podeClassificar &&
-          document.classe !== null && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              {`Como você não classifica este documento, a troca só é aceita se a ${rotulo} dele continuar a mesma.`}
-            </p>
-          )
+      <Controller
+        name="dossieId"
+        control={control}
+        render={({ field }) => (
+          <DossieDoDocumentoField
+            value={field.value ?? ''}
+            onChange={field.onChange}
+            departamentoId={departamentoId}
+            podeEditar={podeEditar}
+            // Sem poder classificar, a troca só vale se a Classe continuar a mesma.
+            classeQueFica={!podeClassificar && document.classe !== null ? rotulo : undefined}
+          />
         )}
-      </div>
+      />
     </Dialog>
   );
 }

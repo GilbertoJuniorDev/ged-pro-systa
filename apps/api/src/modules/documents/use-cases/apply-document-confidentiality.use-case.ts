@@ -4,6 +4,8 @@ import { In } from 'typeorm';
 import { NIVEL_ACESSO, DocumentAccessDepartment, DocumentAccessUser } from '@ged/database';
 import type { NivelAcesso } from '@ged/database';
 import type { DepartamentoAdicionalInput, JwtPayload } from '@ged/types';
+import { lerAcesso } from '../../acesso/acesso';
+import { podeNoDocumento } from '../../acesso/acesso-ao-documento';
 import { exigirDestinos } from '../../acesso/departamento-de-destino';
 import { adicionaisPedidos, queEntram } from '../../acesso/departamentos-adicionais';
 
@@ -42,10 +44,45 @@ export class ApplyDocumentConfidentialityUseCase {
       await this.syncDepartmentGrants(manager, input.documentId, input.departamentoId, adicionais);
     }
     if (mudaDeNivel || input.requestedAccessUserIds !== undefined) {
-      const usuarioIds = nivelAcesso === NIVEL_ACESSO.SIGILOSO ? pessoasDoSigiloso(input) : [];
+      const usuarioIds = nivelAcesso === NIVEL_ACESSO.SIGILOSO ? await this.pessoasDoSigiloso(manager, input, mudaDeNivel) : [];
       await this.syncUserGrants(manager, input.documentId, usuarioIds);
     }
     return { nivelAcesso };
+  }
+
+  /**
+   * As pessoas pedidas e, para não perder o Documento de vista, quem o salva: só se nada mais o abre para
+   * ela, ou se já estava liberada. Quem abre os Sigilosos pelo perfil não ganha uma liberação que ficaria
+   * valendo depois dele.
+   */
+  private async pessoasDoSigiloso(
+    manager: EntityManager,
+    { documentId, departamentoId, requestedAccessUserIds, actingUser }: ApplyConfidentialityInput,
+    mudaDeNivel: boolean,
+  ): Promise<string[]> {
+    const usuarioId = actingUser.sub;
+    const pedidas = requestedAccessUserIds ?? [];
+    const abrePeloPerfil = await abreSigilosoPeloPerfil(manager, usuarioId, departamentoId);
+    if (pedidas.length === 0 && !abrePeloPerfil) {
+      throw new BadRequestException('Documentos sigilosos exigem ao menos um usuário com acesso');
+    }
+    const entra =
+      !abrePeloPerfil ||
+      (!mudaDeNivel && (await manager.existsBy(DocumentAccessUser, { documentId, usuarioId })));
+    return [...pedidas.filter((id) => id !== usuarioId), ...(entra ? [usuarioId] : [])];
+  }
+
+  /**
+   * Um Sigiloso que só muda de departamento mantém as liberações. Se não tem nenhuma e quem o muda não o abre no
+   * destino, essa pessoa fica liberada: senão, talvez ninguém mais o abrisse.
+   */
+  async aoMudarDeDepartamento(
+    { documentId, departamentoId, actingUser }: Pick<ApplyConfidentialityInput, 'documentId' | 'departamentoId' | 'actingUser'>,
+    manager: EntityManager,
+  ): Promise<void> {
+    if (await manager.existsBy(DocumentAccessUser, { documentId })) return;
+    if (await abreSigilosoPeloPerfil(manager, actingUser.sub, departamentoId)) return;
+    await this.syncUserGrants(manager, documentId, [actingUser.sub]);
   }
 
   private async syncDepartmentGrants(
@@ -109,11 +146,22 @@ export class ApplyDocumentConfidentialityUseCase {
   }
 }
 
-// Quem libera entra junto, para não perder o Documento de vista.
-function pessoasDoSigiloso({ requestedAccessUserIds, actingUser }: ApplyConfidentialityInput): string[] {
-  const pedidas = requestedAccessUserIds ?? [];
-  if (pedidas.length === 0) {
-    throw new BadRequestException('Documentos sigilosos exigem ao menos um usuário com acesso');
-  }
-  return pedidas.includes(actingUser.sub) ? pedidas : [...pedidas, actingUser.sub];
+/** A pessoa abre os Sigilosos deste departamento sem ser liberada? */
+async function abreSigilosoPeloPerfil(
+  manager: EntityManager,
+  usuarioId: string,
+  departamentoId: string | null,
+): Promise<boolean> {
+  const acesso = await lerAcesso(manager, usuarioId);
+  return (
+    acesso !== null &&
+    podeNoDocumento(acesso, 'VISUALIZAR', {
+      nivelAcesso: NIVEL_ACESSO.SIGILOSO,
+      departamentoId,
+      criadoPor: null,
+      departamentosAdicionais: [],
+      pessoasLiberadas: [],
+      exclusaoPedidaPor: null,
+    })
+  );
 }

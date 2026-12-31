@@ -197,7 +197,10 @@ test('dar, trocar e retirar perfis pela janela vale na hora e fica na Auditoria'
   for (const ato of ['Deu perfil a usuário', 'Trocou perfil de usuário', 'Retirou perfil de usuário']) {
     await expect(registros.getByRole('row').filter({ hasText: ato }).first()).toBeVisible();
   }
-  await registros.getByRole('row').filter({ hasText: 'Trocou perfil de usuário' }).first().getByText('Trocou perfil de usuário', { exact: true }).last().click();
+  const troca = registros.getByRole('row').filter({ hasText: 'Trocou perfil de usuário' }).first();
+  await expect(troca.getByRole('cell').nth(3)).toContainText(outro.name);
+  await expect(troca.getByRole('cell').nth(4)).toContainText(eu.name);
+  await troca.getByText('Trocou perfil de usuário', { exact: true }).last().click();
   const registro = page.getByRole('dialog', { name: 'Detalhes do registro' });
   await expect(registro.getByRole('table', { name: 'Alterações' })).toContainText('Consulta');
   await expect(registro.getByRole('table', { name: 'Alterações' })).toContainText('Protocolista');

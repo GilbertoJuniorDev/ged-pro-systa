@@ -173,6 +173,9 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
   heroTitle: { label: 'Título do Portal' },
   heroSubtitle: { label: 'Subtítulo do Portal' },
   footerMessage: { label: 'Mensagem do rodapé' },
+
+  // Configurações do sistema
+  error_alert_email: { label: 'E-mail dos alertas de erro' },
 };
 
 /** A API não grava segredos hoje. Se um dia gravar, o valor não chega à tela. */

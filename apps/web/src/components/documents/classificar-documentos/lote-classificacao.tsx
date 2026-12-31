@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { useDepartmentName } from '@/hooks/use-active-department';
 import { ClasseField } from '@/components/documents/classe-field';
+import { quantos } from '@/lib/quantos';
 
 interface Props {
   readonly quantidade: number;
@@ -20,7 +21,7 @@ interface Props {
 
 function rotuloBotao(quantidade: number): string {
   if (quantidade === 0) return 'Classificar selecionados';
-  return quantidade === 1 ? 'Classificar 1 selecionado' : `Classificar ${quantidade} selecionados`;
+  return `Classificar ${quantos(quantidade, 'selecionado', 'selecionados')}`;
 }
 
 /** Barra do lote: Classe aplicada a todos os itens selecionados. */

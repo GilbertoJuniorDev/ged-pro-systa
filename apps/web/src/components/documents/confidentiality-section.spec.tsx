@@ -202,6 +202,57 @@ describe('ConfidentialitySection', () => {
       ).toBeInTheDocument();
     });
 
+    it.each([
+      ['with nobody released', [], [ANA], 'Só abre este documento, porque o perfil no departamento acessa os sigilosos: você.'],
+      ['with nobody released, and more people by perfil', [], [ANA, CARLA], 'Só abrem este documento, porque o perfil no departamento acessa os sigilosos: você e Carla Reis.'],
+      ['with someone released', [BRUNO.id], [ANA], 'Também abre, porque o perfil no departamento acessa os sigilosos: você.'],
+    ])('should not put on the list who already opens it through the perfil, %s', (_caso, liberadas, abremSigilosos, frase) => {
+      opcoes({ abremSigilosos });
+      const onChange = abrir(liberadas);
+
+      expect(screen.queryByText('Você (Ana Souza)')).not.toBeInTheDocument();
+      expect(screen.getByText(frase)).toBeInTheDocument();
+      if (liberadas.length > 0) expect(screen.getByText('Vai poder abrir este documento: Bruno Lima.')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Usuários com acesso' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Carla Reis (carla@test.com)' }));
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ accessUserIds: [...liberadas, CARLA.id] }));
+    });
+
+    it('should keep on the list who was already released, even opening it through the perfil', () => {
+      opcoes({ abremSigilosos: [ANA] });
+      const onChange = abrir([ANA.id]);
+
+      expect(screen.getByText('Você (Ana Souza)')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Usuários com acesso' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Carla Reis (carla@test.com)' }));
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ accessUserIds: [ANA.id, CARLA.id] }));
+    });
+
+    it.each([
+      ['with nobody else', undefined, []],
+      ['with who protocolou', autor, [BRUNO.id]],
+      ['being also who protocolou', { id: ANA.id, nome: ANA.nome }, []],
+    ])('should start without who opens it through the perfil when the level becomes Sigiloso, %s', (_caso, quem, esperado) => {
+      opcoes({ abremSigilosos: [ANA] });
+      const onChange = jest.fn();
+      render(
+        <ConfidentialitySection value={baseValue()} onChange={onChange} canManage departamentoId="dep-1" autor={quem} />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Restrito' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Sigiloso' }));
+
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ nivelAcesso: 'SIGILOSO', accessUserIds: esperado }));
+    });
+
+    it('should wait for who opens the Sigilosos before letting the level change', () => {
+      (useOpcoesDeAcesso as jest.Mock).mockReturnValue({ data: undefined, isPending: true });
+      render(<ConfidentialitySection value={baseValue()} onChange={jest.fn()} canManage departamentoId="dep-1" />);
+
+      expect(screen.getByRole('button', { name: 'Restrito' })).toBeDisabled();
+    });
+
     it('should already include who protocolou when the level becomes Sigiloso', () => {
       const onChange = jest.fn();
       render(
@@ -234,6 +285,16 @@ describe('ConfidentialitySection', () => {
       fireEvent.click(screen.getByRole('option', { name: 'Carla Reis (carla@test.com)' }));
 
       expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ accessUserIds: [ANA.id, CARLA.id, 'user-9'] }));
+    });
+
+    it.each([
+      ['released', [ANA.id, 'user-9'], [], 'Você vai poder abrir este documento.'],
+      ['by perfil', ['user-9'], [ANA], 'Também abre, porque o perfil no departamento acessa os sigilosos: você.'],
+    ])('should not say that only I open it when someone not offered is released too (%s)', (_caso, liberados, abremSigilosos, frase) => {
+      opcoes({ abremSigilosos });
+      abrir(liberados);
+
+      expect(screen.getByText(frase)).toBeInTheDocument();
     });
   });
 

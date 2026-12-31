@@ -637,6 +637,32 @@ describe('Dar perfis às pessoas (integration)', () => {
       );
     });
 
+    it('should record who deactivated and who activated a person, with the state before and after', async () => {
+      const dados = { id: ana.id, name: 'Ana', email: 'ana@ged.local' };
+
+      for (const isActive of [false, true]) {
+        auditoria.mockClear();
+        await pedir(ada, 'patch', `/users/${ana.id}/status`, { isActive }).expect(200);
+
+        expect(auditoria.mock.calls).toEqual([
+          [
+            expect.objectContaining({
+              acao: 'ATUALIZAR_USUARIO', usuarioId: ada.id, entidade: 'User', entidadeId: ana.id,
+              dadosAnteriores: { ...dados, isActive: !isActive },
+              dadosNovos: { ...dados, isActive },
+            }),
+          ],
+        ]);
+      }
+    });
+
+    it('should record nothing for a person who could not be deactivated', async () => {
+      await pedir(ada, 'patch', `/users/${ada.id}/status`, { isActive: false }).expect(400);
+      await pedir(ada, 'patch', `/users/${systa.id}/status`, { isActive: false }).expect(404);
+
+      expect(auditoria).not.toHaveBeenCalled();
+    });
+
     it('should record nothing for perfis that stay the same or were refused', async () => {
       vincular(ana, fin, consulta);
 

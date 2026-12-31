@@ -7,8 +7,8 @@ import {
   IsUUID,
   MaxLength,
   MinLength,
-  ValidateIf,
 } from 'class-validator';
+import { SeVeio } from '../../../common/validators/se-veio';
 import { NIVEL_ACESSO, type NivelAcesso } from '@ged/database';
 import { DepartamentosAdicionais, type DepartamentoAdicionalPedidoDto } from '../../acesso/dto/departamento-adicional.dto';
 
@@ -33,7 +33,7 @@ export class UpdateDocumentDto {
   readonly nivelAcesso?: NivelAcesso;
 
   // Muda o documento de departamento, ou lhe dá o primeiro; não o deixa sem nenhum.
-  @ValidateIf((_dto, valor) => valor !== undefined)
+  @SeVeio()
   @IsUUID()
   readonly departamentoId?: string;
 

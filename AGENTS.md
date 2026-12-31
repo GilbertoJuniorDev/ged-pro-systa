@@ -67,14 +67,14 @@ Detalhes de scripts/pipeline: [`docs/SCRIPTS.md`](docs/SCRIPTS.md). Variáveis d
 |---|---|---|
 | Arquivos | kebab-case + sufixo de papel | `users.service.ts`, `create-user.dto.ts` |
 | Classes / Interfaces | PascalCase | `UsersService`, `IUserRepository` |
-| Funções / hooks | camelCase / `useX` | `findById()`, `usePermissoes()` |
+| Funções / hooks | camelCase / `useX` | `findById()`, `usePermissions()` |
 | Tokens de DI | SCREAMING_SNAKE (string const) | `USER_REPOSITORY` |
 | Colunas do banco | snake_case via `@Column({ name })` | `password_hash` |
 | Tabelas | snake_case plural | `users`, `refresh_tokens` |
 
 ## Vocabulário PT/EN (importante)
 
-A base **mistura idiomas de propósito**: infra/rotas/HTTP em inglês (`auth/login`, `UsersController`); campos de domínio frequentemente em português (`pessoaFisica`, `permissaoIds`, `nome`, `sobrenome`, `acao`, `entidade`, `usuarioId`). **Combine sempre com o vocabulário do módulo vizinho** — não "traduza" código existente. Toda copy de UI é PT-BR.
+A base **mistura idiomas de propósito**: infra/rotas/HTTP em inglês (`auth/login`, `UsersController`); campos de domínio frequentemente em português (`pessoaFisica`, `perfilId`, `nome`, `sobrenome`, `acao`, `entidade`, `usuarioId`). **Combine sempre com o vocabulário do módulo vizinho** — não "traduza" código existente. Toda copy de UI é PT-BR.
 
 ## Testes (obrigatórios junto da feature)
 

@@ -1,5 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
 import {
   BadRequestException,
   ConflictException,
@@ -10,6 +10,7 @@ import { Department } from '@ged/database';
 import type { Dossie } from '@ged/database';
 import type { JwtPayload, PermissaoDoDepartamento } from '@ged/types';
 import { ClassesService } from '../classes/classes.service';
+import { AtualizarDossieUseCase } from './use-cases/atualizar-dossie.use-case';
 import { NivelAcessoCascataService } from '../nivel-acesso/nivel-acesso-cascata.service';
 import { ModoUsoService } from '../modo-uso/modo-uso.service';
 import { ARQUIVO_REPOSITORY } from '../arquivos/arquivos.service';
@@ -107,6 +108,8 @@ describe('DossiesService', () => {
         { provide: ARQUIVO_REPOSITORY, useValue: mockArquivoRepository },
         contaDoTokenEm((sub) => (sub === 'user-1' ? 'TODOS' : departamentos), () => permissoes),
         { provide: ClassesService, useValue: mockClassesService },
+        AtualizarDossieUseCase,
+        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({ findOne: () => Promise.resolve({}), find: () => Promise.resolve([]) }) } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
       ],
     }).compile();
@@ -314,7 +317,7 @@ describe('DossiesService', () => {
       expect(result).toEqual({ dossie: updated, alteracoesEmCascata: [] });
       expect(mockRepository.update).toHaveBeenCalledWith('dossie-1', {
         nome: 'Contratos 2026 v2',
-      });
+      }, expect.anything());
     });
 
     it('should throw NotFoundException when dossiê does not exist', async () => {
@@ -401,7 +404,7 @@ describe('DossiesService', () => {
       await service.update('dossie-1', { classeId: 'classe-2' }, makeJwtPayload());
 
       expect(mockClassesService.resolverClassificacao).toHaveBeenCalledWith('classe-2', 'dept-1');
-      expect(mockRepository.reclassificar).toHaveBeenCalledWith('dossie-1', 'classe-2', 't-2-v3');
+      expect(mockRepository.reclassificar).toHaveBeenCalledWith('dossie-1', 'classe-2', 't-2-v3', expect.anything());
     });
 
     it('should refuse with 403 when a user without "Classificar" in its departamento changes the Classe', async () => {
@@ -425,7 +428,7 @@ describe('DossiesService', () => {
 
       await service.update('dossie-1', { classeId: 'classe-2' }, makeJwtPayload({ sub: 'viewer-1' }));
 
-      expect(mockRepository.reclassificar).toHaveBeenCalledWith('dossie-1', 'classe-2', 't-2');
+      expect(mockRepository.reclassificar).toHaveBeenCalledWith('dossie-1', 'classe-2', 't-2', expect.anything());
     });
 
     it('should not reclassify when the Classe is unchanged', async () => {
@@ -436,7 +439,7 @@ describe('DossiesService', () => {
 
       expect(mockClassesService.resolverClassificacao).not.toHaveBeenCalled();
       expect(mockRepository.reclassificar).not.toHaveBeenCalled();
-      expect(mockRepository.update).toHaveBeenCalledWith('dossie-1', { nome: 'Novo' });
+      expect(mockRepository.update).toHaveBeenCalledWith('dossie-1', { nome: 'Novo' }, expect.anything());
     });
   });
 

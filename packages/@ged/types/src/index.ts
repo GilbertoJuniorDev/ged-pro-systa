@@ -285,6 +285,7 @@ export const AUDIT_ACTIONS = [
   'portal_appearance.updated',
   'portal_appearance.logo_updated',
   'portal_appearance.logo_removed',
+  'ATUALIZAR_CONFIGURACAO',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -308,6 +309,7 @@ export const AUDIT_ENTITIES = [
   'subscription',
   'appearance_settings',
   'portal_appearances',
+  'SystemSetting',
 ] as const;
 
 export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
@@ -320,9 +322,13 @@ export interface AuditLogDto {
    */
   readonly itemSigiloso: boolean;
   readonly usuarioId: string | null;
+  /** De quem agiu. */
+  readonly usuarioNome: string | null;
   readonly acao: string;
   readonly entidade: string | null;
   readonly entidadeId: string | null;
+  /** De quem sofreu o ato, quando o item é um usuário. Nulo também quando nenhum registro guardou o nome. */
+  readonly pessoaNome: string | null;
   readonly ipCliente: string | null;
   readonly userAgent: string | null;
   readonly dadosAnteriores: Record<string, unknown> | null;
@@ -745,6 +751,13 @@ export const MAX_ITENS_POR_LOTE = 200;
 /** O maior nome de uma pessoa, no cadastro e na edição. */
 export const NOME_PESSOA_MAX = 120;
 
+/** A regra de toda senha que a pessoa cria, na API e na tela. */
+export const SENHA_MIN = 8;
+export const SENHA_FORTE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/;
+
+/** Por quantos dias vale o link de um Convite. */
+export const CONVITE_VALIDADE_DIAS = 7;
+
 // Por que um item da fila, que a pessoa vê, não pode ser classificado agora. SEM_PERMISSAO: falta
 // "Classificar" no departamento dele. SEM_ALCANCE: não tem departamento, e a pessoa não pode dar-lhe um.
 // ITENS_DO_DOSSIE: não diz quais itens nem por quê, porque a pessoa pode não vê-los.
@@ -768,7 +781,8 @@ export interface SituacaoNaFila {
 }
 
 export type DossieNaFilaDto = DossieDto & SituacaoNaFila;
-export type DocumentoNaFilaDto = DocumentDto & SituacaoNaFila;
+// Sem `acoes`: na fila, quem diz se a pessoa pode classificar é o `impedimento`.
+export type DocumentoNaFilaDto = Omit<DocumentDto, 'acoes'> & SituacaoNaFila;
 
 export interface ItemNaoClassificado {
   readonly tipo: 'dossie' | 'documento';
@@ -1040,8 +1054,8 @@ export interface DocumentDto {
   readonly validade: string | null;
   // Validade anterior a hoje, pela regra do servidor. Não a recalcule na tela.
   readonly vencido: boolean;
-  // Nas listas e no detalhe: o que a pessoa pode fazer neste Documento, já decidido pela API.
-  readonly acoes?: readonly AcaoNoDocumento[];
+  // O que a pessoa pode fazer neste Documento, já decidido pela API.
+  readonly acoes: readonly AcaoNoDocumento[];
   /** O departamento dele está inativo: só leitura. Vem ao menos no item aberto sozinho. */
   readonly departamentoInativo?: boolean;
   // Só na listagem: o Dossiê, se o usuário pode abri-lo.

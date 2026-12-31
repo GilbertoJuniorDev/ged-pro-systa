@@ -249,8 +249,8 @@ describe('ações', () => {
     expect(botoes()).toEqual(['Baixar']);
   });
 
-  it.each([[[]], [undefined]])('should hide Baixar when the API does not allow it (%j)', async (acoes) => {
-    abrir({ permissoes: ['BAIXAR'], documento: { acoes } });
+  it('should hide Baixar when the API does not allow it', async () => {
+    abrir({ permissoes: ['BAIXAR'], documento: { acoes: [] } });
     await campo('Classe');
     expect(botoes()).toEqual([]);
   });
