@@ -12,7 +12,7 @@ import {
 } from '@ged/types';
 import { dataHoraNoFusoDaInstancia, THEME_MODES } from '@ged/utils';
 
-import { departamentoDaSessao, pedirPelaSessao } from './support/api';
+import { departamentoDaSessao, deTodosOsDepartamentos, pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
@@ -134,7 +134,13 @@ test.afterAll(async () => {
     if (apiUrl) {
       // No GED a exclusão é um pedido, que outra pessoa decide: a direta é a do RED.
       await modo?.ensure(MODO_USO.RED);
-      for (const { id } of await criados()) await pedir('DELETE', `/documents/${id}`, { motivo: 'Criado pelo e2e' });
+      // O último teste troca de departamento, e os documentos dos outros testes ficaram no de antes.
+      const deixados = await deTodosOsDepartamentos<DocumentDto>(
+        (rota) => pedirPelaSessao(context, apiUrl + rota, { method: 'GET' }),
+        '/documents',
+        `&search=${encodeURIComponent(MARCA)}`,
+      );
+      for (const { id } of deixados) await pedir('DELETE', `/documents/${id}`, { motivo: 'Criado pelo e2e' });
     }
   } finally {
     await modo?.restore();

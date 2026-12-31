@@ -1,7 +1,8 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
-import { MODO_USO } from '@ged/types';
+import { MODO_USO, type DocumentDto, type PaginatedResult } from '@ged/types';
 
+import { departamentoDaSessao, pedirPelaSessao } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
 import { passarAoModo } from './support/visual-check';
@@ -24,6 +25,7 @@ const INDICADORES = ['Total', 'Válidos', 'Vencidos', 'Confidenciais'] as const;
 let context: BrowserContext;
 let page: Page;
 let modo: ModeSwitcher | undefined;
+let apiUrl = '';
 
 const indicador = (nome: string): Locator =>
   page.getByRole('region', { name: 'Indicadores dos documentos' }).getByRole('link', { name: new RegExp(`^${nome}`) });
@@ -48,7 +50,9 @@ test.beforeAll(async ({ browser }) => {
   context.setDefaultNavigationTimeout(120_000);
   page = await context.newPage();
   await loginAsAdmin(page);
-  modo = createModeSwitcher(await connectApi(context.request), ORIGINAL_MODE_FILE);
+  const api = await connectApi(context.request);
+  apiUrl = api.url;
+  modo = createModeSwitcher(api, ORIGINAL_MODE_FILE);
   await modo.restore();
   await passarAoModo(context, modo, MODO_USO.GED);
 });
@@ -169,8 +173,16 @@ test('no celular vira cartões, e o menu da linha cabe na tela', async () => {
 });
 
 test('GED: o avulso sem Classe oferece Classificar, e cancelar devolve o foco', async () => {
-  await page.goto('/documents?view=avulsos');
-  const botao = page.getByRole('button', { name: /^Classificar: / }).first();
+  // Pelo nome: numa lista longa, ele pode não estar na primeira página.
+  const { data } = await pedirPelaSessao<PaginatedResult<DocumentDto>>(
+    context,
+    `${apiUrl}/documents?departamentoId=${await departamentoDaSessao(context)}&semDossie=true&limit=100`,
+    { method: 'GET' },
+  );
+  const avulso = data.find(({ classeId, acoes }) => classeId === null && acoes.includes('CLASSIFICAR'));
+  if (!avulso) throw new Error('Este e2e precisa de um avulso sem Classe no departamento.');
+  await page.goto(`/documents?view=avulsos&q=${encodeURIComponent(avulso.nome)}`);
+  const botao = page.getByRole('button', { name: `Classificar: ${avulso.nome}`, exact: true }).first();
   await botao.click();
   const janela = page.getByRole('dialog', { name: 'Classificar documento' });
   await expect(janela.getByRole('button', { name: 'Classificar' })).toBeDisabled();
