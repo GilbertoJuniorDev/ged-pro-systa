@@ -15,10 +15,11 @@ const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     changes: [
       'Depois desta atualização, todos precisam entrar de novo uma vez.',
-      'Cada pessoa passa a ter um perfil em cada departamento (Gestor documental, Protocolista ou Consulta) e, se for o caso, um perfil da empresa (Administrador ou Auditor). O que ela pode fazer depende do perfil no departamento do item, e a tela mostra só as ações permitidas.',
+      'Perfis no lugar das permissões individuais, que deixam de valer: cada pessoa passa a ter um perfil em cada departamento (Gestor documental, Protocolista ou Consulta) e, se for o caso, um perfil da empresa (Administrador ou Auditor). O que ela pode fazer depende do perfil no departamento do item, e a tela mostra só as ações permitidas.',
       'Quem já era administrador vira Administrador. As demais pessoas começam como Consulta em cada departamento que já tinham: para protocolar, editar ou excluir, peça ao Administrador o perfil adequado.',
+      'Todo documento novo precisa de um departamento: ele entra no departamento em que você está trabalhando.',
       'Nova tela "Perfis e permissões", para ajustar os perfis prontos e criar outros. Ninguém altera os próprios perfis nem concede o que não tem.',
-      'Documentos sigilosos não abrem mais automaticamente para administradores: só com liberação individual, que agora inclui baixar o arquivo, ou com a permissão "Acessar sigilosos", que nenhum perfil pronto traz.',
+      'Documentos sigilosos, também os que já existem, não abrem mais automaticamente para o Administrador nem para o Super Admin: só com liberação individual, que agora inclui baixar o arquivo, ou com a permissão "Acessar sigilosos", que nenhum perfil pronto traz. Quem foi liberado abre o documento pelo link, mesmo sem perfil em um departamento.',
       'Listas, indicadores e cadastros do Acervo mostram só o departamento em que você está trabalhando. A seleção mostra o seu perfil e as pendências de cada um. Com mais de 8 departamentos, ela e a lista de "Trocar departamento" têm busca.',
       'Arquivos e documentos podem ser compartilhados com outro departamento para Leitura ou para Edição, e aparecem nas listas dos dois; no outro departamento, um selo diz quem compartilhou.',
       'Pessoas novas recebem um Convite por e-mail e criam a própria senha; o administrador não define mais senhas.',
