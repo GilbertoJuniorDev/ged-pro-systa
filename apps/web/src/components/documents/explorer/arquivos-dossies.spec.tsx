@@ -48,6 +48,8 @@ interface Usuario {
   readonly modoUso?: 'RED' | 'GED';
   readonly permissoes?: readonly PermissaoDoDepartamento[];
   readonly departamentoAtivo?: typeof FIN | null;
+  /** Os outros departamentos em que tem perfil. */
+  readonly outros?: readonly (typeof FIN)[];
 }
 
 const TELAS = {
@@ -58,7 +60,7 @@ const TELAS = {
 function abrir(
   nome: keyof typeof TELAS,
   search = '',
-  { modoUso = 'GED', permissoes = ['GERENCIAR_ARQUIVOS', 'GERENCIAR_DOSSIES'], departamentoAtivo = FIN }: Usuario = {},
+  { modoUso = 'GED', permissoes = ['GERENCIAR_ARQUIVOS', 'GERENCIAR_DOSSIES'], departamentoAtivo = FIN, outros = [RH] }: Usuario = {},
 ) {
   jest.mocked(usePathname).mockReturnValue(TELAS[nome].path);
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
@@ -73,7 +75,7 @@ function abrir(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>{TELAS[nome].tela}</QueryClientProvider>,
-    comPerfil(perfilCom([{ ...FIN, permissoes }, RH])),
+    comPerfil(perfilCom([{ ...FIN, permissoes }, ...outros])),
   );
 }
 
@@ -325,13 +327,26 @@ describe('Dentro de um Arquivo, no Acervo', () => {
     for (const [temDossies, busca] of [[true, ''], [false, ''], [true, '&qArquivo=proc']] as const) {
       respostas['/arquivos/a1'] = { ...doRh, temDossies };
       respostas['/dossies'] = pagina();
-      const { unmount } = abrir('acervo', `arquivo=a1${busca}`);
+      const { unmount } = abrir('acervo', `arquivo=a1${busca}`, { outros: [] });
       const secao = (await screen.findByRole('heading', { name: 'Dossiês deste arquivo' })).closest('section');
       expect(await screen.findByText('Os dossiês deste arquivo ficam com Recursos Humanos, o departamento dono.')).toBeInTheDocument();
       expect(secao).not.toHaveTextContent(/Nenhum|\d/);
       expect(within(screen.getByRole('region', { name: 'Dados do arquivo' })).queryByText('Dossiês')).toBeNull();
       unmount();
     }
+  });
+
+  it('compartilhado, mostra os Dossiês a quem também tem perfil no departamento dono', async () => {
+    respostas['/arquivos/a1'] = {
+      ...ARQUIVO, departamentoId: RH.id, departamentoNome: RH.nome,
+      departamentosAdicionais: [{ departamentoId: FIN.id, nome: FIN.nome, tipo: 'LEITURA' }],
+    };
+    respostas['/dossies'] = pagina();
+    respostas['/dossies/do-arquivo/a1'] = pagina({ ...DOSSIE, nome: 'Admissão', departamentoId: RH.id, acoes: [] });
+    abrir('acervo', 'arquivo=a1');
+    expect(await screen.findByRole('link', { name: 'Abrir: Admissão' })).toBeInTheDocument();
+    expect(screen.getByText('Este arquivo é de outro departamento: Recursos Humanos.')).toBeInTheDocument();
+    expect(screen.queryByText(/ficam com/)).not.toBeInTheDocument();
   });
 
   it('de outro departamento, mostra os dados, os atos e os Dossiês dele, com o aviso acima', async () => {

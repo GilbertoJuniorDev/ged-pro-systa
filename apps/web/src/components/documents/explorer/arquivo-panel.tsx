@@ -24,8 +24,10 @@ const PAGE_LIMIT = 20;
 
 /** Um Arquivo aberto no Acervo: os dados dele e os Dossiês que guarda. */
 export function ArquivoPanel({ arquivoId }: { readonly arquivoId: string }) {
-  const { departmentId = '' } = useActiveDepartment();
+  const { departmentId = '', departments } = useActiveDepartment();
   const { data: arquivo, error } = useArquivo(arquivoId);
+  // Quem só recebeu o Arquivo não vê os Dossiês; quem também tem perfil no dono os vê daqui mesmo.
+  const alcancaODono = arquivo?.departamentoId !== departmentId && departments.some(({ id }) => id === arquivo?.departamentoId);
 
   if (arquivo) {
     return (
@@ -36,7 +38,7 @@ export function ArquivoPanel({ arquivoId }: { readonly arquivoId: string }) {
             <AvisoDepartamentoInativo item="Este arquivo" departamento={arquivo.departamentoNome} />
             <DossiesGuardados arquivoId={arquivo.id} />
           </>
-        ) : arquivoEhDoDepartamento(arquivo, departmentId) ? (
+        ) : arquivoEhDoDepartamento(arquivo, departmentId) && !alcancaODono ? (
           <DossiesDoArquivo arquivo={arquivo} />
         ) : (
           <>

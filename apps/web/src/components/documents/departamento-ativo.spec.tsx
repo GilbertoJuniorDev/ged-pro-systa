@@ -41,10 +41,10 @@ const post = jest.mocked(apiClient.post);
 
 let respostas: Record<string, unknown>;
 
-function abrir(tela: ReactElement, search = '') {
+function abrir(tela: ReactElement, search = '', departamentos = [FIN, RH]) {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{tela}</QueryClientProvider>, comPerfil(perfilCom([FIN, RH])));
+  return render(<QueryClientProvider client={client}>{tela}</QueryClientProvider>, comPerfil(perfilCom(departamentos)));
 }
 
 /** Consultas feitas a um recurso, com os filtros enviados. */
@@ -140,12 +140,12 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
     expect(consultas(lista)).toHaveLength(0);
   });
 
-  it('abre um arquivo de outro departamento liberado ao ativo, com os Dossiês do ativo', async () => {
+  it('abre um arquivo compartilhado com o ativo, com os Dossiês do ativo, a quem não alcança o dono', async () => {
     respostas['/arquivos/a1'] = {
       ...ARQUIVO,
       departamentosAdicionais: [{ departamentoId: FIN.id, nome: FIN.nome, tipo: 'LEITURA' }],
     };
-    abrir(<DocumentsExplorer />, 'arquivo=a1');
+    abrir(<DocumentsExplorer />, 'arquivo=a1', [FIN]);
 
     await waitFor(() => expect(consultas('/dossies')).toHaveLength(1));
     expect(consultas('/dossies')[0]?.get('departamentoId')).toBe(FIN.id);
