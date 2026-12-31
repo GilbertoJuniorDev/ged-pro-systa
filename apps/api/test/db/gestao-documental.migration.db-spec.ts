@@ -96,6 +96,22 @@ describe('Migration da Gestão documental (Postgres)', () => {
     expect(await tabelas(dataSource)).toEqual(TABELAS);
   });
 
+  it('should take the lock on the items away on revert, and put it back', async () => {
+    banco = await createEmptyDatabase('gestao_trava');
+    const { dataSource } = banco;
+    await banco.migrar('Seguinte1782951101001');
+    const gatilhos = async () =>
+      (await dataSource.query<{ tgname: string }[]>(`SELECT tgname FROM pg_trigger WHERE tgname LIKE 'TRG_%_em_listagem' ORDER BY 1`)).map(({ tgname }) => tgname);
+    expect(await gatilhos()).toEqual(['TRG_documento_em_listagem', 'TRG_dossie_em_listagem']);
+
+    await dataSource.undoLastMigration();
+
+    expect(await gatilhos()).toEqual([]);
+    expect(await tabelas(dataSource)).toEqual(TABELAS);
+    await banco.migrar();
+    expect(await gatilhos()).toHaveLength(2);
+  });
+
   it('should not bring back a Gestor documental that the empresa removed', async () => {
     banco = await createEmptyDatabase('gestao_sem_gestor');
     await banco.migrar(MIGRATION);
