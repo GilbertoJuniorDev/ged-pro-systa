@@ -162,6 +162,8 @@ export function UploadDocumentForm({ onRegistrado }: Props) {
                 errors={{
                   nivelAcesso: errors.confidentiality?.nivelAcesso?.message,
                   accessUserIds: errors.confidentiality?.accessUserIds?.message,
+                  fundamento: errors.confidentiality?.fundamento?.message,
+                  fundamentoTexto: errors.confidentiality?.fundamentoTexto?.message,
                 }}
               />
             )}

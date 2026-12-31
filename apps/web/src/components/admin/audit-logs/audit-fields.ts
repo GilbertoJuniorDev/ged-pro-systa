@@ -9,6 +9,7 @@ import {
 import { NIVEL_ENDERECAMENTO_LABEL, SUPORTE_ARQUIVO_LABEL } from '@/lib/enderecamento';
 import { FASE_LABEL } from '@/lib/fases';
 import { formatarDataCivil } from '@/lib/utils';
+import { FUNDAMENTO_LABEL } from '@/types';
 import { itemLabel } from './audit-vocabulary';
 import { PAPEIS_ANTIGOS, permissaoAntiga } from './modelo-antigo';
 
@@ -104,6 +105,8 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
 
   // Acervo
   nivelAcesso: { label: 'Nível de acesso', escrever: opcoes(NIVEL_ACESSO_LABEL) },
+  fundamento: { label: 'Fundamento', escrever: opcoes(FUNDAMENTO_LABEL) },
+  fundamentoTexto: { label: 'Texto do Fundamento' },
   acessoDepartamentoIds: { label: 'Departamentos com acesso (IDs)' },
   acessoUsuarioIds: { label: 'Usuários com acesso (IDs)' },
   origem: { label: 'Origem da mudança' },

@@ -32,6 +32,8 @@ beforeEach(() => {
 function baseValue(overrides?: Partial<ConfidentialitySectionValue>): ConfidentialitySectionValue {
   return {
     nivelAcesso: NIVEL_ACESSO.RESTRITO,
+    fundamento: '',
+    fundamentoTexto: '',
     departamentosAdicionais: [],
     accessUserIds: [],
     exigeCadastro: false,
@@ -53,7 +55,8 @@ describe('ConfidentialitySection', () => {
     ).toBeInTheDocument();
 
     // Nenhum outro controle (picker de departamentos/usuários, toggle público) aparece.
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    // Só o Fundamento, que é de quem protocola.
+    expect(screen.getAllByRole('button')).toEqual([levelTrigger, screen.getByLabelText(/^Fundamento/)]);
     expect(screen.queryByText('Departamentos adicionais com acesso')).not.toBeInTheDocument();
     expect(screen.queryByText('Usuários com acesso')).not.toBeInTheDocument();
   });
@@ -134,6 +137,8 @@ describe('ConfidentialitySection', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith({
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
+      fundamento: '',
+      fundamentoTexto: '',
       departamentosAdicionais: [],
       accessUserIds: [],
       exigeCadastro: false,
@@ -157,10 +162,82 @@ describe('ConfidentialitySection', () => {
 
     expect(onChange).toHaveBeenCalledWith({
       nivelAcesso: NIVEL_ACESSO.SIGILOSO,
+      fundamento: '',
+      fundamentoTexto: '',
       departamentosAdicionais: [],
       accessUserIds: ['user-1'],
       exigeCadastro: false,
       destaque: false,
+    });
+  });
+
+  describe('Fundamento', () => {
+    const abrir = (value: Partial<ConfidentialitySectionValue> = {}, canManage = true) => {
+      const onChange = jest.fn();
+      render(
+        <ConfidentialitySection
+          value={baseValue(value)}
+          onChange={onChange}
+          canManage={canManage}
+          departamentoId="dep-1"
+          errors={{ fundamento: 'Selecione o Fundamento', fundamentoTexto: 'Descreva o Fundamento' }}
+        />,
+      );
+      return onChange;
+    };
+
+    it.each([
+      ['who can manage the level', true],
+      ['who cannot, since the document is born Restrito', false],
+    ])('should offer the five of the list to %s', (_caso, canManage) => {
+      const onChange = abrir({}, canManage);
+
+      fireEvent.click(screen.getByLabelText(/^Fundamento/));
+      expect(screen.getAllByRole('option').map((opcao) => opcao.textContent)).toEqual([
+        'Contém dados pessoais',
+        'Segredo comercial',
+        'Sigilo profissional ou legal',
+        'Informação estratégica da empresa',
+        'Outro',
+      ]);
+      fireEvent.click(screen.getByRole('option', { name: 'Segredo comercial' }));
+
+      expect(onChange).toHaveBeenCalledWith(baseValue({ fundamento: 'SEGREDO_COMERCIAL' }));
+    });
+
+    it('should not exist in a Público', () => {
+      abrir({ nivelAcesso: NIVEL_ACESSO.PUBLICO, fundamento: 'OUTRO' });
+
+      expect(screen.queryByLabelText(/^Fundamento/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Qual Fundamento/)).not.toBeInTheDocument();
+    });
+
+    it('should ask for a text of up to 200 characters only with Outro', () => {
+      const onChange = abrir({ fundamento: 'OUTRO' });
+
+      const texto = screen.getByLabelText(/^Qual Fundamento/);
+      expect(texto).toHaveAttribute('maxlength', '200');
+      expect(texto).toHaveAccessibleDescription('Descreva o Fundamento');
+      fireEvent.change(texto, { target: { value: 'Acordo com o cliente' } });
+      expect(onChange).toHaveBeenCalledWith(baseValue({ fundamento: 'OUTRO', fundamentoTexto: 'Acordo com o cliente' }));
+    });
+
+    it('should not ask for a text with the others, and say what is missing', () => {
+      abrir({ fundamento: 'DADOS_PESSOAIS' });
+
+      expect(screen.queryByLabelText(/^Qual Fundamento/)).not.toBeInTheDocument();
+      expect(screen.getByText('Selecione o Fundamento', { selector: 'p' })).toBeInTheDocument();
+    });
+
+    it('should stay when the level goes from Restrito to Sigiloso', () => {
+      const onChange = abrir({ fundamento: 'DADOS_PESSOAIS' });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Restrito' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Sigiloso' }));
+
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({ nivelAcesso: 'SIGILOSO', fundamento: 'DADOS_PESSOAIS' }),
+      );
     });
   });
 

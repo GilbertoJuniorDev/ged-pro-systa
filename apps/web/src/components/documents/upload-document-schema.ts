@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { NIVEL_ACESSO } from '@/types';
 import { confidentialitySchema } from '@/components/documents/confidentiality-schema';
+import { refinarFundamento, SEM_FUNDAMENTO } from '@/components/documents/fundamento';
 import { protocoloSchema } from '@/components/documents/protocolo-schema';
 
 const campos = z.object({
@@ -19,7 +20,7 @@ const campos = z.object({
   arquivoId: z.string(),
   dossieId: z.string(),
   classeId: z.string(),
-  confidentiality: confidentialitySchema,
+  confidentiality: confidentialitySchema.superRefine((val, ctx) => refinarFundamento(val, ctx)),
   protocolo: protocoloSchema,
 });
 
@@ -58,6 +59,7 @@ export function valoresIniciais() {
     classeId: '',
     confidentiality: {
       nivelAcesso: NIVEL_ACESSO.RESTRITO,
+      ...SEM_FUNDAMENTO,
       departamentosAdicionais: [],
       accessUserIds: [],
       exigeCadastro: false,

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import type { PermissaoDoDepartamento } from '@ged/types';
@@ -27,6 +27,7 @@ const DOCUMENTO = {
   tipoDocumentalId: 't1', tipoDocumental: { id: 't1', nome: 'Ofício' }, interessadoNome: 'Maria da Silva',
   interessadoDocumento: '52998224725', arquivoNome: 'c.pdf', arquivoMimeType: 'application/pdf', arquivoTamanho: 2048,
   createdAt: '2026-01-05T02:30:00Z', updatedAt: '2026-02-06T15:00:00Z', exclusaoPendente: null as object | null,
+  fundamento: 'DADOS_PESSOAIS' as string | null, fundamentoTexto: null as string | null,
   departamentosAdicionais: [] as object[], acessoUsuarioIds: [] as string[], acoes: ['BAIXAR'], protocoladoPor: 'Ana Souza',
   fase: 'CORRENTE', faseDesde: '2026-01-05', temporalidadeId: 'tt', vencimentoCorrente: '2031-01-02',
   vencimentoIntermediario: null, destinacao: 'ELIMINACAO', aptoTransferencia: false, aguardandoDestinacao: false,
@@ -108,6 +109,7 @@ describe('Metadados', () => {
     expect(await campo('Departamento')).toHaveTextContent('Financeiro');
     expect(await campo('Classe')).toHaveTextContent('020.1 — Contratos');
     expect(await campo('Nível de acesso')).toHaveTextContent('Restrito');
+    expect(await campo('Fundamento')).toHaveTextContent(/^Contém dados pessoais$/);
     expect(await campo('Validade')).toHaveTextContent('01/01/2030');
     expect(await campo('Arquivo enviado')).toHaveTextContent('c.pdf');
     expect(await campo('Tipo do arquivo enviado')).toHaveTextContent('application/pdf');
@@ -122,11 +124,11 @@ describe('Metadados', () => {
       documento: {
         descricao: null, validade: null, tipoDocumental: null, origem: null, interessadoNome: null, interessadoDocumento: null,
         hashSha256: null, classe: null, classeId: null, dossieId: null, departamentoId: null, departamentoNome: null,
-        protocoladoPor: null,
+        protocoladoPor: null, fundamento: null,
       },
     });
 
-    for (const nome of ['Descrição', 'Validade', 'Tipo documental', 'Origem', 'Interessado', 'Localização']) {
+    for (const nome of ['Descrição', 'Validade', 'Fundamento', 'Tipo documental', 'Origem', 'Interessado', 'Localização']) {
       expect(await campo(nome)).toHaveTextContent(/^Não informado$/);
     }
     expect(await campo('Hash SHA-256')).toHaveTextContent('Ainda não calculado');
@@ -134,6 +136,16 @@ describe('Metadados', () => {
     expect(await campo('Dossiê')).toHaveTextContent('Avulso, fora de Dossiê');
     expect(await campo('Departamento')).toHaveTextContent('Sem departamento');
     expect(screen.getByText(/protocolado por usuário removido ou não registrado/i)).toBeInTheDocument();
+  });
+
+  it('should show the text of an "Outro" Fundamento, and none in a Público', async () => {
+    abrir({ documento: { fundamento: 'OUTRO', fundamentoTexto: 'Acordo com o cliente' } });
+    expect(await campo('Fundamento')).toHaveTextContent(/^Outro: Acordo com o cliente$/);
+    cleanup();
+
+    abrir({ documento: { nivelAcesso: 'PUBLICO', fundamento: null } });
+    await campo('Nível de acesso');
+    expect(screen.queryByText('Fundamento')).not.toBeInTheDocument();
   });
 
   it('should format a CNPJ and warn about an expired Validade', async () => {

@@ -50,7 +50,7 @@ function documento(overrides: Partial<DocumentDto> = {}): DocumentDto {
     descricao: null,
     validade: null,
     vencido: false,
-    nivelAcesso: 'RESTRITO',
+    nivelAcesso: 'RESTRITO', fundamento: null, fundamentoTexto: null,
     departamentoId: 'dept-fin',
     classeId: null,
     classe: null,

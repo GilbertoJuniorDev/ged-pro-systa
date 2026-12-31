@@ -6,6 +6,7 @@ import { useUploadDocument } from '@/hooks/use-documents';
 import { ApiError } from '@/lib/api-client';
 import { adicionaisParaEnviar } from '@/lib/departamentos-adicionais';
 import { EnvioIds } from '@/lib/envio-id';
+import { fundamentoParaEnviar } from './fundamento';
 import { somenteDigitos } from './interessado-fields';
 import type { UploadDocumentFormData } from './upload-document-schema';
 
@@ -29,6 +30,7 @@ export function useEnvioDoProtocolo(onRegistrado: (documento: DocumentoProtocola
         descricao: data.descricao || undefined,
         validade: data.validade || undefined,
         nivelAcesso: data.confidentiality.nivelAcesso,
+        ...fundamentoParaEnviar(data.confidentiality),
         departamentoId,
         classeId: data.avulso && data.classeId ? data.classeId : undefined,
         dossieId: data.avulso ? undefined : data.dossieId,

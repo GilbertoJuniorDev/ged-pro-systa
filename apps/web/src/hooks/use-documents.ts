@@ -9,6 +9,7 @@ import { apiClient } from '../lib/api-client';
 import { downloadFile } from '../lib/download';
 import { mensagemDaFalhaNoDownload } from '../lib/falha-no-download';
 import type {
+  Fundamento,
   NivelAcesso,
   DocumentDto,
   DocumentoProtocoladoDto,
@@ -59,6 +60,8 @@ export interface UploadDocumentPayload {
   descricao?: string | null;
   validade?: string | null;
   nivelAcesso?: NivelAcesso;
+  fundamento?: Fundamento;
+  fundamentoTexto?: string;
   departamentoId: string;
   classeId?: string;
   dossieId?: string | null;
@@ -172,6 +175,8 @@ export function useUploadDocument() {
       if (payload.descricao) formData.append('descricao', payload.descricao);
       if (payload.validade) formData.append('validade', payload.validade);
       if (payload.nivelAcesso) formData.append('nivelAcesso', payload.nivelAcesso);
+      if (payload.fundamento) formData.append('fundamento', payload.fundamento);
+      if (payload.fundamentoTexto) formData.append('fundamentoTexto', payload.fundamentoTexto);
       formData.append('departamentoId', payload.departamentoId);
       if (payload.classeId) formData.append('classeId', payload.classeId);
       if (payload.dossieId) formData.append('dossieId', payload.dossieId);

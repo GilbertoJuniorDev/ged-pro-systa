@@ -178,6 +178,19 @@ describe('alterações', () => {
     expect(iguais).toHaveTextContent('NomeContrato');
   });
 
+  it('should show the Fundamento in words', async () => {
+    const janela = await abrir({
+      acao: 'ATUALIZAR_DOCUMENTO',
+      entidade: 'Document',
+      dadosAnteriores: { fundamento: 'SEGREDO_COMERCIAL', fundamentoTexto: null },
+      dadosNovos: { fundamento: 'OUTRO', fundamentoTexto: 'Acordo com o cliente' },
+    });
+    expect(alteracoes(janela)).toEqual([
+      ['Fundamento', 'Segredo comercial', 'Outro'],
+      ['Texto do Fundamento', 'Vazio', 'Acordo com o cliente'],
+    ]);
+  });
+
   it('should show the departamentos adicionais by name, with the type of each', async () => {
     const janela = await abrir({
       acao: 'ATUALIZAR_ARQUIVO',

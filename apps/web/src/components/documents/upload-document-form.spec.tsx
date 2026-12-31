@@ -176,10 +176,11 @@ function marcarAvulso() {
   fireEvent.click(screen.getByLabelText('Documento avulso, sem Dossiê'));
 }
 
-// Campos obrigatórios do Protocolar além do arquivo e de onde guardar.
+// Campos obrigatórios do Protocolar além do arquivo e de onde guardar: nasce Restrito, com Fundamento.
 function preencherObrigatorios(origem: 'Nato-digital' | 'Digitalizado' = 'Nato-digital') {
   escolher(/^Tipo documental/, 'Ofício');
   escolher(/^Origem/, origem);
+  escolher(/^Fundamento/, 'Contém dados pessoais');
 }
 
 function protocolar() {
@@ -234,6 +235,7 @@ describe('UploadDocumentForm', () => {
       descricao: undefined,
       validade: undefined,
       nivelAcesso: 'RESTRITO',
+      fundamento: 'DADOS_PESSOAIS',
       departamentoId: 'dept-1',
       classeId: undefined,
       dossieId: undefined,
@@ -345,6 +347,26 @@ describe('UploadDocumentForm', () => {
 
     expect(await screen.findByText('Selecione a origem')).toBeInTheDocument();
     expect(mockMutate).not.toHaveBeenCalled();
+  });
+
+  it('exige o Fundamento e, com "Outro", o texto dele', async () => {
+    setup();
+    const { container } = renderForm();
+    attachFile(container);
+    escolher(/^Tipo documental/, 'Ofício');
+    escolher(/^Origem/, 'Nato-digital');
+    marcarAvulso();
+    protocolar();
+    expect(await screen.findByText('Selecione o Fundamento', { selector: 'p' })).toBeInTheDocument();
+
+    escolher(/^Fundamento/, 'Outro');
+    protocolar();
+    expect(await screen.findByText('Descreva o Fundamento')).toBeInTheDocument();
+    expect(mockMutate).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/^Qual Fundamento/), { target: { value: 'Acordo com o cliente' } });
+    protocolar();
+    expect(await payloadEnviado()).toMatchObject({ fundamento: 'OUTRO', fundamentoTexto: 'Acordo com o cliente' });
   });
 
   it('envia o Interessado com o CPF/CNPJ só com dígitos', async () => {

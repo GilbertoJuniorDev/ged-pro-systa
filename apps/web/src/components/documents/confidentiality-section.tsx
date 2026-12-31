@@ -7,12 +7,14 @@ import { useAuth } from '@/hooks/use-auth';
 import { useOpcoesDeAcesso } from '@/hooks/use-documents';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { DepartamentosAdicionaisField } from './departamentos-adicionais-field';
+import type { FundamentoValue } from './fundamento';
+import { FundamentoField } from './fundamento-field';
 import { PessoasLiberadasField, type Autor } from './pessoas-liberadas-field';
 import { PublicoFields } from './publico-fields';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export interface ConfidentialitySectionValue {
+export interface ConfidentialitySectionValue extends FundamentoValue {
   nivelAcesso: NivelAcesso;
   departamentosAdicionais: DepartamentoAdicionalDto[];
   accessUserIds: string[];
@@ -28,7 +30,7 @@ export interface ConfidentialitySectionProps {
   readonly departamentoId: string | null;
   /** Quem protocolou, num Documento que já existe. */
   readonly autor?: Autor;
-  readonly errors?: { nivelAcesso?: string; accessUserIds?: string };
+  readonly errors?: { nivelAcesso?: string; accessUserIds?: string; fundamento?: string; fundamentoTexto?: string };
 }
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -106,6 +108,15 @@ export function ConfidentialitySection({
           </p>
         )}
       </div>
+
+      {/* Também para quem não escolhe o nível: o documento nasce Restrito, e o porquê é de quem o protocola. */}
+      {!isPublico && (
+        <FundamentoField
+          value={value}
+          onChange={(fundamento) => onChange({ ...value, ...fundamento })}
+          errors={errors}
+        />
+      )}
 
       {/* Um usuário sem a permissão GERENCIAR_NIVEL_ACESSO nunca vê os
           controles de departamento/usuário abaixo — não só desabilitados, ausentes. */}
