@@ -1,108 +1,94 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useSearchParams } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { toast } from 'sonner';
+import type { ItemGestaoDto, PermissaoDoDepartamento } from '@ged/types';
 import { apiClient } from '@/lib/api-client';
+import { downloadFile } from '@/lib/download';
+import { abrirTela, item, pedidos, REGRA } from '../../../test/gestao-documental';
 import { TransferenciaList } from './transferencia-list';
-import { comPerfil, perfilCom } from '../../../test/perfil';
 
-const replace = jest.fn();
 const replaceState = jest.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
-jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
+jest.mock('next-auth/react', () => ({
+  useSession: () => jest.requireActual<{ SESSAO: unknown }>('../../../test/gestao-documental').SESSAO,
+}));
 jest.mock('next/navigation', () => ({
-  useRouter: () => ({ replace }),
+  useRouter: () => ({ replace: jest.fn() }),
   usePathname: () => '/documents/transferencias',
   useSearchParams: jest.fn(),
 }));
-jest.mock('@/lib/api-client', () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
+jest.mock('@/lib/api-client', () => ({
+  ...jest.requireActual<object>('@/lib/api-client'),
+  apiClient: { get: jest.fn(), post: jest.fn() },
+}));
+jest.mock('@/lib/download', () => ({ downloadFile: jest.fn() }));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
 const get = jest.mocked(apiClient.get);
 const post = jest.mocked(apiClient.post);
 const CLASSE = { id: 'b7f1a1de-0000-4000-8000-000000000002', codigo: '010', nome: 'Pessoal' };
-const doc = (nome: string, outros: object = {}) => ({
-  id: nome,
-  nome,
-  numeroProtocolo: `2026/${nome}`,
-  aptoTransferencia: false,
-  temporalidadeId: 't1',
-  departamentoId: 'dept-fin',
-  classe: CLASSE,
-  dossieId: null,
-  dossie: null,
-  acoes: ['CLASSIFICAR', 'TRANSFERIR_RECOLHER'],
-  faseDesde: '2026-01-01',
-  vencimentoCorrente: '2026-06-01T00:00:00.000Z',
-  ...outros,
-});
+const CORRENTE = { ...REGRA, inicioContagem: '2024-01-01' };
+const apto = (nome: string, outros: Partial<ItemGestaoDto> = {}) =>
+  item(nome, { regra: { ...CORRENTE, cumpridoEm: '2025-06-01' }, ...outros });
+const aguardando = (nome: string, outros: Partial<ItemGestaoDto> = {}) =>
+  item(nome, { regra: { ...CORRENTE, cumpridoEm: '2999-06-01' }, ...outros });
+const semRegra = { regra: null, documentos: 1 } as const;
+const GUIA = {
+  id: 'ato-1', tipo: 'TRANSFERENCIA', numero: '03/2026', itens: 2, documentos: 49, registradoPorNome: 'Ana Reis',
+  registradoEm: '2026-03-01T12:00:00Z',
+} as const;
 
-let documentos: ReturnType<typeof doc>[];
+let itens: ItemGestaoDto[];
 
-const FIN = { id: 'dept-fin', nome: 'Financeiro' };
-
-function abrir(search = '') {
+function abrir(search = '', permissoes?: readonly PermissaoDoDepartamento[]) {
   (useSearchParams as jest.Mock).mockReturnValue(new URLSearchParams(search));
-  (useSession as jest.Mock).mockReturnValue({
-    data: {
-      user: {
-        accessToken: 't',
-        modoUso: 'GED',
-        departamentoAtivo: FIN,
-      },
-    },
-    status: 'authenticated',
-  });
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <TransferenciaList />
-    </QueryClientProvider>,
-    comPerfil(perfilCom([FIN])),
-  );
+  abrirTela(<TransferenciaList />, permissoes);
 }
 
-const consultas = () =>
-  get.mock.calls
-    .filter(([path]) => path.startsWith('/documents?'))
-    .map(([path]) => new URL(path, 'http://ged.local').searchParams);
 const linha = (nome: string) => screen.findByRole('row', { name: new RegExp(nome) });
+const selecionar = async (nome: string) => fireEvent.click(within(await linha(nome)).getByRole('checkbox'));
 const indicador = (nome: string) =>
-  within(screen.getByRole('region', { name: 'Indicadores de transferência' })).getByRole('link', {
-    name: new RegExp(nome),
-  });
+  within(screen.getByRole('region', { name: 'Indicadores de transferência' })).getByRole('link', { name: new RegExp(nome) });
+const abrirJanela = () => fireEvent.click(screen.getByRole('button', { name: 'Transferir e gerar guia' }));
+const janela = () => within(screen.getByRole('dialog', { name: 'Transferir e gerar a guia?' }));
+const confirmar = () => janela().getByRole('button', { name: 'Transferir' });
 
 beforeEach(() => {
   jest.clearAllMocks();
-  documentos = [doc('Nota 1', { aptoTransferencia: true }), doc('Nota 2')];
-  // 24 aptos ao todo, um deles nesta página; 60 em Fase Corrente.
+  itens = [apto('Fornecedores 2024', { documentos: 48 }), aguardando('Folha 2026')];
+  // 24 documentos aptos ao todo; 60 em Fase Corrente.
   get.mockImplementation((path) => {
-    const query = new URL(path, 'http://ged.local').searchParams;
-    if (path === '/classes') return Promise.resolve([{ ...CLASSE, folha: true, isActive: true, departamentoIds: [] }]);
-    if (!path.startsWith('/documents?')) return Promise.resolve([]);
-    const soAptos = query.get('aptoTransferencia') === 'true';
-    return Promise.resolve({
-      data: documentos.filter((d) => !soAptos || d.aptoTransferencia),
-      total: soAptos ? 24 : 60,
-      page: Number(query.get('page') ?? 1),
-      limit: 20,
-    });
+    const { pathname, searchParams } = new URL(path, 'http://ged.local');
+    if (pathname === '/classes') return Promise.resolve([{ ...CLASSE, folha: true, isActive: true, departamentoIds: [] }]);
+    if (pathname === '/documents') {
+      return Promise.resolve({ data: [], total: searchParams.get('aptoTransferencia') === 'true' ? 24 : 60, page: 1, limit: 1 });
+    }
+    if (pathname === '/atos') return Promise.resolve({ data: [GUIA], total: 1, page: 1, limit: 10 });
+    if (pathname === '/atos/itens') {
+      const soAptos = searchParams.get('aptos') === 'true';
+      return Promise.resolve({ data: soAptos ? itens.slice(0, 1) : itens, total: soAptos ? 21 : 45, page: 1, limit: 20 });
+    }
+    if (pathname === '/enderecamentos') return Promise.resolve([{ id: 'l1', nome: 'Prédio A', nivel: 'PREDIO', paiId: null }]);
+    return Promise.resolve([]);
   });
+  post.mockResolvedValue(GUIA);
 });
 
 describe('TransferenciaList', () => {
-  it('aberta pelo atalho do Dashboard, lista só os aptos, com o total deles', async () => {
+  it('aberta pelo atalho do Dashboard, lista só os itens aptos, com os totais de documentos', async () => {
     abrir('aptos=1');
 
-    expect(await screen.findByText('24 documentos · Página 1 de 2')).toBeInTheDocument();
-    expect(screen.queryByText('Nota 2')).not.toBeInTheDocument();
+    expect(await screen.findByText('21 itens · Página 1 de 2')).toBeInTheDocument();
+    expect(screen.queryByText('Folha 2026')).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Mostrar apenas aptos' })).toBeChecked();
-    expect(indicador('Aptos')).toHaveTextContent('24');
+    await waitFor(() => expect(indicador('Aptos')).toHaveTextContent('24'));
     expect(indicador('Aptos')).toHaveAttribute('aria-current', 'true');
     expect(indicador('Em Fase Corrente')).toHaveTextContent('60');
   });
 
-  it('sem o filtro, os totais são da lista inteira, e não da página', async () => {
+  it('sem o filtro, os totais são de tudo, e não da página', async () => {
     abrir();
 
-    expect(await screen.findByText('60 documentos · Página 1 de 3')).toBeInTheDocument();
+    expect(await screen.findByText('45 itens · Página 1 de 3')).toBeInTheDocument();
     await waitFor(() => expect(indicador('Aptos')).toHaveTextContent('24'));
     expect(indicador('Em Fase Corrente')).toHaveTextContent('60');
     expect(indicador('Aptos')).toHaveAttribute('href', '/documents/transferencias?aptos=1');
@@ -110,7 +96,7 @@ describe('TransferenciaList', () => {
 
   it('guarda os filtros no endereço, e trocar um deles volta à primeira página', async () => {
     abrir('page=2');
-    await linha('Nota 2');
+    await linha('Folha 2026');
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Mostrar apenas aptos' }));
     expect(replaceState).toHaveBeenLastCalledWith(null, '', '/documents/transferencias?aptos=1');
@@ -121,87 +107,171 @@ describe('TransferenciaList', () => {
 
   it('a Classe do endereço vale para a lista e para os totais', async () => {
     abrir(`classe=${CLASSE.id}&aptos=1&page=2`);
-    await linha('Nota 1');
+    await linha('Fornecedores 2024');
 
-    expect(consultas()).toHaveLength(3);
-    for (const query of consultas()) {
-      // O compartilhado se transfere no departamento dono.
-      expect(query.get('soDoDono')).toBe('true');
-      expect(query.get('classeId')).toBe(CLASSE.id);
-      expect(query.get('fase')).toBe('CORRENTE');
-      expect(query.get('departamentoId')).toBe('dept-fin');
+    expect(pedidos(get as jest.Mock, '/atos/itens')).toEqual([
+      { tipo: 'TRANSFERENCIA', departamentoId: 'dept-fin', classeId: CLASSE.id, aptos: 'true', page: '2', limit: '20' },
+    ]);
+    const totais = pedidos(get as jest.Mock, '/documents');
+    expect(totais).toHaveLength(2);
+    for (const filtros of totais) {
+      expect(filtros).toMatchObject({ fase: 'CORRENTE', departamentoId: 'dept-fin', soDoDono: 'true', classeId: CLASSE.id });
     }
-    expect(consultas().filter((query) => query.get('page') === '2')).toHaveLength(1);
-    expect(screen.queryByRole('columnheader', { name: 'Departamento' })).not.toBeInTheDocument();
   });
 
-  it('mostra as datas no dia certo, em qualquer fuso', async () => {
+  it('diz o que é cada item, a Classe, as datas no dia certo e a Situação', async () => {
     abrir();
 
-    const nota = await linha('Nota 1');
-    expect(nota).toHaveTextContent('01/01/2026');
-    expect(nota).toHaveTextContent('01/06/2026');
+    const dossie = await linha('Fornecedores 2024');
+    expect(dossie).toHaveTextContent('Dossiê · 48 documentos');
+    expect(dossie).toHaveTextContent('020.1 — Contratos');
+    expect(dossie).toHaveTextContent('01/01/2024');
+    expect(dossie).toHaveTextContent('01/06/2025');
+    expect(dossie).toHaveTextContent('Apto');
+    expect(await linha('Folha 2026')).toHaveTextContent('Aguardando prazo');
   });
 
-  it('sem Classe: aparece, diz o que falta, não transfere e pode ser classificado', async () => {
-    documentos = [
-      doc('Avulso solto', { classe: null, temporalidadeId: null, vencimentoCorrente: null }),
-      doc('Em processo', {
-        classe: null, temporalidadeId: null, vencimentoCorrente: null, dossieId: 'p1', dossie: { id: 'p1', nome: 'Processo 9' },
-      }),
+  it('sem Classe: aparece, diz o que falta, não é selecionável e pode ser classificado', async () => {
+    itens = [
+      item('Avulso solto', { ...semRegra, tipo: 'DOCUMENTO', pendencia: 'SEM_CLASSE' }),
+      item('Processo 9', { ...semRegra, id: 'p1', pendencia: 'SEM_CLASSE' }),
     ];
     post.mockResolvedValue({ dossiesClassificados: 1, documentosClassificados: 0, itensNaoClassificados: [] });
     abrir();
 
     const solto = await linha('Avulso solto');
     expect(solto).toHaveTextContent('Classifique para transferir');
+    expect(within(solto).getByRole('checkbox')).toBeDisabled();
     expect(within(solto).queryByRole('button', { name: /Transferir/ })).not.toBeInTheDocument();
     expect(within(solto).getByRole('button', { name: 'Classificar: Avulso solto' })).toBeEnabled();
 
-    // Em Dossiê, a Classe é a do Dossiê: é ele que recebe.
-    fireEvent.click(screen.getByRole('button', { name: 'Classificar dossiê: Em processo' }));
-    const janela = screen.getByRole('dialog', { name: 'Classificar dossiê' });
-    expect(janela).toHaveAccessibleDescription('"Processo 9"');
-    fireEvent.click(within(janela).getByRole('button', { name: 'Classe' }));
-    fireEvent.click(within(janela).getByRole('option', { name: '010 — Pessoal' }));
-    fireEvent.click(within(janela).getByRole('button', { name: 'Classificar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Classificar dossiê: Processo 9' }));
+    const classificar = screen.getByRole('dialog', { name: 'Classificar dossiê' });
+    fireEvent.click(within(classificar).getByRole('button', { name: 'Classe' }));
+    fireEvent.click(within(classificar).getByRole('option', { name: '010 — Pessoal' }));
+    fireEvent.click(within(classificar).getByRole('button', { name: 'Classificar' }));
     await waitFor(() =>
       expect(post.mock.calls[0]?.[1]).toEqual({ classeId: CLASSE.id, dossieIds: ['p1'], documentIds: [] }),
     );
   });
 
   it('Classe sem Temporalidade: não transfere, e diz por quê', async () => {
-    documentos = [doc('Sem prazo', { temporalidadeId: null, vencimentoCorrente: null })];
+    itens = [item('Sem prazo', { ...semRegra, pendencia: 'SEM_TEMPORALIDADE' })];
     abrir();
 
     const semPrazo = await linha('Sem prazo');
     expect(semPrazo).toHaveTextContent('A Classe não tem Temporalidade');
+    expect(within(semPrazo).getByRole('checkbox')).toBeDisabled();
     expect(within(semPrazo).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('o que a pessoa vê e não pode transferir nem classificar aparece sem ação, e diz por quê', async () => {
-    documentos = [
-      doc('Nota 1', { aptoTransferencia: true, acoes: ['CLASSIFICAR'] }),
-      doc('Solto', { classe: null, temporalidadeId: null, acoes: ['TRANSFERIR_RECOLHER'] }),
-      doc('Nota 2'),
+    itens = [
+      apto('Alheio', { impedimento: 'SEM_PERMISSAO' }),
+      item('Solto', { ...semRegra, tipo: 'DOCUMENTO', pendencia: 'SEM_CLASSE' }),
+      apto('Livre'),
     ];
-    abrir();
+    abrir('', ['VISUALIZAR', 'TRANSFERIR_RECOLHER']);
 
-    const nota = await linha('Nota 1');
-    expect(within(nota).queryByRole('button')).not.toBeInTheDocument();
-    expect(nota).toHaveTextContent('Você não pode transferir este documento.');
+    const alheio = await linha('Alheio');
+    expect(within(alheio).queryByRole('button')).not.toBeInTheDocument();
+    expect(alheio).toHaveTextContent('Você não tem permissão para agir neste item.');
     const solto = await linha('Solto');
     expect(within(solto).queryByRole('button')).not.toBeInTheDocument();
-    expect(solto).toHaveTextContent('Você não pode classificar este documento.');
-    const livre = await linha('Nota 2');
-    expect(within(livre).getByRole('button', { name: 'Transferir: Nota 2' })).toBeEnabled();
-    expect(livre).not.toHaveTextContent('Você não pode');
+    expect(solto).toHaveTextContent('Você não pode classificar este item.');
+    expect(within(await linha('Livre')).getByRole('button', { name: 'Transferir: Livre' })).toBeEnabled();
   });
 
   it('diz o erro no lugar da lista', async () => {
     get.mockRejectedValue(new Error('fora do ar'));
     abrir();
 
-    expect(await screen.findByText('Erro ao carregar documentos.')).toBeInTheDocument();
+    expect(await screen.findByText('Erro ao carregar os itens.')).toBeInTheDocument();
+  });
+});
+
+describe('Transferir em lote', () => {
+  it('aptos: transfere sem justificativa, limpa a seleção e oferece a guia', async () => {
+    itens = [apto('Fornecedores 2024', { documentos: 48 }), apto('Nota', { tipo: 'DOCUMENTO' })];
+    abrir();
+    await selecionar('Fornecedores 2024');
+    await selecionar('Nota');
+    abrirJanela();
+    expect(janela().queryByRole('textbox')).not.toBeInTheDocument();
+    fireEvent.click(confirmar());
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith(
+        '/atos',
+        {
+          tipo: 'TRANSFERENCIA',
+          departamentoId: 'dept-fin',
+          itens: [{ tipo: 'DOSSIE', id: 'id-Fornecedores 2024' }, { tipo: 'DOCUMENTO', id: 'id-Nota' }],
+        },
+        { token: 't' },
+      ),
+    );
+    const aviso = await screen.findByText(/Guia de Transferência 03\/2026 registrada/);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Transferir e gerar guia' })).toBeDisabled();
+    fireEvent.click(within(aviso.closest('div') as HTMLElement).getByRole('button', { name: 'Baixar guia (PDF)' }));
+    await waitFor(() => expect(downloadFile).toHaveBeenCalledWith('/atos/ato-1/pdf', 't', 'guia-de-transferencia-03-2026.pdf'));
+  });
+
+  it('antes do prazo, exige a justificativa, e diz quantos são', async () => {
+    abrir();
+    await selecionar('Fornecedores 2024');
+    await selecionar('Folha 2026');
+    abrirJanela();
+    expect(janela().getByText(/^1 de 2 itens ainda não cumpriu o prazo da Fase Corrente/)).toBeInTheDocument();
+    expect(confirmar()).toBeDisabled();
+    fireEvent.change(janela().getByRole('textbox', { name: 'Justificativa' }), { target: { value: ' Mudança de sala ' } });
+    fireEvent.click(confirmar());
+
+    await waitFor(() => expect(post.mock.calls[0]?.[1]).toMatchObject({ justificativa: 'Mudança de sala' }));
+  });
+
+  it('a contagem que ainda não começou também é antes do prazo', async () => {
+    itens = [item('Aberto', { ...semRegra, pendencia: 'CONTAGEM_NAO_INICIADA' })];
+    abrir();
+    expect(await linha('Aberto')).toHaveTextContent('A contagem do prazo ainda não começou.');
+    await selecionar('Aberto');
+    abrirJanela();
+    expect(confirmar()).toBeDisabled();
+  });
+
+  it('manda o novo local, quando a pessoa escolhe um', async () => {
+    abrir();
+    fireEvent.click(within(await linha('Fornecedores 2024')).getByRole('button', { name: 'Transferir: Fornecedores 2024' }));
+    fireEvent.click(janela().getByRole('button', { name: 'Novo local (opcional)' }));
+    fireEvent.click(await janela().findByRole('option', { name: /Prédio A/ }));
+    fireEvent.click(confirmar());
+
+    await waitFor(() => expect(post.mock.calls[0]?.[1]).toMatchObject({ novaLocalizacao: 'Prédio A' }));
+  });
+
+  it('recusado, mantém a janela aberta e diz o motivo da API', async () => {
+    post.mockRejectedValue(new Error('"Folha 2026" mudou: nada foi transferido'));
+    abrir();
+    await selecionar('Fornecedores 2024');
+    abrirJanela();
+    fireEvent.click(confirmar());
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('"Folha 2026" mudou: nada foi transferido'));
+    await waitFor(() => expect(confirmar()).toBeEnabled());
+  });
+
+  it('lista as guias já emitidas, e baixa cada uma', async () => {
+    abrir();
+
+    const guias = await screen.findByRole('table', { name: 'Guias de Transferência emitidas' });
+    const guia = await within(guias).findByRole('row', { name: /03\/2026/ });
+    expect(guia).toHaveTextContent('2 itens');
+    expect(guia).toHaveTextContent('49 documentos');
+    expect(guia).toHaveTextContent('Ana Reis');
+    expect(guia).toHaveTextContent('01/03/2026');
+    expect(pedidos(get as jest.Mock, '/atos')).toEqual([{ tipo: 'TRANSFERENCIA', departamentoId: 'dept-fin', page: '1', limit: '10' }]);
+    fireEvent.click(within(guia).getByRole('button', { name: /^Baixar guia/ }));
+    await waitFor(() => expect(downloadFile).toHaveBeenCalledTimes(1));
   });
 });

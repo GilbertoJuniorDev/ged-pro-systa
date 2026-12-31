@@ -285,8 +285,9 @@ export function useTransferDocument() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) =>
-      apiClient.patch<DocumentDto>(`/documents/${id}/transferir`, undefined, {
+    // Antes do fim do prazo, a API exige a justificativa.
+    mutationFn: ({ id, justificativa }: { id: string; justificativa?: string }) =>
+      apiClient.patch<DocumentDto>(`/documents/${id}/transferir`, justificativa ? { justificativa } : undefined, {
         token: session?.user?.accessToken,
       }),
     onSuccess: () => {

@@ -61,6 +61,7 @@ const ROUTES = [
   '/documents/dossies',
   '/documents/exclusoes-pendentes',
   '/documents/lixeira',
+  '/documents/recolhimento',
   '/documents/temporalidade',
   '/documents/transferencias',
   '/documents/upload',
