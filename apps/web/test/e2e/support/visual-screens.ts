@@ -74,6 +74,7 @@ const ROUTES = [
   '/admin/departamentos',
   '/admin/empresa',
   '/admin/empresa?aba=modo-uso',
+  '/admin/empresa?aba=comissao',
   '/admin/enderecamento',
   '/admin/logs',
   '/admin/perfis',
