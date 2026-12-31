@@ -124,6 +124,16 @@ describe('DossiesController', () => {
       );
     });
 
+    it('should say the code, the name and whether the Arquivo is closed, and nothing else of it', async () => {
+      const daLista = { id: 'a1', codigo: 'FIN-2026-001', nome: 'Contratos', status: 'ENCERRADO' };
+      const arquivo = { ...daLista, descricao: 'interna' } as Dossie['arquivo'];
+      mockRepository.findAll.mockResolvedValue({ data: [makeDossie({ arquivoId: 'a1', arquivo })], total: 1, page: 1, limit: 20 });
+
+      const { data } = await controller.findAll({ departamentoId: 'dept-1' }, makeJwtPayload());
+
+      expect(data[0]?.arquivo).toEqual(daLista);
+    });
+
     it('should pass departamentoId filter through to the service', async () => {
       mockRepository.findAll.mockResolvedValue({ data: [makeDossie()], total: 1, page: 1, limit: 20 });
 

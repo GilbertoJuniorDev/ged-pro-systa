@@ -25,7 +25,7 @@ export class DossieResponseDto {
   readonly departamentoId!: string;
   readonly arquivoId!: string | null;
   // Só na lista; nulo também quando o usuário não pode abrir o Arquivo.
-  readonly arquivo?: Pick<Arquivo, 'id' | 'codigo' | 'nome'> | null;
+  readonly arquivo?: Pick<Arquivo, 'id' | 'codigo' | 'nome' | 'status'> | null;
   readonly classeId!: string | null;
   // Versão da Temporalidade fixada no encerramento; nula enquanto aberto. Só no GED: no
   // RED a resposta omite a Temporalidade.
@@ -54,7 +54,7 @@ export class DossieResponseDto {
     this.arquivoId = partial.arquivoId;
     if (partial.arquivo !== undefined) {
       const { arquivo } = partial;
-      this.arquivo = arquivo && { id: arquivo.id, codigo: arquivo.codigo, nome: arquivo.nome };
+      this.arquivo = arquivo && { id: arquivo.id, codigo: arquivo.codigo, nome: arquivo.nome, status: arquivo.status };
     }
     this.classeId = partial.classeId;
     if (exibirCicloDeVida) {

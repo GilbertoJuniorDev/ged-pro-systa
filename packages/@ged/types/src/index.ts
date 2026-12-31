@@ -702,7 +702,7 @@ export interface DossieDto {
   readonly departamentoId: string;
   readonly arquivoId: string | null;
   // Só na lista; nulo também quando o usuário não pode abrir o Arquivo.
-  readonly arquivo?: Pick<ArquivoDto, 'id' | 'codigo' | 'nome'> | null;
+  readonly arquivo?: Pick<ArquivoDto, 'id' | 'codigo' | 'nome' | 'status'> | null;
   readonly nivelAcesso: NivelAcesso;
   readonly interessadoNome: string | null;
   // CPF/CNPJ só com dígitos.
