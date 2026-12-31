@@ -87,7 +87,9 @@ async function prepararFases(classe: ClasseDto): Promise<void> {
           nivelAcesso: 'PUBLICO',
         },
       }));
-    if (documento.fase === 'CORRENTE') await api('PATCH', `/documents/${documento.id}/transferir`);
+    if (documento.fase === 'CORRENTE') {
+      await api('PATCH', `/documents/${documento.id}/transferir`, { data: { justificativa: 'Transferência do teste, antes do prazo' } });
+    }
     if (fase === 'PERMANENTE' && documento.fase !== 'PERMANENTE') await api('PATCH', `/documents/${documento.id}/recolher`);
   }
 }
