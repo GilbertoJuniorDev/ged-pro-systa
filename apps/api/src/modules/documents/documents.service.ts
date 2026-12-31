@@ -1011,7 +1011,7 @@ function classeEfetivaDe(document: Document): string | null {
 // Encerramento que vale para o Documento: o do seu Dossiê ou, com o Dossiê ainda aberto,
 // o do Arquivo que o contém (encerrar/reabrir o Dossiê num Arquivo encerrado é recusado).
 // Documento avulso não tem encerramento. Mesma regra do SQL do Dashboard.
-function encerramentoDoDocumento(document: Document): Date | null {
+export function encerramentoDoDocumento(document: Document): Date | null {
   const { dossie } = document;
   if (!dossie) return null;
   if (dossie.arquivoId && dossie.arquivo === undefined) {

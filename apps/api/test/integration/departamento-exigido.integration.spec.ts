@@ -17,7 +17,7 @@ const MODOS = ['RED', 'GED'] as const;
 interface Trabalho {
   readonly rota: string;
   readonly soNoGed?: true;
-  /** O resto do pedido, válido. Num cadastro, o departamento vai no corpo. */
+  /** O resto do pedido, válido: na consulta ou, num cadastro, no corpo, com o departamento. */
   readonly corpo?: Readonly<Record<string, string>>;
 }
 
@@ -33,6 +33,7 @@ const NO_DEPARTAMENTO: readonly Trabalho[] = [
   { rota: 'GET /arquivos/indicadores' },
   { rota: 'GET /classificar-documentos/dossies', soNoGed: true },
   { rota: 'GET /classificar-documentos/documentos', soNoGed: true },
+  { rota: 'GET /avaliacao', soNoGed: true, corpo: { aba: 'ELIMINACAO' } },
   { rota: 'GET /dashboard/summary' },
   { rota: 'POST /documents', corpo: { origem: 'NATO_DIGITAL', tipoDocumentalId: TIPO_DOCUMENTAL_ID } },
   { rota: 'POST /dossies', corpo: { nome: 'Contratos' } },
@@ -68,6 +69,10 @@ const DE_ITEM = [
   'PATCH /arquivos/:id/reabrir',
   'DELETE /arquivos/:id',
   'POST /classificar-documentos',
+  // Cada item responde pelo departamento dono dele.
+  'POST /avaliacao',
+  'POST /avaliacao/envios',
+  'DELETE /avaliacao/envios/:documentId',
 ];
 
 /** Da instalação inteira, nos controllers do Acervo. */
@@ -151,7 +156,7 @@ describe('O departamento das telas de trabalho, exigido pela API (integration)',
       const [metodo = '', caminho = ''] = rota.split(' ');
       const informado: Record<string, string> = departamentoId === undefined ? {} : { departamentoId };
       if (metodo === 'GET') {
-        return app.pedir('get', `${caminho}?${new URLSearchParams(informado)}`, quem, { ativo: DONO });
+        return app.pedir('get', `${caminho}?${new URLSearchParams({ ...corpo, ...informado })}`, quem, { ativo: DONO });
       }
       const pedido = app.pedir('post', caminho, quem, { ativo: DONO });
       if (caminho !== '/documents') return pedido.send({ ...corpo, ...informado });

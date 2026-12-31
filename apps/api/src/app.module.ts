@@ -27,6 +27,7 @@ import { ClassificarDocumentosModule } from './modules/classificar-documentos/cl
 import { ArquivosModule } from './modules/arquivos/arquivos.module';
 import { EnderecamentoModule } from './modules/enderecamento/enderecamento.module';
 import { DocumentsModule } from './modules/documents/documents.module';
+import { GestaoDocumentalModule } from './modules/gestao-documental/gestao-documental.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { PublicModule } from './modules/public/public.module';
 import { ModoUsoModule } from './modules/modo-uso/modo-uso.module';
@@ -70,6 +71,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     DossiesModule,
     ClassificarDocumentosModule,
     DocumentsModule,
+    GestaoDocumentalModule,
     DashboardModule,
     PublicModule,
   ],
