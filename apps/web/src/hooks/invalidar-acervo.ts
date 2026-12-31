@@ -12,6 +12,9 @@ const LISTAS = [
   'classificar-documentos',
   'exclusoes-pendentes',
   'lixeira',
+  'avaliacao',
+  'atos',
+  'eliminacao',
   'dashboard',
 ] as const;
 
