@@ -130,6 +130,34 @@ _Avoid_: Situação (no GED), status
 O que acontece com um Documento ao fim dos prazos: Guarda permanente ou Eliminação.
 _Avoid_: Descarte, exclusão
 
+**Avaliação**:
+O ato de decidir o que acontece com um Dossiê ou Documento avulso que cumpriu os prazos: confirmar a Destinação, prorrogar a guarda ou passar à Guarda permanente. Um Dossiê é sempre avaliado inteiro.
+_Avoid_: Análise, revisão, Temporalidade (que é a regra, não a decisão)
+
+**Transferência**:
+A passagem de um Dossiê ou Documento avulso da Fase Corrente para a Intermediária, registrada em uma Guia de Transferência.
+_Avoid_: Mover, mudança de departamento
+
+**Recolhimento**:
+A passagem de um Dossiê ou Documento avulso avaliado para a Fase Permanente, registrada em um Termo de Recolhimento; o que foi recolhido nunca é eliminado.
+_Avoid_: Arquivamento, coleta
+
+**Eliminação**:
+A destruição definitiva de Dossiês e Documentos avaliados para isso, feita por uma Listagem de eliminação aprovada.
+_Avoid_: Exclusão, Lixeira, descarte (que é só o destino do papel)
+
+**Listagem de eliminação**:
+A relação numerada do que se propõe eliminar em um departamento; passa por aprovação e, quando a empresa o exige, por Edital, antes da execução.
+_Avoid_: Lote de exclusão
+
+**Edital de ciência**:
+O aviso de que uma Listagem de eliminação será executada, com prazo para manifestação dos interessados.
+_Avoid_: Publicação, comunicado
+
+**Comissão de avaliação**:
+As pessoas que a empresa designa como responsáveis pela Avaliação e pela Eliminação, com o nome nos termos; não dá acesso nem permissão no sistema.
+_Avoid_: Aprovadores (quem aprova é quem tem a permissão)
+
 **Classificar documentos**:
 A fila de Dossiês e Documentos avulsos sem Classe que, no GED, ainda não contam prazo nem podem ter Destinação.
 _Avoid_: Classificação (como nome da fila)

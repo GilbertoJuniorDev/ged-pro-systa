@@ -9,6 +9,7 @@ import type {
 } from './perfis';
 
 export * from './perfis';
+export * from './gestao-documental';
 
 export interface JwtPayload {
   sub: string;
