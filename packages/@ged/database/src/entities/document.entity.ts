@@ -7,6 +7,7 @@ import {
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
+import type { Fundamento } from '@ged/types';
 import { Department } from './department.entity';
 import { Dossie } from './dossie.entity';
 import { Classe } from './classe.entity';
@@ -55,6 +56,15 @@ export class Document {
     default: NIVEL_ACESSO.RESTRITO,
   })
   nivelAcesso!: NivelAcesso;
+
+  // Por que é Restrito ou Sigiloso. Nulo no Público, nos anteriores ao Fundamento e nos que a cascata do
+  // Dossiê ou do Arquivo fechou.
+  @Column({ name: 'fundamento', type: 'varchar', length: 40, nullable: true })
+  fundamento!: Fundamento | null;
+
+  // Só com o Fundamento "Outro".
+  @Column({ name: 'fundamento_texto', type: 'varchar', length: 200, nullable: true })
+  fundamentoTexto!: string | null;
 
   @Column({ name: 'departamento_id', type: 'uuid', nullable: true })
   departamentoId!: string | null;

@@ -61,6 +61,7 @@ import { SessaoDoRefreshToken1782951093000 } from './1782951093000-SessaoDoRefre
 import { ConviteEUltimoAcesso1782951094000 } from './1782951094000-ConviteEUltimoAcesso';
 import { NivelAcessoNaAuditoria1782951095000 } from './1782951095000-NivelAcessoNaAuditoria';
 import { RemoverModeloAntigo1782951096000 } from './1782951096000-RemoverModeloAntigo';
+import { FundamentoDoNivelDeAcesso1782951110000 } from './1782951110000-FundamentoDoNivelDeAcesso';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -133,6 +134,7 @@ const dataSource = new DataSource({
     ConviteEUltimoAcesso1782951094000,
     NivelAcessoNaAuditoria1782951095000,
     RemoverModeloAntigo1782951096000,
+    FundamentoDoNivelDeAcesso1782951110000,
   ],
   migrationsTableName: 'migrations',
 });
