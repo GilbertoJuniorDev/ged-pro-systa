@@ -1,5 +1,7 @@
 import type { DataSource, EntityManager } from 'typeorm';
-import { Document, DocumentAccessDepartment, DocumentAccessUser, Dossie, NIVEL_ACESSO } from '@ged/database';
+import {
+  Document, DocumentAccessDepartment, DocumentAccessUser, Dossie, NIVEL_ACESSO, Perfil, UserDepartment,
+} from '@ged/database';
 import { ContaAtualService } from '@/modules/acesso/conta-atual.service';
 import { DocumentsRepository } from '@/modules/documents/documents.repository';
 import { DocumentsService } from '@/modules/documents/documents.service';
@@ -114,6 +116,25 @@ describe('Duas alterações do Nível de acesso ao mesmo tempo (Postgres)', () =
 
     expect(await dataSource.manager.findOneByOrFail(Document, { id })).toMatchObject(mudanca);
     expect(await liberadas(id)).toEqual([idDaPessoa('sem perfil')]);
+  });
+
+  it('should not leave a Sigiloso with nobody released when it goes to a departamento where who moves it does not open it', async () => {
+    const quem = 'gestor com sigilosos no dono';
+    const perfil = await dataSource.manager.save(Perfil, {
+      nome: 'Só protocola', escopo: 'DEPARTAMENTO', permissoes: ['VISUALIZAR', 'PROTOCOLAR'],
+    });
+    await dataSource.manager.insert(UserDepartment, {
+      usuarioId: idDaPessoa(quem), departamentoId: DEPARTAMENTOS.outro, perfilId: perfil.id,
+    });
+    const semNinguem = await documento(NIVEL_ACESSO.SIGILOSO);
+    const comAlguem = await documento(NIVEL_ACESSO.SIGILOSO, 'sem perfil');
+
+    for (const id of [semNinguem, comAlguem]) {
+      await documents.update(id, { departamentoId: DEPARTAMENTOS.outro }, tokenDaPessoa(quem));
+    }
+
+    expect(await liberadas(semNinguem)).toEqual([idDaPessoa(quem)]);
+    expect(await liberadas(comAlguem)).toEqual([idDaPessoa('sem perfil')]);
   });
 
   it('should not release who opens it by the perfil', async () => {

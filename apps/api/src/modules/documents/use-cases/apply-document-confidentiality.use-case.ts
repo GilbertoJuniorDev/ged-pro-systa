@@ -62,17 +62,7 @@ export class ApplyDocumentConfidentialityUseCase {
   ): Promise<string[]> {
     const usuarioId = actingUser.sub;
     const pedidas = requestedAccessUserIds ?? [];
-    const acesso = await lerAcesso(manager, usuarioId);
-    const abrePeloPerfil =
-      acesso !== null &&
-      podeNoDocumento(acesso, 'VISUALIZAR', {
-        nivelAcesso: NIVEL_ACESSO.SIGILOSO,
-        departamentoId,
-        criadoPor: null,
-        departamentosAdicionais: [],
-        pessoasLiberadas: [],
-        exclusaoPedidaPor: null,
-      });
+    const abrePeloPerfil = await abreSigilosoPeloPerfil(manager, usuarioId, departamentoId);
     if (pedidas.length === 0 && !abrePeloPerfil) {
       throw new BadRequestException('Documentos sigilosos exigem ao menos um usuário com acesso');
     }
@@ -80,6 +70,19 @@ export class ApplyDocumentConfidentialityUseCase {
       !abrePeloPerfil ||
       (!mudaDeNivel && (await manager.existsBy(DocumentAccessUser, { documentId, usuarioId })));
     return [...pedidas.filter((id) => id !== usuarioId), ...(entra ? [usuarioId] : [])];
+  }
+
+  /**
+   * Um Sigiloso que só muda de departamento mantém as liberações. Se não tem nenhuma e quem o muda não o abre no
+   * destino, essa pessoa fica liberada: senão, talvez ninguém mais o abrisse.
+   */
+  async aoMudarDeDepartamento(
+    { documentId, departamentoId, actingUser }: Pick<ApplyConfidentialityInput, 'documentId' | 'departamentoId' | 'actingUser'>,
+    manager: EntityManager,
+  ): Promise<void> {
+    if (await manager.existsBy(DocumentAccessUser, { documentId })) return;
+    if (await abreSigilosoPeloPerfil(manager, actingUser.sub, departamentoId)) return;
+    await this.syncUserGrants(manager, documentId, [actingUser.sub]);
   }
 
   private async syncDepartmentGrants(
@@ -141,4 +144,24 @@ export class ApplyDocumentConfidentialityUseCase {
       await manager.save(DocumentAccessUser, rows);
     }
   }
+}
+
+/** A pessoa abre os Sigilosos deste departamento sem ser liberada? */
+async function abreSigilosoPeloPerfil(
+  manager: EntityManager,
+  usuarioId: string,
+  departamentoId: string | null,
+): Promise<boolean> {
+  const acesso = await lerAcesso(manager, usuarioId);
+  return (
+    acesso !== null &&
+    podeNoDocumento(acesso, 'VISUALIZAR', {
+      nivelAcesso: NIVEL_ACESSO.SIGILOSO,
+      departamentoId,
+      criadoPor: null,
+      departamentosAdicionais: [],
+      pessoasLiberadas: [],
+      exclusaoPedidaPor: null,
+    })
+  );
 }

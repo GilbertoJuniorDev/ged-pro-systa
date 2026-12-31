@@ -626,6 +626,12 @@ export class DocumentsService {
           manager,
         );
         nivelAcesso = result.nivelAcesso;
+      } else if (novoDepartamentoId !== undefined && nivelAcesso === NIVEL_ACESSO.SIGILOSO) {
+        await travarComoLido(manager, current);
+        await this.applyConfidentiality.aoMudarDeDepartamento(
+          { documentId: id, departamentoId: novoDepartamentoId, actingUser },
+          manager,
+        );
       }
 
       const updateData: UpdateDocumentData = {
