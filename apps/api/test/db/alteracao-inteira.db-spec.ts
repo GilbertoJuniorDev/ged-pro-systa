@@ -130,4 +130,49 @@ describe('Alterar um Arquivo ou Dossiê é um ato só (Postgres)', () => {
     expect(alterado).toMatchObject(pedido);
     expect(alteracoesEmCascata.map(({ entidadeId }) => entidadeId)).toEqual([documento.id]);
   });
+
+  describe('muitas alterações ao mesmo tempo', () => {
+    const NIVEIS = [NIVEL_ACESSO.RESTRITO, NIVEL_ACESSO.SIGILOSO] as const;
+    const TIPOS = ['LEITURA', 'EDICAO'] as const;
+
+    /** O que cada pedido respondeu de errado, e uma vez só. */
+    const recusas = async (pedidos: readonly Promise<unknown>[]) =>
+      [...new Set((await Promise.allSettled(pedidos)).flatMap((r) => (r.status === 'rejected' ? [String(r.reason)] : [])))];
+
+    it('should make each edit of the same Arquivo wait for the other, and never refuse one for it', async () => {
+      const { arquivo } = await guardados();
+      for (let vez = 0; vez < 8; vez += 1) {
+        await expect(
+          recusas(
+            Array.from({ length: 10 }, (_, i) =>
+              arquivos.update(
+                arquivo.id,
+                {
+                  nome: `Caixa ${vez}-${i}`,
+                  departamentosAdicionais: [{ departamentoId: i % 2 ? DEPARTAMENTOS.outro : DEPARTAMENTOS.adicional, tipo: TIPOS[(vez + i) % 2] }],
+                  nivelAcesso: NIVEIS[(vez + 1) % 2],
+                },
+                user,
+              ),
+            ),
+          ),
+        ).resolves.toEqual([]);
+      }
+    });
+
+    it('should let an Arquivo and the Dossiê inside it be edited at once', async () => {
+      for (let vez = 0; vez < 15; vez += 1) {
+        const { arquivo, dossie } = await guardados();
+        await expect(
+          recusas([
+            arquivos.update(arquivo.id, { nome: 'A', nivelAcesso: NIVEL_ACESSO.SIGILOSO }, user),
+            ...[1, 2, 3].map((n) =>
+              dossies.update(dossie.id, { nome: `P${n}`, classeId: classes[1].id, nivelAcesso: NIVEL_ACESSO.SIGILOSO }, user),
+            ),
+            arquivos.update(arquivo.id, { nome: 'B', nivelAcesso: NIVEL_ACESSO.SIGILOSO }, user),
+          ]),
+        ).resolves.toEqual([]);
+      }
+    });
+  });
 });

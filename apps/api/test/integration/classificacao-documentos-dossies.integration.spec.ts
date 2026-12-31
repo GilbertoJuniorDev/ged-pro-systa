@@ -222,6 +222,8 @@ function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
     },
     findOneOrFail: async (_entity: unknown, { where }: { where: { id: string } }) =>
       banco.carregarDocumento(where.id),
+    // As travas de quem altera um Dossiê.
+    findOne: async () => ({}),
   };
   return { transaction: jest.fn((cb: (m: typeof manager) => unknown) => cb(manager)) };
 }

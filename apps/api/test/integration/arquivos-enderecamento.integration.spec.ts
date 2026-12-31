@@ -2,7 +2,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import * as request from 'supertest';
 import { ConfigModule } from '@nestjs/config';
-import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { APP_GUARD, Reflector } from '@nestjs/core';
@@ -268,8 +268,16 @@ describe('Arquivo no Endereçamento (integration)', () => {
         { provide: ENDERECAMENTO_REPOSITORY, useValue: enderecamentos },
         { provide: CreateArquivoUseCase, useValue: createArquivoUseCase },
         { provide: getRepositoryToken(Department), useValue: { find: jest.fn().mockResolvedValue([]) } },
-        AtualizarArquivoUseCase,
-        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({}) } },
+        {
+          provide: AtualizarArquivoUseCase,
+          useFactory: (repositorio: IArquivoRepository, cascata: NivelAcessoCascataService) =>
+            new AtualizarArquivoUseCase(
+              { transaction: (escrever: (manager: object) => unknown) => escrever({ findOne: () => Promise.resolve({}) }) } as never,
+              repositorio,
+              cascata,
+            ),
+          inject: [ARQUIVO_REPOSITORY, NivelAcessoCascataService],
+        },
         {
           provide: NivelAcessoCascataService,
           useValue: { aplicarAoArquivo: jest.fn() },

@@ -109,7 +109,7 @@ describe('DossiesService', () => {
         contaDoTokenEm((sub) => (sub === 'user-1' ? 'TODOS' : departamentos), () => permissoes),
         { provide: ClassesService, useValue: mockClassesService },
         AtualizarDossieUseCase,
-        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({}) } },
+        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({ findOne: () => Promise.resolve({}), find: () => Promise.resolve([]) }) } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
       ],
     }).compile();

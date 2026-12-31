@@ -84,7 +84,7 @@ describe('ArquivosService', () => {
         contaDoTokenEm((sub) => (sub === 'user-1' ? 'TODOS' : departamentos)),
         { provide: CreateArquivoUseCase, useValue: mockCreateArquivoUseCase },
         AtualizarArquivoUseCase,
-        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({}) } },
+        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({ findOne: () => Promise.resolve({}) }) } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoArquivo: jest.fn() } },
         { provide: ClassesService, useValue: { temporalidadeVigente: jest.fn() } },
         { provide: EnderecamentoService, useValue: { assertExiste: jest.fn(), idsDaSubarvore: jest.fn() } },

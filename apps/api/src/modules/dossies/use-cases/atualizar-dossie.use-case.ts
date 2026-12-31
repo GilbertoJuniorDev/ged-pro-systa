@@ -1,7 +1,7 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
-import type { Dossie, NivelAcesso } from '@ged/database';
+import { DataSource, In, type EntityManager } from 'typeorm';
+import { Arquivo, Dossie, type NivelAcesso } from '@ged/database';
 import { NivelAcessoCascataService, type AlteracaoNivelAcesso } from '../../nivel-acesso/nivel-acesso-cascata.service';
 import {
   DOSSIE_REPOSITORY,
@@ -31,6 +31,7 @@ export class AtualizarDossieUseCase {
     { dados, classificacao, nivelAcesso }: MudancaDeDossie,
   ): Promise<{ readonly dossie?: Dossie; readonly alteracoesEmCascata: readonly AlteracaoNivelAcesso[] }> {
     return this.dataSource.transaction(async (manager) => {
+      await travar(manager, id, dados?.arquivoId);
       if (classificacao) {
         await this.dossieRepository.reclassificar(id, classificacao.classeId, classificacao.temporalidadeId, manager);
       }
@@ -40,5 +41,22 @@ export class AtualizarDossieUseCase {
         : [];
       return { dossie, alteracoesEmCascata };
     });
+  }
+}
+
+/**
+ * O Arquivo em que o Dossiê está, e aquele para onde vai, antes do Dossiê: a mesma ordem da cascata do Arquivo.
+ * Sem isso, alterar os dois ao mesmo tempo travaria um no outro.
+ */
+async function travar(manager: EntityManager, id: string, novoArquivoId: string | null | undefined): Promise<void> {
+  const lido = await manager.findOne(Dossie, { where: { id }, select: { id: true, arquivoId: true } });
+  const arquivoIds = [lido?.arquivoId, novoArquivoId].flatMap((arquivoId) => arquivoId ?? []);
+  if (arquivoIds.length > 0) {
+    await manager.find(Arquivo, { where: { id: In(arquivoIds) }, order: { id: 'ASC' }, lock: { mode: 'for_key_share' } });
+  }
+  const travado = await manager.findOne(Dossie, { where: { id }, lock: { mode: 'pessimistic_write' } });
+  if (!lido || !travado) throw new NotFoundException('Dossiê não encontrado');
+  if (travado.arquivoId !== lido.arquivoId) {
+    throw new ConflictException('Outra pessoa alterou este dossiê agora. Abra-o de novo antes de salvar.');
   }
 }

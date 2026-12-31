@@ -98,7 +98,7 @@ describe('DossiesController', () => {
         contaDoToken,
         { provide: ClassesService, useValue: { resolverClassificacao: jest.fn() } },
         AtualizarDossieUseCase,
-        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({}) } },
+        { provide: getDataSourceToken(), useValue: { transaction: (escrever: (manager: object) => unknown) => escrever({ findOne: () => Promise.resolve({}) }) } },
         { provide: NivelAcessoCascataService, useValue: { aplicarAoDossie: jest.fn() } },
         { provide: ModoUsoService, useValue: { permite: jest.fn().mockResolvedValue(true) } },
       ],
