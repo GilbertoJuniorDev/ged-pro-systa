@@ -31,7 +31,8 @@ export class OpcoesDeAcessoService {
     ]);
     return {
       departamentos: departamentos.map(({ id, nome }) => ({ id, nome })).sort(porNome),
-      pessoas: pessoas.map(({ id, name, email }) => ({ id, nome: name, email })).sort(porNome),
+      // Como na lista de usuários, o Super Admin só aparece para outro.
+      pessoas: pessoas.filter(({ superAdmin }) => user.superAdmin || !superAdmin).map(({ id, name, email }) => ({ id, nome: name, email })).sort(porNome),
       abremSigilosos: vinculos
         .filter(({ usuario, perfil }) => usuario.isActive && abreSigilososPeloPerfil(perfil))
         .map(({ usuario }) => ({ id: usuario.id, nome: usuario.name }))

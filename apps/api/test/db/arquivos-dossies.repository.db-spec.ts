@@ -19,6 +19,7 @@ import type { DossieQueryFilter } from '@/modules/dossies/interfaces/dossie-repo
 import { EnderecamentoRepository } from '@/modules/enderecamento/enderecamento.repository';
 import { EnderecamentoService } from '@/modules/enderecamento/enderecamento.service';
 import { acessoDoToken } from '../fakes/acesso.fakes';
+import { tornarSuperAdmin } from './super-admin';
 import { createTestDataSource } from './test-database';
 
 // A lista, o total e cada indicador, pelo serviço e contra Postgres real, para cada papel: o
@@ -330,6 +331,8 @@ describe('Arquivos e Dossiês (Postgres)', () => {
     await pessoa('auditora', { perfilEmpresaId: PERFIL_PRONTO.AUDITOR });
     await pessoa('do rh', {}, rh);
     await pessoa('inativa', { ...administra, isActive: false });
+    const suprema = await pessoa('suprema', administra);
+    await tornarSuperAdmin(manager, suprema);
     const repositorio = new ArquivosRepository(
       manager.getRepository(Arquivo),
       manager.getRepository(ArquivoDepartment),
@@ -338,13 +341,16 @@ describe('Arquivos e Dossiês (Postgres)', () => {
       manager.getRepository(User),
     );
 
-    const oferecidos = await repositorio.findResponsaveisDisponiveis([fin]);
+    const oferecidos = async (comSuperAdmin: boolean) =>
+      (await repositorio.findResponsaveisDisponiveis([fin], comSuperAdmin))
+        // O banco de teste pode ter outras pessoas.
+        .filter(({ nome }) => /^(ada|auditora|bia|do rh|inativa|suprema)$/.test(nome));
 
-    // O banco de teste pode ter outras pessoas.
-    expect(oferecidos.filter(({ nome }) => /^(ada|auditora|bia|do rh|inativa)$/.test(nome))).toEqual([
-      { id: ada, nome: 'ada' },
-      { id: bia, nome: 'bia' },
-    ]);
-    expect(await repositorio.findResponsavel(ada, [fin])).toEqual({ id: ada, nome: 'ada' });
+    const daEmpresa = [{ id: ada, nome: 'ada' }, { id: bia, nome: 'bia' }];
+    expect(await oferecidos(false)).toEqual(daEmpresa);
+    expect(await oferecidos(true)).toEqual([...daEmpresa, { id: suprema, nome: 'suprema' }]);
+    expect(await repositorio.findResponsavel(ada, [fin], false)).toEqual({ id: ada, nome: 'ada' });
+    expect(await repositorio.findResponsavel(suprema, [fin], false)).toBeNull();
+    expect(await repositorio.findResponsavel(suprema, null, true)).toEqual({ id: suprema, nome: 'suprema' });
   });
 });
