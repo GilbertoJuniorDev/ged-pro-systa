@@ -74,7 +74,7 @@ async function classeCom(codigo: string, prazoCorrente: number, destinacao: Dest
   if (existente && !existente.isActive) await comoAdmin('PATCH', `/classes/${id}`, { isActive: true });
   if ((await comoAdmin<readonly TemporalidadeDto[]>('GET', `/classes/${id}/temporalidades`)).length === 0) {
     await comoAdmin('POST', `/classes/${id}/temporalidades`, {
-      prazoCorrente, prazoIntermediario: 0, unidade: 'ANOS', eventoInicio: 'DATA_DOCUMENTO', destinacao,
+      prazoCorrente, prazoIntermediario: 0, unidade: 'ANOS', eventoInicio: 'DATA_DOCUMENTO', destinacao, baseLegal: 'Teste e2e',
     });
   }
   return id;
@@ -216,6 +216,7 @@ test.afterAll(async () => {
   test.setTimeout(120_000);
   try {
     if (configuracao) {
+      await passarAoModo(admin, modo, MODO_USO.GED); // no RED a API recusa as Listagens
       await cancelarListagensDoTeste();
       await comoAdmin('PUT', '/company/avaliacao', configuracao);
     }

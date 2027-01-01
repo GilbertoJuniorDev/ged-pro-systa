@@ -94,7 +94,7 @@ describe('Gestão documental, exclusão e Lixeira (integration)', () => {
     },
     {
       nome: 'recolher', permissao: 'TRANSFERIR_RECOLHER', modos: ['GED'],
-      estado: { ...COM_PRAZO, fase: 'INTERMEDIARIA', faseDesde: new Date('2020-01-01') },
+      estado: { ...COM_PRAZO, fase: 'INTERMEDIARIA', faseDesde: new Date('2020-01-01'), dataDocumento: new Date('2018-01-01') },
       pedir: (id, quem) => pedir('patch', `${id}/recolher`, quem),
     },
   ];

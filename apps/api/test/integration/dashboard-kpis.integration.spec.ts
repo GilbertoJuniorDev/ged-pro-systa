@@ -354,8 +354,8 @@ describe('KPIs do Dashboard conforme o Modo de uso (integration)', () => {
         documento({ temporalidade: POR_ENCERRAMENTO, dataEncerramento: '2027-01-01' }),
         // Por ENCERRAMENTO_DOSSIE com o Dossiê aberto: a contagem não começou.
         documento({ temporalidade: POR_ENCERRAMENTO }),
-        // Intermediária desde 2026-06-01 + 3 anos < agora: aguardando destinação.
-        documento({ fase: DOCUMENT_FASE.INTERMEDIARIA, faseDesde: '2026-06-01' }),
+        // Intermediária desde 2026-06-01, com o corrente já cumprido, + 3 anos < agora: aguardando destinação.
+        documento({ fase: DOCUMENT_FASE.INTERMEDIARIA, faseDesde: '2026-06-01', dataDocumento: '2024-01-01' }),
         // Intermediária em curso.
         documento({ fase: DOCUMENT_FASE.INTERMEDIARIA, faseDesde: '2029-06-01' }),
         // Permanente: fim do ciclo, não conta em nada.

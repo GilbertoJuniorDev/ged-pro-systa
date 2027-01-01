@@ -226,7 +226,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
         ...base, ...classificado, data_documento: '2026-06-01', excluido_em: new Date(), motivo_exclusao: 'x',
       });
       await documento('no prazo', { ...base, ...classificado, nivel_acesso: 'RESTRITO' });
-      await documento('intermediária', { ...base, ...classificado, fase: 'INTERMEDIARIA', fase_desde: '2026-06-01' });
+      await documento('intermediária', { ...base, ...classificado, fase: 'INTERMEDIARIA', fase_desde: '2026-06-01', data_documento: '2026-01-01' });
       await documento('intermediária no prazo', { ...base, ...classificado, fase: 'INTERMEDIARIA' });
     }
     await documento('em Dossiê sem Classe', { dossie_id: semClasse });
@@ -243,7 +243,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
       'sem Classe': {},
       vencido: { validade: '2020-01-01', nivel_acesso: 'RESTRITO' },
       apto: { ...classificado, data_documento: '2026-06-01', nivel_acesso: 'RESTRITO' },
-      'aguardando destinação': { ...classificado, fase: 'INTERMEDIARIA', fase_desde: '2026-06-01' },
+      'aguardando destinação': { ...classificado, fase: 'INTERMEDIARIA', fase_desde: '2026-06-01', data_documento: '2026-01-01' },
       sigiloso: { nivel_acesso: 'SIGILOSO', validade: '2020-01-01' },
       'na Lixeira': { excluido_em: new Date(), motivo_exclusao: 'x' },
     };
@@ -555,7 +555,7 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
     const { id, classeId } = await temporalidade('997.3');
     const base = { classe_id: classeId, temporalidade_id: id };
     await documento('corrente', { ...base, data_documento: inicio });
-    await documento('intermediária', { ...base, fase: 'INTERMEDIARIA', fase_desde: inicio });
+    await documento('intermediária', { ...base, fase: 'INTERMEDIARIA', fase_desde: inicio, data_documento: '2025-01-01' });
     const admin = usuario(ADMIN);
 
     for (const fuso of ['UTC', 'America/Sao_Paulo']) {
@@ -573,6 +573,23 @@ describe('Dashboard e as listas que ele abre (Postgres)', () => {
       expect((await documents.findAll({ departamentoId: fin, aptoTransferencia: true }, admin)).total).toBe(esperado);
       jest.useRealTimers();
     }
+  });
+
+  // Transferido antes do fim do prazo corrente (30/06 + 1 mês): o intermediário conta do fim dele.
+  it.each([
+    ['2026-08-29T23:59:59Z', 0],
+    ['2026-08-30T00:00:00Z', 1],
+  ])('should count the prazo intermediário from the end of the corrente when transferred early, at %s', async (instante, esperado) => {
+    const { id, classeId } = await temporalidade('997.5');
+    await documento('transferido cedo', {
+      classe_id: classeId, temporalidade_id: id, data_documento: '2026-06-30', fase: 'INTERMEDIARIA', fase_desde: '2026-07-01',
+    });
+    const admin = usuario(ADMIN);
+    aoRelogio(instante);
+
+    const { data } = await documents.findAll({ departamentoId: fin }, admin);
+    expect(data.map((d) => documents.toResponseDto(d).aguardandoDestinacao)).toEqual([esperado === 1]);
+    expect(await dashboard.getSummary(admin, fin)).toMatchObject({ documentosAguardandoDestinacao: esperado });
   });
 
   // `arquivos.data_encerramento` guarda dia e hora; o prazo conta do dia que o próprio item usa.

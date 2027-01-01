@@ -1,7 +1,7 @@
 import { DESTINACAO_FINAL, DOCUMENT_FASE } from '@ged/database';
 import type { Avaliacao, Classe, DestinacaoFinal, Document, Dossie } from '@ged/database';
 import { PENDENCIA_ITEM, TIPO_ITEM, type PendenciaItem, type RegraAplicadaDto, type TipoItem } from '@ged/types';
-import { calcularCicloDeVida, type CicloDeVida } from '../../documents/ciclo-de-vida';
+import { calcularCicloDeVida, inicioDoIntermediario, type CicloDeVida } from '../../documents/ciclo-de-vida';
 import { encerramentoDoDocumento, toIsoDate } from '../../documents/documents.service';
 
 /*
@@ -84,10 +84,13 @@ export const prazoDeGuarda = (item: ItemDaGestao, agora: Date): PrazoDoItem => {
   const contam = item.documentos.filter(({ fase }) => fase !== DOCUMENT_FASE.PERMANENTE);
   return prazoDoItem(item, contam, (documento) => {
     const { vencimentoCorrente, vencimentoIntermediario } = cicloDe(documento, agora);
-    if (vencimentoIntermediario) return { inicio: toIsoDate(documento.faseDesde), fim: vencimentoIntermediario };
     if (!vencimentoCorrente) return null;
+    if (vencimentoIntermediario) {
+      const inicio = inicioDoIntermediario(documento.faseDesde, vencimentoCorrente) ?? vencimentoCorrente;
+      return { inicio: toIsoDate(inicio), fim: vencimentoIntermediario };
+    }
     const transferido = calcularCicloDeVida(
-      { ...documento, fase: DOCUMENT_FASE.INTERMEDIARIA, faseDesde: vencimentoCorrente, dataEncerramento: null },
+      { ...documento, fase: DOCUMENT_FASE.INTERMEDIARIA, faseDesde: vencimentoCorrente, dataEncerramento: encerramentoDoDocumento(documento) },
       agora,
     );
     return transferido.vencimentoIntermediario && { inicio: inicioDaContagem(documento), fim: transferido.vencimentoIntermediario };

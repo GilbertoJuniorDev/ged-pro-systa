@@ -97,13 +97,11 @@ export function calcularCicloDeVida(input: CicloDeVidaInput, agora: Date): Ciclo
   }
 
   if (input.fase === DOCUMENT_FASE.INTERMEDIARIA) {
-    // O prazo intermediário conta a partir da transferência (ato humano), não do fim do corrente.
-    const vencimentoIntermediario = adicionarPrazo(
-      input.faseDesde,
-      temporalidade.prazoIntermediario,
-      temporalidade.unidade,
-    );
-    const aguardandoDestinacao = agora.getTime() >= vencimentoIntermediario.getTime();
+    const inicio = inicioDoIntermediario(input.faseDesde, vencimentoCorrente);
+    const vencimentoIntermediario =
+      inicio && adicionarPrazo(inicio, temporalidade.prazoIntermediario, temporalidade.unidade);
+    const aguardandoDestinacao =
+      vencimentoIntermediario !== null && agora.getTime() >= vencimentoIntermediario.getTime();
     return {
       estado: aguardandoDestinacao
         ? ESTADO_CICLO_DE_VIDA.AGUARDANDO_DESTINACAO
@@ -128,6 +126,16 @@ export function calcularCicloDeVida(input: CicloDeVidaInput, agora: Date): Ciclo
     aptoTransferencia,
     aguardandoDestinacao: false,
   };
+}
+
+/**
+ * O prazo intermediário conta da transferência (ato humano). Se ela foi antes do fim do prazo corrente, conta
+ * do fim dele: antecipar a transferência não encurta a guarda. Sem prazo corrente a correr (Dossiê aberto),
+ * também não começou.
+ */
+export function inicioDoIntermediario(faseDesde: DataCalendario, vencimentoCorrente: Date | null): Date | null {
+  const transferencia = new Date(faseDesde);
+  return vencimentoCorrente && (transferencia > vencimentoCorrente ? transferencia : vencimentoCorrente);
 }
 
 function adicionarPrazo(date: DataCalendario, prazo: number, unidade: UnidadePrazo): Date {
