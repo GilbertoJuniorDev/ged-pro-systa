@@ -146,7 +146,7 @@ export const STATUS_LISTAGEM = {
 export type StatusListagem = (typeof STATUS_LISTAGEM)[keyof typeof STATUS_LISTAGEM];
 
 /** A API recusa a execução enquanto for falso, e a tela explica. */
-export const EXECUCAO_DE_ELIMINACAO_DISPONIVEL: boolean = false;
+export const EXECUCAO_DE_ELIMINACAO_DISPONIVEL: boolean = true;
 
 export const ACOES_NA_LISTAGEM = ['APROVAR', 'RECUSAR', 'PUBLICAR_EDITAL', 'EXECUTAR', 'CANCELAR'] as const;
 export type AcaoNaListagem = (typeof ACOES_NA_LISTAGEM)[number];
