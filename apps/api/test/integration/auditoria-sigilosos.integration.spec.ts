@@ -387,7 +387,7 @@ describe('Auditoria: Documentos Sigilosos (integration)', () => {
       ['RED', 'ATUALIZAR_DOCUMENTO', {}, () => app.pedir('patch', sigiloso, QUEM).send({ nome: SEGREDOS.nome })],
       ['GED', 'ATUALIZAR_DOCUMENTO', {}, () => app.pedir('patch', sigiloso, QUEM).send({ nome: SEGREDOS.nome })],
       ['GED', 'TRANSFERIR_DOCUMENTO', comPrazo, () => app.pedir('patch', `${sigiloso}/transferir`, QUEM).send({ justificativa: 'Motivo-Oculto' })],
-      ['GED', 'RECOLHER_DOCUMENTO', { ...comPrazo, fase: 'INTERMEDIARIA', faseDesde: new Date('2020-01-01') }, () => {
+      ['GED', 'RECOLHER_DOCUMENTO', { ...comPrazo, fase: 'INTERMEDIARIA', faseDesde: new Date('2020-01-01'), dataDocumento: new Date('2018-01-01') }, () => {
         app.banco.inserir(Avaliacao, { itemTipo: 'DOCUMENTO', itemId: sigiloso, decisao: 'PERMANENTE', substituidaEm: null });
         return app.pedir('patch', `${sigiloso}/recolher`, QUEM);
       }],

@@ -216,6 +216,7 @@ test.afterAll(async () => {
   test.setTimeout(120_000);
   try {
     if (configuracao) {
+      await passarAoModo(admin, modo, MODO_USO.GED); // no RED a API recusa as Listagens
       await cancelarListagensDoTeste();
       await comoAdmin('PUT', '/company/avaliacao', configuracao);
     }
