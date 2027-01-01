@@ -101,7 +101,7 @@ describe('calcularCicloDeVida', () => {
       input({
         fase: DOCUMENT_FASE.INTERMEDIARIA,
         faseDesde: '2026-07-01',
-        temporalidade: { ...SEIS_E_DOZE_MESES, prazoIntermediario: 5, unidade: UNIDADE_PRAZO.ANOS },
+        temporalidade: { ...SEIS_E_DOZE_MESES, prazoCorrente: 0, prazoIntermediario: 5, unidade: UNIDADE_PRAZO.ANOS },
       }),
       new Date('2031-07-01T00:00:00.000Z'),
     );
@@ -150,6 +150,18 @@ describe('calcularCicloDeVida', () => {
         vencimentoIntermediario: null,
         aptoTransferencia: false,
         aguardandoDestinacao: false,
+      });
+    });
+
+    it('should not count the prazo intermediário either while the Dossiê is open', () => {
+      const transferido = { fase: DOCUMENT_FASE.INTERMEDIARIA, faseDesde: '2027-01-01', temporalidade: { ...porEncerramento, prazoIntermediario: 1 } };
+      const agora = new Date('2040-01-01T00:00:00.000Z');
+
+      expect(calcularCicloDeVida(input({ ...transferido, dataEncerramento: null }), agora)).toMatchObject({
+        vencimentoIntermediario: null, aguardandoDestinacao: false,
+      });
+      expect(calcularCicloDeVida(input({ ...transferido, dataEncerramento: '2030-03-10' }), agora)).toMatchObject({
+        vencimentoIntermediario: new Date('2032-03-10T00:00:00.000Z'), aguardandoDestinacao: true,
       });
     });
 
@@ -207,10 +219,18 @@ describe('calcularCicloDeVida', () => {
       aguardandoDestinacao: false,
       vencimentoIntermediario: new Date('2029-02-10T00:00:00.000Z'),
     },
+    {
+      caso: 'transferido cedo — conta do fim do prazo corrente: antecipar não encurta a guarda',
+      faseDesde: '2026-02-10',
+      agora: '2027-02-10T00:00:00.000Z',
+      estado: ESTADO_CICLO_DE_VIDA.INTERMEDIARIA_EM_CURSO,
+      aguardandoDestinacao: false,
+      vencimentoIntermediario: new Date('2027-07-01T00:00:00.000Z'),
+    },
   ])(
     'fase INTERMEDIARIA: $caso',
     ({ faseDesde, agora, estado, aguardandoDestinacao, vencimentoIntermediario }) => {
-      it('should never be apto para transferência and count the prazo intermediário from fase_desde', () => {
+      it('should never be apto para transferência and count the prazo intermediário from its start', () => {
         const result = calcularCicloDeVida(
           input({ fase: DOCUMENT_FASE.INTERMEDIARIA, faseDesde }),
           new Date(agora),

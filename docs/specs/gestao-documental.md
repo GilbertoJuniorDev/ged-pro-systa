@@ -14,6 +14,7 @@ O trabalho é por **item**: um Dossiê inteiro ou um Documento avulso, do depart
 ## Avaliação (AV-01 a AV-05)
 
 - Lista itens na Fase Intermediária com prazo cumprido, em "Para eliminação" e "Para recolhimento", com a regra aplicada: Classe, versão da Temporalidade, início da contagem e data em que cumpriu.
+- O prazo intermediário conta da transferência ou do fim do prazo corrente, o que vier depois: antecipar a transferência não encurta a guarda. Com o Dossiê aberto e a Temporalidade contando do encerramento, não começa.
 - Decisões: `ELIMINAR`, `PERMANENTE`, `PRORROGAR`. Exigem justificativa: prorrogar, sempre, com data futura; e qualquer decisão diferente da Destinação prevista.
 - Eliminar o que está previsto para Guarda permanente é recusado.
 - Item prorrogado sai da fila até a data e depois volta. A decisão pode ser trocada enquanto o item não foi recolhido nem está em Listagem em andamento; a anterior fica no histórico.
