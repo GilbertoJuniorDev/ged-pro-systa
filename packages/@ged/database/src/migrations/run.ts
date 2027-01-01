@@ -63,6 +63,7 @@ import { NivelAcessoNaAuditoria1782951095000 } from './1782951095000-NivelAcesso
 import { RemoverModeloAntigo1782951096000 } from './1782951096000-RemoverModeloAntigo';
 import { GestaoDocumental1782951100000 } from './1782951100000-GestaoDocumental';
 import { TravaDoItemEmListagem1782951101000 } from './1782951101000-TravaDoItemEmListagem';
+import { SigilosoApagado1782951102000 } from './1782951102000-SigilosoApagado';
 const DATABASE_URL = process.env['DATABASE_URL'];
 
 if (!DATABASE_URL) {
@@ -137,6 +138,7 @@ const dataSource = new DataSource({
     RemoverModeloAntigo1782951096000,
     GestaoDocumental1782951100000,
     TravaDoItemEmListagem1782951101000,
+    SigilosoApagado1782951102000,
   ],
   migrationsTableName: 'migrations',
 });

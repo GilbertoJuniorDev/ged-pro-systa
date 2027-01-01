@@ -136,6 +136,31 @@ describe('Avaliação (Postgres)', () => {
     });
   });
 
+  describe('a decisão vale para os Documentos que o Dossiê tinha', () => {
+    it.each(['ELIMINAR', 'PRORROGAR'] as const)('should ask again, after %s, once another Documento enters', async (decisao) => {
+      const pasta = await acervo.dossie('Pasta', [{}, {}]);
+      await avaliar({ itens: [doDossie(pasta)], decisao, ...(decisao === 'PRORROGAR' && { justificativa: 'x', prorrogadoAte: FUTURO }) });
+      const nova = await acervo.documento('Nova', { dossieId: pasta.id });
+
+      expect((await aba('ELIMINACAO')).data).toEqual([expect.objectContaining({ nome: 'Pasta', avaliacao: null })]);
+
+      await avaliar({ itens: [doDossie(pasta)], decisao: 'ELIMINAR' });
+      const [primeira, segunda] = await emVigor(pasta.id);
+      expect(primeira?.substituidaEm).toEqual(expect.any(Date));
+      expect([segunda?.substituidaEm, segunda?.documentos.length, segunda?.documentos.includes(nova.id)]).toEqual([null, 3, true]);
+    });
+
+    it('should keep the decision when a Documento leaves the Dossiê', async () => {
+      const pasta = await acervo.dossie('Pasta', [{}, {}]);
+      await avaliar({ itens: [doDossie(pasta)], decisao: 'ELIMINAR' });
+      await acervo.dataSource.query('DELETE FROM documents WHERE id = $1', [pasta.documentos[0]?.id]);
+
+      expect((await aba('ELIMINACAO')).data).toEqual([
+        expect.objectContaining({ nome: 'Pasta', avaliacao: expect.objectContaining({ decisao: 'ELIMINAR' }) }),
+      ]);
+    });
+  });
+
   describe('decidir', () => {
     it('should register the expected decision of a lote, audited item by item', async () => {
       const nota = await acervo.documento('Nota');
@@ -295,7 +320,8 @@ describe('Avaliação (Postgres)', () => {
       await enviar(certidao);
 
       await expect(avaliar({ itens: [doDocumento(certidao)], decisao: 'ELIMINAR' })).rejects.toMatchObject({ status: 409 });
-      expect(await nomes('ENVIADOS')).toEqual(['Certidão']);
+      // O prazo dela já teria acabado, mas nunca foi transferida: a tela não oferece a decisão.
+      expect((await aba('ENVIADOS')).data).toEqual([expect.objectContaining({ nome: 'Certidão', impedimento: 'PRAZO_NAO_CUMPRIDO' })]);
     });
 
     it('should refuse one that is still valid, has no Validade, was recolhido or was already sent', async () => {
@@ -350,7 +376,7 @@ describe('Avaliação (Postgres)', () => {
       if (!peca) throw new Error('sem peça');
       await enviar(peca);
 
-      expect(await nomes('ENVIADOS')).toEqual(['Pasta, peça 1']);
+      expect((await aba('ENVIADOS')).data).toEqual([expect.objectContaining({ nome: 'Pasta, peça 1', impedimento: 'DENTRO_DE_DOSSIE' })]);
       await expect(avaliar({ itens: [doDocumento(peca)], decisao: 'ELIMINAR' })).rejects.toMatchObject({
         status: 409, message: expect.stringContaining('avaliado inteiro'),
       });

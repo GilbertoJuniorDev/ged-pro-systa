@@ -272,6 +272,19 @@ describe('Transferência e Recolhimento em lote (Postgres)', () => {
       }
     });
 
+    it('should not name, after it is gone, a Documento that became Sigiloso after the ato', async () => {
+      const nota = await acervo.corrente('Virou segredo');
+      const ato = await transferir([doDocumento(nota)]);
+      expect((await pdf(ato.id, 'gestora')).texto).toContain('Virou segredo');
+
+      await acervo.dataSource.query(`UPDATE documents SET nivel_acesso = 'SIGILOSO' WHERE id = $1`, [nota.id]);
+      for (const apagado of [false, true]) {
+        if (apagado) await acervo.dataSource.query('DELETE FROM documents WHERE id = $1', [nota.id]);
+        expect((await pdf(ato.id, 'gestora')).texto).not.toContain('Virou segredo');
+        expect((await pdf(ato.id, 'comSigilosos')).texto).toContain('Virou segredo');
+      }
+    });
+
     it('should page the atos of the departamento, the newest first, by tipo', async () => {
       for (const nome of ['1', '2', '3']) await transferir([doDocumento(await acervo.corrente(nome))]);
       const pagina = { tipo: 'TRANSFERENCIA', departamentoId: acervo.fin, limit: 2 } as const;

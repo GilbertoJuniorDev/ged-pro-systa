@@ -79,7 +79,8 @@ const RESUMO = `
   bool_or(document.fase = '${DOCUMENT_FASE.INTERMEDIARIA}') AS intermediaria,
   bool_and(document.fase = '${DOCUMENT_FASE.PERMANENTE}' OR ${aguardandoDestinacaoSqlFragment()}) AS cumpriu,
   bool_and(document.fase <> '${DOCUMENT_FASE.CORRENTE}' OR ${aptoTransferenciaSqlFragment()}) AS apto,
-  bool_and(document.fase <> '${DOCUMENT_FASE.PERMANENTE}' AND COALESCE(tv.destinacao = '${DESTINACAO_FINAL.ELIMINACAO}', false)) AS elimina`;
+  bool_and(document.fase <> '${DOCUMENT_FASE.PERMANENTE}' AND COALESCE(tv.destinacao = '${DESTINACAO_FINAL.ELIMINACAO}', false)) AS elimina,
+  array_agg(document.id) AS documentos`;
 
 const itensSql = (visivel: string): string => `
   SELECT '${TIPO_ITEM.DOSSIE}' AS tipo, x.id, x.nome, x.classe_id, ${RESUMO}
@@ -120,6 +121,7 @@ export class ItensDaGestaoRepository implements IItensDaGestaoRepository {
         ? enviadosSql(visivel.sql)
         : `SELECT i.tipo, i.id, i.nome FROM (${itensSql(visivel.sql)}) i
            LEFT JOIN avaliacoes av ON av.item_tipo = i.tipo AND av.item_id = i.id AND av.substituida_em IS NULL
+             AND i.documentos <@ av.documentos
            WHERE ${CONDICAO[consulta.recorte]}
              ${consulta.classeId === undefined ? '' : 'AND i.classe_id = :classeId'}`;
     const parametros = {
@@ -176,11 +178,12 @@ export class ItensDaGestaoRepository implements IItensDaGestaoRepository {
     const locais = await this.locais(manager, ids, dossies, acesso);
 
     return refs.flatMap(({ tipo, id }): ItemDaGestao[] => {
+      const avaliacao = avaliacoes.find((a) => a.itemTipo === tipo && a.itemId === id);
+      const vale = (dele: readonly Document[]) => (avaliacao && dele.every((d) => avaliacao.documentos.includes(d.id)) ? avaliacao : null);
       const comum = {
         tipo,
         id,
         visiveis,
-        avaliacao: avaliacoes.find((a) => a.itemTipo === tipo && a.itemId === id) ?? null,
         emListagem: emListagem.has(chaveDe({ tipo, id })),
         localizacao: locais.get(chaveDe({ tipo, id })) ?? null,
       };
@@ -190,7 +193,7 @@ export class ItensDaGestaoRepository implements IItensDaGestaoRepository {
         if (!dossie || dele.length === 0 || !podeNoDossie(acesso, 'VISUALIZAR', dossie)) return [];
         return [{
           ...comum, nome: dossie.nome, numeroProtocolo: null, departamentoId: dossie.departamentoId,
-          dossie, dentroDeDossie: false, classe: dossie.classe, documentos: dele,
+          dossie, dentroDeDossie: false, classe: dossie.classe, documentos: dele, avaliacao: vale(dele),
         }];
       }
       const documento = documentos.find((d) => d.id === id);
@@ -199,6 +202,7 @@ export class ItensDaGestaoRepository implements IItensDaGestaoRepository {
         ...comum, nome: documento.nome, numeroProtocolo: documento.numeroProtocolo, departamentoId: documento.departamentoId,
         dossie: documento.dossie, dentroDeDossie: documento.dossieId !== null,
         classe: documento.dossie ? documento.dossie.classe : documento.classe, documentos: [documento],
+        avaliacao: vale([documento]),
       }];
     });
   }
@@ -215,9 +219,14 @@ export class ItensDaGestaoRepository implements IItensDaGestaoRepository {
       { ...parametros, ids: documentos.map(({ id }) => id) },
     );
     const agora = new Map(linhas.map(({ id, ve }) => [id, ve]));
-    // O que saiu do Acervo não tem mais liberações: vale o Nível que tinha no ato.
-    const via = ({ nivelAcesso }: DocumentoNoRetrato): boolean =>
-      nivelAcesso !== NIVEL_ACESSO.SIGILOSO || temNoDepartamento(acesso, 'ACESSAR_SIGILOSOS', departamentoId);
+    // O que saiu do Acervo não tem mais liberações: é Sigiloso se era no ato ou quando saiu.
+    const apagados: { document_id: string }[] = await this.dataSource.manager.query(
+      'SELECT document_id FROM sigilosos_apagados WHERE document_id = ANY($1)',
+      [documentos.flatMap(({ id }) => (agora.has(id) ? [] : [id]))],
+    );
+    const sigilosos = new Set(apagados.map(({ document_id }) => document_id));
+    const via = ({ id, nivelAcesso }: DocumentoNoRetrato): boolean =>
+      (nivelAcesso !== NIVEL_ACESSO.SIGILOSO && !sigilosos.has(id)) || temNoDepartamento(acesso, 'ACESSAR_SIGILOSOS', departamentoId);
     return new Set(documentos.filter((documento) => agora.get(documento.id) ?? via(documento)).map(({ id }) => id));
   }
 

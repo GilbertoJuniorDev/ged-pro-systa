@@ -10,7 +10,7 @@ import { ListTable } from '@/components/ui/list-table';
 import { Pagination } from '@/components/ui/pagination';
 import { BarraDeSelecao } from '../barra-de-selecao';
 import { enderecoDoItem } from '../item-da-gestao';
-import { chaveDoItem, cumpriuOPrazo, motivoDoImpedimento } from '../itens';
+import { chaveDoItem, motivoDoImpedimento } from '../itens';
 import { useSelecaoDeItens } from '../use-selecao-de-itens';
 import { COLUNA_DECISAO, COLUNA_ENVIO, COLUNA_ITEM_A_AVALIAR, COLUNAS_DA_REGRA } from './colunas-da-avaliacao';
 import { DecidirDialog } from './decidir-dialog';
@@ -25,7 +25,6 @@ const TITULO_VAZIO: Readonly<Record<AbaAvaliacao, string>> = {
 
 /** Por que não há decisão a tomar neste item. */
 function motivoSemDecisao(item: ItemGestaoDto): string | undefined {
-  if (!cumpriuOPrazo(item)) return 'O prazo de guarda ainda não foi cumprido: só pode ser mantido.';
   // Um Dossiê com itens fora do alcance só não pode ser eliminado: a janela o diz.
   return item.impedimento === 'GUARDA_ITENS_SEM_ACESSO' ? undefined : motivoDoImpedimento(item);
 }

@@ -39,6 +39,9 @@ export const IMPEDIMENTO_ITEM = {
   SEM_PERMISSAO: 'SEM_PERMISSAO',
   GUARDA_ITENS_SEM_ACESSO: 'GUARDA_ITENS_SEM_ACESSO',
   EM_LISTAGEM: 'EM_LISTAGEM',
+  /** Só em Enviados para avaliação, como o seguinte: o Dossiê é que se avalia. */
+  DENTRO_DE_DOSSIE: 'DENTRO_DE_DOSSIE',
+  PRAZO_NAO_CUMPRIDO: 'PRAZO_NAO_CUMPRIDO',
 } as const;
 export type ImpedimentoItem = (typeof IMPEDIMENTO_ITEM)[keyof typeof IMPEDIMENTO_ITEM];
 

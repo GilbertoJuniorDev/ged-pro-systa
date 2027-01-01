@@ -18,6 +18,7 @@ O trabalho é por **item**: um Dossiê inteiro ou um Documento avulso, do depart
 - Eliminar o que está previsto para Guarda permanente é recusado.
 - Item prorrogado sai da fila até a data e depois volta. A decisão pode ser trocada enquanto o item não foi recolhido nem está em Listagem em andamento; a anterior fica no histórico.
 - "Enviados para avaliação": Documento com Validade vencida enviado pelo Acervo, com motivo. A pessoa mantém (tira da aba) ou, se o prazo de guarda já cumpriu, decide como nos demais. Vencer a Validade nunca antecipa a Eliminação.
+- A decisão vale para os Documentos que o Dossiê tinha: se outro entra, ele volta à fila e precisa ser avaliado de novo.
 - Permissão: Transferir e recolher.
 
 ## Transferências e Recolhimento (TR-02 a TR-05)
@@ -36,6 +37,8 @@ O trabalho é por **item**: um Dossiê inteiro ou um Documento avulso, do depart
 - **Edital:** se a empresa o exige (padrão: sim, 30 dias), a execução só abre depois do prazo. Sem exigência, vai de `APROVADA` a `EXECUTADA`.
 - **Executar:** permissão `APROVAR_ELIMINACAO`, digitando o número da Listagem. Confere tudo de novo, dentro da transação; se algum item mudou, nada é apagado e a resposta diz qual. Informa o método de descarte dos itens físicos. Ver o [ADR 0007](../adr/0007-eliminacao-apaga-o-documento-e-guarda-copia-na-listagem.md).
 - Enquanto o item está em Listagem em andamento, nem ele nem seus Documentos podem ser editados, movidos, excluídos ou receber Documentos.
+- Com Listagem em andamento, a instância não troca de GED para RED: no RED não há tela para decidir sobre ela.
+- Nos PDFs, um Documento que já saiu do Acervo é Sigiloso se o era no ato ou quando saiu.
 - A execução é publicada só se todos os testes dela passarem; até lá, `EXECUCAO_DE_ELIMINACAO_DISPONIVEL` fica `false`, a API recusa e a tela explica.
 
 ## Comissão e Edital

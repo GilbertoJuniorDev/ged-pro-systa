@@ -26,8 +26,11 @@ export class TravaDoItemEmListagem1782951101000 implements MigrationInterface {
         IF TG_OP = 'DELETE' THEN
           RETURN OLD;
         END IF;
-        -- Na Lixeira, não conta como do Dossiê.
-        IF NEW.dossie_id IS NOT NULL AND NEW.excluido_em IS NULL THEN
+        -- Na Lixeira, não conta como do Dossiê. O que já estava nele não o trava: quem monta uma Listagem trava
+        -- o Dossiê e depois os Documentos, e a ordem contrária prenderia um ao outro.
+        IF NEW.dossie_id IS NOT NULL AND NEW.excluido_em IS NULL AND (
+          TG_OP = 'INSERT' OR OLD.dossie_id IS DISTINCT FROM NEW.dossie_id OR OLD.excluido_em IS NOT NULL
+        ) THEN
           -- Espera quem estiver montando uma Listagem com este Dossiê.
           PERFORM 1 FROM dossies WHERE id = NEW.dossie_id FOR KEY SHARE;
           IF EXISTS (

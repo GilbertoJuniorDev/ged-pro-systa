@@ -135,7 +135,7 @@ describe('Migration da Gestão documental (Postgres)', () => {
       const decidir = () =>
         inserir(
           dataSource,
-          `INSERT INTO avaliacoes (item_tipo, item_id, decisao, decidido_por_nome) VALUES ('DOSSIE', $1, 'ELIMINAR', 'Ana')`,
+          `INSERT INTO avaliacoes (item_tipo, item_id, decisao, documentos, decidido_por_nome) VALUES ('DOSSIE', $1, 'ELIMINAR', '{}', 'Ana')`,
           [item],
         );
       const avaliacao = await decidir();

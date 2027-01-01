@@ -4,6 +4,8 @@ import { QueryFailedError } from 'typeorm';
 export const VIOLACAO_DE_UNICIDADE = '23505';
 /** Num INSERT ou UPDATE, a referência não existe; num DELETE, o item está em uso. */
 export const VIOLACAO_DE_CHAVE_ESTRANGEIRA = '23503';
+/** Duas transações esperavam uma pela outra, e o banco desfez esta. */
+export const TRAVAS_CRUZADAS = '40P01';
 /** Nosso, dos gatilhos em `documents` e `dossies`: o item está numa Listagem de eliminação em andamento. */
 export const ITEM_EM_LISTAGEM = 'LE001';
 

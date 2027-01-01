@@ -22,6 +22,7 @@ export class GestaoDocumental1782951100000 implements MigrationInterface {
         "decisao"           varchar(12) NOT NULL,
         "justificativa"     varchar(1000),
         "prorrogado_ate"    date,
+        "documentos"        uuid[] NOT NULL,
         "decidido_por"      uuid,
         "decidido_por_nome" varchar NOT NULL,
         "decidido_em"       timestamptz NOT NULL DEFAULT now(),

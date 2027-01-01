@@ -24,6 +24,8 @@ export const MOTIVO_DO_IMPEDIMENTO: Readonly<Record<ImpedimentoItem, string>> = 
   [IMPEDIMENTO_ITEM.SEM_PERMISSAO]: 'Você não tem permissão para agir neste item.',
   [IMPEDIMENTO_ITEM.GUARDA_ITENS_SEM_ACESSO]: 'Este Dossiê guarda itens a que você não tem acesso.',
   [IMPEDIMENTO_ITEM.EM_LISTAGEM]: 'Está em uma Listagem de eliminação em andamento.',
+  [IMPEDIMENTO_ITEM.DENTRO_DE_DOSSIE]: 'Está em um Dossiê, que é avaliado inteiro: só pode ser mantido.',
+  [IMPEDIMENTO_ITEM.PRAZO_NAO_CUMPRIDO]: 'Os prazos de guarda ainda não foram cumpridos até o fim da Fase Intermediária: só pode ser mantido.',
 };
 
 export const motivoDoImpedimento = ({ impedimento }: ItemGestaoDto): string | undefined =>

@@ -24,6 +24,11 @@ export class Avaliacao {
   @Column({ name: 'prorrogado_ate', type: 'date', nullable: true })
   prorrogadoAte!: string | null;
 
+  // Os Documentos do item quando se decidiu. Se outro entra no Dossiê, a decisão não vale para ele, e o Dossiê
+  // precisa ser avaliado de novo.
+  @Column({ name: 'documentos', type: 'uuid', array: true })
+  documentos!: string[];
+
   @Column({ name: 'decidido_por', type: 'uuid', nullable: true })
   decididoPor!: string | null;
 

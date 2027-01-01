@@ -255,7 +255,7 @@ describe('Eliminação: executar a Listagem (Postgres)', () => {
     const decisao = (dados: Partial<Avaliacao>) => async ({ id }: Document) => {
       const { manager } = acervo.dataSource;
       await manager.update(Avaliacao, { itemId: id }, { substituidaEm: new Date() });
-      await manager.insert(Avaliacao, { itemTipo: 'DOCUMENTO', itemId: id, decididoPorNome: 'Ana', decididoEm: new Date(), ...dados });
+      await manager.insert(Avaliacao, { itemTipo: 'DOCUMENTO', itemId: id, documentos: [id], decididoPorNome: 'Ana', decididoEm: new Date(), ...dados });
     };
 
     it.each([

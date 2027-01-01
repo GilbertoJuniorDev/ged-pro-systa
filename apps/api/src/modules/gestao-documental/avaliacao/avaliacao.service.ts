@@ -12,6 +12,7 @@ import {
   type DecisaoAvaliacao,
   type EnviarParaAvaliacaoInput,
   type EnvioParaAvaliacaoDto,
+  type ImpedimentoItem,
   type JwtPayload,
   type PaginaDeItens,
 } from '@ged/types';
@@ -55,11 +56,7 @@ export class AvaliacaoService {
     const agora = new Date();
     const pagina = await this.itens.listar({ ...consulta, recorte: RECORTE_DA_ABA[aba] }, acesso, (item) => ({
       prazo: prazoDeGuarda(item, agora),
-      impedimento: item.emListagem
-        ? IMPEDIMENTO_ITEM.EM_LISTAGEM
-        : aba === ABA_AVALIACAO.ELIMINACAO && temOculto(item)
-          ? IMPEDIMENTO_ITEM.GUARDA_ITENS_SEM_ACESSO
-          : null,
+      impedimento: impedimentoDe(item, aba, agora),
     }));
     if (aba !== ABA_AVALIACAO.ENVIADOS) return pagina;
     const envios = await this.dataSource.manager.find(EnvioParaAvaliacao, {
@@ -89,12 +86,12 @@ export class AvaliacaoService {
         if (justificativa === null && itens.some((item) => decisao !== decisaoPrevista(item))) {
           throw new BadRequestException('Informe a justificativa: a decisão é diferente da Destinação prevista');
         }
-        const anteriores = itens.flatMap(({ avaliacao }) => (avaliacao ? [avaliacao.id] : []));
-        await manager.update(Avaliacao, { id: In(anteriores) }, { substituidaEm: agora });
+        // Pelo item, e não por `avaliacao`: a que deixou de valer para o Dossiê também sai.
+        await manager.update(Avaliacao, { itemId: In(itens.map(({ id }) => id)), substituidaEm: IsNull() }, { substituidaEm: agora });
         await manager.insert(
           Avaliacao,
-          itens.map(({ tipo, id }) => ({
-            itemTipo: tipo, itemId: id, decisao, justificativa, prorrogadoAte,
+          itens.map(({ tipo, id, documentos }) => ({
+            itemTipo: tipo, itemId: id, decisao, justificativa, prorrogadoAte, documentos: documentos.map((documento) => documento.id),
             decididoPor: quem.id, decididoPorNome: quem.nome, decididoEm: agora,
           })),
         );
@@ -170,6 +167,14 @@ export class AvaliacaoService {
       usuarioId: user.sub, acao: 'MANTER_NA_AVALIACAO', entidade: 'Document', entidadeId: id, nivelAcesso, ...origem,
     });
   }
+}
+
+/** O que a tela diz antes de a pessoa tentar; `recusaDaDecisao` é quem recusa. */
+function impedimentoDe(item: ItemDaGestao, aba: AbaAvaliacao, agora: Date): ImpedimentoItem | null {
+  if (item.emListagem) return IMPEDIMENTO_ITEM.EM_LISTAGEM;
+  if (item.dentroDeDossie) return IMPEDIMENTO_ITEM.DENTRO_DE_DOSSIE;
+  if (!cumpriuOsPrazos(item, agora)) return IMPEDIMENTO_ITEM.PRAZO_NAO_CUMPRIDO;
+  return aba === ABA_AVALIACAO.ELIMINACAO && temOculto(item) ? IMPEDIMENTO_ITEM.GUARDA_ITENS_SEM_ACESSO : null;
 }
 
 const decisaoPrevista = (item: ItemDaGestao): DecisaoAvaliacao =>

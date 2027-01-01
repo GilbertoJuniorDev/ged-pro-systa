@@ -465,6 +465,31 @@ describe('Eliminação: montar, decidir e publicar o Edital (Postgres)', () => {
       expect(comoExcecaoHttp(await novo)).toMatchObject({ status: 409 });
     });
 
+    it('should let who edits a Documento and who assembles its Dossiê wait for each other, without a deadlock', async () => {
+      await cancelar(listagem.id);
+      const peca = pasta.documentos[0]?.id ?? '';
+      const runner = acervo.dataSource.createQueryRunner();
+      await runner.startTransaction();
+      let edicao: Promise<unknown>;
+      try {
+        await runner.query('SELECT 1 FROM dossies WHERE id = $1 FOR UPDATE', [pasta.id]);
+        edicao = sql(`UPDATE documents SET nome = 'X' WHERE id = $1`, peca).then(() => 'aceito', (erro: unknown) => erro);
+        await new Promise((r) => setTimeout(r, 200));
+        await runner.query('SELECT 1 FROM documents WHERE id = $1 FOR UPDATE', [peca]);
+        await runner.commitTransaction();
+      } finally {
+        await runner.release();
+      }
+      expect(await edicao).toBe('aceito');
+    });
+
+    it('should not take to a Listagem a Dossiê that got a Documento after the decision', async () => {
+      await cancelar(listagem.id);
+      await acervo.documento('Nova', { dossieId: pasta.id });
+
+      await expect(montar([doDossie(pasta)])).rejects.toMatchObject({ status: 409 });
+    });
+
     it('should not let the decision change', async () => {
       await expect(
         avaliacao.avaliar({ itens: [doDocumento(avulso)], decisao: 'PERMANENTE', justificativa: 'x' }, acervo.token('gestora'), ORIGEM),

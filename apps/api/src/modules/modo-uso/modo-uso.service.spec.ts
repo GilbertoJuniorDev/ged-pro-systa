@@ -1,4 +1,5 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
+import type { DataSource } from 'typeorm';
 import { MODO_USO } from '@ged/database';
 import type { Company } from '@ged/database';
 import type { JwtPayload } from '@ged/types';
@@ -17,6 +18,7 @@ describe('ModoUsoService', () => {
   let companyService: jest.Mocked<Pick<CompanyService, 'findSingletonOrNull' | 'alterarModoUso'>>;
   let auditLogsService: { log: jest.Mock };
   let service: ModoUsoService;
+  const existsBy = jest.fn();
 
   beforeEach(() => {
     companyService = {
@@ -26,9 +28,11 @@ describe('ModoUsoService', () => {
       ),
     };
     auditLogsService = { log: jest.fn().mockResolvedValue(undefined) };
+    existsBy.mockReset().mockResolvedValue(false);
     service = new ModoUsoService(
       companyService as unknown as CompanyService,
       auditLogsService as unknown as AuditLogsService,
+      { manager: { existsBy } } as unknown as DataSource,
     );
   });
 
@@ -64,6 +68,13 @@ describe('ModoUsoService', () => {
       await expect(service.trocar(MODO_USO.GED, superAdmin, contexto)).rejects.toThrow(
         new ConflictException('A instância já está no modo GED'),
       );
+    });
+
+    it('should not go to RED while a Listagem de eliminação is in progress', async () => {
+      existsBy.mockResolvedValue(true);
+
+      await expect(service.trocar(MODO_USO.RED, superAdmin, contexto)).rejects.toThrow(/Listagem de eliminação em andamento/);
+      expect(companyService.alterarModoUso).not.toHaveBeenCalled();
     });
 
     it('should let only the Super Admin switch from GED to RED', async () => {

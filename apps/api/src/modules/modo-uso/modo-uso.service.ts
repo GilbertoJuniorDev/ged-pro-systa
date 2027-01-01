@@ -1,7 +1,9 @@
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
-import { MODO_USO } from '@ged/database';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, In } from 'typeorm';
+import { ListagemEliminacao, MODO_USO } from '@ged/database';
 import type { ModoUso } from '@ged/database';
-import type { JwtPayload } from '@ged/types';
+import { STATUS_LISTAGEM, type JwtPayload } from '@ged/types';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { CompanyService } from '../company/company.service';
 
@@ -14,6 +16,8 @@ export interface ContextoRequisicao {
   readonly ipCliente: string | null;
   readonly userAgent: string | null;
 }
+
+const LISTAGEM_EM_ANDAMENTO = [STATUS_LISTAGEM.MONTADA, STATUS_LISTAGEM.APROVADA, STATUS_LISTAGEM.EM_EDITAL];
 
 /**
  * Política única de Modo de uso (RED/GED) da instância.
@@ -31,6 +35,7 @@ export class ModoUsoService {
   constructor(
     private readonly companyService: CompanyService,
     private readonly auditLogsService: AuditLogsService,
+    @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
   async obterModoAtual(): Promise<ModoUsoAtual> {
@@ -66,6 +71,13 @@ export class ModoUsoService {
     }
     if (novoModo === MODO_USO.RED && !autor.superAdmin) {
       throw new ForbiddenException('Somente o Super Admin pode trocar o modo GED para RED');
+    }
+    // No RED não há tela para decidir sobre ela, e os itens dela não mudam enquanto está em andamento.
+    if (
+      novoModo === MODO_USO.RED &&
+      (await this.dataSource.manager.existsBy(ListagemEliminacao, { status: In(LISTAGEM_EM_ANDAMENTO) }))
+    ) {
+      throw new ConflictException('Há Listagem de eliminação em andamento. Execute-a ou cancele-a antes de trocar para o modo RED');
     }
 
     const salvo = await this.companyService.alterarModoUso(company.id, novoModo, new Date());

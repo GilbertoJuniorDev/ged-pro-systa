@@ -144,6 +144,7 @@ describe('Avaliação', () => {
   it.each([
     ['SEM_PERMISSAO', 'Você não tem permissão para agir neste item.'],
     ['EM_LISTAGEM', 'Está em uma Listagem de eliminação em andamento.'],
+    ['DENTRO_DE_DOSSIE', 'Está em um Dossiê, que é avaliado inteiro: só pode ser mantido.'],
   ] as const)('should not let an item with %s be chosen, and tell why', async (impedimento, motivo) => {
     filas.ELIMINACAO = [item('Preso', { impedimento })];
     abrirTela(<AvaliacaoPageClient aba={ABA_AVALIACAO.ELIMINACAO} />);
@@ -200,7 +201,7 @@ describe('Enviados para avaliação', () => {
   const envio = { motivo: 'Validade não renovada', enviadoPorNome: 'Bia', enviadoEm: '2026-03-02T12:00:00Z' };
   beforeEach(() => {
     filas.ENVIADOS = [
-      item('Alvará', { tipo: 'DOCUMENTO', id: 'doc-1', envio, regra: { ...REGRA, cumpridoEm: '2030-01-01' } }),
+      item('Alvará', { tipo: 'DOCUMENTO', id: 'doc-1', envio, impedimento: 'PRAZO_NAO_CUMPRIDO' }),
       item('Certidão', { tipo: 'DOCUMENTO', id: 'doc-2', envio, regra: { ...REGRA, cumpridoEm: '2026-03-10' } }),
     ];
   });
@@ -216,12 +217,12 @@ describe('Enviados para avaliação', () => {
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/avaliacao/envios/doc-1', { token: 't' }));
   });
 
-  it('should only decide on what already fulfilled the deadline', async () => {
+  it('should only decide on what the API says can be decided', async () => {
     abrirTela(<AvaliacaoPageClient aba={ABA_AVALIACAO.ENVIADOS} />);
 
     const alvara = await linha('Alvará');
     expect(within(alvara).getByRole('checkbox')).toBeDisabled();
-    expect(alvara).toHaveTextContent('O prazo de guarda ainda não foi cumprido: só pode ser mantido.');
+    expect(alvara).toHaveTextContent(/prazos de guarda ainda não foram cumpridos.*só pode ser mantido/);
     await selecionar('Certidão'); // cumpre hoje
     decidir();
     expect(janela().getByRole('radio', { name: /^Eliminar/ })).toBeEnabled();
