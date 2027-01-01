@@ -1,4 +1,4 @@
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { useRouter } from 'next/navigation';
 import { hojeNoFusoDaInstancia } from '@ged/utils';
 import { UploadDocumentForm } from './upload-document-form';
@@ -107,13 +107,16 @@ const DOSSIES = [
 ];
 
 const onRegistrado = jest.fn();
+const onNovo = jest.fn();
 const mockMutate = jest.fn();
+const mockMutateAsync = jest.fn();
 
 // Padrão RED (Classe opcional); a obrigatoriedade da Classe no GED tem testes próprios.
 function setup({ modoUso = 'RED' }: { modoUso?: 'RED' | 'GED' } = {}) {
   (useRouter as jest.Mock).mockReturnValue({ push: jest.fn() });
   (useUploadDocument as jest.Mock).mockReturnValue({
     mutate: mockMutate,
+    mutateAsync: mockMutateAsync,
     isPending: false,
     progresso: 0,
   });
@@ -156,7 +159,7 @@ function entrarNoDepartamento(
 }
 
 function renderForm() {
-  return render(<UploadDocumentForm onRegistrado={onRegistrado} />, comPerfil(perfilCom(DEPARTAMENTOS)));
+  return render(<UploadDocumentForm onRegistrado={onRegistrado} onNovo={onNovo} />, comPerfil(perfilCom(DEPARTAMENTOS)));
 }
 
 function attachFile(container: HTMLElement, nome = 'contrato.pdf', lastModified = 1) {
@@ -165,6 +168,10 @@ function attachFile(container: HTMLElement, nome = 'contrato.pdf', lastModified 
   const file = new File(['conteudo'], nome, { type: 'application/pdf', lastModified });
   fireEvent.change(fileInput, { target: { files: [file] } });
   return file;
+}
+
+function removerDocumento() {
+  fireEvent.click(screen.getByRole('button', { name: 'Remover documento' }));
 }
 
 function escolher(campo: string | RegExp, opcao: string) {
@@ -184,7 +191,7 @@ function preencherObrigatorios(origem: 'Nato-digital' | 'Digitalizado' = 'Nato-d
 }
 
 function protocolar() {
-  fireEvent.click(screen.getByRole('button', { name: 'Protocolar Documento' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Protocolar documento' }));
 }
 
 async function payloadEnviado(vez = 1): Promise<Record<string, unknown>> {
@@ -260,11 +267,11 @@ describe('UploadDocumentForm', () => {
       attachFile(container, 'Contrato 2026.v2.pdf');
       expect(nome()).toHaveValue('Contrato 2026.v2');
 
+      removerDocumento();
+      expect(nome()).toHaveValue('');
+
       attachFile(container, 'aditivo.pdf');
       expect(nome()).toHaveValue('aditivo');
-
-      fireEvent.click(screen.getByRole('button', { name: 'Remover documento' }));
-      expect(nome()).toHaveValue('');
     });
 
     it('digitado antes ou ajustado depois, nunca é trocado pelo do arquivo', () => {
@@ -275,8 +282,10 @@ describe('UploadDocumentForm', () => {
       expect(nome()).toHaveValue('Contrato da limpeza');
 
       fireEvent.change(nome(), { target: { value: 'Contrato da limpeza, 2ª via' } });
+      removerDocumento();
       attachFile(container, 'scan002.pdf');
-      fireEvent.click(screen.getByRole('button', { name: 'Remover documento' }));
+      expect(nome()).toHaveValue('Contrato da limpeza, 2ª via');
+      removerDocumento();
       expect(nome()).toHaveValue('Contrato da limpeza, 2ª via');
     });
 
@@ -585,8 +594,8 @@ describe('UploadDocumentForm', () => {
       escolher(/^Dossiê/, 'Processo 123');
 
       entrarNoDepartamento('dept-rh');
-      rerender(<UploadDocumentForm onRegistrado={onRegistrado} />);
-      expect(screen.getByRole('button', { name: 'Protocolar Documento' })).toBeDisabled();
+      rerender(<UploadDocumentForm onRegistrado={onRegistrado} onNovo={onNovo} />);
+      expect(screen.getByRole('button', { name: 'Protocolar documento' })).toBeDisabled();
       expect(screen.getByText('Financeiro')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Usar Recursos Humanos' }));
@@ -602,11 +611,11 @@ describe('UploadDocumentForm', () => {
       const { rerender } = renderForm();
       escolher(/^Arquivo/, 'FIN-2026-001 — Contratos');
       entrarNoDepartamento('dept-rh');
-      rerender(<UploadDocumentForm onRegistrado={onRegistrado} />);
+      rerender(<UploadDocumentForm onRegistrado={onRegistrado} onNovo={onNovo} />);
       entrarNoDepartamento('dept-1');
-      rerender(<UploadDocumentForm onRegistrado={onRegistrado} />);
+      rerender(<UploadDocumentForm onRegistrado={onRegistrado} onNovo={onNovo} />);
 
-      expect(screen.getByRole('button', { name: 'Protocolar Documento' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Protocolar documento' })).toBeEnabled();
       expect(screen.getByLabelText(/^Arquivo/)).toHaveTextContent('FIN-2026-001 — Contratos');
     });
   });
@@ -656,6 +665,7 @@ describe('UploadDocumentForm', () => {
       protocolar();
       const primeiro = await payloadEnviado();
       falharEnvio(new ApiError('Sem resposta do servidor', 0, 'NETWORK_ERROR'));
+      removerDocumento();
       attachFile(container, 'contrato.pdf', 2);
       protocolar();
 
@@ -682,7 +692,7 @@ describe('UploadDocumentForm', () => {
       expect(screen.getByRole('button', { name: 'Protocolando…' })).toBeDisabled();
 
       (useUploadDocument as jest.Mock).mockReturnValue({ mutate: mockMutate, isPending: true, progresso: 100 });
-      rerender(<UploadDocumentForm onRegistrado={onRegistrado} />);
+      rerender(<UploadDocumentForm onRegistrado={onRegistrado} onNovo={onNovo} />);
       expect(screen.getByRole('status')).toHaveTextContent('Registrando o documento…');
     });
 
@@ -696,6 +706,269 @@ describe('UploadDocumentForm', () => {
       act(() => callbacks.onSuccess(documento));
 
       expect(onRegistrado).toHaveBeenCalledWith(documento);
+    });
+  });
+
+  describe('vários documentos', () => {
+    interface Enviado {
+      readonly envioId: string;
+      readonly nome: string;
+      readonly [campo: string]: unknown;
+    }
+    interface Resposta {
+      readonly resolve: (documento: unknown) => void;
+      readonly reject: (error: unknown) => void;
+    }
+    let respostas: Resposta[];
+
+    beforeEach(() => {
+      respostas = [];
+      mockMutateAsync.mockReset();
+      mockMutateAsync.mockImplementation(
+        () => new Promise((resolve, reject) => respostas.push({ resolve, reject })),
+      );
+    });
+
+    const enviados = () => (mockMutateAsync.mock.calls as [Enviado][]).map(([pedido]) => pedido);
+    const pdf = (nome: string) => new File(['conteudo'], nome, { type: 'application/pdf', lastModified: 1 });
+    const cartao = (nome: string) => within(screen.getByRole('group', { name: nome }));
+    const nomeDe = (documento: string) => cartao(documento).getByLabelText(/^Nome/);
+    const sairPeloLink = () => fireEvent.click(screen.getByRole('link', { name: 'Fora daqui' }));
+
+    function anexar(...files: File[]) {
+      fireEvent.change(document.querySelector('input[type="file"]') as Element, { target: { files } });
+    }
+
+    function preencher(...nomes: string[]) {
+      setup();
+      const tela = renderForm();
+      anexar(...nomes.map(pdf));
+      preencherObrigatorios();
+      marcarAvulso();
+      return tela;
+    }
+
+    async function enviar(quantos: number) {
+      fireEvent.click(screen.getByRole('button', { name: `Protocolar ${quantos} documentos` }));
+      await waitFor(() => expect(mockMutateAsync).toHaveBeenCalled());
+    }
+
+    /** A API responde ao envio em curso, e o seguinte começa. */
+    async function responder(vez: number, resultado: string | ApiError) {
+      await act(async () => {
+        if (resultado instanceof ApiError) respostas[vez - 1].reject(resultado);
+        else {
+          respostas[vez - 1].resolve({ id: `doc-${vez}`, nome: enviados()[vez - 1].nome, numeroProtocolo: resultado });
+        }
+      });
+    }
+
+    it('cada um com o próprio nome e envio, um de cada vez, com os mesmos campos', async () => {
+      preencher('ata.pdf', 'contrato.pdf', 'recibo.pdf');
+      expect(nomeDe('ata.pdf')).toHaveValue('ata');
+      fireEvent.change(nomeDe('contrato.pdf'), { target: { value: 'Contrato da limpeza' } });
+      await enviar(3);
+
+      expect(screen.getByRole('heading', { name: 'Protocolando documento 1 de 3' })).toHaveFocus();
+      expect(mockMutateAsync).toHaveBeenCalledTimes(1);
+      await responder(1, '2026/000001');
+      expect(mockMutateAsync).toHaveBeenCalledTimes(2);
+      await responder(2, '2026/000002');
+      await responder(3, '2026/000003');
+
+      expect(enviados().map(({ nome }) => nome)).toEqual(['ata', 'Contrato da limpeza', 'recibo']);
+      expect(new Set(enviados().map(({ envioId }) => envioId)).size).toBe(3);
+      for (const enviado of enviados()) {
+        expect(enviado).toMatchObject({
+          tipoDocumentalId: 'tipo-oficio',
+          origem: 'NATO_DIGITAL',
+          fundamento: 'DADOS_PESSOAIS',
+          departamentoId: 'dept-1',
+        });
+      }
+      expect(screen.getByRole('heading', { name: '3 documentos protocolados' })).toHaveFocus();
+      for (const numero of ['2026/000001', '2026/000002', '2026/000003']) {
+        expect(screen.getByText(numero)).toBeInTheDocument();
+      }
+      expect(screen.getByRole('link', { name: 'Ver documento Contrato da limpeza' })).toHaveAttribute(
+        'href',
+        '/documents/doc-2',
+      );
+      expect(mockMutate).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Protocolar outros documentos' }));
+      expect(onNovo).toHaveBeenCalledTimes(1);
+    });
+
+    it('dois cliques seguidos fazem um envio só de cada', async () => {
+      preencher('ata.pdf', 'contrato.pdf');
+      const botao = screen.getByRole('button', { name: 'Protocolar 2 documentos' });
+      fireEvent.click(botao);
+      fireEvent.click(botao);
+      await waitFor(() => expect(mockMutateAsync).toHaveBeenCalled());
+      await act(async () => {});
+
+      expect(mockMutateAsync).toHaveBeenCalledTimes(1);
+    });
+
+    it('o ajuste de um vale só para ele, e os outros seguem os campos de todos', async () => {
+      preencher('ata.pdf', 'contrato.pdf');
+      const contrato = cartao('contrato.pdf');
+      fireEvent.click(contrato.getByRole('button', { name: 'Ajustar só este' }));
+      expect(contrato.getByLabelText('Tipo documental')).toHaveTextContent('Ofício');
+      fireEvent.click(contrato.getByLabelText('Tipo documental'));
+      fireEvent.click(contrato.getByRole('option', { name: 'Contrato' }));
+      expect(contrato.getByText('Só deste: Tipo documental')).toBeInTheDocument();
+      expect(cartao('ata.pdf').getByText('Usa os campos de todos')).toBeInTheDocument();
+
+      await enviar(2);
+      await responder(1, '2026/000001');
+
+      expect(enviados()).toMatchObject([
+        { nome: 'ata', tipoDocumentalId: 'tipo-oficio' },
+        { nome: 'contrato', tipoDocumentalId: 'tipo-contrato', dataDocumento: hojeNoFusoDaInstancia() },
+      ]);
+    });
+
+    it('a falha de um não para os outros, e só ele é tentado de novo, como o mesmo envio', async () => {
+      preencher('ata.pdf', 'contrato.pdf', 'recibo.pdf');
+      await enviar(3);
+      await responder(1, '2026/000001');
+      await responder(2, new ApiError('Tipo documental inativo', 400, 'BADREQUEST'));
+      await responder(3, '2026/000003');
+
+      expect(screen.getByRole('heading', { name: '2 de 3 documentos protocolados' })).toHaveFocus();
+      expect(screen.getByText('Tipo documental inativo')).toBeInTheDocument();
+      expect(screen.getByText('2026/000001')).toBeInTheDocument();
+      expect(hasUnsavedChanges()).toBe(true);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+      await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(4));
+      expect(enviados()[3]).toEqual(enviados()[1]);
+      await responder(4, '2026/000004');
+      expect(screen.getByRole('heading', { name: '3 documentos protocolados' })).toBeInTheDocument();
+      expect(mockMutateAsync).toHaveBeenCalledTimes(4);
+      expect(hasUnsavedChanges()).toBe(false);
+    });
+
+    it('sem resposta, diz que tentar de novo não duplica; recusado de vez, o próximo é outro envio', async () => {
+      preencher('ata.pdf', 'contrato.pdf');
+      await enviar(2);
+      await responder(1, new ApiError('Sem resposta do servidor', 0, 'NETWORK_ERROR'));
+      await responder(2, new ApiError('Já registrado e excluído', 409, 'CONFLICT'));
+      expect(screen.getAllByText(/não será criado outra vez/)).toHaveLength(1);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+      await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(3));
+      await responder(3, '2026/000001');
+
+      const [ata, contrato, ataDeNovo, contratoDeNovo] = enviados();
+      expect(ataDeNovo.envioId).toBe(ata.envioId);
+      expect(contratoDeNovo.envioId).not.toBe(contrato.envioId);
+    });
+
+    it('deixa corrigir só o que falhou, sem reenviar nem esconder os registrados', async () => {
+      preencher('ata.pdf', 'contrato.pdf');
+      fireEvent.change(nomeDe('contrato.pdf'), { target: { value: 'Contrato da limpeza' } });
+      await enviar(2);
+      await responder(1, '2026/000001');
+      await responder(2, new ApiError('Tipo documental inativo', 400, 'BADREQUEST'));
+      fireEvent.click(screen.getByRole('button', { name: 'Corrigir o que falhou' }));
+
+      expect(screen.getByText('2026/000001')).toBeInTheDocument();
+      expect(screen.getByText('contrato.pdf')).toBeInTheDocument();
+      expect(screen.queryByText('ata.pdf')).not.toBeInTheDocument();
+      expect(screen.getByLabelText(/^Nome/)).toHaveValue('Contrato da limpeza');
+      escolher(/^Tipo documental/, 'Contrato');
+      protocolar();
+      await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(3));
+      await responder(3, '2026/000002');
+
+      expect(enviados()[2]).toMatchObject({ nome: 'Contrato da limpeza', tipoDocumentalId: 'tipo-contrato' });
+      expect(screen.getByRole('heading', { name: '2 documentos protocolados' })).toBeInTheDocument();
+      expect(screen.getByText('2026/000001')).toBeInTheDocument();
+      expect(screen.getByText('2026/000002')).toBeInTheDocument();
+    });
+
+    it('recusa cada um pelo motivo dele, sem descartar os outros', () => {
+      setup();
+      renderForm();
+      const grande = pdf('grande.pdf');
+      Object.defineProperty(grande, 'size', { value: 26_214_401 });
+      anexar(pdf('ata.pdf'), grande, new File(['x'], 'programa.zip', { type: 'application/zip' }), pdf('contrato.pdf'));
+      anexar(pdf('recibo.pdf'), pdf('ata.pdf'));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('ata.pdf: Já foi escolhido.');
+      expect(screen.getAllByLabelText(/^Nome/).map((campo) => (campo as HTMLInputElement).value)).toEqual([
+        'ata',
+        'contrato',
+        'recibo',
+      ]);
+      anexar(grande, new File(['x'], 'programa.zip', { type: 'application/zip' }));
+      expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^grande\.pdf: Documento maior que 25MB/),
+          expect.stringMatching(/^programa\.zip: Tipo de documento não permitido/),
+        ]),
+      );
+    });
+
+    it('aceita até 20 de uma vez, também arrastados, e diz quantos ficaram de fora', () => {
+      setup();
+      renderForm();
+      const files = Array.from({ length: 23 }, (_, i) => pdf(`doc-${i + 1}.pdf`));
+      fireEvent.drop(screen.getByText(/^Arraste documentos/), { dataTransfer: { files } });
+
+      expect(screen.getAllByLabelText(/^Nome/)).toHaveLength(20);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '3 documentos, a partir de doc-21.pdf, ficaram de fora: são no máximo 20 por vez.',
+      );
+      expect(screen.queryByRole('button', { name: 'Adicionar documentos' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Protocolar 20 documentos' })).toBeInTheDocument();
+    });
+
+    it('não envia nenhum enquanto falta o nome de um, e leva até ele', async () => {
+      preencher('ata.pdf', 'contrato.pdf');
+      fireEvent.change(nomeDe('contrato.pdf'), { target: { value: ' ' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Protocolar 2 documentos' }));
+
+      expect(await screen.findByText('Informe o nome')).toBeInTheDocument();
+      await waitFor(() => expect(nomeDe('contrato.pdf')).toHaveFocus());
+      expect(nomeDe('contrato.pdf')).toHaveAccessibleDescription('Informe o nome');
+      expect(mockMutateAsync).not.toHaveBeenCalled();
+    });
+
+    it('nada do que foi digitado se perde ao passar de um a vários e de volta', async () => {
+      preencher('ata.pdf');
+      fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: 'Ata de abril' } });
+      anexar(pdf('contrato.pdf'));
+      expect(nomeDe('ata.pdf')).toHaveValue('Ata de abril');
+      expect(nomeDe('contrato.pdf')).toHaveValue('contrato');
+
+      const contrato = cartao('contrato.pdf');
+      fireEvent.click(contrato.getByRole('button', { name: 'Ajustar só este' }));
+      fireEvent.click(contrato.getByLabelText('Tipo documental'));
+      fireEvent.click(contrato.getByRole('option', { name: 'Contrato' }));
+      fireEvent.change(nomeDe('contrato.pdf'), { target: { value: 'Contrato da limpeza' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Remover ata.pdf' }));
+
+      expect(screen.getByLabelText(/^Nome/)).toHaveValue('Contrato da limpeza');
+      protocolar();
+      expect(await payloadEnviado()).toMatchObject({ nome: 'Contrato da limpeza', tipoDocumentalId: 'tipo-contrato' });
+    });
+
+    it('sair durante o envio pergunta antes; quem sai para os que faltam', async () => {
+      const { unmount } = preencher('ata.pdf', 'contrato.pdf');
+      render(<a href="/dashboard">Fora daqui</a>);
+      await enviar(2);
+
+      sairPeloLink();
+      expect(screen.getByRole('dialog', { name: 'Sair durante o envio?' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar aqui' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      unmount();
+      await responder(1, '2026/000001');
+      expect(mockMutateAsync).toHaveBeenCalledTimes(1);
     });
   });
 });

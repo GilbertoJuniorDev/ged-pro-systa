@@ -23,8 +23,14 @@ export function UploadPageClient() {
   if (podeProtocolar && !abriu) setAbriu(true);
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
+  // Um formulário em branco a cada vez.
+  const [vez, setVez] = useState(0);
+
   function protocolarOutro() {
-    flushSync(() => setRegistrado(null));
+    flushSync(() => {
+      setRegistrado(null);
+      setVez(vez + 1);
+    });
     tituloRef.current?.focus();
   }
 
@@ -39,11 +45,11 @@ export function UploadPageClient() {
             ← Acervo
           </Link>
           <h1 ref={tituloRef} tabIndex={-1} className="text-2xl font-bold text-foreground focus:outline-none">
-            Protocolar Documento
+            Protocolo
           </h1>
           {!registrado && podeProtocolar && (
             <p className="text-muted-foreground">
-              Registre a entrada de um documento e receba o Número de protocolo.
+              Registre a entrada de um ou mais documentos e receba o Número de protocolo de cada um.
             </p>
           )}
         </div>
@@ -56,7 +62,7 @@ export function UploadPageClient() {
               {!podeProtocolar && <EmptyState title="Você não tem permissão para protocolar documentos." />}
               {abriu && (
                 <div hidden={!podeProtocolar}>
-                  <UploadDocumentForm onRegistrado={setRegistrado} />
+                  <UploadDocumentForm key={vez} onRegistrado={setRegistrado} onNovo={protocolarOutro} />
                 </div>
               )}
             </>

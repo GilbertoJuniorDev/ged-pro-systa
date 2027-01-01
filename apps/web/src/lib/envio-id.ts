@@ -9,14 +9,15 @@ function novoUuid(): string {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
 }
 
-const identidade = (file: File) => `${file.lastModified}|${file.size}|${file.name}`;
+/** O mesmo ficheiro, escolhido de novo, tem a mesma. */
+export const identidadeDoFicheiro = (file: File) => `${file.lastModified}|${file.size}|${file.name}`;
 
 /** O id do envio de cada ficheiro num formulário aberto. Repetido, a API não registra outra vez. */
 export class EnvioIds {
   private readonly ids = new Map<string, string>();
 
   de(file: File): string {
-    const chave = identidade(file);
+    const chave = identidadeDoFicheiro(file);
     const id = this.ids.get(chave) ?? novoUuid();
     this.ids.set(chave, id);
     return id;
@@ -24,6 +25,6 @@ export class EnvioIds {
 
   /** O próximo envio do mesmo ficheiro será outro. */
   esquecer(file: File): void {
-    this.ids.delete(identidade(file));
+    this.ids.delete(identidadeDoFicheiro(file));
   }
 }

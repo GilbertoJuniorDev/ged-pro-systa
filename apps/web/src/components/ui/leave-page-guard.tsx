@@ -5,6 +5,15 @@ import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from './confirm-dialog';
 import { useLeaveGuard } from './use-modal';
 
+interface Props {
+  readonly active: boolean;
+  /** Quando o que se perde não é o digitado. */
+  readonly title?: string;
+  readonly description?: string;
+  readonly confirmLabel?: string;
+  readonly cancelLabel?: string;
+}
+
 /** Para onde a pessoa queria ir: um endereço do app, ou outra página do histórico. */
 type Destination = { readonly href: string } | { readonly proceed: () => void };
 
@@ -25,11 +34,19 @@ function clickedHref(event: MouseEvent): string | null {
  * Formulário fora de janela com dados não salvos: pergunta antes de seguir um link do app ou de
  * voltar, e deixa o navegador avisar ao recarregar ou fechar. A `Dialog` já faz isso sozinha.
  */
-export function LeavePageGuard({ active }: { readonly active: boolean }) {
+export function LeavePageGuard({
+  active,
+  title = 'Sair sem salvar?',
+  description = 'As alterações desta tela ainda não foram salvas e serão perdidas.',
+  confirmLabel = 'Sair sem salvar',
+  cancelLabel = 'Continuar editando',
+}: Props) {
   const router = useRouter();
   const [destination, setDestination] = useState<Destination | null>(null);
   const [isLeaving, setIsLeaving] = useState(false);
   const guarding = active && !isLeaving;
+  // Deixou de haver o que perder com a pergunta aberta (o envio terminou): ela não tem mais sentido.
+  if (!active && !isLeaving && destination !== null) setDestination(null);
 
   useLeaveGuard(guarding, (proceed) => setDestination({ proceed }));
 
@@ -57,11 +74,11 @@ export function LeavePageGuard({ active }: { readonly active: boolean }) {
   if (destination === null || isLeaving) return null;
   return (
     <ConfirmDialog
-      title="Sair sem salvar?"
-      description="As alterações desta tela ainda não foram salvas e serão perdidas."
-      confirmLabel="Sair sem salvar"
+      title={title}
+      description={description}
+      confirmLabel={confirmLabel}
       pendingLabel="Saindo…"
-      cancelLabel="Continuar editando"
+      cancelLabel={cancelLabel}
       tone="danger"
       isPending={false}
       onConfirm={() => setIsLeaving(true)}

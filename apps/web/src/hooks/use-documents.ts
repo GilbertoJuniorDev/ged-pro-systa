@@ -160,8 +160,11 @@ export function useDocument(id: string | undefined) {
   });
 }
 
-/** Protocolar. `progresso` (0 a 100) é do ficheiro; a falha é da tela, que guarda o digitado. */
-export function useUploadDocument() {
+/**
+ * Protocolar. `progresso` (0 a 100) é do ficheiro; a falha é da tela, que guarda o digitado. Sem `avisar`, quem
+ * envia vários avisa uma vez só.
+ */
+export function useUploadDocument({ avisar = true }: { readonly avisar?: boolean } = {}) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
   const [progresso, setProgresso] = useState(0);
@@ -216,7 +219,7 @@ export function useUploadDocument() {
     onSuccess: ({ numeroProtocolo }) => {
       invalidarAcervo(queryClient);
       // Também para quem saiu da tela antes da resposta, e não verá o comprovante.
-      toast.success(`Documento protocolado: ${numeroProtocolo}`);
+      if (avisar) toast.success(`Documento protocolado: ${numeroProtocolo}`);
     },
   });
 

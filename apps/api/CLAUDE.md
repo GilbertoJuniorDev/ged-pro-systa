@@ -103,7 +103,7 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 
 ## Tipo do Conteúdo
 
-- `modules/documents/tipo-do-conteudo.ts` é a única lista de tipos aceitos ao Protocolar, cada um com a conferência pelo próprio conteúdo. Tipo novo entra só ali (e no `documento-dropzone.tsx` da web).
+- `modules/documents/tipo-do-conteudo.ts` é a única lista de tipos aceitos ao Protocolar, cada um com a conferência pelo próprio conteúdo. Tipo novo entra só ali (e no `documentos-escolhidos.ts` da web).
 - A conferência vem depois da busca por envio repetido e antes do Storage e do Número de protocolo. Nos testes, os Conteúdos mínimos de cada tipo estão em `test/fixtures/conteudos.ts`.
 
 ## Aparência e Logos

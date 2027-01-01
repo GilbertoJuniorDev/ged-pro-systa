@@ -1,187 +1,149 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { flushSync } from 'react-dom';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { nomeDoDocumentoPeloFicheiro } from '@ged/utils';
 import type { DocumentoProtocoladoDto } from '@/types';
-import { useActiveDepartment } from '@/hooks/use-active-department';
-import { useAuth } from '@/hooks/use-auth';
 import { useModoUso } from '@/hooks/use-modo-uso';
 import { usePermissions } from '@/hooks/use-permissions';
-import { FormSection } from '@/components/ui/form-section';
+import { EnvioIds } from '@/lib/envio-id';
 import { LeavePageGuard } from '@/components/ui/leave-page-guard';
-import { ReadOnlyField } from '@/components/ui/read-only-field';
-import { ConfidentialitySection } from './confidentiality-section';
-import { DepartamentoField } from './departamento-field';
-import { DocumentoDropzone } from './documento-dropzone';
+import { AcessoDoProtocolo } from './acesso-do-protocolo';
 import { AcoesDoProtocolo, AvisoDepartamentoTrocado } from './acoes-do-protocolo';
+import { DocumentoDropzone } from './documento-dropzone';
+import type { DocumentoEscolhido } from './documentos-escolhidos';
 import { FalhaDoEnvio, ProgressoDoEnvio } from './envio-do-protocolo';
-import { NomeDescricaoFields } from './nome-descricao-fields';
-import { OndeGuardarFields } from './onde-guardar-fields';
-import { ProtocoloFields } from './protocolo-fields';
+import { IdentificacaoDoProtocolo } from './identificacao-do-protocolo';
+import { JaProtocolados } from './ja-protocolados';
+import { ListaDeDocumentos, posicaoSemNome, focarNome } from './lista-de-documentos';
+import { OndeGuardarDoProtocolo } from './onde-guardar-do-protocolo';
+import { pedidoDoProtocolo, pedidosDeVarios } from './pedido-do-protocolo';
+import { ResultadoDeVarios } from './resultado-de-varios';
+import { esquemaDoProtocolo, valoresIniciais, type UploadDocumentFormData } from './upload-document-schema';
+import { useDestinoDoProtocolo } from './use-destino-do-protocolo';
+import { useDocumentosEscolhidos } from './use-documentos-escolhidos';
+import { foiRegistrado, useEnvioDeVarios } from './use-envio-de-varios';
 import { useEnvioDoProtocolo } from './use-envio-do-protocolo';
-import { ValidadeField } from './validade-field';
-import { baseSchema, gedSchema, valoresIniciais, type UploadDocumentFormData } from './upload-document-schema';
 
 interface Props {
+  /** Um só, registrado. Com vários, o resultado aparece aqui mesmo. */
   readonly onRegistrado: (documento: DocumentoProtocoladoDto) => void;
+  /** Depois de vários: um formulário em branco. */
+  readonly onNovo: () => void;
 }
 
-export function UploadDocumentForm({ onRegistrado }: Props) {
-  const envio = useEnvioDoProtocolo(onRegistrado);
-  const { user } = useAuth();
-  const { department: ativo } = useActiveDepartment();
-  // O departamento em que o formulário foi aberto. Trocado em outra aba, a tela fica com o que foi
-  // digitado (ver `useDepartmentSwitch`), e o envio espera a pessoa dizer para onde vai.
-  const [destino, setDestino] = useState(ativo);
-  const trocado = !!ativo && ativo.id !== destino?.id;
-  const { temNoDepartamento } = usePermissions();
-  const canManageConfidentiality = temNoDepartamento('GERENCIAR_NIVEL_ACESSO');
+export function UploadDocumentForm({ onRegistrado, onNovo }: Props) {
+  const [envioIds] = useState(() => new EnvioIds());
+  const envio = useEnvioDoProtocolo(envioIds, onRegistrado);
+  const lote = useEnvioDeVarios(envioIds);
+  const podeMudarNivel = usePermissions().temNoDepartamento('GERENCIAR_NIVEL_ACESSO');
   const { isGed } = useModoUso();
+  const formRef = useRef<HTMLFormElement>(null);
 
-  const [file, setFile] = useState<File | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
-  const nomeSugerido = useRef('');
-
+  const [documentos, setDocumentos] = useState<readonly DocumentoEscolhido[]>([]);
+  const varios = documentos.length > 1;
   const form = useForm<UploadDocumentFormData>({
-    resolver: zodResolver(isGed ? gedSchema : baseSchema),
+    resolver: zodResolver(esquemaDoProtocolo({ isGed, varios })),
     defaultValues: valoresIniciais(),
   });
-  const {
-    register,
-    handleSubmit,
-    control,
-    getValues,
-    setValue,
-    formState: { errors, isDirty, isSubmitted, isValid },
-  } = form;
+  const { isDirty, isSubmitted, isValid } = form.formState;
+  const escolhidos = useDocumentosEscolhidos(form, documentos, setDocumentos);
+  const { ativo, destino, trocado, usarAtivo } = useDestinoDoProtocolo(form);
+  const [protocolo, validade] = useWatch({ control: form.control, name: ['protocolo', 'validade'] });
 
-  function escolherFicheiro(escolhido: File | null) {
-    setFile(escolhido);
-    // Só preenche o nome vazio ou o que ele mesmo sugeriu: o digitado é da pessoa.
-    const atual = getValues('nome');
-    if (atual.trim() !== '' && atual !== nomeSugerido.current) return;
-    nomeSugerido.current = escolhido ? nomeDoDocumentoPeloFicheiro(escolhido.name) : '';
-    setValue('nome', nomeSugerido.current, { shouldDirty: true, shouldValidate: isSubmitted });
-  }
-
-  function usarDepartamentoAtivo() {
-    setDestino(ativo);
-    // Eram do outro departamento.
-    for (const campo of ['arquivoId', 'dossieId', 'classeId'] as const) setValue(campo, '', { shouldDirty: true });
-    // No outro, o perfil talvez não abra os Sigilosos: a API tira a liberação se não for preciso.
-    const acesso = getValues('confidentiality');
-    if (acesso.nivelAcesso === 'SIGILOSO' && user?.id) {
-      setValue('confidentiality', { ...acesso, accessUserIds: [...new Set([user.id, ...acesso.accessUserIds])] });
-    }
-  }
+  const registrados = lote.envios.filter(foiRegistrado);
+  const incompleto = !isValid || documentos.length === 0 || (varios && posicaoSemNome(documentos) !== -1);
 
   // Com outros campos inválidos o onSubmit não roda: avisa da falta do documento também.
   function onInvalid() {
-    if (!file) setFileError('Selecione um documento para protocolar');
+    if (documentos.length === 0) escolhidos.setErros(['Selecione um documento para protocolar']);
   }
 
   function onSubmit(data: UploadDocumentFormData) {
-    if (!file) return onInvalid();
-    if (!trocado && destino) envio.enviar(file, data, destino.id);
+    const [primeiro] = documentos;
+    if (!primeiro) return onInvalid();
+    const semNome = varios ? posicaoSemNome(documentos) : -1;
+    if (semNome !== -1) return focarNome(semNome);
+    if (trocado || !destino) return;
+    // Com algum já registrado, o que faltou segue junto deles, mesmo sozinho.
+    if (varios || registrados.length > 0) lote.enviar(pedidosDeVarios(documentos, data, destino.id));
+    else envio.enviar(pedidoDoProtocolo(primeiro.file, data, destino.id));
+  }
+
+  function corrigir() {
+    flushSync(() => {
+      escolhidos.manter(lote.envios.filter((item) => !foiRegistrado(item)).map(({ pedido }) => pedido.id));
+      lote.fechar();
+    });
+    formRef.current?.focus();
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit, onInvalid)} noValidate>
-      {/* Trocar de departamento ou sair descarta o que foi preenchido: pergunta antes. */}
-      <LeavePageGuard active={isDirty || file !== null} />
-      <fieldset disabled={envio.isPending} className="min-w-0 space-y-6">
-        <DocumentoDropzone
-          file={file}
-          fileError={fileError}
-          onFileChange={escolherFicheiro}
-          onFileError={setFileError}
-          disabled={envio.isPending}
+    <>
+      {/* Trocar de departamento ou sair descarta o que foi preenchido, e para o envio: pergunta antes. */}
+      <LeavePageGuard
+        active={lote.aberto ? lote.enviando || registrados.length < lote.envios.length : isDirty || documentos.length > 0}
+        {...(lote.enviando && {
+          title: 'Sair durante o envio?',
+          description: 'Os documentos que ainda não foram enviados não serão protocolados.',
+          confirmLabel: 'Sair e parar o envio',
+          cancelLabel: 'Continuar aqui',
+        })}
+      />
+      {lote.aberto && (
+        <ResultadoDeVarios
+          envios={lote.envios}
+          enviando={lote.enviando}
+          progresso={lote.progresso}
+          onTentarDeNovo={lote.tentarDeNovo}
+          onCorrigir={corrigir}
+          onNovo={onNovo}
         />
-
-        <FormSection title="Identificação">
-          <NomeDescricaoFields
-            nome={register('nome')}
-            descricao={register('descricao')}
-            errors={{ nome: errors.nome?.message, descricao: errors.descricao?.message }}
-            exemploNome="Vem do documento escolhido"
-            exemploDescricao="Descreva o conteúdo do documento…"
-          />
-          <Controller
-            name="protocolo"
-            control={control}
-            render={({ field }) => (
-              <ProtocoloFields
-                value={field.value}
-                onChange={field.onChange}
-                errors={{
-                  dataDocumento: errors.protocolo?.dataDocumento?.message,
-                  tipoDocumentalId: errors.protocolo?.tipoDocumentalId?.message,
-                  origem: errors.protocolo?.origem?.message,
-                  interessadoNome: errors.protocolo?.interessadoNome?.message,
-                  interessadoDocumento: errors.protocolo?.interessadoDocumento?.message,
-                }}
+      )}
+      <form
+        ref={formRef}
+        tabIndex={-1}
+        hidden={lote.aberto}
+        onSubmit={form.handleSubmit(onSubmit, onInvalid)}
+        noValidate
+        className="focus:outline-none"
+      >
+        <fieldset disabled={envio.isPending} className="min-w-0 space-y-6">
+          {!lote.aberto && <JaProtocolados envios={registrados} />}
+          <DocumentoDropzone
+            documentos={documentos}
+            erros={escolhidos.erros}
+            onEscolher={escolhidos.escolher}
+            onRemover={escolhidos.remover}
+            disabled={envio.isPending}
+            lista={(remover) => (
+              <ListaDeDocumentos
+                documentos={documentos}
+                deTodos={{ ...protocolo, tipoDocumentalId: protocolo.tipoDocumentalId ?? '', validade }}
+                mostrarErros={isSubmitted}
+                onAjustar={escolhidos.ajustar}
+                onRemover={remover}
               />
             )}
           />
-          <Controller
-            name="validade"
-            control={control}
-            render={({ field }) => <ValidadeField value={field.value} onChange={field.onChange} />}
-          />
-        </FormSection>
+          <IdentificacaoDoProtocolo form={form} varios={varios} />
+          <OndeGuardarDoProtocolo form={form} destino={destino} trocado={trocado} podeMudarNivel={podeMudarNivel} />
+          <AcessoDoProtocolo form={form} departamentoId={destino?.id} podeMudarNivel={podeMudarNivel} />
+        </fieldset>
 
-        <FormSection title="Onde guardar">
-          {trocado && destino ? (
-            <ReadOnlyField
-              label="Departamento"
-              value={destino.nome}
-              hint="É o departamento em que você começou este protocolo."
-            />
-          ) : (
-            <DepartamentoField />
+        <div className="mt-6 space-y-4 border-t border-border pt-5">
+          {trocado && ativo && !envio.isPending && (
+            <AvisoDepartamentoTrocado ativo={ativo.nome} destino={destino?.nome} onUsarAtivo={usarAtivo} />
           )}
-          <OndeGuardarFields
-            form={form}
-            departamentoId={destino?.id}
-            podeMudarNivel={canManageConfidentiality}
-          />
-        </FormSection>
-
-        <FormSection title="Acesso">
-          <Controller
-            name="confidentiality"
-            control={control}
-            render={({ field }) => (
-              <ConfidentialitySection
-                value={field.value}
-                onChange={field.onChange}
-                canManage={canManageConfidentiality}
-                departamentoId={destino?.id ?? null}
-                errors={{
-                  nivelAcesso: errors.confidentiality?.nivelAcesso?.message,
-                  accessUserIds: errors.confidentiality?.accessUserIds?.message,
-                  fundamento: errors.confidentiality?.fundamento?.message,
-                  fundamentoTexto: errors.confidentiality?.fundamentoTexto?.message,
-                }}
-              />
-            )}
-          />
-        </FormSection>
-      </fieldset>
-
-      <div className="mt-6 space-y-4 border-t border-border pt-5">
-        {trocado && !envio.isPending && (
-          <AvisoDepartamentoTrocado ativo={ativo.nome} destino={destino?.nome} onUsarAtivo={usarDepartamentoAtivo} />
-        )}
-        {envio.isPending && <ProgressoDoEnvio percent={envio.progresso} />}
-        {envio.falha !== null && !envio.isPending && <FalhaDoEnvio error={envio.falha} />}
-        {isSubmitted && (!isValid || !file) && !envio.isPending && (
-          <p className="text-sm text-danger">Confira os campos destacados acima.</p>
-        )}
-        <AcoesDoProtocolo isPending={envio.isPending} bloqueado={trocado} />
-      </div>
-    </form>
+          {envio.isPending && <ProgressoDoEnvio percent={envio.progresso} />}
+          {envio.falha !== null && !envio.isPending && <FalhaDoEnvio error={envio.falha} />}
+          {isSubmitted && incompleto && !envio.isPending && (
+            <p className="text-sm text-danger">Confira os campos destacados acima.</p>
+          )}
+          <AcoesDoProtocolo quantidade={documentos.length} isPending={envio.isPending} bloqueado={trocado} />
+        </div>
+      </form>
+    </>
   );
 }
