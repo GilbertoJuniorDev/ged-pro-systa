@@ -1,4 +1,4 @@
-import PDFDocument = require('pdfkit');
+import * as PDFDocument from 'pdfkit';
 
 export interface ColunaDoPdf {
   readonly titulo: string;

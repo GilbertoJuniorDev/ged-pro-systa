@@ -1,5 +1,5 @@
 import {
-  Arquivo, ComissaoMembro, Company, Dossie, ListagemDocumento, ListagemEliminacao, ListagemItem, User, type Document,
+  Arquivo, ComissaoMembro, Company, type Dossie, ListagemDocumento, ListagemEliminacao, ListagemItem, User, type Document,
 } from '@ged/database';
 import type { ItemRef, ListagemDto } from '@ged/types';
 import type { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';

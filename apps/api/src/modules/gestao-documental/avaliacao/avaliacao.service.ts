@@ -25,6 +25,7 @@ import { ItensDaGestaoService } from '../itens/itens-da-gestao.service';
 import type { RecorteDeItens } from '../itens/itens-da-gestao.repository';
 import { exigirTodos, recusado, type ItemRecusado } from '../itens/recusa-do-lote';
 import type { OrigemDoPedido } from '../origem-do-pedido';
+import { textoOuNulo } from '../texto-ou-nulo';
 
 export interface ConsultaDaAvaliacao {
   readonly departamentoId: string;
@@ -70,7 +71,7 @@ export class AvaliacaoService {
 
   async avaliar(input: AvaliarInput, user: JwtPayload, origem: OrigemDoPedido): Promise<void> {
     const { decisao } = input;
-    const justificativa = input.justificativa?.trim() || null;
+    const justificativa = textoOuNulo(input.justificativa);
     const prorrogadoAte = decisao === DECISAO_AVALIACAO.PRORROGAR ? (input.prorrogadoAte ?? null) : null;
     if (decisao === DECISAO_AVALIACAO.PRORROGAR) {
       if (prorrogadoAte === null || prorrogadoAte <= hojeNoFusoDaInstancia()) {

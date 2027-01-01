@@ -1,4 +1,4 @@
-import { Avaliacao, Document, EnvioParaAvaliacao, Temporalidade, type Dossie } from '@ged/database';
+import { Avaliacao, type Document, EnvioParaAvaliacao, Temporalidade, type Dossie } from '@ged/database';
 import type { AbaAvaliacao, AvaliarInput, ItemRef } from '@ged/types';
 import type { AuditLogsService } from '@/modules/audit-logs/audit-logs.service';
 import { AvaliacaoService } from '@/modules/gestao-documental/avaliacao/avaliacao.service';

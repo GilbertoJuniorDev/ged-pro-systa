@@ -35,6 +35,7 @@ import { exigirTodos, recusado, type ItemRecusado } from '../itens/recusa-do-lot
 import { NumeracaoRepository, numeroPorExtenso } from '../numeracao.repository';
 import type { OrigemDoPedido } from '../origem-do-pedido';
 import { pdfDoAto } from './pdf-do-ato';
+import { textoOuNulo } from '../texto-ou-nulo';
 
 export interface ConsultaDeAtos {
   readonly tipo: TipoAto;
@@ -116,7 +117,7 @@ export class AtosService {
   async registrar(input: RegistrarAtoInput, user: JwtPayload, origem: OrigemDoPedido): Promise<AtoDto> {
     const { tipo, departamentoId } = input;
     const regras = REGRAS[tipo];
-    const justificativa = input.justificativa?.trim() || null;
+    const justificativa = textoOuNulo(input.justificativa);
     const { ato, itens, acesso } = await this.itens.emLote(
       { refs: input.itens, permissao: 'TRANSFERIR_RECOLHER', departamentoId },
       user,
@@ -149,7 +150,7 @@ export class AtosService {
           empresaNome: empresa?.razaoSocial ?? null,
           empresaCnpj: empresa?.cnpj ?? null,
           justificativa,
-          novaLocalizacao: input.novaLocalizacao?.trim() || null,
+          novaLocalizacao: textoOuNulo(input.novaLocalizacao),
           registradoPor: quem.id,
           registradoPorNome: quem.nome,
           registradoEm: agora,
