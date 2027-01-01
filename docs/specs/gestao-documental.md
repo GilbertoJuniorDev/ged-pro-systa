@@ -40,7 +40,7 @@ O trabalho é por **item**: um Dossiê inteiro ou um Documento avulso, do depart
 - Enquanto o item está em Listagem em andamento, nem ele nem seus Documentos podem ser editados, movidos, excluídos ou receber Documentos.
 - Com Listagem em andamento, a instância não troca de GED para RED: no RED não há tela para decidir sobre ela.
 - Nos PDFs, um Documento que já saiu do Acervo é Sigiloso se o era no ato ou quando saiu.
-- A execução é publicada só se todos os testes dela passarem; até lá, `EXECUCAO_DE_ELIMINACAO_DISPONIVEL` fica `false`, a API recusa e a tela explica.
+- A execução só seria publicada com todos os testes dela passando, o que se confirmou em 01/01/2027. Para desligá-la, `EXECUCAO_DE_ELIMINACAO_DISPONIVEL` em `false`: a API recusa e a tela explica.
 
 ## Comissão e Edital
 
