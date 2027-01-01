@@ -25,6 +25,9 @@ jest.mock('@/hooks/use-permissions', () => ({
 jest.mock('../excluir-documento-dialog', () => ({ ExcluirDocumentoDialog: () => null }));
 jest.mock('../edit-document-classification-dialog', () => ({ EditDocumentClassificationDialog: () => null }));
 jest.mock('../classificar-dialog', () => ({ ClassificarDialog: () => null }));
+jest.mock('../enviar-para-avaliacao-dialog', () => ({
+  EnviarParaAvaliacaoDialog: ({ documento }: { documento: { nome: string } }) => <p>{`Janela de envio: ${documento.nome}`}</p>,
+}));
 
 const CLASSE = { id: 'c1', codigo: '010', nome: 'Pessoal' };
 const TODAS = ['BAIXAR', 'EDITAR_DOCUMENTOS', 'MUDAR_DEPARTAMENTO', 'EXCLUIR', 'CLASSIFICAR'] as const;
@@ -221,5 +224,27 @@ describe('DocumentsTable — pendência de Classe', () => {
     mockIsRed = isRed;
     renderTable(doc, { usaClasse: true });
     expect(classificar()).not.toBeInTheDocument();
+  });
+});
+
+describe('DocumentsTable — Enviar para avaliação', () => {
+  const VENCIDO = { vencido: true, validade: '2026-01-01', acoes: ['BAIXAR', 'TRANSFERIR_RECOLHER'] } as const;
+
+  it('oferece no Documento vencido, e abre a janela dele', () => {
+    renderTable(documento(VENCIDO));
+    expect(acoes()).toEqual(['Abrir', 'Baixar', 'Enviar para avaliação']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Enviar para avaliação' }));
+    expect(screen.getByText('Janela de envio: Contrato')).toBeInTheDocument();
+  });
+
+  it.each<[string, Partial<DocumentDto>, boolean]>([
+    ['no prazo', { vencido: false }, false],
+    ['sem a permissão', { acoes: ['BAIXAR'] }, false],
+    ['já recolhido', { fase: 'PERMANENTE' }, false],
+    ['no RED', {}, true],
+  ])('não oferece no Documento %s', (_caso, outros, red) => {
+    mockIsRed = red;
+    renderTable(documento({ ...VENCIDO, ...outros }));
+    expect(acoes()).toEqual(['Abrir', 'Baixar']);
   });
 });

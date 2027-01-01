@@ -43,6 +43,7 @@ import { QueryDocumentDto, QueryIndicadoresDto } from './dto/query-document.dto'
 import { entregarConteudo } from '../storage/entregar-conteudo';
 import { ExigeModoUso, SomenteGed } from '../modo-uso/exige-modo-uso.decorator';
 import { ExcluirDocumentDto } from './dto/excluir-document.dto';
+import { TransferirDocumentDto } from './dto/transferir-document.dto';
 import { QueryLixeiraDto } from './dto/query-lixeira.dto';
 import { RecusarExclusaoDto } from './dto/recusar-exclusao.dto';
 import { DocumentoNaLixeiraResponseDto } from './dto/documento-na-lixeira-response.dto';
@@ -373,6 +374,7 @@ export class DocumentsController {
   @SomenteGed()
   @ApiOperation({ summary: 'Transferir: Fase Corrente → Intermediária' })
   @ApiResponse({ status: 200, description: 'Document transferred successfully' })
+  @ApiResponse({ status: 400, description: 'Before the deadline of the Fase Corrente without a justificativa' })
   @ApiResponse({ status: 403, description: 'Modo RED, or without the permission in the departamento of the document' })
   @ApiResponse({ status: 404, description: 'Document not found' })
   @ApiResponse({ status: 409, description: 'Document is not in Fase Corrente or has no Classe or Temporalidade' })
@@ -380,9 +382,10 @@ export class DocumentsController {
     @Req() req: HttpRequest,
     @CurrentUser() currentUser: JwtPayload,
     @Param('id') id: string,
+    @Body() { justificativa }: TransferirDocumentDto,
   ): Promise<DocumentoComAcoesResponse> {
-    const mudanca = await this.documentsService.transferir(id, currentUser);
-    this.auditarMudancaDeFase('TRANSFERIR_DOCUMENTO', mudanca, req, currentUser);
+    const mudanca = await this.documentsService.transferir(id, currentUser, justificativa);
+    this.auditarMudancaDeFase('TRANSFERIR_DOCUMENTO', mudanca, req, currentUser, justificativa);
     return this.respostaCompleta(mudanca.document, currentUser);
   }
 
@@ -394,7 +397,7 @@ export class DocumentsController {
   @ApiResponse({ status: 404, description: 'Document not found' })
   @ApiResponse({
     status: 409,
-    description: 'Document is not in Fase Intermediária or its Destinação is not Guarda permanente',
+    description: 'Document is in a Dossiê, is not in Fase Intermediária or was not avaliado for guarda permanente',
   })
   async recolher(
     @Req() req: HttpRequest,
@@ -463,6 +466,7 @@ export class DocumentsController {
     { document, anterior }: MudancaDeFase,
     req: HttpRequest,
     currentUser: JwtPayload,
+    justificativa?: string,
   ): void {
     void this.auditLogsService.log({
       usuarioId: currentUser.sub,
@@ -471,7 +475,11 @@ export class DocumentsController {
       entidadeId: document.id,
       nivelAcesso: document.nivelAcesso,
       dadosAnteriores: { ...anterior },
-      dadosNovos: { fase: document.fase, faseDesde: toIsoDate(document.faseDesde) },
+      dadosNovos: {
+        fase: document.fase,
+        faseDesde: toIsoDate(document.faseDesde),
+        ...(justificativa && { justificativa }),
+      },
       ipCliente: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     });

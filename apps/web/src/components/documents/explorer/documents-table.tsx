@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { FileStack, FolderTree } from 'lucide-react';
+import { ClipboardCheck, FileStack, FolderTree } from 'lucide-react';
 import type { DocumentDto } from '@/types';
 import { useDownloadDocument } from '@/hooks/use-documents';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
@@ -15,6 +15,7 @@ import { podeDarClasse, rotuloAlterarClassificacao, soMudaAClasse } from '../ato
 import { ClassificarDialog } from '../classificar-dialog';
 import { ClassificarNaLinha } from '../classificar-na-linha';
 import { EditDocumentClassificationDialog } from '../edit-document-classification-dialog';
+import { EnviarParaAvaliacaoDialog } from '../enviar-para-avaliacao-dialog';
 import { ExcluirDocumentoDialog } from '../excluir-documento-dialog';
 import { ExclusaoPendenteBadge } from '../exclusao-pendente-badge';
 import { FaseBadge } from '../fase-badge';
@@ -25,7 +26,7 @@ import { SemDepartamentoBadge } from '../sem-departamento-badge';
 import { SituacaoBadge } from '../situacao-badge';
 import { ValidadeDoDocumento } from '../validade-do-documento';
 
-type Janela = 'classificar' | 'editar' | 'excluir';
+type Janela = 'classificar' | 'editar' | 'excluir' | 'avaliar';
 
 interface Props {
   readonly label: string;
@@ -38,6 +39,10 @@ interface Props {
   readonly emptyTitle: string;
   readonly emptySuggestions?: readonly string[];
 }
+
+/** O vencido leva à Avaliação; o que já foi recolhido não tem mais o que decidir. */
+const podeEnviarParaAvaliacao = ({ vencido, fase, acoes }: DocumentDto): boolean =>
+  vencido && fase !== 'PERMANENTE' && acoes.includes('TRANSFERIR_RECOLHER');
 
 const avulsoSemClasse = (doc: DocumentDto): boolean => doc.dossieId === null && doc.classe === null;
 
@@ -140,6 +145,12 @@ export function DocumentsTable({
                 icon: FolderTree,
                 onSelect: () => setJanela({ tipo: 'editar', doc }),
               },
+              isGed &&
+                podeEnviarParaAvaliacao(doc) && {
+                  label: 'Enviar para avaliação',
+                  icon: ClipboardCheck,
+                  onSelect: () => setJanela({ tipo: 'avaliar', doc }),
+                },
             ],
             // No GED a exclusão direta não existe: o menu pede a exclusão, que outro usuário aprova.
             excluir: doc.acoes.includes('EXCLUIR') &&
@@ -152,6 +163,7 @@ export function DocumentsTable({
       />
 
       {janela?.tipo === 'excluir' && <ExcluirDocumentoDialog documento={janela.doc} onClose={fechar} />}
+      {janela?.tipo === 'avaliar' && <EnviarParaAvaliacaoDialog documento={janela.doc} onClose={fechar} />}
       {janela?.tipo === 'editar' && (
         <EditDocumentClassificationDialog document={janela.doc} onClose={fechar} />
       )}

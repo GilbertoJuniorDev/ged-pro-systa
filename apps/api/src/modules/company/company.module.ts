@@ -35,6 +35,9 @@ import {
 } from './cnaes/company-cnaes.service';
 import { CompanyCnaesController } from './cnaes/company-cnaes.controller';
 
+import { ConfiguracaoDaAvaliacaoController } from './avaliacao/configuracao-da-avaliacao.controller';
+import { ConfiguracaoDaAvaliacaoService } from './avaliacao/configuracao-da-avaliacao.service';
+
 @Module({
   imports: [
     TypeOrmModule.forFeature([Company, Address, Phone, Email, Cnae]),
@@ -46,6 +49,7 @@ import { CompanyCnaesController } from './cnaes/company-cnaes.controller';
     CompanyPhonesController,
     CompanyEmailsController,
     CompanyCnaesController,
+    ConfiguracaoDaAvaliacaoController,
   ],
   providers: [
     { provide: COMPANY_REPOSITORY, useClass: CompanyRepository },
@@ -58,7 +62,8 @@ import { CompanyCnaesController } from './cnaes/company-cnaes.controller';
     CompanyPhonesService,
     CompanyEmailsService,
     CompanyCnaesService,
+    ConfiguracaoDaAvaliacaoService,
   ],
-  exports: [CompanyService],
+  exports: [CompanyService, ConfiguracaoDaAvaliacaoService],
 })
 export class CompanyModule {}

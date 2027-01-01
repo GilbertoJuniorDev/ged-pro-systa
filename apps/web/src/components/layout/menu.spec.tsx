@@ -22,8 +22,12 @@ const PORTAL = 'Portal (abre em nova aba)';
 const RAIZ = ['Dashboard', 'Acervo', 'Arquivos', 'Protocolo'];
 const CADASTROS = ['Departamentos', 'Usuários', 'Perfis e permissões', 'Aparência', 'Empresa e modo de uso'];
 const SUPER = ['Assinatura', 'Logs de erro'];
-const GESTAO = ['Classificar documentos', 'Transferências', 'Exclusões pendentes'];
-const PERMISSOES = ['VISUALIZAR', 'PROTOCOLAR', 'CLASSIFICAR', 'TRANSFERIR_RECOLHER', 'APROVAR_EXCLUSAO'] as const;
+const GESTAO = [
+  'Classificar documentos', 'Avaliação', 'Transferências', 'Recolhimento', 'Eliminação', 'Exclusões pendentes',
+];
+const PERMISSOES = [
+  'VISUALIZAR', 'PROTOCOLAR', 'CLASSIFICAR', 'TRANSFERIR_RECOLHER', 'APROVAR_EXCLUSAO', 'MONTAR_ELIMINACAO',
+] as const;
 const FIN = { id: 'dept-fin', nome: 'Financeiro' };
 
 interface Caso {
@@ -91,9 +95,17 @@ const CASOS: readonly Caso[] = [
     user: { modoUso: 'GED' },
     permissoes: ['VISUALIZAR', 'TRANSFERIR_RECOLHER'],
     raiz: ['Dashboard', 'Acervo', 'Arquivos', 'Gestão documental', PORTAL, 'Configurações'],
-    gestao: ['Transferências'],
+    gestao: ['Avaliação', 'Transferências', 'Recolhimento'],
     configuracoes: ['Plano de Classificação', 'Tabela de Temporalidade', 'Sobre'],
   },
+  ...(['MONTAR_ELIMINACAO', 'APROVAR_ELIMINACAO'] as const).map((codigo) => ({
+    nome: `quem só tem ${codigo}, no GED`,
+    user: { modoUso: 'GED' },
+    permissoes: ['VISUALIZAR', codigo],
+    raiz: ['Dashboard', 'Acervo', 'Arquivos', 'Gestão documental', PORTAL, 'Configurações'],
+    gestao: ['Eliminação'],
+    configuracoes: ['Plano de Classificação', 'Tabela de Temporalidade', 'Sobre'],
+  } satisfies Caso)),
   {
     nome: 'usuário com as permissões, no RED',
     user: { modoUso: 'RED' },

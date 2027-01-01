@@ -1,91 +1,57 @@
 'use client';
 
 import { useState } from 'react';
-import { FileStack } from 'lucide-react';
-import type { DocumentDto } from '@/types';
+import { TIPO_ATO, type ItemGestaoDto } from '@ged/types';
 import { useDocuments } from '@/hooks/use-documents';
 import { useActiveDepartment } from '@/hooks/use-active-department';
+import { useItensDoAto } from '@/hooks/use-atos';
 import { useExplorerParams } from '@/hooks/use-explorer-params';
-import { rotuloClasseDoDocumento } from '@/lib/classes';
+import { usePermissions } from '@/hooks/use-permissions';
 import { formatarDataCivil } from '@/lib/utils';
-import type { MenuAction } from '@/components/ui/action-menu';
+import { ItensDoAto } from '@/components/gestao-documental/atos/itens-do-ato';
+import { rotuloDaClasse } from '@/components/gestao-documental/item-da-gestao';
+import { motivoDoImpedimento } from '@/components/gestao-documental/itens';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FilterBar } from '@/components/ui/filter-bar';
-import { ListTable } from '@/components/ui/list-table';
-import { Pagination } from '@/components/ui/pagination';
 import { StatFilters } from '@/components/ui/stat-filters';
 import { ClasseFilter } from './classe-filter';
 import { ClassificarDialog, type ItemSemClasse } from './classificar-dialog';
-import { itemAClassificar } from './item-a-classificar';
-import { SituacaoTransferencia, situacaoTransferencia } from './situacao-transferencia';
-import { TransferirDialog } from './transferir-dialog';
+import { SituacaoTransferencia, situacaoDoItem } from './situacao-transferencia';
 
 const PAGE_LIMIT = 20;
 
-type Janela =
-  | { readonly tipo: 'transferir'; readonly documento: DocumentDto }
-  | { readonly tipo: 'classificar'; readonly item: ItemSemClasse };
-
-/** Por que a linha não tem ação. Nulo: tem, ou a Situação já diz. */
-function motivoSemAcao(documento: DocumentDto): string | null {
-  const { acoes = [] } = documento;
-  switch (situacaoTransferencia(documento)) {
-    case 'SEM_TEMPORALIDADE':
-      return 'A Classe não tem Temporalidade: sem prazo, não pode ser transferido.';
-    case 'SEM_CLASSE':
-      return acoes.includes('CLASSIFICAR') && itemAClassificar(documento, documento.dossie) !== null
-        ? null
-        : 'Você não pode classificar este documento.';
-    case 'APTO':
-    case 'AGUARDANDO':
-      return acoes.includes('TRANSFERIR_RECOLHER') ? null : 'Você não pode transferir este documento.';
+function motivoSemTransferencia(item: ItemGestaoDto): string | undefined {
+  if (item.pendencia === 'SEM_CLASSE') return 'Sem Classe, o item não tem prazo e não pode ser transferido.';
+  if (item.pendencia === 'SEM_TEMPORALIDADE') {
+    return 'A Classe não tem Temporalidade: sem prazo, não pode ser transferido.';
   }
+  return motivoDoImpedimento(item);
 }
 
-/** Documentos em Fase Corrente do Departamento ativo, e quais já podem ser transferidos (GED). */
+/** O que está em Fase Corrente no Departamento ativo, por Dossiê ou Documento avulso (GED). */
 export function TransferenciaList() {
   const { params, setParams, hrefFor } = useExplorerParams();
   const { departmentId } = useActiveDepartment();
-  const [janela, setJanela] = useState<Janela | null>(null);
+  const podeClassificar = usePermissions().temNoDepartamento('CLASSIFICAR');
+  const [aClassificar, setAClassificar] = useState<ItemSemClasse | null>(null);
   const soAptos = params.aptos === '1';
+  const classeId = params.classe || undefined;
 
-  const filtros = {
-    fase: 'CORRENTE',
+  const itens = useItensDoAto({
+    tipo: TIPO_ATO.TRANSFERENCIA,
     departamentoId: departmentId,
-    soDoDono: true,
-    classeId: params.classe || undefined,
-  } as const;
-  const { data, isError } = useDocuments({
-    ...filtros,
-    aptoTransferencia: soAptos || undefined,
+    classeId,
+    aptos: soAptos,
     page: params.page,
     limit: PAGE_LIMIT,
   });
-  // Totais da API, das listas inteiras: o de aptos é o mesmo número do Dashboard.
-  const emCorrente = useDocuments({ ...filtros, limit: 1 });
-  const aptos = useDocuments({ ...filtros, aptoTransferencia: true, limit: 1 });
+  // Totais de documentos, da API e das listas inteiras: o de aptos é o mesmo número do Dashboard.
+  const documentos = { fase: 'CORRENTE', departamentoId: departmentId, soDoDono: true, classeId, limit: 1 } as const;
+  const emCorrente = useDocuments(documentos);
+  const aptos = useDocuments({ ...documentos, aptoTransferencia: true });
 
   const temFiltro = soAptos || params.classe !== '';
   const filtrar = (patch: Parameters<typeof setParams>[0]) => setParams({ ...patch, page: undefined });
-  const fechar = () => setJanela(null);
-
-  function acoesDaLinha(documento: DocumentDto): (MenuAction | false)[] {
-    const { acoes = [] } = documento;
-    const situacao = situacaoTransferencia(documento);
-    const item = situacao === 'SEM_CLASSE' ? itemAClassificar(documento, documento.dossie) : null;
-    return [
-      item !== null &&
-        acoes.includes('CLASSIFICAR') && {
-          label: item.tipo === 'dossie' ? 'Classificar dossiê' : 'Classificar',
-          onSelect: () => setJanela({ tipo: 'classificar', item }),
-        },
-      (situacao === 'APTO' || situacao === 'AGUARDANDO') &&
-        acoes.includes('TRANSFERIR_RECOLHER') && {
-          label: 'Transferir',
-          onSelect: () => setJanela({ tipo: 'transferir', documento }),
-        },
-    ];
-  }
 
   return (
     <>
@@ -97,14 +63,14 @@ export function TransferenciaList() {
           {
             label: 'Em Fase Corrente',
             value: emCorrente.data?.total,
-            hint: 'Com e sem Classe',
+            hint: 'Documentos, com e sem Classe',
             href: hrefFor({ aptos: undefined, page: undefined }),
             isActive: !soAptos,
           },
           {
             label: 'Aptos',
             value: aptos.data?.total,
-            hint: 'Prazo da Fase Corrente cumprido',
+            hint: 'Documentos com o prazo cumprido',
             tone: 'success',
             href: hrefFor({ aptos: soAptos ? undefined : '1', page: undefined }),
             isActive: soAptos,
@@ -120,63 +86,55 @@ export function TransferenciaList() {
         </label>
       </FilterBar>
 
-      <ListTable
-        label="Documentos em Fase Corrente"
-        columns={[
+      <ItensDoAto
+        tipo={TIPO_ATO.TRANSFERENCIA}
+        label="Itens em Fase Corrente"
+        itens={itens}
+        page={params.page}
+        limit={PAGE_LIMIT}
+        onPageChange={(page) => setParams({ page })}
+        vazio={temFiltro ? 'Nenhum item encontrado com os filtros atuais.' : 'Nenhum item na Fase Corrente.'}
+        motivoSemAto={motivoSemTransferencia}
+        isHighlighted={({ pendencia }) => pendencia === 'SEM_CLASSE'}
+        outrasAcoes={({ tipo, id, nome, pendencia }) => [
+          pendencia === 'SEM_CLASSE' &&
+            podeClassificar && {
+              label: tipo === 'DOSSIE' ? 'Classificar dossiê' : 'Classificar',
+              onSelect: () =>
+                setAClassificar({
+                  tipo: tipo === 'DOSSIE' ? 'dossie' : 'documento',
+                  id,
+                  nome,
+                  departamentoId: departmentId ?? null,
+                }),
+            },
+        ]}
+        colunas={[
+          { header: 'Classe', cell: (item) => (item.pendencia === 'SEM_CLASSE' ? 'Não classificado' : rotuloDaClasse(item)) },
           {
-            header: 'Nome',
-            cell: (doc) => doc.nome,
-            note: (doc) => (
-              <span className="text-xs text-muted-foreground tabular-nums">{doc.numeroProtocolo}</span>
-            ),
-          },
-          { header: 'Classe', cell: rotuloClasseDoDocumento },
-          {
-            header: 'Em Corrente desde',
-            cell: (doc) => (doc.faseDesde ? formatarDataCivil(doc.faseDesde) : '—'),
+            header: 'Contagem desde',
+            cell: ({ regra }) => (regra ? formatarDataCivil(regra.inicioContagem) : '—'),
             className: 'tabular-nums',
           },
           {
-            header: 'Vencimento',
-            cell: (doc) => (doc.vencimentoCorrente ? formatarDataCivil(doc.vencimentoCorrente) : '—'),
+            header: 'Apto em',
+            cell: ({ regra }) => (regra ? formatarDataCivil(regra.cumpridoEm) : '—'),
             className: 'tabular-nums',
           },
           {
             header: 'Situação',
-            cell: (doc) => <SituacaoTransferencia documento={doc} />,
-            note: (doc) => {
-              const motivo = motivoSemAcao(doc);
-              return motivo !== null && <span className="text-xs text-muted-foreground">{motivo}</span>;
+            cell: (item) => <SituacaoTransferencia situacao={situacaoDoItem(item)} />,
+            note: ({ pendencia }) => {
+              const aviso =
+                (pendencia === 'CONTAGEM_NAO_INICIADA' && 'A contagem do prazo ainda não começou.') ||
+                (pendencia === 'SEM_CLASSE' && !podeClassificar && 'Você não pode classificar este item.');
+              return aviso && <span className="text-xs text-muted-foreground">{aviso}</span>;
             },
           },
         ]}
-        rows={data?.data}
-        rowKey={(doc) => doc.id}
-        rowLabel={(doc) => doc.nome}
-        error={isError && 'Erro ao carregar documentos.'}
-        empty={{
-          icon: <FileStack className="size-8" strokeWidth={1.5} aria-hidden="true" />,
-          title: temFiltro
-            ? 'Nenhum documento encontrado com os filtros atuais.'
-            : 'Nenhum documento na Fase Corrente.',
-        }}
-        isHighlighted={(doc) => doc.classe === null}
-        actions={acoesDaLinha}
       />
-      {data && (
-        <Pagination
-          total={data.total}
-          page={params.page}
-          limit={PAGE_LIMIT}
-          onPageChange={(page) => setParams({ page })}
-          itemLabel={['documento', 'documentos']}
-        />
-      )}
 
-      {janela?.tipo === 'transferir' && (
-        <TransferirDialog documento={janela.documento} onClose={fechar} />
-      )}
-      {janela?.tipo === 'classificar' && <ClassificarDialog item={janela.item} onClose={fechar} />}
+      {aClassificar && <ClassificarDialog item={aClassificar} onClose={() => setAClassificar(null)} />}
     </>
   );
 }

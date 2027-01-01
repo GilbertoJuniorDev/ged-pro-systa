@@ -467,9 +467,9 @@ describe('DocumentsController', () => {
         makeResponseDto({ fase: DOCUMENT_FASE.INTERMEDIARIA }),
       );
 
-      const result = await controller.transferir(makeHttpRequest(), makeJwtPayload(), 'doc-1');
+      const result = await controller.transferir(makeHttpRequest(), makeJwtPayload(), 'doc-1', { justificativa: 'Mudança de prédio' });
 
-      expect(documentsService.transferir).toHaveBeenCalledWith('doc-1', makeJwtPayload());
+      expect(documentsService.transferir).toHaveBeenCalledWith('doc-1', makeJwtPayload(), 'Mudança de prédio');
       expect(result.fase).toBe(DOCUMENT_FASE.INTERMEDIARIA);
       expect(auditLogsService.log).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -477,7 +477,7 @@ describe('DocumentsController', () => {
           entidade: 'Document',
           entidadeId: 'doc-1',
           dadosAnteriores: { fase: 'CORRENTE', faseDesde: '2026-01-01' },
-          dadosNovos: { fase: 'INTERMEDIARIA', faseDesde: '2026-07-06' },
+          dadosNovos: { fase: 'INTERMEDIARIA', faseDesde: '2026-07-06', justificativa: 'Mudança de prédio' },
         }),
       );
     });
@@ -488,7 +488,7 @@ describe('DocumentsController', () => {
       );
 
       await expect(
-        controller.transferir(makeHttpRequest(), makeJwtPayload(), 'doc-1'),
+        controller.transferir(makeHttpRequest(), makeJwtPayload(), 'doc-1', {}),
       ).rejects.toThrow(ConflictException);
       expect(auditLogsService.log).not.toHaveBeenCalled();
     });

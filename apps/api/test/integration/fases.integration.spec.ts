@@ -70,6 +70,7 @@ class Banco {
   readonly temporalidades = new InMemoryTemporalidadeRepository();
   readonly dossies = new Map<string, DossieRow>();
   readonly documents = new Map<string, DocumentRow>();
+  readonly paraGuarda = new Set<string>();
 
   async carregarDocumento(id: string): Promise<Document | null> {
     const row = this.documents.get(id);
@@ -183,7 +184,7 @@ function fakeDocumentRepository(banco: Banco): IDocumentRepository {
   };
 }
 
-function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
+function fakeDataSource(banco: Banco): object {
   const manager = {
     update: async (_entity: unknown, id: string, data: Partial<DocumentRow>) => {
       const current = banco.documents.get(id);
@@ -191,8 +192,10 @@ function fakeDataSource(banco: Banco): { transaction: jest.Mock } {
     },
     findOneOrFail: async (_entity: unknown, { where }: { where: { id: string } }) =>
       banco.carregarDocumento(where.id),
+    // Só a Avaliação se confere assim: o Documento foi avaliado para guarda permanente?
+    existsBy: async (_entity: unknown, { itemId }: { itemId: string }) => banco.paraGuarda.has(itemId),
   };
-  return { transaction: jest.fn((cb: (m: typeof manager) => unknown) => cb(manager)) };
+  return { manager, transaction: jest.fn((cb: (m: typeof manager) => unknown) => cb(manager)) };
 }
 
 describe('Fases do Documento (integration)', () => {
@@ -450,6 +453,24 @@ describe('Fases do Documento (integration)', () => {
       );
     });
 
+    it('should ask for a justificativa before the end of the deadline, and audit it', async () => {
+      const { classeId, temporalidadeId } = await classeComTemporalidade('010.1');
+      documento({ classeId, temporalidadeId, dataDocumento: HOJE });
+      const transferir = (corpo?: object) =>
+        http().patch(`/documents/${DOC_ID}/transferir`).set('Authorization', token()).send(corpo);
+
+      for (const corpo of [undefined, {}, { justificativa: '   ' }]) await transferir(corpo).expect(400);
+      expect(banco.documents.get(DOC_ID)?.fase).toBe(DOCUMENT_FASE.CORRENTE);
+
+      await transferir({ justificativa: 'Mudança de prédio' }).expect(200);
+      expect(auditLog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          acao: 'TRANSFERIR_DOCUMENTO',
+          dadosNovos: { fase: DOCUMENT_FASE.INTERMEDIARIA, faseDesde: HOJE, justificativa: 'Mudança de prédio' },
+        }),
+      );
+    });
+
     it('should refuse a document that is not CORRENTE', async () => {
       const { classeId, temporalidadeId } = await classeComTemporalidade('010.1');
       documento({ classeId, temporalidadeId, fase: DOCUMENT_FASE.INTERMEDIARIA });
@@ -459,9 +480,10 @@ describe('Fases do Documento (integration)', () => {
   });
 
   describe('PATCH /documents/:id/recolher', () => {
-    it('should move INTERMEDIARIA → PERMANENTE a document of Destinação Guarda permanente, audited', async () => {
+    it('should move INTERMEDIARIA → PERMANENTE a document avaliado for guarda permanente, audited', async () => {
       const { classeId, temporalidadeId } = await classeComTemporalidade('010.1', 'GUARDA_PERMANENTE');
       documento({ classeId, temporalidadeId, fase: DOCUMENT_FASE.INTERMEDIARIA, faseDesde: '2021-01-01' });
+      banco.paraGuarda.add(DOC_ID);
 
       const { body } = await http()
         .patch(`/documents/${DOC_ID}/recolher`)
@@ -485,9 +507,13 @@ describe('Fases do Documento (integration)', () => {
       );
     });
 
-    it('should refuse a document whose Destinação is Eliminação', async () => {
-      const { classeId, temporalidadeId } = await classeComTemporalidade('010.1', 'ELIMINACAO');
-      documento({ classeId, temporalidadeId, fase: DOCUMENT_FASE.INTERMEDIARIA });
+    it.each([
+      ['was not avaliado, even if its Destinação is Guarda permanente', '2021-01-01', false],
+      ['has not met its deadline, even if avaliado', HOJE, true],
+    ])('should refuse a document that %s', async (_caso, faseDesde, avaliado) => {
+      const { classeId, temporalidadeId } = await classeComTemporalidade('010.1', 'GUARDA_PERMANENTE');
+      documento({ classeId, temporalidadeId, fase: DOCUMENT_FASE.INTERMEDIARIA, faseDesde });
+      if (avaliado) banco.paraGuarda.add(DOC_ID);
 
       const { body } = await http()
         .patch(`/documents/${DOC_ID}/recolher`)
@@ -495,7 +521,7 @@ describe('Fases do Documento (integration)', () => {
         .expect(409);
 
       expect(body.error.message).toBe(
-        'Só documentos de Destinação Guarda permanente podem ser recolhidos',
+        'Só documentos com os prazos cumpridos e avaliados para guarda permanente podem ser recolhidos',
       );
       expect(banco.documents.get(DOC_ID)?.fase).toBe(DOCUMENT_FASE.INTERMEDIARIA);
     });

@@ -132,7 +132,7 @@ describe('Quem é a pessoa e o que ela pode se lê do banco a cada pedido (integ
     const TUDO_MENOS_SIGILOSOS = [
       'VISUALIZAR', 'BAIXAR', 'PROTOCOLAR', 'EDITAR_DOCUMENTOS', 'GERENCIAR_DOSSIES', 'GERENCIAR_ARQUIVOS',
       'EXCLUIR', 'GERENCIAR_LIXEIRA', 'CLASSIFICAR', 'GERENCIAR_NIVEL_ACESSO', 'TRANSFERIR_RECOLHER',
-      'APROVAR_EXCLUSAO',
+      'APROVAR_EXCLUSAO', 'MONTAR_ELIMINACAO', 'APROVAR_ELIMINACAO',
     ];
 
     it('should tell, for each departamento, the perfil and what it allows there', async () => {

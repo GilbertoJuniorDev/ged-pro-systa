@@ -63,5 +63,14 @@ export {
 } from './entities/document-lead.entity';
 export { DocumentAccessDepartment } from './entities/document-access-department.entity';
 export { DocumentAccessUser } from './entities/document-access-user.entity';
+export { Avaliacao } from './entities/avaliacao.entity';
+export { EnvioParaAvaliacao } from './entities/envio-para-avaliacao.entity';
+export { Ato, AtoItem, type DocumentoNoAto } from './entities/ato.entity';
+export {
+  ListagemEliminacao,
+  ListagemItem,
+  ListagemDocumento,
+} from './entities/listagem-eliminacao.entity';
+export { ComissaoMembro } from './entities/comissao-membro.entity';
 export { runMigrationsWithLock } from './run-migrations-with-lock';
 

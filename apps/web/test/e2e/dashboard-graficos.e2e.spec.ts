@@ -3,13 +3,13 @@ import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page, type Route } from '@playwright/test';
-import { MODO_USO, type ClasseDto, type DashboardSummaryDto, type DocumentDto, type MeResponseDto, type TemporalidadeDto, type TipoDocumentalDto } from '@ged/types';
+import { MODO_USO, type ClasseDto, type DashboardSummaryDto, type DocumentDto, type TemporalidadeDto, type TipoDocumentalDto } from '@ged/types';
 import { deriveSemanticTokens, THEME_MODES, type Palette, type ThemeMode } from '@ged/utils';
 
 import { departamentoDaSessao, pedirPelaSessao, type CorpoDoPedido } from './support/api';
 import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from './support/login';
 import { connectApi } from './support/visual-api';
-import { passarAoModo, refreshSession } from './support/visual-check';
+import { passarAoModo } from './support/visual-check';
 import { fullContentHeight, measureOverflow, waitForSettledLayout } from './support/visual-layout';
 import { createModeSwitcher, type ModeSwitcher } from './support/visual-mode';
 import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
@@ -17,8 +17,8 @@ import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
 /**
  * Gráficos e documentos recentes do Dashboard, com cliques reais.
  *
- * Põe um documento na Fase Intermediária e outro na Permanente, pela API, no departamento da sessão
- * ou, se ele não tem Classe de Guarda permanente, no primeiro que tenha. No fim eles vão para a
+ * Põe um documento na Fase Intermediária e outro na Permanente, pela API, no departamento da sessão,
+ * com uma Classe própria, de prazos já cumpridos. No fim eles vão para a
  * Lixeira, e a execução seguinte os restaura em vez de criar outros. Os casos que a massa não tem
  * (muitas Classes, nomes longos, Paleta extrema, usuário removido) são simulados na resposta. 1 login.
  */
@@ -50,19 +50,19 @@ interface Lista {
 const meus = async (rota: string): Promise<readonly DocumentDto[]> =>
   (await api<Lista>('GET', `${rota}?departamentoId=${departamentoId}&limit=100&search=${encodeURIComponent(PREFIXO)}`)).data;
 
-/** O primeiro destes departamentos com uma Classe de Guarda permanente, e a Classe. */
-async function ondeTestar(departamentos: readonly string[]): Promise<{ readonly id: string; readonly classe: ClasseDto } | undefined> {
-  const permanentes: ClasseDto[] = [];
-  for (const classe of await api<readonly ClasseDto[]>('GET', '/classes')) {
-    if (!classe.folha || !classe.isActive) continue;
-    const versoes = await api<readonly TemporalidadeDto[]>('GET', `/classes/${classe.id}/temporalidades`);
-    if (versoes.some(({ destinacao }) => destinacao === 'GUARDA_PERMANENTE')) permanentes.push(classe);
+/** Classe de Guarda permanente de todos os departamentos, com os prazos já cumpridos: sem isso nada se recolhe. */
+async function classeSemEspera(): Promise<ClasseDto> {
+  const codigo = 'T94';
+  const classe =
+    (await api<readonly ClasseDto[]>('GET', '/classes')).find((c) => c.codigo === codigo) ??
+    (await api<ClasseDto>('POST', '/classes', { data: { codigo, nome: 'E2E gráficos', classeMaeId: null, departamentoIds: [] } }));
+  if (!classe.isActive) await api('PATCH', `/classes/${classe.id}`, { data: { isActive: true } });
+  if ((await api<readonly TemporalidadeDto[]>('GET', `/classes/${classe.id}/temporalidades`)).length === 0) {
+    await api('POST', `/classes/${classe.id}/temporalidades`, {
+      data: { prazoCorrente: 0, prazoIntermediario: 0, unidade: 'ANOS', eventoInicio: 'DATA_DOCUMENTO', destinacao: 'GUARDA_PERMANENTE' },
+    });
   }
-  for (const id of departamentos) {
-    const classe = permanentes.find(({ departamentoIds }) => departamentoIds.length === 0 || departamentoIds.includes(id));
-    if (classe) return { id, classe };
-  }
-  return undefined;
+  return classe;
 }
 
 /** Os dois documentos do teste, nas Fases pedidas. Exige o modo GED. */
@@ -85,10 +85,16 @@ async function prepararFases(classe: ClasseDto): Promise<void> {
           tipoDocumentalId: tipo?.id ?? '',
           origem: 'NATO_DIGITAL',
           nivelAcesso: 'PUBLICO',
+          dataDocumento: '2020-01-02',
         },
       }));
-    if (documento.fase === 'CORRENTE') await api('PATCH', `/documents/${documento.id}/transferir`);
-    if (fase === 'PERMANENTE' && documento.fase !== 'PERMANENTE') await api('PATCH', `/documents/${documento.id}/recolher`);
+    if (documento.fase === 'CORRENTE') {
+      await api('PATCH', `/documents/${documento.id}/transferir`, { data: { justificativa: 'Transferência do teste, antes do prazo' } });
+    }
+    if (fase === 'PERMANENTE' && documento.fase !== 'PERMANENTE') {
+      await api('POST', '/avaliacao', { data: { itens: [{ tipo: 'DOCUMENTO', id: documento.id }], decisao: 'PERMANENTE' } });
+      await api('PATCH', `/documents/${documento.id}/recolher`);
+    }
   }
 }
 
@@ -129,12 +135,8 @@ test.beforeAll(async ({ browser }) => {
   modo = createModeSwitcher(cliente, ORIGINAL_MODE_FILE);
   await modo.restore();
   await passarAoModo(context, modo, MODO_USO.GED);
-  const { departamentos } = await api<MeResponseDto>('GET', '/auth/me');
-  const lugar = await ondeTestar([ativo, ...departamentos.map(({ id }) => id)]);
-  if (!lugar) throw new Error('Nenhum departamento tem Classe de Guarda permanente.');
-  await refreshSession(context, MODO_USO.GED, { selectedDepartmentId: lugar.id });
-  departamentoId = lugar.id;
-  await prepararFases(lugar.classe);
+  departamentoId = ativo;
+  await prepararFases(await classeSemEspera());
 });
 
 test.afterAll(async () => {

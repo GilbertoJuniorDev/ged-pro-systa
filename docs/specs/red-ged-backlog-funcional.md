@@ -1,6 +1,6 @@
 # RED/GED: backlog funcional
 
-**Situação:** em andamento. A parte visual foi entregue em 24/12/2026 e o bloco 1 também está entregue; os demais aguardam a vez.
+**Situação:** em andamento. A parte visual foi entregue em 24/12/2026 e os blocos 1 e 3 também estão entregues, este com as sobras que ele lista; os demais aguardam a vez.
 
 **Origem:** *Systa GED Pro: Especificação de ajustes RED e GED v1.0*. Os IDs (AV-01, EL-02...) são os do PDF. O vocabulário é o do [GLOSSARY.md](../../GLOSSARY.md).
 
@@ -18,7 +18,7 @@ A coluna "Hoje" foi conferida por leitura do código na branch `integration/spec
 |---|---|---|---|
 | 1 | Perfis e contexto de departamento (**entregue**) | nada | Quase todos os outros blocos precisam de permissões por departamento |
 | 2 | Auditoria | nada | As ações dos blocos 3 a 6 precisam ficar registradas |
-| 3 | Gestão documental (Avaliação, Recolhimento, Eliminação) | 1, 2 | É o núcleo do GED |
+| 3 | Gestão documental (Avaliação, Recolhimento, Eliminação) (**entregue**) | 1, 2 | É o núcleo do GED |
 | 4 | Detalhe do documento e Protocolo | 2 | Visualização e versões precisam de auditoria |
 | 5 | Busca | 1 | O resultado respeita perfil, departamento e Nível de acesso |
 | 6 | Portal e LGPD | 2 | Registra download e consentimento |
@@ -73,6 +73,8 @@ Cada bloco deve virar uma spec própria.
 
 ## 3. Gestão documental (só GED)
 
+**Entregue**, pela spec [Gestão documental](gestao-documental.md). "Hoje" descreve o sistema antes da entrega. Falta: modelos de PDF editáveis (EL-05), "Próxima destinação" (AQ-07), sugestão de Classe (CL-02) e os 30 dias e a escolha do aprovador na exclusão (RM-02).
+
 ### Avaliação
 
 | ID | O que fazer |
@@ -114,11 +116,11 @@ Hoje: não existe nada deste fluxo.
 | CL-02 | Sugerir a Classe pelo Tipo documental ou por documentos parecidos | A fila e a classificação em lote funcionam, sem sugestão |
 | RM-02 | Limitar a exclusão por erro de protocolo a 30 dias e permitir escolher o aprovador | Pedido, aprovação e recusa existem; não encontrei o limite de 30 dias |
 
-**Decisões em aberto**
-1. Quem compõe a Comissão e como assina: eletronicamente ou só com o nome no PDF?
-2. O edital é obrigatório para empresas privadas? Qual é o prazo padrão?
-3. A retenção do Storage, definida no [ADR 0001](../adr/0001-s3-como-storage.md), precisa mudar para permitir a eliminação definitiva?
-4. Um Dossiê com documentos em situações diferentes é avaliado inteiro ou por partes?
+**Decisões tomadas em 31/12/2026**
+1. A Comissão aparece só com nome e cargo nos PDFs; quem aprova no sistema é quem tem a permissão.
+2. O Edital é obrigatório por padrão, com 30 dias; cada empresa pode mudar os dois.
+3. O Conteúdo eliminado some em até 90 dias, pela retenção do Storage (ver o [ADR 0007](../adr/0007-eliminacao-apaga-o-documento-e-guarda-copia-na-listagem.md)).
+4. O Dossiê é avaliado sempre inteiro.
 
 ## 4. Detalhe do documento e Protocolo
 

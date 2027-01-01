@@ -136,7 +136,15 @@ export const JANELAS_ACERVO: readonly JanelaAcervo[] = [
     },
     ...motivo('Motivo da recusa'),
   },
-  { nome: 'transferir', rota: '/documents/transferencias', titulo: 'Transferir documento?', modo: MODO_USO.GED, botao: /^Transferir: / },
+  {
+    // Um apto: antes do prazo, a janela pediria também a justificativa.
+    nome: 'transferir',
+    rota: '/documents/transferencias?aptos=1',
+    titulo: 'Transferir e gerar a guia?',
+    modo: MODO_USO.GED,
+    botao: /^Transferir: /,
+    preencher: (janela, page) => escolher(page, janela.getByLabel('Novo local'), /Sala/),
+  },
 ];
 
 /** Troca os campos em todos os itens da lista que a API devolve. */

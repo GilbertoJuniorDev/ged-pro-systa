@@ -14,6 +14,7 @@ import { EditArquivoDialog } from './edit-arquivo-dialog';
 import { EditDocumentClassificationDialog } from './edit-document-classification-dialog';
 import { EditDossieDialog } from './edit-dossie-dialog';
 import { DocumentsExplorer } from './explorer/documents-explorer';
+import { item } from '../../../test/gestao-documental';
 import { TransferenciaList } from './transferencia-list';
 import { comPerfil, perfilCom } from '../../../test/perfil';
 
@@ -368,23 +369,29 @@ describe.each([
   });
 });
 
-it('should name the document to transfer, and close only when the transfer works', async () => {
+it('should name the item to transfer, and close only when the transfer works', async () => {
   const padrao = api.get.getMockImplementation();
   api.get.mockImplementation(async (rota: string, opcoes) =>
-    rota.startsWith('/documents?')
-      ? pagina({ ...DOCUMENTO, classe: CLASSE, temporalidadeId: 't1', aptoTransferencia: true, acoes: ['TRANSFERIR_RECOLHER'] })
-      : padrao?.(rota, opcoes),
+    rota.startsWith('/atos/itens?')
+      ? pagina(item('Contrato', { id: 'doc-1', tipo: 'DOCUMENTO' }))
+      : rota.startsWith('/atos?')
+        ? { data: [], total: 0, page: 1, limit: 10 }
+        : padrao?.(rota, opcoes),
   );
-  api.patch.mockRejectedValueOnce(new Error('Falha simulada')).mockResolvedValueOnce({});
+  api.post
+    .mockRejectedValueOnce(new Error('Falha simulada'))
+    .mockResolvedValueOnce({ id: 'ato-1', tipo: 'TRANSFERENCIA', numero: '01/2026', itens: 1, documentos: 1 });
   await abrir(<TransferenciaList />);
   clicar('Transferir: Contrato');
-  const confirmacao = screen.getByRole('dialog', { name: 'Transferir documento?' });
-  expect(confirmacao).toHaveAccessibleDescription(/"Contrato".*não pode ser desfeita/);
+  const confirmacao = screen.getByRole('dialog', { name: 'Transferir e gerar a guia?' });
+  expect(confirmacao).toHaveAccessibleDescription(/Contrato.*não pode ser desfeito/);
 
   const confirmar = within(confirmacao).getByRole('button', { name: 'Transferir' });
   fireEvent.click(confirmar);
-  await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
-  expect(api.patch.mock.calls[0]?.[0]).toBe('/documents/doc-1/transferir');
+  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+  expect(api.post.mock.calls[0]?.slice(0, 2)).toEqual([
+    '/atos', expect.objectContaining({ itens: [{ tipo: 'DOCUMENTO', id: 'doc-1' }] }),
+  ]);
   await waitFor(() => expect(confirmar).toBeEnabled());
 
   fireEvent.click(confirmar);

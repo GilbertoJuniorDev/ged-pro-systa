@@ -1,5 +1,6 @@
 import {
   AuditLog,
+  Avaliacao,
   Classe,
   Document,
   DocumentAccessUser,
@@ -385,8 +386,11 @@ describe('Auditoria: Documentos Sigilosos (integration)', () => {
       ['RED', 'RESTAURAR_DOCUMENTO', { excluidoEm: new Date('2026-12-01'), motivoExclusao: 'Motivo-Oculto' }, () => app.pedir('post', `${sigiloso}/restaurar`, QUEM)],
       ['RED', 'ATUALIZAR_DOCUMENTO', {}, () => app.pedir('patch', sigiloso, QUEM).send({ nome: SEGREDOS.nome })],
       ['GED', 'ATUALIZAR_DOCUMENTO', {}, () => app.pedir('patch', sigiloso, QUEM).send({ nome: SEGREDOS.nome })],
-      ['GED', 'TRANSFERIR_DOCUMENTO', comPrazo, () => app.pedir('patch', `${sigiloso}/transferir`, QUEM)],
-      ['GED', 'RECOLHER_DOCUMENTO', { ...comPrazo, fase: 'INTERMEDIARIA' }, () => app.pedir('patch', `${sigiloso}/recolher`, QUEM)],
+      ['GED', 'TRANSFERIR_DOCUMENTO', comPrazo, () => app.pedir('patch', `${sigiloso}/transferir`, QUEM).send({ justificativa: 'Motivo-Oculto' })],
+      ['GED', 'RECOLHER_DOCUMENTO', { ...comPrazo, fase: 'INTERMEDIARIA', faseDesde: new Date('2020-01-01') }, () => {
+        app.banco.inserir(Avaliacao, { itemTipo: 'DOCUMENTO', itemId: sigiloso, decisao: 'PERMANENTE', substituidaEm: null });
+        return app.pedir('patch', `${sigiloso}/recolher`, QUEM);
+      }],
       ['GED', 'SOLICITAR_EXCLUSAO_DOCUMENTO', {}, () => app.pedir('post', `${sigiloso}/pedido-exclusao`, QUEM).send(MOTIVO)],
       ['GED', 'APROVAR_EXCLUSAO_DOCUMENTO', pedido('gestor no dono'), () => app.pedir('post', `${sigiloso}/pedido-exclusao/aprovar`, QUEM)],
       ['GED', 'RECUSAR_EXCLUSAO_DOCUMENTO', pedido('gestor no dono'), () => app.pedir('post', `${sigiloso}/pedido-exclusao/recusar`, QUEM).send(MOTIVO)],

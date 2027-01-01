@@ -339,13 +339,15 @@ describe('ações', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Transferir' }));
     const janela = screen.getByRole('dialog', { name: 'Transferir documento?' });
     const confirmar = within(janela).getByRole('button', { name: 'Transferir' });
+    expect(confirmar).toBeDisabled(); // antes do prazo, falta a justificativa
+    fireEvent.change(within(janela).getByRole('textbox', { name: 'Justificativa' }), { target: { value: 'Mudança de sala' } });
 
     fireEvent.click(confirmar);
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(confirmar).toBeEnabled());
     fireEvent.click(confirmar);
     await waitFor(() => expect(janela).not.toBeInTheDocument());
-    expect(api.patch.mock.calls[1]?.[0]).toBe('/documents/doc-1/transferir');
+    expect(api.patch.mock.calls[1]?.slice(0, 2)).toEqual(['/documents/doc-1/transferir', { justificativa: 'Mudança de sala' }]);
   });
 });
 
