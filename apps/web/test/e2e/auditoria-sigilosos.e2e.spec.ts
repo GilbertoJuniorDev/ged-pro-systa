@@ -36,7 +36,10 @@ const AUTORA = { email: process.env['E2E_USER_EMAIL'] ?? '', password: process.e
 const AUDA = { nome: 'Auda', email: 'e2e-auditoria@ged.local', password: 'Auditoria-e2e-2026!' };
 const PERFIL = 'E2E auditoria';
 const VEZ = Date.now();
-const OCULTOS = { nome: `Oculto e2e ${VEZ}`, descricao: `Descricao-oculta-${VEZ}`, arquivo: `ficheiro-oculto-${VEZ}.pdf` };
+const OCULTOS = {
+  nome: `Oculto e2e ${VEZ}`, descricao: `Descricao-oculta-${VEZ}`, arquivo: `ficheiro-oculto-${VEZ}.pdf`,
+  fundamento: `Motivo-oculto-${VEZ}`,
+};
 const LARGURAS = [375, 768, 1024, 1440] as const;
 
 let admin: BrowserContext;
@@ -150,10 +153,13 @@ test.beforeAll(async ({ browser }) => {
     method: 'POST',
     multipart: {
       nome: OCULTOS.nome, descricao: OCULTOS.descricao, origem: 'NATO_DIGITAL', tipoDocumentalId: tipo.id, departamentoId,
+      fundamento: 'OUTRO', fundamentoTexto: OCULTOS.fundamento,
       arquivo: { name: OCULTOS.arquivo, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') },
     },
   });
-  await comoAutora('PATCH', `/documents/${documento.id}`, { nivelAcesso: 'SIGILOSO', accessUserIds: [autoraId] });
+  await comoAutora('PATCH', `/documents/${documento.id}`, {
+    nivelAcesso: 'SIGILOSO', fundamento: 'OUTRO', fundamentoTexto: OCULTOS.fundamento, accessUserIds: [autoraId],
+  });
   audaId = await pessoaCom(admin.request, apiUrl, comoAdmin, AUDA, { perfilEmpresaId: PERFIL_PRONTO.AUDITOR, departamentos: [] });
 });
 

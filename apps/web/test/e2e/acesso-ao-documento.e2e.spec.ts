@@ -57,7 +57,7 @@ async function protocolar(nome: string): Promise<DocumentDto> {
   const documento = await pedirPelaSessao<DocumentDto>(comum, `${apiUrl}/documents`, {
     method: 'POST',
     multipart: {
-      nome, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: ativoId,
+      nome, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: ativoId, fundamento: 'DADOS_PESSOAIS',
       arquivo: { name: 'e2e.pdf', mimeType: 'application/pdf', buffer: PDF },
     },
   });
@@ -192,6 +192,14 @@ test('torna Sigiloso dizendo antes quem vai poder abrir', async () => {
   await escolher('Usuários com acesso', `${colega.name} (${colega.email})`);
   await page.keyboard.press('Escape');
   await expect(janela('Alterar nível de acesso')).toContainText('Vão poder abrir este documento: você e ');
+  // Vem o de antes, e pode mudar com o nível.
+  const fundamento = janela('Alterar nível de acesso').getByLabel(/^Fundamento/);
+  await expect(fundamento).toHaveText('Contém dados pessoais');
+  await fundamento.click();
+  await page.getByRole('option', { name: 'Outro', exact: true }).click();
+  await janela('Alterar nível de acesso').getByRole('button', { name: 'Salvar' }).click();
+  await expect(janela('Alterar nível de acesso')).toContainText('Descreva o Fundamento');
+  await janela('Alterar nível de acesso').getByLabel(/^Qual Fundamento/).fill('Apuração interna em curso');
   await medir('sigiloso');
   await janela('Alterar nível de acesso').getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -199,10 +207,11 @@ test('torna Sigiloso dizendo antes quem vai poder abrir', async () => {
   await abrir(documento);
   await expect(page.getByRole('main')).toContainText('Sigiloso');
   await expect(page.getByRole('main')).toContainText('Também visível para');
+  await expect(page.getByRole('main')).toContainText('Outro: Apuração interna em curso');
   await expect(acao('Alterar nível de acesso')).toBeVisible();
 
   // A limpeza é do Super Admin, que não abre um Sigiloso para o qual não foi liberado.
-  await pedirPelaSessao(comum, `${apiUrl}/documents/${documento.id}`, { method: 'PATCH', data: { nivelAcesso: 'RESTRITO' } });
+  await pedirPelaSessao(comum, `${apiUrl}/documents/${documento.id}`, { method: 'PATCH', data: { nivelAcesso: 'RESTRITO', fundamento: 'DADOS_PESSOAIS' } });
 });
 
 test('a liberação de um Sigiloso inclui baixar, e só ele: a pessoa não tem "Baixar" no departamento', async () => {
@@ -214,7 +223,7 @@ test('a liberação de um Sigiloso inclui baixar, e só ele: a pessoa não tem "
     method: 'POST',
     multipart: {
       nome, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: outro.id,
-      nivelAcesso: 'SIGILOSO', 'accessUserIds[0]': pessoa.id,
+      nivelAcesso: 'SIGILOSO', fundamento: 'DADOS_PESSOAIS', 'accessUserIds[0]': pessoa.id,
       arquivo: { name: 'liberado.pdf', mimeType: 'application/pdf', buffer: PDF },
     },
   });

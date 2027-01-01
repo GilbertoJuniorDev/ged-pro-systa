@@ -53,7 +53,8 @@ async function protocolar(quem: BrowserContext, nome: string, campos: Record<str
   const documento = await pedirPelaSessao<DocumentDto>(quem, `${apiUrl}/documents`, {
     method: 'POST',
     multipart: {
-      nome: `${NOME} ${nome}`, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: ativoId, ...campos,
+      nome: `${NOME} ${nome}`, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: ativoId,
+      ...(campos.nivelAcesso !== 'PUBLICO' && { fundamento: 'DADOS_PESSOAIS' }), ...campos,
       arquivo: { name: 'e2e.pdf', mimeType: 'application/pdf', buffer: PDF },
     },
   });

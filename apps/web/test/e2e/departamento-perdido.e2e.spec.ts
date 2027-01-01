@@ -163,7 +163,7 @@ test.afterAll(async () => {
 test('perfil retirado: no clique seguinte vai à seleção, que diz o que houve e oferece os que restam', async () => {
   test.setTimeout(240_000);
   await page.goto('/documents?view=documentos');
-  await expect(page.getByRole('main').getByRole('link', { name: 'Protocolar' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Protocolar documento' })).toBeVisible();
 
   await darPerfilEm('Obras', 'Frota');
   await esperarAcessoCurtoVencer();

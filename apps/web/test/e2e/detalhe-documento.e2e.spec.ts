@@ -49,8 +49,8 @@ const pedirPerfis = <T>(metodo: string, rota: string, data?: unknown): Promise<T
   pedir<T>(rota, { metodo, data: data as object | undefined });
 
 async function mudarNivel({ id, exigeCadastro, destaque }: DocumentDto, nivelAcesso: NivelAcesso): Promise<void> {
-  const publico = nivelAcesso === 'PUBLICO' ? { exigeCadastro, destaque } : {};
-  await pedir(`/documents/${id}`, { metodo: 'PATCH', data: { nivelAcesso, ...publico } });
+  const doNivel = nivelAcesso === 'PUBLICO' ? { exigeCadastro, destaque } : { fundamento: 'DADOS_PESSOAIS' };
+  await pedir(`/documents/${id}`, { metodo: 'PATCH', data: { nivelAcesso, ...doNivel } });
 }
 
 function obrigatorio<T>(item: T | undefined, oque: string): T {
@@ -220,7 +220,7 @@ test('GED: os estados do ciclo de vida que os dados de exemplo não têm', async
     aguardando: {
       nome, fase: 'INTERMEDIARIA', faseDesde: '2020-03-10', vencimentoCorrente: '2020-03-01',
       vencimentoIntermediario: '2021-03-10', aguardandoDestinacao: true, aptoTransferencia: false, vencido: true, validade: '2024-01-31',
-      departamentosAdicionais: [], nivelAcesso: 'SIGILOSO', arquivoNome: `${nome.replaceAll(' ', '_')}_versao_final.docx`,
+      departamentosAdicionais: [], nivelAcesso: 'SIGILOSO', fundamento: 'OUTRO', fundamentoTexto: nome, arquivoNome: `${nome.replaceAll(' ', '_')}_versao_final.docx`,
       arquivoMimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     },
     permanente: {

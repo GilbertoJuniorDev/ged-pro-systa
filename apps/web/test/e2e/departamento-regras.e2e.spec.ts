@@ -112,6 +112,7 @@ test.beforeAll(async ({ browser }) => {
     method: 'POST',
     multipart: {
       nome: `${PREFIXO} contrato`, origem: 'NATO_DIGITAL', tipoDocumentalId: tipo?.id ?? '', departamentoId,
+      fundamento: 'DADOS_PESSOAIS',
       ...(classeId && { classeId }),
       arquivo: { name: 'e2e.pdf', mimeType: 'application/pdf', buffer: PDF },
     },

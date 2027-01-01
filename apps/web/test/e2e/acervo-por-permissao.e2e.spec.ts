@@ -71,7 +71,7 @@ async function guardar(nome: string, dossie: DossieDto, campos: Record<string, s
     method: 'POST',
     multipart: {
       nome: `${NOME} ${nome}`, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: dossie.departamentoId,
-      dossieId: dossie.id, ...campos,
+      dossieId: dossie.id, fundamento: 'DADOS_PESSOAIS', ...campos,
       arquivo: { name: 'e2e.pdf', mimeType: 'application/pdf', buffer: PDF },
     },
   });
@@ -350,5 +350,7 @@ test('GED: quem só classifica troca a Classe, e quem só muda o Nível o eleva 
   // O Dossiê continua na lista; o Documento, agora Sigiloso, sai dela e da contagem.
   await expect(linha(dossie.nome).getByRole('cell', { name: '0', exact: true })).toBeVisible();
   expect(await comoAdmin<DossieDto>('GET', `/dossies/${dossie.id}`)).toMatchObject({ nivelAcesso: 'SIGILOSO', classeId: classe.id });
-  expect(await comoAdmin<DocumentDto>('GET', `/documents/${dentro.id}`)).toMatchObject({ nivelAcesso: 'SIGILOSO' });
+  expect(await comoAdmin<DocumentDto>('GET', `/documents/${dentro.id}`)).toMatchObject({
+    nivelAcesso: 'SIGILOSO', fundamento: 'DADOS_PESSOAIS',
+  });
 });
