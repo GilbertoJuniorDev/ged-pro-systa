@@ -145,8 +145,12 @@ Lista nova ou migrada usa `ListTable` (`components/ui/list-table.tsx`): tabela a
 **Gestão documental** (só GED; a barreira do RED é a do layout, `SomenteGed`):
 
 - **Classificar**: cada item da fila traz `impedimento` e `diasSemClasse`, da API. Com impedimento, o item aparece, não é selecionável nem tem ação, e o motivo sai de `impedimentos.ts`; não o deduza na tela. O lote grava o que pode: o que ficou de fora vem em `itensNaoClassificados`, com o motivo, e continua na seleção. Se nada pôde ser gravado, a mesma lista vem em `error.details` (`ApiError.details`).
-- **Transferências**: a lista tem tudo o que está em Fase Corrente. O que ainda não pode ser transferido aparece com o motivo (`SituacaoTransferencia` ou, por falta de permissão, a nota da linha), nunca é filtrado na web, para o total bater com a lista e com o Dashboard.
-- Clique real, com administrador e com usuário comum: `test/e2e/gestao-documental.e2e.spec.ts` (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`).
+- **Item** é um Dossiê inteiro ou um Documento avulso (`ItemGestaoDto`). Avaliação, Transferências, Recolhimento e Eliminação listam itens, com as peças de `components/gestao-documental/`: regra, `pendencia` e `impedimento` vêm da API, e a tela só os traduz.
+- **Transferências**: a lista tem todos os itens em Fase Corrente; os indicadores contam Documentos, como o Dashboard. O que ainda não pode ser transferido aparece com o motivo (`SituacaoTransferencia` ou, por falta de permissão, a nota da linha), nunca é filtrado na web. Antes do prazo, transferir exige justificativa.
+- **Eliminação**: os botões da Listagem são só os de `acoes`; quem a montou lê por que a decisão não é dele (`montadaPorVoce`). Enquanto `EXECUCAO_DE_ELIMINACAO_DISPONIVEL` é `false`, Executar aparece desabilitado, com o motivo. Nunca diga "excluir" na Eliminação.
+- **PDFs** (guias, termos, Listagem, Edital) baixam por `useBaixarPdf`, com a sessão; nunca por link direto.
+- **Comissão e Edital**: aba de Empresa e modo de uso, só no GED (`comissao-section.tsx`).
+- Clique real, com administrador e com usuário comum: `test/e2e/gestao-documental.e2e.spec.ts` e `test/e2e/avaliacao-e-eliminacao.e2e.spec.ts` (`E2E_USER_EMAIL` e `E2E_USER_PASSWORD`).
 
 **Plano de Classificação e Tabela de Temporalidade** (`components/admin/plano-classificacao/` e `documents/temporalidade/`):
 

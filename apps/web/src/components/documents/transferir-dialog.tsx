@@ -1,22 +1,28 @@
 'use client';
 
+import { useState } from 'react';
 import type { DocumentDto } from '@/types';
 import { useTransferDocument } from '@/hooks/use-documents';
 import { rotuloClasseDoDocumento } from '@/lib/classes';
 import { formatarDataCivil } from '@/lib/utils';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { CampoDeTexto } from '@/components/gestao-documental/campo-de-texto';
+import { Dialog } from '@/components/ui/dialog';
 
 interface Props {
   readonly documento: DocumentDto;
   readonly onClose: () => void;
 }
 
-/** Confirma a transferência da Fase Corrente para a Intermediária (GED). */
+/** Confirma a transferência da Fase Corrente para a Intermediária (GED). Antes do prazo, com justificativa. */
 export function TransferirDialog({ documento, onClose }: Props) {
   const transferir = useTransferDocument();
+  const [justificativa, setJustificativa] = useState('');
+  const antesDoPrazo = !documento.aptoTransferencia;
+  const texto = justificativa.trim();
 
   return (
-    <ConfirmDialog
+    <Dialog
+      compact
       title="Transferir documento?"
       description={
         <>
@@ -41,11 +47,29 @@ export function TransferirDialog({ documento, onClose }: Props) {
           </dl>
         </>
       }
-      confirmLabel="Transferir"
+      submitLabel="Transferir"
       pendingLabel="Transferindo…"
       isPending={transferir.isPending}
-      onConfirm={() => transferir.mutate(documento.id, { onSuccess: onClose })}
-      onCancel={onClose}
-    />
+      submitDisabled={antesDoPrazo && texto === ''}
+      isDirty={justificativa !== ''}
+      onSubmit={() =>
+        transferir.mutate(
+          { id: documento.id, ...(antesDoPrazo && { justificativa: texto }) },
+          { onSuccess: onClose },
+        )
+      }
+      onClose={onClose}
+    >
+      {antesDoPrazo && (
+        <CampoDeTexto
+          label="Justificativa"
+          value={justificativa}
+          onChange={setJustificativa}
+          required
+          hint="O documento ainda não cumpriu o prazo da Fase Corrente."
+          placeholder="Ex.: falta de espaço na sala"
+        />
+      )}
+    </Dialog>
   );
 }

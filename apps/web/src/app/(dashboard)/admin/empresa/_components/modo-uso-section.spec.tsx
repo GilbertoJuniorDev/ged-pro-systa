@@ -82,7 +82,9 @@ describe('ModoUsoSection', () => {
 
     render(<ModoUsoSection />);
 
-    expect(oQueMuda()).toHaveTextContent('"Transferir e recolher" e "Aprovar exclusão"');
+    expect(oQueMuda()).toHaveTextContent(
+      '"Transferir e recolher", "Aprovar exclusão", "Montar listagem de eliminação" e "Aprovar eliminação"',
+    );
     const guardadas = screen.getByRole('list', { name: 'Perfis com permissões guardadas' });
     expect(within(guardadas).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Gestor documental (2 pessoas): "Transferir e recolher", "Aprovar exclusão"',
@@ -99,7 +101,9 @@ describe('ModoUsoSection', () => {
 
     render(<ModoUsoSection />);
 
-    expect(oQueMuda()).toHaveTextContent('"Transferir e recolher" e "Aprovar exclusão"');
+    expect(oQueMuda()).toHaveTextContent(
+      '"Transferir e recolher", "Aprovar exclusão", "Montar listagem de eliminação" e "Aprovar eliminação"',
+    );
     expect(mockUsePerfis).not.toHaveBeenCalled();
     expect(screen.queryByRole('list', { name: 'Perfis com permissões guardadas' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();

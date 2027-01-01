@@ -29,7 +29,7 @@ export function filterNavItems(items: readonly NavItem[], access: NavAccess): Na
   return items.flatMap((item) => {
     const isVisible =
       (item.href == null || access.podeAbrir(item.href)) &&
-      (item.requiredPermission == null || access.temNoDepartamento(item.requiredPermission)) &&
+      (item.requiredPermission == null || [item.requiredPermission].flat().some(access.temNoDepartamento)) &&
       access.permite(item.requiredModo);
     if (!isVisible) return [];
     if (item.noRed && access.permite(MODO_USO.RED)) return [{ ...item, ...item.noRed }];

@@ -55,6 +55,7 @@ const ITEM_NAMES = {
   arquivoId: 'Arquivo',
   dossieId: 'Dossiê',
   usuarioId: 'Usuário',
+  listagemId: 'Listagem de Eliminação',
 } as const;
 
 async function newContext(browser: Browser, storageState?: string): Promise<BrowserContext> {

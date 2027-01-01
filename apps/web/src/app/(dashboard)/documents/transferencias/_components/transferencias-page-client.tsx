@@ -11,9 +11,10 @@ export function TransferenciasPageClient() {
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-foreground">Transferências</h2>
         <p className="text-muted-foreground">
-          Documentos na Fase Corrente, à espera da transferência para a Intermediária. A
-          transferência registra a data da mudança e, quando necessário, pode ser feita antes do
-          prazo. Sem Classe, o documento não tem prazo e não pode ser transferido.
+          Dossiês e Documentos avulsos na Fase Corrente, à espera da transferência para a
+          Intermediária. Um Dossiê fica apto quando todos os seus documentos cumprem o prazo; antes
+          disso, a transferência exige justificativa. Sem Classe, o item não tem prazo e não pode ser
+          transferido.
         </p>
       </div>
 

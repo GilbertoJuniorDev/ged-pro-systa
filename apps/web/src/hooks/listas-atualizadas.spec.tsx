@@ -4,9 +4,12 @@ import type { ReactNode } from 'react';
 import { apiClient } from '@/lib/api-client';
 import { useDeleteArquivo, useEncerrarArquivo, useReabrirArquivo, useUpdateArquivo } from './use-arquivos';
 import { useUpdateClasse } from './use-classes';
+import { useRegistrarAto } from './use-atos';
+import { useAvaliar, useEnviarParaAvaliacao, useManterComoEsta } from './use-avaliacao';
 import { useClassificarEmLote } from './use-classificar-documentos';
 import { useDeleteDocument, useTransferDocument, useUpdateDocument } from './use-documents';
 import { useCreateDossie, useDeleteDossie, useEncerrarDossie, useReabrirDossie, useUpdateDossie } from './use-dossies';
+import { useAgirNaListagem, useMontarListagem } from './use-eliminacao';
 import { useAprovarExclusao } from './use-exclusao-pendente';
 import { useRestaurarDocumento } from './use-lixeira';
 
@@ -27,6 +30,9 @@ const LISTAS = {
   fila: ['classificar-documentos', 'documentos', {}],
   lixeira: ['lixeira', {}],
   dashboard: ['dashboard', 'summary', 'dep-1'],
+  avaliacao: ['avaliacao', {}],
+  atos: ['atos', 'itens', {}],
+  listagens: ['eliminacao', 'listagens', {}],
 } as const;
 type Lista = keyof typeof LISTAS;
 
@@ -56,7 +62,14 @@ const CASOS: readonly Caso[] = [
   { ato: 'a deletion is approved', useAto: useAprovarExclusao, input: 'x', mudam: ['dossies', ...DOCUMENTOS, 'fila', 'lixeira'] },
   { ato: 'a document is restored', useAto: useRestaurarDocumento, input: 'x', mudam: ['dossies', ...DOCUMENTOS, 'fila', 'lixeira'] },
   // Com um documento fora da Corrente, o Dossiê não pode mais receber Classe.
-  { ato: 'a document is transferred', useAto: useTransferDocument, input: 'x', mudam: [...DOCUMENTOS, 'fila'] },
+  { ato: 'a document is transferred', useAto: useTransferDocument, input: { id: 'x' }, mudam: [...DOCUMENTOS, 'fila'] },
+  // O avaliado segue para Recolhimento ou Eliminação; o recolhido e o transferido mudam de Fase.
+  { ato: 'items are evaluated', useAto: useAvaliar, input: { itens: [] }, mudam: ['avaliacao', 'atos', 'listagens', ...DOCUMENTOS] },
+  { ato: 'a document is sent to Avaliação', useAto: useEnviarParaAvaliacao, input: {}, mudam: ['avaliacao', ...DOCUMENTOS] },
+  { ato: 'a sent document is kept', useAto: useManterComoEsta, input: 'x', mudam: ['avaliacao', ...DOCUMENTOS] },
+  { ato: 'items are transferred or collected', useAto: useRegistrarAto, input: {}, mudam: ['atos', 'avaliacao', 'dossies', ...DOCUMENTOS, 'dashboard'] },
+  { ato: 'a Listagem is assembled', useAto: useMontarListagem, input: {}, mudam: ['listagens', 'avaliacao', 'atos', ...DOCUMENTOS] },
+  { ato: 'a Listagem is executed', useAto: () => useAgirNaListagem('l1'), input: { ato: 'executar' }, mudam: ['listagens', 'avaliacao', 'arquivos', 'dossies', ...DOCUMENTOS, 'dashboard'] },
   { ato: 'items are classified', useAto: () => useClassificarEmLote(), input: {}, mudam: ['dossies', ...DOCUMENTOS, 'fila'] },
   { ato: 'a Classe is changed', useAto: useUpdateClasse, input: { id: 'c1', payload: {} }, mudam: [...DOCUMENTOS, 'dashboard'] },
 ];

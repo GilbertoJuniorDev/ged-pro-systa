@@ -7,7 +7,7 @@ import type { ThemeMode } from '@ged/utils';
  */
 
 /** Itens que as rotas de detalhe precisam; os ids vêm da API (ver `visual-items.ts`). */
-export type ItemId = 'documentoId' | 'arquivoId' | 'dossieId' | 'usuarioId';
+export type ItemId = 'documentoId' | 'arquivoId' | 'dossieId' | 'usuarioId' | 'listagemId';
 export type ItemIds = Partial<Record<ItemId, string>>;
 
 export interface VisualScreen {
@@ -53,11 +53,17 @@ const ROUTES = [
   '/documents?dossie=[dossieId]',
   '/documents/[documentoId]',
   '/documents/arquivos',
+  '/documents/avaliacao',
+  '/documents/avaliacao?aba=recolhimento',
+  '/documents/avaliacao?aba=enviados',
   '/documents/classificacao',
   '/documents/classificar-documentos',
   '/documents/dossies',
+  '/documents/eliminacao',
+  '/documents/eliminacao/[listagemId]',
   '/documents/exclusoes-pendentes',
   '/documents/lixeira',
+  '/documents/recolhimento',
   '/documents/temporalidade',
   '/documents/transferencias',
   '/documents/upload',
@@ -68,6 +74,7 @@ const ROUTES = [
   '/admin/departamentos',
   '/admin/empresa',
   '/admin/empresa?aba=modo-uso',
+  '/admin/empresa?aba=comissao',
   '/admin/enderecamento',
   '/admin/logs',
   '/admin/perfis',
@@ -129,7 +136,7 @@ export function resolvePath(
 ): { readonly path: string; readonly missing: ItemId[] } {
   const missing: ItemId[] = [];
   const resolved = path.replace(
-    /\[(documentoId|arquivoId|dossieId|usuarioId)\]/g,
+    /\[(documentoId|arquivoId|dossieId|usuarioId|listagemId)\]/g,
     (placeholder, item: ItemId) => {
       const id = ids[item];
       if (id === undefined) missing.push(item);
