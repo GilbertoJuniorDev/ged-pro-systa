@@ -6,6 +6,8 @@ import { createEmptyDatabase, type EmptyDatabase } from './test-database';
 // A saída do modelo antigo (spec #79, ticket #96), contra Postgres real e em bancos próprios.
 
 const MIGRATION = 'RemoverModeloAntigo1782951096000';
+/** A seguinte: parar antes dela deixa a deste teste por último, para o revert. */
+const SEGUINTE = 'GestaoDocumental1782951100000';
 const PRIMEIRA_DO_BLOCO = 'CreatePerfis1782951080000';
 const ADMINISTRADOR = '15391a86-b358-4449-8d05-ccb232a39b31';
 
@@ -154,7 +156,7 @@ describe('RemoverModeloAntigo em uma instalação de antes dos perfis', () => {
     await banco.migrar(MIGRATION);
     antes = await estrutura(dataSource);
     auditoriaAntes = await auditoria();
-    await banco.migrar();
+    await banco.migrar(SEGUINTE);
   });
   afterAll(async () => {
     await banco?.destroy();
