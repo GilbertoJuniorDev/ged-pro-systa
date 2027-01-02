@@ -17,7 +17,7 @@ const MODOS = ['RED', 'GED'] as const;
 interface Trabalho {
   readonly rota: string;
   readonly soNoGed?: true;
-  /** O resto do pedido, válido. Num cadastro, o departamento vai no corpo. */
+  /** O resto do pedido, válido: na consulta ou, num cadastro, no corpo, com o departamento. */
   readonly corpo?: Readonly<Record<string, string>>;
 }
 
@@ -33,6 +33,13 @@ const NO_DEPARTAMENTO: readonly Trabalho[] = [
   { rota: 'GET /arquivos/indicadores' },
   { rota: 'GET /classificar-documentos/dossies', soNoGed: true },
   { rota: 'GET /classificar-documentos/documentos', soNoGed: true },
+  { rota: 'GET /avaliacao', soNoGed: true, corpo: { aba: 'ELIMINACAO' } },
+  { rota: 'GET /atos', soNoGed: true, corpo: { tipo: 'TRANSFERENCIA' } },
+  { rota: 'GET /atos/itens', soNoGed: true, corpo: { tipo: 'TRANSFERENCIA' } },
+  { rota: 'POST /atos', soNoGed: true, corpo: { tipo: 'TRANSFERENCIA' } },
+  { rota: 'GET /eliminacao/itens', soNoGed: true },
+  { rota: 'GET /eliminacao/listagens', soNoGed: true },
+  { rota: 'POST /eliminacao/listagens', soNoGed: true },
   { rota: 'GET /dashboard/summary' },
   { rota: 'POST /documents', corpo: { origem: 'NATO_DIGITAL', tipoDocumentalId: TIPO_DOCUMENTAL_ID } },
   { rota: 'POST /dossies', corpo: { nome: 'Contratos' } },
@@ -68,6 +75,18 @@ const DE_ITEM = [
   'PATCH /arquivos/:id/reabrir',
   'DELETE /arquivos/:id',
   'POST /classificar-documentos',
+  // Cada item responde pelo departamento dono dele.
+  'POST /avaliacao',
+  'POST /avaliacao/envios',
+  'DELETE /avaliacao/envios/:documentId',
+  'GET /atos/:id/pdf',
+  'GET /eliminacao/listagens/:id',
+  'GET /eliminacao/listagens/:id/pdf/:peca',
+  'POST /eliminacao/listagens/:id/aprovar',
+  'POST /eliminacao/listagens/:id/recusar',
+  'POST /eliminacao/listagens/:id/edital',
+  'POST /eliminacao/listagens/:id/executar',
+  'POST /eliminacao/listagens/:id/cancelar',
 ];
 
 /** Da instalação inteira, nos controllers do Acervo. */
@@ -85,7 +104,7 @@ const DA_INSTALACAO = [
 /** Os demais controllers não leem nem criam itens do Acervo para as telas de trabalho. */
 const FORA_DO_ACERVO = [
   'admin/appearance/portal', 'admin/appearance/system', 'audit-logs', 'auth', 'classes', 'company',
-  'company/addresses', 'company/cnaes', 'company/emails', 'company/phones', 'convites', 'departments', 'enderecamentos',
+  'company/addresses', 'company/avaliacao', 'company/cnaes', 'company/emails', 'company/phones', 'convites', 'departments', 'enderecamentos',
   'error-logs', 'modo-uso', 'perfis', 'public/appearance', 'public/documents',
   'public/modo-uso', 'subscription', 'system', 'system-settings', 'tipos-documentais', 'users',
   'users/:userId/physical-person',
@@ -151,7 +170,7 @@ describe('O departamento das telas de trabalho, exigido pela API (integration)',
       const [metodo = '', caminho = ''] = rota.split(' ');
       const informado: Record<string, string> = departamentoId === undefined ? {} : { departamentoId };
       if (metodo === 'GET') {
-        return app.pedir('get', `${caminho}?${new URLSearchParams(informado)}`, quem, { ativo: DONO });
+        return app.pedir('get', `${caminho}?${new URLSearchParams({ ...corpo, ...informado })}`, quem, { ativo: DONO });
       }
       const pedido = app.pedir('post', caminho, quem, { ativo: DONO });
       if (caminho !== '/documents') return pedido.send({ ...corpo, ...informado });

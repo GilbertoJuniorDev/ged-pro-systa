@@ -58,7 +58,7 @@ A sessão entra num departamento de verdade, que vira o Departamento ativo de to
 não sair da seleção, a execução para no login, com o motivo.
 
 Rotas de detalhe usam itens desse departamento que já existem, achados pela API: `[documentoId]`, `[arquivoId]`,
-`[dossieId]` e `[usuarioId]`. O harness não cria nada. Se faltar item, a tela aparece em
+`[dossieId]`, `[usuarioId]` e `[listagemId]` (só no GED). O harness não cria nada. Se faltar item, a tela aparece em
 "Telas não verificadas" no relatório e, no modo estrito, falha. Para uma tela num estado
 específico, passe a rota pronta: `VISUAL_ROUTES='/documents?view=avulsos&page=2'`.
 

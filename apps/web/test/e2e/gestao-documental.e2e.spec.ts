@@ -78,11 +78,16 @@ async function escolherClasse(escopo: Locator): Promise<void> {
   await escopo.getByRole('option').first().click();
 }
 
-async function total(escopo: Page | Locator): Promise<number> {
-  const texto = escopo.getByText(/^\d+ documentos? · Página/);
+async function total(escopo: Page | Locator, rodape = /^\d+ documentos? · Página/): Promise<number> {
+  const texto = escopo.getByText(rodape);
   await expect(texto).toBeVisible();
   return Number.parseInt(await texto.innerText(), 10);
 }
+
+/** Em Transferências a lista conta itens: um Dossiê é um só, com todos os seus Documentos. */
+const totalDeItens = (): Promise<number> => total(page, /^\d+ (item|itens) · Página/);
+const itensNaApi = async (filtro = ''): Promise<number> =>
+  (await api<Pagina<unknown>>('GET', `/atos/itens?tipo=TRANSFERENCIA&departamentoId=${departamentoId}&limit=1${filtro}`)).total;
 
 const indicador = (nome: string): Locator =>
   page.getByRole('region', { name: 'Indicadores de transferência' }).getByRole('link', { name: new RegExp(`^${nome}`) });
@@ -220,15 +225,19 @@ test('Transferências: totais da lista inteira, filtros no endereço, e sem Clas
   const aptos = await valor('Aptos');
   expect(aptos).toBeGreaterThan(0);
   expect(aptos).toBeLessThan(emCorrente);
-  expect(await total(page)).toBe(emCorrente);
+  const itens = await itensNaApi();
+  expect(await totalDeItens()).toBe(itens);
+  expect(itens).toBeLessThanOrEqual(emCorrente);
 
-  await page.getByRole('button', { name: 'Próxima' }).click();
-  await expect(page.getByText(/Página 2 de/)).toBeVisible();
+  await page.getByRole('button', { name: 'Próxima' }).first().click();
+  await expect(page.getByText(/itens · Página 2 de/)).toBeVisible();
   expect([await valor('Em Fase Corrente'), await valor('Aptos')]).toEqual([emCorrente, aptos]);
 
   await indicador('Aptos').click();
   await expect(page).toHaveURL(/\?aptos=1$/);
-  await expect.poll(() => total(page)).toBe(aptos);
+  const itensAptos = await itensNaApi('&aptos=true');
+  expect(itensAptos).toBeLessThan(itens);
+  await expect.poll(totalDeItens).toBe(itensAptos);
 
   await page.getByRole('button', { name: 'Classe', exact: true }).click();
   await page.getByRole('option').nth(1).click();
@@ -242,9 +251,9 @@ test('Transferências: totais da lista inteira, filtros no endereço, e sem Clas
 
   const semClasse = linha(page, 'Classifique para transferir');
   for (let pagina = 1; ; pagina += 1) {
-    await expect(page.getByText(`· Página ${pagina} de`)).toBeVisible(); // a lista desta página já chegou
+    await expect(page.getByText(new RegExp(`(item|itens) · Página ${pagina} de`))).toBeVisible(); // a lista desta página já chegou
     if ((await semClasse.count()) > 0) break;
-    await page.getByRole('button', { name: 'Próxima' }).click();
+    await page.getByRole('button', { name: 'Próxima' }).first().click();
   }
   await expect(semClasse.first()).toContainText('Não classificado');
   await expect(semClasse.first().getByRole('button', { name: /^Transferir/ })).toHaveCount(0);
@@ -271,7 +280,7 @@ test('no RED as três telas não existem, e nenhuma lista é pedida', async () =
   await passarAoModo(admin, modo, MODO_USO.RED);
   const pedidos: string[] = [];
   page.on('request', (request) => {
-    if (request.url().startsWith(`${apiUrl}/documents`) || request.url().startsWith(`${apiUrl}/classificar`)) {
+    if (['/documents', '/classificar', '/atos'].some((rota) => request.url().startsWith(apiUrl + rota))) {
       pedidos.push(request.url());
     }
   });

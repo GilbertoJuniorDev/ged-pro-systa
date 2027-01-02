@@ -39,10 +39,14 @@ const ROTAS: ReadonlyArray<readonly [readonly Regra[], readonly string[]]> = [
       '/documents/doc-1',
       '/documents/arquivos',
       '/documents/arquivos/arq-1',
+      '/documents/avaliacao',
       '/documents/classificar-documentos',
       '/documents/dossies',
+      '/documents/eliminacao',
+      '/documents/eliminacao/lst-1',
       '/documents/exclusoes-pendentes',
       '/documents/lixeira',
+      '/documents/recolhimento',
       '/documents/transferencias',
       '/documents/upload',
     ],
@@ -86,14 +90,19 @@ const MUDARAM: Readonly<Record<string, string>> = {
 
 /** Regras que a própria página aplica, depois do middleware (`SomenteGed` e o aviso de permissão). */
 const SO_NO_GED = [
+  '/documents/avaliacao',
   '/documents/classificar-documentos',
+  '/documents/eliminacao',
   '/documents/exclusoes-pendentes',
+  '/documents/recolhimento',
   '/documents/temporalidade',
   '/documents/transferencias',
 ];
 const PERMISSAO_DA_PAGINA: Readonly<Record<string, PermissaoDoDepartamento>> = {
+  '/documents/avaliacao': 'TRANSFERIR_RECOLHER',
   '/documents/classificar-documentos': 'CLASSIFICAR',
   '/documents/exclusoes-pendentes': 'APROVAR_EXCLUSAO',
+  '/documents/recolhimento': 'TRANSFERIR_RECOLHER',
   '/documents/lixeira': 'GERENCIAR_LIXEIRA',
   '/documents/transferencias': 'TRANSFERIR_RECOLHER',
   '/documents/upload': 'PROTOCOLAR',
@@ -193,6 +202,9 @@ describe.each(['RED', 'GED'])('quem abre cada endereço, no %s', (modoUso) => {
       if (SO_NO_GED.includes(href)) expect([href, modoUso]).toEqual([href, 'GED']);
       const permissao = PERMISSAO_DA_PAGINA[href];
       if (permissao) expect(permissoes).toContain(permissao);
+      if (href === '/documents/eliminacao') {
+        expect(permissoes.some((codigo) => ['MONTAR_ELIMINACAO', 'APROVAR_ELIMINACAO'].includes(codigo))).toBe(true);
+      }
     }
   });
 });
@@ -210,10 +222,14 @@ it('administrador de uma instância sem departamentos abre todas as Configuraç�
     '/documents/doc-1',
     '/documents/arquivos',
     '/documents/arquivos/arq-1',
+    '/documents/avaliacao',
     '/documents/classificar-documentos',
     '/documents/dossies',
+    '/documents/eliminacao',
+    '/documents/eliminacao/lst-1',
     '/documents/exclusoes-pendentes',
     '/documents/lixeira',
+    '/documents/recolhimento',
     '/documents/transferencias',
     '/documents/upload',
   ]);

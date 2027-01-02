@@ -6,8 +6,11 @@ import { useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { apiClient } from '@/lib/api-client';
 import { ArquivosPageClient } from '@/app/(dashboard)/documents/arquivos/_components/arquivos-page-client';
+import { EliminacaoPageClient } from '@/app/(dashboard)/documents/eliminacao/_components/eliminacao-page-client';
 import { ExclusoesPendentesPageClient } from '@/app/(dashboard)/documents/exclusoes-pendentes/_components/exclusoes-pendentes-page-client';
 import { LixeiraPageClient } from '@/app/(dashboard)/documents/lixeira/_components/lixeira-page-client';
+import { AvaliacaoPageClient } from '@/app/(dashboard)/documents/avaliacao/_components/avaliacao-page-client';
+import { RecolhimentoPageClient } from '@/app/(dashboard)/documents/recolhimento/_components/recolhimento-page-client';
 import { FilaClassificarDocumentos } from './classificar-documentos/fila-classificar-documentos';
 import { CreateArquivoDialog } from './create-arquivo-dialog';
 import { CreateDossieDialog } from './create-dossie-dialog';
@@ -87,7 +90,10 @@ describe('Departamento ativo nas telas de trabalho, para um administrador', () =
     ['Acervo › Documentos do Dossiê', () => <DocumentsExplorer />, 'dossie=d1', ['/documents']],
     ['link antigo com ?depto=', () => <DocumentsExplorer />, 'view=documentos&depto=dept-rh', ['/documents']],
     ['Arquivos', () => <ArquivosPageClient />, '', ['/arquivos']],
-    ['Transferências', () => <TransferenciaList />, '', ['/documents']],
+    ['Transferências', () => <TransferenciaList />, '', ['/documents', '/atos/itens', '/atos']],
+    ['Recolhimento', () => <RecolhimentoPageClient />, '', ['/atos/itens', '/atos']],
+    ['Eliminação', () => <EliminacaoPageClient />, '', ['/eliminacao/itens', '/eliminacao/listagens']],
+    ['Avaliação', () => <AvaliacaoPageClient aba="ELIMINACAO" />, '', ['/avaliacao']],
     ['Lixeira', () => <LixeiraPageClient />, '', ['/documents/lixeira']],
     ['Exclusões pendentes', () => <ExclusoesPendentesPageClient />, '', ['/documents/exclusoes-pendentes']],
     [

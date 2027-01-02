@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { Classe, DocumentAccessDepartment, Dossie, Temporalidade, type Document } from '@ged/database';
+import { Avaliacao, Classe, DocumentAccessDepartment, Dossie, Temporalidade, type Document } from '@ged/database';
 import { ACOES_NO_DOCUMENTO, type AcaoNoDocumento } from '@ged/types';
 import { AppDeDocumentos, idDoCaso as caso } from '../fakes/app-de-documentos';
 import {
@@ -27,6 +27,7 @@ const NORMAL: Partial<Document> = {
   classeId: null,
   temporalidadeId: null,
   fase: 'CORRENTE',
+  faseDesde: new Date('2020-01-01'),
 };
 const COM_PRAZO: Partial<Document> = { classeId: CLASSE, temporalidadeId: TEMPORALIDADE };
 const pedidoDe = (quem: NomeDaPessoa | null): Partial<Document> => ({
@@ -59,6 +60,10 @@ describe('Gestão documental, exclusão e Lixeira (integration)', () => {
       id: TEMPORALIDADE, classeId: CLASSE, versao: 1, prazoCorrente: 1, prazoIntermediario: 1, unidade: 'ANOS',
       eventoInicio: 'DATA_DOCUMENTO', destinacao: 'GUARDA_PERMANENTE',
     });
+    // Sem isto ninguém recolhe, seja qual for a permissão.
+    for (const c of CASOS) {
+      banco.inserir(Avaliacao, { itemTipo: 'DOCUMENTO', itemId: idDoDocumento(c), decisao: 'PERMANENTE', substituidaEm: null });
+    }
   });
 
   const ROTAS: readonly Rota[] = [
@@ -85,11 +90,11 @@ describe('Gestão documental, exclusão e Lixeira (integration)', () => {
     },
     {
       nome: 'transferir', permissao: 'TRANSFERIR_RECOLHER', modos: ['GED'], estado: COM_PRAZO,
-      pedir: (id, quem) => pedir('patch', `${id}/transferir`, quem),
+      pedir: (id, quem) => pedir('patch', `${id}/transferir`, quem).send({ justificativa: 'Mudança de prédio' }),
     },
     {
       nome: 'recolher', permissao: 'TRANSFERIR_RECOLHER', modos: ['GED'],
-      estado: { ...COM_PRAZO, fase: 'INTERMEDIARIA' },
+      estado: { ...COM_PRAZO, fase: 'INTERMEDIARIA', faseDesde: new Date('2020-01-01'), dataDocumento: new Date('2018-01-01') },
       pedir: (id, quem) => pedir('patch', `${id}/recolher`, quem),
     },
   ];

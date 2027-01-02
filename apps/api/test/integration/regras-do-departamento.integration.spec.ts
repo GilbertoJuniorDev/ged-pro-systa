@@ -7,6 +7,8 @@ import * as request from 'supertest';
 import {
   Arquivo,
   ArquivoDepartment,
+  Ato,
+  ListagemEliminacao,
   ClasseDepartment,
   Department,
   Document,
@@ -105,7 +107,7 @@ describe('Regras do departamento (integration)', () => {
   /** Tudo o que há no banco, para provar que uma recusa não mudou nada. */
   const retrato = () =>
     JSON.stringify(
-      [Department, User, UserDepartment, Arquivo, Dossie, Document, DocumentAccessDepartment, ArquivoDepartment, ClasseDepartment].map(
+      [Department, User, UserDepartment, Arquivo, Dossie, Document, DocumentAccessDepartment, ArquivoDepartment, ClasseDepartment, Ato, ListagemEliminacao].map(
         (entidade) => banco.linhas<object>(entidade),
       ),
     );
@@ -121,6 +123,8 @@ describe('Regras do departamento (integration)', () => {
       ['um Documento compartilhado', 'COMPARTILHAMENTOS', 'itens compartilhados com ele', () => banco.inserir(DocumentAccessDepartment, { departamentoId: FIN, documentId: 'd' })],
       ['um Arquivo compartilhado', 'COMPARTILHAMENTOS', 'itens compartilhados com ele', () => banco.inserir(ArquivoDepartment, { departamentoId: FIN, arquivoId: 'a' })],
       ['uma Classe restrita a ele', 'CLASSES', 'Classes restritas a ele', () => banco.inserir(ClasseDepartment, { departamentoId: FIN, classeId: 'c' })],
+      ['uma Guia de Transferência', 'ATOS', 'Guias, Termos ou Listagens de eliminação', () => banco.inserir(Ato, { departamentoId: FIN })],
+      ['uma Listagem de eliminação', 'ATOS', 'Guias, Termos ou Listagens de eliminação', () => banco.inserir(ListagemEliminacao, { departamentoId: FIN })],
     ];
 
     it.each(USOS)('should refuse it while there is %s, and change nothing', async (_caso, uso, nome, usar) => {
@@ -141,7 +145,7 @@ describe('Regras do departamento (integration)', () => {
       const { body } = await http().delete(`/departments/${FIN}`).expect(409);
 
       expect(body.error.details).toEqual({
-        usos: ['PESSOAS', 'ARQUIVOS', 'DOSSIES', 'DOCUMENTOS', 'COMPARTILHAMENTOS', 'CLASSES'],
+        usos: ['PESSOAS', 'ARQUIVOS', 'DOSSIES', 'DOCUMENTOS', 'COMPARTILHAMENTOS', 'CLASSES', 'ATOS'],
       });
     });
 

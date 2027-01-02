@@ -99,7 +99,7 @@ describe('Editar perfis (Postgres)', () => {
 
     const { depois } = await perfis.alterar(systa, PERFIL_PRONTO.GESTOR_DOCUMENTAL, { permissoes: ['VISUALIZAR'] });
 
-    expect(depois.permissoes).toEqual(['VISUALIZAR', 'TRANSFERIR_RECOLHER', 'APROVAR_EXCLUSAO']);
+    expect(depois.permissoes).toEqual(['VISUALIZAR', 'TRANSFERIR_RECOLHER', 'APROVAR_EXCLUSAO', 'MONTAR_ELIMINACAO']);
     expect((await lerPerfil(PERFIL_PRONTO.GESTOR_DOCUMENTAL))?.permissoes).toEqual(depois.permissoes);
     await dataSource.manager.update(Perfil, { id: PERFIL_PRONTO.GESTOR_DOCUMENTAL }, { permissoes: antes });
   });

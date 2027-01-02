@@ -145,6 +145,13 @@ describe('Ciclo de vida do Documento', () => {
     expect(textos().join(' ')).not.toMatch(/prevista para|cumprido/i);
   });
 
+  it('should tell why there is no date for a document transferred before its Dossiê was closed', () => {
+    abrir({ ...CORRENTE, fase: 'INTERMEDIARIA', dossieId: 'd-1', vencimentoCorrente: null });
+
+    expect(screen.getByText(/quando o Dossiê, ou o Arquivo em que ele está, for encerrado/)).toBeInTheDocument();
+    expect(etapas()[2]).toHaveTextContent('Sem data prevista');
+  });
+
   const SEM_CLASSE = { ...CORRENTE, ...SEM_PRAZO, classe: null, classeId: null, departamentoId: 'dept-rh' };
 
   it.each<[string, Partial<DocumentDto>]>([

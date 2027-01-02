@@ -93,6 +93,7 @@ function confere(valor: unknown, esperado: unknown): boolean {
     return String(valor).toLowerCase() === String(esperado.objectLiteralParameters?.email).toLowerCase();
   }
   if (esperado.type === 'in') return (esperado.value as readonly unknown[]).includes(valor);
+  if (esperado.type === 'isNull') return (valor ?? null) === null;
   throw new Error(`Operador não simulado: ${esperado.type}`);
 }
 
@@ -131,6 +132,11 @@ export class BancoFalso {
 
   readonly manager = {
     find: (entidade: Entidade, busca: Busca = {}) => Promise.resolve(this.buscar(entidade, busca)),
+    // Sem páginas: a paginação se prova no Postgres.
+    findAndCount: (entidade: Entidade, busca: Busca = {}) => {
+      const linhas = this.buscar(entidade, busca);
+      return Promise.resolve([linhas, linhas.length]);
+    },
     findBy: (entidade: Entidade, where: Onde) => Promise.resolve(this.buscar(entidade, { where })),
     findOne: (entidade: Entidade, busca: Busca) =>
       Promise.resolve(this.buscar(entidade, busca)[0] ?? null),
@@ -228,6 +234,8 @@ export class BancoFalso {
     return this.filtrar(entidade, where).map((linha) => {
       const copia = { ...linha };
       for (const [nome, dentro] of relacoesPedidas(relations)) {
+        // Uma lista, como os itens de um ato, vem na própria linha do teste.
+        if (Array.isArray(linha[nome])) continue;
         const relacao = RELACOES.get(entidade)?.[nome];
         if (!relacao) throw new Error(`Relação não simulada: ${nome}`);
         const id = linha[relacao.chave] ?? null;

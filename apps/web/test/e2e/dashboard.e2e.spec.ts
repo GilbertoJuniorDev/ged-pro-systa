@@ -22,9 +22,12 @@ let modo: ModeSwitcher | undefined;
 const cartao = (nome: string): Locator =>
   page.getByRole('list', { name: 'Indicadores' }).getByRole('listitem', { name: nome, exact: true });
 
+/** O indicador de Transferências, que conta documentos; a lista dela é por Dossiê ou avulso. */
+const aptosDaTela = (): Locator => page.getByRole('link', { name: /^Aptos/ });
+
 /** Número do cartão: a linha que só tem ele. */
-async function valor(nome: string): Promise<number> {
-  const linhas = (await cartao(nome).innerText()).split('\n').map((linha) => linha.trim());
+async function valor(nome: string, onde = cartao(nome)): Promise<number> {
+  const linhas = (await onde.innerText()).split('\n').map((linha) => linha.trim());
   const numero = linhas.find((linha) => /^[\d.]+$/.test(linha));
   if (numero === undefined) throw new Error(`"${nome}" sem número: ${linhas.join(' | ')}`);
   return Number(numero.replaceAll('.', ''));
@@ -80,6 +83,11 @@ for (const modoUso of [MODO_USO.GED, MODO_USO.RED]) {
       // No meio do cartão, longe do texto do atalho: o cartão inteiro é clicável.
       await cartao(nome).click({ position: { x: 30, y: 70 } });
       await page.waitForURL((url) => url.pathname + url.search === destino);
+      if (nome === 'Aptos para transferência') {
+        await expect(aptosDaTela()).toContainText(/\d/);
+        expect(await valor('Aptos', aptosDaTela())).toBe(esperado);
+        continue;
+      }
       await expect.poll(totalDasListas, { message: `${nome} no ${modoUso}`, timeout: 15_000 }).toBe(esperado);
     }
   });

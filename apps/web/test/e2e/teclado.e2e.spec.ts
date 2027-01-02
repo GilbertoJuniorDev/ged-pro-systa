@@ -12,9 +12,10 @@ import { hasAdminCredentials, loginAsAdmin, MISSING_CREDENTIALS_REASON } from '.
 const TELAS = [
   '/', '/documents?view=arquivos', '/documents?view=dossies', '/documents?view=documentos', '/documents?view=avulsos',
   '/documents/arquivos', '/documents/upload', '/documents/classificar-documentos', '/documents/transferencias',
+  '/documents/avaliacao', '/documents/recolhimento', '/documents/eliminacao',
   '/documents/exclusoes-pendentes', '/documents/lixeira', '/documents/classificacao', '/documents/temporalidade',
   '/configuracoes', '/admin/tipos-documentais', '/admin/enderecamento', '/admin/departamentos', '/admin/users',
-  '/admin/users/new', '/admin/aparencia', '/admin/empresa', '/admin/empresa?aba=modo-uso', '/admin/audit-logs',
+  '/admin/users/new', '/admin/aparencia', '/admin/empresa', '/admin/empresa?aba=modo-uso', '/admin/empresa?aba=comissao', '/admin/audit-logs',
   '/admin/perfis', '/admin/assinatura', '/admin/logs', '/sobre', '/portal',
 ] as const;
 const LIMITE = 150;

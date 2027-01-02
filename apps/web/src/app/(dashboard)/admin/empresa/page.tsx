@@ -11,5 +11,5 @@ interface Props {
 
 export default async function AdminCompanyPage({ searchParams }: Props) {
   const { aba } = await searchParams;
-  return <CompanyPageClient aba={aba === 'modo-uso' ? 'modo-uso' : 'dados'} />;
+  return <CompanyPageClient aba={aba === 'modo-uso' || aba === 'comissao' ? aba : 'dados'} />;
 }

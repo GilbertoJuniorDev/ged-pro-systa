@@ -4,11 +4,13 @@ import { DataSource, type EntityManager } from 'typeorm';
 import {
   Arquivo,
   ArquivoDepartment,
+  Ato,
   ClasseDepartment,
   Department,
   Document,
   DocumentAccessDepartment,
   Dossie,
+  ListagemEliminacao,
   UserDepartment,
 } from '@ged/database';
 import { USOS_DO_DEPARTAMENTO, type DepartamentoEmUsoDetails, type UsoDoDepartamento } from '@ged/types';
@@ -20,7 +22,9 @@ type Vinculada =
   | typeof Document
   | typeof DocumentAccessDepartment
   | typeof ArquivoDepartment
-  | typeof ClasseDepartment;
+  | typeof ClasseDepartment
+  | typeof Ato
+  | typeof ListagemEliminacao;
 
 /** Onde cada uso se grava: toda tabela com `departamento_id`. Uma nova entra aqui. */
 const ONDE: Readonly<Record<UsoDoDepartamento, readonly Vinculada[]>> = {
@@ -30,6 +34,7 @@ const ONDE: Readonly<Record<UsoDoDepartamento, readonly Vinculada[]>> = {
   DOCUMENTOS: [Document],
   COMPARTILHAMENTOS: [DocumentAccessDepartment, ArquivoDepartment],
   CLASSES: [ClasseDepartment],
+  ATOS: [Ato, ListagemEliminacao],
 };
 
 /**

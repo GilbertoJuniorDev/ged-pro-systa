@@ -25,6 +25,9 @@ const todas = (regra: string): Record<string, string> => ({
   dossies: 'RESTRICT',
 });
 
+/** Com todas as migrations: as tabelas que vieram depois também não deixam remover o departamento. */
+const EM_TODAS = { ...todas('RESTRICT'), atos: 'RESTRICT', listagens_eliminacao: 'RESTRICT' };
+
 async function inserir(dataSource: DataSource, sql: string, parametros: unknown[] = []): Promise<string> {
   const [{ id }] = await dataSource.query<{ id: string }[]>(`${sql} RETURNING "id"`, parametros);
   return id;
@@ -42,7 +45,7 @@ describe('Migration das regras do departamento (Postgres)', () => {
 
     await banco.migrar();
 
-    expect(await regras(banco.dataSource)).toEqual(todas('RESTRICT'));
+    expect(await regras(banco.dataSource)).toEqual(EM_TODAS);
   });
 
   it('should keep the data, protect it from the removal and give everything back on revert', async () => {
@@ -82,6 +85,6 @@ describe('Migration das regras do departamento (Postgres)', () => {
     expect(await regras(dataSource)).toEqual(todas('CASCADE'));
     expect(await restrita()).toEqual([{ departamento_id: departamento }]);
     await banco.migrar();
-    expect(await regras(dataSource)).toEqual(todas('RESTRICT'));
+    expect(await regras(dataSource)).toEqual(EM_TODAS);
   });
 });

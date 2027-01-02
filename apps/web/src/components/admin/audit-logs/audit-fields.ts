@@ -46,9 +46,11 @@ const dinheiro: Escrever = (valor) =>
     ? Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
     : valor;
 
-// Arquivo e Dossiê; assinatura.
+// Arquivo e Dossiê; Listagem de eliminação; assinatura.
 const SITUACOES = {
   ABERTO: 'Aberto', ENCERRADO: 'Encerrado',
+  MONTADA: 'Montada', APROVADA: 'Aprovada', EM_EDITAL: 'Em Edital', EXECUTADA: 'Executada',
+  RECUSADA: 'Recusada', CANCELADA: 'Cancelada',
   ACTIVE: 'Ativa', TRIAL: 'Em teste', SUSPENDED: 'Suspensa', OVERDUE: 'Vencida', CANCELLED: 'Cancelada',
 };
 // Telefones e e-mails da empresa.
@@ -130,6 +132,24 @@ const CAMPOS: Readonly<Record<string, Campo>> = {
   enderecamentoId: { label: 'Local (ID)' },
   nivel: { label: 'Nível do local', escrever: opcoes(NIVEL_ENDERECAMENTO_LABEL) },
   paiId: { label: 'Local superior (ID)' },
+
+  // Gestão documental
+  decisao: {
+    label: 'Decisão',
+    escrever: opcoes({ ELIMINAR: 'Eliminar', PERMANENTE: 'Guarda permanente', PRORROGAR: 'Prorrogar' }),
+  },
+  justificativa: { label: 'Justificativa' },
+  prorrogadoAte: { label: 'Prorrogado até', escrever: data },
+  novaLocalizacao: { label: 'Nova localização' },
+  ato: { label: 'Guia ou Termo' },
+  listagem: { label: 'Listagem de eliminação' },
+  itens: { label: 'Itens' },
+  documentos: { label: 'Documentos' },
+  editalAte: { label: 'Prazo do Edital', escrever: data },
+  metodoDescarte: { label: 'Método de descarte' },
+  comissao: { label: 'Comissão de avaliação' },
+  editalObrigatorio: { label: 'Edital obrigatório' },
+  editalPrazoDias: { label: 'Prazo do Edital, em dias' },
 
   // Classe e Temporalidade
   classeId: { label: 'Classe (ID)' },

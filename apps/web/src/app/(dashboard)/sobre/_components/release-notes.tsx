@@ -14,6 +14,17 @@ interface ReleaseNote {
 const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     changes: [
+      'No GED, tela "Avaliação": os Dossiês e Documentos avulsos que cumpriram o prazo de guarda, com a regra aplicada, para decidir entre eliminar, guardar para sempre ou prorrogar.',
+      'Transferências e a nova tela "Recolhimento" trabalham por Dossiê ou Documento avulso, vários de uma vez, e geram a Guia de Transferência e o Termo de Recolhimento em PDF.',
+      'Nova tela "Eliminação": monta-se a Listagem, outra pessoa a aprova, publica-se o Edital e só então se executa. Eliminar não tem volta, e a Listagem guarda o registro do que saiu.',
+      'Duas permissões novas: "Montar listagem de eliminação", que o Gestor documental já traz, e "Aprovar eliminação", que o Administrador já tem.',
+      'Em "Empresa e modo de uso", os membros da Comissão de avaliação e a regra do Edital, que começa obrigatório e com 30 dias.',
+      'O prazo na fase Intermediária conta da transferência ou do fim do prazo na Corrente, o que vier depois: transferir antes do prazo não encurta a guarda. Alguns itens podem deixar de aparecer como prontos para a Destinação.',
+    ],
+  },
+  {
+    date: '2026-12-31',
+    changes: [
       'Depois desta atualização, todos precisam entrar de novo uma vez.',
       'Perfis no lugar das permissões individuais, que deixam de valer: cada pessoa passa a ter um perfil em cada departamento (Gestor documental, Protocolista ou Consulta) e, se for o caso, um perfil da empresa (Administrador ou Auditor). O que ela pode fazer depende do perfil no departamento do item, e a tela mostra só as ações permitidas.',
       'Quem já era administrador vira Administrador. As demais pessoas começam como Consulta em cada departamento que já tinham: para protocolar, editar ou excluir, peça ao Administrador o perfil adequado.',

@@ -23,26 +23,34 @@ const AGORA = `(CAST(:agoraDoCiclo AS timestamptz) AT TIME ZONE 'UTC')`;
 const ENCERRAMENTO_DO_ARQUIVO = `CAST(a.data_encerramento
       AT TIME ZONE CAST(:fusoDoProcesso AS text) AT TIME ZONE 'UTC' AS date)`;
 
-/** `aptoTransferencia`. Início nulo (Dossiê aberto, avulso por encerramento) nunca conta. */
-export function aptoTransferenciaSqlFragment(documentAlias = 'document'): string {
-  const inicio = `(CASE WHEN t.evento_inicio = '${EVENTO_INICIO.DATA_DOCUMENTO}'
+// Com `d` e `a`, o Dossiê e o Arquivo do Documento. Nulo: Dossiê aberto, ou avulso por encerramento.
+const inicioDoCorrente = (documentAlias: string): string => `(CASE WHEN t.evento_inicio = '${EVENTO_INICIO.DATA_DOCUMENTO}'
     THEN ${documentAlias}.data_documento
     ELSE COALESCE(d.data_encerramento, ${ENCERRAMENTO_DO_ARQUIVO}) END)`;
+
+/** `aptoTransferencia`. Início nulo nunca conta. */
+export function aptoTransferenciaSqlFragment(documentAlias = 'document'): string {
   return `(${documentAlias}.fase = '${FASE_APTA_TRANSFERENCIA}' AND EXISTS (
     SELECT 1 FROM temporalidades t
     LEFT JOIN dossies d ON d.id = ${documentAlias}.dossie_id
     LEFT JOIN arquivos a ON a.id = d.arquivo_id
     WHERE t.id = ${documentAlias}.temporalidade_id
-      AND ${vencimento(inicio, 'prazo_corrente')} <= ${AGORA}
+      AND ${vencimento(inicioDoCorrente(documentAlias), 'prazo_corrente')} <= ${AGORA}
   ))`;
 }
 
-/** `aguardandoDestinacao`: conta da transferência, qualquer que seja o evento de início. */
+/** `aguardandoDestinacao`: conta como `inicioDoIntermediario`. Início nulo nunca conta. */
 export function aguardandoDestinacaoSqlFragment(documentAlias = 'document'): string {
+  const corrente = inicioDoCorrente(documentAlias);
+  // GREATEST ignora nulos: por isso a condição à parte.
+  const inicio = `GREATEST(CAST(${documentAlias}.fase_desde AS timestamp), ${vencimento(corrente, 'prazo_corrente')})`;
   return `(${documentAlias}.fase = '${DOCUMENT_FASE.INTERMEDIARIA}' AND EXISTS (
     SELECT 1 FROM temporalidades t
+    LEFT JOIN dossies d ON d.id = ${documentAlias}.dossie_id
+    LEFT JOIN arquivos a ON a.id = d.arquivo_id
     WHERE t.id = ${documentAlias}.temporalidade_id
-      AND ${vencimento(`${documentAlias}.fase_desde`, 'prazo_intermediario')} <= ${AGORA}
+      AND ${corrente} IS NOT NULL
+      AND ${vencimento(inicio, 'prazo_intermediario')} <= ${AGORA}
   ))`;
 }
 

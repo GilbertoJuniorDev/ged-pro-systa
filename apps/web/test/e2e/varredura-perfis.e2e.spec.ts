@@ -374,14 +374,16 @@ for (const modoUso of [MODO_USO.GED, MODO_USO.RED]) {
 
     const aTransferir = await criar(`${modoUso} a transferir`, fin.id);
     const transferir = `/documents/${aTransferir.id}/transferir`;
+    // Antes do prazo só com justificativa: sem ela, a recusa não seria a da permissão.
+    const justificada = { justificativa: 'Transferência do teste' };
     // No RED a API não mostra a Fase: o que prova que nada mudou é o Documento inteiro, igual.
     const lido = () => comoAdmin<DocumentDto>('GET', `/documents/${aTransferir.id}`);
     const antes = await lido();
-    expect(await status('pro', 'PATCH', transferir)).toBe(403);
-    expect(await status('con', 'PATCH', transferir)).toBe(403);
-    expect(await status('aud', 'PATCH', transferir)).toBe(ged ? 404 : 403);
+    expect(await status('pro', 'PATCH', transferir, justificada)).toBe(403);
+    expect(await status('con', 'PATCH', transferir, justificada)).toBe(403);
+    expect(await status('aud', 'PATCH', transferir, justificada)).toBe(ged ? 404 : 403);
     expect(await lido()).toEqual(antes);
-    expect(await status('ges', 'PATCH', transferir)).toBe(ged ? 200 : 403);
+    expect(await status('ges', 'PATCH', transferir, justificada)).toBe(ged ? 200 : 403);
     if (ged) expect([antes.fase, (await lido()).fase]).toEqual(['CORRENTE', 'INTERMEDIARIA']);
     else expect(await lido()).toEqual(antes);
 

@@ -268,7 +268,7 @@ describe('DashboardRepository (Postgres)', () => {
   });
 
   describe('countAguardandoDestinacao', () => {
-    it('should count Intermediária documents whose fase_desde + prazo intermediário has passed', async () => {
+    it('should count Intermediária documents whose prazo intermediário, from the later of transferência and end of the corrente, has passed', async () => {
       const departamento = await seed.department();
       const temporalidade = await seed.temporalidade({
         eventoInicio: EVENTO_INICIO.ENCERRAMENTO_DOSSIE,
@@ -281,9 +281,19 @@ describe('DashboardRepository (Postgres)', () => {
         temporalidadeId: temporalidade.id,
         fase: DOCUMENT_FASE.INTERMEDIARIA,
       };
-      await seed.document({ ...base, faseDesde: anosAtras(4) });
-      await seed.document({ ...base, faseDesde: anosAtras(1) });
-      await seed.document({ ...base, faseDesde: anosAtras(4), fase: DOCUMENT_FASE.CORRENTE });
+      const emDossieEncerradoHa = async (anos: number | null): Promise<{ readonly dossieId: string }> => {
+        const dataEncerramento = anos === null ? null : anosAtras(anos);
+        const { id } = await seed.dossie({ departamentoId: departamento.id, arquivoId: null, dataEncerramento });
+        return { dossieId: id };
+      };
+      const cumprido = await emDossieEncerradoHa(7);
+      await seed.document({ ...base, ...cumprido, faseDesde: anosAtras(4) });
+      await seed.document({ ...base, ...cumprido, faseDesde: anosAtras(1) });
+      await seed.document({ ...base, ...cumprido, faseDesde: anosAtras(4), fase: DOCUMENT_FASE.CORRENTE });
+      // Transferidos cedo: o corrente terminou há 2 anos; no Dossiê aberto e no avulso, nem começou.
+      await seed.document({ ...base, ...(await emDossieEncerradoHa(4)), faseDesde: anosAtras(4) });
+      await seed.document({ ...base, ...(await emDossieEncerradoHa(null)), faseDesde: anosAtras(9) });
+      await seed.document({ ...base, faseDesde: anosAtras(9) });
 
       await expect(repository.countAguardandoDestinacao(deTodos(departamento.id))).resolves.toBe(1);
     });

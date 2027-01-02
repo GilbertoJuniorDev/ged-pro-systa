@@ -25,6 +25,8 @@ import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
 import { ClassesController } from '@/modules/classes/classes.controller';
 import { ClassesService } from '@/modules/classes/classes.service';
 import { TemporalidadesService } from '@/modules/classes/temporalidades.service';
+import { ConfiguracaoDaAvaliacaoController } from '@/modules/company/avaliacao/configuracao-da-avaliacao.controller';
+import { ConfiguracaoDaAvaliacaoService } from '@/modules/company/avaliacao/configuracao-da-avaliacao.service';
 import { CompanyAddressesController } from '@/modules/company/addresses/company-addresses.controller';
 import { CompanyAddressesService } from '@/modules/company/addresses/company-addresses.service';
 import { CompanyCnaesController } from '@/modules/company/cnaes/company-cnaes.controller';
@@ -110,6 +112,10 @@ const EXIGE: readonly (readonly [readonly PermissaoDaEmpresa[], readonly Rota[]]
   [['EDITAR_CONFIGURACOES'], [
     ['GET', '/company'],
     ['PUT', '/company', { cnpj: '11222333000181', razaoSocial: 'Empresa S.A.' }],
+    ['GET', '/company/avaliacao'],
+    ['PUT', '/company/avaliacao', {
+      comissao: [{ nome: 'Ana Lima', cargo: 'Arquivista' }], editalObrigatorio: true, editalPrazoDias: 30,
+    }],
     ...(['addresses', 'phones', 'emails', 'cnaes'] as const).flatMap((lista): Rota[] => {
       const corpo = { addresses: ENDERECO, phones: TELEFONE, emails: EMAIL, cnaes: CNAE }[lista];
       return [
@@ -198,14 +204,14 @@ const queAceitaTudo = (servico: Type): object => {
 
 const CONTROLLERS: Type[] = [
   UsersController, PerfisController, DepartmentsController, CompanyController, CompanyAddressesController,
-  CompanyPhonesController, CompanyEmailsController, CompanyCnaesController, SystemSettingsController,
+  CompanyPhonesController, CompanyEmailsController, CompanyCnaesController, ConfiguracaoDaAvaliacaoController, SystemSettingsController,
   SystemAppearanceController, PortalAppearanceController, ModoUsoController, ClassesController,
   EnderecamentoController, TiposDocumentaisController, DashboardController, AuditLogsController,
 ];
 const SERVICOS: Type[] = [
   UsersService, CreateUserWithProfileUseCase, UserDepartmentsService, PerfisService,
   DepartmentsService, CompanyService, CompanyAddressesService, CompanyPhonesService, CompanyEmailsService,
-  CompanyCnaesService, SystemSettingsService, SystemAppearanceService, PortalAppearanceService, ModoUsoService,
+  CompanyCnaesService, ConfiguracaoDaAvaliacaoService, SystemSettingsService, SystemAppearanceService, PortalAppearanceService, ModoUsoService,
   ClassesService, TemporalidadesService, EnderecamentoService, TiposDocumentaisService, DashboardService,
   SigilososNaAuditoria, PessoasNaAuditoria, ConvitesService,
 ];
@@ -302,6 +308,18 @@ describe('Permissões da empresa em cada rota (integration)', () => {
       perfil.permissoes = [permissao];
       await aceito(rota);
     }
+  });
+
+  it.each([
+    ['a prazo of zero', { editalPrazoDias: 0 }],
+    ['a prazo over a year', { editalPrazoDias: 366 }],
+    ['half a day', { editalPrazoDias: 1.5 }],
+    ['a member without a name', { comissao: [{ nome: '  ', cargo: 'Arquivista' }] }],
+    ['a member without a cargo', { comissao: [{ nome: 'Ana Lima' }] }],
+  ])('should refuse in the settings of the Avaliação %s', async (_caso, errado) => {
+    perfil.permissoes = ['EDITAR_CONFIGURACOES'];
+    const corpo = { comissao: [], editalObrigatorio: true, editalPrazoDias: 30, ...errado };
+    await pedir(['PUT', '/company/avaliacao', corpo]).expect(400);
   });
 
   it.each(SO_DO_SUPER_ADMIN.map((rota) => [rota]))('should open the known setting to the Super Admin only, and no other: %j', async (rota) => {

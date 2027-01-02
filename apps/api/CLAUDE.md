@@ -100,6 +100,17 @@ O repo concreto (`*.repository.ts`) é `@Injectable()` e usa `@InjectRepository(
 - Apto para transferência e aguardando Destinação, em SQL, só em `modules/documents/ciclo-de-vida-sql.ts`, espelho de `calcularCicloDeVida`.
 - A Validade tem uma regra só, em `modules/documents/validade.ts`: vale até o fim do próprio dia em São Paulo, e sem Validade conta como válido. Não use `CURRENT_DATE` nem `new Date('AAAA-MM-DD')`.
 
+## Gestão documental (`modules/gestao-documental/`)
+
+Spec: [`docs/specs/gestao-documental.md`](../../docs/specs/gestao-documental.md). Avaliação, atos (Transferência e Recolhimento em lote) e Eliminação.
+
+- O **item** é um Dossiê inteiro ou um Documento avulso. As regras de prazo e Destinação dele estão em `itens/item-da-gestao.ts`, sobre `calcularCicloDeVida`; a lista em SQL (`itens-da-gestao.repository.ts`) é o espelho. Mudou uma, mude a outra.
+- Ato em lote: só por `ItensDaGestaoService.emLote`, que trava departamento, Dossiês e Documentos, nessa ordem, e confere a permissão. Um item recusado recusa todos (`exigirTodos`), com `details.itens`.
+- **Item em Listagem em andamento não muda**: gatilhos em `documents` e `dossies` recusam com `LE001`, que vira 409 em `comoExcecaoHttp`. Vale para qualquer rota ou rotina nova, sem nada a chamar. Coluna que uma rotina grava sem mudar o Documento entra em `ignorados`, numa migration nova.
+- Quem pode o quê numa Listagem, e em que situação: a tabela `REGRAS_DA_ACAO` e `recusaDoEstado` (`eliminacao/listagem.ts`), que servem às `acoes` e a cada ato (`EliminacaoService.agir`). Quem montou não aprova, não recusa nem executa, nem o Super Admin.
+- A execução (`executar-listagem.use-case.ts`) compara cada item com a cópia. Campo novo na cópia entra em `continuaIgual`. O Conteúdo sai do Storage depois do commit, por `ConteudosEliminadosService`, que tenta de novo de hora em hora. `EXECUCAO_DE_ELIMINACAO_DISPONIVEL` (`@ged/types`) a libera.
+- PDFs e contagens saem da cópia do ato e passam por `visiveisNoRetrato`: só dizem o que a pessoa pode ver.
+
 ## Tipo do Conteúdo
 
 - `modules/documents/tipo-do-conteudo.ts` é a única lista de tipos aceitos ao Protocolar, cada um com a conferência pelo próprio conteúdo. Tipo novo entra só ali (e no `documento-dropzone.tsx` da web).

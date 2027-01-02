@@ -7,9 +7,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository, type EntityManager } from 'typeorm';
+import { DataSource, In, IsNull, Repository, type EntityManager } from 'typeorm';
 import {
-  DESTINACAO_FINAL,
+  Avaliacao,
   Document,
   DOCUMENT_FASE,
   MODO_USO,
@@ -20,7 +20,7 @@ import {
   Dossie,
 } from '@ged/database';
 import type { DocumentFase, NivelAcesso } from '@ged/database';
-import { FILTRO_VALIDADE } from '@ged/types';
+import { DECISAO_AVALIACAO, FILTRO_VALIDADE, TIPO_ITEM } from '@ged/types';
 import type {
   AcaoNoDocumento,
   DepartamentoAdicionalDto,
@@ -64,7 +64,7 @@ import type {
   ExclusaoPendenteResponse,
   TipoDocumentalResumo,
 } from './dto/document-response.dto';
-import { calcularCicloDeVida, situacaoDoDocumento } from './ciclo-de-vida';
+import { calcularCicloDeVida, situacaoDoDocumento, type CicloDeVida } from './ciclo-de-vida';
 import { dossieDeDestino } from './dossie-de-destino';
 import { temporalidadeDoDossie } from './temporalidade-do-dossie';
 import {
@@ -755,7 +755,7 @@ export class DocumentsService {
   // Fase só muda por ato humano (transferir, recolher), auditado pelo controller. Nenhum
   // job altera Fase. Os atos de Fase e Temporalidade carregam o documento pela decisão de
   // acesso: sem ver, 404, e sem a permissão, 403, antes de qualquer escrita.
-  async transferir(id: string, user: JwtPayload): Promise<MudancaDeFase> {
+  async transferir(id: string, user: JwtPayload, justificativa?: string): Promise<MudancaDeFase> {
     const document = await this.findOnePara(['TRANSFERIR_RECOLHER'], id, user);
     if (document.temporalidadeId === null) {
       throw new ConflictException(
@@ -765,11 +765,16 @@ export class DocumentsService {
     if (document.fase !== DOCUMENT_FASE.CORRENTE) {
       throw new ConflictException('Documento não está na fase corrente');
     }
+    if (!justificativa && !this.cicloDe(document).aptoTransferencia) {
+      throw new BadRequestException(
+        'Informe a justificativa: o documento ainda não cumpriu o prazo da Fase Corrente',
+      );
+    }
     return this.mudarFase(document, DOCUMENT_FASE.INTERMEDIARIA);
   }
 
-  // Recolhimento: Intermediária → Permanente, só para Destinação Guarda permanente (da
-  // versão de Temporalidade fixada no Documento).
+  // Recolhimento: Intermediária → Permanente, só do avulso que cumpriu os prazos e foi avaliado
+  // para guarda permanente. Um Dossiê é avaliado e recolhido inteiro, em lote.
   async recolher(id: string, user: JwtPayload): Promise<MudancaDeFase> {
     const document = await this.findOnePara(['TRANSFERIR_RECOLHER'], id, user);
     if (!document.temporalidade) {
@@ -780,9 +785,18 @@ export class DocumentsService {
     if (document.fase !== DOCUMENT_FASE.INTERMEDIARIA) {
       throw new ConflictException('Só documentos na Fase Intermediária podem ser recolhidos');
     }
-    if (document.temporalidade.destinacao !== DESTINACAO_FINAL.GUARDA_PERMANENTE) {
+    if (document.dossieId !== null) {
+      throw new ConflictException('Documento em Dossiê é recolhido com o Dossiê inteiro, em Recolhimento');
+    }
+    const avaliadoParaGuarda = await this.dataSource.manager.existsBy(Avaliacao, {
+      itemTipo: TIPO_ITEM.DOCUMENTO,
+      itemId: document.id,
+      decisao: DECISAO_AVALIACAO.PERMANENTE,
+      substituidaEm: IsNull(),
+    });
+    if (!avaliadoParaGuarda || !this.cicloDe(document).aguardandoDestinacao) {
       throw new ConflictException(
-        'Só documentos de Destinação Guarda permanente podem ser recolhidos',
+        'Só documentos com os prazos cumpridos e avaliados para guarda permanente podem ser recolhidos',
       );
     }
     return this.mudarFase(document, DOCUMENT_FASE.PERMANENTE);
@@ -824,6 +838,20 @@ export class DocumentsService {
     };
     const atualizado = await this.documentRepository.update(id, { temporalidadeId: vigenteId });
     return { document: atualizado, anterior };
+  }
+
+  private cicloDe(document: Document): CicloDeVida {
+    return calcularCicloDeVida(
+      {
+        fase: document.fase,
+        faseDesde: document.faseDesde,
+        dataDocumento: document.dataDocumento,
+        dataEncerramento: encerramentoDoDocumento(document),
+        // Sempre a versão fixada no Documento, nunca a vigente da Classe.
+        temporalidade: document.temporalidade ?? null,
+      },
+      new Date(),
+    );
   }
 
   // Sem Temporalidade fixada não há prazo: ou falta a Classe, ou a Classe não a tinha publicada.
@@ -873,18 +901,7 @@ export class DocumentsService {
     // Documento em Dossiê não tem Classe própria: vale a do Dossiê.
     const classe = document.dossieId !== null ? (document.dossie?.classe ?? null) : document.classe;
 
-    const dataEncerramento = encerramentoDoDocumento(document);
-    const ciclo = calcularCicloDeVida(
-      {
-        fase: document.fase,
-        faseDesde: document.faseDesde,
-        dataDocumento: document.dataDocumento,
-        dataEncerramento,
-        // Sempre a versão fixada no Documento, nunca a vigente da Classe.
-        temporalidade: temporalidade ?? null,
-      },
-      new Date(),
-    );
+    const ciclo = this.cicloDe(document);
 
     return new DocumentResponseDto({
       id: document.id,
@@ -918,7 +935,7 @@ export class DocumentsService {
           }
         : null,
       // Situação só existe no RED; no GED vale a Fase.
-      situacao: exibirCicloDeVida ? null : situacaoDoDocumento(dataEncerramento),
+      situacao: exibirCicloDeVida ? null : situacaoDoDocumento(encerramentoDoDocumento(document)),
       arquivoNome: document.arquivoNome,
       arquivoMimeType: document.arquivoMimeType,
       arquivoTamanho: document.arquivoTamanho,
@@ -1011,7 +1028,7 @@ function classeEfetivaDe(document: Document): string | null {
 // Encerramento que vale para o Documento: o do seu Dossiê ou, com o Dossiê ainda aberto,
 // o do Arquivo que o contém (encerrar/reabrir o Dossiê num Arquivo encerrado é recusado).
 // Documento avulso não tem encerramento. Mesma regra do SQL do Dashboard.
-function encerramentoDoDocumento(document: Document): Date | null {
+export function encerramentoDoDocumento(document: Document): Date | null {
   const { dossie } = document;
   if (!dossie) return null;
   if (dossie.arquivoId && dossie.arquivo === undefined) {

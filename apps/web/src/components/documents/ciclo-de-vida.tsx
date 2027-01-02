@@ -34,7 +34,7 @@ function motivoSemData(document: DocumentDto): string | null {
       ? 'Este documento não tem Classe: sem ela, os prazos não contam.'
       : 'O Dossiê deste documento não tem Classe: sem ela, os prazos não contam.';
   }
-  if (fase !== 'CORRENTE' || vencimentoCorrente) return null;
+  if (vencimentoCorrente) return null;
   return dossieId === null
     ? 'O prazo conta a partir do encerramento do Dossiê, e este documento não está em nenhum.'
     : 'O prazo só começa a contar quando o Dossiê, ou o Arquivo em que ele está, for encerrado.';
@@ -51,7 +51,7 @@ function textoDaDestinacao({ fase, temporalidadeId, vencimentoIntermediario, agu
     const data = formatarDataCivil(vencimentoIntermediario);
     return aguardandoDestinacao ? `Prazo da Fase Intermediária cumprido em ${data}` : `Prevista para ${data}`;
   }
-  // O prazo da Intermediária conta do dia em que o documento é transferido.
+  // Conta da transferência ou do fim do prazo corrente, o que vier depois.
   return fase === 'CORRENTE' && temporalidadeId ? 'A data será conhecida depois da transferência' : 'Sem data prevista';
 }
 

@@ -58,6 +58,18 @@ import { CreateArquivoUseCase } from '@/modules/arquivos/use-cases/create-arquiv
 import { ClassificarDocumentosController } from '@/modules/classificar-documentos/classificar-documentos.controller';
 import { ClassificarDocumentosService } from '@/modules/classificar-documentos/classificar-documentos.service';
 import { ClassificarEmLoteUseCase } from '@/modules/classificar-documentos/use-cases/classificar-em-lote.use-case';
+import { AtosController } from '@/modules/gestao-documental/atos/atos.controller';
+import { AtosService } from '@/modules/gestao-documental/atos/atos.service';
+import { AvaliacaoController } from '@/modules/gestao-documental/avaliacao/avaliacao.controller';
+import { AvaliacaoService } from '@/modules/gestao-documental/avaliacao/avaliacao.service';
+import { ConteudosEliminadosService } from '@/modules/gestao-documental/eliminacao/conteudos-eliminados.service';
+import { EXECUCAO_DE_ELIMINACAO, ExecutarListagemUseCase } from '@/modules/gestao-documental/eliminacao/executar-listagem.use-case';
+import { EliminacaoController } from '@/modules/gestao-documental/eliminacao/eliminacao.controller';
+import { EliminacaoService } from '@/modules/gestao-documental/eliminacao/eliminacao.service';
+import { ConfiguracaoDaAvaliacaoService } from '@/modules/company/avaliacao/configuracao-da-avaliacao.service';
+import { ITENS_DA_GESTAO_REPOSITORY, type ConsultaDeItens } from '@/modules/gestao-documental/itens/itens-da-gestao.repository';
+import { NumeracaoRepository } from '@/modules/gestao-documental/numeracao.repository';
+import { ItensDaGestaoService } from '@/modules/gestao-documental/itens/itens-da-gestao.service';
 import { DashboardController } from '@/modules/dashboard/dashboard.controller';
 import { DashboardService } from '@/modules/dashboard/dashboard.service';
 import { DASHBOARD_REPOSITORY } from '@/modules/dashboard/interfaces/dashboard-repository.interface';
@@ -104,8 +116,8 @@ export class AppDeDocumentos {
   readonly auditoria = jest.fn();
   readonly guardar = jest.fn((_dados: unknown) => Promise.resolve({ chave: 'segredo/novo.pdf', tamanho: 8 }));
   readonly descartar = jest.fn(() => Promise.resolve());
-  /** O que as listas e os totais de Documentos pediram ao repositório. */
-  readonly consultas = jest.fn<undefined, [ConsultaDeDocumentos]>();
+  /** O que as listas e os totais de Documentos e da Gestão documental pediram ao repositório. */
+  readonly consultas = jest.fn<undefined, [ConsultaDeDocumentos | ConsultaDeItens]>();
   /** O que o repositório devolve nas listas de Documentos: quais são, só o Postgres prova. */
   listados: readonly Document[] = [];
   readonly dashboard = new DashboardVazio();
@@ -142,6 +154,9 @@ export class AppDeDocumentos {
         OpcoesDeAcessoController,
         DocumentsController,
         ClassificarDocumentosController,
+        AvaliacaoController,
+        AtosController,
+        EliminacaoController,
         DossiesController,
         ArquivosController,
         DashboardController,
@@ -158,6 +173,26 @@ export class AppDeDocumentos {
         ClassesService,
         ClassificarDocumentosService,
         ClassificarEmLoteUseCase,
+        AvaliacaoService,
+        AtosService,
+        EliminacaoService,
+        ConfiguracaoDaAvaliacaoService,
+        ExecutarListagemUseCase,
+        ConteudosEliminadosService,
+        { provide: EXECUCAO_DE_ELIMINACAO, useValue: false },
+        NumeracaoRepository,
+        ItensDaGestaoService,
+        {
+          // Quais são os itens, e os atos sobre eles, só o Postgres prova: `test/db`.
+          provide: ITENS_DA_GESTAO_REPOSITORY,
+          useValue: {
+            pagina: (consulta: ConsultaDeItens) => {
+              this.consultas(consulta);
+              return Promise.resolve({ itens: [], total: 0, page: 1, limit: 20 });
+            },
+            visiveisNoRetrato: () => Promise.resolve(new Set()),
+          },
+        },
         DossiesService,
         ArquivosService,
         AtualizarArquivoUseCase,
