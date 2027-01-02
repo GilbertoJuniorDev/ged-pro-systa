@@ -14,6 +14,8 @@ interface ReleaseNote {
 const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
     changes: [
+      'Protocolo de até 20 documentos de uma vez, com os dados em comum preenchidos uma só vez. Cada um recebe o próprio Número de protocolo e, se um falhar, só ele é enviado de novo.',
+      'Documentos Restritos e Sigilosos pedem o Fundamento do Nível de acesso ao protocolar e ao mudar o nível. Os anteriores aparecem como "não informado".',
       'No GED, tela "Avaliação": os Dossiês e Documentos avulsos que cumpriram o prazo de guarda, com a regra aplicada, para decidir entre eliminar, guardar para sempre ou prorrogar.',
       'Transferências e a nova tela "Recolhimento" trabalham por Dossiê ou Documento avulso, vários de uma vez, e geram a Guia de Transferência e o Termo de Recolhimento em PDF.',
       'Nova tela "Eliminação": monta-se a Listagem, outra pessoa a aprova, publica-se o Edital e só então se executa. Eliminar não tem volta, e a Listagem guarda o registro do que saiu.',
