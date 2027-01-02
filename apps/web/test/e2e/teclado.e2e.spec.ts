@@ -118,7 +118,7 @@ for (const width of [375, 1440]) {
         if (daParada === null) break;
         problemas.push(...daParada);
       }
-      expect(paradas, tela).toBeGreaterThanOrEqual(3); // menu, departamento e a rolagem da tela
+      expect(paradas, tela).toBeGreaterThanOrEqual(2); // menu e departamento: uma lista vazia pode não ter mais nada, nem rolagem
       if (problemas.length > 0) achados[tela] = problemas;
     }
     expect(achados).toEqual({});
