@@ -13,6 +13,9 @@ type Resultado =
   | { readonly situacao: 'registrado'; readonly documento: DocumentoProtocoladoDto }
   | { readonly situacao: 'falhou'; readonly falha: unknown };
 
+/** O que não chegou a ser enviado quando a pessoa confirmou a saída, se a tela afinal continuar aberta. */
+const PARADO = new ApiError('O envio parou antes deste documento.', 400, 'ENVIO_PARADO');
+
 export type Envio = { readonly pedido: PedidoDeVarios } & Resultado;
 export type EnvioRegistrado = Extract<Envio, { situacao: 'registrado' }>;
 
@@ -26,6 +29,7 @@ export function useEnvioDeVarios(envioIds: EnvioIds) {
   const [enviando, setEnviando] = useState(false);
   const ocupado = useRef(false);
   const naTela = useRef(true);
+  const parado = useRef(false);
   useEffect(() => {
     naTela.current = true;
     return () => {
@@ -48,6 +52,7 @@ export function useEnvioDeVarios(envioIds: EnvioIds) {
     // O segundo clique chega antes de o botão sair da tela.
     if (ocupado.current) return;
     ocupado.current = true;
+    parado.current = false;
     setAberto(true);
     setEnviando(true);
     const atual = [...lista];
@@ -55,8 +60,11 @@ export function useEnvioDeVarios(envioIds: EnvioIds) {
     let registrados = 0;
     for (const [i, { pedido, situacao }] of lista.entries()) {
       if (situacao !== 'aguardando') continue;
-      // Quem saiu confirmou que os que faltam não vão.
-      if (!naTela.current) break;
+      // Quem confirmou a saída confirmou que os que faltam não vão, mesmo antes de a outra tela abrir.
+      if (!naTela.current || parado.current) {
+        atual[i] = { pedido, situacao: 'falhou', falha: PARADO };
+        continue;
+      }
       atual[i] = { pedido, situacao: 'enviando' };
       setEnvios([...atual]);
       const resultado = await registrar(pedido);
@@ -64,6 +72,7 @@ export function useEnvioDeVarios(envioIds: EnvioIds) {
       atual[i] = { pedido, ...resultado };
       setEnvios([...atual]);
     }
+    setEnvios([...atual]);
     // Também para quem saiu da tela, e não verá o resultado.
     if (registrados > 0) toast.success(`Documentos protocolados: ${registrados} de ${pendentes}`);
     ocupado.current = false;
@@ -85,6 +94,10 @@ export function useEnvioDeVarios(envioIds: EnvioIds) {
       void percorrer(
         envios.map((envio): Envio => (foiRegistrado(envio) ? envio : { pedido: envio.pedido, situacao: 'aguardando' })),
       ),
+    /** O que está a caminho termina; os que faltam não vão. */
+    parar: () => {
+      parado.current = true;
+    },
     /** Volta ao formulário. Os registrados continuam contados. */
     fechar: () => {
       setEnvios(envios.filter(foiRegistrado));

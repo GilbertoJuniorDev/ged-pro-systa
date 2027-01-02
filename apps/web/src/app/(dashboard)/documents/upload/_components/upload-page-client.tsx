@@ -23,6 +23,10 @@ export function UploadPageClient() {
   if (podeProtocolar && !abriu) setAbriu(true);
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
+  // O que já foi protocolado, com os números, não se esconde de quem o enviou.
+  const [loteAberto, setLoteAberto] = useState(false);
+  const visivel = podeProtocolar || loteAberto;
+
   // Um formulário em branco a cada vez.
   const [vez, setVez] = useState(0);
 
@@ -59,10 +63,10 @@ export function UploadPageClient() {
             <ComprovanteProtocolo documento={registrado} onNovo={protocolarOutro} />
           ) : (
             <>
-              {!podeProtocolar && <EmptyState title="Você não tem permissão para protocolar documentos." />}
+              {!visivel && <EmptyState title="Você não tem permissão para protocolar documentos." />}
               {abriu && (
-                <div hidden={!podeProtocolar}>
-                  <UploadDocumentForm key={vez} onRegistrado={setRegistrado} onNovo={protocolarOutro} />
+                <div hidden={!visivel}>
+                  <UploadDocumentForm key={vez} onRegistrado={setRegistrado} onNovo={protocolarOutro} onLote={setLoteAberto} />
                 </div>
               )}
             </>

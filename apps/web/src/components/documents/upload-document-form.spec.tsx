@@ -956,6 +956,65 @@ describe('UploadDocumentForm', () => {
       expect(await payloadEnviado()).toMatchObject({ nome: 'Contrato da limpeza', tipoDocumentalId: 'tipo-contrato' });
     });
 
+    it('o ajuste que voltou ao formulário e mudou lá não reaparece ao juntar outro', async () => {
+      preencher('ata.pdf', 'contrato.pdf');
+      const ata = cartao('ata.pdf');
+      fireEvent.click(ata.getByRole('button', { name: 'Ajustar só este' }));
+      fireEvent.click(ata.getByLabelText('Tipo documental'));
+      fireEvent.click(ata.getByRole('option', { name: 'Contrato' }));
+      fireEvent.change(nomeDe('ata.pdf'), { target: { value: 'Foo' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Remover contrato.pdf' }));
+      escolher(/^Tipo documental/, 'Ofício');
+      fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: 'ata' } });
+      anexar(pdf('recibo.pdf'));
+
+      expect(nomeDe('ata.pdf')).toHaveValue('ata');
+      await enviar(2);
+      expect(enviados()[0]).toMatchObject({ nome: 'ata', tipoDocumentalId: 'tipo-oficio' });
+    });
+
+    it('não aceita de novo um que já foi protocolado', async () => {
+      preencher('ata.pdf', 'contrato.pdf');
+      await enviar(2);
+      await responder(1, '2026/000001');
+      await responder(2, new ApiError('Tipo documental inativo', 400, 'BADREQUEST'));
+      fireEvent.click(screen.getByRole('button', { name: 'Corrigir o que falhou' }));
+      anexar(pdf('ata.pdf'));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('ata.pdf: Já foi protocolado.');
+    });
+
+    it('a falha de um envio anterior, de um só, não volta depois de enviar vários', async () => {
+      preencher('ata.pdf');
+      protocolar();
+      await waitFor(() => expect(mockMutate).toHaveBeenCalled());
+      const [, { onError, onSettled }] = mockMutate.mock.calls[0];
+      act(() => {
+        onError(new ApiError('Tipo documental inativo', 400, 'BADREQUEST'));
+        onSettled();
+      });
+      expect(screen.getByText('Tipo documental inativo')).toBeInTheDocument();
+      anexar(pdf('contrato.pdf'));
+      await enviar(2);
+      await responder(1, '2026/000001');
+      await responder(2, new ApiError('Sem resposta do servidor', 0, 'NETWORK_ERROR'));
+      fireEvent.click(screen.getByRole('button', { name: 'Corrigir o que falhou' }));
+
+      expect(screen.queryByText('Tipo documental inativo')).not.toBeInTheDocument();
+    });
+
+    it('confirmada a saída, os que faltam não vão, mesmo com a tela ainda aberta', async () => {
+      preencher('ata.pdf', 'contrato.pdf');
+      render(<a href="/dashboard">Fora daqui</a>);
+      await enviar(2);
+      sairPeloLink();
+      fireEvent.click(screen.getByRole('button', { name: 'Sair e parar o envio' }));
+      await responder(1, '2026/000001');
+
+      expect(mockMutateAsync).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('O envio parou antes deste documento.')).toBeInTheDocument();
+    });
+
     it('sair durante o envio pergunta antes; quem sai para os que faltam', async () => {
       const { unmount } = preencher('ata.pdf', 'contrato.pdf');
       render(<a href="/dashboard">Fora daqui</a>);

@@ -15,6 +15,8 @@ export function useDocumentosEscolhidos(
   { getValues, setValue, trigger, formState: { isSubmitted } }: UseFormReturn<UploadDocumentFormData>,
   documentos: readonly DocumentoEscolhido[],
   setDocumentos: (documentos: readonly DocumentoEscolhido[]) => void,
+  /** Os que já têm Número de protocolo: saíram da lista, e não voltam a ela. */
+  registrados: readonly string[],
 ) {
   const [erros, setErros] = useState<readonly string[]>([]);
   const nomeSugerido = useRef('');
@@ -28,13 +30,15 @@ export function useDocumentosEscolhidos(
 
   function trocar(novos: readonly DocumentoEscolhido[]): void {
     const nome = getValues('nome');
-    const digitado = nome.trim() !== '' && nome !== nomeSugerido.current;
-    const [unico] = novos;
-    if (novos.length > 1) {
-      // O digitado antes de haver mais de um é do primeiro.
-      setDocumentos(!varios && digitado ? [{ ...unico, nome }, ...novos.slice(1)] : novos);
+    const [unico, ...demais] = novos;
+    if (unico && demais.length > 0) {
+      // O que está no formulário antes de haver mais de um é do primeiro. Um ajuste de quando já houve vários
+      // passou ao formulário, e é lá que pode ter mudado.
+      const primeiro = { ...unico, nome: nome.trim() === '' ? unico.nome : nome, ajustes: {} };
+      setDocumentos(varios ? novos : [primeiro, ...demais]);
       return;
     }
+    const digitado = nome.trim() !== '' && nome !== nomeSugerido.current;
     setDocumentos(novos);
     if (varios && unico) return voltarAoFormulario(unico);
     // Só preenche o nome vazio ou o que ele mesmo sugeriu: o digitado é da pessoa.
@@ -53,7 +57,7 @@ export function useDocumentosEscolhidos(
   }
 
   function escolher(files: readonly File[]): void {
-    const { documentos: novos, recusas } = juntarDocumentos(documentos, files);
+    const { documentos: novos, recusas } = juntarDocumentos(documentos, files, registrados);
     setErros(recusas);
     if (novos.length > documentos.length) trocar(novos);
   }

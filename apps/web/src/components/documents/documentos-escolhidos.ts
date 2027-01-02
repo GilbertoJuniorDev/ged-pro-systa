@@ -40,17 +40,23 @@ function motivoDaRecusa(file: File): string | null {
   return null;
 }
 
+function motivoDaRepeticao(id: string, atuais: readonly DocumentoEscolhido[], registrados: readonly string[]): string | null {
+  if (registrados.includes(id)) return 'Já foi protocolado.';
+  return atuais.some((documento) => documento.id === id) ? 'Já foi escolhido.' : null;
+}
+
 /** Junta os aceitos aos que já estavam. Cada recusado sai com o motivo, sem levar os outros. */
 export function juntarDocumentos(
   atuais: readonly DocumentoEscolhido[],
   novos: readonly File[],
+  registrados: readonly string[] = [],
 ): { readonly documentos: readonly DocumentoEscolhido[]; readonly recusas: readonly string[] } {
   const documentos = [...atuais];
   const recusas: string[] = [];
   const semLugar: File[] = [];
   for (const file of novos) {
     const id = identidadeDoFicheiro(file);
-    const motivo = documentos.some((documento) => documento.id === id) ? 'Já foi escolhido.' : motivoDaRecusa(file);
+    const motivo = motivoDaRepeticao(id, documentos, registrados) ?? motivoDaRecusa(file);
     if (motivo !== null) recusas.push(`${file.name}: ${motivo}`);
     else if (documentos.length >= MAX_DOCUMENTOS) semLugar.push(file);
     else documentos.push({ id, file, nome: nomeDoDocumentoPeloFicheiro(file.name), ajustes: {} });

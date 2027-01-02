@@ -12,6 +12,8 @@ interface Props {
   readonly description?: string;
   readonly confirmLabel?: string;
   readonly cancelLabel?: string;
+  /** A pessoa confirmou a saída; a outra tela ainda pode demorar a abrir. */
+  readonly onLeave?: () => void;
 }
 
 /** Para onde a pessoa queria ir: um endereço do app, ou outra página do histórico. */
@@ -40,6 +42,7 @@ export function LeavePageGuard({
   description = 'As alterações desta tela ainda não foram salvas e serão perdidas.',
   confirmLabel = 'Sair sem salvar',
   cancelLabel = 'Continuar editando',
+  onLeave,
 }: Props) {
   const router = useRouter();
   const [destination, setDestination] = useState<Destination | null>(null);
@@ -81,7 +84,10 @@ export function LeavePageGuard({
       cancelLabel={cancelLabel}
       tone="danger"
       isPending={false}
-      onConfirm={() => setIsLeaving(true)}
+      onConfirm={() => {
+        onLeave?.();
+        setIsLeaving(true);
+      }}
       onCancel={() => setDestination(null)}
     />
   );

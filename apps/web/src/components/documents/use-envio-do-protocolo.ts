@@ -34,5 +34,5 @@ export function useEnvioDoProtocolo(envioIds: EnvioIds, onRegistrado: (documento
     );
   }
 
-  return { enviar, isPending: upload.isPending, progresso: upload.progresso, falha };
+  return { enviar, isPending: upload.isPending, progresso: upload.progresso, falha, esquecerFalha: () => setFalha(null) };
 }

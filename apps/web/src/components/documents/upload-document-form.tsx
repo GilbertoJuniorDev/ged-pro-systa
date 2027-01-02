@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -31,12 +31,15 @@ interface Props {
   readonly onRegistrado: (documento: DocumentoProtocoladoDto) => void;
   /** Depois de vários: um formulário em branco. */
   readonly onNovo: () => void;
+  /** O envio de vários, ou o resultado dele, está na tela no lugar do formulário. */
+  readonly onLote?: (aberto: boolean) => void;
 }
 
-export function UploadDocumentForm({ onRegistrado, onNovo }: Props) {
+export function UploadDocumentForm({ onRegistrado, onNovo, onLote }: Props) {
   const [envioIds] = useState(() => new EnvioIds());
   const envio = useEnvioDoProtocolo(envioIds, onRegistrado);
   const lote = useEnvioDeVarios(envioIds);
+  useEffect(() => onLote?.(lote.aberto), [onLote, lote.aberto]);
   const podeMudarNivel = usePermissions().temNoDepartamento('GERENCIAR_NIVEL_ACESSO');
   const { isGed } = useModoUso();
   const formRef = useRef<HTMLFormElement>(null);
@@ -48,11 +51,11 @@ export function UploadDocumentForm({ onRegistrado, onNovo }: Props) {
     defaultValues: valoresIniciais(),
   });
   const { isDirty, isSubmitted, isValid } = form.formState;
-  const escolhidos = useDocumentosEscolhidos(form, documentos, setDocumentos);
+  const registrados = lote.envios.filter(foiRegistrado);
+  const escolhidos = useDocumentosEscolhidos(form, documentos, setDocumentos, registrados.map(({ pedido }) => pedido.id));
   const { ativo, destino, trocado, usarAtivo } = useDestinoDoProtocolo(form);
   const [protocolo, validade] = useWatch({ control: form.control, name: ['protocolo', 'validade'] });
 
-  const registrados = lote.envios.filter(foiRegistrado);
   const incompleto = !isValid || documentos.length === 0 || (varios && posicaoSemNome(documentos) !== -1);
 
   // Com outros campos inválidos o onSubmit não roda: avisa da falta do documento também.
@@ -67,8 +70,10 @@ export function UploadDocumentForm({ onRegistrado, onNovo }: Props) {
     if (semNome !== -1) return focarNome(semNome);
     if (trocado || !destino) return;
     // Com algum já registrado, o que faltou segue junto deles, mesmo sozinho.
-    if (varios || registrados.length > 0) lote.enviar(pedidosDeVarios(documentos, data, destino.id));
-    else envio.enviar(pedidoDoProtocolo(primeiro.file, data, destino.id));
+    if (varios || registrados.length > 0) {
+      envio.esquecerFalha(); // a de um envio anterior, de um só
+      lote.enviar(pedidosDeVarios(documentos, data, destino.id));
+    } else envio.enviar(pedidoDoProtocolo(primeiro.file, data, destino.id));
   }
 
   function corrigir() {
@@ -89,6 +94,7 @@ export function UploadDocumentForm({ onRegistrado, onNovo }: Props) {
           description: 'Os documentos que ainda não foram enviados não serão protocolados.',
           confirmLabel: 'Sair e parar o envio',
           cancelLabel: 'Continuar aqui',
+          onLeave: lote.parar,
         })}
       />
       {lote.aberto && (
