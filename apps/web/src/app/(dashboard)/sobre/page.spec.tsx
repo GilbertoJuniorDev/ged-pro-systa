@@ -78,8 +78,8 @@ describe('Sobre', () => {
     const notas = screen.getByRole('region', { name: 'Notas de versão' });
     const titulos = [...notas.querySelectorAll('h3')].map((h) => h.textContent);
     expect(titulos[0]).toBe('Atualização mais recente');
-    expect(titulos[1]).toBe('24/12/2026');
-    expect(titulos[2]).toBe('20/11/2026');
+    expect(titulos[1]).toBe('31/12/2026');
+    expect(titulos[2]).toBe('24/12/2026');
     expect(titulos.at(-1)).toBe('21/05/2026');
     expect(notas).not.toHaveTextContent(/gerenciamento de documentos e categorias|jwt|token/i);
   });
