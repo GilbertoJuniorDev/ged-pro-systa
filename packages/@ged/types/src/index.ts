@@ -1015,6 +1015,27 @@ export function isNivelAcesso(value: string): value is NivelAcesso {
   return NIVEIS_ACESSO.includes(value);
 }
 
+// Fundamento: por que um Documento é Restrito ou Sigiloso. Lista fechada; "Outro" pede um texto.
+export const FUNDAMENTO = {
+  DADOS_PESSOAIS: 'DADOS_PESSOAIS',
+  SEGREDO_COMERCIAL: 'SEGREDO_COMERCIAL',
+  SIGILO_PROFISSIONAL_OU_LEGAL: 'SIGILO_PROFISSIONAL_OU_LEGAL',
+  INFORMACAO_ESTRATEGICA: 'INFORMACAO_ESTRATEGICA',
+  OUTRO: 'OUTRO',
+} as const;
+
+export type Fundamento = (typeof FUNDAMENTO)[keyof typeof FUNDAMENTO];
+
+export const FUNDAMENTO_LABEL: Readonly<Record<Fundamento, string>> = {
+  DADOS_PESSOAIS: 'Contém dados pessoais',
+  SEGREDO_COMERCIAL: 'Segredo comercial',
+  SIGILO_PROFISSIONAL_OU_LEGAL: 'Sigilo profissional ou legal',
+  INFORMACAO_ESTRATEGICA: 'Informação estratégica da empresa',
+  OUTRO: 'Outro',
+};
+
+export const FUNDAMENTO_TEXTO_MAX = 200;
+
 export const DOCUMENT_FASE = {
   CORRENTE: 'CORRENTE',
   INTERMEDIARIA: 'INTERMEDIARIA',
@@ -1088,6 +1109,10 @@ export interface DocumentDto {
   // Só no detalhe: o id de quem protocolou, para não ficar de fora por engano ao torná-lo Sigiloso.
   readonly protocoladoPorId?: string | null;
   readonly nivelAcesso: NivelAcesso;
+  // Nulo no Público e, nos demais, se nunca foi informado.
+  readonly fundamento: Fundamento | null;
+  // Só com o Fundamento "Outro".
+  readonly fundamentoTexto: string | null;
   readonly departamentoId: string | null;
   // Classe própria (documento avulso) ou, para documento em Dossiê, a Classe do Dossiê.
   readonly classeId: string | null;
@@ -1153,6 +1178,9 @@ export interface UploadDocumentInput {
   readonly descricao?: string | null;
   readonly validade?: string | null;
   readonly nivelAcesso?: NivelAcesso;
+  // Obrigatório se o Documento nasce Restrito (o padrão) ou Sigiloso; em Público não existe.
+  readonly fundamento?: Fundamento;
+  readonly fundamentoTexto?: string;
   readonly departamentoId?: string;
   readonly classeId?: string;
   readonly dossieId?: string | null;
@@ -1172,6 +1200,9 @@ export interface UpdateDocumentInput {
   readonly descricao?: string | null;
   readonly validade?: string | null;
   readonly nivelAcesso?: NivelAcesso;
+  // Obrigatório ao mudar para Restrito ou Sigiloso; mudar para Público o apaga.
+  readonly fundamento?: Fundamento;
+  readonly fundamentoTexto?: string;
   // Muda o documento de departamento, ou lhe dá o primeiro: exige protocolar no novo.
   readonly departamentoId?: string;
   readonly classeId?: string;

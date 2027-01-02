@@ -94,6 +94,8 @@ const makeDocument = (overrides: DocumentOverrides = {}): Document =>
     dossieId: null,
     fase: DOCUMENT_FASE.CORRENTE,
     faseDesde: '2026-01-01',
+    fundamento: null,
+    fundamentoTexto: null,
     numeroProtocolo: '2026/000001',
     hashSha256: null,
     dataDocumento: '2026-01-01',
@@ -1083,7 +1085,7 @@ describe('DocumentsService', () => {
       await expect(
         service.update(
           'doc-1',
-          { nivelAcesso: NIVEL_ACESSO.SIGILOSO },
+          { nivelAcesso: NIVEL_ACESSO.SIGILOSO, fundamento: 'SEGREDO_COMERCIAL' },
           makeJwtPayload(),
         ),
       ).rejects.toThrow('denied');

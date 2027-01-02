@@ -77,7 +77,7 @@ async function trocarPara(nome: string): Promise<void> {
   await expect(tarja()).toContainText(`${PREFIXO} ${nome}`);
 }
 
-const protocolar = () => page.getByRole('main').getByRole('link', { name: 'Protocolar' });
+const protocolar = () => page.getByRole('main').getByRole('link', { name: 'Protocolar documento' });
 const lixeira = () => page.getByRole('main').getByRole('link', { name: 'Lixeira' });
 const protocoloNoMenu = () =>
   page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Protocolo', exact: true }).filter({ visible: true });
@@ -189,7 +189,7 @@ test(`com ${QUANTOS} departamentos, entra, troca e navega com um cookie do mesmo
 
   for (const [rota, titulo] of [
     ['/documents', 'Arquivos'],
-    ['/documents/upload', 'Protocolar Documento'],
+    ['/documents/upload', 'Protocolo'],
     ['/admin/departamentos', 'Departamentos'],
   ] as const) {
     await page.goto(rota);

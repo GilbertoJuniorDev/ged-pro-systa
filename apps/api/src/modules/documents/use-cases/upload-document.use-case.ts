@@ -34,6 +34,7 @@ import { TiposDocumentaisService } from '../../tipos-documentais/tipos-documenta
 import { exigirDestinos } from '../../acesso/departamento-de-destino';
 import { ContaAtualService } from '../../acesso/conta-atual.service';
 import { dossieDeDestino } from '../dossie-de-destino';
+import { resolverFundamento, type FundamentoPedido } from '../fundamento';
 import { temporalidadeDoDossie } from '../temporalidade-do-dossie';
 import { anoDoProtocolo, formatarNumeroProtocolo } from '../protocolo/numero-protocolo';
 import { dataCivil, hojeComoData } from '../../../common/datas/data-civil';
@@ -49,7 +50,7 @@ import type { IProtocoloRepository } from '../protocolo/protocolo.repository';
 // Deliberately named differently from the repository's CreateDocumentData (which takes
 // a Date for validade and includes the derived fase/arquivo fields) to avoid confusing
 // the two shapes.
-export interface UploadDocumentData {
+export interface UploadDocumentData extends FundamentoPedido {
   // Ver CreateDocumentDto.
   readonly envioId?: string;
   // Optional: upload "só repositório" — sem nome, herda o do arquivo enviado (ver
@@ -126,6 +127,8 @@ export class UploadDocumentUseCase {
     assertConteudoDoTipoDeclarado(file.mimetype, file.buffer);
 
     const { departamentoId } = data;
+    const nivelPedido = data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO;
+    const fundamento = resolverFundamento(null, nivelPedido, data);
     const classeId = data.classeId ?? null;
 
     if (classeId !== null && data.dossieId) {
@@ -159,7 +162,7 @@ export class UploadDocumentUseCase {
       const acesso = await this.contaAtual.acesso(data.actingUser);
       const dossie = await dossieDeDestino(this.dossieRepo, data.dossieId, departamentoId, acesso);
       assertNaoMenosRestritoQueOPai(
-        data.nivelAcesso ?? NIVEL_ACESSO.RESTRITO,
+        nivelPedido,
         dossie.nivelAcesso,
         DOCUMENTO_NO_DOSSIE,
       );
@@ -193,6 +196,7 @@ export class UploadDocumentUseCase {
           descricao: data.descricao ?? null,
           validade: validadeComoData(data.validade),
           nivelAcesso: 'RESTRITO', // valor provisório, resolvido pelo use-case abaixo
+          ...fundamento,
           departamentoId,
           classeId: classificacao.classeId,
           temporalidadeId: classificacao.temporalidadeId,

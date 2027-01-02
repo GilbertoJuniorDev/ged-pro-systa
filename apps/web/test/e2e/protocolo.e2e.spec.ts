@@ -22,7 +22,7 @@ import { ORIGINAL_MODE_FILE, VISUAL_OUT_DIR } from './support/visual-state';
 
 /**
  * Protocolar com clique real e gravação de verdade: comprovante, rede que cai depois de a API
- * registrar, clique duplo, recusas e troca de departamento em outra aba. Grava os prints dos estados
+ * registrar, clique duplo, recusas, troca de departamento em outra aba e vários de uma vez. Grava os prints dos estados
  * que o harness não abre. No fim, os documentos criados vão para a Lixeira, que é até onde a API
  * deixa ir. Precisa de dois departamentos e, no da sessão, de um Arquivo com Dossiê aberto e com
  * Classe e de uma Classe `010.1`.
@@ -51,7 +51,7 @@ async function criados(nome = MARCA): Promise<readonly DocumentDto[]> {
 
 const principal = () => page.getByRole('main');
 const nome = () => principal().getByLabel(/^Nome/);
-const enviar = () => principal().getByRole('button', { name: 'Protocolar Documento' });
+const enviar = () => principal().getByRole('button', { name: 'Protocolar documento' });
 const comprovante = () => principal().getByRole('region', { name: 'Documento protocolado' });
 
 async function escolher(campo: RegExp, opcao: string | RegExp): Promise<void> {
@@ -59,22 +59,29 @@ async function escolher(campo: RegExp, opcao: string | RegExp): Promise<void> {
   await page.locator('[popover]:popover-open').getByRole('option', { name: opcao }).first().click();
 }
 
-async function anexar(name: string, mimeType = 'application/pdf', buffer = Buffer.from(`%PDF-1.4\n%${name}\n%%EOF\n`)): Promise<void> {
-  await page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer });
+const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.4\n%${name}\n%%EOF\n`) });
+
+async function anexar(...files: readonly { name: string; mimeType: string; buffer: Buffer }[]): Promise<void> {
+  await page.locator('input[type="file"]').setInputFiles([...files]);
 }
 
-/** Formulário novo com tudo o que é obrigatório, menos onde guardar. */
-async function comecar(titulo: string): Promise<void> {
+/** Um entre vários, pelo nome do ficheiro. */
+const cartao = (ficheiro: string) => principal().getByRole('group', { name: ficheiro, exact: true });
+
+/** Formulário novo com tudo o que é obrigatório, menos onde guardar. Nasce Restrito, com Fundamento. */
+async function comecar(...titulos: readonly [string, ...string[]]): Promise<void> {
   // Anexar antes de a tela estar viva se perde: os Tipos documentais só são pedidos por ela.
   // Sai da tela anterior antes de esperar: um pedido dela ainda em curso contaria como o da nova.
   await page.goto('about:blank');
   const viva = page.waitForResponse((r) => r.url().startsWith(apiUrl) && r.url().includes('/tipos-documentais'));
   await page.goto('/documents/upload');
   await viva;
-  await anexar(`${titulo}.pdf`);
-  await expect(nome()).toHaveValue(titulo);
+  await anexar(...titulos.map((titulo) => pdf(`${titulo}.pdf`)));
+  await expect(nome()).toHaveCount(titulos.length);
+  await expect(nome().first()).toHaveValue(titulos[0]);
   await escolher(/^Tipo documental/, /./);
   await escolher(/^Origem/, 'Nato-digital');
+  await escolher(/^Fundamento/, 'Contém dados pessoais');
 }
 
 async function marcarAvulso(): Promise<void> {
@@ -172,17 +179,20 @@ test('GED: num Dossiê achado pelo Arquivo, com a Classe herdada, até o comprov
   await expect(page.getByRole('heading', { name: 'Documento protocolado' })).toBeFocused();
   const [gravado, ...outros] = await criados(titulo);
   expect(outros).toEqual([]);
-  expect(gravado).toMatchObject({ nome: titulo, dossieId: dossie.id, departamentoId: departamento });
+  expect(gravado).toMatchObject({
+    nome: titulo, dossieId: dossie.id, departamentoId: departamento, nivelAcesso: 'RESTRITO', fundamento: 'DADOS_PESSOAIS',
+  });
   await expect(comprovante()).toContainText(gravado?.numeroProtocolo ?? 'sem número');
   await expect(comprovante()).toContainText(dataHoraNoFusoDaInstancia(new Date(gravado?.createdAt ?? 0)));
   await expect(comprovante()).toContainText(gravado?.hashSha256 ?? 'sem hash');
   await medir('comprovante');
 
   await comprovante().getByRole('button', { name: 'Protocolar outro documento' }).click();
-  await expect(page.getByRole('heading', { name: 'Protocolar Documento' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Protocolo', exact: true })).toBeFocused();
   await expect(nome()).toHaveValue('');
   await page.goto(`/documents/${gravado?.id ?? ''}`);
   await expect(principal()).toContainText(gravado?.numeroProtocolo ?? 'sem número');
+  await expect(principal().getByRole('region', { name: 'Metadados' })).toContainText('Contém dados pessoais');
 });
 
 test('a resposta se perde depois do registro: tentar de novo não cria outro', async () => {
@@ -251,23 +261,113 @@ test('recusa tamanho e tipo sem mexer no que já foi preenchido', async () => {
   test.setTimeout(120_000);
   await comecar(`${MARCA} recusa`);
   await nome().fill('Nome digitado');
-  await anexar('grande.pdf', 'application/pdf', Buffer.alloc(26_214_401));
+  await anexar({ ...pdf('grande.pdf'), buffer: Buffer.alloc(26_214_401) });
   await expect(principal().getByRole('alert')).toContainText('maior que 25MB');
-  await anexar('pacote.zip', 'application/zip');
+  await anexar({ ...pdf('pacote.zip'), mimeType: 'application/zip' });
   await expect(principal().getByRole('alert')).toContainText('Tipo de documento não permitido');
   await expect(principal().getByText(`${MARCA} recusa.pdf`)).toBeVisible();
-  await anexar('outro.pdf');
+  await anexar(pdf('outro.pdf'));
   await expect(principal().getByRole('alert')).toHaveCount(0);
+  await expect(cartao(`${MARCA} recusa.pdf`).getByLabel(/^Nome/)).toHaveValue('Nome digitado');
+  await cartao('outro.pdf').getByRole('button', { name: 'Remover outro.pdf' }).click();
   await expect(nome()).toHaveValue('Nome digitado');
+  await escolher(/^Fundamento/, 'Outro');
 
   await enviar().click();
   await expect(principal().getByText('Escolha o Dossiê ou marque documento avulso')).toBeVisible();
+  await expect(principal().getByText('Descreva o Fundamento')).toBeVisible();
   await medir('campos-a-corrigir');
 
   // Cancelar é um link: pergunta antes de perder o que foi digitado.
   await principal().getByRole('link', { name: 'Cancelar' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Continuar editando' }).click();
   await expect(nome()).toHaveValue('Nome digitado');
+});
+
+test('vários de uma vez: um ajustado, um que falha e é tentado de novo, cada um com o próprio número', async () => {
+  test.setTimeout(300_000);
+  const titulo = `${MARCA} lote`;
+  const [ata, contrato, recibo] = [`${titulo} ata`, `${titulo} contrato`, `${titulo} recibo`];
+  await comecar(ata, contrato, recibo);
+  await marcarAvulso();
+  await escolher(/^Classe/, /^010\.1/);
+
+  // Só com o teclado: o ajuste de um não muda os outros.
+  const ajustado = cartao(`${contrato}.pdf`);
+  await ajustado.getByLabel(/^Nome/).fill(`${contrato} ajustado`);
+  await page.keyboard.press('Tab');
+  await expect(ajustado.getByRole('button', { name: 'Ajustar só este' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await ajustado.getByLabel('Validade').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('[popover]:popover-open').getByRole('button', { name: '15', exact: true }).click();
+  await expect(ajustado.getByText('Só deste: Validade')).toBeVisible();
+  await medir('varios');
+
+  // O segundo não chega à API; os outros, sim.
+  let pedidos = 0;
+  await page.route(`${apiUrl}/documents`, async (rota) => {
+    if (rota.request().method() !== 'POST') return rota.continue();
+    pedidos += 1;
+    return pedidos === 2 ? rota.abort('connectionreset') : rota.continue();
+  });
+  await principal().getByRole('button', { name: 'Protocolar 3 documentos' }).click();
+  await expect(principal().getByRole('heading', { name: '2 de 3 documentos protocolados' })).toBeFocused();
+  expect(pedidos).toBe(3);
+  expect((await criados(titulo)).map((d) => d.nome).sort()).toEqual([ata, recibo]);
+  await medir('varios-com-falha');
+
+  await principal().getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(principal().getByRole('heading', { name: '3 documentos protocolados' })).toBeFocused();
+  await page.unroute(`${apiUrl}/documents`);
+  expect(pedidos).toBe(4);
+  const gravados = await criados(titulo);
+  expect(gravados.map((d) => [d.nome, d.validade !== null]).sort()).toEqual([
+    [ata, false],
+    [`${contrato} ajustado`, true],
+    [recibo, false],
+  ]);
+  expect(new Set(gravados.map((d) => d.numeroProtocolo)).size).toBe(3);
+  for (const { numeroProtocolo } of gravados) await expect(principal().getByText(numeroProtocolo)).toBeVisible();
+  await medir('varios-registrados');
+  await principal().getByRole('button', { name: 'Protocolar outros documentos' }).click();
+  await expect(page.getByRole('heading', { name: 'Protocolo', exact: true })).toBeFocused();
+  await expect(nome()).toHaveValue('');
+});
+
+test('sair durante o envio de vários pergunta antes, e quem sai para os que faltam', async () => {
+  test.setTimeout(240_000);
+  const titulo = `${MARCA} saída`;
+  await comecar(`${titulo} 1`, `${titulo} 2`);
+  await marcarAvulso();
+  await escolher(/^Classe/, /^010\.1/);
+  let liberar = () => {};
+  const espera = new Promise<void>((resolve) => {
+    liberar = resolve;
+  });
+  let pedidos = 0;
+  await page.route(`${apiUrl}/documents`, async (rota) => {
+    if (rota.request().method() !== 'POST') return rota.continue();
+    pedidos += 1;
+    await espera;
+    await rota.continue();
+  });
+  await principal().getByRole('button', { name: 'Protocolar 2 documentos' }).click();
+  await expect(principal().getByRole('heading', { name: 'Protocolando documento 1 de 2' })).toBeFocused();
+  await medir('varios-enviando');
+  const acervo = principal().getByRole('link', { name: '← Acervo' });
+  const pergunta = page.getByRole('dialog', { name: 'Sair durante o envio?' });
+  await acervo.click();
+  await pergunta.getByRole('button', { name: 'Continuar aqui' }).click();
+  await expect(principal().getByRole('heading', { name: 'Protocolando documento 1 de 2' })).toBeVisible();
+  await acervo.click();
+  await pergunta.getByRole('button', { name: 'Sair e parar o envio' }).click();
+  await page.waitForURL((url) => url.pathname === '/documents');
+  liberar();
+
+  await expect.poll(async () => (await criados(titulo)).map((d) => d.nome)).toEqual([`${titulo} 1`]);
+  await page.unroute(`${apiUrl}/documents`);
+  expect(pedidos).toBe(1);
 });
 
 test('departamento trocado em outra aba: só envia depois de a pessoa confirmar', async () => {

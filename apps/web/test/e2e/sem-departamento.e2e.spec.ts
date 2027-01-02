@@ -61,6 +61,7 @@ async function documentoSemDepartamento(): Promise<Documento> {
       origem: 'NATO_DIGITAL',
       tipoDocumentalId: tipo.id,
       departamentoId,
+      fundamento: 'DADOS_PESSOAIS',
       arquivo: { name: 'sem-departamento-e2e.txt', mimeType: 'text/plain', buffer: Buffer.from('e2e') },
     },
   });

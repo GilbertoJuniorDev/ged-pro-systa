@@ -51,3 +51,15 @@ it('should stay, and ask again next time, when the person keeps editing', () => 
   expect(historico.tentar('anterior')).toBe(false);
   expect(screen.getByRole('dialog', { name: 'Sair sem salvar?' })).toBeInTheDocument();
 });
+
+it('should stop asking when there is nothing to lose any more, and not ask by itself later', () => {
+  const { rerender } = render(<LeavePageGuard active title="Sair durante o envio?" />);
+  historico.tentar('anterior');
+  expect(screen.getByRole('dialog', { name: 'Sair durante o envio?' })).toBeInTheDocument();
+
+  rerender(<LeavePageGuard active={false} />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  rerender(<LeavePageGuard active />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(historico.traverseTo).not.toHaveBeenCalled();
+});

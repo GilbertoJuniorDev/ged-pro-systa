@@ -52,6 +52,8 @@ const makeResponseDto = (overrides: Partial<DocumentResponseDto> = {}): Document
     descricao: null,
     validade: null,
     nivelAcesso: NIVEL_ACESSO.RESTRITO,
+    fundamento: 'DADOS_PESSOAIS',
+    fundamentoTexto: null,
     departamentoId: 'dept-1',
     classeId: 'classe-1',
     classe: { id: 'classe-1', codigo: '010.1', nome: 'Contratos' },

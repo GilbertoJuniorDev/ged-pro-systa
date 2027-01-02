@@ -9,6 +9,7 @@ import { apiClient } from '../lib/api-client';
 import { downloadFile } from '../lib/download';
 import { mensagemDaFalhaNoDownload } from '../lib/falha-no-download';
 import type {
+  Fundamento,
   NivelAcesso,
   DocumentDto,
   DocumentoProtocoladoDto,
@@ -59,6 +60,8 @@ export interface UploadDocumentPayload {
   descricao?: string | null;
   validade?: string | null;
   nivelAcesso?: NivelAcesso;
+  fundamento?: Fundamento;
+  fundamentoTexto?: string;
   departamentoId: string;
   classeId?: string;
   dossieId?: string | null;
@@ -157,8 +160,11 @@ export function useDocument(id: string | undefined) {
   });
 }
 
-/** Protocolar. `progresso` (0 a 100) é do ficheiro; a falha é da tela, que guarda o digitado. */
-export function useUploadDocument() {
+/**
+ * Protocolar. `progresso` (0 a 100) é do ficheiro; a falha é da tela, que guarda o digitado. Sem `avisar`, quem
+ * envia vários avisa uma vez só.
+ */
+export function useUploadDocument({ avisar = true }: { readonly avisar?: boolean } = {}) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
   const [progresso, setProgresso] = useState(0);
@@ -172,6 +178,8 @@ export function useUploadDocument() {
       if (payload.descricao) formData.append('descricao', payload.descricao);
       if (payload.validade) formData.append('validade', payload.validade);
       if (payload.nivelAcesso) formData.append('nivelAcesso', payload.nivelAcesso);
+      if (payload.fundamento) formData.append('fundamento', payload.fundamento);
+      if (payload.fundamentoTexto) formData.append('fundamentoTexto', payload.fundamentoTexto);
       formData.append('departamentoId', payload.departamentoId);
       if (payload.classeId) formData.append('classeId', payload.classeId);
       if (payload.dossieId) formData.append('dossieId', payload.dossieId);
@@ -211,7 +219,7 @@ export function useUploadDocument() {
     onSuccess: ({ numeroProtocolo }) => {
       invalidarAcervo(queryClient);
       // Também para quem saiu da tela antes da resposta, e não verá o comprovante.
-      toast.success(`Documento protocolado: ${numeroProtocolo}`);
+      if (avisar) toast.success(`Documento protocolado: ${numeroProtocolo}`);
     },
   });
 

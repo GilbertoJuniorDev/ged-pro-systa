@@ -9,12 +9,17 @@ import { adicionaisParaEnviar } from '@/lib/departamentos-adicionais';
 import { Dialog } from '@/components/ui/dialog';
 import { ConfidentialitySection } from '@/components/documents/confidentiality-section';
 import { confidentialitySchema } from '@/components/documents/confidentiality-schema';
+import { fundamentoParaEnviar, refinarFundamento } from '@/components/documents/fundamento';
 
-const schema = z.object({
-  confidentiality: confidentialitySchema,
-});
+/** Um Documento anterior ao Fundamento segue sem ele enquanto o nível não muda. */
+const schemaPara = ({ nivelAcesso, fundamento }: DocumentDto) =>
+  z.object({
+    confidentiality: confidentialitySchema.superRefine((value, ctx) =>
+      refinarFundamento(value, ctx, value.nivelAcesso !== nivelAcesso || fundamento !== null),
+    ),
+  });
 
-type FormData = z.infer<typeof schema>;
+type FormData = z.infer<ReturnType<typeof schemaPara>>;
 
 interface EditConfidentialityDialogProps {
   document: DocumentDto;
@@ -29,10 +34,12 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
     handleSubmit,
     formState: { errors, isDirty },
   } = useForm<FormData>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schemaPara(document)),
     defaultValues: {
       confidentiality: {
         nivelAcesso: document.nivelAcesso,
+        fundamento: document.fundamento ?? '',
+        fundamentoTexto: document.fundamentoTexto ?? '',
         departamentosAdicionais: [...document.departamentosAdicionais],
         accessUserIds: [...document.acessoUsuarioIds],
         exigeCadastro: document.exigeCadastro,
@@ -47,6 +54,7 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
         id: document.id,
         payload: {
           nivelAcesso: data.confidentiality.nivelAcesso,
+          ...fundamentoParaEnviar(data.confidentiality),
           departamentosAdicionais: adicionaisParaEnviar(data.confidentiality.departamentosAdicionais),
           accessUserIds: data.confidentiality.accessUserIds,
           exigeCadastro: data.confidentiality.exigeCadastro,
@@ -85,6 +93,8 @@ export function EditConfidentialityDialog({ document, onClose }: EditConfidentia
             errors={{
               nivelAcesso: errors.confidentiality?.nivelAcesso?.message,
               accessUserIds: errors.confidentiality?.accessUserIds?.message,
+              fundamento: errors.confidentiality?.fundamento?.message,
+              fundamentoTexto: errors.confidentiality?.fundamentoTexto?.message,
             }}
           />
         )}

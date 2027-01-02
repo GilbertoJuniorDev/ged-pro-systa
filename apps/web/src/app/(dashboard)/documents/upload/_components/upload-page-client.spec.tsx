@@ -6,7 +6,12 @@ import { comPerfil, perfilCom } from '../../../../../../test/perfil';
 
 jest.mock('next-auth/react', () => ({ useSession: jest.fn() }));
 jest.mock('@/components/documents/upload-document-form', () => ({
-  UploadDocumentForm: () => <form aria-label="Protocolo"><input aria-label="Nome" /></form>,
+  UploadDocumentForm: ({ onLote }: { readonly onLote: (aberto: boolean) => void }) => (
+    <form aria-label="Protocolo">
+      <input aria-label="Nome" />
+      <button type="button" onClick={() => onLote(true)}>Enviar vários</button>
+    </form>
+  ),
 }));
 
 const FIN = { id: 'dept-fin', nome: 'Financeiro' };
@@ -51,6 +56,16 @@ describe('UploadPageClient', () => {
     rerender(<UploadPageClient />);
     expect(screen.getByLabelText('Nome')).toHaveValue('Contrato');
     expect(screen.getByRole('form', { name: 'Protocolo' })).toBeVisible();
+  });
+
+  it('should keep the result of several documents in sight where the person cannot register documents', () => {
+    const { rerender } = abrir(['PROTOCOLAR']);
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar vários' }));
+
+    trabalharEm(RH);
+    rerender(<UploadPageClient />);
+    expect(screen.getByRole('form', { name: 'Protocolo' })).toBeVisible();
+    expect(screen.queryByText(/não tem permissão/)).not.toBeInTheDocument();
   });
 
   it('should say why, in place of the form, when the person cannot register documents', () => {

@@ -46,7 +46,7 @@ function pedido(overrides: Partial<DocumentDto> = {}): DocumentDto {
     descricao: null,
     validade: null,
     vencido: false,
-    nivelAcesso: 'RESTRITO',
+    nivelAcesso: 'RESTRITO', fundamento: null, fundamentoTexto: null,
     departamentoId: 'dept-1',
     classeId: null,
     classe: null,

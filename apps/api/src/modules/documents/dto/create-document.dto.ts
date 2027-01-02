@@ -16,8 +16,10 @@ import {
   type NivelAcesso,
   type OrigemDocumento,
 } from '@ged/database';
+import type { Fundamento } from '@ged/types';
 import { DepartamentosAdicionais, type DepartamentoAdicionalPedidoDto } from '../../acesso/dto/departamento-adicional.dto';
 import { NoDepartamentoDto } from '../../acesso/dto/no-departamento.dto';
+import { CampoFundamento, CampoFundamentoTexto } from './fundamento.dto';
 import { toBoolean } from '../../../common/transforms/to-boolean';
 import { emptyToUndefined } from '../../../common/transforms/empty-to-undefined';
 import { IsCpfOuCnpj, somenteDigitos } from '../../../common/validators/cpf-cnpj';
@@ -49,6 +51,13 @@ export class CreateDocumentDto extends NoDepartamentoDto {
   @IsOptional()
   @IsIn(Object.values(NIVEL_ACESSO))
   readonly nivelAcesso?: NivelAcesso;
+
+  // Ver `resolverFundamento`: quando é obrigatório e quando leva texto.
+  @CampoFundamento()
+  readonly fundamento?: Fundamento;
+
+  @CampoFundamentoTexto()
+  readonly fundamentoTexto?: string;
 
   @IsOptional()
   @Transform(emptyToUndefined)

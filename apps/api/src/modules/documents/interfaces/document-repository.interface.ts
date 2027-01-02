@@ -1,6 +1,7 @@
 import type { NivelAcesso, Document, DocumentFase } from '@ged/database';
 import type { FiltroValidade } from '@ged/types';
 import type { Acesso } from '../../acesso/acesso';
+import type { FundamentoGravado } from '../fundamento';
 
 // Declared here (a leaf module) rather than in documents.service.ts to avoid a circular
 // require: upload-document.use-case.ts needs this token but documents.service.ts also
@@ -41,7 +42,7 @@ export interface CreateDocumentData {
   readonly criadoPor?: string | null;
 }
 
-export interface UpdateDocumentData {
+export interface UpdateDocumentData extends Partial<FundamentoGravado> {
   readonly nome?: string;
   readonly descricao?: string | null;
   readonly validade?: Date | null;

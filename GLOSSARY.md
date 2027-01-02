@@ -38,6 +38,10 @@ _Avoid_: Cliente, requerente, dono
 Grau de restrição de um Documento, Dossiê ou Arquivo: Público, Restrito ou Sigiloso.
 _Avoid_: Confidencialidade, Confidencial (exceto no rótulo do indicador "Confidenciais", que soma Restritos e Sigilosos)
 
+**Fundamento**:
+O motivo por que um Documento é Restrito ou Sigiloso, como conter dados pessoais ou segredo comercial.
+_Avoid_: Justificativa (que é a de um ato), base legal (que é a da Temporalidade)
+
 **Endereçamento**:
 Cadastro hierárquico dos locais físicos (prédio, sala, estante, prateleira, caixa) onde um Arquivo pode estar guardado.
 _Avoid_: Localização em texto livre

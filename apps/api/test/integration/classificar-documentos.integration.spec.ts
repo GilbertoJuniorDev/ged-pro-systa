@@ -327,7 +327,8 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
         filename: 'contrato.pdf',
         contentType: 'application/pdf',
       });
-    const todos = { origem: 'NATO_DIGITAL', tipoDocumentalId, ...campos };
+    const fundamento = campos.nivelAcesso === 'PUBLICO' ? {} : { fundamento: 'DADOS_PESSOAIS' };
+    const todos = { origem: 'NATO_DIGITAL', tipoDocumentalId, ...fundamento, ...campos };
     for (const [nome, valor] of Object.entries(todos)) {
       req.field(nome, valor);
     }
@@ -928,6 +929,7 @@ describe('Classe obrigatória no GED e fila Classificar documentos (integration)
             contentType: 'application/pdf',
           })
           .field('origem', 'NATO_DIGITAL')
+          .field('fundamento', 'DADOS_PESSOAIS')
           .field('tipoDocumentalId', tipoDocumentalId)
           .field('departamentoId', DEPT)
           .field('classeId', classeId)

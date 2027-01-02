@@ -51,7 +51,7 @@ const DOSSIE: DossieDto = {
 };
 const EDITA_E_CLASSIFICA = ['EDITAR_DOCUMENTOS', 'MUDAR_DEPARTAMENTO', 'CLASSIFICAR'] as const;
 const DOCUMENTO: DocumentDto = {
-  id: 'doc-1', nome: 'Contrato', descricao: null, validade: null, vencido: false, acoes: [], nivelAcesso: 'PUBLICO', departamentoId: FIN.id,
+  id: 'doc-1', nome: 'Contrato', descricao: null, validade: null, vencido: false, acoes: [], nivelAcesso: 'PUBLICO', fundamento: null, fundamentoTexto: null, departamentoId: FIN.id,
   classeId: null, classe: null, temporalidadeId: null, temporalidadeVersao: null, dossieId: null,
   numeroProtocolo: '2026/000001', hashSha256: null, dataDocumento: '2026-01-01', origem: 'NATO_DIGITAL',
   tipoDocumentalId: null, tipoDocumental: null, interessadoNome: null, interessadoDocumento: null, fase: 'CORRENTE',

@@ -368,6 +368,8 @@ export class AppDeDocumentos {
       nome: 'Documento',
       descricao: null,
       nivelAcesso: 'RESTRITO',
+      fundamento: null,
+      fundamentoTexto: null,
       departamentoId: DEPARTAMENTOS.dono,
       criadoPor: null,
       classeId: null,

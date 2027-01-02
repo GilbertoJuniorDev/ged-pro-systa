@@ -7,7 +7,7 @@ import { EditConfidentialityDialog } from './edit-confidentiality-dialog';
 
 jest.mock('next-auth/react', () => ({
   useSession: jest.fn().mockReturnValue({
-    data: { user: { id: 'user-1', accessToken: 'test-token', departamentoAtivo: { id: '11111111-1111-4111-8111-111111111111' } } },
+    data: { user: { id: '33333333-3333-4333-8333-333333333333', accessToken: 'test-token', departamentoAtivo: { id: '11111111-1111-4111-8111-111111111111' } } },
     status: 'authenticated',
   }),
 }));
@@ -21,7 +21,7 @@ jest.mock('@/hooks/use-documents', () => ({
         { id: '22222222-2222-4222-8222-222222222222', nome: 'Jurídico' },
       ],
       pessoas: [
-        { id: 'user-1', nome: 'Ana Souza', email: 'ana@test.com' },
+        { id: '33333333-3333-4333-8333-333333333333', nome: 'Ana Souza', email: 'ana@test.com' },
         { id: '44444444-4444-4444-8444-444444444444', nome: 'Bruno Lima', email: 'bruno@test.com' },
       ],
       abremSigilosos: [],
@@ -45,7 +45,7 @@ function baseDocument(overrides?: Partial<DocumentDto>): DocumentDto {
     descricao: null,
     validade: null,
     vencido: false,
-    nivelAcesso: 'RESTRITO',
+    nivelAcesso: 'RESTRITO', fundamento: null, fundamentoTexto: null,
     departamentoId: DEPARTAMENTO_ID,
     classeId: CLASSE_ID,
     classe: { id: CLASSE_ID, codigo: '01.1', nome: 'Contratos' },
@@ -132,6 +132,68 @@ describe('EditConfidentialityDialog', () => {
     });
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe('Fundamento', () => {
+    const mudarPara = (de: string, para: string) => {
+      fireEvent.click(screen.getByRole('button', { name: de }));
+      fireEvent.click(screen.getByRole('option', { name: para }));
+    };
+    const salvar = () => fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    const enviado = async () => {
+      await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+      return (mockMutate.mock.calls as [{ payload: Record<string, unknown> }][])[0][0].payload;
+    };
+
+    it('should be asked when the level changes to Restrito or Sigiloso', async () => {
+      renderizar(<EditConfidentialityDialog document={baseDocument()} onClose={jest.fn()} />);
+      mudarPara('Restrito', 'Sigiloso');
+      salvar();
+      expect(await screen.findByText('Selecione o Fundamento', { selector: 'p' })).toBeInTheDocument();
+      expect(mockMutate).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByLabelText(/^Fundamento/));
+      fireEvent.click(screen.getByRole('option', { name: 'Outro' }));
+      salvar();
+      expect(await screen.findByText('Descreva o Fundamento')).toBeInTheDocument();
+      expect(mockMutate).not.toHaveBeenCalled();
+
+      fireEvent.change(screen.getByLabelText(/^Qual Fundamento/), { target: { value: ' Acordo com o cliente ' } });
+      salvar();
+      expect(await enviado()).toMatchObject({
+        nivelAcesso: 'SIGILOSO',
+        fundamento: 'OUTRO',
+        fundamentoTexto: 'Acordo com o cliente',
+      });
+    });
+
+    it('should come filled, and go again with the level', async () => {
+      renderizar(
+        <EditConfidentialityDialog document={baseDocument({ fundamento: 'DADOS_PESSOAIS' })} onClose={jest.fn()} />,
+      );
+      expect(screen.getByLabelText(/^Fundamento/)).toHaveTextContent('Contém dados pessoais');
+      mudarPara('Restrito', 'Sigiloso');
+      salvar();
+
+      expect(await enviado()).toMatchObject({ nivelAcesso: 'SIGILOSO', fundamento: 'DADOS_PESSOAIS' });
+    });
+
+    it('should not go when the level changes to Público', async () => {
+      renderizar(
+        <EditConfidentialityDialog
+          document={baseDocument({ fundamento: 'OUTRO', fundamentoTexto: 'Acordo' })}
+          onClose={jest.fn()}
+        />,
+      );
+      mudarPara('Restrito', 'Público');
+      expect(screen.queryByLabelText(/^Fundamento/)).not.toBeInTheDocument();
+      salvar();
+
+      const payload = await enviado();
+      expect(payload.nivelAcesso).toBe('PUBLICO');
+      expect(payload).not.toHaveProperty('fundamento');
+      expect(payload).not.toHaveProperty('fundamentoTexto');
+    });
   });
 
   it('calls onClose without mutating when Cancelar is clicked', () => {

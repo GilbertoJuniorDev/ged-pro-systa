@@ -5,7 +5,7 @@ import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { DatePicker } from '@/components/ui/date-picker';
 import { ORIGEM_LABEL } from '@/lib/origem-documento';
 import { InteressadoFields } from './interessado-fields';
-import { useTiposDocumentais } from '@/hooks/use-tipos-documentais';
+import { useOpcoesDeTipoDocumental } from './opcoes-de-tipo-documental';
 import type { ProtocoloValue } from './protocolo-schema';
 
 const ORIGEM_OPTIONS: readonly ComboboxOption[] = [
@@ -25,11 +25,7 @@ interface Props {
 
 /** Data do documento, Tipo documental, origem e Interessado, informados ao Protocolar. */
 export function ProtocoloFields({ value, onChange, errors = {} }: Props) {
-  const { data: tiposDocumentais } = useTiposDocumentais();
-  // Só os ativos podem ser escolhidos; os inativos seguem nos documentos que já os usam.
-  const tipoOptions: ComboboxOption[] = (tiposDocumentais ?? [])
-    .filter((tipo) => tipo.isActive)
-    .map((tipo) => ({ value: tipo.id, label: tipo.nome }));
+  const tipoOptions = useOpcoesDeTipoDocumental();
 
   function set<K extends keyof ProtocoloValue>(campo: K, novo: ProtocoloValue[K]) {
     onChange({ ...value, [campo]: novo });

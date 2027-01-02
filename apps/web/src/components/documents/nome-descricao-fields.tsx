@@ -7,7 +7,8 @@ const INPUT_CLASS =
 const ERROR_CLASS = 'border-danger focus:ring-danger';
 
 interface Props {
-  readonly nome: UseFormRegisterReturn;
+  /** Ausente quando cada documento tem o próprio nome. */
+  readonly nome?: UseFormRegisterReturn;
   readonly descricao: UseFormRegisterReturn;
   readonly errors: { readonly nome?: string; readonly descricao?: string };
   readonly exemploNome: string;
@@ -18,24 +19,26 @@ interface Props {
 export function NomeDescricaoFields({ nome, descricao, errors, exemploNome, exemploDescricao }: Props) {
   return (
     <>
-      <div>
-        <label className={LABEL_CLASS} htmlFor="nome">
-          Nome <span className="text-danger">*</span>
-        </label>
-        <input
-          id="nome"
-          {...nome}
-          placeholder={exemploNome}
-          aria-invalid={!!errors.nome}
-          aria-describedby={errors.nome && 'nome-erro'}
-          className={cn(INPUT_CLASS, errors.nome && ERROR_CLASS)}
-        />
-        {errors.nome && (
-          <p id="nome-erro" className="mt-1 text-xs text-danger">
-            {errors.nome}
-          </p>
-        )}
-      </div>
+      {nome && (
+        <div>
+          <label className={LABEL_CLASS} htmlFor="nome">
+            Nome <span className="text-danger">*</span>
+          </label>
+          <input
+            id="nome"
+            {...nome}
+            placeholder={exemploNome}
+            aria-invalid={!!errors.nome}
+            aria-describedby={errors.nome && 'nome-erro'}
+            className={cn(INPUT_CLASS, errors.nome && ERROR_CLASS)}
+          />
+          {errors.nome && (
+            <p id="nome-erro" className="mt-1 text-xs text-danger">
+              {errors.nome}
+            </p>
+          )}
+        </div>
+      )}
       <div>
         <label className={LABEL_CLASS} htmlFor="descricao">
           Descrição

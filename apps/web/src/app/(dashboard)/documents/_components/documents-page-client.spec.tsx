@@ -45,7 +45,7 @@ describe('Protocolar no Acervo', () => {
     mockSearch = 'view=documentos';
     abrir(permissao);
 
-    const link = screen.queryByRole('link', { name: 'Protocolar' });
+    const link = screen.queryByRole('link', { name: 'Protocolar documento' });
     expect(link?.getAttribute('href') ?? null).toBe(visible ? '/documents/upload' : null);
   });
 });

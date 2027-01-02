@@ -57,6 +57,7 @@ const makeFile = (overrides: Partial<Express.Multer.File> = {}): Express.Multer.
 const makeUploadData = (overrides: Partial<UploadDocumentData> = {}): UploadDocumentData => ({
   nome: 'Contrato de prestação de serviço',
   nivelAcesso: NIVEL_ACESSO.RESTRITO,
+  fundamento: 'DADOS_PESSOAIS',
   departamentoId: 'dept-1',
   classeId: 'classe-1',
   origem: 'NATO_DIGITAL',

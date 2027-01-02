@@ -126,6 +126,7 @@ describe('Departamento inativo (integration)', () => {
       const resposta = await app
         .pedir('post', '', 'Super Admin', { ativo: DONO })
         .field('origem', 'NATO_DIGITAL')
+        .field('fundamento', 'DADOS_PESSOAIS')
         .field('tipoDocumentalId', TIPO_DOCUMENTAL_ID)
         .field('departamentoId', DONO)
         .field('departamentosAdicionais[0][departamentoId]', OUTRO)
@@ -154,6 +155,7 @@ describe('Departamento inativo (integration)', () => {
     const resposta = await app
       .pedir('post', '', 'Super Admin', { ativo: DONO })
       .field('origem', 'NATO_DIGITAL')
+      .field('fundamento', 'DADOS_PESSOAIS')
       .field('tipoDocumentalId', TIPO_DOCUMENTAL_ID)
       .field('departamentoId', DONO)
       .attach('arquivo', Buffer.from('%PDF-1.4\n%%EOF'), { filename: 'a.pdf', contentType: 'application/pdf' });

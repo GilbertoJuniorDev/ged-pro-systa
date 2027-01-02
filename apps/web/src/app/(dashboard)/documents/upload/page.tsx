@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { UploadPageClient } from './_components/upload-page-client';
 
 export const metadata: Metadata = {
-  title: 'Protocolar Documento',
+  title: 'Protocolo',
 };
 
 export default function UploadPage() {

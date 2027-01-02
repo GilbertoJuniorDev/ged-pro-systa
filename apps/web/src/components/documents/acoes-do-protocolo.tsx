@@ -30,11 +30,12 @@ export function AvisoDepartamentoTrocado({ ativo, destino, onUsarAtivo }: AvisoD
 }
 
 interface AcoesDoProtocoloProps {
+  readonly quantidade: number;
   readonly isPending: boolean;
   readonly bloqueado: boolean;
 }
 
-export function AcoesDoProtocolo({ isPending, bloqueado }: AcoesDoProtocoloProps) {
+export function AcoesDoProtocolo({ quantidade, isPending, bloqueado }: AcoesDoProtocoloProps) {
   return (
     <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
       <Link
@@ -48,7 +49,7 @@ export function AcoesDoProtocolo({ isPending, bloqueado }: AcoesDoProtocoloProps
         disabled={isPending || bloqueado}
         className="min-h-11 cursor-pointer rounded-pill bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isPending ? 'Protocolando…' : 'Protocolar Documento'}
+        {isPending ? 'Protocolando…' : quantidade > 1 ? `Protocolar ${quantidade} documentos` : 'Protocolar documento'}
       </button>
     </div>
   );

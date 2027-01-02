@@ -71,7 +71,8 @@ const idDe = (papel: Papel): string => {
 
 function arquivoDeDocumento(nome: string, departamentoId: string, campos: Record<string, string>) {
   return {
-    nome: `${NOME} ${nome}`, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId, classeId, ...campos,
+    nome: `${NOME} ${nome}`, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId, classeId,
+    ...(campos.nivelAcesso !== 'PUBLICO' && { fundamento: 'DADOS_PESSOAIS' }), ...campos,
     arquivo: { name: 'e2e.pdf', mimeType: 'application/pdf', buffer: PDF },
   };
 }

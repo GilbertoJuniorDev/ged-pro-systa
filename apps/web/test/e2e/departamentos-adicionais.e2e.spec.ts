@@ -172,7 +172,7 @@ test.beforeAll(async ({ browser }) => {
     method: 'POST',
     multipart: {
       nome: `${NOME} documento`, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: outro.id,
-      nivelAcesso: 'RESTRITO', 'departamentosAdicionais[0][departamentoId]': ativo.id,
+      nivelAcesso: 'RESTRITO', fundamento: 'DADOS_PESSOAIS', 'departamentosAdicionais[0][departamentoId]': ativo.id,
       arquivo: { name: 'e2e.pdf', mimeType: 'application/pdf', buffer: PDF },
     },
   });
@@ -239,7 +239,7 @@ test('Protocolar: o Documento nasce com o tipo escolhido', async () => {
   const principal = dono.getByRole('main');
   await dono.locator('input[type="file"]').setInputFiles({ name: `${nome}.pdf`, mimeType: 'application/pdf', buffer: PDF });
   await expect(principal.getByLabel(/^Nome/)).toHaveValue(nome);
-  for (const [campo, opcao] of [[/^Tipo documental/, /./], [/^Origem/, 'Nato-digital']] as const) {
+  for (const [campo, opcao] of [[/^Tipo documental/, /./], [/^Origem/, 'Nato-digital'], [/^Fundamento/, 'Contém dados pessoais']] as const) {
     await principal.getByLabel(campo).click();
     await dono.locator('[popover]:popover-open').getByRole('option', { name: opcao }).first().click();
   }
@@ -249,7 +249,7 @@ test('Protocolar: o Documento nasce com o tipo escolhido', async () => {
   await dono.keyboard.press('Escape');
   await tipoDe(principal, outro.nome, 'Edição').click();
   await medir(dono, 'protocolar', 'main');
-  await principal.getByRole('button', { name: 'Protocolar Documento' }).click();
+  await principal.getByRole('button', { name: 'Protocolar documento' }).click();
   await expect(principal.getByRole('region', { name: 'Documento protocolado' })).toBeVisible();
 
   // A lista não traz os departamentos adicionais; o detalhe, sim.
@@ -385,6 +385,7 @@ test('um link abre o Arquivo e o Dossiê de outro departamento, com o que se pod
     method: 'POST',
     multipart: {
       nome: `${NOME} ficha`, origem: 'NATO_DIGITAL', tipoDocumentalId, departamentoId: outro.id, dossieId: dossie.id,
+      fundamento: 'DADOS_PESSOAIS',
       arquivo: { name: 'e2e.pdf', mimeType: 'application/pdf', buffer: PDF },
     },
   });

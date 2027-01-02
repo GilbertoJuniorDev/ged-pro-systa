@@ -1,5 +1,5 @@
 import type { DestinacaoFinal, NivelAcesso, DocumentFase, OrigemDocumento } from '@ged/database';
-import type { DepartamentoAdicionalDto } from '@ged/types';
+import type { DepartamentoAdicionalDto, Fundamento } from '@ged/types';
 import type { SituacaoDocumento } from '../ciclo-de-vida';
 import { estaVencido } from '../validade';
 
@@ -46,6 +46,8 @@ interface DocumentResponseInput {
   descricao: string | null;
   validade: Date | string | null;
   nivelAcesso: NivelAcesso;
+  fundamento: Fundamento | null;
+  fundamentoTexto: string | null;
   departamentoId: string | null;
   classeId: string | null;
   classe: ClasseResumo | null;
@@ -82,6 +84,9 @@ export class DocumentResponseDto {
   readonly validade!: string | null;
   readonly vencido!: boolean;
   readonly nivelAcesso!: NivelAcesso;
+  // Nulo no Público e, nos demais, se nunca foi informado ("não informado").
+  readonly fundamento!: Fundamento | null;
+  readonly fundamentoTexto!: string | null;
   readonly departamentoId!: string | null;
   // Classe própria (documento avulso) ou, para documento em Dossiê, a Classe do Dossiê.
   readonly classeId!: string | null;
@@ -132,6 +137,8 @@ export class DocumentResponseDto {
     this.validade = toIsoDate(input.validade);
     this.vencido = estaVencido(this.validade);
     this.nivelAcesso = input.nivelAcesso;
+    this.fundamento = input.fundamento;
+    this.fundamentoTexto = input.fundamentoTexto;
     this.departamentoId = input.departamentoId;
     this.classeId = input.classeId;
     this.classe = input.classe;

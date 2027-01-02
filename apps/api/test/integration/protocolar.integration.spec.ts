@@ -171,6 +171,7 @@ describe('Protocolar (integration)', () => {
       departamentoId: DEPT,
       origem: 'NATO_DIGITAL',
       tipoDocumentalId: oficioId,
+      ...(campos.nivelAcesso !== 'PUBLICO' && { fundamento: 'DADOS_PESSOAIS' }),
       ...campos,
     };
     for (const [nome, valor] of Object.entries(todos)) req.field(nome, valor);
@@ -660,6 +661,7 @@ describe('Protocolar (integration)', () => {
       .set('Authorization', token())
       .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' })
       .field('departamentoId', DEPT)
+      .field('fundamento', 'DADOS_PESSOAIS')
       .field('tipoDocumentalId', oficioId)
       .expect(400);
   });
@@ -681,6 +683,7 @@ describe('Protocolar (integration)', () => {
       .set('Authorization', token())
       .attach('arquivo', CONTEUDO, { filename: 'contrato.pdf', contentType: 'application/pdf' })
       .field('departamentoId', DEPT)
+      .field('fundamento', 'DADOS_PESSOAIS')
       .field('origem', 'NATO_DIGITAL')
       .expect(400);
 

@@ -76,6 +76,7 @@ describe('Protocolar o mesmo envio duas vezes ao mesmo tempo (Postgres)', () => 
         envioId,
         nome: 'Clique duplo',
         origem: ORIGEM_DOCUMENTO.NATO_DIGITAL,
+        fundamento: 'DADOS_PESSOAIS',
         tipoDocumentalId: tipo.id,
         departamentoId: departamento.id,
         actingUser: { sub: quem.id, email: quem.email, superAdmin: false },

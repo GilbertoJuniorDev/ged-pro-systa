@@ -32,12 +32,18 @@ export function ProgressoDoEnvio({ percent }: { readonly percent: number }) {
   );
 }
 
+/** Sem resposta, ou com erro do servidor, não se sabe se registrou. */
+export function podeTerRegistrado(error: unknown): boolean {
+  const status = error instanceof ApiError ? error.statusCode : 0;
+  return status < 400 || status >= 500;
+}
+
 /** O que houve e o que fazer. Sem resposta, ou com erro do servidor, não se sabe se registrou. */
-function explicar(error: unknown): readonly [string, string] {
+export function explicarFalha(error: unknown): readonly [string, string] {
   const status = error instanceof ApiError ? error.statusCode : 0;
   if (status === 401) return ['Sua sessão precisou ser renovada.', 'O que você preencheu continua aqui: tente de novo.'];
   if (status === 413) return ['O servidor recusou o documento por causa do tamanho.', 'Escolha um documento menor.'];
-  if (status >= 400 && status < 500 && error instanceof ApiError) {
+  if (!podeTerRegistrado(error) && error instanceof ApiError) {
     return [error.message, 'O documento não foi registrado agora. O que você preencheu continua aqui.'];
   }
   return [
@@ -50,7 +56,7 @@ function explicar(error: unknown): readonly [string, string] {
 export function FalhaDoEnvio({ error }: { readonly error: unknown }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => ref.current?.focus(), [error]);
-  const [motivo, orientacao] = explicar(error);
+  const [motivo, orientacao] = explicarFalha(error);
 
   return (
     <div

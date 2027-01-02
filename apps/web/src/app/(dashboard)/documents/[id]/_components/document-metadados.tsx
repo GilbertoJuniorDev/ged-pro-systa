@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { dataHoraNoFusoDaInstancia, formatCnpj, formatCpf } from '@ged/utils';
-import type { DocumentDto } from '@/types';
+import { FUNDAMENTO, FUNDAMENTO_LABEL, type DocumentDto } from '@/types';
 import { useDepartmentDetails } from '@/hooks/use-departments';
 import { enderecoDoDossie, type Guarda, type LocalizacaoDoDocumento } from '@/hooks/use-localizacao-do-documento';
 import { useModoUso } from '@/hooks/use-modo-uso';
@@ -69,6 +69,13 @@ function Interessado({ document: { interessadoNome, interessadoDocumento } }: { 
       )}
     </>
   );
+}
+
+/** Vazio nos Documentos anteriores a ele e nos que mudaram de nível junto com o Dossiê ou o Arquivo. */
+function Fundamento({ document: { fundamento, fundamentoTexto } }: { readonly document: DocumentDto }) {
+  if (!fundamento) return <Vago />;
+  if (fundamento !== FUNDAMENTO.OUTRO || !fundamentoTexto) return <>{FUNDAMENTO_LABEL[fundamento]}</>;
+  return <>{`${FUNDAMENTO_LABEL[fundamento]}: ${fundamentoTexto}`}</>;
 }
 
 const AUSENTE: Readonly<Record<Exclude<Guarda<unknown>['estado'], 'aberto'>, { dossie: string; local: string }>> = {
@@ -162,6 +169,11 @@ export function DocumentMetadados({ document, localizacao }: Props) {
           <NivelAcessoBadge nivel={document.nivelAcesso} />
           {document.nivelAcesso === 'SIGILOSO' && <UsuariosLiberados document={document} />}
         </Campo>
+        {document.nivelAcesso !== 'PUBLICO' && (
+          <Campo nome="Fundamento">
+            <Fundamento document={document} />
+          </Campo>
+        )}
         {/* Só o Restrito se compartilha com outros departamentos. */}
         {document.nivelAcesso === 'RESTRITO' && (
           <Campo nome="Departamentos adicionais">
